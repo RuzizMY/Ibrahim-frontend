@@ -1,0 +1,455 @@
+"use client";
+
+// Everything about one node, as a page body rather than a dialog. The tabs here
+// hold a terminal, a file browser and a command console — long-lived, scrolling,
+// keyboard-driven surfaces that a modal was always the wrong container for.
+
+import { useMemo, useState } from "react";
+import { Copy, Loader2, ShieldAlert } from "lucide-react";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+
+import { QueryState } from "@/components/api/QueryState";
+import { toast } from "@/components/api/toast";
+import { CommandConsole } from "@/components/infra/CommandConsole";
+import { CommandHistory } from "@/components/infra/CommandHistory";
+import { FileBrowser } from "@/components/infra/FileBrowser";
+import { NodePolicyEditor } from "@/components/infra/NodePolicyEditor";
+import { NodeTerminal } from "@/components/infra/NodeTerminal";
+import { ServicePriorityEditor } from "@/components/infra/ServicePriorityEditor";
+import { CollectorStatus } from "@/components/telemetry/CollectorStatus";
+import { LogsExplorer } from "@/components/telemetry/LogsExplorer";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useNodeCredential, useNodeMetrics, useRotateNodeCert } from "@/hooks/api/useInfra";
+import { isApiError } from "@/lib/api";
+import type { InfraNode, InfraRange, NodeMetric } from "@/lib/api/endpoints/infra";
+import {
+  formatClock,
+  formatStamp,
+  normalizePoints,
+  relativeTime,
+  statusColor,
+} from "@/lib/infra-format";
+
+const RANGES: InfraRange[] = ["15m", "1h", "6h", "24h", "7d"];
+
+/**
+ * All four series the agent reports, drawn together. One metric at a time behind
+ * a dropdown hid the thing an operator is actually looking for — CPU spiking while
+ * memory is flat is a different incident from all four moving at once — so the
+ * charts share a range and a time axis and can be read across.
+ *
+ * Units come from the agent: cpu/memory/disk are percentages, network is kbps.
+ */
+const SERIES: Array<{
+  key: NodeMetric;
+  label: string;
+  colour: string;
+  unit: "percent" | "kbps";
+}> = [
+  { key: "cpu", label: "CPU", colour: "var(--chart-1, #60a5fa)", unit: "percent" },
+  { key: "memory", label: "Memory", colour: "var(--chart-2, #34d399)", unit: "percent" },
+  { key: "disk", label: "Disk", colour: "var(--chart-3, #fbbf24)", unit: "percent" },
+  { key: "network", label: "Network", colour: "var(--chart-4, #c084fc)", unit: "kbps" },
+];
+
+function formatValue(value: number, unit: "percent" | "kbps"): string {
+  if (unit === "percent") return `${value.toFixed(1)}%`;
+  if (value >= 1000) return `${(value / 1000).toFixed(2)} Mbps`;
+  return `${value.toFixed(1)} kbps`;
+}
+
+export function NodeDetail({ node }: { node: InfraNode }) {
+  return (
+    <Tabs defaultValue="overview">
+      <TabsList>
+        <TabsTrigger value="overview">Overview</TabsTrigger>
+        <TabsTrigger value="commands">Commands</TabsTrigger>
+        <TabsTrigger value="files">Files</TabsTrigger>
+        <TabsTrigger value="terminal">Terminal</TabsTrigger>
+        <TabsTrigger value="priority">Priority</TabsTrigger>
+        <TabsTrigger value="policy">Policy</TabsTrigger>
+        <TabsTrigger value="collectors">Collectors</TabsTrigger>
+        <TabsTrigger value="logs">Logs</TabsTrigger>
+        <TabsTrigger value="agent">Agent</TabsTrigger>
+      </TabsList>
+
+      <TabsContent value="overview" className="space-y-5 pt-4">
+        <NodeOverview node={node} />
+      </TabsContent>
+
+      <TabsContent value="commands" className="space-y-6 pt-4">
+        <CommandConsole nodeId={node.id} nodeName={node.name} />
+        <Separator />
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold">History</h3>
+          <CommandHistory nodeId={node.id} />
+        </div>
+      </TabsContent>
+
+      <TabsContent value="files" className="pt-4">
+        <FileBrowser nodeId={node.id} />
+      </TabsContent>
+
+      <TabsContent value="terminal" className="pt-4">
+        <NodeTerminal nodeId={node.id} />
+      </TabsContent>
+
+      <TabsContent value="priority" className="pt-4">
+        <ServicePriorityEditor nodeId={node.id} />
+      </TabsContent>
+
+      <TabsContent value="policy" className="pt-4">
+        <NodePolicyEditor nodeId={node.id} />
+      </TabsContent>
+
+      <TabsContent value="collectors" className="pt-4">
+        <CollectorStatus nodeId={node.id} />
+      </TabsContent>
+
+      {/* PLAN_7 T2 — the same explorer as /logs, pinned to this host. Distinct from
+          the Commands tab's `logs` action, which streams one container or unit live
+          and keeps nothing; these lines are the durable, searchable copy. */}
+      <TabsContent value="logs" className="pt-4">
+        <div className="h-[70vh] overflow-hidden rounded-md border border-border/60">
+          <LogsExplorer
+            scope={[{ field: "nodeId", op: "eq", value: node.id }]}
+            scopeLabel={node.name}
+          />
+        </div>
+      </TabsContent>
+
+      <TabsContent value="agent" className="pt-4">
+        <AgentCredentialPanel node={node} />
+      </TabsContent>
+    </Tabs>
+  );
+}
+
+function NodeOverview({ node }: { node: InfraNode }) {
+  const [range, setRange] = useState<InfraRange>("1h");
+
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
+        <Detail label="Status">
+          <Badge variant="outline" className={statusColor(node.status)}>
+            {node.status}
+          </Badge>
+        </Detail>
+        <Detail label="Agent">{node.agentVersion ?? "—"}</Detail>
+        <Detail label="Containers">{node.containerCount}</Detail>
+        <Detail label="Cloud">
+          {node.cloud
+            ? `${node.cloud.provider}${node.cloud.region ? ` · ${node.cloud.region}` : ""}`
+            : "—"}
+        </Detail>
+        <Detail label="SSH">{node.ssh ? `${node.ssh.user}@${node.ssh.host}` : "—"}</Detail>
+        <Detail label="Last seen">{relativeTime(node.lastSeenAt)}</Detail>
+      </div>
+
+      <Separator />
+
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold">Metrics</h3>
+            <p className="text-xs text-muted-foreground">
+              All four series over the same window — read them across to tell one hot resource
+              from a host under general load.
+            </p>
+          </div>
+          <Select value={range} onValueChange={(v) => setRange((v ?? "1h") as InfraRange)}>
+            <SelectTrigger className="w-24">
+              <SelectValue placeholder="Range" />
+            </SelectTrigger>
+            <SelectContent>
+              {RANGES.map((r) => (
+                <SelectItem key={r} value={r}>
+                  {r}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="grid gap-4 xl:grid-cols-2">
+          {SERIES.map((series) => (
+            <MetricChart key={series.key} nodeId={node.id} range={range} series={series} />
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function MetricChart({
+  nodeId,
+  range,
+  series,
+}: {
+  nodeId: string;
+  range: InfraRange;
+  series: (typeof SERIES)[number];
+}) {
+  const query = useNodeMetrics(nodeId, { metric: series.key, range });
+  const points = useMemo(() => normalizePoints(query.data?.points ?? []), [query.data]);
+
+  // the headline number is the last bucket that actually reported, not the last
+  // bucket in the window — a date_histogram pads the tail with zeroes
+  const latest = useMemo(() => {
+    for (let i = points.length - 1; i >= 0; i -= 1) {
+      if (points[i].value !== 0) return points[i];
+    }
+    return points.at(-1) ?? null;
+  }, [points]);
+
+  const peak = useMemo(
+    () => points.reduce((max, p) => (p.value > max ? p.value : max), 0),
+    [points],
+  );
+
+  // a flat percentage series still belongs on a 0–100 axis, otherwise recharts
+  // zooms into the noise and a quiet host looks like a saturated one
+  const domain: [number, number | "auto"] = series.unit === "percent" ? [0, 100] : [0, "auto"];
+
+  return (
+    <div className="space-y-2 rounded-lg border border-border/60 p-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span
+            className="h-2 w-2 rounded-full"
+            style={{ background: series.colour }}
+            aria-hidden
+          />
+          <h4 className="text-sm font-medium">{series.label}</h4>
+        </div>
+        <div className="flex items-baseline gap-3 text-xs text-muted-foreground">
+          {peak > 0 && <span>peak {formatValue(peak, series.unit)}</span>}
+          <span className="font-mono text-sm text-foreground">
+            {latest ? formatValue(latest.value, series.unit) : "—"}
+          </span>
+        </div>
+      </div>
+
+      <QueryState
+        isLoading={query.isLoading}
+        isError={query.isError}
+        error={query.error}
+        isEmpty={points.length === 0}
+        emptyTitle="No data"
+        emptyText={`This node reported no ${series.label.toLowerCase()} samples in the last ${range}.`}
+        onRetry={() => query.refetch()}
+      >
+        <ResponsiveContainer width="100%" height={180}>
+          <AreaChart data={points} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
+            <defs>
+              <linearGradient id={`fill-${series.key}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={series.colour} stopOpacity={0.35} />
+                <stop offset="100%" stopColor={series.colour} stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" className="stroke-border" vertical={false} />
+            {/* a real time axis: buckets are spaced by timestamp, so a reporting gap
+                shows as a gap instead of being squeezed out by index spacing */}
+            <XAxis
+              dataKey="ts"
+              type="number"
+              scale="time"
+              domain={["dataMin", "dataMax"]}
+              tickFormatter={(v: number) => formatClock(v)}
+              tick={{ fontSize: 11 }}
+              stroke="currentColor"
+              className="text-muted-foreground"
+              minTickGap={32}
+            />
+            <YAxis
+              domain={domain}
+              tick={{ fontSize: 11 }}
+              stroke="currentColor"
+              className="text-muted-foreground"
+              width={44}
+              tickFormatter={(v: number) => (series.unit === "percent" ? `${v}%` : String(v))}
+            />
+            <Tooltip
+              contentStyle={{
+                background: "var(--card)",
+                border: "1px solid var(--border)",
+                borderRadius: 8,
+                fontSize: 12,
+              }}
+              labelFormatter={(v) => formatStamp(Number(v))}
+              formatter={(v) => [formatValue(Number(v), series.unit), series.label] as [string, string]}
+            />
+            <Area
+              type="monotone"
+              dataKey="value"
+              stroke={series.colour}
+              strokeWidth={2}
+              fill={`url(#fill-${series.key})`}
+              isAnimationActive={false}
+              dot={false}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      </QueryState>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Agent channel: WSS connection state + client credential (PLAN_2 P1)
+// ---------------------------------------------------------------------------
+
+function AgentCredentialPanel({ node }: { node: InfraNode }) {
+  const credentialQuery = useNodeCredential(node.id);
+  const rotate = useRotateNodeCert(node.id);
+  const [issuedToken, setIssuedToken] = useState<string | null>(null);
+
+  const credential = credentialQuery.data?.credential ?? null;
+  const connected = credentialQuery.data?.connected ?? false;
+  // read at render on purpose: the badge means "expired as of now", and a query
+  // refetch is what moves it
+  // eslint-disable-next-line react-hooks/purity
+  const expired = credential ? Date.parse(credential.expiresAt) < Date.now() : false;
+
+  async function handleRotate() {
+    if (
+      !window.confirm(
+        `Revoke the agent credential for "${node.name}"?\n\nThe agent is disconnected immediately and cannot reconnect until it re-enrols with the new join token.`,
+      )
+    ) {
+      return;
+    }
+    try {
+      const res = await rotate.mutateAsync();
+      setIssuedToken(res.joinToken);
+      toast.success(`Revoked ${res.revoked} credential${res.revoked === 1 ? "" : "s"}`);
+    } catch (err) {
+      toast.error(isApiError(err) ? err.message : "Failed to rotate credential");
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+        <Detail label="Channel">
+          {connected ? (
+            <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+              wss connected
+            </Badge>
+          ) : (
+            <Badge variant="outline" className="border-amber-500 text-amber-500">
+              poll fallback
+            </Badge>
+          )}
+        </Detail>
+        <Detail label="Agent version">{node.agentVersion ?? "—"}</Detail>
+        <Detail label="Credential">
+          {!credential ? (
+            <Badge variant="outline" className="border-amber-500 text-amber-500">
+              none
+            </Badge>
+          ) : expired ? (
+            <Badge variant="outline" className="border-destructive text-destructive">
+              expired
+            </Badge>
+          ) : (
+            <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+              active
+            </Badge>
+          )}
+        </Detail>
+        <Detail label="Issued">{relativeTime(credential?.issuedAt)}</Detail>
+        <Detail label="Expires">
+          {credential ? new Date(credential.expiresAt).toLocaleString() : "—"}
+        </Detail>
+        <Detail label="Last handshake">{relativeTime(credential?.lastUsedAt)}</Detail>
+      </div>
+
+      {!credential && (
+        <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+          <span className="text-muted-foreground">
+            This node enrolled without a client key, so it is on the HTTP poll path with token-only
+            auth and up to {"15s"} command latency. Upgrade the agent to v2 to use the WSS channel.
+          </span>
+        </div>
+      )}
+
+      {issuedToken && (
+        <div className="space-y-2 rounded-md border border-border/60 p-3">
+          <p className="text-sm font-medium">New join token</p>
+          <p className="text-xs text-muted-foreground">
+            Shown once. Re-enrol the agent with it — the previous credential and agent token are
+            already revoked.
+          </p>
+          <div className="flex items-center gap-2">
+            <code className="flex-1 overflow-x-auto rounded bg-muted px-2 py-1 font-mono text-xs">
+              {issuedToken}
+            </code>
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => {
+                void navigator.clipboard.writeText(issuedToken);
+                toast.success("Copied");
+              }}
+              aria-label="Copy join token"
+            >
+              <Copy className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <Separator />
+
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">
+          Routine rotation is agent-initiated before expiry. Use this only when the host is
+          suspected compromised.
+        </p>
+        <Button
+          variant="outline"
+          className="border-destructive text-destructive hover:text-destructive"
+          onClick={() => void handleRotate()}
+          disabled={rotate.isPending}
+        >
+          {rotate.isPending ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <ShieldAlert className="h-4 w-4" />
+          )}
+          Revoke credential
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function Detail({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1">
+      <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
+      <div className="text-foreground">{children}</div>
+    </div>
+  );
+}

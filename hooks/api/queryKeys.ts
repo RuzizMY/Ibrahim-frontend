@@ -1,0 +1,324 @@
+// Centralized query-key factory. Keys are scoped by the active workspace so that
+// switching workspaces refetches automatically. `wsScoped()` reads the current
+// workspace from the auth store; pass extra args to narrow a specific resource.
+
+import { useAuthStore } from "@/lib/auth-store";
+
+type KeyArgs = readonly (string | number | boolean | null | undefined | object)[];
+
+function ws(): string | null {
+  return useAuthStore.getState().activeWorkspaceId;
+}
+
+/** Build a workspace-scoped key: [domain, workspaceId, ...args]. */
+export function wsKey(domain: string, ...args: KeyArgs) {
+  return [domain, ws(), ...args] as const;
+}
+
+/** Build a global (non-workspace) key: [domain, ...args]. */
+export function globalKey(domain: string, ...args: KeyArgs) {
+  return [domain, ...args] as const;
+}
+
+export const queryKeys = {
+  me: () => ["me"] as const,
+  workspaces: () => ["workspaces"] as const,
+
+  dataSources: (args?: object) => wsKey("data-sources", args),
+  dataSource: (id: string) => wsKey("data-sources", id),
+
+  savedSearches: (args?: object) => wsKey("saved-searches", args),
+  datasets: (args?: object) => wsKey("datasets", args),
+  visualizations: (args?: object) => wsKey("visualizations", args),
+  dashboards: (args?: object) => wsKey("dashboards", args),
+
+  services: (args?: object) => wsKey("services", args),
+  overview: () => wsKey("overview"),
+  topology: () => wsKey("topology"),
+  observeTemplates: (args?: object) => wsKey("observe-templates", args),
+
+  alertRules: (args?: object) => wsKey("alert-rules", args),
+  alerts: (args?: object) => wsKey("alerts", args),
+
+  workflows: (args?: object) => wsKey("workflows", args),
+  workflow: (id: string) => wsKey("workflows", id),
+  workflowRuns: (id: string, args?: object) => wsKey("workflows", id, "runs", args),
+  // WORKFLOW_DAG W0/W1 — the run feed is workspace-wide (not per workflow), and a
+  // run is addressed by its own id because the Runs tab links straight to it.
+  workflowAllRuns: (args?: object) => wsKey("workflow-runs", args),
+  workflowsMetrics: () => wsKey("workflows-metrics"),
+  workflowRunStrips: (limit?: number) => wsKey("workflow-run-strips", limit),
+  workflowRun: (runId: string) => wsKey("workflow-run", runId),
+  workflowRunTasks: (id: string, runId: string) => wsKey("workflows", id, "runs", runId, "tasks"),
+  // W2 — logs are keyed by (run, task) because the task slice is a different read,
+  // and history is keyed by (workflow, task) because it spans runs.
+  workflowRunLogs: (id: string, runId: string) => wsKey("workflow-run-logs", id, runId),
+  workflowTaskLogs: (id: string, runId: string, taskId: string) =>
+    wsKey("workflow-task-logs", id, runId, taskId),
+  workflowTaskHistory: (id: string, taskId: string, limit?: number) =>
+    wsKey("workflow-task-history", id, taskId, limit),
+  // WORKFLOW_DAG W3 — a spilled output outlives its run, so datasets are keyed on
+  // their own id, not under the run that happened to produce them.
+  workflowDatasets: (args?: object) => wsKey("workflow-datasets", args),
+  workflowDataset: (datasetId: string) => wsKey("workflow-dataset", datasetId),
+  workflowDatasetPreview: (datasetId: string, offset: number, limit: number) =>
+    wsKey("workflow-dataset", datasetId, "preview", offset, limit),
+  // WORKFLOW_DAG W4/W5 — pools and executor capabilities are workspace-wide, not
+  // per workflow; mapped instances belong to one (run, task).
+  workflowPools: () => wsKey("workflow-pools"),
+  workflowExecutors: () => wsKey("workflow-executors"),
+  workflowTaskInstances: (id: string, runId: string, taskId: string) =>
+    wsKey("workflow-task-instances", id, runId, taskId),
+  // WORKFLOW_DAG W6 — a backfill and the interval grid are both addressed by the
+  // WINDOW they cover, which is why neither hangs off the run-feed keys.
+  workflowBackfills: (id: string) => wsKey("workflow-backfills", id),
+  workflowBackfill: (id: string, backfillId: string) => wsKey("workflow-backfills", id, backfillId),
+  workflowIntervals: (id: string, from: string, to: string) =>
+    wsKey("workflow-intervals", id, from, to),
+  // WORKFLOW_DAG W7 — the DSL and the version history are per workflow; templates
+  // are a static catalog, so they carry no id at all.
+  workflowSource: (id: string) => wsKey("workflow-source", id),
+  workflowVersions: (id: string) => wsKey("workflow-versions", id),
+  workflowVersion: (id: string, version: number, diffAgainst?: number) =>
+    wsKey("workflow-versions", id, version, diffAgainst),
+  workflowTemplates: () => wsKey("workflow-templates"),
+
+  projects: (args?: object) => wsKey("projects", args),
+  /** PLAN_11 R6 §30 — the asset bundles a project still serves */
+  projectStaticAssets: (id: string) => wsKey("projects", id, "static-assets"),
+  // PLAN_11 §17/§22 — a release outlives the run that made it, and test results
+  // are read per run, so both get keys of their own rather than riding "projects"
+  releases: (args?: object) => wsKey("releases", args),
+  release: (id: string) => wsKey("releases", id),
+  releaseArtifacts: (id: string) => wsKey("releases", id, "artifacts"),
+  runTests: (runId: string) => wsKey("run-tests", runId),
+  runRelease: (runId: string) => wsKey("run-release", runId),
+  /** PLAN_11 R2 §12 */
+  runScans: (runId: string) => wsKey("run-scans", runId),
+  signingKey: () => wsKey("pipeline-signing-key"),
+  gitConnections: (args?: object) => wsKey("git-connections", args),
+  firewallRules: (args?: object) => wsKey("firewall-rules", args),
+
+  deployTargets: (args?: object) => wsKey("deploy-targets", args),
+  deployServices: (args?: object) => wsKey("services-deploy", args),
+  deployments: (args?: object) => wsKey("deployments", args),
+  secretGroups: (args?: object) => wsKey("secret-groups", args),
+
+  apiCollections: (args?: object) => wsKey("api-collections", args),
+  apiEnvironments: (args?: object) => wsKey("api-environments", args),
+  mockServers: (args?: object) => wsKey("mock-servers", args),
+  endpoints: (args?: object) => wsKey("endpoints", args),
+
+  // PLAN_4 — API catalog. Child lists are keyed by (api, version) because a
+  // revision owns its endpoints/schemas outright: switching versions must
+  // refetch rather than reuse another revision's rows.
+  catalogApis: (args?: object) => wsKey("catalog-apis", args),
+  catalogApi: (ref: string) => wsKey("catalog-api", ref),
+  catalogVersions: (ref: string) => wsKey("catalog-versions", ref),
+  catalogVersion: (id: string) => wsKey("catalog-version", id),
+  catalogVersionRaw: (id: string) => wsKey("catalog-version-raw", id),
+  catalogEndpoints: (ref: string, args?: object) => wsKey("catalog-endpoints", ref, args),
+  catalogEndpoint: (id: string) => wsKey("catalog-endpoint", id),
+  catalogSchemas: (ref: string, args?: object) => wsKey("catalog-schemas", ref, args),
+  catalogSchema: (id: string) => wsKey("catalog-schema", id),
+  catalogEvents: (ref: string, args?: object) => wsKey("catalog-events", ref, args),
+  catalogApiMetrics: (ref: string, args?: object) => wsKey("catalog-api-metrics", ref, args),
+  catalogEndpointMetrics: (id: string, args?: object) => wsKey("catalog-endpoint-metrics", id, args),
+
+  models: (args?: object) => wsKey("models", args),
+  modelProviders: () => wsKey("model-providers"),
+  stateMachines: (args?: object) => wsKey("state-machines", args),
+
+  apps: () => wsKey("apps"),
+  appInstalls: (args?: object) => wsKey("app-installs", args),
+
+  // PLAN_6 A0 — the Application entity. Distinct from `apps` above, which is the
+  // installable-app catalog: same word, different product surface.
+  applications: (args?: object) => wsKey("applications", args),
+  application: (id: string) => wsKey("applications", id),
+  applicationEnvironments: (id: string) => wsKey("applications", id, "environments"),
+  applicationDeployments: (id: string, limit?: number) => wsKey("applications", id, "deployments", limit),
+  applicationTimeline: (id: string, args?: object) => wsKey("applications", id, "timeline", args),
+  // PLAN_6 A3 — failure explanations and the two-mode log view
+  applicationFailures: (id: string, limit?: number) => wsKey("applications", id, "failures", limit),
+  applicationFailure: (id: string, ref: string) => wsKey("applications", id, "failure", ref),
+  applicationLogs: (id: string, args?: object) => wsKey("applications", id, "logs", args),
+  // PLAN_6 A4 — variables, secrets and the promotion diff, per environment
+  applicationVars: (id: string, envId: string) => wsKey("applications", id, "vars", envId),
+  applicationVarsDiff: (id: string, envId: string, fromEnvId: string) =>
+    wsKey("applications", id, "vars", envId, "diff", fromEnvId),
+  // PLAN_6 A5 — domains and scaling
+  applicationDomains: (id: string) => wsKey("applications", id, "domains"),
+  applicationScaling: (id: string, envId?: string) => wsKey("applications", id, "scaling", envId),
+  // PLAN_6 A6 — app metrics and the workspace infrastructure rollup
+  applicationMetrics: (id: string, args?: object) => wsKey("applications", id, "metrics", args),
+  applicationsSummary: () => wsKey("applications-summary"),
+  // PLAN_6 A7 — pipeline builder, template switch preview, changes, approvals
+  applicationPipeline: (id: string, envId?: string) => wsKey("applications", id, "pipeline", envId),
+  applicationChanges: (id: string, args?: object) => wsKey("applications", id, "changes", args),
+  applicationApprovals: (id: string, limit?: number) => wsKey("applications", id, "approvals", limit),
+  adoptable: () => wsKey("applications-adoptable"),
+
+  infraNodes: (args?: object) => wsKey("infra-nodes", args),
+  fleetTokens: () => wsKey("infra-fleet-tokens"),
+  nodeCommands: (nodeId: string, args?: object) => wsKey("node-commands", { nodeId, ...args }),
+  nodeCommand: (commandId: string) => wsKey("node-command", commandId),
+  nodePolicy: (nodeId: string) => wsKey("node-policy", nodeId),
+  nodeCredential: (nodeId: string) => wsKey("node-credential", nodeId),
+
+  // PLAN_2 P5 — shedding. Keyed per node: the graph, the plan, and the controller
+  // state are all node-scoped, and a fleet-wide key would refetch the wrong things.
+  servicePriorities: (nodeId: string) => wsKey("service-priorities", nodeId),
+  sheddingSettings: (nodeId: string) => wsKey("shedding-settings", nodeId),
+  sheddingState: (nodeId: string) => wsKey("shedding-state", nodeId),
+  sheddingPlan: (nodeId: string) => wsKey("shedding-plan", nodeId),
+  sheddingEvents: (nodeId: string, args?: object) => wsKey("shedding-events", nodeId, args),
+
+  // PLAN_2 P6 — file browser + transfers
+  nodeFiles: (nodeId: string, path: string) => wsKey("node-files", nodeId, path),
+  nodeFileContent: (nodeId: string, path: string) => wsKey("node-file-content", nodeId, path),
+  nodeTransfers: (nodeId: string, args?: object) => wsKey("node-transfers", nodeId, args),
+
+  // PLAN_5 K0/K1 — Kubernetes. Live reads are keyed by (cluster, kind, query)
+  // because a kind list is a live API-server call: two namespaces are two
+  // different reads, not one cached list filtered client-side.
+  k8sMeta: () => globalKey("k8s-meta"),
+  k8sClusters: (args?: object) => wsKey("k8s-clusters", args),
+  k8sCluster: (id: string) => wsKey("k8s-clusters", id),
+  k8sClusterHealth: (id: string, limit?: number) => wsKey("k8s-cluster-health", id, limit),
+  k8sAdoptable: (args?: object) => wsKey("k8s-adoptable", args),
+  k8sOverview: (id: string) => wsKey("k8s-overview", id),
+  k8sResources: (id: string, kind: string, args?: object) => wsKey("k8s-resources", id, kind, args),
+  k8sResource: (id: string, kind: string, namespace: string, name: string) =>
+    wsKey("k8s-resource", id, kind, namespace, name),
+  k8sOwners: (id: string, kind: string, namespace: string, name: string) =>
+    wsKey("k8s-owners", id, kind, namespace, name),
+  k8sEvents: (id: string, args?: object) => wsKey("k8s-events", id, args),
+  k8sLogs: (id: string, args?: object) => wsKey("k8s-logs", id, args),
+  k8sNodeMetrics: (id: string) => wsKey("k8s-node-metrics", id),
+  k8sPodMetrics: (id: string, namespace?: string) => wsKey("k8s-pod-metrics", id, namespace),
+
+  // K2 — operations log and role bindings
+  k8sOperations: (args?: object) => wsKey("k8s-operations", args),
+  k8sRollout: (id: string, args?: object) => wsKey("k8s-rollout", id, args),
+  k8sBindings: (args?: object) => wsKey("k8s-bindings", args),
+
+  // K3 — fleet views. All three read the backend's cached health + resource
+  // tables, so they are cheap to poll and stay useful while clusters are down.
+  k8sFleet: () => wsKey("k8s-fleet"),
+  k8sSearch: (args?: object) => wsKey("k8s-search", args),
+  k8sCompare: (ids: string[]) => wsKey("k8s-compare", ids.join(",")),
+
+  remediationPolicies: (args?: object) => wsKey("remediation-policies", args),
+  remediationPolicy: (id: string) => wsKey("remediation-policies", id),
+  remediationExecutions: (args?: object) => wsKey("remediation-executions", args),
+  remediationExecution: (id: string) => wsKey("remediation-executions", id),
+  remediationSettings: () => wsKey("remediation-settings"),
+  remediationActions: () => wsKey("remediation-actions"),
+  maintenanceWindows: () => wsKey("maintenance-windows"),
+  remediationTargetPreview: (target: object) => wsKey("remediation-target-preview", target),
+
+  cloudAccounts: (args?: object) => wsKey("cloud-accounts", args),
+  cloudAccount: (id: string) => wsKey("cloud-accounts", id),
+
+  // Cloudflare (CLOUDFLARE.md C0). Keyed under the cloud account id so every
+  // zone read for one account invalidates together after a write.
+  cloudflareAccounts: () => wsKey("cloudflare"),
+  cloudflareCaps: (accountId: string, args?: object) => wsKey("cloudflare", accountId, "caps", args),
+  cloudflareZones: (accountId: string, args?: object) => wsKey("cloudflare", accountId, "zones", args),
+  cloudflareZone: (accountId: string, zoneId: string, part?: string, args?: object) =>
+    wsKey("cloudflare", accountId, "zones", zoneId, part, args),
+  /** C3 Workers analytics is account-wide — a Worker can serve several zones or none */
+  cloudflareWorkers: (accountId: string, args?: object) =>
+    wsKey("cloudflare", accountId, "workers", args),
+
+  pages: (args?: object) => wsKey("pages", args),
+  pageTree: (args?: object) => wsKey("pages", "tree", args),
+  page: (id: string) => wsKey("pages", id),
+  pageBlocks: (id: string) => wsKey("pages", id, "blocks"),
+  pageVersions: (id: string, args?: object) => wsKey("pages", id, "versions", args),
+  pageVersion: (id: string, versionId: string) => wsKey("pages", id, "versions", versionId),
+  pageAttachments: (id: string, args?: object) => wsKey("pages", id, "attachments", args),
+  pagePresence: (id: string) => wsKey("pages", id, "presence"),
+  pageSearch: (q: string, args?: object) => wsKey("pages", "search", q, args),
+
+  apiTokens: () => wsKey("api-tokens"),
+
+  // Elasticsearch index administration — keyed by (source, index) because an
+  // index pattern and a concrete index are different reads of the same cluster.
+  esIndexSettings: (sourceId: string, index: string) => wsKey("es-index-settings", sourceId, index),
+  esIndexMeta: (sourceId: string, index: string) => wsKey("es-index-meta", sourceId, index),
+  esIlmPolicies: (sourceId: string) => wsKey("es-ilm-policies", sourceId),
+
+  // PLAN_7 T1 — telemetry collector desired state + reported health, per node
+  telemetryCollectors: () => wsKey("telemetry-collectors"),
+  telemetryCollector: (nodeId: string) => wsKey("telemetry-collectors", nodeId),
+  telemetryRendered: (nodeId: string) => wsKey("telemetry-collectors", nodeId, "rendered"),
+
+  // PLAN_7 T2/T3 — the platform's own log and trace store
+  telemetryLogFields: () => wsKey("telemetry-log-fields"),
+  telemetryLogFacets: (args?: object) => wsKey("telemetry-log-facets", args),
+  telemetryTraces: (args?: object) => wsKey("telemetry-traces", args),
+  telemetryTrace: (traceId: string) => wsKey("telemetry-traces", traceId),
+  telemetryTraceLogs: (traceId: string, spanId?: string) =>
+    wsKey("telemetry-traces", traceId, "logs", spanId ?? "all"),
+  telemetryTraceOps: (service?: string) => wsKey("telemetry-trace-ops", service ?? "all"),
+  telemetryServiceEdges: (args?: object) => wsKey("telemetry-service-edges", args),
+
+  // PLAN_7 T4 — services discovered from the telemetry they emit
+  telemetryDetectedServices: (args?: object) => wsKey("telemetry-detected-services", args),
+
+  // PLAN_7 T6 — "has anything arrived yet?" behind the onboarding wizard
+  telemetryArrival: (args?: object) => wsKey("telemetry-arrival", args),
+  telemetryIngestInfo: () => wsKey("telemetry-ingest-info"),
+
+  // PLAN_9 N1 — assistant conversations and the workspace's model choice
+  assistantSettings: () => wsKey("assistant-settings"),
+  assistantTools: (scope?: string) => wsKey("assistant-tools", scope),
+  assistantSessions: () => wsKey("assistant-sessions"),
+  assistantSession: (id: string) => wsKey("assistant-sessions", id),
+  assistantMessages: (sessionId: string) => wsKey("assistant-sessions", sessionId, "messages"),
+
+  // PLAN_9 N7 — scoped sessions. Nested under "assistant-sessions" on purpose: the
+  // invalidation every turn already fires covers a drawer's list as well as the page's.
+  assistantScopes: () => wsKey("assistant-scopes"),
+  assistantScopedSessions: (args?: object) => wsKey("assistant-sessions", "scoped", args),
+
+  // PLAN_9 N6 — changes the assistant proposed, and their decisions
+  assistantActionRequests: (args?: object) => wsKey("assistant-action-requests", args),
+
+  // PLAN_9 N5 — assistant health, aggregated out of the event store
+  assistantStats: (range?: string) => wsKey("assistant-stats", range),
+
+  // PLAN_9 N4 — the documentation index behind retrieval
+  assistantContextStatus: () => wsKey("assistant-context-status"),
+  assistantContextDocuments: (args?: object) => wsKey("assistant-context-documents", args),
+
+  // PLAN_10 Phase 1 — support operations domain
+  supportOverview: () => wsKey("support-overview"),
+  supportCustomers: (args?: object) => wsKey("support-customers", args),
+  supportCustomer: (id: string) => wsKey("support-customers", id),
+  supportCases: (args?: object) => wsKey("support-cases", args),
+  supportCase: (id: string) => wsKey("support-cases", id),
+  supportCaseMessages: (id: string) => wsKey("support-cases", id, "messages"),
+  supportCaseTimeline: (id: string) => wsKey("support-cases", id, "timeline"),
+  supportCaseTasks: (id: string) => wsKey("support-cases", id, "tasks"),
+  supportCaseLinks: (id: string) => wsKey("support-cases", id, "links"),
+  supportSlaPolicies: () => wsKey("support-sla-policies"),
+  supportCaseEvidence: (id: string) => wsKey("support-cases", id, "evidence"),
+  // PLAN_10 Phase 3 — channel adapters
+  supportChannels: () => wsKey("support-channels"),
+  supportCaseConversations: (id: string) => wsKey("support-cases", id, "conversations"),
+  // PLAN_10 Phase 5 — workflow automation on a case
+  supportCaseWorkflowRuns: (id: string) => wsKey("support-cases", id, "workflow-runs"),
+  // PLAN_10 Phase 6 — observability + deployment correlation
+  supportCaseCorrelations: (id: string) => wsKey("support-cases", id, "correlations"),
+  supportCaseTechnicalLinks: (id: string) => wsKey("support-cases", id, "technical-links"),
+  supportCaseTechnicalTimeline: (id: string) => wsKey("support-cases", id, "technical-timeline"),
+  // PLAN_10 Phase 8 — workspace support policy + spilled evidence payloads
+  supportSettings: () => wsKey("support-settings"),
+  supportEvidencePayload: (evidenceId: string) => wsKey("support-evidence", evidenceId, "payload"),
+  // PLAN_10 Phase 7 — customer portal
+  supportPortalSettings: () => wsKey("support-portal-settings"),
+  supportPortalCases: () => wsKey("support-portal-cases"),
+};

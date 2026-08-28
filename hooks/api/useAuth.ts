@@ -1,0 +1,52 @@
+// Auth hooks: current user + login/register/logout mutations. On success these
+// sync the auth store (active workspace) and the ['me'] query cache.
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import type { LoginInput, RegisterInput } from "@/lib/api/endpoints/auth";
+import { useAuthStore } from "@/lib/auth-store";
+import { queryKeys } from "./queryKeys";
+
+export function useMe(enabled = true) {
+  const setMe = useAuthStore((s) => s.setMe);
+  return useQuery({
+    queryKey: queryKeys.me(),
+    queryFn: async () => {
+      const me = await api.auth.me();
+      setMe(me);
+      return me;
+    },
+    enabled,
+    retry: false,
+    staleTime: 60_000,
+  });
+}
+
+export function useLogin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: LoginInput) => api.auth.login(input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.me() }),
+  });
+}
+
+export function useRegister() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: RegisterInput) => api.auth.register(input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.me() }),
+  });
+}
+
+export function useLogout() {
+  const qc = useQueryClient();
+  const clear = useAuthStore((s) => s.clear);
+  return useMutation({
+    mutationFn: () => api.auth.logout(),
+    onSuccess: () => {
+      clear();
+      qc.clear();
+    },
+  });
+}

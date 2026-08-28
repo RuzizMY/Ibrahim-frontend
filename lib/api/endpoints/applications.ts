@@ -1,0 +1,936 @@
+// PLAN_6 A0 — the Application façade. One entity owning source + build +
+// environments + deployments; it POINTS AT the shipped CI project and deploy
+// service rather than replacing them, so /pipelines and /deployments keep working.
+import { get, post, put, patch, del } from "../client";
+import type { Environment, ListQuery, Page } from "../types";
+import type { Deployment } from "./deployments";
+
+export type AppKind = "web" | "api" | "static" | "docker" | "worker" | "k8s";
+export type AppStatus = "never_deployed" | "deploying" | "healthy" | "failed";
+export type AppEnvSlot = Environment;
+
+/**
+ * A1 detection output — stored verbatim on the app, shown in the wizard for
+ * review. `confidence` + `needsReview` decide whether the wizard prefills or asks
+ * (§8): a confidently wrong build command is worse than an empty one.
+ */
+export interface AppDetected {
+  stack?: string[];
+  framework?: string | null;
+  language?: string | null;
+  kind?: AppKind;
+  packageManager?: string | null;
+  installCommand?: string | null;
+  buildCommand?: string | null;
+  startCommand?: string | null;
+  testCommand?: string | null;
+  port?: number | null;
+  rootDir?: string;
+  dockerfilePath?: string | null;
+  nodeVersion?: string | null;
+  monorepo?: boolean;
+  monorepoPackages?: string[];
+  monorepoNote?: string | null;
+  confidence?: number;
+  needsReview?: boolean;
+  /** files and dependencies that produced this answer */
+  evidence?: string[];
+  probedAt?: string;
+}
+
+/** `POST /applications/detect` — the resolved ref plus everything above. */
+export interface DetectionResult extends AppDetected {
+  ref: string;
+  /** PLAN_11 R5 §9 — the template this stack + kind should start from */
+  recommendedTemplate?: PipelineTemplate;
+}
+
+export interface DetectInput {
+  connectionId: string;
+  repo: string;
+  ref?: string;
+  /** re-run inside a monorepo package */
+  rootDir?: string;
+  /** PLAN_11 R5 §9 — what the user said they are deploying; biases a tie only */
+  kind?: AppKind;
+}
+
+/** Repository binding created with the application (A1). */
+export interface ApplicationSource {
+  connectionId: string;
+  repo: string;
+  defaultBranch?: string;
+}
+
+/** The reviewed config A2 provisions a pipeline + deploy service from. */
+export interface AppConfig {
+  buildCommand?: string | null;
+  startCommand?: string | null;
+  installCommand?: string | null;
+  port?: number | null;
+  rootDir?: string;
+  dockerfilePath?: string | null;
+  nodeVersion?: string | null;
+  template?: "simple" | "automatic" | "safe" | "enterprise";
+}
+
+export interface AppEnvironment {
+  id: string;
+  appId: string;
+  name: string;
+  slot: AppEnvSlot;
+  branchPattern: string;
+  autoDeploy: boolean;
+  targetId: string | null;
+  requiresApproval: boolean;
+  order: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Application {
+  id: string;
+  workspaceId: string;
+  slug: string;
+  name: string;
+  description: string;
+  kind: AppKind;
+  projectId: string | null;
+  serviceId: string | null;
+  detected: AppDetected;
+  config: AppConfig;
+  /** derived on read from deployments + pipeline runs — never authored here */
+  status: AppStatus;
+  currentDeploymentId: string | null;
+  lastDeployedAt: string | null;
+  version: string | null;
+  commitSha: string | null;
+  lastEnvironment: Environment | null;
+  labels: string[];
+  archivedAt: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+  /** present on detail + create responses */
+  environments?: AppEnvironment[];
+  /** present on list + detail when the app is bound to a CI project */
+  repo?: { repo: string; defaultBranch: string; framework: string | null } | null;
+}
+
+export interface ListApplicationsQuery extends ListQuery {
+  status?: AppStatus;
+  kind?: AppKind;
+  label?: string;
+  q?: string;
+  includeArchived?: boolean;
+}
+
+export interface CreateApplicationInput {
+  name: string;
+  slug?: string;
+  description?: string;
+  kind?: AppKind;
+  projectId?: string | null;
+  serviceId?: string | null;
+  detected?: AppDetected;
+  config?: AppConfig;
+  labels?: string[];
+  environments?: AppEnvSlot[];
+  targetId?: string | null;
+  /** bind a repository at create time — mutually exclusive with projectId */
+  source?: ApplicationSource;
+}
+
+export type UpdateApplicationInput = Partial<
+  Pick<CreateApplicationInput, "name" | "description" | "kind" | "projectId" | "serviceId" | "detected" | "config" | "labels">
+> & { archived?: boolean };
+
+export interface AdoptApplicationInput {
+  projectId?: string;
+  serviceId?: string;
+  name?: string;
+  kind?: AppKind;
+  environments?: AppEnvSlot[];
+}
+
+/** CI projects / deploy services no Application wraps yet. */
+export interface Adoptable {
+  projects: {
+    id: string;
+    name: string;
+    slug: string;
+    repo: string;
+    defaultBranch: string;
+    framework: string | null;
+  }[];
+  services: { id: string; name: string; slug: string; projectId: string | null; targetId: string }[];
+}
+
+// ── A2: Magic Deploy + timeline ────────────────────────────────────────────
+
+/** §33's eight phases plus the terminal failure states, projected from events. */
+export type AppEventPhase =
+  | "pending"
+  | "queued"
+  | "building"
+  | "testing"
+  | "packaging"
+  | "deploying"
+  | "health_check"
+  | "success"
+  | "failed"
+  | "canceled"
+  | "rolled_back";
+
+export type AppEventStatus = "info" | "running" | "success" | "failed" | "skipped";
+
+export interface AppDeployEvent {
+  id: string;
+  appId: string;
+  deploymentId: string | null;
+  runId: string | null;
+  environmentId: string | null;
+  type: string;
+  phase: AppEventPhase;
+  status: AppEventStatus;
+  message: string;
+  durationMs: number | null;
+  data: Record<string, unknown>;
+  at: string;
+}
+
+/** One deploy attempt — a build and the deployment it triggered are one box. */
+export interface TimelineAttempt {
+  deploymentId: string | null;
+  runId: string | null;
+  phase: AppEventPhase;
+  startedAt: string;
+  finishedAt: string | null;
+  events: AppDeployEvent[];
+}
+
+export interface Timeline {
+  phase: AppEventPhase;
+  attempts: TimelineAttempt[];
+  events: AppDeployEvent[];
+  /** SSE channel to subscribe to for live updates */
+  channel: string;
+}
+
+export interface DeployInput {
+  environmentId?: string;
+  branch?: string;
+  sha?: string;
+}
+
+export interface DeployResult {
+  runId: string | null;
+  deploymentId: string | null;
+  environmentId: string;
+  phase: "queued" | "deploying";
+}
+
+export interface ProvisionResult {
+  serviceId: string;
+  imageBase: string;
+  created: boolean;
+}
+
+export interface CreateEnvironmentInput {
+  name: string;
+  slot: AppEnvSlot;
+  branchPattern?: string;
+  autoDeploy?: boolean;
+  targetId?: string | null;
+  requiresApproval?: boolean;
+  order?: number;
+}
+
+export type UpdateEnvironmentInput = Partial<CreateEnvironmentInput>;
+
+// ── A3: failure UX (§14) + two-mode logs (§15) ────────────────────────────
+
+/** The bounded set of things "Fix Automatically" may do. Anything else is manual. */
+export type FixAction =
+  | "add_env_var"
+  | "change_port"
+  | "raise_memory"
+  | "set_registry_credentials"
+  | "retry";
+
+/**
+ * The stored fix. `action` null means the platform explains but does not act —
+ * which is the honest answer for a failing test or a full cluster.
+ */
+export interface FailureFix {
+  action: FixAction | null;
+  target?: string;
+  params?: Record<string, unknown>;
+  label?: string;
+  /** what the user still has to supply before the button can run */
+  needs?: ("value" | "confirmation")[];
+  /** §14 "Recommended fix", always present */
+  text: string;
+}
+
+export interface AppFailure {
+  id: string;
+  appId: string;
+  deploymentId: string | null;
+  runId: string | null;
+  environmentId: string | null;
+  /** rule code — `missing_env_var`, `oom_killed`, … or `unknown` */
+  cause: string;
+  source: "pipeline" | "deployment" | "k8s" | "unknown";
+  phase: AppEventPhase;
+  /** §14 what happened */
+  what: string;
+  /** §14 why it happened */
+  why: string;
+  fix: FailureFix | null;
+  /** 0..100 — zero means "we did not recognise this", and the UI says so */
+  confidence: number;
+  logTail: string[];
+  resolvedBy: { action?: string; userId?: string; at?: string; result?: string; applied?: boolean } | null;
+  resolvedAt: string | null;
+  createdAt: string;
+}
+
+export interface AutofixInput {
+  /** required when `fix.needs` includes "value" */
+  value?: string;
+  isSecret?: boolean;
+  /** §38 Rule 8 — production changes want the environment name typed back */
+  confirmEnvironment?: string;
+}
+
+export interface AutofixResult {
+  action: FixAction;
+  applied: boolean;
+  message: string;
+  /** the change only takes effect on the next deploy */
+  redeployRequired: boolean;
+  deploymentId?: string | null;
+  runId?: string | null;
+  failure: AppFailure | null;
+}
+
+export interface AppLogLine {
+  stream: string;
+  line: string;
+  t: string;
+  jobId?: string;
+  stepId?: string;
+}
+
+interface AppLogsBase {
+  origin: "pipeline" | "deployment" | null;
+  sourceId: string | null;
+  deploymentId: string | null;
+  runId: string | null;
+  status: string | null;
+  /** the attempt is still running, so more lines are coming */
+  live: boolean;
+  /** SSE channel carrying the live continuation */
+  channel: string | null;
+}
+
+export interface TechnicalLogs extends AppLogsBase {
+  mode: "technical";
+  lines: AppLogLine[];
+}
+
+export interface SimpleLogs extends AppLogsBase {
+  mode: "simple";
+  /** one to three plain sentences */
+  sentences: string[];
+  cause: string | null;
+  evidence: string[];
+  lineCount: number;
+}
+
+export type AppLogs = TechnicalLogs | SimpleLogs;
+
+export interface AppLogsQuery {
+  mode?: "simple" | "technical";
+  deploymentId?: string;
+  runId?: string;
+  limit?: number;
+}
+
+// ── A4: variables, secrets, promotion (§16) ───────────────────────────────
+
+/**
+ * A variable as the API returns it. A secret is `set: true` with `value: null`
+ * and stays that way forever after the write (§28) — the browser never receives
+ * a secret value, not on read and not through a promotion.
+ */
+export interface AppVar {
+  key: string;
+  isSecret: boolean;
+  set: boolean;
+  value: string | null;
+  updatedAt: string;
+}
+
+export interface AppVarsResponse {
+  environment: AppEnvironment;
+  items: AppVar[];
+  /** stored but not running: edited after the last deploy to this environment */
+  pendingRestart: boolean;
+  changedAt: string | null;
+  deployedAt: string | null;
+}
+
+export interface AppVarInput {
+  key: string;
+  /** omit only to flip an existing plain variable to secret */
+  value?: string;
+  isSecret?: boolean;
+}
+
+export interface PutVarsInput {
+  vars: AppVarInput[];
+  /** §38 Rule 8 — production writes want the environment name typed back */
+  confirmEnvironment?: string;
+  redeploy?: boolean;
+}
+
+export type VarDiffKind = "added" | "changed" | "removed" | "unchanged";
+
+export interface VarDiffEntry {
+  key: string;
+  kind: VarDiffKind;
+  isSecret: boolean;
+  /** plain values only — a secret is null on both sides */
+  fromValue: string | null;
+  toValue: string | null;
+}
+
+export interface VarDiff {
+  from: { environmentId: string; name: string; slot: AppEnvSlot };
+  to: { environmentId: string; name: string; slot: AppEnvSlot };
+  entries: VarDiffEntry[];
+  counts: Record<VarDiffKind, number>;
+}
+
+export interface CopyVarsInput {
+  fromEnvironmentId: string;
+  /** what the user ticked in the diff — omitted copies everything */
+  keys?: string[];
+  overwrite?: boolean;
+  /** delete target keys the source lacks — the only irreversible option here */
+  prune?: boolean;
+  confirmEnvironment?: string;
+  redeploy?: boolean;
+}
+
+export interface CopyVarsResult {
+  added: string[];
+  updated: string[];
+  removed: string[];
+  skipped: string[];
+  pendingRestart: boolean;
+  changedAt: string | null;
+  deployedAt: string | null;
+  deploy: DeployResult | null;
+}
+
+export interface PutVarsResult {
+  updated: number;
+  pendingRestart: boolean;
+  changedAt: string | null;
+  deployedAt: string | null;
+  deploy: DeployResult | null;
+}
+
+// ── A5: domains + SSL (§17) ───────────────────────────────────────────────
+
+export type DomainStatus = "pending" | "active" | "error";
+export type SslStatus = "pending" | "issued" | "failed";
+export type DomainProvider = "manual" | "cloudflare";
+export type AcmeState = "none" | "pending" | "issued" | "failed" | "unsupported";
+
+export interface DnsRecord {
+  type: "CNAME" | "A";
+  name: string;
+  value: string;
+}
+
+export interface AppDomain {
+  id: string;
+  appId: string;
+  environmentId: string | null;
+  domain: string;
+  status: DomainStatus;
+  sslStatus: SslStatus;
+  provider: DomainProvider;
+  cloudAccountId: string | null;
+  /**
+   * The Cloudflare binding (C5). Null until we published the record for the
+   * user; together with `cloudAccountId` it is everything the domain card's
+   * Cloudflare strip needs — there is no second place to bind a domain to a zone.
+   */
+  zoneId: string | null;
+  recordId: string | null;
+  /** the record to publish — null once we published it through the provider */
+  record: DnsRecord | null;
+  /** where the record must point: ingress hostname or load-balancer IP */
+  target: string;
+  routing: Record<string, unknown>;
+  acmeState: AcmeState;
+  certExpiresAt: string | null;
+  lastCheckAt: string | null;
+  lastError: string | null;
+  createdAt: string;
+}
+
+export interface CreateDomainInput {
+  domain: string;
+  environmentId?: string;
+  provider?: DomainProvider;
+  /** required when the provider publishes the record for the user */
+  cloudAccountId?: string | null;
+}
+
+// ── A5: scaling (§18) ─────────────────────────────────────────────────────
+
+/** One row, two renderings (§3): the stepper and the Advanced targets. */
+export interface ScalingIntent {
+  instances: number;
+  autoscale: boolean;
+  minInstances: number;
+  maxInstances: number;
+  cpuTargetPct: number;
+  memoryTargetPct: number | null;
+}
+
+export interface LiveScaling {
+  replicas: number | null;
+  readyReplicas: number | null;
+  hpa: {
+    min: number;
+    max: number;
+    current: number | null;
+    desired: number | null;
+    cpuTargetPct: number | null;
+  } | null;
+}
+
+/**
+ * PLAN_11 R3 §29 — graceful shutdown. A property of the workload rather than of
+ * one environment, surfaced here because this is where someone asking "why did
+ * my deploy drop requests" comes looking. Takes effect on the next deploy.
+ */
+export interface DrainConfig {
+  gracePeriodSeconds: number;
+  preStopSleepSeconds: number;
+}
+
+export interface AppScaling extends ScalingIntent {
+  environment: AppEnvironment;
+  appliedAt: string | null;
+  lastError: string | null;
+  drain: DrainConfig | null;
+  /** what the cluster is running — null when it cannot be read */
+  live: LiveScaling | null;
+}
+
+export interface PutScalingInput extends Partial<ScalingIntent> {
+  environmentId?: string;
+  confirmEnvironment?: string;
+  /** omitted leaves it alone; explicit null clears it to the cluster defaults */
+  drain?: DrainConfig | null;
+}
+
+export interface PutScalingResult extends AppScaling {
+  applied: boolean;
+  mode: "replicas" | "hpa" | "none";
+  message: string;
+}
+
+// ── A6: metrics (§21) + infrastructure summary (§20) ──────────────────────
+
+export type AppMetricKey = "cpu" | "memory" | "instances" | "restarts" | "requests" | "latency" | "errors";
+export type MetricRange = "15m" | "1h" | "6h" | "24h" | "7d";
+
+export interface MetricPoint {
+  time: string;
+  value: number | null;
+  p50?: number | null;
+  p95?: number | null;
+  p99?: number | null;
+}
+
+export interface RuntimeSample {
+  /** millicores across every pod */
+  cpu: number | null;
+  /** bytes across every pod */
+  memory: number | null;
+  instances: number | null;
+  restarts: number | null;
+}
+
+export interface AppMetrics {
+  environment: AppEnvironment;
+  environmentId: string;
+  range: MetricRange;
+  step: number;
+  series: Record<AppMetricKey, MetricPoint[]>;
+  /** why a chart is empty: nothing collects it yet vs it really is zero */
+  sources: Record<AppMetricKey, "runtime" | "probe" | "none">;
+  current: RuntimeSample;
+  monitoredServiceId: string | null;
+  /** deploys inside the window — the annotations that explain a spike */
+  deployMarkers: { id: string; at: string; version: string; status: string }[];
+}
+
+export interface InfrastructureSummary {
+  applications: { total: number; healthy: number; deploying: number; failed: number; neverDeployed: number };
+  deployments: { last24h: number; failed24h: number; healthy: number };
+  clusters: { total: number; connected: number; nodes: number; nodesReady: number; pods: number };
+  nodes: { total: number; online: number; offline: number };
+  utilization: { cpuPct: number | null; memoryPct: number | null };
+}
+
+// ── A7: pipeline builder + templates (§10, §11, §12) ──────────────────────
+
+export type PipelineTemplate = "simple" | "automatic" | "safe" | "enterprise";
+
+export interface PipelineStepDef {
+  name?: string;
+  uses?: string;
+  run?: string;
+  with?: Record<string, unknown>;
+  /** PLAN_11 §17 — run even when an earlier step in the job failed */
+  always?: boolean;
+  /** PLAN_11 R1 §43 — wall-clock cap for this step alone */
+  timeoutSeconds?: number;
+  /** PLAN_11 R1 §43 — `attempts` is the total number of tries; 1 is no retry */
+  retry?: { attempts?: number; backoffSeconds?: number };
+  /** PLAN_11 R1 §43 — the step may fail without failing the job (refused on `deploy`/`docker-push`) */
+  continueOnError?: boolean;
+}
+
+/** PLAN_11 R1 §16 — what the job asks the runner for; the runner clamps it. */
+export interface PipelineResourcesDef {
+  cpus?: number;
+  memoryMb?: number;
+  diskMb?: number;
+}
+
+/** PLAN_11 §18 — a sidecar container the job's steps reach by `id` as a hostname. */
+export interface PipelineServiceDef {
+  id: string;
+  image: string;
+  env?: Record<string, string>;
+  ports?: number[];
+  command?: string[];
+  ready?: { logContains?: string; healthcheck?: boolean; timeoutSeconds?: number };
+}
+
+export interface PipelineJobDef {
+  id: string;
+  name: string;
+  runsOn: string;
+  needs: string[];
+  services?: PipelineServiceDef[];
+  /** PLAN_11 R1 §16 — cpu / memory / disk request for this job's container */
+  resources?: PipelineResourcesDef;
+  steps: PipelineStepDef[];
+}
+
+export interface PipelineDefinition {
+  triggers: { push: { branches: string[] }; manual: boolean };
+  jobs: PipelineJobDef[];
+}
+
+export interface PipelineStepView {
+  name: string;
+  uses: string | null;
+  run: string | null;
+  with: Record<string, unknown>;
+  /** PLAN_11 §17 — runs even when an earlier step in the job failed */
+  always?: boolean;
+  /** PLAN_11 R1 §43 — the controls the definition carries for this step */
+  timeoutSeconds?: number | null;
+  retry?: { attempts: number; backoffSeconds: number } | null;
+  continueOnError?: boolean;
+  /** last run's outcome for this step */
+  status: string | null;
+  durationMs: number | null;
+  image: string | null;
+  /** PLAN_11 §17 — counts a `test-report` step recorded on the last run */
+  tests?: { total: number; passed: number; failed: number; skipped: number; durationMs: number } | null;
+  /** PLAN_11 §19 — what a `http-test` step checked on the last run */
+  checks?: { total: number; passed: number; failed: number } | null;
+  /** PLAN_11 R2 §12 — what a `scan` step found on the last run */
+  scan?: { kind: string; critical: number; high: number; medium: number; low: number; unknown: number } | null;
+  /** PLAN_11 R1 §43 — tries the last run spent here; null when it ran once */
+  attempts?: number | null;
+  /** PLAN_11 R1 §43 — it failed, and `continueOnError` let the job carry on */
+  tolerated?: boolean;
+}
+
+export interface PipelineJobView {
+  id: string;
+  name: string;
+  runsOn: string;
+  /** PLAN_11 §18 — sidecars this job's steps can reach */
+  services?: { id: string; image: string; ports: number[] }[];
+  /** PLAN_11 R1 §16 — what this job asks the runner for */
+  resources?: PipelineResourcesDef | null;
+  needs: string[];
+  steps: PipelineStepView[];
+  status: string | null;
+}
+
+export interface PipelineView {
+  projectId: string | null;
+  /** `visual` is editable; `yaml` is read-only and lives in the repository */
+  sourceType: "visual" | "yaml" | "none";
+  yamlPath: string | null;
+  template: PipelineTemplate | null;
+  definition: PipelineDefinition | null;
+  jobs: PipelineJobView[];
+  /** the approval node the canvas draws — derived from the environment */
+  approval: { environmentId: string; environmentName: string; required: boolean } | null;
+  lastRun: {
+    id: string;
+    number: number;
+    status: string;
+    branch: string | null;
+    sha: string | null;
+    createdAt: string;
+    durationMs: number | null;
+  } | null;
+  templates: { id: PipelineTemplate; title: string; summary: string; audience: string; current: boolean }[];
+}
+
+export interface PipelineDiff {
+  addedJobs: string[];
+  removedJobs: string[];
+  changedJobs: string[];
+  addedSteps: { job: string; step: string }[];
+  removedSteps: { job: string; step: string }[];
+}
+
+export interface TemplateSwitchInput {
+  template: PipelineTemplate;
+  environmentId?: string;
+  /** false previews the diff, true commits to it */
+  apply?: boolean;
+  stagingSlot?: AppEnvSlot | null;
+}
+
+/**
+ * PLAN_11 R5 §38 — `POST /applications/detect/pipeline`. The model proposes, the
+ * server's schema decides, and nothing is stored unless `apply` says so (which
+ * needs an `appId`, because there is nothing to store it on before then).
+ */
+export interface GeneratePipelineInput {
+  appId?: string;
+  environmentId?: string;
+  environmentSlot?: AppEnvSlot;
+  stagingSlot?: AppEnvSlot | null;
+  branch?: string;
+  kind?: AppKind;
+  detected?: AppDetected;
+  config?: AppConfig;
+  template?: PipelineTemplate;
+  /** false skips the model and returns the deterministic template */
+  useModel?: boolean;
+  /** a proposal the user already reviewed — re-pinned, never re-generated */
+  definition?: PipelineDefinition;
+  apply?: boolean;
+}
+
+export interface PipelineProposal {
+  template: PipelineTemplate;
+  /** `model` proposed it · `template` generated it · `reviewed` is one handed back */
+  source: "model" | "template" | "reviewed";
+  definition: PipelineDefinition;
+  /** what the template alone produces — what the diff is against */
+  baseline: PipelineDefinition;
+  diff: PipelineDiff;
+  notes: string[];
+  /** what the server refused to take from the proposal, and why */
+  warnings: string[];
+  model: { id: string; name: string } | null;
+  /** why the template was used instead of the model, when it was */
+  fallbackReason: string | null;
+  environment: { autoDeploy: boolean; requiresApproval: boolean };
+  applied: boolean;
+}
+
+export interface TemplateSwitchResult {
+  template: PipelineTemplate;
+  definition: PipelineDefinition;
+  diff: PipelineDiff;
+  notes: string[];
+  environment: { autoDeploy: boolean; requiresApproval: boolean };
+  applied: boolean;
+}
+
+/** §12 — one commit, the stages it went through, and whether it shipped. */
+export interface AppChange {
+  sha: string;
+  shortSha: string;
+  message: string;
+  author: string;
+  authorAvatar: string | null;
+  at: string | null;
+  run: { id: string; number: number; status: string; stages: { name: string; status: string }[] } | null;
+  deployed: boolean;
+}
+
+export type ApprovalStatus = "pending" | "approved" | "rejected" | "consumed" | "expired";
+
+export interface DeployApproval {
+  id: string;
+  appId: string;
+  environmentId: string;
+  runId: string | null;
+  deploymentId: string | null;
+  commitSha: string;
+  branch: string;
+  status: ApprovalStatus;
+  reason: string;
+  requestedBy: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+}
+
+export interface ApprovalDecisionResult {
+  approval: DeployApproval;
+  deploy: { runId: string | null; deploymentId: string | null } | null;
+  message: string;
+}
+
+/** A gated environment answers the Deploy button with a request, not a deploy. */
+export interface AwaitingApprovalResult {
+  runId: null;
+  deploymentId: null;
+  environmentId: string;
+  phase: "awaiting_approval";
+  approval: DeployApproval | null;
+  message: string;
+}
+
+export const applications = {
+  list: (query?: ListApplicationsQuery) => get<Page<Application>>("/applications", { query }),
+  get: (id: string) => get<Application>(`/applications/${id}`),
+  create: (body: CreateApplicationInput) => post<Application>("/applications", { body }),
+  update: (id: string, body: UpdateApplicationInput) => patch<Application>(`/applications/${id}`, { body }),
+  /** Removes the Application only — the CI project and deploy service survive. */
+  remove: (id: string) => del<void>(`/applications/${id}`),
+  adopt: (body: AdoptApplicationInput) => post<Application>("/applications/adopt", { body }),
+  /** Scan a repo and recommend a configuration. Creates nothing. */
+  detect: (body: DetectInput) => post<DetectionResult>("/applications/detect", { body }),
+  /**
+   * R5 §38 — propose a pipeline for what was detected. Preview by default; with
+   * `apply` (and an `appId`) it saves through the same validation the canvas uses.
+   */
+  generatePipeline: (body: GeneratePipelineInput) =>
+    post<PipelineProposal>("/applications/detect/pipeline", { body }),
+  adoptable: () => get<Adoptable>("/applications/adoptable"),
+  deployments: (id: string, limit?: number) =>
+    get<{ items: (Deployment & { phase: AppEventPhase })[] }>(`/applications/${id}/deployments`, {
+      query: { limit },
+    }),
+  /**
+   * The Deploy button. Provisions on first use, then hands off to the runners —
+   * unless the environment is gated (A7), in which case it answers with the
+   * approval request instead of a deployment.
+   */
+  deploy: (id: string, body?: DeployInput) =>
+    post<DeployResult | AwaitingApprovalResult>(`/applications/${id}/deploy`, { body: body ?? {} }),
+  /** Provision without deploying — shows what Magic Deploy would create. */
+  provision: (id: string, body?: DeployInput) =>
+    post<ProvisionResult>(`/applications/${id}/provision`, { body: body ?? {} }),
+  timeline: (id: string, query?: { deploymentId?: string; runId?: string; limit?: number }) =>
+    get<Timeline>(`/applications/${id}/timeline`, { query }),
+  /** A3 §14 — explanations, newest first. */
+  failures: (id: string, limit?: number) =>
+    get<{ items: AppFailure[] }>(`/applications/${id}/failures`, { query: { limit } }),
+  /** One attempt's explanation. `ref` is a deployment id, a run id or "latest". */
+  failure: (id: string, ref: string) =>
+    get<{ failure: AppFailure | null }>(`/applications/${id}/failures/${ref}`),
+  /**
+   * "Fix Automatically". The action comes off the stored failure — the body only
+   * carries what a human must supply, so this can never execute an arbitrary one.
+   */
+  autofix: (id: string, failureId: string, body?: AutofixInput) =>
+    post<AutofixResult>(`/applications/${id}/failures/${failureId}/autofix`, { body: body ?? {} }),
+  /** A3 §15 — the same stream read two ways. */
+  logs: (id: string, query?: AppLogsQuery) => get<AppLogs>(`/applications/${id}/logs`, { query }),
+  environments: {
+    list: (id: string) => get<{ items: AppEnvironment[] }>(`/applications/${id}/environments`),
+    create: (id: string, body: CreateEnvironmentInput) =>
+      post<AppEnvironment>(`/applications/${id}/environments`, { body }),
+    update: (id: string, envId: string, body: UpdateEnvironmentInput) =>
+      patch<AppEnvironment>(`/applications/${id}/environments/${envId}`, { body }),
+    remove: (id: string, envId: string) => del<void>(`/applications/${id}/environments/${envId}`),
+  },
+  /** A4 §16 — variables and secrets, per environment. */
+  vars: {
+    list: (id: string, envId: string) =>
+      get<AppVarsResponse>(`/applications/${id}/environments/${envId}/vars`),
+    put: (id: string, envId: string, body: PutVarsInput) =>
+      put<PutVarsResult>(`/applications/${id}/environments/${envId}/vars`, { body }),
+    remove: (id: string, envId: string, key: string, confirmEnvironment?: string) =>
+      del<void>(`/applications/${id}/environments/${envId}/vars/${encodeURIComponent(key)}`, {
+        query: { confirmEnvironment },
+      }),
+    /** promotion preview — secrets are compared server-side, never returned */
+    diff: (id: string, envId: string, fromEnvironmentId: string) =>
+      get<VarDiff>(`/applications/${id}/environments/${envId}/vars/diff`, {
+        query: { fromEnvironmentId },
+      }),
+    copyFrom: (id: string, envId: string, body: CopyVarsInput) =>
+      post<CopyVarsResult>(`/applications/${id}/environments/${envId}/copy-from`, { body }),
+  },
+  /** A5 §17 — domains, DNS records and certificate state. */
+  domains: {
+    list: (id: string) => get<{ items: AppDomain[] }>(`/applications/${id}/domains`),
+    create: (id: string, body: CreateDomainInput) => post<AppDomain>(`/applications/${id}/domains`, { body }),
+    /** "Check now" — the same check the background sweep runs */
+    verify: (id: string, domainId: string) =>
+      post<AppDomain>(`/applications/${id}/domains/${domainId}/verify`, { body: {} }),
+    remove: (id: string, domainId: string) => del<void>(`/applications/${id}/domains/${domainId}`),
+  },
+  /** A6 §21 — the seven series for one environment, plus deploy annotations. */
+  metrics: (id: string, query?: { environmentId?: string; range?: MetricRange }) =>
+    get<AppMetrics>(`/applications/${id}/metrics`, { query }),
+  /** A6 §20 — workspace rollup over clusters, nodes, apps and deploys. */
+  summary: () => get<InfrastructureSummary>("/applications/summary"),
+  /** A7 §10/§11 — the pipeline as the builder shows it, with last-run status. */
+  pipeline: {
+    get: (id: string, environmentId?: string) =>
+      get<PipelineView>(`/applications/${id}/pipeline`, { query: { environmentId } }),
+    save: (id: string, definition: PipelineDefinition) =>
+      put<{ definition: PipelineDefinition }>(`/applications/${id}/pipeline`, { body: { definition } }),
+    /** omit `apply` to preview the diff — switching regenerates the definition */
+    template: (id: string, body: TemplateSwitchInput) =>
+      post<TemplateSwitchResult>(`/applications/${id}/pipeline/template`, { body }),
+  },
+  /** A7 §12 — commits on the environment's branch with their pipeline stages. */
+  changes: (id: string, query?: { environmentId?: string; limit?: number }) =>
+    get<{ items: AppChange[] }>(`/applications/${id}/changes`, { query }),
+  /** A7 §11 — release approvals for gated environments. */
+  approvals: {
+    list: (id: string, limit?: number) =>
+      get<{ items: DeployApproval[] }>(`/applications/${id}/approvals`, { query: { limit } }),
+    approve: (id: string, approvalId: string, reason?: string) =>
+      post<ApprovalDecisionResult>(`/applications/${id}/approvals/${approvalId}/approve`, { body: { reason } }),
+    reject: (id: string, approvalId: string, reason?: string) =>
+      post<DeployApproval>(`/applications/${id}/approvals/${approvalId}/reject`, { body: { reason } }),
+  },
+  /** A5 §18 — instances and autoscaling, intent plus what is really running. */
+  scaling: {
+    get: (id: string, environmentId?: string) =>
+      get<AppScaling>(`/applications/${id}/scaling`, { query: { environmentId } }),
+    put: (id: string, body: PutScalingInput) => put<PutScalingResult>(`/applications/${id}/scaling`, { body }),
+  },
+};

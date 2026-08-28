@@ -1,0 +1,394 @@
+// Pipeline hooks: projects, runs, git connections, firewall rules, analytics.
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import type {
+  AnalyticsRange,
+  CreateProjectInput,
+  PipelineRunStatus,
+  Release,
+  UpdateProjectInput,
+} from "@/lib/api/endpoints/pipelines";
+import type { ListQuery } from "@/lib/api/types";
+import { queryKeys } from "./queryKeys";
+
+export function useProjects(args?: ListQuery) {
+  return useQuery({ queryKey: queryKeys.projects(args), queryFn: () => api.pipelines.projects.list(args) });
+}
+
+export function useProject(id: string) {
+  return useQuery({
+    queryKey: queryKeys.projects({ id }),
+    queryFn: () => api.pipelines.projects.get(id),
+    enabled: !!id,
+  });
+}
+
+export function useProjectRuns(id: string, args?: ListQuery & { status?: PipelineRunStatus; branch?: string }) {
+  return useQuery({
+    queryKey: queryKeys.projects({ id, runs: true, ...args }),
+    queryFn: () => api.pipelines.projects.runs(id, args),
+    enabled: !!id,
+  });
+}
+
+/**
+ * PLAN_11 R6 §30 — the asset bundles this project still serves. Read from the
+ * object store's own index, so it cannot claim a bundle that is not resolvable.
+ */
+export function useProjectStaticAssets(id: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.projectStaticAssets(id ?? ""),
+    queryFn: () => api.pipelines.projects.staticAssets(id!),
+    enabled: !!id,
+  });
+}
+
+export function useCreateProject() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CreateProjectInput) => api.pipelines.projects.create(body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["projects"] }),
+  });
+}
+
+export function useUpdateProject() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: UpdateProjectInput }) =>
+      api.pipelines.projects.update(id, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["projects"] }),
+  });
+}
+
+export function useDeleteProject() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.pipelines.projects.remove(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["projects"] }),
+  });
+}
+
+export function useDispatchRun() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, branch, sha }: { id: string; branch?: string; sha?: string }) =>
+      api.pipelines.projects.dispatchRun(id, { branch, sha }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["projects"] }),
+  });
+}
+
+export function useProjectBranches(id: string) {
+  return useQuery({
+    queryKey: queryKeys.projects({ id, branches: true }),
+    queryFn: () => api.pipelines.projects.branches(id),
+    enabled: !!id,
+  });
+}
+
+export function useProjectCommits(id: string, branch?: string) {
+  return useQuery({
+    queryKey: queryKeys.projects({ id, commits: true, branch }),
+    queryFn: () => api.pipelines.projects.commits(id, { branch }),
+    enabled: !!id,
+  });
+}
+
+export function useCancelRun() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (runId: string) => api.pipelines.runs.cancel(runId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["projects"] }),
+  });
+}
+
+export function useRetryRun() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (runId: string) => api.pipelines.runs.retry(runId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["projects"] }),
+  });
+}
+
+export function useRunArtifacts(runId: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.projects({ runId, artifacts: true }),
+    queryFn: () => api.pipelines.runs.artifacts(runId!),
+    enabled: !!runId,
+  });
+}
+
+// ---- PLAN_11 §17 test results / §22 releases --------------------------------------
+
+/** Every `test-report` step of one run, plus the roll-up the header shows. */
+export function useRunTests(runId: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.runTests(runId ?? ""),
+    queryFn: () => api.pipelines.runs.tests(runId!),
+    enabled: !!runId,
+  });
+}
+
+/**
+ * The release a run produced. A run that failed produced none, so a 404 here is
+ * an answer, not an error — it is not retried and it does not surface as one.
+ */
+export function useRunRelease(runId: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.runRelease(runId ?? ""),
+    queryFn: () => api.pipelines.runs.release(runId!),
+    enabled: !!runId,
+    retry: false,
+  });
+}
+
+/** PLAN_11 R2 §12 — the build's security scans. */
+export function useRunScans(runId: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.runScans(runId ?? ""),
+    queryFn: () => api.pipelines.runs.scans(runId!),
+    enabled: !!runId,
+  });
+}
+
+/** PLAN_11 R2 §42 — whether a cosign key is stored. Never the key itself. */
+export function useSigningKeyStatus() {
+  return useQuery({
+    queryKey: queryKeys.signingKey(),
+    queryFn: () => api.pipelines.signingKey.status(),
+  });
+}
+
+export function useSetSigningKey() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { privateKey: string; password?: string }) => api.pipelines.signingKey.set(body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.signingKey() }),
+  });
+}
+
+export function useRemoveSigningKey() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.pipelines.signingKey.remove(),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.signingKey() }),
+  });
+}
+
+export function useReleases(args?: {
+  projectId?: string;
+  status?: Release["status"];
+  limit?: number;
+  before?: string;
+}) {
+  return useQuery({
+    queryKey: queryKeys.releases(args),
+    queryFn: () => api.pipelines.releases.list(args),
+    // a release list is only interesting once the project exists
+    enabled: args?.projectId !== null,
+  });
+}
+
+export function useRelease(id: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.release(id ?? ""),
+    queryFn: () => api.pipelines.releases.get(id!),
+    enabled: !!id,
+  });
+}
+
+export function useReleaseArtifacts(id: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.releaseArtifacts(id ?? ""),
+    queryFn: () => api.pipelines.releases.artifacts(id!),
+    enabled: !!id,
+  });
+}
+
+export function useRevokeRelease() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, notes }: { id: string; notes?: string }) =>
+      api.pipelines.releases.revoke(id, { notes }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["releases"] }),
+  });
+}
+
+/** Build-time secrets — project scoped, distinct from an app's runtime vars. */
+export function useProjectSecrets(id: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.projects({ id, secrets: true }),
+    queryFn: () => api.pipelines.projects.listSecrets(id!),
+    enabled: !!id,
+  });
+}
+
+export function useSetProjectSecret() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, key, value }: { id: string; key: string; value: string }) =>
+      api.pipelines.projects.setSecret(id, { key, value }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["projects"] }),
+  });
+}
+
+export function useDeleteProjectSecret() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, key }: { id: string; key: string }) =>
+      api.pipelines.projects.deleteSecret(id, key),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["projects"] }),
+  });
+}
+
+export function useGitConnections(args?: ListQuery) {
+  return useQuery({
+    queryKey: queryKeys.gitConnections(args),
+    queryFn: () => api.pipelines.gitConnections.list(args),
+  });
+}
+
+export function useCreateGitConnection() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: {
+      provider: "github" | "gitlab" | "bitbucket";
+      authType: "oauth" | "pat";
+      token: string;
+      baseUrl?: string;
+    }) => api.pipelines.gitConnections.create(body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["git-connections"] }),
+  });
+}
+
+export function useDeleteGitConnection() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.pipelines.gitConnections.remove(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["git-connections"] }),
+  });
+}
+
+export function useGitRepos(connectionId: string, search?: string) {
+  return useQuery({
+    queryKey: queryKeys.gitConnections({ id: connectionId, repos: true, search }),
+    queryFn: () => api.pipelines.gitConnections.repos(connectionId, { search }),
+    enabled: !!connectionId,
+  });
+}
+
+/** Branches of a repo before it is a project — PLAN_6 A1 source picker. */
+export function useGitBranches(connectionId: string, repo: string) {
+  return useQuery({
+    queryKey: queryKeys.gitConnections({ id: connectionId, branches: repo }),
+    queryFn: () => api.pipelines.gitConnections.branches(connectionId, repo),
+    enabled: !!connectionId && !!repo,
+  });
+}
+
+export function useDomains(projectId: string) {
+  return useQuery({
+    queryKey: queryKeys.projects({ id: projectId, domains: true }),
+    queryFn: () => api.pipelines.domains.list(projectId),
+    enabled: !!projectId,
+  });
+}
+
+export function useAddDomain() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ projectId, domain, branch }: { projectId: string; domain: string; branch?: string }) =>
+      api.pipelines.domains.add(projectId, { domain, branch }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["projects"] }),
+  });
+}
+
+export function useRemoveDomain() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.pipelines.domains.remove(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["projects"] }),
+  });
+}
+
+export function useFirewallRules(args?: ListQuery) {
+  return useQuery({
+    queryKey: queryKeys.firewallRules(args),
+    queryFn: () => api.pipelines.firewallRules.list(args),
+  });
+}
+
+export function useCreateFirewallRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Parameters<typeof api.pipelines.firewallRules.create>[0]) =>
+      api.pipelines.firewallRules.create(body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["firewall-rules"] }),
+  });
+}
+
+export function useUpdateFirewallRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: Parameters<typeof api.pipelines.firewallRules.update>[1] }) =>
+      api.pipelines.firewallRules.update(id, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["firewall-rules"] }),
+  });
+}
+
+export function useDeleteFirewallRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.pipelines.firewallRules.remove(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["firewall-rules"] }),
+  });
+}
+
+export function useAnalyticsSummary(projectId: string, range?: AnalyticsRange) {
+  return useQuery({
+    queryKey: queryKeys.projects({ id: projectId, analytics: "summary", range }),
+    queryFn: () => api.pipelines.analytics.summary(projectId, { range }),
+    enabled: !!projectId,
+  });
+}
+
+export function useAnalyticsTimeseries(projectId: string, range?: AnalyticsRange) {
+  return useQuery({
+    queryKey: queryKeys.projects({ id: projectId, analytics: "timeseries", range }),
+    queryFn: () => api.pipelines.analytics.timeseries(projectId, { range }),
+    enabled: !!projectId,
+  });
+}
+
+export function useAnalyticsPages(projectId: string, range?: AnalyticsRange) {
+  return useQuery({
+    queryKey: queryKeys.projects({ id: projectId, analytics: "pages", range }),
+    queryFn: () => api.pipelines.analytics.pages(projectId, { range }),
+    enabled: !!projectId,
+  });
+}
+
+export function useAnalyticsReferrers(projectId: string, range?: AnalyticsRange) {
+  return useQuery({
+    queryKey: queryKeys.projects({ id: projectId, analytics: "referrers", range }),
+    queryFn: () => api.pipelines.analytics.referrers(projectId, { range }),
+    enabled: !!projectId,
+  });
+}
+
+export function useAnalyticsDevices(projectId: string, range?: AnalyticsRange) {
+  return useQuery({
+    queryKey: queryKeys.projects({ id: projectId, analytics: "devices", range }),
+    queryFn: () => api.pipelines.analytics.devices(projectId, { range }),
+    enabled: !!projectId,
+  });
+}
+
+export function useAnalyticsGeo(projectId: string, range?: AnalyticsRange) {
+  return useQuery({
+    queryKey: queryKeys.projects({ id: projectId, analytics: "geo", range }),
+    queryFn: () => api.pipelines.analytics.geo(projectId, { range }),
+    enabled: !!projectId,
+  });
+}

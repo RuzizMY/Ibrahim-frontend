@@ -1,0 +1,168 @@
+"use client";
+
+// PLAN_11 R3 §27 — the canary progress strip.
+//
+// Built entirely from timeline events the deployment already emits, so it needs
+// no extra request and no second source of truth about what happened.
+//
+// The important thing this fixes: the UI used to render a weight the cluster was
+// not honouring. `TrafficShifted` now carries `honored`, and an approximation is
+// labelled as one — "2 of 5 instances", not "40% of traffic". A number we cannot
+// back is worse than no number.
+
+import { Activity, ShieldQuestion, TriangleAlert } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import type { AppDeployEvent } from "@/lib/api/endpoints/applications";
+import { cn } from "@/lib/utils";
+
+interface Check {
+  name: string;
+  value: number | null;
+  limit: number | null;
+  ok: boolean;
+}
+
+interface CanaryStep {
+  weightPct: number;
+  honored: boolean;
+  detail: string;
+  at: string;
+  analysis: {
+    outcome: "pass" | "fail" | "inconclusive";
+    checks: Check[];
+    samples: number;
+    source: string;
+  } | null;
+}
+
+const num = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? value : null);
+
+/**
+ * Pair each `TrafficShifted` with the `CanaryAnalysis` that judged the hold it
+ * started. They arrive as separate events because they happen at separate times:
+ * the weight moves, then the window is judged.
+ */
+export function canarySteps(events: AppDeployEvent[]): CanaryStep[] {
+  const steps: CanaryStep[] = [];
+  for (const event of events) {
+    const data = (event.data ?? {}) as Record<string, unknown>;
+    if (event.type === "TrafficShifted") {
+      steps.push({
+        weightPct: num(data.weightPct) ?? 0,
+        honored: data.honored === true,
+        detail: typeof data.detail === "string" ? data.detail : "",
+        at: event.at,
+        analysis: null,
+      });
+      continue;
+    }
+    if (event.type === "CanaryAnalysis" && steps.length > 0) {
+      const outcome = data.outcome;
+      steps[steps.length - 1]!.analysis = {
+        outcome: outcome === "pass" || outcome === "fail" ? outcome : "inconclusive",
+        checks: Array.isArray(data.checks) ? (data.checks as Check[]) : [],
+        samples: num(data.samples) ?? 0,
+        source: typeof data.source === "string" ? data.source : "none",
+      };
+    }
+  }
+  return steps;
+}
+
+function OutcomeBadge({ outcome }: { outcome: CanaryStep["analysis"] extends null ? never : "pass" | "fail" | "inconclusive" }) {
+  if (outcome === "pass") {
+    return (
+      <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+        <Activity className="mr-1 h-3 w-3" />
+        healthy
+      </Badge>
+    );
+  }
+  if (outcome === "fail") {
+    return (
+      <Badge variant="outline" className="border-destructive text-destructive">
+        <TriangleAlert className="mr-1 h-3 w-3" />
+        rolled back
+      </Badge>
+    );
+  }
+  return (
+    <Badge variant="outline" className="border-amber-500 text-amber-500">
+      <ShieldQuestion className="mr-1 h-3 w-3" />
+      inconclusive
+    </Badge>
+  );
+}
+
+export function CanaryStrip({ events, className }: { events: AppDeployEvent[]; className?: string }) {
+  const steps = canarySteps(events);
+  if (steps.length === 0) return null;
+
+  return (
+    <div className={cn("space-y-2 rounded-lg border border-border/60 p-3", className)}>
+      <div className="flex items-center gap-2">
+        <p className="text-xs font-medium">Canary</p>
+        <span className="text-[11px] text-muted-foreground">
+          {steps.length} step{steps.length === 1 ? "" : "s"}
+        </span>
+      </div>
+
+      {/* the weight bar. A weight the cluster is genuinely honouring is solid;
+          an approximation is hatched, so the difference is visible at a glance */}
+      <div className="flex h-2 overflow-hidden rounded-full bg-muted">
+        {(() => {
+          const last = steps[steps.length - 1]!;
+          return (
+            <div
+              className={cn("h-full transition-all", last.analysis?.outcome === "fail" ? "bg-destructive" : "bg-primary")}
+              style={{
+                width: `${Math.min(100, Math.max(0, last.weightPct))}%`,
+                ...(last.honored
+                  ? {}
+                  : {
+                      backgroundImage:
+                        "repeating-linear-gradient(45deg, currentColor 0 4px, transparent 4px 8px)",
+                    }),
+              }}
+            />
+          );
+        })()}
+      </div>
+
+      <div className="space-y-1.5">
+        {steps.map((step, i) => (
+          <div key={`${step.at}-${i}`} className="space-y-0.5">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+              <span className="font-medium tabular-nums">{step.weightPct}%</span>
+              {step.honored ? (
+                <span className="text-muted-foreground">of traffic</span>
+              ) : (
+                // never claim a share of requests the cluster is not splitting
+                <span className="text-amber-500">approximate — {step.detail || "by instance count"}</span>
+              )}
+              {step.analysis && <OutcomeBadge outcome={step.analysis.outcome} />}
+              {step.analysis && (
+                <span className="text-muted-foreground">
+                  {step.analysis.samples} req ({step.analysis.source})
+                </span>
+              )}
+              <span className="ml-auto text-muted-foreground/70">
+                {new Date(step.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+              </span>
+            </div>
+            {step.analysis && step.analysis.checks.length > 0 && (
+              <div className="flex flex-wrap gap-x-4 gap-y-0.5 pl-1 text-[11px] text-muted-foreground">
+                {step.analysis.checks.map((check) => (
+                  <span key={check.name} className={cn(!check.ok && "text-destructive")}>
+                    {check.name} <span className="tabular-nums">{check.value ?? "—"}</span>
+                    <span className="text-muted-foreground/60"> / {check.limit ?? "—"}</span>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

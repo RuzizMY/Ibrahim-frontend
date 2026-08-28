@@ -1,0 +1,116 @@
+// Public API surface. Import the aggregate `api` for calls, or reach into
+// specific modules for their types.
+//
+//   import { api } from "@/lib/api";
+//   const page = await api.dataSources.list();
+//
+// Errors thrown are ApiError (see ./errors). SSE helpers live in ./realtime.
+
+import { auth } from "./endpoints/auth";
+import { workspaces } from "./endpoints/workspaces";
+import { apiTokens } from "./endpoints/api-tokens";
+import { secrets } from "./endpoints/secrets";
+import { dataSources } from "./endpoints/data-sources";
+import { query } from "./endpoints/query";
+import { savedSearches } from "./endpoints/saved-searches";
+import { datasets } from "./endpoints/datasets";
+import { visualizations } from "./endpoints/visualizations";
+import { dashboards } from "./endpoints/dashboards";
+import { observe } from "./endpoints/observe";
+import { alerts } from "./endpoints/alerts";
+import { workflows } from "./endpoints/workflows";
+import { pipelines } from "./endpoints/pipelines";
+import { deployments } from "./endpoints/deployments";
+import { apiBuilder } from "./endpoints/api-builder";
+import { apiCatalog } from "./endpoints/api-catalog";
+import { models } from "./endpoints/models";
+import { stateMachines } from "./endpoints/state-machines";
+import { apps } from "./endpoints/apps";
+import { applications } from "./endpoints/applications";
+import { infra } from "./endpoints/infra";
+import { k8s } from "./endpoints/k8s";
+import { pages } from "./endpoints/pages";
+import { remediation } from "./endpoints/remediation";
+import { shedding } from "./endpoints/shedding";
+import { cloudAccounts } from "./endpoints/cloud-accounts";
+import { cloudflare } from "./endpoints/cloudflare";
+import { health } from "./endpoints/health";
+import { telemetry } from "./endpoints/telemetry";
+import { assistant } from "./endpoints/assistant";
+import { portal } from "./endpoints/portal";
+import { support } from "./endpoints/support";
+
+export const api = {
+  auth,
+  workspaces,
+  apiTokens,
+  secrets,
+  dataSources,
+  query,
+  savedSearches,
+  datasets,
+  visualizations,
+  dashboards,
+  observe,
+  alerts,
+  workflows,
+  pipelines,
+  deployments,
+  apiBuilder,
+  apiCatalog,
+  models,
+  stateMachines,
+  apps,
+  applications,
+  infra,
+  k8s,
+  remediation,
+  shedding,
+  cloudAccounts,
+  cloudflare,
+  pages,
+  health,
+  telemetry,
+  assistant,
+  support,
+  portal,
+};
+
+export { ApiError, isApiError } from "./errors";
+export { API_BASE, API_ORIGIN } from "./config";
+export * from "./realtime";
+export * from "./types";
+
+// Re-export every domain module namespace-free for type imports.
+export * from "./endpoints/auth";
+export * from "./endpoints/workspaces";
+export * from "./endpoints/api-tokens";
+export * from "./endpoints/secrets";
+export * from "./endpoints/data-sources";
+export * from "./endpoints/query";
+export * from "./endpoints/saved-searches";
+export * from "./endpoints/datasets";
+export * from "./endpoints/visualizations";
+export * from "./endpoints/dashboards";
+export * from "./endpoints/observe";
+export * from "./endpoints/alerts";
+export * from "./endpoints/workflows";
+export * from "./endpoints/pipelines";
+export * from "./endpoints/deployments";
+export * from "./endpoints/telemetry";
+export * from "./endpoints/api-builder";
+export * from "./endpoints/api-catalog";
+export * from "./endpoints/models";
+export * from "./endpoints/state-machines";
+export * from "./endpoints/apps";
+export * from "./endpoints/applications";
+export * from "./endpoints/infra";
+export * from "./endpoints/k8s";
+export * from "./endpoints/shedding";
+export * from "./endpoints/pages";
+export * from "./endpoints/cloud-accounts";
+export * from "./endpoints/cloudflare";
+export * from "./endpoints/health";
+export * from "./endpoints/assistant";
+export * from "./endpoints/support";
+export * from "./endpoints/portal";

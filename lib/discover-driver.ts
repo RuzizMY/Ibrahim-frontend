@@ -1,0 +1,313 @@
+// PLAN_7 T2 — the seam that lets one Discover implementation serve two stores.
+//
+// `DiscoverView` is 900 lines of query bar, field list, structured filters, sorts,
+// paging, histogram, saved searches and tabs. Copying it to point at platform
+// telemetry would produce two files that diverge within a month (decision D7), so
+// instead the *transport and query compilation* move behind this interface and the
+// component keeps only UI state.
+//
+// The ES-proxy driver below is the default and reproduces the shipped behaviour
+// exactly — `/elasticsearch/discover` rendering and behaving identically after the
+// refactor is the acceptance test for it.
+
+import type { ReactNode } from "react";
+import { api } from "@/lib/api";
+import type { LogSearchInput, TelemetryFilter } from "@/lib/api/endpoints/telemetry";
+import {
+  toEsQuery,
+  toEsSort,
+  usableFilters,
+  usableSorts,
+  type FieldDef,
+  type FilterCond,
+  type SortCond,
+} from "@/lib/query-filter";
+
+export interface DiscoverDoc {
+  id: string;
+  /** concrete index a hit came from; blank for stores that do not expose one */
+  index: string;
+  source: Record<string, unknown>;
+}
+
+/** What the user has expressed in the UI, before any store gets involved. */
+export interface DiscoverQuery {
+  text: string;
+  filters: FilterCond[];
+  sorts: SortCond[];
+  /** relative anchor (`now-1h`), or null for "all time" */
+  from: string | null;
+}
+
+export interface DiscoverPaging {
+  offset: number;
+  limit: number;
+}
+
+export interface HistogramPoint {
+  /** raw bucket key — the view formats it */
+  key: number | string;
+  hits: number;
+}
+
+export interface FacetBucket {
+  value: string;
+  count: number;
+}
+
+export interface DiscoverDriver {
+  /** query-key namespace; must be stable per (driver, source, index) */
+  id: string;
+  /** breadcrumb: the store, then what inside it */
+  sourceLabel: string;
+  indexLabel: string;
+  searchPlaceholder: string;
+
+  fields(): Promise<FieldDef[]>;
+  /**
+   * Which field carries time, given the resolved field list. Returning null means
+   * "no time field" and the view drops sorting, the range picker and the histogram.
+   */
+  resolveTimeField(fields: FieldDef[]): string | null;
+
+  search(
+    query: DiscoverQuery,
+    paging: DiscoverPaging,
+    ctx: { fields: FieldDef[]; timeField: string | null },
+  ): Promise<{ docs: DiscoverDoc[]; total: number }>;
+
+  histogram(
+    query: DiscoverQuery,
+    interval: string,
+    ctx: { fields: FieldDef[]; timeField: string | null },
+  ): Promise<HistogramPoint[]>;
+
+  /**
+   * Present = the left panel shows clickable top-values facets above the field
+   * list. Keys are field names, in display order. The view manages the selection
+   * as `in` filters, so it sends the query with those excluded — a facet that
+   * honoured its own selection could never offer a second value to combine.
+   */
+  facets?: (query: DiscoverQuery) => Promise<Record<string, FacetBucket[]>>;
+
+  /** Present = the saved-search menu and Save button are shown, bound to this source. */
+  savedSearch?: { sourceId: string; indexPattern: string };
+  /** Present = a Console tab. ES-only; the platform store has no raw query surface. */
+  renderConsole?: (query: DiscoverQuery, ctx: { fields: FieldDef[] }) => ReactNode;
+  /** Present = a Health tab. */
+  renderHealth?: () => ReactNode;
+  /** Replaces the default document drawer in the right panel. */
+  renderDoc?: (doc: DiscoverDoc, ctx: { addFilter: (f: FilterCond) => void }) => ReactNode;
+  /**
+   * Extra controls in the toolbar, right of the time-range picker (e.g. live
+   * tail). Handed the query as it stands, so a control can act on the search the
+   * person is looking at — that is what "alert on this search" ships.
+   */
+  renderToolbar?: (ctx: { query: DiscoverQuery }) => ReactNode;
+  /** Rows to prepend to the table — the live tail's buffer, newest first. */
+  liveDocs?: DiscoverDoc[];
+}
+
+// ---- Elasticsearch proxy driver (the shipped behaviour) --------------------
+
+/** Candidate time fields, in priority order — the first present in the mapping wins. */
+const TIME_CANDIDATES = [
+  "@timestamp",
+  "timestamp",
+  "@time",
+  "time",
+  "created_at",
+  "createdAt",
+  "event_time",
+  "eventTime",
+  "date",
+];
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function parseEsSearch(res: unknown): { docs: DiscoverDoc[]; total: number } {
+  const hits = (res as any)?.hits?.hits;
+  const docs: DiscoverDoc[] = Array.isArray(hits)
+    ? hits.map((h: any) => ({
+        id: String(h?._id ?? ""),
+        index: String(h?._index ?? ""),
+        source: h?._source && typeof h._source === "object" ? h._source : {},
+      }))
+    : [];
+  const totalRaw = (res as any)?.hits?.total;
+  const total =
+    typeof totalRaw === "number"
+      ? totalRaw
+      : typeof totalRaw?.value === "number"
+        ? totalRaw.value
+        : docs.length;
+  return { docs, total };
+}
+
+function parseEsHistogram(res: { items: unknown[] } | undefined): HistogramPoint[] {
+  return (res?.items ?? []).map((b: any) => ({
+    key: b?.key_as_string ?? b?.key ?? 0,
+    hits: typeof b?.doc_count === "number" ? b.doc_count : 0,
+  }));
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+export interface EsDriverOptions {
+  sourceId: string;
+  index: string;
+  renderConsole?: DiscoverDriver["renderConsole"];
+  renderHealth?: DiscoverDriver["renderHealth"];
+}
+
+/**
+ * Customer-owned Elasticsearch through the shipped query proxy. Unchanged
+ * behaviour: the same `api.query.es.*` calls, the same compiled query, the same
+ * `sourceId`-scoped saved searches.
+ */
+export function esDiscoverDriver(opts: EsDriverOptions): DiscoverDriver {
+  const { sourceId, index } = opts;
+
+  const compile = (query: DiscoverQuery, fields: FieldDef[]) => {
+    const text = query.text.trim();
+    const textPart = text ? { query_string: { query: text } } : { match_all: {} };
+    return toEsQuery(query.filters, fields, textPart);
+  };
+
+  const timeRangeOf = (query: DiscoverQuery, timeField: string | null) =>
+    timeField ? { field: timeField, ...(query.from ? { from: query.from } : {}) } : undefined;
+
+  return {
+    id: `es:${sourceId}:${index}`,
+    sourceLabel: sourceId,
+    indexLabel: index,
+    searchPlaceholder: "Search... (e.g. level:error AND service:api-gateway)",
+    savedSearch: { sourceId, indexPattern: index },
+    renderConsole: opts.renderConsole,
+    renderHealth: opts.renderHealth,
+
+    fields: async () => (await api.query.es.fields(sourceId, index)).items.map((name) => ({ name })),
+
+    resolveTimeField: (fields) => {
+      const names = new Set(fields.map((f) => f.name));
+      return TIME_CANDIDATES.find((c) => names.has(c)) ?? null;
+    },
+
+    search: async (query, paging, ctx) => {
+      // an explicit sort from the filter bar wins; otherwise newest-first on the
+      // detected time field, exactly as before the driver seam existed
+      const sort =
+        toEsSort(query.sorts, ctx.fields) ??
+        (ctx.timeField ? [{ [ctx.timeField]: { order: "desc", unmapped_type: "date" } }] : undefined);
+      const res = await api.query.es.search(sourceId, {
+        index,
+        query: compile(query, ctx.fields),
+        from: paging.offset,
+        size: paging.limit,
+        sort,
+        timeRange: timeRangeOf(query, ctx.timeField),
+      });
+      return parseEsSearch(res);
+    },
+
+    histogram: async (query, interval, ctx) => {
+      const timeRange = timeRangeOf(query, ctx.timeField);
+      if (!timeRange) return [];
+      const res = await api.query.es.histogram(sourceId, {
+        index,
+        query: compile(query, ctx.fields),
+        interval,
+        timeRange,
+      });
+      return parseEsHistogram(res);
+    },
+  };
+}
+
+// ---- platform telemetry driver (PLAN_7 T2) ---------------------------------
+
+/**
+ * The UI's filter vocabulary is wider than the read API's on one axis only: `is`
+ * (NULL / NOT NULL / TRUE / FALSE) has no single operator server-side, so it is
+ * translated here rather than smuggled through as a value.
+ */
+function toTelemetryFilters(filters: FilterCond[]): TelemetryFilter[] {
+  const out: TelemetryFilter[] = [];
+  for (const f of usableFilters(filters)) {
+    if (f.op === "is") {
+      const v = f.value.trim().toUpperCase();
+      if (v === "NULL") out.push({ field: f.column, op: "missing" });
+      else if (v === "NOT NULL") out.push({ field: f.column, op: "exists" });
+      else out.push({ field: f.column, op: "eq", value: v === "TRUE" ? "true" : "false" });
+      continue;
+    }
+    out.push({ field: f.column, op: f.op, value: f.value });
+  }
+  return out;
+}
+
+const toTelemetryInput = (query: DiscoverQuery): LogSearchInput => ({
+  q: query.text.trim() || undefined,
+  filters: toTelemetryFilters(query.filters),
+  sorts: usableSorts(query.sorts).map((s) => ({ field: s.column, direction: s.dir })),
+  ...(query.from ? { from: query.from } : {}),
+});
+
+export interface TelemetryDriverOptions {
+  /** extra filters the page pins — e.g. a node drawer's Logs tab pinned to its host */
+  scope?: TelemetryFilter[];
+  scopeLabel?: string;
+  renderDoc?: DiscoverDriver["renderDoc"];
+  renderToolbar?: DiscoverDriver["renderToolbar"];
+  liveDocs?: DiscoverDoc[];
+}
+
+/** Platform telemetry — `ibrahim-logs`, ours, never the query proxy. */
+export function telemetryDiscoverDriver(opts: TelemetryDriverOptions = {}): DiscoverDriver {
+  const scope = opts.scope ?? [];
+  const withScope = (input: LogSearchInput): LogSearchInput => ({
+    ...input,
+    filters: [...scope, ...(input.filters ?? [])],
+  });
+
+  return {
+    id: `telemetry:logs:${JSON.stringify(scope)}`,
+    sourceLabel: "Platform telemetry",
+    indexLabel: opts.scopeLabel ?? "logs",
+    searchPlaceholder: 'Search... (e.g. severity:ERROR AND "connection refused")',
+    renderDoc: opts.renderDoc,
+    renderToolbar: opts.renderToolbar,
+    liveDocs: opts.liveDocs,
+
+    fields: async () =>
+      (await api.telemetry.logs.fields()).items.map((f) => ({
+        name: f.name,
+        type: f.type === "date" ? "date" : f.type === "bool" ? "bool" : "string",
+      })),
+
+    // every telemetry document carries @timestamp by contract (§4) — there is no
+    // detection to do, and no "this store has no time field" branch to support
+    resolveTimeField: () => "@timestamp",
+
+    search: async (query, paging) => {
+      const res = await api.telemetry.logs.search(
+        withScope({ ...toTelemetryInput(query), offset: paging.offset, limit: paging.limit }),
+      );
+      return {
+        docs: res.items.map((h) => ({ id: h.id, index: "", source: h.source })),
+        total: res.total,
+      };
+    },
+
+    histogram: async (query, interval) => {
+      const res = await api.telemetry.logs.histogram({ ...withScope(toTelemetryInput(query)), interval });
+      return res.items.map((b) => ({ key: b.key_as_string ?? b.key, hits: b.doc_count }));
+    },
+
+    facets: async (query) => {
+      const res = await api.telemetry.logs.facets(withScope(toTelemetryInput(query)));
+      return res.items;
+    },
+  };
+}
+
+/** Shared by both drivers and the pages that embed them. */
+export const telemetryScope = toTelemetryFilters;

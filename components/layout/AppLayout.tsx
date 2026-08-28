@@ -1,0 +1,95 @@
+"use client";
+
+import { useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { Loader2, X } from "lucide-react";
+import { Sidebar } from "./Sidebar";
+import { Topbar } from "./Topbar";
+import { useLayoutStore } from "@/lib/store";
+import { useAuth } from "@/components/providers/AuthProvider";
+import { Button } from "@/components/ui/button";
+
+// Routes that render without the app shell (sidebar/topbar) and without an auth
+// guard — the sign-in surfaces themselves.
+const AUTH_ROUTES = new Set(["/login", "/register"]);
+
+// PLAN_10 Phase 7 — the customer portal. Its visitors are customers, not
+// workspace members: there is no staff session to wait for, no sidebar to draw,
+// and bouncing them to /login would send them to the wrong product entirely.
+const isPortalRoute = (pathname: string) => pathname === "/portal" || pathname.startsWith("/portal/");
+
+export function AppLayout({ children }: { children: React.ReactNode }) {
+  const { rightPanelContent, rightPanelTitle, rightPanelWidth, isRightPanelOpen, closeRightPanel } = useLayoutStore();
+  const pathname = usePathname();
+  const router = useRouter();
+  const { isAuthenticated, isLoading } = useAuth();
+  const isBare = AUTH_ROUTES.has(pathname) || isPortalRoute(pathname);
+
+  // Close the drawer on Escape while it's open.
+  useEffect(() => {
+    if (!isRightPanelOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeRightPanel();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isRightPanelOpen, closeRightPanel]);
+
+  // Guard: bounce unauthenticated users to /login once the session resolves.
+  useEffect(() => {
+    if (!isBare && !isLoading && !isAuthenticated) {
+      router.replace("/login");
+    }
+  }, [isBare, isLoading, isAuthenticated, router]);
+
+  // Auth pages and the customer portal: bare, no shell, no staff auth guard.
+  if (isBare) {
+    return <div className="min-h-screen bg-background text-foreground">{children}</div>;
+  }
+
+  // Still resolving the session, or redirecting an unauthenticated visitor.
+  if (isLoading) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center bg-background text-foreground">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+  if (!isAuthenticated) return null;
+
+  return (
+    <div className="app-shell flex h-screen w-full overflow-hidden text-foreground">
+      {/* Left Panel */}
+      <Sidebar />
+
+      {/* Center Panel — topbar sits flush on the sidebar, content nests under it */}
+      <div className="flex flex-1 min-w-0 flex-col overflow-hidden">
+        <Topbar />
+        <main className="flex-1 min-h-0 overflow-y-auto rounded-tl-2xl border-t border-l border-border/60 bg-background flex flex-col">
+          {children}
+        </main>
+      </div>
+
+      {/* Right Panel — modal overlay: backdrop blocks the page until closed */}
+      {isRightPanelOpen && rightPanelContent && (
+        <>
+          <div
+            className="fixed inset-0 z-40 bg-black/50 animate-in fade-in duration-200"
+            onClick={closeRightPanel}
+          />
+          <div className={`fixed inset-y-0 right-0 z-50 ${rightPanelWidth} max-w-[92vw] overflow-hidden rounded-l-2xl border-l border-border/60 bg-card flex flex-col shadow-2xl animate-in slide-in-from-right-8 duration-200`}>
+            <div className="p-4 border-b border-border/60 flex items-center justify-between bg-muted/40 shrink-0">
+              <h2 className="text-sm font-semibold">{rightPanelTitle}</h2>
+              <Button variant="ghost" size="icon" className="h-6 w-6 rounded-full" onClick={closeRightPanel}>
+                <X className="h-4 w-4 text-muted-foreground hover:text-foreground" />
+              </Button>
+            </div>
+            <div className="flex-1 overflow-y-auto">
+              {rightPanelContent}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

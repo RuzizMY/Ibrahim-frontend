@@ -1,0 +1,242 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    --font-sans: var(--font-sans);
+    --color-chrome: var(--chrome);
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-8: var(--chart-8);
+    --color-chart-7: var(--chart-7);
+    --color-chart-6: var(--chart-6);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+    --background: oklch(0.988 0.004 264);
+    --foreground: oklch(0.17 0.02 264);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.17 0.02 264);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.145 0 0);
+    --primary: oklch(0.55 0.19 264);
+    --primary-foreground: oklch(0.99 0 0);
+    --secondary: oklch(0.97 0.005 264);
+    --secondary-foreground: oklch(0.205 0 0);
+    --muted: oklch(0.965 0.006 264);
+    --muted-foreground: oklch(0.52 0.02 264);
+    --accent: oklch(0.955 0.015 264);
+    --accent-foreground: oklch(0.3 0.06 264);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.9 0.012 264);
+    --input: oklch(0.9 0.012 264);
+    --ring: oklch(0.55 0.19 264);
+    /* Categorical palette — fixed slot order is the CVD-safety mechanism, do not reorder */
+    --chart-1: #2a78d6;
+    --chart-2: #1baf7a;
+    --chart-3: #eda100;
+    --chart-4: #008300;
+    --chart-5: #4a3aa7;
+    --chart-6: #e34948;
+    --chart-7: #e87ba4;
+    --chart-8: #eb6834;
+    --radius: 0.75rem;
+    /* App chrome (sidebar + topbar) — deep slate in BOTH themes, see .app-chrome */
+    --chrome: oklch(0.265 0.032 264);
+    /* Accent triad the chrome gradient and the nav pill are mixed from. Lives
+       at the root because .app-shell paints the gradient, .app-chrome the pill. */
+    --chrome-blue: oklch(0.66 0.16 254);
+    --chrome-green: oklch(0.72 0.15 158);
+    --chrome-yellow: oklch(0.82 0.15 92);
+    --sidebar: var(--chrome);
+    --sidebar-foreground: oklch(0.97 0.005 264);
+    --sidebar-primary: oklch(0.72 0.16 264);
+    --sidebar-primary-foreground: oklch(0.18 0.03 264);
+    --sidebar-accent: oklch(0.37 0.05 264);
+    --sidebar-accent-foreground: oklch(0.98 0.005 264);
+    --sidebar-border: oklch(1 0 0 / 12%);
+    --sidebar-ring: oklch(0.72 0.16 264);
+}
+
+.dark {
+    --background: oklch(0.17 0.012 264);
+    --foreground: oklch(0.97 0.005 264);
+    --card: oklch(0.215 0.015 264);
+    --card-foreground: oklch(0.97 0.005 264);
+    --popover: oklch(0.215 0.015 264);
+    --popover-foreground: oklch(0.97 0.005 264);
+    --primary: oklch(0.68 0.17 264);
+    --primary-foreground: oklch(0.16 0.02 264);
+    --secondary: oklch(0.28 0.02 264);
+    --secondary-foreground: oklch(0.97 0.005 264);
+    --muted: oklch(0.28 0.02 264);
+    --muted-foreground: oklch(0.72 0.02 264);
+    --accent: oklch(0.31 0.04 264);
+    --accent-foreground: oklch(0.97 0.005 264);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 12%);
+    --input: oklch(1 0 0 / 16%);
+    --ring: oklch(0.68 0.17 264);
+    /* Same hues re-stepped for dark surface — validated as a set, do not reorder */
+    --chart-1: #3987e5;
+    --chart-2: #199e70;
+    --chart-3: #c98500;
+    --chart-4: #008300;
+    --chart-5: #9085e9;
+    --chart-6: #e66767;
+    --chart-7: #d55181;
+    --chart-8: #d95926;
+    /* App chrome (sidebar + topbar) — deeper still on dark, see .app-chrome */
+    --chrome: oklch(0.205 0.024 264);
+    --sidebar: var(--chrome);
+    --sidebar-foreground: oklch(0.97 0.005 264);
+    --sidebar-primary: oklch(0.7 0.17 264);
+    --sidebar-primary-foreground: oklch(0.16 0.02 264);
+    --sidebar-accent: oklch(0.31 0.045 264);
+    --sidebar-accent-foreground: oklch(0.98 0.005 264);
+    --sidebar-border: oklch(1 0 0 / 12%);
+    --sidebar-ring: oklch(0.7 0.17 264);
+}
+
+@layer components {
+  /* Sidebar + Topbar. Rebinds the theme tokens locally so every child utility
+     (text-muted-foreground, hover:bg-muted, text-primary, border-border …)
+     resolves against the dark chrome surface — in light mode too. */
+  .app-chrome {
+    --background: oklch(0.31 0.035 264);
+    --foreground: oklch(0.97 0.005 264);
+    --card: oklch(0.31 0.035 264);
+    --card-foreground: oklch(0.97 0.005 264);
+    --muted: oklch(0.35 0.04 264);
+    --muted-foreground: oklch(0.76 0.028 264);
+    --accent: var(--sidebar-accent);
+    --accent-foreground: var(--sidebar-accent-foreground);
+    --primary: oklch(0.76 0.15 264);
+    --primary-foreground: oklch(0.19 0.03 264);
+    --secondary: oklch(0.35 0.04 264);
+    --secondary-foreground: oklch(0.97 0.005 264);
+    --border: oklch(1 0 0 / 12%);
+    --input: oklch(1 0 0 / 18%);
+    --ring: oklch(0.76 0.15 264);
+    /* Transparent on purpose: the gradient is painted ONCE on .app-shell below
+       and shows through both the sidebar and the topbar, so the L-shaped chrome
+       reads as one continuous surface instead of two panels that meet. */
+    background-color: transparent;
+    color: var(--sidebar-foreground);
+    position: relative;
+  }
+
+  /* The shell root. `main` covers everything but the L, so this one gradient
+     IS the sidebar + topbar surface — no seam at the corner where they join. */
+  .app-shell {
+    background-color: var(--chrome);
+    background-image:
+      radial-gradient(80% 55% at 0% 0%, color-mix(in oklab, var(--chrome-blue) 32%, transparent), transparent 72%),
+      radial-gradient(55% 60% at 4% 62%, color-mix(in oklab, var(--chrome-green) 26%, transparent), transparent 74%),
+      radial-gradient(60% 45% at 22% 104%, color-mix(in oklab, var(--chrome-yellow) 20%, transparent), transparent 70%),
+      radial-gradient(45% 90% at 92% 0%, color-mix(in oklab, var(--chrome-green) 18%, transparent), transparent 72%);
+    background-attachment: fixed;
+  }
+
+  /* Active nav row — gradient pill with a green→blue rail on the leading edge. */
+  .nav-pill-active {
+    position: relative;
+    color: oklch(0.98 0.01 264);
+    font-weight: 500;
+    background-image: linear-gradient(
+      100deg,
+      color-mix(in oklab, var(--chrome-green) 30%, transparent),
+      color-mix(in oklab, var(--chrome-blue) 26%, transparent) 60%,
+      color-mix(in oklab, var(--chrome-yellow) 18%, transparent)
+    );
+    box-shadow: 0 1px 2px oklch(0 0 0 / 25%), inset 0 0 0 1px oklch(1 0 0 / 10%);
+  }
+  .nav-pill-active::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 15%;
+    bottom: 15%;
+    width: 2px;
+    border-radius: 2px;
+    background-image: linear-gradient(to bottom, var(--chrome-green), var(--chrome-blue));
+  }
+}
+
+/* Auth split-screen marquee — two copies of the row sit side by side, so
+   travelling exactly -50% lands on the seam and loops with no jump. */
+@keyframes auth-marquee-left {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes auth-marquee-right {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0); }
+}
+
+@layer components {
+  .auth-marquee-track {
+    display: flex;
+    width: max-content;
+    animation-duration: var(--auth-marquee-duration, 28s);
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+  .auth-marquee-ltr { animation-name: auth-marquee-right; }
+  .auth-marquee-rtl { animation-name: auth-marquee-left; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-marquee-track { animation: none; }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    }
+  body {
+    @apply bg-background text-foreground;
+    }
+  html {
+    @apply font-sans;
+    }
+}

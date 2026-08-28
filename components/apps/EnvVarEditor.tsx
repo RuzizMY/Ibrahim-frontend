@@ -1,0 +1,265 @@
+"use client";
+
+// PLAN_6 A4 §16 — the variable editor.
+//
+// Rules the UI keeps, because the API keeps them too:
+//   · a secret's value is never shown, ever again after it is written. The field
+//     reads "••••••••" and an empty field means "leave it as it was".
+//   · only edited rows are sent. Re-sending untouched rows would rewrite every
+//     secret in the environment on every save.
+//   · a production change asks for the environment's name (§38 Rule 8).
+//   · a change without a deploy is stored, not running — the badge says so and
+//     offers the deploy rather than pretending it already happened.
+
+import { useEffect, useMemo, useState } from "react";
+import { AlertCircle, Eye, EyeOff, Loader2, Plus, Rocket, Save, Trash2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { toast } from "@/components/api/toast";
+import { ConfirmEnvironmentDialog, needsConfirmation } from "@/components/apps/ConfirmEnvironmentDialog";
+import { useDeleteAppVar, usePutAppVars } from "@/hooks/api/useApplications";
+import { isApiError } from "@/lib/api";
+import type { AppEnvironment, AppVar, AppVarInput } from "@/lib/api/endpoints/applications";
+import { cn } from "@/lib/utils";
+
+interface Draft {
+  /** the key as stored, so a rename is a delete + add rather than a silent move */
+  originalKey: string | null;
+  key: string;
+  value: string;
+  isSecret: boolean;
+  touched: boolean;
+}
+
+const KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+const toDraft = (v: AppVar): Draft => ({
+  originalKey: v.key,
+  key: v.key,
+  // a stored secret has no readable value — empty means "unchanged"
+  value: v.isSecret ? "" : (v.value ?? ""),
+  isSecret: v.isSecret,
+  touched: false,
+});
+
+export function EnvVarEditor({
+  appId,
+  environment,
+  vars,
+  pendingRestart,
+  onDeploy,
+  deploying,
+}: {
+  appId: string;
+  environment: AppEnvironment;
+  vars: AppVar[];
+  pendingRestart: boolean;
+  onDeploy: () => void;
+  deploying: boolean;
+}) {
+  const [drafts, setDrafts] = useState<Draft[]>(() => vars.map(toDraft));
+  const [reveal, setReveal] = useState<Record<string, boolean>>({});
+  const [confirming, setConfirming] = useState(false);
+  /** key awaiting a production delete confirmation */
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const put = usePutAppVars();
+  const remove = useDeleteAppVar();
+
+  // switching environment (or a save landing) re-seeds the form from the server
+  const signature = useMemo(
+    () => `${environment.id}:${vars.map((v) => `${v.key}:${v.isSecret}:${v.updatedAt}`).join("|")}`,
+    [environment.id, vars],
+  );
+  useEffect(() => {
+    setDrafts(vars.map(toDraft));
+    setReveal({});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signature]);
+
+  const update = (index: number, patch: Partial<Draft>) =>
+    setDrafts((prev) => prev.map((d, i) => (i === index ? { ...d, ...patch, touched: true } : d)));
+
+  const changed = drafts.filter((d) => d.touched && d.key.trim().length > 0);
+  const invalid = changed.filter((d) => !KEY_RE.test(d.key.trim()));
+
+  const payload = (): AppVarInput[] =>
+    changed.map((d) => {
+      const key = d.key.trim();
+      // an untouched secret keeps its stored value: send the flag, not a blank
+      const keepsStoredSecret = d.isSecret && d.value === "" && d.originalKey === key;
+      return keepsStoredSecret ? { key, isSecret: true } : { key, value: d.value, isSecret: d.isSecret };
+    });
+
+  const save = (confirmEnvironment?: string) => {
+    if (invalid.length > 0) {
+      toast.error(`"${invalid[0]!.key}" is not a valid variable name`);
+      return;
+    }
+    put.mutate(
+      { id: appId, envId: environment.id, body: { vars: payload(), confirmEnvironment } },
+      {
+        onSuccess: (result) => {
+          setConfirming(false);
+          toast.success(
+            result.pendingRestart
+              ? `${result.updated} variable${result.updated === 1 ? "" : "s"} saved — deploy to apply`
+              : `${result.updated} variable${result.updated === 1 ? "" : "s"} saved`,
+          );
+        },
+        onError: (err) => toast.error(isApiError(err) ? err.message : "Could not save variables"),
+      },
+    );
+  };
+
+  const submit = () => {
+    if (changed.length === 0) return;
+    if (needsConfirmation(environment)) setConfirming(true);
+    else save();
+  };
+
+  /**
+   * Deleting is immediate — there is no draft state to save — so production
+   * asks for its name here rather than at save time. The UI must not type the
+   * confirmation on the user's behalf; that would turn the guard into a no-op.
+   */
+  const deleteVar = (key: string, confirmEnvironment?: string) =>
+    remove.mutate(
+      { id: appId, envId: environment.id, key, confirmEnvironment },
+      {
+        onSuccess: () => {
+          setDeleting(null);
+          toast.success(`${key} removed`);
+        },
+        onError: (err) => toast.error(isApiError(err) ? err.message : "Could not remove the variable"),
+      },
+    );
+
+  const requestDelete = (draft: Draft, index: number) => {
+    if (!draft.originalKey) {
+      // a row that was never saved is just a row: dropping it touches nothing
+      setDrafts((prev) => prev.filter((_, i) => i !== index));
+      return;
+    }
+    if (needsConfirmation(environment)) setDeleting(draft.originalKey);
+    else deleteVar(draft.originalKey);
+  };
+
+  return (
+    <div className="space-y-4">
+      {pendingRestart && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3">
+          <div className="flex items-center gap-2 text-xs text-amber-500">
+            <AlertCircle className="h-3.5 w-3.5" />
+            Saved, but not running yet — {environment.name} still uses the values from its last deploy.
+          </div>
+          <Button size="xs" disabled={deploying} onClick={onDeploy}>
+            {deploying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Rocket className="h-3.5 w-3.5" />}
+            Deploy now
+          </Button>
+        </div>
+      )}
+
+      <div className="space-y-2">
+        {drafts.map((draft, index) => {
+          const shown = reveal[draft.key] ?? false;
+          return (
+            <div key={`${draft.originalKey ?? "new"}-${index}`} className="flex flex-wrap items-center gap-2">
+              <Input
+                value={draft.key}
+                placeholder="DATABASE_URL"
+                className={cn(
+                  "w-56 font-mono text-xs",
+                  draft.key.trim() && !KEY_RE.test(draft.key.trim()) && "border-destructive",
+                )}
+                onChange={(e) => update(index, { key: e.target.value })}
+              />
+              <Input
+                value={draft.value}
+                type={draft.isSecret && !shown ? "password" : "text"}
+                placeholder={draft.isSecret && draft.originalKey ? "•••••••• (unchanged)" : "value"}
+                className="min-w-48 flex-1 font-mono text-xs"
+                onChange={(e) => update(index, { value: e.target.value })}
+              />
+              <Button
+                variant={draft.isSecret ? "outline" : "ghost"}
+                size="xs"
+                className={cn(draft.isSecret && "border-amber-500 text-amber-500")}
+                onClick={() => update(index, { isSecret: !draft.isSecret })}
+                title={draft.isSecret ? "Stored in the vault" : "Stored in plain text"}
+              >
+                {draft.isSecret ? "secret" : "plain"}
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                disabled={!draft.isSecret}
+                onClick={() => setReveal((prev) => ({ ...prev, [draft.key]: !shown }))}
+                title={shown ? "Hide what you typed" : "Show what you typed"}
+              >
+                {shown ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-muted-foreground hover:text-destructive"
+                disabled={remove.isPending}
+                onClick={() => requestDelete(draft, index)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          );
+        })}
+
+        {drafts.length === 0 && (
+          <p className="py-6 text-center text-xs text-muted-foreground">
+            No variables in {environment.name} yet. Add one, or copy them from another environment.
+          </p>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            setDrafts((prev) => [...prev, { originalKey: null, key: "", value: "", isSecret: false, touched: true }])
+          }
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Add variable
+        </Button>
+        <Button size="sm" disabled={changed.length === 0 || put.isPending} onClick={submit}>
+          {put.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+          Save {changed.length > 0 && <Badge variant="outline">{changed.length}</Badge>}
+        </Button>
+        {needsConfirmation(environment) && changed.length > 0 && (
+          <span className="text-xs text-muted-foreground">This is production — you will be asked to confirm.</span>
+        )}
+      </div>
+
+      <ConfirmEnvironmentDialog
+        environment={environment}
+        open={confirming}
+        pending={put.isPending}
+        title={`Change ${environment.name}?`}
+        description={`${changed.length} variable${changed.length === 1 ? "" : "s"} will change on the environment that serves your users.`}
+        confirmLabel="Save changes"
+        onConfirm={(typed) => save(typed)}
+        onOpenChange={setConfirming}
+      />
+
+      <ConfirmEnvironmentDialog
+        environment={environment}
+        open={deleting !== null}
+        pending={remove.isPending}
+        title={`Remove ${deleting} from ${environment.name}?`}
+        description="The application loses this value on its next deploy, and there is no copy of a secret to restore."
+        confirmLabel="Remove variable"
+        onConfirm={(typed) => deleting && deleteVar(deleting, typed)}
+        onOpenChange={(open) => !open && setDeleting(null)}
+      />
+    </div>
+  );
+}

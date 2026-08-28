@@ -1,0 +1,87 @@
+"use client";
+
+// The ingress URL for a webhook-triggered workflow.
+//
+// The token in it is minted server-side on the first save that carries a
+// webhook trigger, and survives later saves that keep the type — so the URL is
+// only known after a round-trip, never while the trigger is still unsaved.
+// `webhookUrl` comes back on the workflow itself; there is nothing to compute
+// here.
+
+import { Copy } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { toast } from "@/components/api/toast";
+
+export function WebhookUrlField({
+  url,
+  variant = "block",
+}: {
+  /** `workflow.webhookUrl` — absent until the webhook trigger has been saved */
+  url?: string | null;
+  /** `inline` fits the canvas toolbar; `block` fits a form card */
+  variant?: "block" | "inline";
+}) {
+  const copy = () => {
+    if (!url) return;
+    void navigator.clipboard.writeText(url);
+    toast.success("Webhook URL copied");
+  };
+
+  if (variant === "inline") {
+    return url ? (
+      <div className="flex items-center gap-1">
+        <Input
+          readOnly
+          value={url}
+          onFocus={(e) => e.currentTarget.select()}
+          title={`POST here to start a run — ${url}`}
+          className="h-7 w-64 text-[11px] font-mono"
+        />
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7 shrink-0"
+          onClick={copy}
+          title="Copy webhook URL"
+        >
+          <Copy className="h-3.5 w-3.5" />
+        </Button>
+      </div>
+    ) : (
+      <span className="text-[11px] text-muted-foreground whitespace-nowrap">
+        Save to generate the URL
+      </span>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      <Label>Webhook URL</Label>
+      {url ? (
+        <>
+          <div className="flex gap-2">
+            <Input
+              readOnly
+              value={url}
+              onFocus={(e) => e.currentTarget.select()}
+              className="font-mono text-xs"
+            />
+            <Button variant="outline" size="icon" onClick={copy} title="Copy webhook URL">
+              <Copy className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            <code>POST</code> here to start a run — the request body becomes the run context.
+            The token is a credential: anyone holding this URL can trigger the workflow.
+          </p>
+        </>
+      ) : (
+        <p className="text-[11px] text-muted-foreground">
+          Save the workflow — the URL is generated with it.
+        </p>
+      )}
+    </div>
+  );
+}

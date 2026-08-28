@@ -1,0 +1,198 @@
+// Deployment hooks: targets, deployable services, deployments, secret groups.
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import type {
+  CreateServiceInput,
+  CreateTargetInput,
+  UpdateServiceInput,
+} from "@/lib/api/endpoints/deployments";
+import type { DeploymentStatus, Environment, ListQuery } from "@/lib/api/types";
+import { queryKeys } from "./queryKeys";
+
+export function useDeployTargets(args?: ListQuery) {
+  return useQuery({
+    queryKey: queryKeys.deployTargets(args),
+    queryFn: () => api.deployments.targets.list(args),
+  });
+}
+
+export function useCreateDeployTarget() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CreateTargetInput) => api.deployments.targets.create(body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["deploy-targets"] }),
+  });
+}
+
+export function useTestDeployTarget() {
+  return useMutation({ mutationFn: (id: string) => api.deployments.targets.test(id) });
+}
+
+/** Fleet Agent targets — approve one service's deploy script (admin, not its author). */
+export function useApproveTargetScript() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, serviceId }: { id: string; serviceId: string }) =>
+      api.deployments.targets.approveScript(id, serviceId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["deploy-targets"] }),
+  });
+}
+
+export function useDeployServices(args?: ListQuery) {
+  return useQuery({
+    queryKey: queryKeys.deployServices(args),
+    queryFn: () => api.deployments.services.list(args),
+  });
+}
+
+export function useCreateDeployService() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CreateServiceInput) => api.deployments.services.create(body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["services-deploy"] }),
+  });
+}
+
+export function useUpdateDeployService() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: UpdateServiceInput }) =>
+      api.deployments.services.update(id, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["services-deploy"] }),
+  });
+}
+
+export function useTriggerDeploy() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      environment,
+      version,
+      commitSha,
+      releaseId,
+    }: {
+      id: string;
+      environment: Environment;
+      version?: string;
+      commitSha?: string;
+      /** PLAN_11 §22 — promote this exact release instead of naming a version */
+      releaseId?: string;
+    }) => api.deployments.services.deploy(id, { environment, version, commitSha, releaseId }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["deployments"] }),
+  });
+}
+
+export function useDeployments(
+  args?: ListQuery & { serviceId?: string; environment?: Environment; status?: DeploymentStatus },
+) {
+  return useQuery({
+    queryKey: queryKeys.deployments(args),
+    queryFn: () => api.deployments.list(args),
+  });
+}
+
+export function useRollbackDeployment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.deployments.rollback(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["deployments"] }),
+  });
+}
+
+export function useSecretGroups(args?: ListQuery) {
+  return useQuery({
+    queryKey: queryKeys.secretGroups(args),
+    queryFn: () => api.deployments.secretGroups.list(args),
+  });
+}
+
+// ── Env vars (per service + environment) ──────────────────────────────────
+
+const envVarsKey = (id: string, environment: Environment) =>
+  ["env-vars", id, environment] as const;
+
+export function useServiceEnvVars(id: string, environment: Environment) {
+  return useQuery({
+    queryKey: envVarsKey(id, environment),
+    queryFn: () => api.deployments.services.envVars.list(id, environment),
+    enabled: !!id,
+  });
+}
+
+export function useUpsertEnvVars() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      environment,
+      vars,
+    }: {
+      id: string;
+      environment: Environment;
+      vars: { key: string; value: string; isSecret?: boolean }[];
+    }) => api.deployments.services.envVars.upsert(id, environment, { vars }),
+    onSuccess: (_d, v) => qc.invalidateQueries({ queryKey: envVarsKey(v.id, v.environment) }),
+  });
+}
+
+export function useRemoveEnvVar() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, environment, key }: { id: string; environment: Environment; key: string }) =>
+      api.deployments.services.envVars.remove(id, environment, key),
+    onSuccess: (_d, v) => qc.invalidateQueries({ queryKey: envVarsKey(v.id, v.environment) }),
+  });
+}
+
+// ── Secret groups (create / rename / delete + key management) ──────────────
+
+export function useCreateSecretGroup() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: {
+      name: string;
+      scope: "workspace" | "project" | "service";
+      projectId?: string | null;
+      serviceId?: string | null;
+    }) => api.deployments.secretGroups.create(body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["secret-groups"] }),
+  });
+}
+
+export function useRenameSecretGroup() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) =>
+      api.deployments.secretGroups.rename(id, { name }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["secret-groups"] }),
+  });
+}
+
+export function useRemoveSecretGroup() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.deployments.secretGroups.remove(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["secret-groups"] }),
+  });
+}
+
+export function useSetSecretKey() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, key, value }: { id: string; key: string; value: string }) =>
+      api.deployments.secretGroups.setKey(id, { key, value }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["secret-groups"] }),
+  });
+}
+
+export function useDeleteSecretKey() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, key }: { id: string; key: string }) =>
+      api.deployments.secretGroups.deleteKey(id, key),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["secret-groups"] }),
+  });
+}

@@ -1,0 +1,560 @@
+// PLAN_6 A0 — Application hooks. Reads roll up deployments + pipeline runs on the
+// backend, so nothing here recomputes status client-side.
+"use client";
+
+import { useEffect } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { applicationStream, openStream, type StreamHandle } from "@/lib/api/realtime";
+import type {
+  AdoptApplicationInput,
+  AppDeployEvent,
+  AppLogLine,
+  AppLogs,
+  AppLogsQuery,
+  ApprovalDecisionResult,
+  AutofixInput,
+  CopyVarsInput,
+  CreateApplicationInput,
+  CreateDomainInput,
+  CreateEnvironmentInput,
+  DeployInput,
+  DetectInput,
+  GeneratePipelineInput,
+  ListApplicationsQuery,
+  MetricRange,
+  PipelineDefinition,
+  PutScalingInput,
+  PutVarsInput,
+  TemplateSwitchInput,
+  Timeline,
+  UpdateApplicationInput,
+  UpdateEnvironmentInput,
+} from "@/lib/api/endpoints/applications";
+import { queryKeys } from "./queryKeys";
+
+/** Every mutation touches the same tree; one root key keeps invalidation honest. */
+const APPLICATIONS_ROOT = ["applications"] as const;
+
+export function useApplications(args?: ListApplicationsQuery) {
+  return useQuery({
+    queryKey: queryKeys.applications(args),
+    queryFn: () => api.applications.list(args),
+  });
+}
+
+export function useApplication(id: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.application(id ?? ""),
+    queryFn: () => api.applications.get(id!),
+    enabled: !!id,
+  });
+}
+
+export function useApplicationEnvironments(id: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.applicationEnvironments(id ?? ""),
+    queryFn: () => api.applications.environments.list(id!),
+    enabled: !!id,
+  });
+}
+
+export function useApplicationDeployments(id: string | null | undefined, limit?: number) {
+  return useQuery({
+    queryKey: queryKeys.applicationDeployments(id ?? "", limit),
+    queryFn: () => api.applications.deployments(id!, limit),
+    enabled: !!id,
+  });
+}
+
+/** CI projects / deploy services that no Application wraps yet. */
+export function useAdoptableSources(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.adoptable(),
+    queryFn: () => api.applications.adoptable(),
+    enabled,
+  });
+}
+
+/**
+ * A1 detection. A mutation, not a query: it is an explicit user action against a
+ * third-party API, so it must not fire on render or refetch on window focus.
+ */
+export function useDetectRepo() {
+  return useMutation({ mutationFn: (body: DetectInput) => api.applications.detect(body) });
+}
+
+/**
+ * PLAN_11 R5 §38 — ask for a pipeline proposal. Also a mutation: a preview costs
+ * a model call, so it must never fire on render. A preview changes nothing and
+ * invalidates nothing; only an applied proposal does.
+ */
+export function useGeneratePipeline() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: GeneratePipelineInput) => api.applications.generatePipeline(body),
+    onSuccess: (result) => {
+      if (result.applied) qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT });
+    },
+  });
+}
+
+export function useCreateApplication() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CreateApplicationInput) => api.applications.create(body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}
+
+export function useAdoptApplication() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: AdoptApplicationInput) => api.applications.adopt(body),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT });
+      qc.invalidateQueries({ queryKey: queryKeys.adoptable() });
+    },
+  });
+}
+
+export function useUpdateApplication() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: UpdateApplicationInput }) =>
+      api.applications.update(id, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}
+
+export function useDeleteApplication() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.applications.remove(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT });
+      // the wrapped project/service become adoptable again
+      qc.invalidateQueries({ queryKey: queryKeys.adoptable() });
+    },
+  });
+}
+
+// ── A2: Magic Deploy + live timeline ──────────────────────────────────────
+
+export function useDeployApplication() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body?: DeployInput }) => api.applications.deploy(id, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}
+
+export function useAppTimeline(
+  id: string | null | undefined,
+  query?: { deploymentId?: string; runId?: string; limit?: number },
+) {
+  return useQuery({
+    queryKey: queryKeys.applicationTimeline(id ?? "", query),
+    queryFn: () => api.applications.timeline(id!, query),
+    enabled: !!id,
+  });
+}
+
+/**
+ * Live timeline. Each event arrives on `app:<id>` and is pushed into the cached
+ * timeline rather than triggering a refetch — a build emits ~8 events and eight
+ * round trips to render the same list would be silly.
+ */
+export function useAppTimelineStream(id: string | null | undefined, enabled = true) {
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!id || !enabled) return;
+    let handle: StreamHandle | null = null;
+    let closed = false;
+
+    void applicationStream(id, {
+      events: {
+        event: (e) => {
+          try {
+            const event = JSON.parse(e.data) as AppDeployEvent;
+            qc.setQueriesData<Timeline>({ queryKey: ["applications"] }, (prev) => {
+              if (!prev?.events || prev.events.some((x) => x.id === event.id)) return prev;
+              const events = [...prev.events, event];
+              return { ...prev, events, phase: event.phase };
+            });
+            // the card's status rollup comes from the deployment rows, not the
+            // stream, so a terminal event still needs one refetch
+            if (["success", "failed", "canceled", "rolled_back"].includes(event.phase)) {
+              void qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT });
+            }
+          } catch {
+            // a malformed frame must not kill the stream
+          }
+        },
+        // A3 — the classifier explains a failure moments after it lands; the
+        // card should appear on its own, not on the next page visit
+        failure: () => void qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+      },
+    })
+      .then((h) => {
+        if (closed) h.close();
+        else handle = h;
+      })
+      .catch(() => undefined);
+
+    return () => {
+      closed = true;
+      handle?.close();
+    };
+  }, [id, enabled, qc]);
+}
+
+// ── A3: failure explanations (§14) + two-mode logs (§15) ──────────────────
+
+export function useAppFailures(id: string | null | undefined, limit?: number) {
+  return useQuery({
+    queryKey: queryKeys.applicationFailures(id ?? "", limit),
+    queryFn: () => api.applications.failures(id!, limit),
+    enabled: !!id,
+  });
+}
+
+/**
+ * The explanation for one attempt. `ref` is a deployment id, a run id or
+ * "latest" — each screen holds a different one and none should have to care.
+ */
+export function useAppFailure(id: string | null | undefined, ref: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.applicationFailure(id ?? "", ref ?? ""),
+    queryFn: () => api.applications.failure(id!, ref!),
+    enabled: !!id && !!ref,
+  });
+}
+
+/**
+ * "Fix Automatically". The action lives on the failure row; this only sends what
+ * the user had to type, so the button cannot be talked into doing something else.
+ */
+export function useAutofixFailure() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, failureId, body }: { id: string; failureId: string; body?: AutofixInput }) =>
+      api.applications.autofix(id, failureId, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}
+
+export function useAppLogs(id: string | null | undefined, query?: AppLogsQuery) {
+  return useQuery({
+    queryKey: queryKeys.applicationLogs(id ?? "", query),
+    queryFn: () => api.applications.logs(id!, query),
+    enabled: !!id,
+  });
+}
+
+/**
+ * Live technical logs. The runner publishes each line on its own channel
+ * (`pipeline-run:<id>` / `deployment:<id>`), so lines are appended to the cached
+ * page instead of refetching the whole log every second.
+ */
+export function useAppLogStream(
+  id: string | null | undefined,
+  channel: string | null | undefined,
+  query: AppLogsQuery | undefined,
+  enabled: boolean,
+) {
+  const qc = useQueryClient();
+  // the query object is rebuilt every render; its serialized key is not, and it
+  // is what decides which cache entry the incoming lines belong to
+  const keyString = JSON.stringify(queryKeys.applicationLogs(id ?? "", query));
+
+  useEffect(() => {
+    if (!id || !channel || !enabled) return;
+    const key = JSON.parse(keyString) as unknown[];
+    let handle: StreamHandle | null = null;
+    let closed = false;
+
+    void openStream(channel, {
+      events: {
+        log: (e) => {
+          try {
+            const line = JSON.parse(e.data) as AppLogLine;
+            if (typeof line?.line !== "string") return;
+            qc.setQueryData<AppLogs>(key, (prev) => {
+              if (!prev || prev.mode !== "technical") return prev;
+              return { ...prev, lines: [...prev.lines, line] };
+            });
+          } catch {
+            // one malformed frame must not kill the stream
+          }
+        },
+        // a terminal status changes the summary, the phase and the failure card
+        status: () => void qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+      },
+    })
+      .then((h) => {
+        if (closed) h.close();
+        else handle = h;
+      })
+      .catch(() => undefined);
+
+    return () => {
+      closed = true;
+      handle?.close();
+    };
+  }, [id, channel, enabled, keyString, qc]);
+}
+
+// ── A4: variables, secrets, promotion (§16) ───────────────────────────────
+
+export function useAppVars(id: string | null | undefined, envId: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.applicationVars(id ?? "", envId ?? ""),
+    queryFn: () => api.applications.vars.list(id!, envId!),
+    enabled: !!id && !!envId,
+  });
+}
+
+export function usePutAppVars() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, envId, body }: { id: string; envId: string; body: PutVarsInput }) =>
+      api.applications.vars.put(id, envId, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}
+
+export function useDeleteAppVar() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      envId,
+      key,
+      confirmEnvironment,
+    }: {
+      id: string;
+      envId: string;
+      key: string;
+      confirmEnvironment?: string;
+    }) => api.applications.vars.remove(id, envId, key, confirmEnvironment),
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}
+
+/**
+ * The promotion preview. Only fetched once a source environment is picked — the
+ * diff of an environment against itself is not a thing a user asked for.
+ */
+export function useAppVarsDiff(
+  id: string | null | undefined,
+  envId: string | null | undefined,
+  fromEnvId: string | null | undefined,
+) {
+  return useQuery({
+    queryKey: queryKeys.applicationVarsDiff(id ?? "", envId ?? "", fromEnvId ?? ""),
+    queryFn: () => api.applications.vars.diff(id!, envId!, fromEnvId!),
+    enabled: !!id && !!envId && !!fromEnvId && envId !== fromEnvId,
+  });
+}
+
+export function useCopyAppVars() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, envId, body }: { id: string; envId: string; body: CopyVarsInput }) =>
+      api.applications.vars.copyFrom(id, envId, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}
+
+// ── A5: domains + SSL (§17) ───────────────────────────────────────────────
+
+/**
+ * A domain waiting on DNS changes on its own from the backend sweep, so the list
+ * polls while anything is still pending and stops once everything settled.
+ */
+export function useAppDomains(id: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.applicationDomains(id ?? ""),
+    queryFn: () => api.applications.domains.list(id!),
+    enabled: !!id,
+    refetchInterval: (query) => {
+      const items = query.state.data?.items ?? [];
+      const settling = items.some((d) => d.status !== "active" || d.acmeState === "pending");
+      return settling ? 20_000 : false;
+    },
+  });
+}
+
+export function useCreateAppDomain() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: CreateDomainInput }) =>
+      api.applications.domains.create(id, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}
+
+export function useVerifyAppDomain() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, domainId }: { id: string; domainId: string }) =>
+      api.applications.domains.verify(id, domainId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}
+
+export function useDeleteAppDomain() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, domainId }: { id: string; domainId: string }) =>
+      api.applications.domains.remove(id, domainId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}
+
+// ── A5: scaling (§18) ─────────────────────────────────────────────────────
+
+export function useAppScaling(id: string | null | undefined, envId?: string) {
+  return useQuery({
+    queryKey: queryKeys.applicationScaling(id ?? "", envId),
+    queryFn: () => api.applications.scaling.get(id!, envId),
+    enabled: !!id,
+  });
+}
+
+export function usePutAppScaling() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: PutScalingInput }) =>
+      api.applications.scaling.put(id, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}
+
+// ── A6: metrics (§21) + infrastructure summary (§20) ──────────────────────
+
+/**
+ * The seven series. Polls while the page is open at roughly the sampler's own
+ * interval — asking faster than the backend samples only redraws the same points.
+ */
+export function useAppMetrics(
+  id: string | null | undefined,
+  query?: { environmentId?: string; range?: MetricRange },
+) {
+  return useQuery({
+    queryKey: queryKeys.applicationMetrics(id ?? "", query),
+    queryFn: () => api.applications.metrics(id!, query),
+    enabled: !!id,
+    refetchInterval: 60_000,
+  });
+}
+
+export function useInfrastructureSummary() {
+  return useQuery({
+    queryKey: queryKeys.applicationsSummary(),
+    queryFn: () => api.applications.summary(),
+    staleTime: 30_000,
+  });
+}
+
+// ── A7: pipeline builder + templates (§10, §11, §12) ──────────────────────
+
+export function useAppPipeline(id: string | null | undefined, envId?: string) {
+  return useQuery({
+    queryKey: queryKeys.applicationPipeline(id ?? "", envId),
+    queryFn: () => api.applications.pipeline.get(id!, envId),
+    enabled: !!id,
+  });
+}
+
+export function useSaveAppPipeline() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, definition }: { id: string; definition: PipelineDefinition }) =>
+      api.applications.pipeline.save(id, definition),
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}
+
+/**
+ * Template switch. A preview (`apply` unset) must NOT invalidate anything — it
+ * changed nothing, and refetching would make the preview look like a commit.
+ */
+export function useSwitchTemplate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: TemplateSwitchInput }) =>
+      api.applications.pipeline.template(id, body),
+    onSuccess: (result) => {
+      if (result.applied) qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT });
+    },
+  });
+}
+
+export function useAppChanges(
+  id: string | null | undefined,
+  query?: { environmentId?: string; limit?: number },
+) {
+  return useQuery({
+    queryKey: queryKeys.applicationChanges(id ?? "", query),
+    queryFn: () => api.applications.changes(id!, query),
+    enabled: !!id,
+  });
+}
+
+export function useAppApprovals(id: string | null | undefined, limit?: number) {
+  return useQuery({
+    queryKey: queryKeys.applicationApprovals(id ?? "", limit),
+    queryFn: () => api.applications.approvals.list(id!, limit),
+    enabled: !!id,
+  });
+}
+
+/**
+ * Approve or reject. Approving releases and so returns the deployment it
+ * started; rejecting returns only the decided request — both are normalized to
+ * one shape so the caller does not branch on which button was pressed.
+ */
+export function useDecideApproval() {
+  const qc = useQueryClient();
+  return useMutation<
+    ApprovalDecisionResult,
+    Error,
+    { id: string; approvalId: string; decision: "approve" | "reject"; reason?: string }
+  >({
+    mutationFn: async ({ id, approvalId, decision, reason }) => {
+      if (decision === "approve") return api.applications.approvals.approve(id, approvalId, reason);
+      const approval = await api.applications.approvals.reject(id, approvalId, reason);
+      return { approval, deploy: null, message: "Release rejected." };
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}
+
+export function useCreateAppEnvironment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: CreateEnvironmentInput }) =>
+      api.applications.environments.create(id, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}
+
+export function useUpdateAppEnvironment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, envId, body }: { id: string; envId: string; body: UpdateEnvironmentInput }) =>
+      api.applications.environments.update(id, envId, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}
+
+export function useDeleteAppEnvironment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, envId }: { id: string; envId: string }) =>
+      api.applications.environments.remove(id, envId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}

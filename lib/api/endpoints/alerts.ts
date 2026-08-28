@@ -1,0 +1,247 @@
+// Alert rules + alert instances (acknowledge / resolve / silence / history).
+import { get, post, del } from "../client";
+import { patch } from "../client";
+import type { ListQuery, Page, Severity } from "../types";
+import type { TelemetryFilter } from "./telemetry";
+
+export type AlertOperator = ">" | ">=" | "<" | "<=" | "==" | "!=";
+export const ALERT_OPERATORS: AlertOperator[] = [">", ">=", "<", "<=", "==", "!="];
+
+/** How a metric condition collapses its window into the compared scalar.
+ * `count` is the number of samples, not a statistic over their values. */
+export type MetricConditionAgg = "avg" | "sum" | "min" | "max" | "last" | "p95" | "count";
+export const METRIC_CONDITION_AGGS: MetricConditionAgg[] = [
+  "avg",
+  "sum",
+  "min",
+  "max",
+  "last",
+  "p95",
+  "count",
+];
+
+/** A metric the platform already scrapes — no data source, so `sourceId` is unset. */
+export interface MetricAlertQuery {
+  kind: "metric";
+  serviceId: string;
+  /** key in the service's scrape mapping */
+  metric: string;
+  agg?: MetricConditionAgg;
+  /** lookback the agg runs over, e.g. "5m" */
+  window?: string;
+}
+
+/**
+ * PLAN_5 K3 — a Kubernetes check. Reads the platform's own cluster health and
+ * resource cache, so like `metric` it carries no data source, and every check
+ * answers with a count of offending objects: `> 0` reads as "any" for all of
+ * them. The authoritative list is served by `/k8s/meta` → `alertChecks`.
+ */
+export interface K8sAlertQuery {
+  kind: "k8s";
+  check: string;
+  /** omit for every cluster in the workspace */
+  clusterId?: string;
+  /** exact name or a single-`*` glob */
+  namespace?: string;
+  labelSelector?: string;
+  /** `pod-restarts`: the cumulative restart count that counts as offending */
+  minRestarts?: number;
+  /** `cert-expiry`: certificates expiring inside this window */
+  withinDays?: number;
+  /** `version-below`: required — the floor the fleet must meet, e.g. "1.28" */
+  minVersion?: string;
+}
+
+/**
+ * PLAN_7 × alerts — a condition over the logs the platform collects itself.
+ * The query half is `{ q, filters }`, the same shape `/logs` searches with, so
+ * "alert on this search" ships the search rather than a translation of it. Like
+ * `metric` it reads our own store, so it carries no `sourceId`.
+ */
+export const LOG_ALERT_AGGS = ["count", "distinct"] as const;
+export type LogAlertAgg = (typeof LOG_ALERT_AGGS)[number];
+
+export interface LogsAlertQuery {
+  kind: "logs";
+  q?: string;
+  filters?: TelemetryFilter[];
+  /** `count` = matching lines; `distinct` = approximate cardinality of `field` */
+  agg?: LogAlertAgg;
+  /** required by `distinct` — e.g. "host.name", "service.name" */
+  field?: string;
+  window?: string;
+}
+
+/**
+ * Trace conditions. Everything but `trace-count` is measured over SPANS, which
+ * is what the store holds; the names say so instead of implying a trace-level
+ * join the evaluator cannot do.
+ */
+export const TRACE_ALERT_CHECKS = [
+  "error-spans",
+  "error-rate",
+  "latency-p95",
+  "latency-p99",
+  "latency-avg",
+  "span-count",
+  "trace-count",
+] as const;
+export type TraceAlertCheck = (typeof TRACE_ALERT_CHECKS)[number];
+
+export const TRACE_SPAN_KINDS = ["server", "client", "internal", "producer", "consumer"] as const;
+export type TraceSpanKind = (typeof TRACE_SPAN_KINDS)[number];
+
+export interface TracesAlertQuery {
+  kind: "traces";
+  check: TraceAlertCheck;
+  q?: string;
+  filters?: TelemetryFilter[];
+  service?: string;
+  operation?: string;
+  /** a client span is us calling someone else — `server` means "we are failing" */
+  spanKind?: TraceSpanKind;
+  window?: string;
+}
+
+export type AlertQuery =
+  | MetricAlertQuery
+  | K8sAlertQuery
+  | LogsAlertQuery
+  | TracesAlertQuery
+  | { kind: "es"; index: string; dsl?: Record<string, unknown>; extract?: "count" | { agg: string } }
+  | { kind: "sql"; text: string; extract?: "scalar" }
+  | { kind: "http"; path?: string; extract: { jsonPath: string } };
+
+export interface AlertCondition {
+  /** required for es/sql/http; a metric condition carries none */
+  sourceId?: string;
+  query: AlertQuery;
+  operator: AlertOperator;
+  threshold: number;
+  forDuration?: string;
+  evaluateEvery: string;
+}
+
+/** Dry-run result for a rule that may not be saved yet. */
+export interface AlertRulePreview {
+  /** null when the condition could not be evaluated — see `error` */
+  value: number | null;
+  wouldFire: boolean;
+  error: string | null;
+  /** `message` fell back to a stand-in value because evaluation failed */
+  sampled: boolean;
+  message: string;
+  /** every variable a template may reference, already resolved */
+  scope: Record<string, unknown>;
+}
+
+export interface AlertRulePreviewInput {
+  name?: string;
+  description?: string;
+  severity?: Severity;
+  condition: AlertCondition;
+  template?: string;
+  labels?: Record<string, string>;
+  kind?: "fire" | "escalate" | "resolve";
+}
+
+export interface AlertChannel {
+  sourceId: string;
+  template?: string;
+}
+
+export interface AlertEscalation {
+  afterMinutes: number;
+  channels: AlertChannel[];
+}
+
+export interface AlertRule {
+  id: string;
+  workspaceId: string;
+  name: string;
+  description: string;
+  severity: Severity;
+  enabled: boolean;
+  condition: AlertCondition;
+  channels: AlertChannel[];
+  escalation: AlertEscalation | null;
+  labels: Record<string, string>;
+  autoResolve: boolean;
+  state: {
+    status: string;
+    lastValue: number | null;
+    lastEvaluatedAt: string | null;
+    lastError: string | null;
+    activeAlertId: string | null;
+  };
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateAlertRuleInput {
+  name: string;
+  description?: string;
+  severity: Severity;
+  enabled?: boolean;
+  condition: AlertCondition;
+  channels?: AlertChannel[];
+  escalation?: AlertEscalation | null;
+  labels?: Record<string, string>;
+  autoResolve?: boolean;
+}
+
+export type UpdateAlertRuleInput = Partial<CreateAlertRuleInput>;
+
+export type AlertStatus = "active" | "acknowledged" | "resolved";
+
+export interface Alert {
+  id: string;
+  ruleId: string;
+  workspaceId: string;
+  status: AlertStatus;
+  severity: Severity;
+  value: number;
+  threshold: number;
+  triggeredAt: string;
+  acknowledgedAt: string | null;
+  acknowledgedBy: string | null;
+  resolvedAt: string | null;
+  resolutionNote: string | null;
+  silencedUntil: string | null;
+  createdAt: string;
+}
+
+export const alerts = {
+  rules: {
+    /** `serviceId` narrows to rules on one monitored service — a metric
+     * condition pointing at it, or any rule tagged `labels.serviceId`. */
+    list: (query?: ListQuery & { enabled?: boolean; severity?: Severity; serviceId?: string }) =>
+      get<Page<AlertRule>>("/alert-rules", { query }),
+    get: (id: string) => get<AlertRule>(`/alert-rules/${id}`),
+    create: (body: CreateAlertRuleInput) => post<AlertRule>("/alert-rules", { body }),
+    update: (id: string, body: UpdateAlertRuleInput) =>
+      patch<AlertRule>(`/alert-rules/${id}`, { body }),
+    remove: (id: string) => del<void>(`/alert-rules/${id}`),
+    test: (id: string) => post<{ value: number; wouldFire: boolean }>(`/alert-rules/${id}/test`),
+    /** Evaluate + render without saving — powers the editor's live sample. */
+    preview: (body: AlertRulePreviewInput) =>
+      post<AlertRulePreview>("/alert-rules/preview", { body }),
+  },
+  instances: {
+    list: (query?: ListQuery & { status?: AlertStatus; severity?: Severity; ruleId?: string }) =>
+      get<Page<Alert>>("/alerts", { query }),
+    get: (id: string) => get<Alert>(`/alerts/${id}`),
+    acknowledge: (id: string) => post<Alert>(`/alerts/${id}/acknowledge`),
+    resolve: (id: string, body?: { note?: string }) =>
+      post<Alert>(`/alerts/${id}/resolve`, { body: body ?? {} }),
+    silence: (id: string, body: { until: string }) => post<Alert>(`/alerts/${id}/silence`, { body }),
+    history: (id: string) =>
+      get<{
+        alert: Alert;
+        transitions: { at: string; type: string; detail?: string }[];
+        notifications: unknown[];
+      }>(`/alerts/${id}/history`),
+  },
+};

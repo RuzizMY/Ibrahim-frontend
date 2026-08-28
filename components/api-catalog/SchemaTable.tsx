@@ -1,0 +1,161 @@
+"use client";
+
+// Clickable model rendering (PLAN_4 §6). Schema fragments are stored with their
+// `$ref`s intact, so a field whose type is another model renders as a link into
+// that model rather than an inlined blob — navigating models the way you navigate
+// classes in an IDE.
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { JsonViewer } from "@/components/ui/json-viewer";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { asNode, linkedSchema, refName, schemaFields, typeLabel } from "@/lib/api-catalog";
+import type { CatalogSchema } from "@/lib/api/endpoints/api-catalog";
+import { ChevronRight, Braces } from "lucide-react";
+
+interface SchemaTableProps {
+  /** A JSON-schema fragment (a body schema, a parameter schema, a model). */
+  schema: unknown;
+  schemas: CatalogSchema[];
+  onNavigate?: (schema: CatalogSchema) => void;
+}
+
+/**
+ * One level of an object schema as rows. A `$ref` fragment resolves to the model
+ * it points at first, so `{ $ref: "#/…/Pet" }` renders Pet's fields rather than a
+ * single opaque row.
+ */
+export function SchemaTable({ schema, schemas, onNavigate }: SchemaTableProps) {
+  const direct = linkedSchema(schema, schemas);
+  const node = asNode(schema);
+  const isArrayOfRef = Boolean(asNode(node.items).$ref);
+  const effective = direct && !node.properties ? direct.definition : schema;
+  const fields = schemaFields(effective);
+
+  if (fields.length === 0) {
+    return (
+      <div className="rounded-md border border-border/60 px-3 py-2.5">
+        <span className="font-mono text-xs text-muted-foreground">{typeLabel(schema)}</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      {direct && (
+        <button
+          type="button"
+          onClick={() => onNavigate?.(direct)}
+          disabled={!onNavigate}
+          className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline disabled:pointer-events-none disabled:text-muted-foreground"
+        >
+          <Braces className="h-3 w-3" />
+          {direct.name}
+          {isArrayOfRef && "[]"}
+        </button>
+      )}
+      <div className="rounded-md border border-border/60">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-[30%]">Field</TableHead>
+              <TableHead className="w-[25%]">Type</TableHead>
+              <TableHead>Description</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {fields.map((field) => {
+              const target = linkedSchema(field.schema, schemas);
+              return (
+                <TableRow key={field.name}>
+                  <TableCell className="align-top font-mono text-xs">
+                    {field.name}
+                    {field.required && <span className="ml-1 text-destructive">*</span>}
+                  </TableCell>
+                  <TableCell className="align-top">
+                    {target && onNavigate ? (
+                      <button
+                        type="button"
+                        onClick={() => onNavigate(target)}
+                        className="font-mono text-xs text-primary hover:underline"
+                      >
+                        {field.type}
+                      </button>
+                    ) : (
+                      <span className="font-mono text-xs text-muted-foreground">{field.type}</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="align-top text-xs text-muted-foreground">
+                    {field.description ?? ""}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  );
+}
+
+interface SchemaDetailProps {
+  schema: CatalogSchema;
+  schemas: CatalogSchema[];
+  onNavigate: (schema: CatalogSchema) => void;
+  /** Models that reference this one — the reverse link the raw spec never gives you. */
+  usedBy?: CatalogSchema[];
+}
+
+export function SchemaDetail({ schema, schemas, onNavigate, usedBy = [] }: SchemaDetailProps) {
+  return (
+    <div className="space-y-5">
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-xl font-semibold tracking-tight">{schema.name}</h2>
+          <Badge variant="outline" className="border-border/60 text-muted-foreground">
+            {schema.kind}
+          </Badge>
+        </div>
+        <p className="font-mono text-xs text-muted-foreground">{schema.ref}</p>
+        {schema.description && <p className="text-sm text-muted-foreground">{schema.description}</p>}
+      </div>
+
+      <SchemaTable schema={schema.definition} schemas={schemas} onNavigate={onNavigate} />
+
+      {usedBy.length > 0 && (
+        <div className="space-y-2">
+          <h3 className="text-sm font-medium">Referenced by</h3>
+          <div className="flex flex-wrap gap-2">
+            {usedBy.map((s) => (
+              <Button
+                key={s.id}
+                variant="outline"
+                size="sm"
+                className="h-7 text-xs"
+                onClick={() => onNavigate(s)}
+              >
+                {s.name}
+                <ChevronRight className="ml-1 h-3 w-3" />
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {schema.example != null && (
+        <div className="space-y-2">
+          <h3 className="text-sm font-medium">Example</h3>
+          <JsonViewer data={schema.example} initiallyExpanded />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Which stored models mention `ref` anywhere in their definition. */
+export function schemasReferencing(ref: string, schemas: CatalogSchema[]): CatalogSchema[] {
+  const needle = `"${ref}"`;
+  return schemas.filter((s) => s.ref !== ref && JSON.stringify(s.definition ?? {}).includes(needle));
+}
+
+export { refName };

@@ -1,0 +1,459 @@
+# CLAUDE.md — Ibrahim Platform
+
+This file gives Claude Code immediate project context. Read it at the start of every session.
+
+Im using supabase postgres
+---
+
+## What This Project Is
+
+**Ibrahim** is a unified software operations platform — one UI replacing:
+- GitHub Actions (CI/CD pipelines)
+- Vercel / Railway (deployment hosting)
+- Prefect / Airflow (workflow orchestration)
+- Grafana (metrics dashboards)
+- Kibana (log search and analytics)
+- PagerDuty / Alertmanager (incident alerting)
+
+Full specification: [`SYSTEM_REQUIREMENTS.md`](./SYSTEM_REQUIREMENTS.md)
+
+**This repo is the frontend only.** The backend lives in a sibling repo — see [Backend](#backend-ibrahim-service) below. It is built and running; do not add mock data for features the API already serves.
+
+---
+
+## Tech Stack
+
+| Concern | Library |
+|---|---|
+| Framework | Next.js 15, App Router, `"use client"` pages |
+| Language | TypeScript (strict; `ignoreBuildErrors: false`) |
+| UI primitives | `@base-ui/react` wrapped by shadcn in `components/ui/` |
+| Styling | Tailwind CSS v4 — utility classes only, no custom CSS files |
+| Server state | TanStack Query v5 — hooks in `hooks/api/`, provider in `components/providers/QueryProvider.tsx` |
+| API client | `lib/api/` — fetch wrapper + typed endpoint modules + SSE helpers |
+| Charts | Recharts (`LineChart`, `BarChart`, `ResponsiveContainer`) |
+| Graph / flow | `reactflow` (workflow + state-machine editors), `react-force-graph-3d` + `three` (relationship graph) |
+| Code editors | `@monaco-editor/react` (console, script actions, DSL) |
+| Client state | Zustand — `lib/store.ts` (layout), `lib/auth-store.ts` (session + active workspace) |
+| Icons | Lucide React only |
+| Fonts | Geist (loaded via `next/font/google`, variable `--font-sans`) |
+| Animation | `motion` package (transpiled in `next.config.ts`) |
+
+---
+
+## Project Structure
+
+```
+app/
+  layout.tsx                  Root layout — AuthProvider + QueryProvider + <AppLayout>
+  page.tsx                    Overview dashboard (/)
+  globals.css                 Tailwind imports + CSS variable theme tokens
+  login/, register/           Auth pages (session cookie)
+  apps/                       PLAN_6 Application tree — dashboard, [id] overview, deployments, releases, logs ("My Apps")
+  settings/                   Workspace settings: connectors, members, API tokens
+  elasticsearch/              discover · indices · health · dashboard · console
+  logs/                       Platform log explorer — DiscoverView with the telemetry driver (PLAN_7 T2)
+  traces/                     Trace list + [traceId] waterfall (PLAN_7 T3)
+  sql/                        discover · console (PG / MySQL via query proxy)
+  mongo/discover/             Mongo query UI
+  observe/                    Monitored services list + [id] detail (SLO, probes, panels)
+  alerts/                     Alert rules + firing table with ack/silence
+  remediation/                "Auto-Fix" — self-healing policies, execution log, kill-switch, maintenance windows
+  workflows/                  List · new · [id]/edit · builder (React Flow)
+  state-machines/             Machine defs + instances (React Flow)
+  pipelines/                  Redirect → /apps (CI now lives inside an Application)
+  deployments/                Deploy targets, services, rollback
+  infrastructure/             "Fleet Agents" — node registry, agent metrics, containers
+  cloud/                      Cloud provider accounts + live resource inventory
+  cost/                       Spend — Servers tab (/infra/cost) + Cloud tab (provider billing)
+  topology/                   Service graph — Designer (illustrative) + Live VPC (real inventory)
+  integrations/               "Marketplace" — installable apps + third-party connectors
+  api/                        API Builder suite: builder · request · runner · mock · environments
+  models/                     Model registry + new
+  visualize/                  Gallery · builder · graph · view
+  dashboards/                 Custom dashboard builder
+  data-sources/               Connector list
+  cloudflare/                 Zone list + capability probes + Workers; [zoneId] → Overview · Analytics · Threats ·
+                              Firewall · DNS · Cache & Settings · SSL (C0–C5)
+  kubernetes/                 Cluster registry + read model (PLAN_5 K0/K1)
+  json-crack/, net-check/     Utilities
+
+components/
+  layout/                     AppLayout (Sidebar + Topbar + right panel), Sidebar, Topbar
+  providers/                  AuthProvider (session bootstrap), QueryProvider
+  observe/ workflow/ viz/ api/ elasticsearch/   Feature components
+  alerts/                     AlertRuleLauncher (target picker: service · app · logs · traces) ·
+                              rule-shared.tsx (identity, channels, templates, escalation — shared with
+                              the metric sheet) · TelemetryAlertRuleSheet (logs + traces conditions)
+  infra/                      Command console, command history, node policy editor (PLAN_2 P8)
+  telemetry/                  CollectorStatus (T1) · LogsExplorer + LogDocDrawer (T2) ·
+                              TraceWaterfall + SpanDetail (T3) ·
+                              AddDataWizard + LogSourceEditor + DirectOtlpSetup + CopyBlock (T6)
+  cloud/                      shared.tsx (providers, AccountPicker, MiniChart) · CloudAccountsModal · CloudResources · CloudCost
+                              — shared by /cloud, /cost and /topology; never duplicate these
+  cloudflare/                 shared.tsx (mark, probe badges, zone badges, CapabilityGate, number formatting) ·
+                              CloudflareConnectPanel (/settings tab) · DnsTable · SslPanel · CachePanel ·
+                              AnalyticsCharts + ZoneTrafficTiles (both take an optional `host`) ·
+                              ThreatsTable · AppDomainStrip (the /apps seam) · FirewallPanel (CF rules,
+                              NOT components/settings/FirewallPanel.tsx — different object, same word)
+                              — the credential is a cloud account; never add a second CF store
+  k8s/                        Connect dialog, resource table, detail panel, operation dialog, shell, bindings (PLAN_5 K0–K2)
+  remediation/                Policy builder, execution detail, kill-switch (PLAN_2 P4)
+  ui/                         shadcn components — DO NOT edit these directly
+
+hooks/api/                    One TanStack Query hook module per backend domain
+  queryKeys.ts                Central query-key factory — always use it
+  useInfra.ts, useAlerts.ts, useWorkflows.ts, ...
+
+lib/
+  api/
+    config.ts                 API_ORIGIN / API_BASE from NEXT_PUBLIC_IBRAHIM_API_URL
+    client.ts                 fetch wrapper: cookies, X-Workspace-Id, Idempotency-Key, ApiError
+    endpoints/                Typed modules (infra, alerts, workflows, observe, ...) → `api.*`
+    realtime.ts               SSE: POST /realtime/ticket then EventSource
+    errors.ts, types.ts, workspace.ts
+  auth-store.ts               Session + active workspace (registers workspace getter)
+  store.ts                    Layout store: right panel + sidebar selection
+  utils.ts                    cn() helper only
+```
+
+---
+
+## Key Patterns
+
+### Adding a new page
+
+1. Create `app/<route>/page.tsx` with `"use client"` at the top.
+2. Page receives no props — read sidebar selection from `useLayoutStore()` if needed.
+3. Add a navigation link to `components/layout/Sidebar.tsx`.
+4. Wrap page content in `<div className="p-6 space-y-6">` to match existing spacing.
+5. Fetch through a `hooks/api/use*` hook — never call `fetch` from a component.
+
+### Calling the backend
+
+Three layers, in order. Do not skip one.
+
+```ts
+// 1. lib/api/endpoints/<domain>.ts — typed request functions, exported via `api`
+export const infra = {
+  nodes: {
+    list: (q?: ListQuery) => get<Paginated<InfraNode>>("/infra/nodes", { query: q }),
+  },
+};
+
+// 2. hooks/api/use<Domain>.ts — TanStack Query wrapper, keys from queryKeys.ts
+export function useInfraNodes(args?: ListQuery) {
+  return useQuery({ queryKey: queryKeys.infraNodes(args), queryFn: () => api.infra.nodes.list(args) });
+}
+
+// 3. page/component — consume the hook
+const { data, isLoading, error } = useInfraNodes();
+```
+
+The client handles auth (session cookie, `credentials: "include"`), workspace scoping
+(`X-Workspace-Id` from the auth store), and `Idempotency-Key` on POST/PUT/PATCH/DELETE
+automatically. Errors arrive as `ApiError` with the shared `{ error }` envelope.
+
+Mutations must invalidate via `queryKeys`, not by refetching manually.
+
+### Realtime (SSE)
+
+`EventSource` cannot set headers, so streams use a short-lived ticket:
+
+```ts
+const ticket = await createTicket(["infra:nodes"]);   // POST /realtime/ticket
+const close = openStream(path, ticket, { events: { ... } });
+```
+
+Always keep the returned `close()` handle and call it in the effect cleanup.
+
+### Using the right panel (detail drawer)
+
+```tsx
+const { setRightPanel, closeRightPanel } = useLayoutStore();
+// Open:
+setRightPanel("Panel Title", <MyDetailComponent />);
+// Close:
+closeRightPanel();
+```
+
+The panel slides in from the right at `w-80`. Keep panel content scroll-safe.
+
+### Sidebar context (selected source/index)
+
+```tsx
+const { selectedSource, selectedSourceType, selectedIndex } = useLayoutStore();
+```
+
+Pages should respond to `selectedSource` to show relevant data for the active connection.
+
+---
+
+## Component Conventions
+
+### Cards
+```tsx
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+```
+Standard layout unit for all content blocks.
+
+### Buttons
+- Primary action: `<Button>` (default variant)
+- Secondary: `<Button variant="outline">`
+- Icon only: `<Button variant="ghost" size="icon">`
+
+### Badges for status
+```tsx
+// Connected / active
+<Badge variant="outline" className="border-emerald-500 text-emerald-500">connected</Badge>
+// Error / critical
+<Badge variant="outline" className="border-destructive text-destructive">error</Badge>
+// Warning
+<Badge variant="outline" className="border-amber-500 text-amber-500">warning</Badge>
+```
+
+### Empty states
+Use a centered `<div>` with a Lucide icon, heading, and muted description text.
+
+---
+
+## Critical Gotchas
+
+### `Select` uses `@base-ui/react`, NOT Radix
+
+The `onValueChange` callback signature in `@base-ui/react` is:
+```ts
+onValueChange?: (value: string | null, event: Event) => void
+```
+
+**Always guard against null:**
+```tsx
+// CORRECT
+<Select onValueChange={(v) => onChange("field", v ?? "")}>
+
+// WRONG — TypeScript error
+<Select onValueChange={(v) => onChange("field", v)}>
+```
+
+### Dark mode is the default
+
+`app/layout.tsx` sets `className="dark"` on `<html>`. Design all new UI for dark mode first. Light mode is available via CSS variables but is not the primary target.
+
+### No `src/` directory
+
+All app code lives directly under `app/`, `components/`, `lib/`, `hooks/`. Do not create a `src/` folder.
+
+### CSS variables for theme tokens
+
+Never hardcode colors. Use:
+```
+bg-background, bg-card, bg-muted, bg-muted/50
+text-foreground, text-muted-foreground
+border-border, border-border/60
+text-primary, bg-primary/10
+text-destructive, bg-destructive/10
+text-emerald-500 (connected/success)
+text-amber-500   (warning)
+```
+
+### TypeScript build errors fail the build
+
+`ignoreBuildErrors: false` in `next.config.ts`. Fix all type errors before marking work done.
+
+---
+
+## Data (Current State)
+
+**The backend is real and wired.** Nearly every page reads from `hooks/api/*` against
+`ibrahim-service`. Default origin `http://localhost:3000`, overridable with
+`NEXT_PUBLIC_IBRAHIM_API_URL`.
+
+Remaining mock surfaces (do not treat as the pattern to copy):
+
+| File | Why still mock |
+|---|---|
+| `lib/api-mock.ts` | API Builder mock-server feature — mock data *is* the feature |
+| `app/api/mock/`, `app/api/runner/`, `app/api/request/` | Same — Postman-style tooling |
+| `lib/data-sources.ts`, `lib/mock-viz.ts` | Static catalogs / sample viz specs |
+| `app/visualize/page.tsx` | Gallery samples |
+
+New pages must call the API. If an endpoint is missing, add it to the backend rather than
+seeding a mock array here.
+
+---
+
+## Backend (ibrahim-service)
+
+Separate repo: `../../backend-service/ibrahim-service` (relative to this project).
+
+- Stack: TypeScript · Fastify 5 · Drizzle (PostgreSQL) · BullMQ (Redis) · Elasticsearch event store · S3-compatible storage
+- Spec: `Backend.md` · execution plan: `PLAN.md` + `plans/00..17` · API surface: `API_IBRAHIM.md`
+- One module per domain in `src/modules/<feature>/` (routes · service · schemas · scheduling + engine files)
+- Engines built: workflow runner (isolated-vm sandbox), alert evaluator, pipeline runner, deployment runner, state-machine engine, observe scraper/probes
+- Infrastructure: node registry, agent enroll + metric ingest, WSS command channel, browser terminal (agent pty + SSH bridge), file browser + presigned chunked transfer, k8s introspection, cost
+- Load shedding: `src/modules/shedding/` — service priority graph, hysteresis controller, shed/restore event log
+- Agent prototype: `agent/ibrahim-agent.mjs` (Node, poll loop, Linux/Docker only)
+
+When a frontend change needs a new field or route, change the backend module first, then the
+matching `lib/api/endpoints/*` type.
+
+---
+
+## Integrations / Settings Configuration
+
+The `/settings` page persists connectors through `api.dataSources.*` (secrets go to the backend
+vault, never to the browser). It configures:
+
+| Connector | Primary auth field |
+|---|---|
+| Elasticsearch | Node URL + (Username/Password OR API Key) |
+| PostgreSQL | Host, Port, Database, Username, Password, SSL Mode |
+| MySQL | Host, Port, Database, Username, Password, SSL |
+| MongoDB | Connection URI OR (Host/Database/AuthSource/User/Pass) |
+| Bearer Token | Token value, Base URL, Header name |
+| Telegram | Bot Token, Chat ID, Parse Mode |
+
+The `Select` component in settings uses `@base-ui/react` — see the null-guard gotcha above.
+
+---
+
+## Build Status
+
+"Live" = wired to the backend API.
+
+| Module | Route | Status |
+|---|---|---|
+| Auth (login/register/session) | `/login`, `/register` | Live |
+| Overview | `/` | Live |
+| ES Discover / Indices / Health / Dashboard / Console | `/elasticsearch/*` | Live |
+| ES index settings editor (replicas, refresh, ILM, blocks, slowlog) + index actions (refresh · flush · forcemerge · open/close · rollover · split/shrink) | `/elasticsearch/dashboard` → Edit settings | Live |
+| SQL Discover / Console | `/sql/*` | Live |
+| Mongo Discover | `/mongo/discover` | Live |
+| Observe (services, SLO, panels) | `/observe`, `/observe/[id]` | Live |
+| Alerts | `/alerts` | Live |
+| Log + trace alert rules (`logs` / `traces` condition kinds) | `/alerts` → New alert rule → Logs · Traces, `/logs` → "Alert on this search", `/traces` → "Alert on these spans" | Live — PLAN_7 × alerts. Two more condition kinds in the shipped alerts module: no second engine, no table, and no data source — they read `ibrahim-logs` / `ibrahim-traces` through the same `buildQuery` the explorers search with, so the rule IS the search (query bar text + structured filters, pinned scope included). A log rule counts matching lines (0 is a valid answer — "the logs went quiet" is alertable) or distinct values of a field; a trace rule measures error spans, error rate, p95/p99/avg latency, spans or distinct traces, with `spanKind: server` the way a rule says "we are failing" instead of "something we call is failing". A rate or latency over an empty window is an eval error, never 0. `components/alerts/rule-shared.tsx` holds everything a rule editor needs that is not its condition — identity, channels + templates, escalation — and the metric sheet uses the same pieces; never duplicate them |
+| Workflows + DAG builder | `/workflows/*` | Live — WORKFLOW_DAG W1 |
+| Workflow runs (workspace feed, live DAG, Gantt, per-task logs, retry/skip/mark-success) | `/workflows` → Runs tab, `/workflows/runs/[runId]` | Live — WORKFLOW_DAG W0 + W2 |
+| Large task outputs (DataRef spill, dataset preview/download, `sql_transform`) | `/workflows/runs/[runId]` → task panel, builder | Live — WORKFLOW_DAG W3 |
+| Fan-out, pools, executors (node · k8s Job · docker · `container`) | builder → task inspector, `/workflows` → Pools | Live — WORKFLOW_DAG W4 + W5 |
+| Logical intervals, backfill + coverage grid, catchup, SLA | builder → Backfill, run detail | Live — WORKFLOW_DAG W6 |
+| Sensors, subworkflows, cross-workflow trigger | builder → task inspector, trigger picker | Live — WORKFLOW_DAG W6 |
+| Model task (`kind: model`) — any graph asks a registry model one question; the answer is the task output (`tasks.<id>`), JSON or text | builder → task kind "Model", `/workflows/new` → "Classify with a model, then route" | Live — WORKFLOW_DAG W8. The general tier under `support_ai`: governance is borrowed from the assistant (kill switch, self-hosted-only policy, chat capability, vaulted key), so it always runs inline. A dry run renders the prompt and spends nothing; `responseFormat: json` is prompt-and-parse with one corrective retry. Each call writes a `model.workflow_call` metric, so workflow spend shows up in model stats and the `model` scrape driver |
+| Code tier (YAML DSL), versions + diff + rollback, git sync, templates, Airflow/Prefect import | builder → Code tab, `/workflows/new` | Live — WORKFLOW_DAG W7 |
+| Fan-out (`mapOver`), concurrency pools, blast radius | `/workflows` → Pools tab, task panel → Instances | Live — WORKFLOW_DAG W4 |
+| Executors: Fleet Agents host · k8s Job · docker · `container` tasks (+ dual control) | Builder → task "Runs on" | Live — WORKFLOW_DAG W5 |
+| Script task from a path on the target (`source: file`) + venv / pre-command prologue | Builder → script task → Program · Before running | Live. Needs a non-inline executor; input arrives as `IBRAHIM_INPUT`, output by printing `IBRAHIM_RESULT <json>`. Path, args and prologue are all inside the dual-control approval hash, so editing any of them revokes it |
+| State Machines | `/state-machines` | Live |
+| Pipelines | `/pipelines` | Redirect → `/apps`. CI is an Application concern now; the `/projects` backend is unchanged |
+| Builds (dispatch · cancel · retry · artifacts) | `/apps/[id]/pipeline` → Builds | Live |
+| Test results: `test-report` step parses JUnit XML out of the job container into `test_runs` (counts + failing cases only), per-step counts on the run row and the canvas | `/apps/[id]/pipeline` → Builds → run panel · canvas step card | Live — PLAN_11 §17. Parser is hand-written (`pipelines/junit.ts`): it never resolves an entity or a DOCTYPE, so a hostile report cannot XXE or billion-laughs the runner. Counts come from the `<testcase>` elements, with the suite attributes used only for a summary-only file. Paired with the step-level `always` flag (GH `if: always()`), so a report step still runs after the test command exited non-zero — `always` is refused for `deploy`/`docker-push`, so it can never ship something a failed stage produced |
+| Deploy targets: all six implemented — `vercel` · `railway` (hosted, immutable-deployment model) · `docker_swarm` beside `kubernetes` · `ssh` | `/deployments` → Targets → New target · Test | Live — PLAN_11 R4, no migration. `deployments/providers.ts` (Vercel, Railway) + `deployments/swarm.ts`; the registry holds no stub. Timeline events needed no work — `runStrategy` is driver-agnostic. A Vercel deployment id is what `imageRef` is to a container target and `promote()` is an alias move, so §22's "never rebuild between environments" holds through someone else's API; anything not production deploys as a **preview**, because the preview is the immutable thing that gets aliased later. The provider id lives on `DeployContext`, not a new column. `TrafficRouting` gained `none`: Vercel and Railway cannot split traffic at all, and calling that `replicas` would be a quieter version of the lie R3 ended — Swarm genuinely is `replicas` and approximates by task count. `swarmUpdateSpec` **reads and edits** the existing service spec because Swarm's update replaces the whole thing, so a naive write would delete the service's networks, mounts and placement constraints; the manager host is user input and goes through `assertPublicTarget` before a socket opens. The target dialog previously offered one secret box and no `config`, so an ssh or swarm target created there could never connect — it now asks per type, refuses partial Swarm TLS up front, and the table has a Canary routing column fed by R3's probe |
+| Model-proposed pipelines: `POST /applications/detect/pipeline` — the workspace model proposes a pipeline for what detection found, shown as a **diff against the deterministic template** before it is accepted; the wizard's "What are you deploying?" answer biases detection and picks the starting template | `/apps/new` → step 4 "How it gets built" | Live — PLAN_11 R5 §9/§38, no migration. The safety is `enforcePipelineInvariants` in `applications/generate.ts`, not the prompt: it re-pins the registry reference, the deploy environment, the trigger branches and the runner image (known aliases only), maps GH spellings (`actions/checkout@v4` → `checkout`) and drops steps that are not builtins, strips `always`/`continueOnError` off shipping steps, and drops an `http-test` unless the SERVER already knows a verified URL for that environment. Then the shipped `normalizePipelineDef` (zod + `validateDag`) decides. The call is `runOneShotJson`, so there is no second kill switch or credential — and every failure path (assistant off, unparseable answer, rejected graph) falls back to the template with a `fallbackReason` the wizard prints. Applying sends back the **reviewed** definition to be re-pinned, never re-generated, and writes `branchRules` in the same update, because a definition installed without them builds on a push and deploys nowhere |
+| Per-release static assets: `publish-static` step + `GET /assets/:projectId/*` (public, root-mounted) — deployment A's hashed files stay served after deployment B goes live | `/apps/[id]/settings` → Advanced → asset store; the step is added automatically for Next.js / Nuxt | Live — PLAN_11 R6 §30, no migration. Objects live under `app-static/<projectId>/bundles/<runId>/…` with a manifest each and one `index.json` per project; retention prunes by deleting what a pruned **manifest** names, since that is the only record of what was written. Resolution walks the retained bundles newest-first and **falling through to an older one is the feature** — that is a tab still running the previous release; the response is `immutable` with `x-ibrahim-asset-stale` saying which case it was. Paths are normalized before they touch a key (traversal, encoded traversal, backslashes, null bytes → 404). Only content-hashed stacks are wired up: a framework that rewrites `main.js` every build would make the fallback serve the WRONG file. The platform cannot point the browser here on the app's behalf — `assetPrefix` is baked in at build time — so the pipeline exports `ASSET_PREFIX` to the build step and the Settings card shows the one line of config that reads it |
+| Traffic + safety: real weighted canary routing (`ingress-nginx` canary-weight annotation · Traefik weighted service), probed per target; metric-based canary analysis with auto-rollback; graceful shutdown (`services_deploy.drain`) | `/apps/[id]` + `/apps/[id]/deployments` → canary strip · `/apps/[id]/scaling` → Advanced → "Finish in-flight requests" | Live — PLAN_11 R3 §27/§29, migration `0044`. The routing capability is probed on `POST /deploy-targets/:id/test` (IngressClass controllers) and cached on `config.trafficRouting`, the way Cloudflare capabilities are. The point is not the annotation but that a driver returns a `TrafficShift` carrying **`honored`**: every fallback — no controller, no canary Ingress, a failed patch — scales replicas instead, reports `honored: false`, and says why. The strip renders an approximation as "2 of 5 instances", never "40% of traffic"; the shipped UI implying a weight the cluster ignored is what R3 existed to end. Analysis is **opt-in** (`canary.analysis`) and reads `ibrahim-traces` server spans (a client span is us calling someone else — counting those would let a noisy dependency fail our canary), falling back to the `requests`/`errors`/`latency` metric keys; absolute *and* baseline-relative ceilings both apply, and a baseline too thin to compare is skipped rather than failed. `inconclusive` holds at the current weight for `maxExtraHoldMinutes`, then `onInconclusive` decides — default `fail`, because a release nobody could verify must not ship on the grounds that nothing objected. A failed analysis finishes the deployment `unhealthy`, reusing the shipped auto-rollback path. Emits `TrafficShifted` + `CanaryAnalysis` |
+| Supply chain: `scan` step (container · filesystem · secrets · dependencies) + `scan_runs` · per-artifact `sha256` in `artifacts` · `releases.scan_summary` · optional cosign signing (`releases.signature`) | `/apps/[id]/pipeline` → step "What to scan / Stop the build at" · build panel → Security card · `/apps/[id]/releases` severity badge · `/settings` → Signing | Live — PLAN_11 R2 §12/§21/§42, migration `0043`. One Trivy image covers all four kinds — it reads the same lockfiles `npm audit`/`pip-audit`/`govulncheck` do, so three ecosystem toolchains buy nothing. The scanner runs in its **own** container with an empty `Env` and **no docker socket**: a container scan exports the image to a tar and hands the scanner that, because mounting the daemon socket would give root on the runner host to whatever `with.image` names. Image pinned (`PIPELINE_SCANNER_IMAGE`), vuln DB on a named volume. The gate is enforced in the runner: a `scan` that gates refuses `always` and `continueOnError` in the schema *and* at execution, `failOn` defaults to `high`, and a scan that could not run fails the step rather than reporting clean — an advisory scan spells itself `failOn: 'none'`. The enterprise template's `npm audit … || true` is replaced by real scans, and the image is scanned **before** the push. Signing is a workspace vault key, never a pipeline secret (those go into every job container), and signs the digest, not the tag; Rekor upload is off by default. `upload-artifact` hashes the bytes on the way to S3 and emits `ArtifactCreated` |
+| Step control plane: per-step `retry { attempts, backoffSeconds }` · `timeoutSeconds` · `continueOnError`, and per-job `resources { cpus, memoryMb, diskMb }` | `/apps/[id]/pipeline` → step panel "When this step fails" · canvas badges · Advanced "how much machine each job gets" | Live — PLAN_11 R1 §43/§16. All optional and defaulting to today's behavior, so every stored definition keeps working; GH spellings (`timeout-minutes`, `continue-on-error`) and the shorthand `retry: 3` parse too. `continueOnError` is refused on `deploy`/`docker-push` by the schema *and* re-checked in the runner, so a definition written straight into the column cannot let a failed release count as a pass. A shell step's timeout is an in-container POSIX watchdog (`timeout(1)` is not portable across the runner images) plus a host-side race that bounds the host-side builtins; a disk request degrades to "no cap" with a log line where the storage driver cannot enforce quotas. The run row records `attempts`, which is how the canvas says "passed on retry 2". `test-report` now also emits `TestCompleted` |
+| Job services: `services:` on a job — sidecar containers (Postgres, Redis, Kafka) on a private per-job bridge network, reachable by service id as a hostname, `<ID>_HOST`/`<ID>_PORT` injected | builder → job card "Services", pipeline YAML | Live — PLAN_11 §18. Readiness is decided host-side through the Docker API (`ready.logContains`, or the image's own HEALTHCHECK), never by shelling into the job container. A sidecar that never becomes ready fails the job with its own logs. Service env is its own `env` block only — pipeline secrets are not poured into a Postgres fixture |
+| Post-deployment tests: `http-test` step — wait for a health path, then replay a request list against the deployed environment with status/body assertions and retries | builder → step "Base URL", enterprise template staging job | Live — PLAN_11 §19. Runs on the host through the shared `guardedFetch` egress guard, so a pipeline definition cannot probe the platform's own network or a metadata endpoint; an internal staging host needs a workspace egress allow-list entry |
+| Releases: one immutable row per successful build (`releases`, migration `0042`) — version, commit, registry reference + digest, artifact keys, test roll-up; `deployments.release_id`; promote the same release to another environment; revoke | `/apps/[id]/releases`, `GET /releases`, `POST /services-deploy/:id/deploy` with `releaseId` | Live — PLAN_11 §21/§22. Created lazily and idempotently per run: a `deploy` step mints one mid-run (Build → Artifact → Release → Deployment), a run without one gets it on success. Promotion sends only the id and the server reads the version and commit off the release, so staging → production ships the same artifact instead of rebuilding it; rollback carries the previous deployment's `release_id`. The only mutation is available → revoked, which blocks future deploys and touches nothing already running |
+| Where an application runs: deploy-target picker in the New Application wizard and on the Environment tab, plus a Deploy-blocked banner | `/apps/new` → "Where it runs", `/apps/[id]/environment` → Deploy rules, `/apps/[id]` | Live — no backend change; `POST /applications` and `PATCH /applications/:id/environments/:envId` already took `targetId` and nothing asked for it, so every wizard-made app had `targetId: null` on all its environments and the first Deploy could only answer `target_required`. `components/apps/DeployTargetPicker.tsx` is the one picker both places use. After provisioning the deploy service holds the target, so the Environment tab says the change moves environment-scoped operations (scaling, domains, shell) and not a live deployment, rather than implying it can move a running app. `/deployments` also reads `?tab=` now, because every "create a target first" pointer landed on the empty Deployments table |
+| Fleet Agent deploy target (`agent`) — deploy onto a host that already runs an agent, over the signed command channel instead of sshd | `/deployments` → Targets → New target → fleet agent; approval on `/deployments` → Services → the service card | Live — migration `0045` (`deploy_target_type` gained `agent`). `deployments/agent.ts` runs the SAME `deployScript` the ssh driver runs, but as a `run-script` command: the node's allowlist, the workspace kill-switch, the Ed25519 envelope and the `node.command_issue` audit row all apply, and there is deliberately no second exec path. The credential is the node's enrollment, so the target takes **no secret** — a second one would mean two answers to "may we run this here". `test()` opens no socket (the agent dials us): it checks enrollment, liveness and whether the policy allows `run-script`, because reporting `ok` in front of a locked door is worse than reporting nothing. Dual control is real and pre-taken: `run-script` is a DUAL_CONTROL action and a 3am rollout has nobody to ask, so `POST /deploy-targets/:id/approve-script` records `{approvedBy, approvedAt, scriptHash}` per service — an admin who is **not** the service's creator — and the driver recomputes the hash at deploy time, so editing the script revokes the approval and the deploy fails closed. `run-script` returns one result rather than a stream, so the deployment log fills in when the script finishes and the driver says so. Traffic: `none` — one host, one container, no weight to honour. `test/deployments-agent.test.ts` |
+| Traffic analytics (visitors, pages, referrers, devices, geo) | `/apps/[id]/traffic` | Live |
+| Build settings (branch rules, concurrency, webhook, build secrets, delete pipeline) | `/apps/[id]/settings` | Live |
+| Advanced disclosures (§14/§40 as one component, never a global mode) | `/apps/[id]`, `→ scaling`, `→ deployments`, `→ settings` | Live — PLAN_11 R5. `components/apps/AdvancedSection.tsx`; applied only where there is an object underneath to reveal |
+| Git connections · Edge firewall rules (platform, not Cloudflare) | `/settings` → Git · Edge Firewall | Live |
+| Deployments | `/deployments` | Live |
+| Fleet Agents (node registry, agents) | `/infrastructure` | Live |
+| Cloud (accounts, resource inventory) | `/cloud` | Live |
+| Cost (server estimate + provider billing) | `/cost` | Live |
+| Topology (Designer + Live VPC graph) | `/topology` | Live — Designer figures are illustrative |
+| Marketplace (installable apps, connectors) | `/integrations` | Live |
+| API Builder suite | `/api/*` | Live (mock-server feature is mock by design) |
+| Models Registry + builder | `/models`, `/models/new` | Live |
+| Model registry metadata (stage · framework/runtime · container image · deps · git context · lineage ids · eval metrics · governance) persisted per model **and per version** | `/models/new`, `/models` → API panel → Registry | Live — PLAN_8 P5 slice. `registry` jsonb on `models` + `model_versions` (migration `0029`); a new version inherits the model's metadata unless it sends its own |
+| Model sources: 17 providers incl. Ollama and any OpenAI-compatible endpoint (vLLM · LM Studio · LiteLLM · TGI), per-model `baseUrl`, catalog-driven picker, connectivity probe + model discovery | `/models/new` → External provider, `/models` → API panel → Upstream | Live — `GET /models/providers`, `POST /models/providers/test`, `POST /models/:id/test` |
+| Model ↔ Observe seam: "Monitor this model" creates a monitored service on the `model` scrape driver | `/models` → API panel → Monitoring, `/observe/[id]` | Live. Aggregates the `model.predict` / `assistant.message` documents already in `ibrahim-metrics` onto the reserved `requests`/`errors`/`latency` keys, so SLO status, uptime, error budget, panels, alert rules and the assistant's `getServiceMetrics` all work over a model. `POST /models/:id/monitor` is idempotent; the driver is not offered in the service form — a model service is created from the registry, like a promoted telemetry one |
+| Visualize (gallery, builder, graph, view) | `/visualize/*` | Live (gallery samples static) |
+| Dashboards | `/dashboards` | Live |
+| Data Sources | `/data-sources` | Live |
+| Settings (connectors, members, tokens) | `/settings` | Live |
+| Cloudflare connect + capability probes + zones | `/settings` → Cloudflare, `/cloudflare` | Live — CLOUDFLARE C0. Credential is a `cloud_accounts` row with `provider='cloudflare'`; the nav entry appears only once one is connected |
+| Cloudflare zone detail: DNS records (CRUD) + SSL/certificates | `/cloudflare/[zoneId]` → DNS · SSL | Live — CLOUDFLARE C1. Records published by the app-domain path are labelled, undeletable here, and warn before proxying (breaks HTTP-01 renewal) |
+| Cloudflare zone settings (curated allow-list) + cache purge | `/cloudflare/[zoneId]` → Cache & Settings | Live — CLOUDFLARE C2. Plan gates shown, not hidden; security downgrades and purge-everything need explicit confirmation |
+| Cloudflare edge analytics (7 dimensions, workers) + firewall events | `/cloudflare/[zoneId]` → Analytics · Threats | Live — CLOUDFLARE C3. GraphQL-backed; sampling un-sampled and reported, range/granularity clamped to the zone's plan and the clamp shown |
+| Cloudflare ↔ Applications seam: edge strip on an app domain (zone, proxy toggle, cert, 24h edge traffic, host-scoped purge) + Origin ↔ Edge traffic toggle | `/apps/[id]/domains`, `/apps/[id]/traffic` | Live — CLOUDFLARE C5. Resolves from the binding the app already stored (`cloudAccountId` + `zoneId` + `recordId`); no second place to bind a domain to a zone |
+| Cloudflare firewall writes: custom rules · rate limiting · managed-ruleset overrides · IP access rules | `/cloudflare/[zoneId]` → Firewall | Live — CLOUDFLARE C4. A phase write replaces every rule, so it needs the version it was read at (409 on drift), shows a diff before applying, and refuses a catch-all block or a rule that locks the caller out without an acknowledgement. Managed rulesets are override-only. Distinct from `/settings` → Edge Firewall (platform registry) |
+| Kubernetes fleet + cluster detail | `/kubernetes`, `/kubernetes/clusters/[id]` | Live — PLAN_5 K0–K3 |
+| Cross-cluster search / compare / bulk | `/kubernetes/search`, `/kubernetes/compare` | Live — PLAN_5 K3 |
+| K8s operations, RBAC bindings, pod exec / kubectl shell | `/kubernetes/clusters/[id]` → Operations · Access · Shell | Live — PLAN_5 K2 |
+| Applications (PLAN_6 entity, adopt, environments) | `/apps`, `/apps/[id]` | Live — PLAN_6 A0 |
+| New Application wizard (connect → detect → configure) | `/apps/new` | Live — PLAN_6 A1 |
+| Magic Deploy + live timeline + rollback | `/apps/[id]`, `/apps/[id]/deployments` | Live — PLAN_6 A2 |
+| Failure explanations + auto-fix + Simple/Technical logs | `/apps/[id]`, `/apps/[id]/logs` | Live — PLAN_6 A3 |
+| Env vars + secrets + promotion diff + deploy rules | `/apps/[id]/environment` | Live — PLAN_6 A4 |
+| Domains + DNS check + SSL (cert-manager) | `/apps/[id]/domains` | Live — PLAN_6 A5 |
+| Scaling: instances / autoscale (HPA) | `/apps/[id]/scaling` | Live — PLAN_6 A5 |
+| App metrics (7 series, deploy markers) + infra summary | `/apps/[id]/metrics`, `/apps` | Live — PLAN_6 A6 |
+| App ↔ telemetry seam: deploy stamps `ibrahim.app_id` (pod label + `OTEL_RESOURCE_ATTRIBUTES`), Runtime logs tab, auto observe service (probe with a domain, own telemetry without) | `/apps/[id]/logs` → Runtime, `/apps/[id]/metrics` | Live — PLAN_6 × PLAN_7 |
+| Pipeline builder + 4 templates + approvals + latest changes | `/apps/[id]/pipeline`, `/apps/[id]` | Live — PLAN_6 A7 |
+| Agent commands / policy / credential | `/infrastructure` → node drawer | Live — PLAN_2 P0+P1 |
+| Telemetry ingest (logs · traces · OTLP metrics → our own datastreams) | `POST /telemetry/logs`, OTLP `/v1/*` (backend) | Live — PLAN_7 T0 |
+| Collector data plane (desired state, rendered config, health) | `/infrastructure` → node drawer → Collectors | Live — PLAN_7 T1 |
+| Platform log explorer (search · histogram · facets · live tail) | `/logs`, node drawer → Logs | Live — PLAN_7 T2 |
+| Traces (list, waterfall, span detail, correlated logs, service map) | `/traces`, `/traces/[traceId]`, `/cloud` → Topology → Services | Live — PLAN_7 T3 |
+| Service discovery + one-click promotion (`telemetry` scrape type) | `/observe` → Detected | Live — PLAN_7 T4 |
+| Agent packaging: Helm DaemonSet · `docker run` · Windows service (flagged) | `deploy/` in ibrahim-service | Live — PLAN_7 T5 |
+| "+ Add data" wizard (Linux · Docker · Kubernetes · Direct OTLP) | `/infrastructure` → Add data, empty `/logs` | Live — PLAN_7 T6 |
+| Log source editor (path glob, format, service, environment, app binding) | `/infrastructure` → node drawer → Collectors | Live — PLAN_7 T6 |
+| Direct OTLP (endpoints + scoped `ingest:telemetry` token + `OTEL_*` vars) | Add data → Direct OTLP | Live — PLAN_7 T6 |
+| Assistant chat call path (`chat()` / `chatStream()` on the model drivers, capability flags, `ASSISTANT_CHAT_TIMEOUT_MS`) | model registry (backend) | Live — PLAN_9 N0. Ollama · OpenAI-compatible family · Anthropic · Gemini. Streaming goes through one guarded `openProviderStream()`, so link-local is refused on the stream path too |
+| Assistant (sessions, multi-turn conversation, workspace model picker, hosted-provider gate, kill switch) | `/assistant` | Live — PLAN_9 N1. No tools yet (N3) |
+| Streamed turns (`?stream=true` → SSE `message`/`delta`/`tool_call`/`tool_result`/`error`/`done`, stop button, partial answer kept on hang-up) | `/assistant` | Live — PLAN_9 N2. A POST with a body, so it reads over `fetch` and not `EventSource`/the realtime ticket flow |
+| Read tool executor: 12 tools (logs · traces · service SLO · alerts · models · data sources · dashboards · workflows), live tool timeline, citations, per-workspace read budget | `/assistant`, `GET /assistant/tools` | Live — PLAN_9 N3. Read-only; every tool calls the owning module's loader/serializer with the caller's identity. Results are redacted, string- and array-clamped and byte-budgeted before they reach the prompt. Endpoints without native tool calling get a prompted-JSON protocol with one retry |
+| Documentation retrieval (RAG): `embed()` drivers, `assistant_context_documents`, incremental indexer, semantic + keyword retrieval, knowledge panel | `/assistant` → Knowledge, `POST /assistant/context/*` | Live — PLAN_9 N4. Chunks are hashed so a re-index only re-embeds what moved; the context block is labelled documentation and the prompt ranks tool results above it. No embedding model → core-Postgres full-text fallback, labelled degraded. `ASSISTANT_DOCS_DIR` names the indexed roots |
+| Assistant health + governance: `assistant.message` / `assistant.tool_call` metrics, per-tool-call audit, `GET /assistant/stats`, kill switch, conversation retention | `/assistant` → Health, `/assistant` → Settings → Retention | Live — PLAN_9 N5. Metrics ride the shipped `ibrahim-metrics` datastream (one more `kind`, aggregated on read). Stats stay readable while the assistant is disabled. `retentionDays` (0 = forever, migration `0033`) drives a fleet sweep on the `assistant-jobs` queue |
+| Scoped sessions + "Explain this" drawers: scope → tool subset · scoped retrieval pass · a brief that reads the subject before the model answers; 10 new reads for Applications and Kubernetes | `/apps/[id]`, `/alerts`, `/observe/[id]`, `/traces/[traceId]`, `/logs`, `/models`, `/data-sources`, `/kubernetes/clusters/[id]` → Explain this | Live — PLAN_9 N7. Same sessions, tools and audit as `/assistant` — the drawer's link hands the thread over as `?session=<id>`. The subset is intersected with the caller's role, so a scope never widens what anyone can reach; the brief is an ordinary recorded tool call and costs one of the turn's budget. Reopening a drawer continues the conversation about that subject (`GET /assistant/sessions?scopeKind&scopeId`); changing a session's scope *kind* is a 409 |
+| Drafts + approved writes: 3 draft tools (inert), 6 write tools behind `assistant_action_requests`, approve/reject, model-promotion record | `/assistant` → Proposed changes, `POST /assistant/action-requests/:id/{approve,reject}` | Live — PLAN_9 N6. A write tool never runs when the model asks — the call becomes a proposal. Approving executes the owning module's own service function as the approver (creation was lifted out of the routes into `alerts/create.ts`, `dashboards/service.ts`, `workflows/create.ts`, `models/service.ts`), so its role gate and reference checks fire again. `dangerous` needs an admin |
+| Support domain: customers + contacts, cases (SUP-n numbering, status/priority/severity, assignment), conversation messages + internal notes, immutable timeline, tasks, case links, SLA policies (per-priority targets, default policy, due stamping, first-response stamp on outbound reply) | `/support`, `/support/inbox`, `/support/cases`, `/support/cases/[id]`, `/support/customers`, `/support/customers/[id]`, `/support/sla` | Live — PLAN_10 Phase 1. Backend `src/modules/support/` (migrations `0035`/`0036`), scopes `write:support` + reads on `read:*` |
+| Browser diagnostic SDK + evidence: floating widget (`public/support-sdk/support.js`), console/error/network/metadata capture, optional screenshot (S3, signed URL), client+server redaction, `ingest:support` token ingest (`POST /support/diagnostics/browser`, open CORS on that path only), evidence viewer on case detail | `/support/channels`, `/support/cases/[id]` → Technical evidence | Live — PLAN_10 Phase 2. Reports open a case on the `browser_sdk` channel and match customers by email |
+| Support channel adapters: email · Telegram · Slack · WhatsApp · Teams(dev) — `support_channels` + `support_conversations` (migration `0037`), per-channel webhook door `POST/GET /hooks/support/:token` (token-in-path, Slack url_verification + Meta hub.challenge handshakes), SupportEvent normalization, redis+unique-index dedup, conversation threading (email threads by `[SUP-n]` subject tag / In-Reply-To), customer match by email/phone/externalId, reply through the original channel from the case composer (`channelId` on `POST /support/cases/:id/messages`) | `/support/channels` (connect · webhook URL · test · enable/disable), `/support/cases/[id]` → composer channel picker + message source badges | Live — PLAN_10 Phase 3. Credentials live on `dataSources` connectors only (slack/whatsapp/teams types added, senders extended platform-wide with reply targeting); a connector wired to a channel is delete-guarded; closed cases reopen as fresh cases on new inbound |
+| Case AI: triage (type/priority/severity + reasons + confidence, Apply = ordinary PATCH) · FACT/INFERENCE/RECOMMENDATION summary · correlation (deterministic candidates + model ranking, Link = ordinary case-link POST) · investigation (a real turn in a `support_case`-scoped assistant session with 5 new case read tools + the case brief) · knowledge draft from a resolved case (Publish = assistant context document) | `/support/cases/[id]` → AI analysis panel + "Ask about this case" drawer | Live — PLAN_10 Phase 4. `POST /support/cases/:id/{triage,ai-summary,correlate,investigate,propose-knowledge}`; results stamp `metadata.ai` on the case, no new table. Reuses the PLAN_9 assistant end-to-end (same model settings, kill switch, tool audit, action-request approvals); one new shared primitive `runOneShotJson` in `assistant/oneshot.ts` (fence-tolerant JSON + one corrective retry) is the sanctioned way any module asks the workspace model a structured question. Which model answers is `support_settings.supportModelId` (migration `0041`, set at `/support/settings`), falling back to the assistant default when null — every support one-shot goes through `runSupportJson` in `support/ai.ts`, so the override applies to triage, summary, correlation and knowledge drafts alike; the kill switch, the self-hosted-only gate and the vaulted credential stay the assistant's |
+| Support workflow automation: `support` trigger (case.created · case.updated · message.received · sla.breached · diagnostic.received, optional priority/channel filters; the event payload is the run ctx — `{{ctx.caseId}}`, `when: ctx.priority == "P1"`) · `support` workflow action (assign · set_status · set_priority · add_note · create_task · reply-through-channel) · `support_ai` workflow action (triage · summarize · correlate · investigate · propose_knowledge, each with an optional per-task model) · SLA breach sweep (`support-sla-sweep` queue, breach stamp columns = fire-once idempotency) · case ↔ run link via `workflow.started` timeline entries | workflow builder → trigger picker "Support case" + action types `support` / `support_ai`, `/support/cases/[id]` → Automation card (runs list + run-by-hand) | Live — PLAN_10 Phase 5. Migration `0038` (`support` run-trigger enum value + `first_response_breached_at`/`resolution_breached_at`). Fan-out copies the alert-trigger shape (`support/workflow-triggers.ts` → `enqueueWorkflowRun`); all five Phase 4 analyses live in `support/ai.ts` so the routes and the `support_ai` action share one implementation (`support`'s legacy `ai_triage`/`ai_summarize` ops still parse and delegate there, and are hidden from the builder); `investigate` runs its tool reads as the workflow's AUTHOR with the role they hold today, so a graph can never read past the human who wrote it; workflow-made case edits bypass HTTP so a case.updated workflow can never trigger itself. `GET /support/cases/:id/workflow-runs`, `POST /support/cases/:id/run-workflow` |
+| Case ↔ technical correlation: identifier extraction (traceparent · trace/request/correlation ids · failing requests in browser evidence) · deployment-before-symptom scoring · alert window matching · log/trace lookup · link with a server-built snapshot · merged technical timeline | `/support/cases/[id]` → Technical correlation | Live — PLAN_10 Phase 6. No second observability store: candidates are read through telemetry search/traces, `deployments` and `alerts`, and only a `support_case_links` row plus the snapshot taken at link time is stored (`data` jsonb, migration `0039`). The link body names an id; everything rendered later is what the *server* read, so a panel cannot be made to show something that was never there. Every candidate carries its deterministic signals and a confidence, and the deploy score decays with the gap — correlation, never cause. Linked resources ride into the AI case context, so investigation cites them |
+| Customer portal: magic-link sign-in, customer-safe case list/detail, replies, resolution confirm/reject, portal-visible knowledge search, staff-side settings + branding | `/portal/support`, `/support/portal` | Live — PLAN_10 Phase 7. The only routes that authenticate a non-member: own cookie (`ibrahim_portal_sid`), own Redis session, workspace read from the session — never a header. Customer-safe is a serializer that *lists what is safe*, so a new `support_cases` column is invisible to the portal until someone adds it there; internal notes are excluded in the query, not filtered after. A link request answers 202 identically whether or not the address is known, and a link is burned by a conditional UPDATE. Writes go through the same case engine, so a portal reply lands on the same timeline and fires the same `message.received` workflows. Knowledge needs `metadata.visibility = 'portal'` — set at publish time on `POST /assistant/context/documents`, or flipped later on `PATCH /assistant/context/documents/:id/visibility` |
+| Support hardening: inbound webhook signature verification (Slack · Meta/WhatsApp · Telegram · Teams · a generic signed door for email) · replay guard · workspace signature enforcement · support/AI/diagnostics rate limits · diagnostic body limit · large-evidence spill to object storage · retention windows for evidence and closed cases | `/support/settings`, `/support/channels` → signed/unsigned badge, case detail → evidence "Load full report" | Live — PLAN_10 Phase 8. Signing secrets live on the connector in the vault (`signingSecret` · `appSecret` · `webhookSecretToken` · `securityToken`) — no support-side credential store; a channel with none is reported **unverifiable**, never assumed valid, and `requireWebhookSignature` turns that into a refusal. Verification runs over the raw bytes, so the webhook door is a registered plugin with its own buffer parser (migration `0040`: `support_settings`, `support_case_evidence.payload_key`). Retention defaults to keep-forever, only ever touches closed/cancelled cases, and audits every purge that removed something. `test/support-e2e.test.ts` is the §42 Definition of Done, end to end |
+| Auto-Fix (policies, executions, kill-switch, windows) | `/remediation` | Live — PLAN_2 P4 |
+| Service priority / load shedding | `/infrastructure` → node drawer → Priority | Live — PLAN_2 P5 |
+| File browser + chunked transfer | `/infrastructure` → node drawer → Files | Live — PLAN_2 P6 |
+| Agent terminal (pty over the agent channel) | `/infrastructure` → node drawer → Terminal | Live — PLAN_2 P6 |
+
+---
+
+## Roadmap Docs
+
+| Doc | Contents |
+|---|---|
+| [`SYSTEM_REQUIREMENTS.md`](./SYSTEM_REQUIREMENTS.md) | Full platform spec |
+| [`PLAN_2.md`](./PLAN_2.md) | Vision: autonomous ops / AIOps direction (agent fleet, self-healing) |
+| [`PLAN_2_IMPLT.md`](./PLAN_2_IMPLT.md) | Phased implementation plan for PLAN_2, incl. what belongs in a separate repo |
+| [`PLAN_5.md`](./PLAN_5.md) · [`PLAN_5_IMPLT.md`](./PLAN_5_IMPLT.md) | Kubernetes management platform — K0 (registry), K1 (read model), K2 (operations + shell) shipped |
+| [`PLAN_6.md`](./PLAN_6.md) · [`PLAN_6_IMPLT.md`](./PLAN_6_IMPLT.md) | Application platform — beginner-facing "deploy without learning DevOps" layer over the shipped CI/CD engines. Phases A0–A8 + hardening track H1–H3. A0–A2 shipped. Supersedes PLAN_5 K8's developer portal |
+| [`WORKFLOW_DAG.md`](./WORKFLOW_DAG.md) | Orchestration plan — the workflow engine is a DAG runner (per-task state, parallel ready set, per-task retry, resume-from-a-task, `when` guards). Phases W0–W7, **all shipped** — minimum credible product (W0–W2), the large-data unlock (W3: DataRef spill to object storage, sandbox `data.read`/`data.write` bridge, `sql_transform`, dataset retention), fan-out + pools + blast radius (W4: `mapOver`, `workflow_pools`, `tolerate`, `maxActiveRuns`), executors (W5: Fleet Agents host, k8s Job, docker, `container` task kind, graph-level dual control for host execution), time semantics (W6: logical intervals, backfill + coverage grid, catchup, sensors, subworkflows, cross-workflow trigger, SLA through a `workflow` alert condition), and the code tier (W7: YAML DSL with two-way canvas sync, version history + diff + rollback, one-way git sync, five templates, Airflow/Prefect import). Legacy `source→transform→action` rows are compiled to a 3-task DAG at load time — never migrated |
+| [`PLAN_7.md`](./PLAN_7.md) · [`PLAN_7_IMPLT.md`](./PLAN_7_IMPLT.md) | Telemetry platform — logs, traces and host metrics collected by **our own** data plane instead of queried out of the customer's Elasticsearch/Prometheus. T0 (ingest → queue → ES), T1 (agent-supervised Fluent Bit + OTel Collector), T2 (`/logs`, built by giving `DiscoverView` a driver seam rather than forking it), T3 (traces, waterfall, service map), T4 (service discovery → one-click promotion onto the shipped Observe screens, via a fifth `telemetry` scrape type) and T5 (Helm DaemonSet with pod enrichment, Docker one-liner, Windows service behind `AGENT_WINDOWS_ENABLED`) and T6 (the "+ Add data" wizard, the log source editor, Direct OTLP) shipped — PLAN_7 v1 complete |
+| [`CLOUDFLARE.md`](./CLOUDFLARE.md) | Cloudflare connector — zones, DNS, cache, firewall (ruleset engine), GraphQL analytics, health checks, Logpush → our telemetry. Reuses the shipped `cloud_accounts` provider (`accountId` + vault `apiToken`) as the only credential store; no new tables until C6. Phases C0–C7 — **C0–C2 shipped** (connect · capability probes · zones · DNS CRUD · SSL · zone settings · purge). §8.4 documents C1's app-domain guards, §8.5 C2's allow-list and downgrade guard |
+| [`PLAN_11.md`](./PLAN_11.md) · [`PLAN_11_IMPLT.md`](./PLAN_11_IMPLT.md) | Simple CI/CD + zero-downtime deployment platform — the beginner-facing product brief over the shipped engines. Most of it was already covered by PLAN_6/PLAN_7 and the pipeline + deployment runners; the four gaps closed since are §17 test results (`test-report`, `test_runs`), §18 job services (sidecars on a per-job network), §19 post-deployment probes (`http-test`) and §21/§22 releases (`releases`, `deployments.release_id`, promotion). The IMPLT doc's phases R1 step controls · R2 supply chain · R3 traffic + drain · R4 more targets · R5 beginner surface · R6 Next.js assets are **all shipped**; its §2 names the parts of PLAN_11 we should refuse to build because a shipped decision already beats them — logs/metrics in Postgres, `builds`/`repositories`/`notifications`/`deployment_instances` tables, `pipeline_stages` tables, a global Beginner/Advanced toggle, and a second AI layer. Tenancy is settled and not up for debate there: `workspace_id` scopes everything, with no `organization_id` and no `tenant_id` |
+| [`MULTI_TENANT.md`](./MULTI_TENANT.md) | Tenancy backlog — what a public multi-tenant SaaS still needs, tiered by whether it blocks signup, team sales, or scale. §5 parked the unified AI assistant (ex PLAN_5 K9 + PLAN_6 A9); it now lives in PLAN_9 |
+| [`PLAN_9.md`](./PLAN_9.md) · [`PLAN_9_IMPLT.md`](./PLAN_9_IMPLT.md) | Local LLM operations assistant — one scoped assistant over the shipped platform APIs, running on a model registered in the model registry (Ollama / OpenAI-compatible first). Phases N0–N7, **all shipped**: `chat()`/`chatStream()` beside `predict()` on the same drivers (same vault credential, same egress guard, one shared guarded stream opener), provider capability flags, and the assistant module — `assistant_sessions` · `assistant_messages` · `assistant_settings` (migration `0030`), `/assistant`, one non-streaming turn. N2 (SSE turns, abortable, partial answers persisted), N3 (`assistant_tool_calls` + 12 read tools + citations, migration `0031`) N4 (`embed()` beside `chat()`, `assistant_context_documents` + pgvector, the incremental doc indexer and retrieval, migration `0032`) N5 (assistant metrics into `ibrahim-metrics`, per-tool-call audit, `GET /assistant/stats`, the kill switch, conversation retention — migration `0033`) N6 (`assistant_action_requests` + drafts + approved writes, migration `0034`) and N7 (scoped sessions: a per-scope tool subset intersected with the caller's role, a second retrieval pass on the subject, a brief that reads the subject through the normal tool path before the model answers, ten new Application/Kubernetes reads, and the "Explain this" right-panel drawer) shipped too. Purely additive at the table level — no existing column touched, and N7 added no table at all |
+
+---
+
+## Scripts
+
+```bash
+npm run dev      # Start dev server (0.0.0.0:3003) — backend defaults to :3000
+npm run build    # Production build
+npm run lint     # ESLint (ignored during builds per config)
+npm run clean    # Clean .next cache
+```
+
+Env: `NEXT_PUBLIC_IBRAHIM_API_URL` (default `http://localhost:3000`).

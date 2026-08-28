@@ -1,0 +1,65 @@
+{
+  "compute": {
+    "aws": ["EC2", "Lambda", "ECS", "EKS", "Fargate", "Elastic Beanstalk"],
+    "google_cloud": ["Compute Engine", "Cloud Functions", "Cloud Run", "GKE"],
+    "azure": ["Virtual Machines", "Functions", "AKS", "App Service", "Container Instances"],
+    "third_party": ["Vercel", "Netlify", "Railway", "Render"]
+  },
+  "storage": {
+    "aws": ["S3", "EBS", "EFS", "Glacier"],
+    "google_cloud": ["Cloud Storage", "Persistent Disk", "Filestore"],
+    "azure": ["Blob Storage", "Disk Storage", "File Storage", "Archive Storage"],
+    "third_party": ["Cloudflare R2", "Supabase Storage", "Firebase Storage"]
+  },
+  "database": {
+    "aws": ["RDS", "DynamoDB", "Aurora", "Redshift"],
+    "google_cloud": ["Cloud SQL", "Firestore", "Bigtable", "Spanner"],
+    "azure": ["Azure SQL Database", "Cosmos DB", "Database for PostgreSQL", "Synapse Analytics"],
+    "third_party": ["Supabase", "Firebase", "PlanetScale", "Neon", "MongoDB Atlas"]
+  },
+  "networking": {
+    "aws": ["VPC", "CloudFront", "Route 53", "Elastic Load Balancer"],
+    "google_cloud": ["VPC", "Cloud CDN", "Cloud DNS", "Load Balancing"],
+    "azure": ["Virtual Network", "CDN", "DNS", "Load Balancer", "Application Gateway"],
+    "third_party": ["Cloudflare", "Fastly"]
+  },
+  "messaging": {
+    "aws": ["SQS", "SNS", "EventBridge"],
+    "google_cloud": ["Pub/Sub"],
+    "azure": ["Service Bus", "Event Grid", "Event Hubs"],
+    "third_party": ["Pusher", "Ably", "Kafka (Confluent Cloud)"]
+  },
+  "devops": {
+    "aws": ["CloudFormation", "CodePipeline", "CodeBuild", "CodeDeploy"],
+    "google_cloud": ["Cloud Build", "Deployment Manager", "Artifact Registry"],
+    "azure": ["DevOps", "Resource Manager", "Container Registry"],
+    "third_party": ["GitHub Actions", "GitLab CI", "CircleCI", "Docker Hub"]
+  },
+  "security": {
+    "aws": ["IAM", "Cognito", "Secrets Manager", "KMS"],
+    "google_cloud": ["IAM", "Secret Manager", "Cloud Identity"],
+    "azure": ["Azure Active Directory", "Key Vault", "Security Center"],
+    "third_party": ["Auth0", "Clerk", "Okta"]
+  },
+  "monitoring": {
+    "aws": ["CloudWatch", "X-Ray"],
+    "google_cloud": ["Cloud Monitoring", "Cloud Logging", "Trace"],
+    "azure": ["Monitor", "Log Analytics", "Application Insights"],
+    "third_party": ["Datadog", "New Relic", "Grafana", "Sentry"]
+  },
+  "integration": {
+    "aws": ["Step Functions"],
+    "google_cloud": ["Workflows"],
+    "azure": ["Logic Apps"],
+    "third_party": ["Zapier", "n8n", "Make"]
+  },
+  "payments": {
+    "third_party": ["Stripe", "PayPal", "Adyen"]
+  },
+  "analytics": {
+    "third_party": ["Google Analytics", "PostHog", "Mixpanel"]
+  },
+  "ai": {
+    "third_party": ["OpenAI", "Anthropic", "Hugging Face"]
+  }
+}

@@ -1,0 +1,368 @@
+// CI/CD + edge: projects, runs, git connections, domains, firewall rules, analytics.
+// All under /api/v1 (project/run/connection paths are workspace-scoped).
+import { get, post, patch, put, del } from "../client";
+import type { ListQuery, Page } from "../types";
+
+export type PipelineSource =
+  | { type: "yaml"; path?: string }
+  | { type: "visual"; definition: unknown };
+
+export interface BranchRule {
+  pattern: string;
+  environment: string;
+  autoDeploy?: boolean;
+}
+
+export interface Project {
+  id: string;
+  workspaceId: string;
+  slug: string;
+  name: string;
+  gitConnectionId: string;
+  repo: string;
+  defaultBranch: string;
+  framework: string | null;
+  pipelineSource: PipelineSource;
+  branchRules: BranchRule[];
+  team: string | null;
+  concurrencyLimit: number;
+  autoCancelSuperseded: boolean;
+  webhookUrl?: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateProjectInput {
+  name: string;
+  gitConnectionId: string;
+  repo: string;
+  defaultBranch?: string;
+  pipelineSource?: PipelineSource;
+  branchRules?: BranchRule[];
+  team?: string;
+  concurrencyLimit?: number;
+  autoCancelSuperseded?: boolean;
+}
+
+export type UpdateProjectInput = Partial<CreateProjectInput> & { framework?: string | null };
+
+export type PipelineRunStatus = "queued" | "building" | "ready" | "error" | "canceled";
+
+export interface PipelineRun {
+  id: string;
+  projectId: string;
+  number: number;
+  trigger: unknown;
+  commit: unknown;
+  status: PipelineRunStatus;
+  jobs: unknown[];
+  startedAt: string | null;
+  finishedAt: string | null;
+  durationMs: number | null;
+  artifactRefs: unknown[];
+  error: string | null;
+  createdAt: string;
+}
+
+/** PLAN_11 §22 — the immutable artifact a deployment ships. */
+export interface Release {
+  id: string;
+  workspaceId: string;
+  projectId: string;
+  runId: string;
+  number: number;
+  version: string;
+  commitSha: string;
+  shortSha: string | null;
+  branch: string | null;
+  repo: string;
+  imageRef: string | null;
+  imageDigest: string | null;
+  artifactRefs: string[];
+  testSummary: TestSummary | null;
+  /** PLAN_11 R2 §12 — findings rolled up from every scan step of the build */
+  scanSummary: ScanRollUp | null;
+  /** PLAN_11 R2 §42 — the cosign record, when the image was signed */
+  signature: ReleaseSignature | null;
+  status: "available" | "revoked";
+  notes: string | null;
+  createdBy: string | null;
+  createdAt: string;
+}
+
+export interface TestSummary {
+  suites?: number;
+  total: number;
+  passed: number;
+  failed: number;
+  skipped: number;
+  durationMs: number;
+}
+
+export interface TestFailure {
+  suite: string;
+  name: string;
+  classname: string | null;
+  type: "failure" | "error";
+  message: string;
+  durationMs: number;
+}
+
+/** PLAN_11 §17 — one `test-report` step's results. */
+export interface TestRun {
+  id: string;
+  runId: string;
+  jobId: string;
+  stepName: string;
+  format: string;
+  reportPath: string;
+  suites: number;
+  total: number;
+  passed: number;
+  failed: number;
+  skipped: number;
+  durationMs: number;
+  failures: TestFailure[];
+  createdAt: string;
+}
+
+export interface ArtifactEntry {
+  name: string;
+  sizeBytes: number;
+  url: string;
+  /** PLAN_11 R2 §21 — null for an artifact uploaded before checksums were recorded */
+  sha256: string | null;
+}
+
+/** PLAN_11 R2 §12 — the severity counts a build's scans produced. */
+export interface ScanRollUp {
+  critical: number;
+  high: number;
+  medium: number;
+  low: number;
+  unknown: number;
+  /** how many scan steps went into this — no scans is not no findings */
+  scans: number;
+}
+
+export type ScanSeverity = "critical" | "high" | "medium" | "low";
+
+export interface ScanFinding {
+  severity: ScanSeverity;
+  id: string;
+  package: string | null;
+  version: string | null;
+  fixedVersion: string | null;
+  title: string;
+  target: string;
+  url: string | null;
+}
+
+/** PLAN_11 R2 §12 — one `scan` step's results. */
+export interface ScanRun {
+  id: string;
+  runId: string;
+  jobId: string;
+  stepName: string;
+  kind: "container" | "filesystem" | "secrets" | "dependencies";
+  scanner: string;
+  target: string;
+  failOn: ScanSeverity | "none";
+  critical: number;
+  high: number;
+  medium: number;
+  low: number;
+  unknown: number;
+  durationMs: number;
+  findings: ScanFinding[];
+  createdAt: string;
+}
+
+export interface ReleaseSignature {
+  tool: "cosign";
+  keyRef: string;
+  digest: string;
+  imageRef: string;
+  tlogUploaded: boolean;
+  signedAt: string;
+}
+
+export interface GitConnection {
+  id: string;
+  workspaceId: string;
+  provider: "github" | "gitlab" | "bitbucket";
+  authType: "oauth" | "pat";
+  accountLogin: string;
+  scopes: string[];
+  baseUrl: string | null;
+  token: { set: true };
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Repository as the provider reports it — the source picker's row. */
+export interface GitRepo {
+  id: string;
+  fullName: string;
+  defaultBranch: string;
+  private: boolean;
+  url: string;
+}
+
+export interface GitBranch {
+  name: string;
+  sha: string;
+}
+
+export interface Domain {
+  id: string;
+  projectId: string;
+  domain: string;
+  branch: string;
+  status: string;
+  sslStatus: string;
+  verificationRecord: string;
+  addedAt: string;
+  updatedAt: string;
+}
+
+export interface FirewallRule {
+  id: string;
+  name: string;
+  matchType: "ip" | "country" | "path" | "ua";
+  matchValue: string;
+  action: "block" | "allow" | "challenge";
+  active: boolean;
+  hits: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type AnalyticsRange = "7d" | "30d" | "90d";
+
+/**
+ * PLAN_11 R6 §30 — one build's static files, kept resolvable after the next
+ * release replaces it. `baseUrl` is what the framework's `assetPrefix` has to be
+ * set to for a browser to ever ask this store for anything.
+ */
+export interface StaticBundle {
+  runId: string;
+  publishedAt: string;
+  urlPath: string;
+  files: number;
+  bytes: number;
+}
+
+export interface StaticAssets {
+  baseUrl: string;
+  bundles: StaticBundle[];
+}
+
+export const pipelines = {
+  projects: {
+    list: (query?: ListQuery) => get<Page<Project>>("/projects", { query }),
+    get: (id: string) => get<Project>(`/projects/${id}`),
+    create: (body: CreateProjectInput) => post<Project>("/projects", { body }),
+    update: (id: string, body: UpdateProjectInput) => patch<Project>(`/projects/${id}`, { body }),
+    remove: (id: string) => del<void>(`/projects/${id}`),
+    branches: (id: string) => get<{ items: unknown[] }>(`/projects/${id}/branches`),
+    commits: (id: string, query?: { branch?: string; limit?: number }) =>
+      get<{ items: unknown[] }>(`/projects/${id}/commits`, { query }),
+    listSecrets: (id: string) => get<{ items: string[] }>(`/projects/${id}/secrets`),
+    setSecret: (id: string, body: { key: string; value: string }) =>
+      put<void>(`/projects/${id}/secrets`, { body }),
+    deleteSecret: (id: string, key: string) => del<void>(`/projects/${id}/secrets/${key}`),
+    runs: (id: string, query?: ListQuery & { status?: PipelineRunStatus; branch?: string }) =>
+      get<Page<PipelineRun>>(`/projects/${id}/runs`, { query }),
+    dispatchRun: (id: string, body?: { branch?: string; sha?: string }) =>
+      post<PipelineRun>(`/projects/${id}/runs`, { body: body ?? {} }),
+    /** PLAN_11 R6 §30 — the asset bundles still being served, newest first. */
+    staticAssets: (id: string) => get<StaticAssets>(`/projects/${id}/static-assets`),
+  },
+  runs: {
+    get: (runId: string) => get<PipelineRun>(`/runs/${runId}`),
+    cancel: (runId: string) => post<{ runId: string; canceling: true }>(`/runs/${runId}/cancel`),
+    retry: (runId: string) => post<PipelineRun>(`/runs/${runId}/retry`),
+    artifacts: (runId: string) => get<{ items: ArtifactEntry[] }>(`/runs/${runId}/artifacts`),
+    /** PLAN_11 §17 — every `test-report` step of this run, plus the roll-up */
+    tests: (runId: string) =>
+      get<{ items: TestRun[]; summary: TestSummary | null }>(`/runs/${runId}/tests`),
+    /** PLAN_11 §22 — 404s when the run produced none */
+    release: (runId: string) => get<Release>(`/runs/${runId}/release`),
+    /** PLAN_11 R2 §12 — every `scan` step of this run, plus the roll-up */
+    scans: (runId: string) =>
+      get<{ items: ScanRun[]; summary: ScanRollUp | null }>(`/runs/${runId}/scans`),
+  },
+  /** PLAN_11 R2 §42 — workspace cosign key. Write-only; reads only say whether one is set. */
+  signingKey: {
+    status: () => get<{ configured: boolean }>("/pipelines/signing-key"),
+    set: (body: { privateKey: string; password?: string }) =>
+      put<void>("/pipelines/signing-key", { body }),
+    remove: () => del<void>("/pipelines/signing-key"),
+  },
+  releases: {
+    list: (query?: { projectId?: string; status?: Release["status"]; limit?: number; before?: string }) =>
+      get<{ items: Release[] }>("/releases", { query }),
+    get: (id: string) => get<Release>(`/releases/${id}`),
+    artifacts: (id: string) => get<{ items: ArtifactEntry[] }>(`/releases/${id}/artifacts`),
+    revoke: (id: string, body?: { notes?: string }) =>
+      post<Release>(`/releases/${id}/revoke`, { body: body ?? {} }),
+  },
+  gitConnections: {
+    list: (query?: ListQuery) => get<Page<GitConnection>>("/git-connections", { query }),
+    create: (body: {
+      provider: "github" | "gitlab" | "bitbucket";
+      authType: "oauth" | "pat";
+      token: string;
+      baseUrl?: string;
+    }) => post<GitConnection>("/git-connections", { body }),
+    remove: (id: string) => del<void>(`/git-connections/${id}`),
+    repos: (id: string, query?: { search?: string }) =>
+      get<{ items: GitRepo[] }>(`/git-connections/${id}/repos`, { query }),
+    /** Branches of a repo that is not a project yet — the PLAN_6 A1 wizard. */
+    branches: (id: string, repo: string) =>
+      get<{ items: GitBranch[] }>(`/git-connections/${id}/branches`, { query: { repo } }),
+  },
+  domains: {
+    list: (projectId: string) => get<{ items: Domain[] }>(`/projects/${projectId}/domains`),
+    add: (projectId: string, body: { domain: string; branch?: string }) =>
+      post<Domain>(`/projects/${projectId}/domains`, { body }),
+    remove: (id: string) => del<void>(`/domains/${id}`),
+    verify: (id: string) => post<Domain & { verified: boolean; detail?: string }>(`/domains/${id}/verify`),
+  },
+  firewallRules: {
+    list: (query?: ListQuery) => get<Page<FirewallRule>>("/firewall-rules", { query }),
+    create: (body: {
+      name: string;
+      matchType: FirewallRule["matchType"];
+      matchValue: string;
+      action: FirewallRule["action"];
+      active?: boolean;
+    }) => post<FirewallRule>("/firewall-rules", { body }),
+    update: (id: string, body: Partial<FirewallRule>) =>
+      patch<FirewallRule>(`/firewall-rules/${id}`, { body }),
+    remove: (id: string) => del<void>(`/firewall-rules/${id}`),
+  },
+  analytics: {
+    summary: (projectId: string, query?: { range?: AnalyticsRange }) =>
+      get<{ range: string; visitors: number; pageviews: number; bounce: number }>(
+        `/projects/${projectId}/analytics/summary`,
+        { query },
+      ),
+    timeseries: (projectId: string, query?: { range?: AnalyticsRange }) =>
+      get<{ range: string; items: { day: string; visitors: number; pageviews: number }[] }>(
+        `/projects/${projectId}/analytics/timeseries`,
+        { query },
+      ),
+    pages: (projectId: string, query?: { range?: AnalyticsRange }) =>
+      get<{ range: string; items: unknown[] }>(`/projects/${projectId}/analytics/pages`, { query }),
+    referrers: (projectId: string, query?: { range?: AnalyticsRange }) =>
+      get<{ range: string; items: unknown[] }>(`/projects/${projectId}/analytics/referrers`, { query }),
+    devices: (projectId: string, query?: { range?: AnalyticsRange }) =>
+      get<{ range: string; items: unknown[] }>(`/projects/${projectId}/analytics/devices`, { query }),
+    geo: (projectId: string, query?: { range?: AnalyticsRange }) =>
+      get<{ range: string; items: unknown[] }>(`/projects/${projectId}/analytics/geo`, { query }),
+  },
+};

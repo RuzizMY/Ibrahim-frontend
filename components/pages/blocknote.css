@@ -1,0 +1,101 @@
+/*
+ * BlockNote's palette, mapped onto the app's design tokens.
+ *
+ * This is CSS rather than a BlockNote `Theme` object on purpose: passing an
+ * object makes BlockNote ignore `theme` and pick its colour scheme from the
+ * OS `prefers-color-scheme` instead, so the editor rendered dark inside a
+ * light-mode app. PageEditor now passes the theme as a "light" / "dark"
+ * string driven by next-themes, and the colours are set here.
+ *
+ * Imported by PageEditor.tsx only — never from app/globals.css. Tailwind v4's
+ * `@import "tailwindcss"` cascade would put BlockNote's resets in a fight with
+ * the app's, and it would ship editor CSS on every route.
+ *
+ * All rules stay scoped under .bn-root / .bn-container so nothing leaks into
+ * the app. `.bn-root` covers both the editor and the portal element that hosts
+ * menus and tooltips.
+ */
+
+/* The class is doubled to outrank BlockNote's own `.bn-root[data-color-scheme=…]`
+   defaults (0,2,0) regardless of stylesheet order. Both schemes get the same
+   declarations because every value is an app token that already flips with the
+   `.dark` class on <html>. */
+.bn-root.bn-root {
+  --bn-font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --bn-border-radius: 8px;
+
+  --bn-colors-editor-text: var(--foreground);
+  --bn-colors-editor-background: var(--background);
+  --bn-colors-menu-text: var(--popover-foreground);
+  --bn-colors-menu-background: var(--popover);
+  --bn-colors-tooltip-text: var(--popover-foreground);
+  --bn-colors-tooltip-background: var(--popover);
+  --bn-colors-hovered-text: var(--accent-foreground);
+  --bn-colors-hovered-background: var(--accent);
+  --bn-colors-selected-text: var(--primary-foreground);
+  --bn-colors-selected-background: var(--primary);
+  --bn-colors-disabled-text: var(--muted-foreground);
+  --bn-colors-disabled-background: var(--muted);
+  --bn-colors-shadow: var(--border);
+  --bn-colors-border: var(--border);
+  --bn-colors-side-menu: var(--muted-foreground);
+  /* `--bn-colors-highlights-*` is deliberately left alone: those are the
+     user-selectable text/background swatches in the formatting toolbar, and
+     they must stay distinguishable from each other rather than follow the
+     theme. BlockNote already ships a light and a dark ramp. */
+}
+
+/* Mantine's own chrome (menus, inputs, the code-block language select) reads
+   these, and they otherwise follow the same OS preference the theme object did. */
+.bn-root.bn-root {
+  --mantine-color-text: var(--popover-foreground);
+  --mantine-color-body: var(--popover);
+  --mantine-color-default: var(--popover);
+  --mantine-color-default-hover: var(--accent);
+  --mantine-color-default-color: var(--popover-foreground);
+  --mantine-color-default-border: var(--border);
+  --mantine-color-placeholder: var(--muted-foreground);
+  --mantine-color-dimmed: var(--muted-foreground);
+}
+
+/* The editor supplies the page's own padding; kill the default gutter. */
+.bn-container .bn-editor {
+  padding-inline: 0;
+}
+
+/* Placeholder is barely visible against the dark surface at BlockNote's default. */
+.bn-container .bn-inline-content:has(> .ProseMirror-trailingBreak):before,
+.bn-container [data-placeholder]:before {
+  color: var(--muted-foreground);
+  opacity: 0.6;
+}
+
+/* Drag handle + "+" button: default contrast is too low on the dark theme. */
+.bn-container .bn-side-menu button {
+  color: var(--muted-foreground);
+}
+.bn-container .bn-side-menu button:hover {
+  color: var(--foreground);
+  background-color: var(--accent);
+}
+
+/* Code blocks should read like the rest of the app's code surfaces. BlockNote
+   hardcodes #161616/#fff on the block itself, which stays black in light mode. */
+.bn-container .bn-block-content[data-content-type="codeBlock"] {
+  color: var(--foreground);
+  background-color: var(--muted);
+  border: 1px solid var(--border);
+}
+.bn-container .bn-block-content[data-content-type="codeBlock"] > div > select {
+  color: var(--muted-foreground);
+}
+.bn-container pre {
+  background-color: transparent;
+  border-radius: 8px;
+}
+
+/* Slash menu and formatting toolbar sit above the app's right-hand drawer. */
+.bn-container .bn-suggestion-menu,
+.bn-container .bn-formatting-toolbar {
+  z-index: 60;
+}

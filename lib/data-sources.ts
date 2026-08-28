@@ -1,0 +1,136 @@
+// Data source connections — shared between /settings (CRUD) and the Sidebar tree.
+// A "data source" is one named connection instance (IntelliJ-style): the same
+// connector type can have any number of entries, each with its own credentials.
+
+export type ConnectorType =
+  | "elasticsearch"
+  | "postgresql"
+  | "mysql"
+  | "mongodb"
+  | "bearer"
+  | "telegram"
+  | "email_smtp"
+  | "resend"
+  | "slack"
+  | "whatsapp"
+  | "teams";
+
+/** Integrations are grouped by what they do, not by vendor. */
+export type ConnectorCategory = "data" | "notification";
+
+export type FormValues = Record<string, string>;
+
+export type DataSourceStatus = "connected" | "error";
+
+export interface DataSourceEntry {
+  id: string;
+  name: string;
+  type: ConnectorType;
+  status: DataSourceStatus;
+  values: FormValues;
+}
+
+export const DEFAULT_FORMS: Record<ConnectorType, FormValues> = {
+  elasticsearch: { url: "", username: "", password: "", apiKey: "", indexPrefix: "", sslVerify: "true" },
+  postgresql: { host: "", port: "5432", database: "", username: "", password: "", sslMode: "prefer" },
+  mysql: { host: "", port: "3306", database: "", username: "", password: "", ssl: "false" },
+  mongodb: { uri: "", database: "", authSource: "admin", username: "", password: "", ssl: "false" },
+  bearer: { name: "", token: "", baseUrl: "", headerName: "Authorization", prefix: "Bearer" },
+  telegram: { botToken: "", chatId: "", parseMode: "HTML", webhookUrl: "" },
+  email_smtp: {
+    host: "",
+    port: "587",
+    username: "",
+    password: "",
+    secure: "false",
+    rejectUnauthorized: "true",
+    fromEmail: "",
+    fromName: "",
+    toEmail: "",
+  },
+  resend: { apiKey: "", fromEmail: "", fromName: "", toEmail: "", replyTo: "" },
+  // PLAN_10 Phase 3 — support channel senders (also usable for notifications)
+  slack: { botToken: "", webhookUrl: "", channel: "", signingSecret: "" },
+  whatsapp: { accessToken: "", phoneNumberId: "", toPhone: "", appSecret: "" },
+  teams: { webhookUrl: "", securityToken: "" },
+};
+
+/** Which tab a connector lives under in /settings. */
+export const CONNECTOR_CATEGORY: Record<ConnectorType, ConnectorCategory> = {
+  elasticsearch: "data",
+  postgresql: "data",
+  mysql: "data",
+  mongodb: "data",
+  bearer: "data",
+  telegram: "notification",
+  email_smtp: "notification",
+  resend: "notification",
+  slack: "notification",
+  whatsapp: "notification",
+  teams: "notification",
+};
+
+export const seedDataSources: DataSourceEntry[] = [
+  {
+    id: "es-prod",
+    name: "es-prod-cluster",
+    type: "elasticsearch",
+    status: "connected",
+    values: { ...DEFAULT_FORMS.elasticsearch, url: "https://es-prod.internal:9200", username: "elastic", indexPrefix: "logs-*" },
+  },
+  {
+    id: "es-staging",
+    name: "es-staging-cluster",
+    type: "elasticsearch",
+    status: "connected",
+    values: { ...DEFAULT_FORMS.elasticsearch, url: "https://es-staging.internal:9200", username: "elastic" },
+  },
+  {
+    id: "pg-analytics",
+    name: "pg-analytics",
+    type: "postgresql",
+    status: "connected",
+    values: { ...DEFAULT_FORMS.postgresql, host: "db.prod.internal", database: "analytics", username: "postgres" },
+  },
+  {
+    id: "mysql-legacy",
+    name: "mysql-legacy",
+    type: "mysql",
+    status: "error",
+    values: { ...DEFAULT_FORMS.mysql, host: "mysql.legacy.internal", database: "legacy_app", username: "root" },
+  },
+];
+
+// ─── Mock introspection ─────────────────────────────────────────────────────
+// What the sidebar tree shows under each connection. Real backend would list
+// this via SHOW DATABASES / information_schema / _cat/indices per connection;
+// until then it is keyed by connection id, with a fallback derived from the
+// connection's own form values.
+
+export interface SqlDatabase {
+  name: string;
+  tables: string[];
+}
+
+export const MOCK_ES_INDICES: Record<string, string[]> = {
+  "es-prod": ["logs-app-production-*", "metrics-system-*", "audit-events-*"],
+  "es-staging": ["logs-app-staging-*"],
+};
+
+export const MOCK_SQL_DATABASES: Record<string, SqlDatabase[]> = {
+  "pg-analytics": [
+    { name: "analytics", tables: ["users", "transactions", "events", "sessions", "products"] },
+    { name: "reporting", tables: ["daily_rollups", "kpi_snapshots"] },
+  ],
+  "mysql-legacy": [],
+};
+
+export function esIndicesFor(entry: DataSourceEntry): string[] {
+  return MOCK_ES_INDICES[entry.id] ?? (entry.values.indexPrefix ? [entry.values.indexPrefix] : []);
+}
+
+export function sqlDatabasesFor(entry: DataSourceEntry): SqlDatabase[] {
+  const mocked = MOCK_SQL_DATABASES[entry.id];
+  if (mocked) return mocked;
+  return entry.values.database ? [{ name: entry.values.database, tables: [] }] : [];
+}

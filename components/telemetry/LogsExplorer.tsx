@@ -1,0 +1,112 @@
+"use client";
+
+// PLAN_7 T2 — the log explorer, pointed at telemetry we own.
+//
+// This is a thin shell: `DiscoverView` does the work, and the only thing this adds
+// is the telemetry driver, the live-tail toggle and the telemetry document drawer.
+// That is the entire point of the driver seam (decision D7) — the query bar, field
+// list, filters, sorts, histogram, paging and tabs are inherited, not rebuilt.
+//
+// Reused by `/logs` and by the node drawer's Logs tab, which passes a `scope`.
+
+import { useMemo, useState } from "react";
+import { BellPlus, Radio } from "lucide-react";
+
+import { DiscoverView } from "@/app/elasticsearch/discover/DiscoverView";
+import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
+import { LogDocDrawer } from "@/components/telemetry/LogDocDrawer";
+import { AlertRuleSheetHost, type AlertTarget } from "@/components/alerts/AlertRuleLauncher";
+import { Button } from "@/components/ui/button";
+import { useLogTail } from "@/hooks/api/useTelemetry";
+import type { TelemetryFilter } from "@/lib/api/endpoints/telemetry";
+import { telemetryDiscoverDriver, telemetryScope } from "@/lib/discover-driver";
+
+export function LogsExplorer({
+  scope,
+  scopeLabel,
+  visible = true,
+}: {
+  /** pinned filters — e.g. the node drawer's `nodeId`, an app's `appId` */
+  scope?: TelemetryFilter[];
+  scopeLabel?: string;
+  visible?: boolean;
+}) {
+  const [tailing, setTailing] = useState(false);
+  const tail = useLogTail(tailing);
+  /** the rule being built from the search on screen */
+  const [alertTarget, setAlertTarget] = useState<AlertTarget | null>(null);
+
+  const driver = useMemo(
+    () =>
+      telemetryDiscoverDriver({
+        scope,
+        scopeLabel,
+        liveDocs: tail.docs,
+        renderDoc: (doc, ctx) => <LogDocDrawer doc={doc} onAddFilter={ctx.addFilter} />,
+        renderToolbar: ({ query }) => (
+          <>
+            {/* PLAN_7 × alerts — the condition IS this search: the query bar
+                text and the structured filters are carried into the rule
+                unchanged, pinned scope included, so what fires is what is on
+                screen rather than something retyped from memory. */}
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8"
+              title="Create an alert rule that counts what this search matches"
+              onClick={() =>
+                setAlertTarget({
+                  telemetry: "logs",
+                  preset: {
+                    q: query.text.trim() || undefined,
+                    filters: [...(scope ?? []), ...telemetryScope(query.filters)],
+                    label: scopeLabel ? `the ${scopeLabel} log search` : "the search on screen",
+                  },
+                })
+              }
+            >
+              <BellPlus className="mr-1.5 h-3.5 w-3.5" />
+              Alert on this search
+            </Button>
+            {/* PLAN_9 N7 — the log-scoped drawer. It reads the log store itself
+                rather than being handed the rows on screen, so it can widen or
+                narrow the search while answering. */}
+            <ExplainWithAssistant
+              scope={{ kind: "log", label: scopeLabel ? `Logs — ${scopeLabel}` : "Log search" }}
+              seed="Summarize what these logs are saying"
+              label="Ask"
+              className="h-8"
+            />
+            <Button
+              variant={tailing ? "default" : "outline"}
+              size="sm"
+              className="h-8"
+              onClick={() => setTailing((v) => !v)}
+              title="Stream new lines as they arrive (sampled)"
+            >
+              <Radio className={`mr-1.5 h-3.5 w-3.5 ${tailing && tail.connected ? "animate-pulse" : ""}`} />
+              {tailing ? (tail.connected ? "Live" : "Connecting…") : "Live tail"}
+            </Button>
+          </>
+        ),
+      }),
+    // the driver id is derived from `scope`, so rebuilding it on tail changes keeps
+    // the same query keys — only `liveDocs` and the toolbar closure move
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [JSON.stringify(scope), scopeLabel, tailing, tail.connected, tail.docs],
+  );
+
+  return (
+    <>
+      <DiscoverView driver={driver} visible={visible} />
+      <AlertRuleSheetHost
+        target={alertTarget}
+        rule={null}
+        open={!!alertTarget}
+        onOpenChange={(o) => {
+          if (!o) setAlertTarget(null);
+        }}
+      />
+    </>
+  );
+}
