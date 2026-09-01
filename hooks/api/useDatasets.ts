@@ -47,6 +47,14 @@ export function useDeleteDataset() {
   });
 }
 
+/** Builder preview — an unsaved (sourceId, query) pair, hard row cap, no cache. */
+export function usePreviewDataset() {
+  return useMutation({
+    mutationFn: (body: { sourceId: string; query: string; variables?: Record<string, unknown> }) =>
+      api.datasets.preview(body),
+  });
+}
+
 export function useRunDataset() {
   return useMutation({
     mutationFn: ({ id, variables }: { id: string; variables?: Record<string, unknown> }) =>

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   CheckCircle2,
@@ -12,8 +13,10 @@ import {
   Layers,
   Loader2,
   Lock,
+  Pencil,
   Play,
   Table2,
+  Trash2,
   Workflow,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -22,8 +25,20 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { QueryState } from "@/components/api/QueryState";
+import { QueryExplorer } from "@/components/analytics/QueryExplorer";
+import { SemanticFieldsPanel } from "@/components/analytics/SemanticFieldsPanel";
+import { DatasetPoliciesPanel } from "@/components/analytics/DatasetPoliciesPanel";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { toast } from "@/components/api/toast";
-import { useDataset, useRunDataset } from "@/hooks/api/useDatasets";
+import { DatasetEditorDialog } from "@/components/datasets/DatasetEditorDialog";
+import { useDataset, useDeleteDataset, useRunDataset } from "@/hooks/api/useDatasets";
 import { useDataSource } from "@/hooks/api/useDataSources";
 import { isApiError } from "@/lib/api";
 
@@ -91,7 +106,14 @@ export default function DatasetDetailPage() {
   const dataset = datasetQuery.data;
   const sourceQuery = useDataSource(dataset?.sourceId ?? "");
   const run = useRunDataset();
+  const router = useRouter();
+  const remove = useDeleteDataset();
   const [previewRows, setPreviewRows] = useState<unknown[] | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  // A dataset a chart is built on cannot be deleted: the server answers 409 with
+  // what still points at it, and naming them is more use than the status code.
+  const [blockedBy, setBlockedBy] = useState<string[]>([]);
 
   const handlePreview = async () => {
     if (!dataset) return;
@@ -101,6 +123,30 @@ export default function DatasetDetailPage() {
       toast.success("Dataset preview loaded.");
     } catch (err) {
       toast.error(isApiError(err) ? err.message : "Could not run dataset preview.");
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!dataset) return;
+    try {
+      await remove.mutateAsync(dataset.id);
+      toast.success("Dataset deleted.");
+      router.push("/datasets");
+    } catch (err) {
+      if (isApiError(err) && err.code === "dataset_in_use") {
+        const dependents = err.details?.dependents;
+        setBlockedBy(
+          Array.isArray(dependents)
+            ? dependents.map((d) => {
+                const o = d as { name?: unknown; id?: unknown };
+                return typeof o.name === "string" ? o.name : String(o.id ?? "a visualization");
+              })
+            : [],
+        );
+        return;
+      }
+      setConfirmDelete(false);
+      toast.error(isApiError(err) ? err.message : "Could not delete the dataset.");
     }
   };
 
@@ -128,7 +174,22 @@ export default function DatasetDetailPage() {
                   {sourceQuery.data?.name ?? dataset.sourceId} · {dataset.fields.length} fields
                 </p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" onClick={() => setEditing(true)}>
+                  <Pencil className="mr-2 h-4 w-4" />
+                  Edit
+                </Button>
+                <Button
+                  variant="outline"
+                  className="text-destructive"
+                  onClick={() => {
+                    setBlockedBy([]);
+                    setConfirmDelete(true);
+                  }}
+                >
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Delete
+                </Button>
                 <Button variant="outline" disabled={run.isPending} onClick={handlePreview}>
                   {run.isPending ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -177,6 +238,9 @@ export default function DatasetDetailPage() {
               <TabsList className="flex w-full flex-wrap justify-start">
                 <TabsTrigger value="overview">Overview</TabsTrigger>
                 <TabsTrigger value="schema">Schema</TabsTrigger>
+                {/* PLAN_12 D0 — what the columns mean, and asking a question of them */}
+                <TabsTrigger value="fields">Fields</TabsTrigger>
+                <TabsTrigger value="explore">Explore</TabsTrigger>
                 <TabsTrigger value="preview">Preview</TabsTrigger>
                 <TabsTrigger value="versions">Versions</TabsTrigger>
                 <TabsTrigger value="quality">Quality</TabsTrigger>
@@ -258,6 +322,14 @@ export default function DatasetDetailPage() {
                     )}
                   </CardContent>
                 </Card>
+              </TabsContent>
+
+              <TabsContent value="fields">
+                <SemanticFieldsPanel datasetId={dataset.id} />
+              </TabsContent>
+
+              <TabsContent value="explore">
+                <QueryExplorer datasetId={dataset.id} />
               </TabsContent>
 
               <TabsContent value="preview">
@@ -380,21 +452,78 @@ export default function DatasetDetailPage() {
                 </Card>
               </TabsContent>
 
-              <TabsContent value="access">
+              {/* PLAN_12 D5 — who reads which rows and which columns of this
+                  dataset. Workspace membership still decides who can open it at
+                  all; a policy only ever narrows what they see once inside. */}
+              <TabsContent value="access" className="space-y-6">
                 <Card>
-                  <CardHeader>
+                  <CardHeader className="pb-3">
                     <CardTitle className="flex items-center gap-2 text-base">
                       <Lock className="h-4 w-4 text-primary" />
                       Access
                     </CardTitle>
+                    <p className="text-sm text-muted-foreground">
+                      Who can open this dataset is the workspace role. What they see once open is the
+                      policies below.
+                    </p>
                   </CardHeader>
-                  <CardContent className="space-y-2 text-sm text-muted-foreground">
-                    <p>Access is currently inherited from the active workspace.</p>
-                    <p>Project and dataset-level policies are planned in P7.</p>
-                  </CardContent>
                 </Card>
+                <DatasetPoliciesPanel datasetId={dataset.id} />
               </TabsContent>
             </Tabs>
+
+            <DatasetEditorDialog
+              open={editing}
+              onOpenChange={setEditing}
+              dataset={dataset}
+              onSaved={() => datasetQuery.refetch()}
+            />
+
+            <Dialog
+              open={confirmDelete}
+              onOpenChange={(next) => {
+                setConfirmDelete(next);
+                if (!next) setBlockedBy([]);
+              }}
+            >
+              <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                  <DialogTitle>Delete {dataset.label}?</DialogTitle>
+                  <DialogDescription>
+                    The saved query, its semantic fields and its access policies go with it. The
+                    data in the source is untouched.
+                  </DialogDescription>
+                </DialogHeader>
+
+                {blockedBy.length > 0 && (
+                  <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
+                    <p className="font-medium">Still in use — nothing was deleted.</p>
+                    <p className="mt-1">
+                      Remove or repoint these first: {blockedBy.join(", ")}.
+                    </p>
+                  </div>
+                )}
+
+                <DialogFooter>
+                  <Button variant="outline" size="sm" onClick={() => setConfirmDelete(false)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="bg-destructive text-white hover:bg-destructive/90"
+                    disabled={remove.isPending || blockedBy.length > 0}
+                    onClick={handleDelete}
+                  >
+                    {remove.isPending ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Trash2 className="mr-2 h-4 w-4" />
+                    )}
+                    Delete dataset
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </>
         )}
       </QueryState>

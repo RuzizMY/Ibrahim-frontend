@@ -237,7 +237,20 @@ const NAV_SECTIONS: NavGroup[] = [
         match: (p) => p === "/traces" || p.startsWith("/traces/"),
       },
       { href: "/alerts", label: "Alerts", icon: Bell },
+    ],
+  },
+  {
+    // Dashboards + the chart builder — one home for everything that renders data.
+    title: "Visualization",
+    icon: BarChart3,
+    items: [
       { href: "/dashboards", label: "Dashboards", icon: LayoutDashboard },
+      {
+        href: "/visualize",
+        label: "Charts",
+        icon: BarChart3,
+        match: (p) => p === "/visualize" || p.startsWith("/visualize/"),
+      },
     ],
   },
   {
@@ -299,12 +312,6 @@ const BOTTOM_SECTIONS: NavGroup[] = [
       { href: "/models", label: "Model Registry", icon: BrainCircuit },
       // PLAN_9 — runs on a registry model, so it sits beside the registry
       { href: "/assistant", label: "Assistant", icon: Bot },
-      {
-        href: "/visualize",
-        label: "Charts",
-        icon: BarChart3,
-        match: (p) => p === "/visualize" || p.startsWith("/visualize/builder"),
-      },
     ],
   },
 ];

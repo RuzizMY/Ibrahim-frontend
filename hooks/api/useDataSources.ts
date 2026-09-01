@@ -76,6 +76,16 @@ export function useSqlSchemas(id: string, enabled: boolean) {
   });
 }
 
+/** Columns of one table; the caller parses with `lib/sql-introspect.ts`. */
+export function useSqlTable(id: string, schema: string, table: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...queryKeys.dataSource(id), "sql-table", schema, table],
+    queryFn: () => api.dataSources.sqlTable(id, schema, table),
+    enabled: enabled && !!id && !!schema && !!table,
+    staleTime: 60_000,
+  });
+}
+
 export function useMongoCollections(id: string, enabled: boolean) {
   return useQuery({
     queryKey: [...queryKeys.dataSource(id), "mongo-collections"],

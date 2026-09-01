@@ -104,7 +104,34 @@ export interface TracesAlertQuery {
   window?: string;
 }
 
+/**
+ * PLAN_12 D6 §21 — a threshold over the analytics semantic layer.
+ *
+ * The rule IS a query model: the same object a chart sends, through the same
+ * planner and the same read-only proxy. There is no `sourceId` because the
+ * DATASET names the source.
+ *
+ * `compare` turns a level into a change — the signed percentage (or absolute)
+ * difference against the same window one period earlier, which is §21's
+ * "percentage change" without a second engine. There is deliberately no anomaly
+ * kind: the honest version needs a baseline model, and a fabricated one fires
+ * on noise until everyone mutes it.
+ */
+export interface AnalyticsAlertQuery {
+  kind: "analytics";
+  datasetId: string;
+  /** a semantic field key */
+  metric: string;
+  agg?: "sum" | "count" | "count_distinct" | "avg" | "min" | "max" | "median";
+  filters?: { field: string; operator: string; value?: unknown }[];
+  /** required whenever `window` is set — the date field the window measures on */
+  timeField?: string;
+  window?: string;
+  compare?: "none" | "percent" | "absolute";
+}
+
 export type AlertQuery =
+  | AnalyticsAlertQuery
   | MetricAlertQuery
   | K8sAlertQuery
   | LogsAlertQuery

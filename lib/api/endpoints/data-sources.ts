@@ -73,9 +73,13 @@ export const dataSources = {
 
   // Introspection ------------------------------------------------------------
   esIndices: (id: string) => get<{ items: string[] }>(`/data-sources/${id}/es/indices`),
+  // The driver's own spelling — read it through `lib/sql-introspect.ts`, which
+  // is tolerant of how each one names a column.
   sqlSchemas: (id: string) => get<{ items: unknown[] }>(`/data-sources/${id}/sql/schemas`),
   sqlTable: (id: string, schema: string, table: string) =>
-    get<unknown>(`/data-sources/${id}/sql/tables/${schema}/${table}`),
+    get<{ columns?: unknown[] }>(
+      `/data-sources/${id}/sql/tables/${encodeURIComponent(schema)}/${encodeURIComponent(table)}`,
+    ),
   mongoCollections: (id: string) =>
     get<{ items: unknown[] }>(`/data-sources/${id}/mongo/collections`),
 };

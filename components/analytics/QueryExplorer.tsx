@@ -1,0 +1,483 @@
+"use client";
+
+// PLAN_12 D0 — the query-model explorer (§7, §34 "Simple mode").
+//
+// Pick a dimension, pick a metric, add a filter, run. No SQL is typed and none
+// is sent: the browser posts a query model and the server compiles it. "Show the
+// statement" exists so the advanced user can check what that produced.
+
+import { useMemo, useState } from "react";
+import { Loader2, Play, Plus, Trash2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { toast } from "@/components/api/toast";
+import { usePreviewAnalyticsQuery, useSemanticFields } from "@/hooks/api/useAnalytics";
+import { isApiError } from "@/lib/api";
+import type {
+  AnalyticsQuery,
+  AnalyticsResult,
+  FilterOperator,
+  Granularity,
+  SemanticAgg,
+  SemanticField,
+} from "@/lib/api/endpoints/analytics";
+
+const GRANULARITIES: Granularity[] = ["hour", "day", "week", "month", "quarter", "year"];
+const AGGS: SemanticAgg[] = ["sum", "count", "count_distinct", "avg", "min", "max", "median", "percentile"];
+const OPERATORS: FilterOperator[] = [
+  "equals",
+  "not_equals",
+  "in",
+  "not_in",
+  "contains",
+  "starts_with",
+  "gt",
+  "gte",
+  "lt",
+  "lte",
+  "between",
+  "is_null",
+  "is_not_null",
+  "relative_date",
+];
+const VALUELESS: FilterOperator[] = ["is_null", "is_not_null"];
+const LIST_OPERATORS: FilterOperator[] = ["in", "not_in", "between"];
+
+const RANGES: { value: string; label: string }[] = [
+  { value: "", label: "All time" },
+  { value: "now-24h", label: "Last 24 hours" },
+  { value: "now-7d", label: "Last 7 days" },
+  { value: "now-30d", label: "Last 30 days" },
+  { value: "now-3M", label: "Last 3 months" },
+  { value: "now-1y", label: "Last 12 months" },
+];
+
+const NONE = "__none";
+const DATE_TYPES = new Set(["date", "datetime"]);
+
+interface DimensionRow {
+  field: string;
+  granularity: Granularity | "";
+}
+interface MetricRow {
+  field: string;
+  agg: SemanticAgg | "";
+}
+interface FilterRow {
+  field: string;
+  operator: FilterOperator;
+  value: string;
+}
+
+function Row({ children, onRemove }: { children: React.ReactNode; onRemove: () => void }) {
+  return (
+    <div className="flex items-end gap-2">
+      <div className="grid flex-1 gap-2 sm:grid-cols-3">{children}</div>
+      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={onRemove}>
+        <Trash2 className="h-3.5 w-3.5" />
+      </Button>
+    </div>
+  );
+}
+
+function FieldSelect({
+  value,
+  onChange,
+  options,
+  placeholder,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  options: SemanticField[];
+  placeholder: string;
+}) {
+  return (
+    <Select value={value || NONE} onValueChange={(v) => onChange(v === NONE || v === null ? "" : v)}>
+      <SelectTrigger className="h-8 w-full text-xs">
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={NONE}>— pick a field —</SelectItem>
+        {options.map((field) => (
+          <SelectItem key={field.key} value={field.key}>
+            {field.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** `in`/`between` take a comma-separated list; everything else is one value. */
+function parseValue(row: FilterRow): AnalyticsQuery["filters"] extends (infer F)[] | undefined
+  ? F extends { value?: infer V }
+    ? V
+    : never
+  : never {
+  const coerce = (raw: string): string | number => {
+    const trimmed = raw.trim();
+    if (trimmed !== "" && !Number.isNaN(Number(trimmed))) return Number(trimmed);
+    return trimmed;
+  };
+  if (LIST_OPERATORS.includes(row.operator)) {
+    return row.value.split(",").map(coerce) as never;
+  }
+  return coerce(row.value) as never;
+}
+
+export function QueryExplorer({ datasetId }: { datasetId: string }) {
+  const fieldsQuery = useSemanticFields(datasetId);
+  const preview = usePreviewAnalyticsQuery();
+
+  const fields = useMemo(() => (fieldsQuery.data?.items ?? []).filter((f) => !f.hidden), [fieldsQuery.data]);
+  const dimensionFields = fields.filter((f) => f.kind === "dimension");
+  const metricFields = fields;
+  const dateFields = fields.filter((f) => DATE_TYPES.has(f.semanticType));
+
+  const [dimensions, setDimensions] = useState<DimensionRow[]>([]);
+  const [metrics, setMetrics] = useState<MetricRow[]>([]);
+  const [filters, setFilters] = useState<FilterRow[]>([]);
+  const [timeField, setTimeField] = useState("");
+  const [timeFrom, setTimeFrom] = useState("");
+  const [limit, setLimit] = useState("100");
+  const [result, setResult] = useState<AnalyticsResult | null>(null);
+  const [showSql, setShowSql] = useState(false);
+
+  const byKey = useMemo(() => new Map(fields.map((f) => [f.key, f])), [fields]);
+  const canRun = dimensions.some((d) => d.field) || metrics.some((m) => m.field);
+
+  const buildQuery = (): AnalyticsQuery => ({
+    datasetId,
+    dimensions: dimensions
+      .filter((d) => d.field)
+      .map((d) => ({ field: d.field, ...(d.granularity ? { granularity: d.granularity } : {}) })),
+    metrics: metrics
+      .filter((m) => m.field)
+      .map((m) => ({ field: m.field, ...(m.agg ? { agg: m.agg } : {}) })),
+    filters: filters
+      .filter((f) => f.field)
+      .map((f) => ({
+        field: f.field,
+        operator: f.operator,
+        ...(VALUELESS.includes(f.operator) ? {} : { value: parseValue(f) }),
+      })),
+    ...(timeField && timeFrom ? { timeRange: { field: timeField, from: timeFrom } } : {}),
+    limit: Math.max(1, Math.min(Number(limit) || 100, 5000)),
+  });
+
+  const run = async () => {
+    try {
+      setResult(await preview.mutateAsync(buildQuery()));
+    } catch (err) {
+      setResult(null);
+      toast.error(isApiError(err) ? err.message : "The query could not run");
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Ask a question</CardTitle>
+          <CardDescription>
+            Group by dimensions, measure with metrics, filter and run. The server compiles this into
+            one statement against the dataset.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          {/* dimensions */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Label className="text-xs uppercase tracking-wider text-muted-foreground">Group by</Label>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setDimensions((prev) => [...prev, { field: "", granularity: "" }])}
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" />
+                Dimension
+              </Button>
+            </div>
+            {dimensions.length === 0 && (
+              <p className="text-xs text-muted-foreground">No grouping — the result is one row.</p>
+            )}
+            {dimensions.map((row, index) => {
+              const field = byKey.get(row.field);
+              const isDate = field ? DATE_TYPES.has(field.semanticType) : false;
+              return (
+                <Row
+                  key={index}
+                  onRemove={() => setDimensions((prev) => prev.filter((_, i) => i !== index))}
+                >
+                  <FieldSelect
+                    value={row.field}
+                    options={dimensionFields}
+                    placeholder="Dimension"
+                    onChange={(v) =>
+                      setDimensions((prev) => prev.map((r, i) => (i === index ? { ...r, field: v } : r)))
+                    }
+                  />
+                  {isDate && (
+                    <Select
+                      value={row.granularity || NONE}
+                      onValueChange={(v) =>
+                        setDimensions((prev) =>
+                          prev.map((r, i) =>
+                            i === index
+                              ? { ...r, granularity: v === NONE || v === null ? "" : (v as Granularity) }
+                              : r,
+                          ),
+                        )
+                      }
+                    >
+                      <SelectTrigger className="h-8 w-full text-xs">
+                        <SelectValue placeholder="Bucket" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={NONE}>— exact value —</SelectItem>
+                        {GRANULARITIES.map((g) => (
+                          <SelectItem key={g} value={g}>
+                            by {g}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </Row>
+              );
+            })}
+          </div>
+
+          {/* metrics */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Label className="text-xs uppercase tracking-wider text-muted-foreground">Measure</Label>
+              <Button variant="ghost" size="sm" onClick={() => setMetrics((prev) => [...prev, { field: "", agg: "" }])}>
+                <Plus className="mr-1 h-3.5 w-3.5" />
+                Metric
+              </Button>
+            </div>
+            {metrics.map((row, index) => (
+              <Row key={index} onRemove={() => setMetrics((prev) => prev.filter((_, i) => i !== index))}>
+                <FieldSelect
+                  value={row.field}
+                  options={metricFields}
+                  placeholder="Metric"
+                  onChange={(v) => setMetrics((prev) => prev.map((r, i) => (i === index ? { ...r, field: v } : r)))}
+                />
+                <Select
+                  value={row.agg || NONE}
+                  onValueChange={(v) =>
+                    setMetrics((prev) =>
+                      prev.map((r, i) =>
+                        i === index ? { ...r, agg: v === NONE || v === null ? "" : (v as SemanticAgg) } : r,
+                      ),
+                    )
+                  }
+                >
+                  <SelectTrigger className="h-8 w-full text-xs">
+                    <SelectValue placeholder="Aggregation" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NONE}>— as defined —</SelectItem>
+                    {AGGS.map((agg) => (
+                      <SelectItem key={agg} value={agg}>
+                        {agg}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Row>
+            ))}
+          </div>
+
+          {/* filters */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Label className="text-xs uppercase tracking-wider text-muted-foreground">Filter</Label>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setFilters((prev) => [...prev, { field: "", operator: "equals", value: "" }])}
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" />
+                Filter
+              </Button>
+            </div>
+            {filters.map((row, index) => (
+              <Row key={index} onRemove={() => setFilters((prev) => prev.filter((_, i) => i !== index))}>
+                <FieldSelect
+                  value={row.field}
+                  options={dimensionFields}
+                  placeholder="Field"
+                  onChange={(v) => setFilters((prev) => prev.map((r, i) => (i === index ? { ...r, field: v } : r)))}
+                />
+                <Select
+                  value={row.operator}
+                  onValueChange={(v) =>
+                    setFilters((prev) =>
+                      prev.map((r, i) => (i === index ? { ...r, operator: (v as FilterOperator) ?? "equals" } : r)),
+                    )
+                  }
+                >
+                  <SelectTrigger className="h-8 w-full text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {OPERATORS.map((op) => (
+                      <SelectItem key={op} value={op}>
+                        {op.replace(/_/g, " ")}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {!VALUELESS.includes(row.operator) && (
+                  <Input
+                    value={row.value}
+                    onChange={(e) =>
+                      setFilters((prev) => prev.map((r, i) => (i === index ? { ...r, value: e.target.value } : r)))
+                    }
+                    placeholder={LIST_OPERATORS.includes(row.operator) ? "a, b" : "value"}
+                    className="h-8 text-xs"
+                  />
+                )}
+              </Row>
+            ))}
+          </div>
+
+          {/* time + limit */}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Time field</Label>
+              <Select
+                value={timeField || NONE}
+                onValueChange={(v) => setTimeField(v === NONE || v === null ? "" : v)}
+              >
+                <SelectTrigger className="h-8 w-full text-xs">
+                  <SelectValue placeholder="None" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>— none —</SelectItem>
+                  {dateFields.map((field) => (
+                    <SelectItem key={field.key} value={field.key}>
+                      {field.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Range</Label>
+              <Select
+                value={timeFrom || NONE}
+                onValueChange={(v) => setTimeFrom(v === NONE || v === null ? "" : v)}
+              >
+                <SelectTrigger className="h-8 w-full text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {RANGES.map((range) => (
+                    <SelectItem key={range.value || NONE} value={range.value || NONE}>
+                      {range.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Row limit</Label>
+              <Input value={limit} onChange={(e) => setLimit(e.target.value)} className="h-8 text-xs" />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <Button disabled={!canRun || preview.isPending} onClick={run}>
+              {preview.isPending ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Play className="mr-2 h-4 w-4" />
+              )}
+              Run
+            </Button>
+            {!canRun && (
+              <p className="text-xs text-muted-foreground">Pick at least one dimension or metric.</p>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {result && (
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <div>
+              <CardTitle className="text-base">Result</CardTitle>
+              <CardDescription>
+                {result.rowCount} row{result.rowCount === 1 ? "" : "s"} · {result.elapsedMs}ms
+                {result.fromCache && " · from cache"}
+                {result.truncated && " · truncated"}
+              </CardDescription>
+            </div>
+            {result.sql && (
+              <Button variant="outline" size="sm" onClick={() => setShowSql((prev) => !prev)}>
+                {showSql ? "Hide" : "Show"} the statement
+              </Button>
+            )}
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {showSql && result.sql && (
+              <pre className="overflow-x-auto rounded-md border border-border bg-muted/30 p-3 text-[11px]">
+                {result.sql}
+              </pre>
+            )}
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    {result.fields.map((field) => (
+                      <TableHead key={field.key}>
+                        <div className="flex items-center gap-2">
+                          {field.label}
+                          <Badge variant="outline" className="text-[10px]">
+                            {field.agg ?? field.semanticType}
+                          </Badge>
+                        </div>
+                      </TableHead>
+                    ))}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {result.rows.map((row, index) => (
+                    <TableRow key={index}>
+                      {result.fields.map((field) => (
+                        <TableCell key={field.key} className="max-w-56 truncate text-xs">
+                          {formatCell(row[field.key])}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function formatCell(value: unknown): string {
+  if (value === null || value === undefined) return "—";
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}

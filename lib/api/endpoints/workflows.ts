@@ -98,6 +98,28 @@ export type WorkflowAction =
       op: SupportAiActionOp;
       caseId: string;
       modelId?: string;
+    }
+  /**
+   * PLAN_12 D6 §20 — the scheduled report, as a DIGEST.
+   *
+   * PLAN_12_IMPLT §2.1 removed server-side export, so there is no attachment to
+   * send. What goes out instead is the numbers themselves: the dashboard's
+   * summary panels are run on the cron and rendered inline, with a link back.
+   *
+   * It runs as the workflow's AUTHOR, with the dataset policies they hold
+   * today — so a digest can never mail somebody rows its author could not open.
+   */
+  | {
+      type: "report";
+      dashboardId: string;
+      /** empty ⇒ every KPI / gauge panel on the dashboard */
+      panelIds?: string[];
+      channels: { sourceId: string; to?: string[] }[];
+      /** required in the stored shape — the API defaults it, as with `support` */
+      subject: string;
+      /** prepended to the values, templated like every other action */
+      template: string;
+      dashboardUrl?: string;
     };
 
 export const SUPPORT_AI_ACTION_OPS = [

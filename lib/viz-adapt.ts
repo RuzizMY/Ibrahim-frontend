@@ -18,6 +18,11 @@ function coerce(v: unknown): Cell {
   return JSON.stringify(v);
 }
 
+const SEMANTIC_TYPES = new Set([
+  "text", "number", "currency", "percentage", "date",
+  "datetime", "boolean", "geo", "email", "phone", "id",
+]);
+
 function normalizeFields(fields: unknown[]): VizField[] {
   return fields
     .map((f): VizField => {
@@ -26,7 +31,16 @@ function normalizeFields(fields: unknown[]): VizField[] {
       const key = String(o.key ?? o.name ?? o.field ?? "");
       const label = String(o.label ?? o.name ?? key);
       const kind = o.kind === "metric" || o.kind === "dimension" ? o.kind : undefined;
-      return { key, label, kind: kind ?? "dimension" };
+      // PLAN_12 D0/D2 — a result that came through the semantic layer carries
+      // what its columns MEAN; a raw dataset result does not, and the panels
+      // fall back to sniffing. Carried through rather than re-derived, so a
+      // currency column stays currency even when every value happens to be 0.
+      const semanticType =
+        typeof o.semanticType === "string" && SEMANTIC_TYPES.has(o.semanticType)
+          ? (o.semanticType as VizField["semanticType"])
+          : undefined;
+      const format = o.format && typeof o.format === "object" ? (o.format as VizField["format"]) : undefined;
+      return { key, label, kind: kind ?? "dimension", semanticType, format };
     })
     .filter((f) => f.key);
 }
@@ -44,10 +58,15 @@ function normalizeRows(rows: unknown[], fields: VizField[]): Record<string, Cell
   });
 }
 
-/** Infer metric vs dimension when the backend didn't label field kinds. */
+/**
+ * Infer metric vs dimension when the backend didn't label field kinds. A field
+ * carrying a `semanticType` came through the semantic layer, which already
+ * knows: re-deriving it would let a month of all-numeric ids become a metric.
+ */
 function inferKinds(fields: VizField[], rows: Record<string, Cell>[]): VizField[] {
   if (rows.length === 0) return fields;
   return fields.map((f) => {
+    if (f.semanticType) return f;
     const numeric = rows.filter((row) => typeof row[f.key] === "number").length;
     const kind = numeric >= rows.length / 2 ? "metric" : "dimension";
     return { ...f, kind };

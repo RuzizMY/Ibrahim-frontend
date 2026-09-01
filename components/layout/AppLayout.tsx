@@ -18,12 +18,18 @@ const AUTH_ROUTES = new Set(["/login", "/register"]);
 // and bouncing them to /login would send them to the wrong product entirely.
 const isPortalRoute = (pathname: string) => pathname === "/portal" || pathname.startsWith("/portal/");
 
+// PLAN_12 D4 §18 — an embedded dashboard. It runs in an iframe inside someone
+// else's product, authenticated by a signed token rather than a session: there
+// is nothing to bounce to /login, and drawing our sidebar inside their page
+// would be the opposite of white-label.
+const isEmbedRoute = (pathname: string) => pathname === "/embed" || pathname.startsWith("/embed/");
+
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const { rightPanelContent, rightPanelTitle, rightPanelWidth, isRightPanelOpen, closeRightPanel } = useLayoutStore();
   const pathname = usePathname();
   const router = useRouter();
   const { isAuthenticated, isLoading } = useAuth();
-  const isBare = AUTH_ROUTES.has(pathname) || isPortalRoute(pathname);
+  const isBare = AUTH_ROUTES.has(pathname) || isPortalRoute(pathname) || isEmbedRoute(pathname);
 
   // Close the drawer on Escape while it's open.
   useEffect(() => {
@@ -42,7 +48,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     }
   }, [isBare, isLoading, isAuthenticated, router]);
 
-  // Auth pages and the customer portal: bare, no shell, no staff auth guard.
+  // Auth pages, the customer portal and embeds: bare, no shell, no staff guard.
   if (isBare) {
     return <div className="min-h-screen bg-background text-foreground">{children}</div>;
   }

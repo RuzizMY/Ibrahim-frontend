@@ -5,7 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ChartRenderer, fieldLabel } from "@/components/viz/ChartRenderer";
+import { fieldLabel } from "@/components/viz/ChartRenderer";
+import { PanelRenderer } from "@/components/viz/PanelRenderer";
 import { useVisualization } from "@/hooks/api";
 import { api } from "@/lib/api";
 import { toVizDataset } from "@/lib/viz-adapt";
@@ -132,10 +133,10 @@ function ViewContent() {
           </div>
         ) : (
           bodyHeight > 0 && vizDataset && (
-            <ChartRenderer
+            <PanelRenderer
               type={viz.type}
-              datasetId={viz.datasetId ?? ""}
               dataset={vizDataset}
+              config={viz.config ?? {}}
               xKey={viz.xKey}
               seriesKeys={viz.seriesKeys}
               compare={viz.compare}

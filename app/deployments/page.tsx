@@ -18,6 +18,7 @@ import {
   ScrollText,
   Server,
   ServerCog,
+  Star,
   Trash2,
   Variable,
 } from "lucide-react";
@@ -86,6 +87,7 @@ import {
   useRollbackDeployment,
   useSecretGroups,
   useServiceEnvVars,
+  useSetDefaultTarget,
   useSetSecretKey,
   useTestDeployTarget,
   useTriggerDeploy,
@@ -1139,6 +1141,7 @@ function AgentScriptApproval({
 function TargetsTab() {
   const query = useDeployTargets();
   const test = useTestDeployTarget();
+  const setDefault = useSetDefaultTarget();
   const createTarget = useCreateDeployTarget();
   const targets = query.data?.items ?? [];
 
@@ -1154,6 +1157,15 @@ function TargetsTab() {
 
   const fields = TARGET_FIELDS[tType];
   const missingRequired = fields.config.some((f) => f.required && !(tConfig[f.key] ?? "").trim());
+
+  async function handleSetDefault(t: DeployTarget) {
+    try {
+      await setDefault.mutateAsync(t.id);
+      toast.success(`New applications now deploy to ${t.name}`);
+    } catch (err) {
+      toast.error(isApiError(err) ? err.message : "Could not set the default");
+    }
+  }
 
   async function handleTest(id: string) {
     setTestingId(id);
@@ -1239,7 +1251,16 @@ function TargetsTab() {
               <TableBody>
                 {targets.map((t: DeployTarget) => (
                   <TableRow key={t.id}>
-                    <TableCell className="font-medium">{t.name}</TableCell>
+                    <TableCell className="font-medium">
+                      <span className="flex items-center gap-2">
+                        {t.name}
+                        {t.isDefault && (
+                          <Badge variant="outline" className="border-emerald-500 text-[10px] text-emerald-500">
+                            default
+                          </Badge>
+                        )}
+                      </span>
+                    </TableCell>
                     <TableCell>
                       <Badge variant="outline" className="border-border/60 text-muted-foreground">
                         {TARGET_TYPE_LABEL[t.type] ?? t.type.replace("_", " ")}
@@ -1254,7 +1275,20 @@ function TargetsTab() {
                       {relativeTime(t.createdAt)}
                     </TableCell>
                     <TableCell>
-                      <div className="flex justify-end">
+                      <div className="flex justify-end gap-1">
+                        {/* where an application goes when it named no target —
+                            asked once per workspace instead of once per app */}
+                        {!t.isDefault && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={setDefault.isPending}
+                            onClick={() => handleSetDefault(t)}
+                          >
+                            <Star className="h-3.5 w-3.5" />
+                            Make default
+                          </Button>
+                        )}
                         <Button
                           variant="ghost"
                           size="sm"

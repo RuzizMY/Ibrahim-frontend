@@ -8,6 +8,7 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  ComposedChart,
   Funnel,
   FunnelChart,
   LabelList,
@@ -34,7 +35,13 @@ import {
 import { cn } from "@/lib/utils";
 import { getDataset } from "@/lib/mock-viz";
 import { GraphRenderer } from "@/components/viz/GraphRenderer";
-import type { ChartType, CompareMode, GraphMapping, VizDataset } from "@/lib/viz-types";
+import type {
+  ChartType,
+  CompareMode,
+  GraphMapping,
+  VizDataset,
+  VizPanelConfig,
+} from "@/lib/viz-types";
 import { AlertCircle } from "lucide-react";
 
 // Slot order is the CVD-safety mechanism (see globals.css) — assigned by the
@@ -68,10 +75,11 @@ const AXIS_PROPS = {
   axisLine: false,
 } as const;
 
-export function seriesColor(dataset: VizDataset, key: string): string {
+export function seriesColor(dataset: VizDataset, key: string, palette?: string[]): string {
   const metrics = dataset.fields.filter((f) => f.kind === "metric");
   const idx = metrics.findIndex((f) => f.key === key);
-  return CHART_VARS[Math.max(idx, 0) % CHART_VARS.length];
+  const ramp = palette && palette.length > 0 ? palette : CHART_VARS;
+  return ramp[Math.max(idx, 0) % ramp.length]!;
 }
 
 export function fieldLabel(dataset: VizDataset, key: string): string {
@@ -90,6 +98,14 @@ interface ChartRendererProps {
   dataset?: VizDataset;
   /** Required when type === "graph". */
   graph?: GraphMapping;
+  /** PLAN_12 D2 §11 — axis, grid, legend, labels, colours. Absent ⇒ the shipped look. */
+  config?: VizPanelConfig;
+  /**
+   * PLAN_12 D3 — a mark was clicked. The chart reports the CATEGORY it was
+   * drawn at (the x value, or the slice's name); what that means for the rest
+   * of the dashboard is decided above.
+   */
+  onMarkClick?: (value: string | number) => void;
 }
 
 export function ChartRenderer({
@@ -102,6 +118,8 @@ export function ChartRenderer({
   compact = false,
   dataset: datasetOverride,
   graph,
+  config = {},
+  onMarkClick,
 }: ChartRendererProps) {
   const dataset = datasetOverride ?? getDataset(datasetId);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -142,8 +160,10 @@ export function ChartRenderer({
   }
 
   const multiSeries = seriesKeys.length > 1;
-  const showLegend =
-    multiSeries && !["pie", "donut", "treemap", "funnel", "radial", "heatmap", "scatter"].includes(type);
+  const legendCapable = !["pie", "donut", "treemap", "funnel", "radial", "heatmap", "scatter"].includes(type);
+  // §11 legend: config wins when it says anything, otherwise the shipped rule —
+  // a legend for one series is a label nobody needed.
+  const showLegend = legendCapable && (config.legend?.show ?? multiSeries);
 
   const toggle = (key: string) =>
     setHidden((prev) => {
@@ -159,7 +179,7 @@ export function ChartRenderer({
         {visibleKeys.map((key) => (
           <div key={key} className="space-y-1">
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: seriesColor(dataset, key) }} />
+              <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: seriesColor(dataset, key, config.colors) }} />
               {fieldLabel(dataset, key)}
             </div>
             <div style={{ height: Math.max(height - 60, 140) }}>
@@ -171,13 +191,17 @@ export function ChartRenderer({
                 keys={[key]}
                 syncId={`viz-${datasetId}-${xKey}`}
                 normalized={false}
+                config={config}
+                onMarkClick={onMarkClick}
               />
             </div>
           </div>
         ))}
       </div>
     ) : (
-      <div style={{ height }}>{renderChart(type, rows, dataset, xKey, visibleKeys, compare === "normalized")}</div>
+      <div style={{ height }}>
+        {renderChart(type, rows, dataset, xKey, visibleKeys, compare === "normalized", config, onMarkClick)}
+      </div>
     );
 
   return (
@@ -190,6 +214,7 @@ export function ChartRenderer({
             return (
               <button
                 key={key}
+                type="button"
                 onClick={() => toggle(key)}
                 className={cn(
                   "flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs transition-colors",
@@ -198,7 +223,7 @@ export function ChartRenderer({
               >
                 <span
                   className={cn("h-2 w-2 rounded-full shrink-0", off && "opacity-30")}
-                  style={{ backgroundColor: seriesColor(dataset, key) }}
+                  style={{ backgroundColor: seriesColor(dataset, key, config.colors) }}
                 />
                 {fieldLabel(dataset, key)}
                 {compare === "normalized" && <span className="text-muted-foreground">% of max</span>}
@@ -213,6 +238,22 @@ export function ChartRenderer({
 
 // ─── Chart bodies ───────────────────────────────────────────────────────────
 
+/**
+ * PLAN_12 D3 — chart-level click, in one place. Recharts hands the category
+ * under the pointer back as `activeLabel`, which for every cartesian form is
+ * the x value the mark was drawn at. No handler ⇒ no props at all, so a chart
+ * nobody wired an interaction to keeps its plain cursor.
+ */
+function markClickProps(onMarkClick?: (value: string | number) => void) {
+  if (!onMarkClick) return {};
+  return {
+    className: "cursor-pointer",
+    onClick: (state: { activeLabel?: string | number } | undefined) => {
+      if (state?.activeLabel !== undefined && state.activeLabel !== null) onMarkClick(state.activeLabel);
+    },
+  };
+}
+
 function isCartesian(type: ChartType) {
   return ["line", "area", "bar", "stacked-bar"].includes(type);
 }
@@ -223,7 +264,9 @@ function renderChart(
   dataset: VizDataset,
   xKey: string,
   keys: string[],
-  normalized: boolean
+  normalized: boolean,
+  config: VizPanelConfig,
+  onMarkClick?: (value: string | number) => void
 ) {
   switch (type) {
     case "line":
@@ -231,27 +274,102 @@ function renderChart(
     case "bar":
     case "stacked-bar":
       return (
-        <CartesianBody type={type} rows={rows} dataset={dataset} xKey={xKey} keys={keys} normalized={normalized} />
+        <CartesianBody
+          type={type}
+          rows={rows}
+          dataset={dataset}
+          xKey={xKey}
+          keys={keys}
+          normalized={normalized}
+          config={config}
+          onMarkClick={onMarkClick}
+        />
+      );
+    case "combo":
+      return (
+        <ComboBody
+          rows={rows}
+          dataset={dataset}
+          xKey={xKey}
+          keys={keys}
+          config={config}
+          onMarkClick={onMarkClick}
+        />
       );
     case "pie":
     case "donut":
-      return <PieBody rows={rows} dataset={dataset} xKey={xKey} valueKey={keys[0]} donut={type === "donut"} />;
+      return (
+        <PieBody
+          rows={rows}
+          dataset={dataset}
+          xKey={xKey}
+          valueKey={keys[0]}
+          donut={type === "donut"}
+          onMarkClick={onMarkClick}
+        />
+      );
     case "scatter":
       return <ScatterBody rows={rows} dataset={dataset} xKey={xKey} keys={keys} />;
     case "radar":
       return <RadarBody rows={rows} dataset={dataset} xKey={xKey} keys={keys} />;
     case "radial":
-      return <RadialBody rows={rows} dataset={dataset} xKey={xKey} valueKey={keys[0]} />;
+      return (
+        <RadialBody rows={rows} dataset={dataset} xKey={xKey} valueKey={keys[0]} onMarkClick={onMarkClick} />
+      );
     case "treemap":
-      return <TreemapBody rows={rows} xKey={xKey} valueKey={keys[0]} />;
+      return <TreemapBody rows={rows} xKey={xKey} valueKey={keys[0]} onMarkClick={onMarkClick} />;
     case "funnel":
-      return <FunnelBody rows={rows} dataset={dataset} xKey={xKey} valueKey={keys[0]} />;
+      return (
+        <FunnelBody rows={rows} dataset={dataset} xKey={xKey} valueKey={keys[0]} onMarkClick={onMarkClick} />
+      );
     case "heatmap":
-      return <HeatmapBody rows={rows} dataset={dataset} xKey={xKey} keys={keys} />;
+      return (
+        <HeatmapBody rows={rows} dataset={dataset} xKey={xKey} keys={keys} onMarkClick={onMarkClick} />
+      );
     case "graph":
       // Handled by GraphRenderer before this switch is reached.
       return null;
   }
+}
+
+/**
+ * §11 chrome, in one place. Every default is what shipped, so a chart with no
+ * config is pixel-identical to the one before D2 — the config only ever removes
+ * or renames, never rearranges.
+ */
+function chartChrome(config: VizPanelConfig, xKey: string, normalized: boolean) {
+  const axis = config.axis ?? {};
+  const domain: [number | string, number | string] | undefined = normalized
+    ? [0, 100]
+    : axis.yMin !== undefined || axis.yMax !== undefined
+      ? [axis.yMin ?? "auto", axis.yMax ?? "auto"]
+      : undefined;
+  return {
+    grid:
+      config.grid?.show === false ? null : (
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+      ),
+    xAxis: axis.hideX ? null : (
+      <XAxis
+        dataKey={xKey}
+        {...AXIS_PROPS}
+        label={axis.xLabel ? { value: axis.xLabel, position: "insideBottom", offset: -2, fontSize: 11, fill: "var(--muted-foreground)" } : undefined}
+      />
+    ),
+    yAxis: axis.hideY ? null : (
+      <YAxis
+        {...AXIS_PROPS}
+        domain={domain}
+        unit={normalized ? "%" : undefined}
+        label={axis.yLabel ? { value: axis.yLabel, angle: -90, position: "insideLeft", fontSize: 11, fill: "var(--muted-foreground)" } : undefined}
+      />
+    ),
+    tooltip:
+      config.tooltip?.show === false ? null : (
+        <Tooltip {...TOOLTIP_STYLE} cursor={{ fill: "var(--muted)", opacity: 0.4 }} />
+      ),
+    showLabels: config.labels?.show === true,
+  };
 }
 
 function CartesianBody({
@@ -262,6 +380,8 @@ function CartesianBody({
   keys,
   syncId,
   normalized,
+  config = {},
+  onMarkClick,
 }: {
   type: ChartType;
   rows: Record<string, string | number>[];
@@ -270,18 +390,21 @@ function CartesianBody({
   keys: string[];
   syncId?: string;
   normalized: boolean;
+  config?: VizPanelConfig;
+  onMarkClick?: (value: string | number) => void;
 }) {
   const margin = { top: 5, right: 5, bottom: 5, left: 0 };
-  const grid = <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />;
-  const xAxis = <XAxis dataKey={xKey} {...AXIS_PROPS} />;
-  const yAxis = <YAxis {...AXIS_PROPS} domain={normalized ? [0, 100] : undefined} unit={normalized ? "%" : undefined} />;
-  const tooltip = <Tooltip {...TOOLTIP_STYLE} cursor={{ fill: "var(--muted)", opacity: 0.4 }} />;
+  const { grid, xAxis, yAxis, tooltip, showLabels } = chartChrome(config, xKey, normalized);
   const nameOf = (k: string) => fieldLabel(dataset, k);
+  const color = (k: string) => seriesColor(dataset, k, config.colors);
+  // Recharts reports the category under the pointer as `activeLabel`; that IS
+  // the x value, which is exactly what a cross-filter or a drill step needs.
+  const clickProps = markClickProps(onMarkClick);
 
   if (type === "line") {
     return (
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={rows} margin={margin} syncId={syncId}>
+        <LineChart data={rows} margin={margin} syncId={syncId} {...clickProps}>
           {grid}
           {xAxis}
           {yAxis}
@@ -292,11 +415,15 @@ function CartesianBody({
               type="monotone"
               dataKey={k}
               name={nameOf(k)}
-              stroke={seriesColor(dataset, k)}
+              stroke={color(k)}
               strokeWidth={2}
               dot={false}
               activeDot={{ r: 4 }}
-            />
+            >
+              {showLabels && (
+                <LabelList dataKey={k} position="top" style={{ fontSize: 10, fill: "var(--muted-foreground)" }} />
+              )}
+            </Line>
           ))}
         </LineChart>
       </ResponsiveContainer>
@@ -306,7 +433,7 @@ function CartesianBody({
   if (type === "area") {
     return (
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={rows} margin={margin} syncId={syncId}>
+        <AreaChart data={rows} margin={margin} syncId={syncId} {...clickProps}>
           {grid}
           {xAxis}
           {yAxis}
@@ -317,8 +444,8 @@ function CartesianBody({
               type="monotone"
               dataKey={k}
               name={nameOf(k)}
-              stroke={seriesColor(dataset, k)}
-              fill={seriesColor(dataset, k)}
+              stroke={color(k)}
+              fill={color(k)}
               fillOpacity={0.15}
               strokeWidth={2}
             />
@@ -331,7 +458,7 @@ function CartesianBody({
   const stacked = type === "stacked-bar";
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <BarChart data={rows} margin={margin} syncId={syncId} barGap={2}>
+      <BarChart data={rows} margin={margin} syncId={syncId} barGap={2} {...clickProps}>
         {grid}
         {xAxis}
         {yAxis}
@@ -342,15 +469,108 @@ function CartesianBody({
             dataKey={k}
             name={nameOf(k)}
             stackId={stacked ? "stack" : undefined}
-            fill={seriesColor(dataset, k)}
+            fill={color(k)}
             maxBarSize={32}
             // 2px surface gap between stacked segments / adjacent bars
             stroke="var(--card)"
             strokeWidth={stacked ? 1 : 0}
             radius={!stacked || i === keys.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]}
-          />
+          >
+            {showLabels && (
+              <LabelList dataKey={k} position="top" style={{ fontSize: 10, fill: "var(--muted-foreground)" }} />
+            )}
+          </Bar>
         ))}
       </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+/**
+ * PLAN_12 D2 — combo: bars and lines on one x axis, with an optional right-hand
+ * scale. The point is the dual axis: "orders" and "revenue" share a period but
+ * not a magnitude, and plotting them on one scale flattens whichever is smaller
+ * into the baseline. Unassigned metrics default to bars, so a combo built by
+ * picking three metrics and nothing else still draws something truthful.
+ */
+function ComboBody({
+  rows,
+  dataset,
+  xKey,
+  keys,
+  config,
+  onMarkClick,
+}: {
+  rows: Record<string, string | number>[];
+  dataset: VizDataset;
+  xKey: string;
+  keys: string[];
+  config: VizPanelConfig;
+  onMarkClick?: (value: string | number) => void;
+}) {
+  const combo = config.combo ?? {};
+  const lineKeys = keys.filter((k) => combo.lineKeys?.includes(k));
+  const barKeys = keys.filter((k) => !lineKeys.includes(k));
+  const right = new Set(combo.rightAxisKeys ?? []);
+  const hasRight = keys.some((k) => right.has(k));
+  const { grid, xAxis, tooltip, showLabels } = chartChrome(config, xKey, false);
+  const axisConfig = config.axis ?? {};
+  const color = (k: string) => seriesColor(dataset, k, config.colors);
+  const axisFor = (k: string) => (right.has(k) ? "right" : "left");
+
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <ComposedChart data={rows} margin={{ top: 5, right: 5, bottom: 5, left: 0 }} {...markClickProps(onMarkClick)}>
+        {grid}
+        {xAxis}
+        {/* Both axes are always mounted — every series names one, and an axis
+            that vanishes takes its series with it. `hide` is the config knob. */}
+        <YAxis
+          yAxisId="left"
+          hide={axisConfig.hideY}
+          {...AXIS_PROPS}
+          domain={
+            axisConfig.yMin !== undefined || axisConfig.yMax !== undefined
+              ? [axisConfig.yMin ?? "auto", axisConfig.yMax ?? "auto"]
+              : undefined
+          }
+          label={
+            axisConfig.yLabel
+              ? { value: axisConfig.yLabel, angle: -90, position: "insideLeft", fontSize: 11, fill: "var(--muted-foreground)" }
+              : undefined
+          }
+        />
+        {hasRight && <YAxis yAxisId="right" orientation="right" hide={axisConfig.hideY} {...AXIS_PROPS} />}
+        {tooltip}
+        {barKeys.map((k) => (
+          <Bar
+            key={k}
+            yAxisId={axisFor(k)}
+            dataKey={k}
+            name={fieldLabel(dataset, k)}
+            fill={color(k)}
+            maxBarSize={32}
+            radius={[4, 4, 0, 0]}
+          >
+            {showLabels && (
+              <LabelList dataKey={k} position="top" style={{ fontSize: 10, fill: "var(--muted-foreground)" }} />
+            )}
+          </Bar>
+        ))}
+        {lineKeys.map((k) => (
+          <Line
+            key={k}
+            yAxisId={axisFor(k)}
+            type="monotone"
+            dataKey={k}
+            name={fieldLabel(dataset, k)}
+            stroke={color(k)}
+            strokeWidth={2}
+            dot={false}
+            activeDot={{ r: 4 }}
+          />
+        ))}
+      </ComposedChart>
     </ResponsiveContainer>
   );
 }
@@ -361,12 +581,14 @@ function PieBody({
   xKey,
   valueKey,
   donut,
+  onMarkClick,
 }: {
   rows: Record<string, string | number>[];
   dataset: VizDataset;
   xKey: string;
   valueKey: string;
   donut: boolean;
+  onMarkClick?: (value: string | number) => void;
 }) {
   const data = rows.map((r) => ({ name: String(r[xKey]), value: Number(r[valueKey]) || 0 }));
   return (
@@ -384,6 +606,8 @@ function PieBody({
           strokeWidth={2}
           label={({ name, percent }) => `${name} ${Math.round((percent ?? 0) * 100)}%`}
           labelLine={{ stroke: "var(--border)" }}
+          onClick={(entry: { name?: string }) => entry?.name && onMarkClick?.(entry.name)}
+          className={onMarkClick ? "cursor-pointer" : undefined}
         >
           {data.map((_, i) => (
             <Cell key={i} fill={CHART_VARS[i % CHART_VARS.length]} />
@@ -473,11 +697,13 @@ function RadialBody({
   dataset,
   xKey,
   valueKey,
+  onMarkClick,
 }: {
   rows: Record<string, string | number>[];
   dataset: VizDataset;
   xKey: string;
   valueKey: string;
+  onMarkClick?: (value: string | number) => void;
 }) {
   const data = rows.map((r, i) => ({
     name: String(r[xKey]),
@@ -490,6 +716,8 @@ function RadialBody({
         <Tooltip {...TOOLTIP_STYLE} />
         <RadialBar
           dataKey="value"
+          onClick={(entry: { name?: string }) => entry?.name && onMarkClick?.(entry.name)}
+          className={onMarkClick ? "cursor-pointer" : undefined}
           background={{ fill: "var(--muted)" }}
           cornerRadius={4}
           label={{ position: "insideStart", fill: "var(--foreground)", fontSize: 10 }}
@@ -536,15 +764,24 @@ function TreemapBody({
   rows,
   xKey,
   valueKey,
+  onMarkClick,
 }: {
   rows: Record<string, string | number>[];
   xKey: string;
   valueKey: string;
+  onMarkClick?: (value: string | number) => void;
 }) {
   const data = rows.map((r) => ({ name: String(r[xKey]), size: Number(r[valueKey]) || 0 }));
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <Treemap data={data} dataKey="size" nameKey="name" content={<TreemapCell />}>
+      <Treemap
+        data={data}
+        dataKey="size"
+        nameKey="name"
+        content={<TreemapCell />}
+        onClick={(entry: { name?: string }) => entry?.name && onMarkClick?.(entry.name)}
+        className={onMarkClick ? "cursor-pointer" : undefined}
+      >
         <Tooltip {...TOOLTIP_STYLE} />
       </Treemap>
     </ResponsiveContainer>
@@ -556,11 +793,13 @@ function FunnelBody({
   dataset,
   xKey,
   valueKey,
+  onMarkClick,
 }: {
   rows: Record<string, string | number>[];
   dataset: VizDataset;
   xKey: string;
   valueKey: string;
+  onMarkClick?: (value: string | number) => void;
 }) {
   // Ordinal ramp: one hue, deeper mix per stage — magnitude, not identity.
   const n = rows.length;
@@ -573,7 +812,15 @@ function FunnelBody({
     <ResponsiveContainer width="100%" height="100%">
       <FunnelChart>
         <Tooltip {...TOOLTIP_STYLE} />
-        <Funnel dataKey="value" data={data} isAnimationActive={false} stroke="var(--card)" strokeWidth={2}>
+        <Funnel
+          dataKey="value"
+          data={data}
+          isAnimationActive={false}
+          stroke="var(--card)"
+          strokeWidth={2}
+          onClick={(entry: { name?: string }) => entry?.name && onMarkClick?.(entry.name)}
+          className={onMarkClick ? "cursor-pointer" : undefined}
+        >
           <LabelList position="right" dataKey="name" style={{ fontSize: 11, fill: "var(--muted-foreground)" }} />
           <LabelList position="center" dataKey="value" style={{ fontSize: 11, fill: "var(--primary-foreground)", fontWeight: 600 }} />
         </Funnel>
@@ -587,11 +834,13 @@ function HeatmapBody({
   dataset,
   xKey,
   keys,
+  onMarkClick,
 }: {
   rows: Record<string, string | number>[];
   dataset: VizDataset;
   xKey: string;
   keys: string[];
+  onMarkClick?: (value: string | number) => void;
 }) {
   const max = Math.max(...rows.flatMap((r) => keys.map((k) => Number(r[k]) || 0)), 1);
   return (
@@ -608,7 +857,12 @@ function HeatmapBody({
         ))}
         {rows.map((r, ri) => (
           <div key={ri} className="contents">
-            <div className="truncate py-1.5 pr-2 text-muted-foreground">{String(r[xKey])}</div>
+            <div
+              className={cn("truncate py-1.5 pr-2 text-muted-foreground", onMarkClick && "cursor-pointer hover:text-foreground")}
+              onClick={() => onMarkClick?.(String(r[xKey]))}
+            >
+              {String(r[xKey])}
+            </div>
             {keys.map((k) => {
               const v = Number(r[k]) || 0;
               const pct = Math.round((v / max) * 100);

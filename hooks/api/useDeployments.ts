@@ -30,6 +30,15 @@ export function useTestDeployTarget() {
   return useMutation({ mutationFn: (id: string) => api.deployments.targets.test(id) });
 }
 
+/** Make one target the workspace default — where an app deploys when nobody said. */
+export function useSetDefaultTarget() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.deployments.targets.setDefault(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["deploy-targets"] }),
+  });
+}
+
 /** Fleet Agent targets — approve one service's deploy script (admin, not its author). */
 export function useApproveTargetScript() {
   const qc = useQueryClient();

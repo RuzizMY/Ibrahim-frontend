@@ -14,8 +14,9 @@ import { dataSources } from "./endpoints/data-sources";
 import { query } from "./endpoints/query";
 import { savedSearches } from "./endpoints/saved-searches";
 import { datasets } from "./endpoints/datasets";
+import { analytics } from "./endpoints/analytics";
 import { visualizations } from "./endpoints/visualizations";
-import { dashboards } from "./endpoints/dashboards";
+import { dashboards, dashboardTemplates } from "./endpoints/dashboards";
 import { observe } from "./endpoints/observe";
 import { alerts } from "./endpoints/alerts";
 import { workflows } from "./endpoints/workflows";
@@ -49,8 +50,11 @@ export const api = {
   query,
   savedSearches,
   datasets,
+  analytics,
   visualizations,
   dashboards,
+  // PLAN_12 D6 §24 — the template catalogue is code, not a workspace resource
+  dashboardTemplates,
   observe,
   alerts,
   workflows,

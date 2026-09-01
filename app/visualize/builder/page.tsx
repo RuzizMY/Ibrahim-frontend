@@ -19,7 +19,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ChartRenderer, fieldLabel, seriesColor } from "@/components/viz/ChartRenderer";
+import { fieldLabel, seriesColor } from "@/components/viz/ChartRenderer";
+import { vizTypesInGroup } from "@/components/viz/registry";
+import { PanelRenderer } from "@/components/viz/PanelRenderer";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { api, isApiError } from "@/lib/api";
@@ -40,6 +42,16 @@ import {
   useUpdateVisualization,
 } from "@/hooks/api";
 import { toVizDataset } from "@/lib/viz-adapt";
+import {
+  SQL_SOURCE_TYPES,
+  TABULAR_SOURCE_TYPES,
+  parseSqlColumns,
+  parseSqlSchemas,
+  quoteIdent,
+  sqlTableRef,
+  type SqlColumnMeta,
+  type SqlTableMeta,
+} from "@/lib/sql-introspect";
 import { cn } from "@/lib/utils";
 import {
   AreaChart,
@@ -67,8 +79,6 @@ import {
   Wand2,
 } from "lucide-react";
 
-// Tabular connectors are the only sources a visualization can query directly.
-const TABULAR_TYPES: ConnectorType[] = ["postgresql", "mysql", "elasticsearch"];
 
 const SOURCE_ICON: Partial<Record<ConnectorType, React.ElementType>> = {
   elasticsearch: Database,
@@ -110,152 +120,26 @@ GROUP  BY status;`,
             "p95": { "percentiles": { "field": "event.duration" } } } } } }`,
 };
 
-const CHART_TYPES: { type: VizType; label: string; icon: React.ElementType }[] = [
-  { type: "line", label: "Line", icon: LineChart },
-  { type: "area", label: "Area", icon: AreaChart },
-  { type: "bar", label: "Bar", icon: BarChart3 },
-  { type: "stacked-bar", label: "Stacked", icon: Layers },
-  { type: "pie", label: "Pie", icon: PieChart },
-  { type: "donut", label: "Donut", icon: CircleDot },
-  { type: "scatter", label: "Scatter", icon: ScatterChart },
-  { type: "radar", label: "Radar", icon: Radar },
-  { type: "radial", label: "Radial", icon: Target },
-  { type: "treemap", label: "Treemap", icon: LayoutGrid },
-  { type: "funnel", label: "Funnel", icon: Filter },
-  { type: "heatmap", label: "Heatmap", icon: Table2 },
-  { type: "graph", label: "Graph", icon: GitFork },
-];
+// PLAN_12 D2 — the chart forms come from the registry, so this page and the
+// dashboard studio can never disagree about what a chart type is. Only the
+// `chart` group is offered here: a KPI or a table is configured against a
+// dataset's semantic fields on a dashboard panel, and a builder that could
+// create one but not configure it would be a way to save a broken panel.
+const CHART_TYPES: { type: VizType; label: string; icon: React.ElementType }[] = vizTypesInGroup(
+  "chart",
+).map((entry) => ({ type: entry.type, label: entry.label, icon: entry.icon }));
 
 // Single-value forms take exactly one metric; compare modes only apply to cartesian forms.
 const SINGLE_METRIC_TYPES: VizType[] = ["pie", "donut", "radial", "treemap", "funnel"];
 const COMPARABLE_TYPES: VizType[] = ["line", "area", "bar", "stacked-bar"];
 
 const NONE = "__none";
-const SQL_SOURCE_TYPES = new Set<ConnectorType>(["postgresql", "mysql"]);
-
-interface SqlReference {
-  schema?: string;
-  table: string;
-  column: string;
-}
-
-interface SqlColumnMeta {
-  name: string;
-  isPrimaryKey: boolean;
-  isForeignKey: boolean;
-  references?: SqlReference;
-}
-
-interface SqlTableMeta {
-  name: string;
-  schema: string;
-  columns: SqlColumnMeta[];
-}
-
-interface SqlSchemaMeta {
-  name: string;
-  tables: SqlTableMeta[];
-}
 
 interface GraphSuggestion {
   id: string;
   title: string;
   detail: string;
   query: string;
-}
-
-function firstStr(...vals: unknown[]): string {
-  for (const v of vals) if (typeof v === "string" && v.trim() !== "") return v;
-  for (const v of vals) if (typeof v === "number" || typeof v === "boolean") return String(v);
-  return "";
-}
-
-function firstBool(...vals: unknown[]): boolean | undefined {
-  for (const v of vals) {
-    if (typeof v === "boolean") return v;
-    if (typeof v === "number") return v !== 0;
-    if (v === "YES" || v === "yes" || v === "true") return true;
-    if (v === "NO" || v === "no" || v === "false") return false;
-  }
-  return undefined;
-}
-
-function quoteIdent(name: string, sourceType?: ConnectorType): string {
-  if (sourceType === "mysql") return "`" + name.replace(/`/g, "``") + "`";
-  return '"' + name.replace(/"/g, '""') + '"';
-}
-
-function parseSqlReference(v: unknown): SqlReference | undefined {
-  if (!v || typeof v !== "object") return undefined;
-  const o = v as Record<string, unknown>;
-  const rawTable = firstStr(o.table, o.referencedTable, o.foreignTable, o.refTable);
-  const column = firstStr(o.column, o.referencedColumn, o.foreignColumn, o.refColumn);
-  if (!rawTable) return undefined;
-  const dot = rawTable.indexOf(".");
-  const schema = firstStr(o.schema, o.referencedSchema, o.foreignSchema, o.refSchema);
-  return dot > 0
-    ? { schema: rawTable.slice(0, dot), table: rawTable.slice(dot + 1), column }
-    : { schema: schema || undefined, table: rawTable, column };
-}
-
-function parseSqlColumns(desc: unknown): SqlColumnMeta[] {
-  let arr: unknown[] = [];
-  if (Array.isArray(desc)) arr = desc;
-  else if (desc && typeof desc === "object") {
-    const o = desc as Record<string, unknown>;
-    const c = o.columns ?? o.fields ?? o.schema ?? o.cols;
-    if (Array.isArray(c)) arr = c;
-  }
-  return arr
-    .map((it): SqlColumnMeta | null => {
-      if (typeof it === "string") {
-        return { name: it, isPrimaryKey: false, isForeignKey: false };
-      }
-      if (!it || typeof it !== "object") return null;
-      const o = it as Record<string, unknown>;
-      const name = firstStr(o.name, o.column, o.field, o.columnName, o.column_name);
-      if (!name) return null;
-      const references = parseSqlReference(o.references ?? o.ref ?? o.foreignKey);
-      return {
-        name,
-        isPrimaryKey: firstBool(o.isPrimaryKey, o.primaryKey, o.pk, o.is_primary_key) ?? false,
-        isForeignKey: (firstBool(o.isForeignKey, o.foreignKey, o.fk) ?? false) || !!references,
-        references,
-      };
-    })
-    .filter((c): c is SqlColumnMeta => c !== null);
-}
-
-function parseSqlSchemas(items: unknown[]): SqlSchemaMeta[] {
-  return items
-    .map((it): SqlSchemaMeta | null => {
-      if (typeof it === "string") return { name: it, tables: [] };
-      if (!it || typeof it !== "object") return null;
-      const o = it as Record<string, unknown>;
-      const name = firstStr(o.name, o.schema, o.database);
-      if (!name) return null;
-      const tablesRaw = Array.isArray(o.tables) ? o.tables : [];
-      const tables = tablesRaw
-        .map((t): SqlTableMeta | null => {
-          if (typeof t === "string") return { name: t, schema: name, columns: [] };
-          if (!t || typeof t !== "object") return null;
-          const to = t as Record<string, unknown>;
-          const tableName = firstStr(to.name, to.table);
-          if (!tableName) return null;
-          return {
-            name: tableName,
-            schema: name,
-            columns: to.columns !== undefined ? parseSqlColumns(to) : [],
-          };
-        })
-        .filter((t): t is SqlTableMeta => t !== null);
-      return { name, tables };
-    })
-    .filter((s): s is SqlSchemaMeta => s !== null);
-}
-
-function sqlTableRef(schema: string, table: string, sourceType?: ConnectorType): string {
-  return `${quoteIdent(schema, sourceType)}.${quoteIdent(table, sourceType)}`;
 }
 
 function sqlTextExpr(alias: string, column: string, prefix: string, sourceType?: ConnectorType): string {
@@ -299,7 +183,7 @@ function BuilderContent() {
   const updateViz = useUpdateVisualization();
 
   const tabularSources = useMemo<Source[]>(
-    () => (sourcesQuery.data?.items ?? []).filter((s) => TABULAR_TYPES.includes(s.type)),
+    () => (sourcesQuery.data?.items ?? []).filter((s) => TABULAR_SOURCE_TYPES.includes(s.type)),
     [sourcesQuery.data],
   );
   const datasetList = useMemo(() => datasetsQuery.data?.items ?? [], [datasetsQuery.data]);
@@ -1049,10 +933,10 @@ LIMIT 100;`);
                 </p>
               </div>
             ) : dataset ? (
-              <ChartRenderer
+              <PanelRenderer
                 type={type}
-                datasetId={dataset.id}
                 dataset={dataset}
+                config={{}}
                 xKey={xKey}
                 seriesKeys={effectiveSeries}
                 compare={comparable ? compare : "overlay"}

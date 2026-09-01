@@ -1,0 +1,136 @@
+// Reading a SQL source's shape, and quoting an identifier from it.
+//
+// The introspection routes (`/data-sources/:id/sql/schemas`,
+// `/data-sources/:id/sql/tables/:schema/:table`) answer a driver-shaped payload:
+// postgres, mysql and the ES adapter each spell a column slightly differently,
+// so every reader has to be tolerant of the spelling. That tolerance lived
+// inside the chart builder; it is here because the dataset editor needs exactly
+// the same reading, and two copies would drift the first time a driver renamed a
+// key.
+
+import type { ConnectorType } from "@/lib/api/types";
+
+/** Datasets and visualizations both refuse a source they cannot query as a table. */
+export const TABULAR_SOURCE_TYPES: ConnectorType[] = ["postgresql", "mysql", "elasticsearch"];
+
+/** The two that speak SQL — an ES dataset carries a search body, not a statement. */
+export const SQL_SOURCE_TYPES = new Set<ConnectorType>(["postgresql", "mysql"]);
+
+export interface SqlReference {
+  schema?: string;
+  table: string;
+  column: string;
+}
+
+export interface SqlColumnMeta {
+  name: string;
+  isPrimaryKey: boolean;
+  isForeignKey: boolean;
+  references?: SqlReference;
+}
+
+export interface SqlTableMeta {
+  name: string;
+  schema: string;
+  columns: SqlColumnMeta[];
+}
+
+export interface SqlSchemaMeta {
+  name: string;
+  tables: SqlTableMeta[];
+}
+
+export function firstStr(...vals: unknown[]): string {
+  for (const v of vals) if (typeof v === "string" && v.trim() !== "") return v;
+  for (const v of vals) if (typeof v === "number" || typeof v === "boolean") return String(v);
+  return "";
+}
+
+export function firstBool(...vals: unknown[]): boolean | undefined {
+  for (const v of vals) {
+    if (typeof v === "boolean") return v;
+    if (typeof v === "number") return v !== 0;
+    if (v === "YES" || v === "yes" || v === "true") return true;
+    if (v === "NO" || v === "no" || v === "false") return false;
+  }
+  return undefined;
+}
+
+/** Doubling the closing quote is what makes a hostile table name inert. */
+export function quoteIdent(name: string, sourceType?: ConnectorType): string {
+  if (sourceType === "mysql") return "`" + name.replace(/`/g, "``") + "`";
+  return '"' + name.replace(/"/g, '""') + '"';
+}
+
+export function sqlTableRef(schema: string, table: string, sourceType?: ConnectorType): string {
+  return `${quoteIdent(schema, sourceType)}.${quoteIdent(table, sourceType)}`;
+}
+
+export function parseSqlReference(v: unknown): SqlReference | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const o = v as Record<string, unknown>;
+  const rawTable = firstStr(o.table, o.referencedTable, o.foreignTable, o.refTable);
+  const column = firstStr(o.column, o.referencedColumn, o.foreignColumn, o.refColumn);
+  if (!rawTable) return undefined;
+  const dot = rawTable.indexOf(".");
+  const schema = firstStr(o.schema, o.referencedSchema, o.foreignSchema, o.refSchema);
+  return dot > 0
+    ? { schema: rawTable.slice(0, dot), table: rawTable.slice(dot + 1), column }
+    : { schema: schema || undefined, table: rawTable, column };
+}
+
+export function parseSqlColumns(desc: unknown): SqlColumnMeta[] {
+  let arr: unknown[] = [];
+  if (Array.isArray(desc)) arr = desc;
+  else if (desc && typeof desc === "object") {
+    const o = desc as Record<string, unknown>;
+    const c = o.columns ?? o.fields ?? o.schema ?? o.cols;
+    if (Array.isArray(c)) arr = c;
+  }
+  return arr
+    .map((it): SqlColumnMeta | null => {
+      if (typeof it === "string") {
+        return { name: it, isPrimaryKey: false, isForeignKey: false };
+      }
+      if (!it || typeof it !== "object") return null;
+      const o = it as Record<string, unknown>;
+      const name = firstStr(o.name, o.column, o.field, o.columnName, o.column_name);
+      if (!name) return null;
+      const references = parseSqlReference(o.references ?? o.ref ?? o.foreignKey);
+      return {
+        name,
+        isPrimaryKey: firstBool(o.isPrimaryKey, o.primaryKey, o.pk, o.is_primary_key) ?? false,
+        isForeignKey: (firstBool(o.isForeignKey, o.foreignKey, o.fk) ?? false) || !!references,
+        references,
+      };
+    })
+    .filter((c): c is SqlColumnMeta => c !== null);
+}
+
+export function parseSqlSchemas(items: unknown[]): SqlSchemaMeta[] {
+  return items
+    .map((it): SqlSchemaMeta | null => {
+      if (typeof it === "string") return { name: it, tables: [] };
+      if (!it || typeof it !== "object") return null;
+      const o = it as Record<string, unknown>;
+      const name = firstStr(o.name, o.schema, o.database);
+      if (!name) return null;
+      const tablesRaw = Array.isArray(o.tables) ? o.tables : [];
+      const tables = tablesRaw
+        .map((t): SqlTableMeta | null => {
+          if (typeof t === "string") return { name: t, schema: name, columns: [] };
+          if (!t || typeof t !== "object") return null;
+          const to = t as Record<string, unknown>;
+          const tableName = firstStr(to.name, to.table);
+          if (!tableName) return null;
+          return {
+            name: tableName,
+            schema: name,
+            columns: to.columns !== undefined ? parseSqlColumns(to) : [],
+          };
+        })
+        .filter((t): t is SqlTableMeta => t !== null);
+      return { name, tables };
+    })
+    .filter((s): s is SqlSchemaMeta => s !== null);
+}

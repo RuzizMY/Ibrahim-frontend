@@ -33,7 +33,9 @@ export interface CreateDatasetInput {
 export type UpdateDatasetInput = Partial<CreateDatasetInput>;
 
 export interface DatasetResult {
-  fields: unknown[];
+  // The server derives these from the result columns when the dataset declares
+  // none — which is what makes a preview enough to author a dataset's fields.
+  fields: DatasetField[];
   rows: unknown[];
   elapsedMs?: number;
   fromCache?: boolean;

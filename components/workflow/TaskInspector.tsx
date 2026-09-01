@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import { ScriptPathPicker } from "./ScriptPathPicker";
 import { useDataSources } from "@/hooks/api/useDataSources";
+import { useDashboards } from "@/hooks/api/useDashboards";
 import Link from "next/link";
 import { useInfraNodes } from "@/hooks/api/useInfra";
 import { useModelProviders, useModels } from "@/hooks/api/useModels";
@@ -75,6 +76,8 @@ const ACTION_TYPES: WorkflowAction["type"][] = [
   "support",
   // PLAN_10 — ask the case AI (analysis only)
   "support_ai",
+  // PLAN_12 D6 — mail a dashboard's numbers on a schedule
+  "report",
 ];
 
 /** Deprecated in favour of the `support_ai` action; hidden unless already set. */
@@ -122,7 +125,12 @@ const ACTION_SOURCE_TYPES: Partial<Record<WorkflowAction["type"], string[]>> = {
   email: ["email_smtp", "resend"],
   telegram: ["telegram"],
   index: ["elasticsearch"],
+  // `report` is deliberately absent: it fans out to SEVERAL connections, so it
+  // has no single `sourceId` for the generic Connection field to write.
 };
+
+/** The six shipped notification senders — a digest goes out the same doors an alert does. */
+const NOTIFICATION_SOURCE_TYPES = ["email_smtp", "resend", "telegram", "slack", "whatsapp", "teams"];
 
 export function defaultRunFor(kind: TaskKind): TaskRun {
   switch (kind) {
@@ -1572,6 +1580,8 @@ function ActionConfig({
   const chatModels = (useModels().data?.items ?? []).filter(
     (m) => m.source.kind === "provider" && (providerMeta.get(m.source.provider)?.supportsChat ?? false),
   );
+  // PLAN_12 D6 — the digest names a dashboard, so the picker lists them
+  const dashboards = useDashboards().data?.items ?? [];
 
   return (
     <>
@@ -1791,6 +1801,66 @@ function ActionConfig({
         </>
       )}
 
+      {action.type === "report" && (
+        <>
+          <SelectField
+            label="Dashboard"
+            value={action.dashboardId}
+            options={dashboards.map((d) => ({ value: d.id, label: d.name }))}
+            placeholder={dashboards.length ? "Select a dashboard" : "No dashboards yet"}
+            onChange={(v) => onAction({ ...action, dashboardId: v ?? "" })}
+          />
+          <div className="space-y-1.5">
+            <p className="text-xs text-muted-foreground">Send to</p>
+            <div className="flex flex-wrap gap-1.5">
+              {sources
+                .filter((s) => NOTIFICATION_SOURCE_TYPES.includes(s.type))
+                .map((s) => {
+                  const on = action.channels.some((c) => c.sourceId === s.id);
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() =>
+                        onAction({
+                          ...action,
+                          channels: on
+                            ? action.channels.filter((c) => c.sourceId !== s.id)
+                            : [...action.channels, { sourceId: s.id }],
+                        })
+                      }
+                      className={`rounded-md border px-2 py-1 text-xs transition-colors ${
+                        on
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-border/60 text-muted-foreground hover:border-border"
+                      }`}
+                    >
+                      {s.name}
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+          <Field
+            label="Subject"
+            value={action.subject}
+            onChange={(v) => onAction({ ...action, subject: v })}
+          />
+          <TextField
+            label="Intro"
+            value={action.template}
+            hint="Prepended to the numbers. The panel values and a link to the dashboard follow."
+            onChange={(v) => onAction({ ...action, template: v })}
+          />
+          <p className="text-[11px] text-muted-foreground">
+            The dashboard&apos;s KPI and gauge panels are run when this fires and their values are sent
+            inline — there is no attachment, because nothing renders a document server-side. It runs as the
+            workflow&apos;s author with the dataset policies they hold today, so a digest can never mail
+            somebody rows its author could not open.
+          </p>
+        </>
+      )}
+
       {action.type === "support_ai" && (
         <>
           <SelectField
@@ -1848,6 +1918,8 @@ function blankAction(type: WorkflowAction["type"]): WorkflowAction {
       return { type: "support", op: "add_note", caseId: "{{ctx.caseId}}", template: "" };
     case "support_ai":
       return { type: "support_ai", op: "triage", caseId: "{{ctx.caseId}}" };
+    case "report":
+      return { type: "report", dashboardId: "", channels: [], subject: "{{workflow.name}}", template: "" };
     case "webhook":
     default:
       return { type: "webhook", url: "", method: "POST", bodyTemplate: "" };

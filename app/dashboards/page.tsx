@@ -1,9 +1,8 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -30,9 +29,20 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { QueryState } from "@/components/api/QueryState";
-import { ChartRenderer } from "@/components/viz/ChartRenderer";
+import { AddPanelDialog } from "@/components/dashboards/AddPanelDialog";
+import { DashboardFilterBar } from "@/components/dashboards/DashboardFilterBar";
+import { DashboardGrid } from "@/components/dashboards/DashboardGrid";
+import { DashboardInteractionProvider } from "@/components/dashboards/DashboardInteraction";
+import { FilterEditor } from "@/components/dashboards/FilterEditor";
+import { VersionHistorySheet } from "@/components/dashboards/VersionHistorySheet";
+import { NewDashboardDialog } from "@/components/dashboards/NewDashboardDialog";
+import { PageTabs } from "@/components/dashboards/PageTabs";
+import { PanelFrame } from "@/components/dashboards/PanelFrame";
+import { PanelInspector } from "@/components/dashboards/PanelInspector";
+import { ShareDialog } from "@/components/dashboards/ShareDialog";
+import { useDashboardEditor } from "@/components/dashboards/useDashboardEditor";
 import { toast } from "@/components/api/toast";
-import { api, isApiError } from "@/lib/api";
+import { isApiError } from "@/lib/api";
 import {
   useDashboards,
   useDashboard,
@@ -40,64 +50,27 @@ import {
   useUpdateDashboard,
   useDeleteDashboard,
   useShareDashboard,
-  useVisualization,
-  useVisualizations,
 } from "@/hooks/api";
-import { toVizDataset } from "@/lib/viz-adapt";
-import type { Dashboard, Panel } from "@/lib/api/endpoints/dashboards";
+import type { Dashboard } from "@/lib/api/endpoints/dashboards";
 import type { RelativeRangeValue } from "@/lib/api/types";
-import type { ChartType, CompareMode, GraphMapping } from "@/lib/viz-types";
 import {
   ArrowLeft,
+  ClipboardPaste,
   Copy,
+  Eye,
+  Filter,
+  History,
   LayoutDashboard,
   Loader2,
   MoreVertical,
   Pencil,
   Plus,
+  Redo2,
   RefreshCw,
   Share2,
   Trash2,
+  Undo2,
 } from "lucide-react";
-
-// ── Config narrowing ─────────────────────────────────────────────────────────
-
-const CHART_TYPES: ChartType[] = [
-  "line", "area", "bar", "stacked-bar", "pie", "donut", "scatter",
-  "radar", "radial", "treemap", "funnel", "heatmap", "graph",
-];
-const COMPARE_MODES: CompareMode[] = ["overlay", "side-by-side", "normalized"];
-
-interface PanelChartConfig {
-  type: ChartType;
-  xKey: string;
-  seriesKeys: string[];
-  compare: CompareMode;
-  graph?: GraphMapping;
-}
-
-function asChartType(v: unknown): ChartType {
-  return typeof v === "string" && (CHART_TYPES as string[]).includes(v) ? (v as ChartType) : "bar";
-}
-function asCompare(v: unknown): CompareMode {
-  return typeof v === "string" && (COMPARE_MODES as string[]).includes(v) ? (v as CompareMode) : "overlay";
-}
-function asStringArray(v: unknown): string[] {
-  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
-}
-function asGraph(v: unknown): GraphMapping | undefined {
-  if (!v || typeof v !== "object") return undefined;
-  const o = v as Record<string, unknown>;
-  if (typeof o.sourceKey === "string" && typeof o.targetKey === "string") {
-    return {
-      sourceKey: o.sourceKey,
-      targetKey: o.targetKey,
-      labelKey: typeof o.labelKey === "string" ? o.labelKey : undefined,
-      valueKey: typeof o.valueKey === "string" ? o.valueKey : undefined,
-    };
-  }
-  return undefined;
-}
 
 const RANGE_LABEL: Record<RelativeRangeValue, string> = {
   "15m": "Last 15 minutes",
@@ -112,187 +85,7 @@ function timeRangeLabel(d: Dashboard): string {
   return `${d.timeRange.from} → ${d.timeRange.to}`;
 }
 
-// ── Individual panel (own data query, own config) ────────────────────────────
-
-function DashboardPanel({
-  dashId,
-  panel,
-  onRemove,
-}: {
-  dashId: string;
-  panel: Panel;
-  onRemove: (panelId: string) => void;
-}) {
-  const dataQuery = useQuery({
-    queryKey: ["panel-data", dashId, panel.id],
-    queryFn: () => api.dashboards.panelData(dashId, panel.id),
-  });
-  const vizQuery = useVisualization(panel.vizId ?? "");
-
-  const dataset = useMemo(
-    () =>
-      dataQuery.data
-        ? toVizDataset(
-            { id: panel.id, label: panel.title ?? "", sourceId: "", query: "" },
-            dataQuery.data,
-          )
-        : undefined,
-    [dataQuery.data, panel.id, panel.title],
-  );
-
-  const config: PanelChartConfig = useMemo(() => {
-    let cfg: PanelChartConfig;
-    if (panel.vizId && vizQuery.data) {
-      const v = vizQuery.data;
-      cfg = {
-        type: v.type,
-        xKey: v.xKey,
-        seriesKeys: v.seriesKeys,
-        compare: v.compare,
-        graph: v.graph ?? undefined,
-      };
-    } else {
-      const inline = panel.inline;
-      cfg = {
-        type: asChartType(inline?.type),
-        xKey: typeof inline?.xKey === "string" ? inline.xKey : "",
-        seriesKeys: asStringArray(inline?.seriesKeys),
-        compare: asCompare(inline?.compare),
-        graph: asGraph(inline?.graph),
-      };
-    }
-    // Fill missing axes from the live dataset so sparse panels still render.
-    if (dataset) {
-      if (!cfg.xKey) {
-        const dim = dataset.fields.find((f) => f.kind === "dimension");
-        cfg.xKey = dim?.key ?? dataset.fields[0]?.key ?? "";
-      }
-      if (cfg.seriesKeys.length === 0) {
-        cfg.seriesKeys = dataset.fields.filter((f) => f.kind === "metric").map((f) => f.key);
-      }
-    }
-    return cfg;
-  }, [panel.vizId, panel.inline, vizQuery.data, dataset]);
-
-  const span = Math.min(Math.max(panel.layout.w, 1), 12);
-  const chartHeight = Math.max(panel.layout.h * 26, 200);
-  const loading = dataQuery.isLoading || (!!panel.vizId && vizQuery.isLoading);
-  const failed = dataQuery.isError || (!!panel.vizId && vizQuery.isError);
-
-  return (
-    <div style={{ gridColumn: `span ${span}` }} className="min-w-0">
-      <Card className="h-full">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="truncate text-sm font-medium">
-            {panel.title || vizQuery.data?.name || "Untitled panel"}
-          </CardTitle>
-          <DropdownMenu>
-            <DropdownMenuTrigger className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring">
-              <MoreVertical className="h-4 w-4" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => dataQuery.refetch()}>
-                <RefreshCw className="mr-2 h-4 w-4" />
-                Refresh
-              </DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onClick={() => onRemove(panel.id)}>
-                <Trash2 className="mr-2 h-4 w-4" />
-                Remove
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div
-              className="flex items-center justify-center rounded-md bg-muted/50"
-              style={{ height: chartHeight }}
-            >
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-            </div>
-          ) : failed || !dataset ? (
-            <div
-              className="flex items-center justify-center rounded-md bg-muted/50"
-              style={{ height: chartHeight }}
-            >
-              <span className="text-xs text-muted-foreground">panel data unavailable</span>
-            </div>
-          ) : (
-            <ChartRenderer
-              type={config.type}
-              datasetId=""
-              dataset={dataset}
-              xKey={config.xKey}
-              seriesKeys={config.seriesKeys}
-              compare={config.compare}
-              graph={config.graph}
-              height={chartHeight}
-            />
-          )}
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
-
-// ── Add-panel dialog (pick a saved visualization) ────────────────────────────
-
-function AddPanelDialog({
-  open,
-  onOpenChange,
-  onAdd,
-  busy,
-}: {
-  open: boolean;
-  onOpenChange: (v: boolean) => void;
-  onAdd: (vizId: string, title: string) => void;
-  busy: boolean;
-}) {
-  const vizQuery = useVisualizations();
-  const items = vizQuery.data?.items ?? [];
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Add panel</DialogTitle>
-          <DialogDescription>Pick a saved visualization to place on this dashboard.</DialogDescription>
-        </DialogHeader>
-        <div className="max-h-80 space-y-2 overflow-y-auto py-1">
-          <QueryState
-            isLoading={vizQuery.isLoading}
-            isError={vizQuery.isError}
-            error={vizQuery.error}
-            isEmpty={items.length === 0}
-            emptyTitle="No visualizations to add"
-            emptyText="Create a visualization first, then add it here."
-          >
-            {items.map((v) => (
-              <button
-                key={v.id}
-                disabled={busy}
-                onClick={() => onAdd(v.id, v.name)}
-                className="flex w-full items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-left transition-colors hover:bg-muted disabled:opacity-50"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-foreground">{v.name}</p>
-                  {v.description && (
-                    <p className="truncate text-xs text-muted-foreground">{v.description}</p>
-                  )}
-                </div>
-                <Badge variant="outline" className="shrink-0 text-xs capitalize">
-                  {v.type.replace("-", " ")}
-                </Badge>
-              </button>
-            ))}
-          </QueryState>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// ── Dashboard detail (panel grid + builder controls) ─────────────────────────
+// ── Dashboard detail — viewer and studio are the same screen in two modes ─────
 
 function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const query = useDashboard(id);
@@ -300,19 +93,21 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const deleteDash = useDeleteDashboard();
   const shareDash = useShareDashboard();
 
+  const [editing, setEditing] = useState(false);
+  // PLAN_12 D6 — history is a drawer rather than a tab: it is consulted, not
+  // worked in, and a dashboard should not lose its canvas to show a list.
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameValue, setRenameValue] = useState("");
   const [addOpen, setAddOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
 
-  const dashboard = query.data;
-  const panels = useMemo(
-    () =>
-      [...(dashboard?.panels ?? [])].sort(
-        (a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x,
-      ),
-    [dashboard?.panels],
-  );
+  // The editor owns the document while editing; view mode reads the same draft,
+  // which is the server's copy until something changes it.
+  const editor = useDashboardEditor(query.data, editing);
+  const dashboard = editor.draft;
 
   async function persist(body: Parameters<typeof updateDash.mutateAsync>[0]["body"], msg: string) {
     if (!dashboard) return;
@@ -329,27 +124,6 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
     if (!name) return;
     setRenameOpen(false);
     await persist({ name }, "Dashboard renamed");
-  }
-
-  async function handleAddPanel(vizId: string, title: string) {
-    if (!dashboard) return;
-    const maxBottom = dashboard.panels.reduce((m, p) => Math.max(m, p.layout.y + p.layout.h), 0);
-    const newPanel: Panel = {
-      id: crypto.randomUUID(),
-      title,
-      vizId,
-      layout: { x: 0, y: maxBottom, w: 6, h: 9 },
-    };
-    setAddOpen(false);
-    await persist({ panels: [...dashboard.panels, newPanel] }, "Panel added");
-  }
-
-  async function handleRemovePanel(panelId: string) {
-    if (!dashboard) return;
-    await persist(
-      { panels: dashboard.panels.filter((p) => p.id !== panelId) },
-      "Panel removed",
-    );
   }
 
   async function handleTimeRange(value: RelativeRangeValue) {
@@ -387,11 +161,28 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
     );
   }
 
+  /** Leaving edit mode flushes the debounce, so nothing is lost on the way out. */
+  async function stopEditing() {
+    await editor.saveNow();
+    editor.select(null);
+    setEditing(false);
+  }
+
+  // PLAN_12 D4 — the server already intersected the role with the grant, so the
+  // studio offers exactly what would not be refused.
+  const access = query.data?.access ?? "admin";
+  const canEdit = access === "edit" || access === "admin";
+  const canManage = access === "admin";
+
   const relativeValue =
     dashboard?.timeRange.type === "relative" ? dashboard.timeRange.value : undefined;
 
   return (
-    <div className="p-6 space-y-6">
+    // PLAN_12 D3 — filter values, cross-filter clicks and per-panel drill state
+    // live here for the life of the view. None of it is saved: a reload puts the
+    // dashboard back the way its author arranged it.
+    <DashboardInteractionProvider filters={editor.filters}>
+    <div className="space-y-6 p-6">
       <QueryState
         isLoading={query.isLoading}
         isError={query.isError}
@@ -430,36 +221,97 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <Select
-                  value={relativeValue ?? undefined}
-                  onValueChange={(v) => {
-                    if (v) void handleTimeRange(v as RelativeRangeValue);
-                  }}
-                >
-                  <SelectTrigger className="w-[170px]">
-                    <SelectValue placeholder={timeRangeLabel(dashboard)} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(Object.keys(RANGE_LABEL) as RelativeRangeValue[]).map((r) => (
-                      <SelectItem key={r} value={r}>
-                        {RANGE_LABEL[r]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Button variant="outline" onClick={() => handleShare(false)} disabled={shareDash.isPending}>
-                  <Share2 className="mr-2 h-4 w-4" />
-                  Share
-                </Button>
-                <Button
-                  onClick={() => setAddOpen(true)}
-                  disabled={updateDash.isPending}
-                >
-                  <Plus className="mr-2 h-4 w-4" />
-                  Add panel
-                </Button>
+                {!editing ? (
+                  <>
+                    <Select
+                      value={relativeValue ?? undefined}
+                      onValueChange={(v) => {
+                        if (v) void handleTimeRange(v as RelativeRangeValue);
+                      }}
+                    >
+                      <SelectTrigger className="w-[170px]">
+                        <SelectValue placeholder={timeRangeLabel(dashboard)} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(Object.keys(RANGE_LABEL) as RelativeRangeValue[]).map((r) => (
+                          <SelectItem key={r} value={r}>
+                            {RANGE_LABEL[r]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {canManage && (
+                      <Button variant="outline" onClick={() => setShareOpen(true)}>
+                        <Share2 className="mr-2 h-4 w-4" />
+                        Share
+                      </Button>
+                    )}
+                    {canEdit ? (
+                      <Button onClick={() => setEditing(true)}>
+                        <Pencil className="mr-2 h-4 w-4" />
+                        Edit
+                      </Button>
+                    ) : (
+                      // PLAN_12 D4 — a viewer is told they are one, rather than
+                      // being offered a button that refuses them.
+                      <Badge variant="outline" className="h-9 px-3">
+                        view only
+                      </Badge>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <span className="mr-1 text-xs text-muted-foreground">
+                      {editor.saving ? "Saving…" : editor.dirty ? "Unsaved changes" : "All changes saved"}
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      title="Undo (⌘Z)"
+                      disabled={!editor.canUndo}
+                      onClick={editor.undo}
+                    >
+                      <Undo2 className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      title="Redo (⇧⌘Z)"
+                      disabled={!editor.canRedo}
+                      onClick={editor.redo}
+                    >
+                      <Redo2 className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      title="Paste panel (⌘V)"
+                      disabled={!editor.hasClipboard}
+                      onClick={editor.pastePanel}
+                    >
+                      <ClipboardPaste className="h-4 w-4" />
+                    </Button>
+                    <Button variant="outline" onClick={() => setFiltersOpen(true)}>
+                      <Filter className="mr-2 h-4 w-4" />
+                      Filters
+                      {editor.filters.length > 0 && (
+                        <Badge variant="outline" className="ml-2 text-[10px]">
+                          {editor.filters.length}
+                        </Badge>
+                      )}
+                    </Button>
+                    <Button variant="outline" onClick={() => setAddOpen(true)}>
+                      <Plus className="mr-2 h-4 w-4" />
+                      Add panel
+                    </Button>
+                    <Button onClick={stopEditing}>
+                      <Eye className="mr-2 h-4 w-4" />
+                      Done
+                    </Button>
+                  </>
+                )}
                 <DropdownMenu>
-                  <DropdownMenuTrigger className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring">
+                  <DropdownMenuTrigger className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-border text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring">
                     <MoreVertical className="h-4 w-4" />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
@@ -472,69 +324,136 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
                       <Pencil className="mr-2 h-4 w-4" />
                       Rename
                     </DropdownMenuItem>
-                    <DropdownMenuItem variant="destructive" onClick={handleDelete}>
-                      <Trash2 className="mr-2 h-4 w-4" />
-                      Delete
+                    <DropdownMenuItem onClick={() => setHistoryOpen(true)}>
+                      <History className="mr-2 h-4 w-4" />
+                      History
+                      {dashboard.publishedVersion !== null && (
+                        <Badge variant="outline" className="ml-2 border-emerald-500 text-[10px] text-emerald-500">
+                          v{dashboard.publishedVersion} published
+                        </Badge>
+                      )}
                     </DropdownMenuItem>
+                    {canManage && (
+                      <DropdownMenuItem variant="destructive" onClick={handleDelete}>
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Delete
+                      </DropdownMenuItem>
+                    )}
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
             </div>
 
-            {shareUrl && (
-              <Card>
-                <CardContent className="flex flex-wrap items-center gap-3 py-4">
-                  <Share2 className="h-4 w-4 shrink-0 text-muted-foreground" />
-                  <code className="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1 text-xs">
-                    {shareUrl}
-                  </code>
-                  <Button variant="outline" size="sm" onClick={copyShare}>
-                    <Copy className="mr-2 h-4 w-4" />
-                    Copy
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleShare(true)}
-                    disabled={shareDash.isPending}
-                  >
-                    <RefreshCw className="mr-2 h-4 w-4" />
-                    Rotate
-                  </Button>
-                </CardContent>
-              </Card>
-            )}
 
-            {panels.length === 0 ? (
-              <Card className="flex h-40 flex-col items-center justify-center border-2 border-dashed bg-transparent shadow-none">
-                <LayoutDashboard className="mb-2 h-8 w-8 text-muted-foreground" />
-                <p className="text-sm font-medium text-muted-foreground">No panels yet</p>
-                <Button variant="outline" size="sm" className="mt-3" onClick={() => setAddOpen(true)}>
-                  <Plus className="mr-2 h-4 w-4" />
-                  Add your first panel
-                </Button>
-              </Card>
-            ) : (
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                {panels.map((panel) => (
-                  <DashboardPanel
-                    key={panel.id}
-                    dashId={dashboard.id}
-                    panel={panel}
-                    onRemove={handleRemovePanel}
+            <VersionHistorySheet
+              dashboardId={dashboard.id}
+              open={historyOpen}
+              onOpenChange={setHistoryOpen}
+              canPublish={canManage}
+            />
+
+            <PageTabs
+              pages={editor.pages}
+              activePageId={editor.activePageId}
+              editing={editing}
+              onSelect={editor.setActivePage}
+              onAdd={editor.addPage}
+              onRename={editor.renamePage}
+              onRemove={editor.removePage}
+              onMove={editor.movePage}
+            />
+
+            <DashboardFilterBar
+              dashboardId={dashboard.id}
+              filters={editor.filters}
+              pageId={editor.activePageId}
+            />
+
+            <div className={editing ? "flex flex-col gap-4 xl:flex-row" : undefined}>
+              <div className="min-w-0 flex-1">
+                {editor.panels.length === 0 ? (
+                  <Card className="flex h-40 flex-col items-center justify-center border-2 border-dashed bg-transparent shadow-none">
+                    <LayoutDashboard className="mb-2 h-8 w-8 text-muted-foreground" />
+                    <p className="text-sm font-medium text-muted-foreground">No panels yet</p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-3"
+                      onClick={() => {
+                        setEditing(true);
+                        setAddOpen(true);
+                      }}
+                    >
+                      <Plus className="mr-2 h-4 w-4" />
+                      Add a chart
+                    </Button>
+                  </Card>
+                ) : (
+                  <DashboardGrid
+                    panels={editor.panels}
+                    editing={editing}
+                    selectedId={editor.selectedId}
+                    onSelect={editor.select}
+                    onLayoutChange={editor.updateLayouts}
+                    // A drag or resize is one undo step: the stack is pushed when
+                    // the gesture starts, not on every intermediate layout event.
+                    onGestureStart={editor.pushHistory}
+                    renderPanel={(panel) => (
+                      <PanelFrame
+                        dashId={dashboard.id}
+                        panel={panel}
+                        editing={editing}
+                        saved={editor.savedPanelIds.has(panel.id)}
+                        onGoToPage={editor.setActivePage}
+                        onRemove={editor.removePanel}
+                        onDuplicate={editor.duplicatePanel}
+                        onCopy={editor.copyPanel}
+                        onToggleLock={(panelId) =>
+                          editor.updatePanel(panelId, {
+                            locked: !editor.panels.find((p) => p.id === panelId)?.locked,
+                          })
+                        }
+                      />
+                    )}
                   />
-                ))}
+                )}
               </div>
-            )}
+
+              {editing && (
+                <div className="w-full shrink-0 xl:w-72">
+                  <PanelInspector
+                    panel={editor.selected}
+                    pages={editor.pages}
+                    onChange={(patch) =>
+                      editor.selectedId && editor.updatePanel(editor.selectedId, patch)
+                    }
+                    onRemove={() => editor.selectedId && editor.removePanel(editor.selectedId)}
+                  />
+                </div>
+              )}
+            </div>
           </>
         )}
       </QueryState>
 
-      <AddPanelDialog
-        open={addOpen}
-        onOpenChange={setAddOpen}
-        onAdd={handleAddPanel}
-        busy={updateDash.isPending}
+      <AddPanelDialog open={addOpen} onOpenChange={setAddOpen} onAdd={editor.addPanel} />
+
+      <ShareDialog
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        dashboardId={id}
+        workspaceId={dashboard?.workspaceId ?? ""}
+        shareUrl={shareUrl}
+        sharing={shareDash.isPending}
+        onShare={(rotate) => void handleShare(rotate)}
+      />
+
+      <FilterEditor
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        filters={editor.filters}
+        pages={editor.pages}
+        onSave={editor.setFilters}
       />
 
       <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
@@ -564,6 +483,7 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
         </DialogContent>
       </Dialog>
     </div>
+    </DashboardInteractionProvider>
   );
 }
 
@@ -571,29 +491,13 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
 
 function DashboardList({ onOpen }: { onOpen: (id: string) => void }) {
   const query = useDashboards();
-  const createDash = useCreateDashboard();
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [name, setName] = useState("");
 
   const items = query.data?.items ?? [];
 
-  async function handleCreate() {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    try {
-      const created = await createDash.mutateAsync({ name: trimmed });
-      toast.success("Dashboard created");
-      setCreateOpen(false);
-      setName("");
-      onOpen(created.id);
-    } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Failed to create dashboard");
-    }
-  }
-
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-6 p-6">
       <div className="flex items-center justify-between">
         <div className="flex flex-col gap-2">
           <h1 className="text-3xl font-bold tracking-tight">Dashboards</h1>
@@ -620,13 +524,18 @@ function DashboardList({ onOpen }: { onOpen: (id: string) => void }) {
             <button
               key={d.id}
               onClick={() => onOpen(d.id)}
-              className="flex flex-col rounded-xl border border-border bg-card p-5 text-left transition-colors hover:bg-muted/50 cursor-pointer"
+              className="flex cursor-pointer flex-col rounded-xl border border-border bg-card p-5 text-left transition-colors hover:bg-muted/50"
             >
               <div className="flex items-center gap-2">
                 <LayoutDashboard className="h-4 w-4 text-muted-foreground" />
                 <span className="truncate font-medium text-foreground">{d.name}</span>
+                {d.publishedVersion !== null && (
+                  <Badge variant="outline" className="ml-auto border-primary text-primary">
+                    published
+                  </Badge>
+                )}
                 {d.shared && (
-                  <Badge variant="outline" className="ml-auto border-emerald-500 text-emerald-500">
+                  <Badge variant="outline" className="border-emerald-500 text-emerald-500">
                     shared
                   </Badge>
                 )}
@@ -649,7 +558,7 @@ function DashboardList({ onOpen }: { onOpen: (id: string) => void }) {
 
           <button
             onClick={() => setCreateOpen(true)}
-            className="flex min-h-40 flex-col items-center justify-center rounded-xl border-2 border-dashed border-border bg-transparent text-muted-foreground transition-colors hover:bg-muted/50 cursor-pointer"
+            className="flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-border bg-transparent text-muted-foreground transition-colors hover:bg-muted/50"
           >
             <Plus className="mb-2 h-8 w-8" />
             <p className="text-sm font-medium">New dashboard</p>
@@ -657,34 +566,8 @@ function DashboardList({ onOpen }: { onOpen: (id: string) => void }) {
         </div>
       </QueryState>
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Create dashboard</DialogTitle>
-            <DialogDescription>Give your dashboard a name to get started.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-2 py-1">
-            <Label htmlFor="dash-name">Name</Label>
-            <Input
-              id="dash-name"
-              placeholder="e.g. Production Overview"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void handleCreate();
-              }}
-            />
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setCreateOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleCreate} disabled={!name.trim() || createDash.isPending}>
-              Create
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* PLAN_12 D6 — blank, from a template (§24), or from a sentence (§22). */}
+      <NewDashboardDialog open={createOpen} onOpenChange={setCreateOpen} onCreated={onOpen} />
     </div>
   );
 }

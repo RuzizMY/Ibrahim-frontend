@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { QueryState } from "@/components/api/QueryState";
+import { NewDatasetButton } from "@/components/datasets/DatasetEditorDialog";
 import { useDatasets } from "@/hooks/api/useDatasets";
 import { useDataSources } from "@/hooks/api/useDataSources";
 import type { Dataset } from "@/lib/api/endpoints/datasets";
@@ -107,12 +108,15 @@ export default function DatasetsPage() {
             Registry for data assets, source queries, immutable versions, quality and lineage.
           </p>
         </div>
-        <Link href="/data-sources">
-          <Button>
-            <Database className="mr-2 h-4 w-4" />
-            Manage Connections
-          </Button>
-        </Link>
+        <div className="flex gap-2">
+          <Link href="/data-sources">
+            <Button variant="outline">
+              <Database className="mr-2 h-4 w-4" />
+              Manage Connections
+            </Button>
+          </Link>
+          <NewDatasetButton />
+        </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -162,6 +166,7 @@ export default function DatasetsPage() {
         emptyIcon={FileSearch}
         emptyTitle="No datasets registered"
         emptyText="Create a saved dataset from a data source query, then promote workflow outputs into immutable versions."
+        emptyAction={<NewDatasetButton />}
         onRetry={() => datasetsQuery.refetch()}
       >
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

@@ -7,6 +7,7 @@ export * from "./useApiTokens";
 export * from "./useDataSources";
 export * from "./useSavedSearches";
 export * from "./useDatasets";
+export * from "./useAnalytics";
 export * from "./useVisualizations";
 export * from "./useDashboards";
 export * from "./useObserve";

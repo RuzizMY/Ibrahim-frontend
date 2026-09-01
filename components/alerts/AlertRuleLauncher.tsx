@@ -19,7 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Activity, Boxes, FileText, Loader2, Plus, Search, Waypoints } from "lucide-react";
+import { Activity, BarChart3, Boxes, FileText, Loader2, Plus, Search, Waypoints } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AlertRuleSheet } from "@/components/observe/AlertRuleSheet";
 import {
@@ -30,6 +30,11 @@ import {
 import { useService, useServices } from "@/hooks/api/useObserve";
 import { useApplications } from "@/hooks/api/useApplications";
 import { useLogFacets, useTraceOperations } from "@/hooks/api/useTelemetry";
+import { useDatasets } from "@/hooks/api/useDatasets";
+import {
+  AnalyticsAlertRuleSheet,
+  type AnalyticsAlertPreset,
+} from "@/components/alerts/AnalyticsAlertRuleSheet";
 import type { AlertRule } from "@/lib/api/endpoints/alerts";
 
 /** A rule attached to a monitored service — its condition reads that service's metrics. */
@@ -45,11 +50,24 @@ export interface TelemetryAlertTarget {
   preset?: TelemetryAlertPreset;
 }
 
+/**
+ * PLAN_12 D6 §21 — a rule over a dataset's semantic layer. The condition is a
+ * query model, so like a telemetry target there is nothing to resolve first.
+ */
+export interface AnalyticsAlertTarget {
+  analytics: true;
+  preset?: AnalyticsAlertPreset;
+}
+
 /** What a rule is being attached to. */
-export type AlertTarget = ServiceAlertTarget | TelemetryAlertTarget;
+export type AlertTarget = ServiceAlertTarget | TelemetryAlertTarget | AnalyticsAlertTarget;
 
 export function isTelemetryTarget(t: AlertTarget): t is TelemetryAlertTarget {
   return "telemetry" in t;
+}
+
+export function isAnalyticsTarget(t: AlertTarget): t is AnalyticsAlertTarget {
+  return "analytics" in t;
 }
 
 /** Loads the target service, then hands it to the shared rule editor. */
@@ -68,10 +86,26 @@ export function AlertRuleSheetHost({
   onSaved?: (rule: AlertRule) => void;
 }) {
   const telemetry = target && isTelemetryTarget(target) ? target : null;
-  const serviceQuery = useService(open && target && !telemetry ? (target as ServiceAlertTarget).serviceId : "");
+  const analytics = target && isAnalyticsTarget(target) ? target : null;
+  const serviceQuery = useService(
+    open && target && !telemetry && !analytics ? (target as ServiceAlertTarget).serviceId : "",
+  );
   const service = serviceQuery.data;
 
   if (!open || !target) return null;
+
+  // an analytics rule has nothing to resolve either — the condition is the model
+  if (analytics) {
+    return (
+      <AnalyticsAlertRuleSheet
+        open
+        onOpenChange={onOpenChange}
+        preset={analytics.preset}
+        rule={rule ?? null}
+        onSaved={onSaved}
+      />
+    );
+  }
 
   // a log/trace rule has nothing to resolve — the condition is the search
   if (telemetry) {
@@ -173,7 +207,7 @@ function TargetPicker({
   onOpenChange: (open: boolean) => void;
   onPick: (target: AlertTarget) => void;
 }) {
-  const [tab, setTab] = useState<"services" | "apps" | "logs" | "traces">("services");
+  const [tab, setTab] = useState<"services" | "apps" | "logs" | "traces" | "analytics">("services");
   const [q, setQ] = useState("");
 
   const servicesQuery = useServices({ limit: 100 });
@@ -182,6 +216,8 @@ function TargetPicker({
   // prefilled rule, not a second registry
   const logFacets = useLogFacets({ from: "now-24h", size: 8 }, open && tab === "logs");
   const traceOps = useTraceOperations(undefined);
+  // PLAN_12 D6 — a business-metric rule watches a dataset, not a service
+  const datasetsQuery = useDatasets();
 
   const needle = q.trim().toLowerCase();
   const services = useMemo(
@@ -197,6 +233,13 @@ function TargetPicker({
         (a) => !needle || a.name.toLowerCase().includes(needle) || a.slug.toLowerCase().includes(needle),
       ),
     [appsQuery.data, needle],
+  );
+  const datasets = useMemo(
+    () =>
+      (datasetsQuery.data?.items ?? []).filter(
+        (d) => !needle || d.label.toLowerCase().includes(needle),
+      ),
+    [datasetsQuery.data, needle],
   );
 
   /** services seen in the last 24h of logs / in collected spans */
@@ -219,7 +262,9 @@ function TargetPicker({
         ? appsQuery.isLoading
         : tab === "logs"
           ? logFacets.isLoading
-          : traceOps.isLoading;
+          : tab === "analytics"
+            ? datasetsQuery.isLoading
+            : traceOps.isLoading;
   // logs and traces always offer the unscoped row, so those tabs are never empty
   const empty =
     tab === "services" ? services.length === 0 : tab === "apps" ? apps.length === 0 : false;
@@ -229,6 +274,7 @@ function TargetPicker({
     apps: "Search applications",
     logs: "Search services that are logging",
     traces: "Search services that are tracing",
+    analytics: "Search datasets",
   };
 
   return (
@@ -266,6 +312,14 @@ function TargetPicker({
           >
             <Waypoints className="mr-1 h-3.5 w-3.5" />
             Traces
+          </Button>
+          <Button
+            variant={tab === "analytics" ? "default" : "ghost"}
+            size="sm"
+            onClick={() => setTab("analytics")}
+          >
+            <BarChart3 className="mr-1 h-3.5 w-3.5" />
+            Business metric
           </Button>
         </div>
 
@@ -405,6 +459,25 @@ function TargetPicker({
               {traceServices.length === 0 && (
                 <p className="px-1 py-4 text-center text-xs text-muted-foreground">
                   No services have reported spans yet — a rule can still be built unscoped.
+                </p>
+              )}
+            </>
+          )}
+
+          {!loading && tab === "analytics" && (
+            <>
+              {datasets.map((d) => (
+                <Row
+                  key={d.id}
+                  icon={BarChart3}
+                  title={d.label}
+                  subtitle="Threshold or change on one of this dataset's metrics"
+                  onClick={() => onPick({ analytics: true, preset: { datasetId: d.id } })}
+                />
+              ))}
+              {datasets.length === 0 && (
+                <p className="px-1 py-4 text-center text-xs text-muted-foreground">
+                  No datasets yet — create one, then give it metrics on its Fields tab.
                 </p>
               )}
             </>

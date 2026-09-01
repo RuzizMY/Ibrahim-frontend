@@ -1,0 +1,126 @@
+"use client";
+
+// PLAN_12 D1 — the grid (§9).
+//
+// One component renders both modes. View mode is the same grid with every item
+// static, so what a viewer sees is exactly what the editor arranged — a separate
+// read-only layout would be a second source of truth about where a panel sits.
+
+import { useCallback, useMemo } from "react";
+import {
+  ResponsiveGridLayout,
+  useContainerWidth,
+  type Layout,
+  type ResponsiveLayouts,
+} from "react-grid-layout";
+import "react-grid-layout/css/styles.css";
+import "react-resizable/css/styles.css";
+import { cn } from "@/lib/utils";
+import type { Panel } from "@/lib/api/endpoints/dashboards";
+
+/** 12 columns at the widths a dashboard is arranged for; narrow screens stack. */
+const COLS = { lg: 12, md: 12, sm: 6, xs: 4, xxs: 2 };
+const BREAKPOINTS = { lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 };
+const ROW_HEIGHT = 26;
+
+export interface DashboardGridProps {
+  panels: Panel[];
+  editing: boolean;
+  selectedId: string | null;
+  onSelect: (panelId: string | null) => void;
+  /** one call per finished gesture — the editor turns it into one undo step */
+  onLayoutChange: (layouts: Record<string, Panel["layout"]>) => void;
+  onGestureStart: () => void;
+  renderPanel: (panel: Panel) => React.ReactNode;
+}
+
+export function DashboardGrid({
+  panels,
+  editing,
+  selectedId,
+  onSelect,
+  onLayoutChange,
+  onGestureStart,
+  renderPanel,
+}: DashboardGridProps) {
+  const { width, containerRef, mounted } = useContainerWidth();
+
+  const layouts = useMemo<ResponsiveLayouts<string>>(
+    () => ({
+      lg: panels.map((panel) => ({
+        i: panel.id,
+        x: panel.layout.x,
+        y: panel.layout.y,
+        w: panel.layout.w,
+        h: panel.layout.h,
+        minW: 2,
+        minH: 4,
+        static: !editing || panel.locked === true,
+      })),
+    }),
+    [panels, editing],
+  );
+
+  const handleChange = useCallback(
+    (current: Layout, all: ResponsiveLayouts<string>) => {
+      if (!editing) return;
+      // Only the widest breakpoint writes back. The narrow layouts the grid
+      // derives are a rendering convenience, not an arrangement someone made —
+      // saving them would rewrite a desktop dashboard because a phone opened it.
+      const source = all.lg ?? current;
+      const next: Record<string, Panel["layout"]> = {};
+      let changed = false;
+      for (const item of source) {
+        const panel = panels.find((p) => p.id === item.i);
+        if (!panel) continue;
+        if (
+          panel.layout.x !== item.x ||
+          panel.layout.y !== item.y ||
+          panel.layout.w !== item.w ||
+          panel.layout.h !== item.h
+        ) {
+          changed = true;
+        }
+        next[item.i] = { x: item.x, y: item.y, w: item.w, h: item.h };
+      }
+      if (changed) onLayoutChange(next);
+    },
+    [editing, panels, onLayoutChange],
+  );
+
+  return (
+    <div ref={containerRef} className="-mx-2">
+      {mounted && (
+        <ResponsiveGridLayout
+          width={width}
+          className={cn(editing && "select-none")}
+          layouts={layouts}
+          breakpoints={BREAKPOINTS}
+          cols={COLS}
+          rowHeight={ROW_HEIGHT}
+          margin={[16, 16]}
+          containerPadding={[8, 0]}
+          dragConfig={{ enabled: editing, handle: ".panel-drag-handle" }}
+          resizeConfig={{ enabled: editing }}
+          onDragStart={onGestureStart}
+          onResizeStart={onGestureStart}
+          onLayoutChange={handleChange}
+        >
+          {panels.map((panel) => (
+            <div
+              key={panel.id}
+              onMouseDownCapture={() => editing && onSelect(panel.id)}
+              className={cn(
+                "min-w-0 overflow-hidden rounded-xl",
+                editing && "ring-1 ring-transparent transition-shadow",
+                editing && selectedId === panel.id && "ring-2 ring-primary",
+              )}
+            >
+              {renderPanel(panel)}
+            </div>
+          ))}
+        </ResponsiveGridLayout>
+      )}
+    </div>
+  );
+}

@@ -23,6 +23,8 @@ interface QueryStateProps {
   emptyIcon?: LucideIcon;
   emptyTitle?: string;
   emptyText?: string;
+  /** The way out of the empty state — a create button, usually. */
+  emptyAction?: ReactNode;
   onRetry?: () => void;
   className?: string;
   children: ReactNode;
@@ -45,6 +47,7 @@ export function QueryState({
   emptyIcon: EmptyIcon = Inbox,
   emptyTitle = "Nothing here yet",
   emptyText,
+  emptyAction,
   onRetry,
   className,
   children,
@@ -96,6 +99,7 @@ export function QueryState({
           <p className="text-sm font-medium text-foreground">{emptyTitle}</p>
           {emptyText && <p className="max-w-sm text-sm text-muted-foreground">{emptyText}</p>}
         </div>
+        {emptyAction}
       </Centered>
     );
   }

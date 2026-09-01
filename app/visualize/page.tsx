@@ -20,7 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ChartRenderer } from "@/components/viz/ChartRenderer";
+import { PanelRenderer } from "@/components/viz/PanelRenderer";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { api, isApiError } from "@/lib/api";
@@ -90,10 +90,10 @@ function VizCard({ viz, onDelete }: { viz: Visualization; onDelete: (viz: Visual
               <span className="text-xs text-muted-foreground">preview unavailable</span>
             </div>
           ) : (
-            <ChartRenderer
+            <PanelRenderer
               type={viz.type}
-              datasetId={viz.datasetId ?? ""}
               dataset={vizDataset}
+              config={viz.config ?? {}}
               xKey={viz.xKey}
               seriesKeys={viz.seriesKeys}
               compare={viz.compare}
@@ -145,9 +145,10 @@ function MockTemplateDetail({ viz }: { viz: VizConfig }) {
 
       {dataset ? (
         <div className="rounded-md border border-border/60 bg-card p-3">
-          <ChartRenderer
+          <PanelRenderer
             type={viz.type}
-            datasetId={viz.datasetId}
+            dataset={dataset}
+            config={{}}
             xKey={viz.xKey}
             seriesKeys={viz.seriesKeys}
             compare={viz.compare}
@@ -217,9 +218,10 @@ function MockTemplateCard({ viz }: { viz: VizConfig }) {
             aria-label={`Open ${viz.name} details`}
           >
             {dataset ? (
-              <ChartRenderer
+              <PanelRenderer
                 type={viz.type}
-                datasetId={viz.datasetId}
+                dataset={dataset}
+                config={{}}
                 xKey={viz.xKey}
                 seriesKeys={viz.seriesKeys}
                 compare={viz.compare}

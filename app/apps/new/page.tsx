@@ -652,7 +652,7 @@ export default function NewApplicationPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
-              <DeployTargetPicker value={targetId} onChange={setTargetId} allowNone />
+              <DeployTargetPicker value={targetId} onChange={setTargetId} allowNone autoSelectDefault />
               {!targetId && (
                 <p className="text-xs text-amber-500">
                   Without a target the application is created, but Deploy will refuse until one is set on

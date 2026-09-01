@@ -11,6 +11,8 @@ export interface DeployTarget {
   name: string;
   type: TargetType;
   config: Record<string, unknown>;
+  /** where this workspace deploys when an application named no target */
+  isDefault: boolean;
   secrets: Record<string, { set: true }>;
   createdBy: string;
   createdAt: string;
@@ -130,6 +132,8 @@ export const deployments = {
      */
     test: (id: string) =>
       post<PingResult & { trafficRouting: TrafficRouting | null }>(`/deploy-targets/${id}/test`),
+    /** make this the workspace default — at most one target may hold it */
+    setDefault: (id: string) => post<DeployTarget>(`/deploy-targets/${id}/default`),
     /**
      * Fleet Agent targets only — dual control for `run-script`. An admin who is
      * not the service's creator approves the exact deploy script; the approval is

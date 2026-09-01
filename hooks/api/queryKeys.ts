@@ -29,8 +29,23 @@ export const queryKeys = {
 
   savedSearches: (args?: object) => wsKey("saved-searches", args),
   datasets: (args?: object) => wsKey("datasets", args),
+  // PLAN_12 D0 — the semantic layer describes a dataset, so it is keyed under one
+  semanticFields: (datasetId: string) => wsKey("semantic-fields", { datasetId }),
+  datasetJoins: (datasetId: string) => wsKey("dataset-joins", { datasetId }),
+  analyticsQuery: (args?: object) => wsKey("analytics-query", args),
+  // PLAN_12 D5 — row/column policies are a property of the dataset they govern
+  datasetPolicies: (datasetId: string) => wsKey("dataset-policies", { datasetId }),
+  datasetPolicyEffect: (datasetId: string) => wsKey("dataset-policy-effect", { datasetId }),
   visualizations: (args?: object) => wsKey("visualizations", args),
   dashboards: (args?: object) => wsKey("dashboards", args),
+  // PLAN_12 D3 — a filter's options come from the planner, not from a stored list
+  dashboardFilterValues: (dashboardId: string, filterId: string) =>
+    wsKey("dashboard-filter-values", { dashboardId, filterId }),
+  // PLAN_12 D6 — history and the template catalogue
+  dashboardVersions: (dashboardId: string) => wsKey("dashboard-versions", { dashboardId }),
+  dashboardVersionDiff: (dashboardId: string, from: number, to: number | "current") =>
+    wsKey("dashboard-version-diff", { dashboardId, from, to }),
+  dashboardTemplates: () => wsKey("dashboard-templates"),
 
   services: (args?: object) => wsKey("services", args),
   overview: () => wsKey("overview"),
