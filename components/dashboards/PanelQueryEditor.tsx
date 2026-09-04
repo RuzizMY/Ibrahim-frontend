@@ -226,7 +226,7 @@ export function PanelQueryEditor({ datasetId, value, onChange }: PanelQueryEdito
             <div className="space-y-1.5">
               <Label className="text-xs">Sort by</Label>
               <Select
-                value={orderKey || undefined}
+                value={orderKey || null}
                 onValueChange={(v) =>
                   patch({ orderBy: v ? [{ key: v, direction: orderDirection }] : [] })
                 }

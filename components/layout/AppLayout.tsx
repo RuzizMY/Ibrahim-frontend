@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Loader2, X } from "lucide-react";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
+import { AssistantDock } from "@/components/assistant/AssistantDock";
 import { useLayoutStore } from "@/lib/store";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Button } from "@/components/ui/button";
@@ -64,17 +65,24 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   if (!isAuthenticated) return null;
 
   return (
-    <div className="app-shell flex h-screen w-full overflow-hidden text-foreground">
+    <div className="app-canvas flex h-screen w-full overflow-hidden text-foreground">
       {/* Left Panel */}
       <Sidebar />
 
-      {/* Center Panel — topbar sits flush on the sidebar, content nests under it */}
+      {/* Center Panel — topbar and main are transparent: both sit on the canvas
+          gradient painted by the shell, so the accent field runs unbroken from
+          the top of the window to the bottom of the scroller. */}
       <div className="flex flex-1 min-w-0 flex-col overflow-hidden">
         <Topbar />
-        <main className="flex-1 min-h-0 overflow-y-auto rounded-tl-2xl border-t border-l border-border/60 bg-background flex flex-col">
+        <main className="flex flex-1 min-h-0 flex-col overflow-y-auto">
           {children}
         </main>
       </div>
+
+      {/* The docked assistant — non-modal by design: it floats over the shell so a
+          question can be asked while the page underneath stays readable, which is
+          the point of asking about the page. */}
+      <AssistantDock />
 
       {/* Right Panel — modal overlay: backdrop blocks the page until closed */}
       {isRightPanelOpen && rightPanelContent && (

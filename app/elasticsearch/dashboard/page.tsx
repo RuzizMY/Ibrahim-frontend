@@ -182,7 +182,7 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full overflow-y-auto bg-background p-6">
+    <div className="flex-1 flex flex-col h-full overflow-y-auto p-6">
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Index Dashboard</h1>

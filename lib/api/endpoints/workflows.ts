@@ -207,6 +207,35 @@ export type SqlMaterialize =
   | { type: "table"; schema?: string; table: string; mode: "replace" | "append" }
   | { type: "dataset"; batchRows?: number; maxRows?: number };
 
+export type DatasetVersionFormat = "ndjson" | "csv" | "parquet" | "arrow";
+export type LakehouseTableFormat = "iceberg";
+export type SparkOutputFormat = DatasetVersionFormat | LakehouseTableFormat;
+export type SparkInputFormat = DatasetVersionFormat | LakehouseTableFormat | "json";
+export type SparkProviderKind = "livy" | "spark-submit" | "kubernetes" | "emr" | "dataproc";
+export type SparkStagingFormat = "parquet" | "ndjson" | "csv";
+
+export type SparkInput =
+  | { type: "dataset"; datasetId: string; versionId?: string }
+  | { type: "object_uri"; uri: string; format?: SparkInputFormat }
+  | { type: "upstream_ref"; taskId: string }
+  | { type: "sql_query"; sourceId: string; query: string; stagingFormat?: SparkStagingFormat }
+  | { type: "api_export"; sourceId: string; path: string; method?: HttpMethod; stagingFormat?: SparkStagingFormat };
+
+export type SparkOutput =
+  | { type: "dataset_version"; datasetId?: string; label?: string; format: SparkOutputFormat; uri?: string }
+  | { type: "object_uri"; uri: string; format: SparkOutputFormat }
+  | { type: "sql_table"; sourceId: string; schema?: string; table: string; mode: "replace" | "append" }
+  | { type: "model_feature_set"; name: string; datasetId?: string; format?: SparkOutputFormat }
+  | { type: "batch_prediction"; modelId: string; uri?: string; format?: SparkOutputFormat };
+
+export type DatasetValidationRule =
+  | { type: "not_null"; field: string }
+  | { type: "unique"; field: string }
+  | { type: "range"; field: string; min?: number; max?: number }
+  | { type: "regex"; field: string; pattern: string }
+  | { type: "freshness"; field: string; maxAgeSeconds: number }
+  | { type: "row_count"; min?: number; max?: number };
+
 /**
  * Where a script task's program comes from. `inline` is code typed here and
  * shipped to wherever the task runs; `file` runs a script that is already on
@@ -225,6 +254,32 @@ export type ScriptPrepare =
 
 export type TaskRun =
   | {
+      /** PLAN_8 P1/P2 — read an immutable dataset version as rows or a storage ref. */
+      kind: "dataset_read";
+      datasetId: string;
+      /** absent = current published/seed version */
+      versionId?: string;
+      output?: "rows" | "ref";
+      limit?: number;
+    }
+  | {
+      /** PLAN_8 P2 — quality gate over upstream rows before writing the next version. */
+      kind: "validation";
+      inputTaskId?: string;
+      rules: DatasetValidationRule[];
+      onFail?: "fail" | "continue";
+    }
+  | {
+      /** PLAN_8 P1/P2 — persist an upstream task output as a new immutable dataset version. */
+      kind: "dataset_write";
+      label: string;
+      inputTaskId?: string;
+      parentDatasetId?: string;
+      parentVersionId?: string;
+      format?: DatasetVersionFormat;
+      storageUri?: string;
+    }
+  | {
       kind: "script";
       language: "python" | "nodejs";
       code: string;
@@ -235,6 +290,23 @@ export type TaskRun =
   | { kind: "query"; sourceId: string; query: WorkflowQuery }
   | { kind: "saved-search"; savedSearchId: string }
   | { kind: "sql_transform"; sourceId: string; sql: string; materialize: SqlMaterialize }
+  | {
+      /**
+       * PLAN_8 — distributed processing. Ibrahim submits and observes the job;
+       * Spark does the heavy read/transform/write against object storage.
+       */
+      kind: "spark";
+      provider?: SparkProviderKind;
+      application: "python" | "jar" | "sql";
+      mainFile?: string;
+      mainClass?: string;
+      code?: string;
+      args?: string[];
+      input: SparkInput;
+      output: SparkOutput;
+      conf?: Record<string, string>;
+      env?: Record<string, string>;
+    }
   | {
       /** WORKFLOW_DAG W5 — run an image; `command` is argv, never a shell string */
       kind: "container";

@@ -86,7 +86,7 @@ export default function CloudflarePage() {
             Connect one with a scoped API token to manage zones, DNS, cache and firewall rules, and
             to read edge traffic for your apps.
           </p>
-          <Button className="mt-6 gap-2" render={<Link href="/settings" />}>
+          <Button className="mt-6 gap-2" render={<Link href="/settings?tab=cloud" />}>
             <Settings2 className="h-4 w-4" />
             Connect in Settings
           </Button>
@@ -136,7 +136,7 @@ export default function CloudflarePage() {
             variant="outline"
             size="sm"
             className="gap-1.5"
-            render={<Link href="/settings" />}
+            render={<Link href="/settings?tab=cloud" />}
           >
             <Settings2 className="h-3.5 w-3.5" />
             Credentials

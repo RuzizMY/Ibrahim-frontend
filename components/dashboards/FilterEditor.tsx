@@ -91,7 +91,7 @@ function FilterForm({
         <div className="space-y-1.5">
           <Label className="text-xs">Dataset</Label>
           <Select
-            value={value.datasetId || undefined}
+            value={value.datasetId || null}
             onValueChange={(v) => set({ datasetId: v ?? "", field: "" })}
           >
             <SelectTrigger className="h-8 w-full text-xs">
@@ -112,7 +112,7 @@ function FilterForm({
         <div className="space-y-1.5">
           <Label className="text-xs">Field</Label>
           <Select
-            value={value.field || undefined}
+            value={value.field || null}
             onValueChange={(v) => {
               const next = fields.find((f) => f.key === v);
               const kinds = KINDS_FOR_TYPE(next?.semanticType);

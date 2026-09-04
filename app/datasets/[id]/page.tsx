@@ -6,7 +6,10 @@ import { useParams } from "next/navigation";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  Bell,
   CheckCircle2,
+  Cloud,
+  HardDrive,
   Database,
   Eye,
   GitFork,
@@ -28,6 +31,7 @@ import { QueryState } from "@/components/api/QueryState";
 import { QueryExplorer } from "@/components/analytics/QueryExplorer";
 import { SemanticFieldsPanel } from "@/components/analytics/SemanticFieldsPanel";
 import { DatasetPoliciesPanel } from "@/components/analytics/DatasetPoliciesPanel";
+import { AlertRuleSheetHost, type AlertTarget } from "@/components/alerts/AlertRuleLauncher";
 import {
   Dialog,
   DialogContent,
@@ -41,6 +45,7 @@ import { DatasetEditorDialog } from "@/components/datasets/DatasetEditorDialog";
 import { useDataset, useDeleteDataset, useRunDataset } from "@/hooks/api/useDatasets";
 import { useDataSource } from "@/hooks/api/useDataSources";
 import { isApiError } from "@/lib/api";
+import type { Dataset, DatasetField } from "@/lib/api/endpoints/datasets";
 
 function asId(v: string | string[] | undefined): string {
   return Array.isArray(v) ? v[0] ?? "" : v ?? "";
@@ -51,6 +56,45 @@ function fmtDate(iso: string | null | undefined): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "-";
   return date.toLocaleString();
+}
+
+function sourceTitle(dataset: Dataset): string {
+  const source = dataset.source;
+  if (!source || source.kind === "connection") return dataset.sourceId ?? source?.sourceId ?? "source";
+  if (source.kind === "file") return source.filename;
+  if (source.kind === "google_drive") return source.fileName;
+  return source.uri;
+}
+
+function sourceKind(dataset: Dataset): string {
+  const source = dataset.source;
+  if (!source) return "connection";
+  if (source.kind === "file") return `${source.format.toUpperCase()} upload`;
+  if (source.kind === "object_storage") return `${source.provider.toUpperCase()} ${source.format.toUpperCase()}`;
+  if (source.kind === "google_drive") {
+    // A native Sheet has no file format to name, and naming its tab instead is
+    // the thing a reader is actually trying to tell apart.
+    return source.format
+      ? `Google Drive ${source.format.toUpperCase()}`
+      : `Google Sheet${source.sheet ? ` · ${source.sheet}` : ""}`;
+  }
+  return "connection";
+}
+
+function fieldAlertPreset(dataset: Dataset, field: DatasetField): AlertTarget {
+  return {
+    analytics: true,
+    preset: {
+      datasetId: dataset.id,
+      metric: field.key,
+      name: `${field.label} threshold`,
+      description: `Watches ${field.label} from ${dataset.label}.`,
+      labels: { datasetId: dataset.id, metric: field.key },
+      agg: field.kind === "metric" ? "sum" : "count",
+      operator: ">",
+      threshold: "0",
+    },
+  };
 }
 
 function PreviewTable({ rows }: { rows: unknown[] }) {
@@ -110,6 +154,7 @@ export default function DatasetDetailPage() {
   const remove = useDeleteDataset();
   const [previewRows, setPreviewRows] = useState<unknown[] | null>(null);
   const [editing, setEditing] = useState(false);
+  const [alertTarget, setAlertTarget] = useState<AlertTarget | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   // A dataset a chart is built on cannot be deleted: the server answers 409 with
   // what still points at it, and naming them is more use than the status code.
@@ -171,10 +216,26 @@ export default function DatasetDetailPage() {
                   <Badge variant="outline">v1</Badge>
                 </div>
                 <p className="mt-2 text-muted-foreground">
-                  {sourceQuery.data?.name ?? dataset.sourceId} · {dataset.fields.length} fields
+                  {sourceQuery.data?.name ?? sourceTitle(dataset)} · {dataset.fields.length} fields
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    setAlertTarget({
+                      analytics: true,
+                      preset: {
+                        datasetId: dataset.id,
+                        name: `${dataset.label} metric alert`,
+                        labels: { datasetId: dataset.id },
+                      },
+                    })
+                  }
+                >
+                  <Bell className="mr-2 h-4 w-4" />
+                  Alert
+                </Button>
                 <Button variant="outline" onClick={() => setEditing(true)}>
                   <Pencil className="mr-2 h-4 w-4" />
                   Edit
@@ -211,7 +272,9 @@ export default function DatasetDetailPage() {
               <Card>
                 <CardContent className="p-4">
                   <p className="text-xs text-muted-foreground">Source</p>
-                  <p className="mt-1 truncate text-2xl font-bold">{sourceQuery.data?.type ?? "source"}</p>
+                  <p className="mt-1 truncate text-2xl font-bold">
+                    {sourceQuery.data?.type ?? sourceKind(dataset)}
+                  </p>
                 </CardContent>
               </Card>
               <Card>
@@ -259,9 +322,37 @@ export default function DatasetDetailPage() {
                       <div>
                         <p className="text-xs text-muted-foreground">Query</p>
                         <pre className="mt-2 overflow-auto rounded-md border border-border bg-muted/30 p-3 text-xs">
-                          {dataset.query}
+                          {dataset.source?.kind === "connection" ? dataset.source.query : dataset.query}
                         </pre>
                       </div>
+                      {dataset.source?.kind === "file" && (
+                        <div className="rounded-md border border-border p-3">
+                          <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <Table2 className="h-3.5 w-3.5" />
+                            Uploaded file
+                          </p>
+                          <p className="mt-1 truncate text-sm">{dataset.source.filename}</p>
+                        </div>
+                      )}
+                      {dataset.source?.kind === "google_drive" && (
+                        <div className="rounded-md border border-border p-3">
+                          <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <HardDrive className="h-3.5 w-3.5" />
+                            Google Drive
+                            {dataset.source.sheet ? ` · ${dataset.source.sheet}` : ""}
+                          </p>
+                          <p className="mt-1 truncate text-sm">{dataset.source.fileName}</p>
+                        </div>
+                      )}
+                      {dataset.source?.kind === "object_storage" && (
+                        <div className="rounded-md border border-border p-3">
+                          <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <Cloud className="h-3.5 w-3.5" />
+                            Object storage
+                          </p>
+                          <p className="mt-1 truncate font-mono text-sm">{dataset.source.uri}</p>
+                        </div>
+                      )}
                       <div>
                         <p className="text-xs text-muted-foreground">Cache</p>
                         <p className="mt-1 text-sm">
@@ -305,6 +396,7 @@ export default function DatasetDetailPage() {
                             <TableHead>Key</TableHead>
                             <TableHead>Label</TableHead>
                             <TableHead>Kind</TableHead>
+                            <TableHead className="w-20"></TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -314,6 +406,16 @@ export default function DatasetDetailPage() {
                               <TableCell>{field.label}</TableCell>
                               <TableCell>
                                 <Badge variant="outline">{field.kind}</Badge>
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  title={`Create alert for ${field.label}`}
+                                  onClick={() => setAlertTarget(fieldAlertPreset(dataset, field))}
+                                >
+                                  <Bell className="h-3.5 w-3.5" />
+                                </Button>
                               </TableCell>
                             </TableRow>
                           ))}
@@ -394,6 +496,31 @@ export default function DatasetDetailPage() {
                       <div key={rule} className="rounded-md border border-border p-4">
                         <p className="font-medium">{rule}</p>
                         <p className="mt-1 text-xs text-muted-foreground">No report yet</p>
+                        {rule === "Freshness" && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="mt-3"
+                            onClick={() =>
+                              setAlertTarget({
+                                analytics: true,
+                                preset: {
+                                  datasetId: dataset.id,
+                                  metric: "__freshness_minutes",
+                                  name: `${dataset.label} freshness stale`,
+                                  description: "Fires when the dataset has not refreshed within two hours.",
+                                  operator: ">",
+                                  threshold: "120",
+                                  window: "",
+                                  labels: { datasetId: dataset.id, quality: "freshness" },
+                                },
+                              })
+                            }
+                          >
+                            <Bell className="mr-1.5 h-3.5 w-3.5" />
+                            Alert
+                          </Button>
+                        )}
                       </div>
                     ))}
                   </CardContent>
@@ -412,8 +539,8 @@ export default function DatasetDetailPage() {
                     <div className="grid gap-3 md:grid-cols-3">
                       <div className="rounded-md border border-border p-4">
                         <Database className="h-4 w-4 text-primary" />
-                        <p className="mt-3 font-medium">{sourceQuery.data?.name ?? "Source"}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">Upstream connection</p>
+                        <p className="mt-3 truncate font-medium">{sourceQuery.data?.name ?? sourceTitle(dataset)}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">{sourceKind(dataset)}</p>
                       </div>
                       <div className="rounded-md border border-primary/40 bg-primary/5 p-4">
                         <Table2 className="h-4 w-4 text-primary" />
@@ -477,6 +604,15 @@ export default function DatasetDetailPage() {
               onOpenChange={setEditing}
               dataset={dataset}
               onSaved={() => datasetQuery.refetch()}
+            />
+
+            <AlertRuleSheetHost
+              target={alertTarget}
+              rule={null}
+              open={!!alertTarget}
+              onOpenChange={(open) => {
+                if (!open) setAlertTarget(null);
+              }}
             />
 
             <Dialog

@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import { ScriptPathPicker } from "./ScriptPathPicker";
 import { useDataSources } from "@/hooks/api/useDataSources";
+import { useDatasets } from "@/hooks/api/useDatasets";
 import { useDashboards } from "@/hooks/api/useDashboards";
 import Link from "next/link";
 import { useInfraNodes } from "@/hooks/api/useInfra";
@@ -43,6 +44,12 @@ import type {
   SqlMaterialize,
   SupportActionOp,
   SupportAiActionOp,
+  DatasetValidationRule,
+  DatasetVersionFormat,
+  SparkOutputFormat,
+  SparkProviderKind,
+  SparkInputFormat,
+  SparkStagingFormat,
   TaskKind,
   TaskRun,
   TaskSpec,
@@ -51,10 +58,14 @@ import type {
 } from "@/lib/api/endpoints/workflows";
 
 export const TASK_KIND_LABEL: Record<TaskKind, string> = {
+  dataset_read: "Read dataset",
+  validation: "Validate data",
+  dataset_write: "Write dataset",
   script: "Script",
   query: "Query",
   "saved-search": "Saved search",
   sql_transform: "SQL transform",
+  spark: "Spark job",
   container: "Container",
   // W6 — wait for something outside the graph, and call another graph
   sensor: "Sensor",
@@ -134,6 +145,12 @@ const NOTIFICATION_SOURCE_TYPES = ["email_smtp", "resend", "telegram", "slack", 
 
 export function defaultRunFor(kind: TaskKind): TaskRun {
   switch (kind) {
+    case "dataset_read":
+      return { kind: "dataset_read", datasetId: "", output: "rows", limit: 5000 };
+    case "validation":
+      return { kind: "validation", rules: [{ type: "row_count", min: 1 }], onFail: "fail" };
+    case "dataset_write":
+      return { kind: "dataset_write", label: "Processed dataset", format: "parquet" };
     case "script":
       return { kind: "script", language: "nodejs", code: "return rows;", memoryMb: 256 };
     case "query":
@@ -146,6 +163,18 @@ export function defaultRunFor(kind: TaskKind): TaskRun {
         sourceId: "",
         sql: "SELECT * FROM ",
         materialize: { type: "dataset", batchRows: 5000 },
+      };
+    case "spark":
+      return {
+        kind: "spark",
+        provider: "livy",
+        application: "python",
+        mainFile: "",
+        args: [],
+        input: { type: "object_uri", uri: "s3://bucket/datasets/input/", format: "parquet" },
+        output: { type: "dataset_version", label: "Spark output", format: "parquet", uri: "s3://bucket/datasets/output/" },
+        conf: {},
+        env: {},
       };
     case "container":
       return { kind: "container", image: "alpine:3", command: [], args: [], env: {}, input: "none" };
@@ -183,6 +212,12 @@ export function defaultRunFor(kind: TaskKind): TaskRun {
 export function taskSummary(task: TaskSpec): string {
   const run = task.run;
   switch (run.kind) {
+    case "dataset_read":
+      return run.versionId ? `dataset ${run.versionId}` : "dataset current";
+    case "validation":
+      return `${run.rules.length} quality rule${run.rules.length === 1 ? "" : "s"}`;
+    case "dataset_write":
+      return `write ${run.label || "dataset version"}`;
     case "script":
       return run.source?.type === "file"
         ? run.source.path.split("/").pop() || run.source.path
@@ -195,6 +230,8 @@ export function taskSummary(task: TaskSpec): string {
       return run.materialize.type === "table"
         ? `SQL → ${run.materialize.table}`
         : "SQL → dataset";
+    case "spark":
+      return `${run.provider ?? "spark"} → ${run.output.type}`;
     case "container":
       return run.image;
     case "sensor":
@@ -237,6 +274,7 @@ export function TaskInspector({
   onDelete: () => void;
 }) {
   const sources = useDataSources().data?.items ?? [];
+  const datasets = useDatasets({ limit: 100 }).data?.items ?? [];
   const savedSearches = useSavedSearches().data?.items ?? [];
 
   const toggleNeed = (id: string) => {
@@ -313,6 +351,18 @@ export function TaskInspector({
       <Separator />
 
       {/* ── kind-specific config ── */}
+      {task.run.kind === "dataset_read" && (
+        <DatasetReadConfig run={task.run} datasets={datasets} onRun={onRun} />
+      )}
+
+      {task.run.kind === "validation" && (
+        <ValidationConfig run={task.run} allTasks={allTasks} onRun={onRun} />
+      )}
+
+      {task.run.kind === "dataset_write" && (
+        <DatasetWriteConfig run={task.run} datasets={datasets} allTasks={allTasks} onRun={onRun} />
+      )}
+
       {task.run.kind === "script" && (
         <ScriptConfig
           run={task.run}
@@ -343,6 +393,16 @@ export function TaskInspector({
       {task.run.kind === "sql_transform" && (
         <SqlTransformConfig
           run={task.run}
+          sources={sources.map((s) => ({ id: s.id, name: s.name, type: s.type }))}
+          onRun={onRun}
+        />
+      )}
+
+      {task.run.kind === "spark" && (
+        <SparkConfig
+          run={task.run}
+          datasets={datasets}
+          allTasks={allTasks}
           sources={sources.map((s) => ({ id: s.id, name: s.name, type: s.type }))}
           onRun={onRun}
         />
@@ -435,6 +495,685 @@ export function TaskInspector({
       <Separator />
 
       <PlacementConfig task={task} onPatch={onPatch} />
+    </div>
+  );
+}
+
+function DatasetReadConfig({
+  run,
+  datasets,
+  onRun,
+}: {
+  run: Extract<TaskRun, { kind: "dataset_read" }>;
+  datasets: Array<{ id: string; label: string; refreshedAt?: string | null; fields?: unknown[] }>;
+  onRun: (run: TaskRun) => void;
+}) {
+  const patch = (next: Partial<Extract<TaskRun, { kind: "dataset_read" }>>) => onRun({ ...run, ...next });
+  return (
+    <div className="space-y-3">
+      <SelectField
+        label="Dataset"
+        value={run.datasetId}
+        options={datasets.map((d) => ({
+          value: d.id,
+          label: `${d.label} · ${d.fields?.length ?? 0} fields`,
+        }))}
+        placeholder={datasets.length ? "Select a dataset" : "No datasets yet"}
+        onChange={(v) => patch({ datasetId: v ?? "" })}
+      />
+      <Field
+        label="Version ID"
+        mono
+        value={run.versionId ?? ""}
+        onChange={(v) => patch({ versionId: v || undefined })}
+        hint="Blank reads the current dataset version; fill this to pin training/evaluation."
+      />
+      <div className="grid grid-cols-2 gap-3">
+        <SelectField
+          label="Output"
+          value={run.output ?? "rows"}
+          options={[
+            { value: "rows", label: "Rows for downstream tasks" },
+            { value: "ref", label: "Storage ref only" },
+          ]}
+          onChange={(v) => patch({ output: (v as "rows" | "ref") ?? "rows" })}
+        />
+        <Field
+          label="Limit"
+          mono
+          value={run.limit === undefined ? "" : String(run.limit)}
+          onChange={(v) => patch({ limit: v === "" ? undefined : Math.max(1, Number(v) || 1) })}
+          hint="Blank lets the backend use its configured cap."
+        />
+      </div>
+      <p className="text-[11px] text-muted-foreground">
+        Reads a registered dataset version into the workflow. Use this as the first task in
+        training, evaluation, batch inference or feature materialization.
+      </p>
+    </div>
+  );
+}
+
+const VALIDATION_RULE_LABEL: Record<DatasetValidationRule["type"], string> = {
+  not_null: "Field is not null",
+  unique: "Field is unique",
+  range: "Number in range",
+  regex: "Text matches regex",
+  freshness: "Date is fresh",
+  row_count: "Row count",
+};
+
+function defaultValidationRule(type: DatasetValidationRule["type"]): DatasetValidationRule {
+  switch (type) {
+    case "not_null":
+      return { type, field: "" };
+    case "unique":
+      return { type, field: "" };
+    case "range":
+      return { type, field: "", min: 0 };
+    case "regex":
+      return { type, field: "", pattern: "" };
+    case "freshness":
+      return { type, field: "", maxAgeSeconds: 7200 };
+    case "row_count":
+      return { type, min: 1 };
+  }
+}
+
+function ValidationConfig({
+  run,
+  allTasks,
+  onRun,
+}: {
+  run: Extract<TaskRun, { kind: "validation" }>;
+  allTasks: TaskSpec[];
+  onRun: (run: TaskRun) => void;
+}) {
+  const patch = (next: Partial<Extract<TaskRun, { kind: "validation" }>>) => onRun({ ...run, ...next });
+  const updateRule = (index: number, rule: DatasetValidationRule) =>
+    patch({ rules: run.rules.map((current, i) => (i === index ? rule : current)) });
+  const taskOptions = allTasks
+    .filter((t) => t.run.kind !== "validation")
+    .map((t) => ({ value: t.id, label: `${t.name} · ${t.id}` }));
+
+  return (
+    <div className="space-y-3">
+      <SelectField
+        label="Validate output from"
+        value={run.inputTaskId ?? ""}
+        options={[{ value: "", label: "Single upstream task" }, ...taskOptions]}
+        onChange={(v) => patch({ inputTaskId: v || undefined })}
+      />
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <Label className="text-xs">Rules</Label>
+          <Button
+            variant="outline"
+            size="xs"
+            onClick={() => patch({ rules: [...run.rules, defaultValidationRule("not_null")] })}
+          >
+            Add rule
+          </Button>
+        </div>
+        {run.rules.map((rule, index) => (
+          <div key={index} className="space-y-2 rounded-md border border-border p-2">
+            <div className="flex gap-2">
+              <SelectField
+                label="Type"
+                value={rule.type}
+                options={(Object.keys(VALIDATION_RULE_LABEL) as DatasetValidationRule["type"][]).map((type) => ({
+                  value: type,
+                  label: VALIDATION_RULE_LABEL[type],
+                }))}
+                onChange={(v) => updateRule(index, defaultValidationRule((v as DatasetValidationRule["type"]) ?? "not_null"))}
+              />
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="mt-5 text-destructive"
+                onClick={() => patch({ rules: run.rules.filter((_, i) => i !== index) })}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+            {rule.type !== "row_count" && (
+              <Field
+                label="Field"
+                mono
+                value={rule.field}
+                onChange={(v) => updateRule(index, { ...rule, field: v } as DatasetValidationRule)}
+              />
+            )}
+            {rule.type === "range" && (
+              <div className="grid grid-cols-2 gap-2">
+                <Field
+                  label="Min"
+                  mono
+                  value={rule.min === undefined ? "" : String(rule.min)}
+                  onChange={(v) => updateRule(index, { ...rule, min: v === "" ? undefined : Number(v) })}
+                />
+                <Field
+                  label="Max"
+                  mono
+                  value={rule.max === undefined ? "" : String(rule.max)}
+                  onChange={(v) => updateRule(index, { ...rule, max: v === "" ? undefined : Number(v) })}
+                />
+              </div>
+            )}
+            {rule.type === "regex" && (
+              <Field
+                label="Pattern"
+                mono
+                value={rule.pattern}
+                onChange={(v) => updateRule(index, { ...rule, pattern: v })}
+              />
+            )}
+            {rule.type === "freshness" && (
+              <Field
+                label="Max age seconds"
+                mono
+                value={String(rule.maxAgeSeconds)}
+                onChange={(v) => updateRule(index, { ...rule, maxAgeSeconds: Math.max(1, Number(v) || 1) })}
+              />
+            )}
+            {rule.type === "row_count" && (
+              <div className="grid grid-cols-2 gap-2">
+                <Field
+                  label="Min rows"
+                  mono
+                  value={rule.min === undefined ? "" : String(rule.min)}
+                  onChange={(v) => updateRule(index, { ...rule, min: v === "" ? undefined : Number(v) })}
+                />
+                <Field
+                  label="Max rows"
+                  mono
+                  value={rule.max === undefined ? "" : String(rule.max)}
+                  onChange={(v) => updateRule(index, { ...rule, max: v === "" ? undefined : Number(v) })}
+                />
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      <SelectField
+        label="When validation fails"
+        value={run.onFail ?? "fail"}
+        options={[
+          { value: "fail", label: "Stop downstream tasks" },
+          { value: "continue", label: "Record report and continue" },
+        ]}
+        onChange={(v) => patch({ onFail: (v as "fail" | "continue") ?? "fail" })}
+      />
+    </div>
+  );
+}
+
+function DatasetWriteConfig({
+  run,
+  datasets,
+  allTasks,
+  onRun,
+}: {
+  run: Extract<TaskRun, { kind: "dataset_write" }>;
+  datasets: Array<{ id: string; label: string }>;
+  allTasks: TaskSpec[];
+  onRun: (run: TaskRun) => void;
+}) {
+  const patch = (next: Partial<Extract<TaskRun, { kind: "dataset_write" }>>) => onRun({ ...run, ...next });
+  const upstreamOptions = allTasks
+    .filter((t) => t.id !== run.inputTaskId)
+    .map((t) => ({ value: t.id, label: `${t.name} · ${t.id}` }));
+
+  return (
+    <div className="space-y-3">
+      <Field
+        label="Dataset label"
+        value={run.label}
+        onChange={(v) => patch({ label: v })}
+        hint="New asset name, or the display label for the next version of an existing dataset."
+      />
+      <SelectField
+        label="Write output from"
+        value={run.inputTaskId ?? ""}
+        options={[{ value: "", label: "Single upstream task" }, ...upstreamOptions]}
+        onChange={(v) => patch({ inputTaskId: v || undefined })}
+      />
+      <SelectField
+        label="Parent dataset"
+        value={run.parentDatasetId ?? ""}
+        options={[{ value: "", label: "Create a new dataset asset" }, ...datasets.map((d) => ({ value: d.id, label: d.label }))]}
+        onChange={(v) => patch({ parentDatasetId: v || undefined })}
+      />
+      <div className="grid grid-cols-2 gap-3">
+        <Field
+          label="Parent version"
+          mono
+          value={run.parentVersionId ?? ""}
+          onChange={(v) => patch({ parentVersionId: v || undefined })}
+          hint="Optional: records exactly which version this one derived from."
+        />
+        <SelectField
+          label="Format"
+          value={run.format ?? "parquet"}
+          options={(["parquet", "ndjson", "csv", "arrow"] as DatasetVersionFormat[]).map((format) => ({
+            value: format,
+            label: format,
+          }))}
+          onChange={(v) => patch({ format: (v as DatasetVersionFormat) ?? "parquet" })}
+        />
+      </div>
+      <Field
+        label="Storage URI"
+        mono
+        value={run.storageUri ?? ""}
+        onChange={(v) => patch({ storageUri: v || undefined })}
+        hint="Optional destination hint. Blank lets the backend choose object storage."
+      />
+      <p className="text-[11px] text-muted-foreground">
+        Writes a new immutable dataset version. Put a validation task immediately before this to make
+        quality gates part of the handoff.
+      </p>
+    </div>
+  );
+}
+
+function SparkConfig({
+  run,
+  datasets,
+  allTasks,
+  sources,
+  onRun,
+}: {
+  run: Extract<TaskRun, { kind: "spark" }>;
+  datasets: Array<{ id: string; label: string }>;
+  allTasks: TaskSpec[];
+  sources: SourceOption[];
+  onRun: (run: TaskRun) => void;
+}) {
+  const patch = (next: Partial<Extract<TaskRun, { kind: "spark" }>>) => onRun({ ...run, ...next });
+  const list = (v: string): string[] => v.split("\n").map((s) => s.trim()).filter(Boolean);
+  const input = run.input;
+  const output = run.output;
+  const sqlSources = sources.filter((s) => QUERY_SOURCE_TYPES.sql.includes(s.type));
+  const apiSources = sources.filter((s) => QUERY_SOURCE_TYPES.http.includes(s.type));
+  const upstreamTasks = allTasks.map((t) => ({ value: t.id, label: `${t.name} · ${t.id}` }));
+
+  const setInputType = (type: Extract<TaskRun, { kind: "spark" }>["input"]["type"]) => {
+    if (type === "dataset") return patch({ input: { type, datasetId: "" } });
+    if (type === "upstream_ref") return patch({ input: { type, taskId: allTasks[0]?.id ?? "" } });
+    if (type === "sql_query") return patch({ input: { type, sourceId: "", query: "SELECT * FROM ", stagingFormat: "parquet" } });
+    if (type === "api_export") return patch({ input: { type, sourceId: "", path: "/", method: "GET", stagingFormat: "ndjson" } });
+    return patch({ input: { type, uri: "", format: "parquet" } });
+  };
+
+  const setOutputType = (type: Extract<TaskRun, { kind: "spark" }>["output"]["type"]) => {
+    if (type === "dataset_version") return patch({ output: { type, label: "Spark output", format: "parquet", uri: "" } });
+    if (type === "sql_table") return patch({ output: { type, sourceId: "", table: "", mode: "replace" } });
+    if (type === "model_feature_set") return patch({ output: { type, name: "features", format: "parquet" } });
+    if (type === "batch_prediction") return patch({ output: { type, modelId: "", format: "parquet", uri: "" } });
+    return patch({ output: { type, uri: "", format: "parquet" } });
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-3">
+        <SelectField
+          label="Provider"
+          value={run.provider ?? "livy"}
+          options={[
+            { value: "livy", label: "Apache Livy" },
+            { value: "spark-submit", label: "spark-submit worker" },
+            { value: "kubernetes", label: "Kubernetes Spark Operator" },
+            { value: "emr", label: "AWS EMR" },
+            { value: "dataproc", label: "Google Dataproc" },
+          ]}
+          onChange={(v) => patch({ provider: (v as SparkProviderKind) ?? "livy" })}
+        />
+        <SelectField
+          label="Application"
+          value={run.application}
+          options={[
+            { value: "python", label: "PySpark file" },
+            { value: "jar", label: "JAR / Scala" },
+            { value: "sql", label: "Spark SQL" },
+          ]}
+          onChange={(v) => patch({ application: (v as "python" | "jar" | "sql") ?? "python" })}
+        />
+      </div>
+
+      {run.application === "sql" ? (
+        <TextField
+          label="Spark SQL"
+          mono
+          rows="min-h-32"
+          value={run.code ?? ""}
+          onChange={(v) => patch({ code: v || undefined })}
+          hint="Runs in Spark, not in the OLTP database. Use this for large Parquet/Iceberg transformations."
+        />
+      ) : (
+        <>
+          <Field
+            label={run.application === "jar" ? "JAR URI" : "PySpark file URI"}
+            mono
+            value={run.mainFile ?? ""}
+            onChange={(v) => patch({ mainFile: v || undefined })}
+            hint="s3://, r2://, minio:// or a path visible to the configured provider."
+          />
+          {run.application === "jar" && (
+            <Field
+              label="Main class"
+              mono
+              value={run.mainClass ?? ""}
+              onChange={(v) => patch({ mainClass: v || undefined })}
+            />
+          )}
+        </>
+      )}
+
+      <Separator />
+
+      <SelectField
+        label="Input type"
+        value={input.type}
+        options={[
+          { value: "dataset", label: "Ibrahim dataset version" },
+          { value: "object_uri", label: "Object storage URI" },
+          { value: "upstream_ref", label: "Upstream workflow output" },
+          { value: "sql_query", label: "SQL query staged to storage" },
+          { value: "api_export", label: "API export staged to storage" },
+        ]}
+        onChange={(v) => setInputType((v as Extract<TaskRun, { kind: "spark" }>["input"]["type"]) ?? "object_uri")}
+      />
+
+      {input.type === "dataset" && (
+        <div className="grid grid-cols-2 gap-3">
+          <SelectField
+            label="Dataset"
+            value={input.datasetId}
+            options={datasets.map((d) => ({ value: d.id, label: d.label }))}
+            placeholder={datasets.length ? "Select a dataset" : "No datasets yet"}
+            onChange={(v) => patch({ input: { ...input, datasetId: v } })}
+          />
+          <Field
+            label="Version ID"
+            mono
+            value={input.versionId ?? ""}
+            onChange={(v) => patch({ input: { ...input, versionId: v || undefined } })}
+            hint="Blank reads the current published version."
+          />
+        </div>
+      )}
+
+      {input.type === "object_uri" && (
+        <div className="grid grid-cols-2 gap-3">
+          <Field
+            label="Input URI"
+            mono
+            value={input.uri}
+            onChange={(v) => patch({ input: { ...input, uri: v } })}
+            hint="s3://, r2:// or minio:// path, or an Iceberg table URI."
+          />
+          <SelectField
+            label="Format"
+            value={input.format ?? "parquet"}
+            options={(["parquet", "iceberg", "arrow", "ndjson", "csv", "json"] as SparkInputFormat[]).map((format) => ({
+              value: format,
+              label: format,
+            }))}
+            onChange={(v) => patch({ input: { ...input, format: (v as SparkInputFormat) ?? "parquet" } })}
+          />
+        </div>
+      )}
+
+      {input.type === "upstream_ref" && (
+        <SelectField
+          label="Task output"
+          value={input.taskId}
+          options={upstreamTasks}
+          placeholder={upstreamTasks.length ? "Select an upstream task" : "No other tasks yet"}
+          onChange={(v) => patch({ input: { ...input, taskId: v } })}
+        />
+      )}
+
+      {input.type === "sql_query" && (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <SelectField
+              label="Connection"
+              value={input.sourceId}
+              options={sqlSources.map((s) => ({ value: s.id, label: s.name }))}
+              placeholder={sqlSources.length ? "Select SQL connection" : "No SQL connections yet"}
+              onChange={(v) => patch({ input: { ...input, sourceId: v } })}
+            />
+            <SelectField
+              label="Staging format"
+              value={input.stagingFormat ?? "parquet"}
+              options={(["parquet", "ndjson", "csv"] as SparkStagingFormat[]).map((format) => ({ value: format, label: format }))}
+              onChange={(v) => patch({ input: { ...input, stagingFormat: (v as SparkStagingFormat) ?? "parquet" } })}
+            />
+          </div>
+          <TextField
+            label="SQL"
+            mono
+            rows="min-h-28"
+            value={input.query}
+            onChange={(v) => patch({ input: { ...input, query: v } })}
+            hint="The backend exports this query to object storage first, then passes the staged ref to Spark."
+          />
+        </>
+      )}
+
+      {input.type === "api_export" && (
+        <>
+          <div className="grid grid-cols-3 gap-3">
+            <SelectField
+              label="Connection"
+              value={input.sourceId}
+              options={apiSources.map((s) => ({ value: s.id, label: s.name }))}
+              placeholder={apiSources.length ? "Select API connection" : "No bearer/API connections yet"}
+              onChange={(v) => patch({ input: { ...input, sourceId: v } })}
+            />
+            <SelectField
+              label="Method"
+              value={input.method ?? "GET"}
+              options={["GET", "POST"]}
+              onChange={(v) => patch({ input: { ...input, method: (v as HttpMethod) ?? "GET" } })}
+            />
+            <SelectField
+              label="Staging"
+              value={input.stagingFormat ?? "ndjson"}
+              options={(["ndjson", "parquet", "csv"] as SparkStagingFormat[]).map((format) => ({ value: format, label: format }))}
+              onChange={(v) => patch({ input: { ...input, stagingFormat: (v as SparkStagingFormat) ?? "ndjson" } })}
+            />
+          </div>
+          <Field
+            label="Path"
+            mono
+            value={input.path}
+            onChange={(v) => patch({ input: { ...input, path: v } })}
+            hint="The backend paginates/exports the response before Spark reads it."
+          />
+        </>
+      )}
+
+      <Separator />
+
+      <SelectField
+        label="Output type"
+        value={output.type}
+        options={[
+          { value: "dataset_version", label: "Register dataset version" },
+          { value: "object_uri", label: "Object storage URI" },
+          { value: "sql_table", label: "Write SQL table" },
+          { value: "model_feature_set", label: "AI feature set" },
+          { value: "batch_prediction", label: "Batch prediction result" },
+        ]}
+        onChange={(v) => setOutputType((v as Extract<TaskRun, { kind: "spark" }>["output"]["type"]) ?? "dataset_version")}
+      />
+
+      <div className="grid grid-cols-2 gap-3">
+        {output.type === "dataset_version" && (
+          <>
+            <SelectField
+              label="Parent dataset"
+              value={output.datasetId ?? ""}
+              options={[{ value: "", label: "Create a new dataset" }, ...datasets.map((d) => ({ value: d.id, label: d.label }))]}
+              onChange={(v) => patch({ output: { ...output, datasetId: v || undefined } })}
+            />
+            <SelectField
+              label="Format"
+              value={output.format}
+              options={(["parquet", "iceberg", "arrow", "ndjson", "csv"] as SparkOutputFormat[]).map((format) => ({
+                value: format,
+                label: format,
+              }))}
+              onChange={(v) => patch({ output: { ...output, format: (v as SparkOutputFormat) ?? "parquet" } })}
+            />
+          </>
+        )}
+        {output.type === "object_uri" && (
+          <>
+            <Field
+              label="Output URI"
+              mono
+              value={output.uri}
+              onChange={(v) => patch({ output: { ...output, uri: v } })}
+            />
+            <SelectField
+              label="Format"
+              value={output.format}
+              options={(["parquet", "iceberg", "arrow", "ndjson", "csv"] as SparkOutputFormat[]).map((format) => ({
+                value: format,
+                label: format,
+              }))}
+              onChange={(v) => patch({ output: { ...output, format: (v as SparkOutputFormat) ?? "parquet" } })}
+            />
+          </>
+        )}
+      </div>
+
+      {output.type === "dataset_version" && (
+        <>
+          <Field
+            label="Dataset label"
+            value={output.label ?? ""}
+            onChange={(v) => patch({ output: { ...output, label: v || undefined } })}
+          />
+          <Field
+            label="Storage URI"
+            mono
+            value={output.uri ?? ""}
+            onChange={(v) => patch({ output: { ...output, uri: v || undefined } })}
+            hint="Blank lets the backend choose object storage."
+          />
+        </>
+      )}
+
+      {output.type === "sql_table" && (
+        <>
+          <SelectField
+            label="Connection"
+            value={output.sourceId}
+            options={sqlSources.map((s) => ({ value: s.id, label: s.name }))}
+            placeholder={sqlSources.length ? "Select SQL connection" : "No SQL connections yet"}
+            onChange={(v) => patch({ output: { ...output, sourceId: v } })}
+          />
+          <div className="grid grid-cols-3 gap-3">
+            <Field
+              label="Schema"
+              mono
+              value={output.schema ?? ""}
+              onChange={(v) => patch({ output: { ...output, schema: v || undefined } })}
+            />
+            <Field
+              label="Table"
+              mono
+              value={output.table}
+              onChange={(v) => patch({ output: { ...output, table: v } })}
+            />
+            <SelectField
+              label="Mode"
+              value={output.mode}
+              options={[
+                { value: "replace", label: "Replace" },
+                { value: "append", label: "Append" },
+              ]}
+              onChange={(v) => patch({ output: { ...output, mode: (v as "replace" | "append") ?? "replace" } })}
+            />
+          </div>
+        </>
+      )}
+
+      {output.type === "model_feature_set" && (
+        <div className="grid grid-cols-2 gap-3">
+          <Field
+            label="Feature set"
+            value={output.name}
+            onChange={(v) => patch({ output: { ...output, name: v } })}
+          />
+          <SelectField
+            label="Format"
+            value={output.format ?? "parquet"}
+            options={(["parquet", "iceberg", "arrow", "ndjson", "csv"] as SparkOutputFormat[]).map((format) => ({
+              value: format,
+              label: format,
+            }))}
+            onChange={(v) => patch({ output: { ...output, format: (v as SparkOutputFormat) ?? "parquet" } })}
+          />
+        </div>
+      )}
+
+      {output.type === "batch_prediction" && (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <Field
+              label="Model ID"
+              mono
+              value={output.modelId}
+              onChange={(v) => patch({ output: { ...output, modelId: v } })}
+            />
+            <SelectField
+              label="Format"
+              value={output.format ?? "parquet"}
+              options={(["parquet", "iceberg", "arrow", "ndjson", "csv"] as SparkOutputFormat[]).map((format) => ({
+                value: format,
+                label: format,
+              }))}
+              onChange={(v) => patch({ output: { ...output, format: (v as SparkOutputFormat) ?? "parquet" } })}
+            />
+          </div>
+          <Field
+            label="Output URI"
+            mono
+            value={output.uri ?? ""}
+            onChange={(v) => patch({ output: { ...output, uri: v || undefined } })}
+            hint="Where prediction rows are stored; blank lets the backend choose."
+          />
+        </>
+      )}
+
+      <TextField
+        label="Arguments"
+        mono
+        rows="min-h-16"
+        value={(run.args ?? []).join("\n")}
+        onChange={(v) => patch({ args: list(v) })}
+        hint="One argument per line. Template with dataset/output URIs in the backend."
+      />
+      <JsonField
+        label="Spark conf"
+        value={run.conf ?? {}}
+        onChange={(conf) => patch({ conf: conf as Record<string, string> })}
+      />
+      <JsonField
+        label="Environment"
+        value={run.env ?? {}}
+        onChange={(env) => patch({ env: env as Record<string, string> })}
+      />
+      <p className="text-[11px] text-muted-foreground">
+        Ibrahim submits, monitors and cancels this job; Spark runs the distributed work. Use it for large
+        ETL, feature engineering, batch inference, drift calculation and Parquet/Iceberg materialization.
+      </p>
     </div>
   );
 }

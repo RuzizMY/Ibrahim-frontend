@@ -71,6 +71,35 @@ export function validateTasks(tasks: TaskSpec[]): string[] {
       else if (!ids.has(need)) issues.push(`Task "${t.id}" depends on unknown task "${need}".`);
     }
     // reference checks the API would reject anyway — caught here with a clearer message
+    if (t.run.kind === "dataset_read" && !t.run.datasetId) {
+      issues.push(`Task "${t.id}" needs a dataset.`);
+    }
+    if (t.run.kind === "validation") {
+      if (t.needs.length === 0 && !t.run.inputTaskId) {
+        issues.push(`Validation task "${t.id}" needs an upstream task or explicit input.`);
+      }
+      if (t.run.inputTaskId && !ids.has(t.run.inputTaskId)) {
+        issues.push(`Validation task "${t.id}" reads unknown task "${t.run.inputTaskId}".`);
+      }
+      if (t.run.rules.length === 0) issues.push(`Validation task "${t.id}" needs at least one rule.`);
+      for (const rule of t.run.rules) {
+        if ("field" in rule && !rule.field.trim()) {
+          issues.push(`Validation task "${t.id}" has a ${rule.type} rule with no field.`);
+        }
+        if (rule.type === "regex" && !rule.pattern.trim()) {
+          issues.push(`Validation task "${t.id}" has a regex rule with no pattern.`);
+        }
+      }
+    }
+    if (t.run.kind === "dataset_write") {
+      if (!t.run.label.trim()) issues.push(`Task "${t.id}" needs a dataset label.`);
+      if (t.needs.length === 0 && !t.run.inputTaskId) {
+        issues.push(`Task "${t.id}" needs an upstream task to write.`);
+      }
+      if (t.run.inputTaskId && !ids.has(t.run.inputTaskId)) {
+        issues.push(`Task "${t.id}" writes unknown task "${t.run.inputTaskId}".`);
+      }
+    }
     if (t.run.kind === "query" && !t.run.sourceId) issues.push(`Task "${t.id}" needs a connection.`);
     if (t.run.kind === "saved-search" && !t.run.savedSearchId) {
       issues.push(`Task "${t.id}" needs a saved search.`);
@@ -98,6 +127,59 @@ export function validateTasks(tasks: TaskSpec[]): string[] {
       if (!t.run.sourceId) issues.push(`Task "${t.id}" needs a connection.`);
       if (t.run.materialize.type === "table" && !t.run.materialize.table.trim()) {
         issues.push(`Task "${t.id}" needs a destination table.`);
+      }
+    }
+    if (t.run.kind === "spark") {
+      if (!t.run.provider) issues.push(`Spark task "${t.id}" needs a provider.`);
+      const input = t.run.input;
+      if (input.type === "dataset" && !input.datasetId) {
+        issues.push(`Spark task "${t.id}" needs an input dataset.`);
+      }
+      if (input.type === "object_uri" && !input.uri.trim()) {
+        issues.push(`Spark task "${t.id}" needs an input URI.`);
+      }
+      if (input.type === "upstream_ref") {
+        if (!input.taskId) issues.push(`Spark task "${t.id}" needs an upstream task output.`);
+        else if (!ids.has(input.taskId)) issues.push(`Spark task "${t.id}" reads unknown task "${input.taskId}".`);
+        else if (!t.needs.includes(input.taskId)) {
+          issues.push(`Spark task "${t.id}" reads "${input.taskId}" but does not depend on it.`);
+        }
+      }
+      if (input.type === "sql_query") {
+        if (!input.sourceId) issues.push(`Spark task "${t.id}" needs a SQL connection.`);
+        if (!input.query.trim()) issues.push(`Spark task "${t.id}" needs an input SQL query.`);
+      }
+      if (input.type === "api_export") {
+        if (!input.sourceId) issues.push(`Spark task "${t.id}" needs an API connection.`);
+        if (!input.path.trim()) issues.push(`Spark task "${t.id}" needs an API path.`);
+      }
+      if (t.run.application === "sql") {
+        if (!(t.run.code ?? "").trim()) issues.push(`Spark task "${t.id}" needs SQL.`);
+      } else {
+        if (!(t.run.mainFile ?? "").trim()) issues.push(`Spark task "${t.id}" needs an application file URI.`);
+        if (t.run.application === "jar" && !(t.run.mainClass ?? "").trim()) {
+          issues.push(`Spark task "${t.id}" needs a main class.`);
+        }
+      }
+      if (t.executor && t.executor.kind !== "inline") {
+        issues.push(`Spark task "${t.id}" is submitted by the platform — clear its placement.`);
+      }
+      const output = t.run.output;
+      if (output.type === "dataset_version" && !output.datasetId && !(output.label ?? "").trim()) {
+        issues.push(`Spark task "${t.id}" needs a dataset label or parent dataset.`);
+      }
+      if (output.type === "object_uri" && !output.uri.trim()) {
+        issues.push(`Spark task "${t.id}" needs an output URI.`);
+      }
+      if (output.type === "sql_table") {
+        if (!output.sourceId) issues.push(`Spark task "${t.id}" needs an output SQL connection.`);
+        if (!output.table.trim()) issues.push(`Spark task "${t.id}" needs an output table.`);
+      }
+      if (output.type === "model_feature_set" && !output.name.trim()) {
+        issues.push(`Spark task "${t.id}" needs a feature set name.`);
+      }
+      if (output.type === "batch_prediction" && !output.modelId.trim()) {
+        issues.push(`Spark task "${t.id}" needs a model id for batch prediction output.`);
       }
     }
     if (t.run.kind === "container" && !t.run.image.trim()) issues.push(`Task "${t.id}" needs an image.`);

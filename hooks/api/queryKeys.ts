@@ -29,6 +29,9 @@ export const queryKeys = {
 
   savedSearches: (args?: object) => wsKey("saved-searches", args),
   datasets: (args?: object) => wsKey("datasets", args),
+  // PLAN_12 D0.3 — Google Drive listings, keyed by the connector they are read through
+  driveFiles: (connectorId: string, search?: string) => wsKey("drive-files", { connectorId, search }),
+  driveSheets: (connectorId: string, fileId: string) => wsKey("drive-sheets", { connectorId, fileId }),
   // PLAN_12 D0 — the semantic layer describes a dataset, so it is keyed under one
   semanticFields: (datasetId: string) => wsKey("semantic-fields", { datasetId }),
   datasetJoins: (datasetId: string) => wsKey("dataset-joins", { datasetId }),
@@ -123,6 +126,7 @@ export const queryKeys = {
   apiEnvironments: (args?: object) => wsKey("api-environments", args),
   mockServers: (args?: object) => wsKey("mock-servers", args),
   endpoints: (args?: object) => wsKey("endpoints", args),
+  egressAllowlist: () => wsKey("egress-allowlist"),
 
   // PLAN_4 — API catalog. Child lists are keyed by (api, version) because a
   // revision owns its endpoints/schemas outright: switching versions must
@@ -307,7 +311,9 @@ export const queryKeys = {
 
   // PLAN_9 N4 — the documentation index behind retrieval
   assistantContextStatus: () => wsKey("assistant-context-status"),
+  assistantContextSources: () => wsKey("assistant-context-sources"),
   assistantContextDocuments: (args?: object) => wsKey("assistant-context-documents", args),
+  assistantSkills: (args?: object) => wsKey("assistant-skills", args),
 
   // PLAN_10 Phase 1 — support operations domain
   supportOverview: () => wsKey("support-overview"),

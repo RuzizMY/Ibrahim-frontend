@@ -358,7 +358,7 @@ export default function ApiRunnerPage() {
   const avgMs = times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : 0;
 
   return (
-    <div className="h-full overflow-y-auto bg-background">
+    <div className="h-full overflow-y-auto">
       <div className="p-6 space-y-6 max-w-5xl">
 
         {/* Header */}

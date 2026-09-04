@@ -544,7 +544,7 @@ export default function JsonCrackPage() {
   }, [rawJson]);
 
   return (
-    <div className="flex h-full overflow-hidden bg-background">
+    <div className="flex h-full overflow-hidden">
       {/* ── Input panel ──────────────────────────────────────────────────── */}
       {showInput && (
         <div className="w-72 xl:w-80 shrink-0 flex flex-col border-r border-border bg-card">

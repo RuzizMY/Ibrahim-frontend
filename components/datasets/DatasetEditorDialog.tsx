@@ -15,8 +15,22 @@
 // `fields` from the result columns, so running one is how the dataset learns what
 // it holds without anybody typing a column name.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Database, Hash, Loader2, Play, Plus, Table2, Tag, Trash2 } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+import {
+  Cloud,
+  Database,
+  FileSpreadsheet,
+  HardDrive,
+  Hash,
+  Loader2,
+  Play,
+  Plus,
+  Search,
+  Table2,
+  Tag,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,12 +56,23 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/api/toast";
 import {
   useCreateDataset,
+  useDriveFiles,
+  useDriveSheets,
   usePreviewDataset,
+  useUploadDatasetFile,
   useUpdateDataset,
 } from "@/hooks/api/useDatasets";
 import { useDataSources, useEsIndices, useSqlSchemas, useSqlTable } from "@/hooks/api/useDataSources";
 import { isApiError } from "@/lib/api";
-import type { Dataset, DatasetField } from "@/lib/api/endpoints/datasets";
+import type {
+  Dataset,
+  DatasetField,
+  DatasetFileFormat,
+  DatasetSource,
+  DatasetStorageProvider,
+  DatasetUploadResult,
+  DriveFile,
+} from "@/lib/api/endpoints/datasets";
 import type { Source } from "@/lib/api/endpoints/data-sources";
 import {
   SQL_SOURCE_TYPES,
@@ -60,6 +85,8 @@ import { cn } from "@/lib/utils";
 
 const PREVIEW_ROWS = 20;
 const DEFAULT_TTL = 300;
+const FILE_FORMATS: DatasetFileFormat[] = ["csv", "excel", "parquet"];
+const STORAGE_PROVIDERS: DatasetStorageProvider[] = ["s3", "r2", "minio"];
 
 /** What a fresh table pick produces. Bounded, because a dataset is previewed a lot. */
 function selectStatement(schema: string, table: string, source?: Source): string {
@@ -75,6 +102,39 @@ function cellText(value: unknown): string {
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 
+function inferFormat(name: string): DatasetFileFormat {
+  const lower = name.toLowerCase();
+  if (lower.endsWith(".xlsx") || lower.endsWith(".xls")) return "excel";
+  if (lower.endsWith(".parquet")) return "parquet";
+  return "csv";
+}
+
+type SourceMode = "connection" | "file" | "object_storage" | "google_drive";
+
+function sourceModeOf(dataset: Dataset | null): SourceMode {
+  return dataset?.source?.kind ?? "connection";
+}
+
+function sourceText(source: DatasetSource | null): string {
+  if (!source) return "";
+  if (source.kind === "connection") return source.query;
+  if (source.kind === "file") return source.filename;
+  if (source.kind === "google_drive") return source.fileName;
+  return source.uri;
+}
+
+function fileSize(bytes: number): string {
+  if (!bytes) return "";
+  const units = ["B", "KB", "MB", "GB"];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${value < 10 && unit > 0 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
+}
+
 export function DatasetEditorDialog({
   open,
   onOpenChange,
@@ -87,17 +147,106 @@ export function DatasetEditorDialog({
   dataset?: Dataset | null;
   onSaved?: (dataset: Dataset) => void;
 }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex max-h-[88vh] w-full max-w-[calc(100%-2rem)] flex-col sm:max-w-4xl">
+        {/* The form mounts with the dataset as its initial state and is keyed by
+            it, so opening the dialog is what resets it — no effect writing five
+            pieces of state back on every open. */}
+        {open && (
+          <DatasetForm
+            key={dataset?.id ?? "new"}
+            dataset={dataset ?? null}
+            onClose={() => onOpenChange(false)}
+            onSaved={onSaved}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function DatasetForm({
+  dataset,
+  onClose,
+  onSaved,
+}: {
+  dataset: Dataset | null;
+  onClose: () => void;
+  onSaved?: (dataset: Dataset) => void;
+}) {
   const editing = !!dataset;
   const sourcesQuery = useDataSources({ limit: 100 });
   const create = useCreateDataset();
   const update = useUpdateDataset();
   const preview = usePreviewDataset();
+  const uploadFile = useUploadDatasetFile();
 
-  const [label, setLabel] = useState("");
-  const [sourceId, setSourceId] = useState("");
-  const [query, setQuery] = useState("");
-  const [fields, setFields] = useState<DatasetField[]>([]);
-  const [ttl, setTtl] = useState<number | null>(null);
+  const [label, setLabel] = useState(dataset?.label ?? "");
+  const [sourceMode, setSourceMode] = useState<SourceMode>(() => sourceModeOf(dataset));
+  const [sourceId, setSourceId] = useState(
+    dataset?.source?.kind === "connection" ? dataset.source.sourceId : dataset?.sourceId ?? "",
+  );
+  const [query, setQuery] = useState(
+    dataset?.source?.kind === "connection" ? dataset.source.query : dataset?.query ?? "",
+  );
+  const [file, setFile] = useState<File | null>(null);
+  const [uploaded, setUploaded] = useState<DatasetUploadResult | null>(
+    dataset?.source?.kind === "file"
+      ? {
+          uploadRef: dataset.source.uploadRef,
+          filename: dataset.source.filename,
+          sizeBytes: 0,
+          format: dataset.source.format,
+        }
+      : null,
+  );
+  const [fileFormat, setFileFormat] = useState<DatasetFileFormat>(
+    dataset?.source?.kind === "file" ? dataset.source.format : "csv",
+  );
+  const [storageProvider, setStorageProvider] = useState<DatasetStorageProvider>(
+    dataset?.source?.kind === "object_storage" ? dataset.source.provider : "s3",
+  );
+  const [storageUri, setStorageUri] = useState(
+    dataset?.source?.kind === "object_storage" ? dataset.source.uri : "",
+  );
+  const [storageFormat, setStorageFormat] = useState<DatasetFileFormat>(
+    dataset?.source?.kind === "object_storage" ? dataset.source.format : "parquet",
+  );
+  const [sheet, setSheet] = useState(
+    dataset?.source?.kind === "file" || dataset?.source?.kind === "object_storage"
+      ? dataset.source.sheet ?? ""
+      : "",
+  );
+  const [delimiter, setDelimiter] = useState(
+    dataset?.source?.kind === "file" || dataset?.source?.kind === "object_storage"
+      ? dataset.source.delimiter ?? ","
+      : ",",
+  );
+  const [driveConnectorId, setDriveConnectorId] = useState(
+    dataset?.source?.kind === "google_drive" ? dataset.source.connectorId : "",
+  );
+  const [driveFile, setDriveFile] = useState<DriveFile | null>(
+    dataset?.source?.kind === "google_drive"
+      ? {
+          id: dataset.source.fileId,
+          name: dataset.source.fileName,
+          mimeType: dataset.source.mimeType ?? "",
+          sizeBytes: 0,
+          modifiedTime: null,
+          isSheet: !dataset.source.format,
+        }
+      : null,
+  );
+  const [driveSearch, setDriveSearch] = useState("");
+  const [driveTab, setDriveTab] = useState(
+    dataset?.source?.kind === "google_drive" ? dataset.source.sheet ?? "" : "",
+  );
+  const [driveRange, setDriveRange] = useState(
+    dataset?.source?.kind === "google_drive" ? dataset.source.range ?? "" : "",
+  );
+  const [fields, setFields] = useState<DatasetField[]>(dataset?.fields ?? []);
+  const [ttl, setTtl] = useState<number | null>(dataset?.cache?.ttlSeconds ?? null);
   const [tableRef, setTableRef] = useState("");
   const [rows, setRows] = useState<unknown[] | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
@@ -111,22 +260,27 @@ export function DatasetEditorDialog({
   const source = useMemo(() => sources.find((s) => s.id === sourceId), [sources, sourceId]);
   const isSql = !!source && SQL_SOURCE_TYPES.has(source.type);
   const isEs = source?.type === "elasticsearch";
+  const isConnection = sourceMode === "connection";
+  const isFile = sourceMode === "file";
+  const isStorage = sourceMode === "object_storage";
+  const isDrive = sourceMode === "google_drive";
 
-  // Reset to the dataset being edited (or to empty) every time the dialog opens,
-  // so a cancelled edit never leaks into the next one.
-  useEffect(() => {
-    if (!open) return;
-    setLabel(dataset?.label ?? "");
-    setSourceId(dataset?.sourceId ?? "");
-    setQuery(dataset?.query ?? "");
-    setFields(dataset?.fields ?? []);
-    setTtl(dataset?.cache?.ttlSeconds ?? null);
-    setTableRef("");
-    setRows(null);
-    setPreviewError(null);
-  }, [open, dataset]);
+  // Drive connectors are a different list from the tabular ones above: a
+  // dataset either queries a database or reads a file, and offering both in one
+  // picker would ask people to know which is which.
+  const driveConnectors = useMemo(
+    () => (sourcesQuery.data?.items ?? []).filter((s) => s.type === "google_drive"),
+    [sourcesQuery.data],
+  );
+  const driveFilesQuery = useDriveFiles(driveConnectorId, driveSearch, isDrive);
+  const driveSheetsQuery = useDriveSheets(
+    driveConnectorId,
+    driveFile?.id ?? "",
+    isDrive && !!driveFile?.isSheet,
+  );
+  const driveTabs = driveSheetsQuery.data?.items ?? [];
 
-  const schemasQuery = useSqlSchemas(sourceId, open && isSql);
+  const schemasQuery = useSqlSchemas(sourceId, isSql);
   const schemas = useMemo(
     () => parseSqlSchemas(schemasQuery.data?.items ?? []),
     [schemasQuery.data],
@@ -137,10 +291,10 @@ export function DatasetEditorDialog({
     return dot < 0 ? ["", ""] : [tableRef.slice(0, dot), tableRef.slice(dot + 1)];
   }, [tableRef]);
 
-  const tableQuery = useSqlTable(sourceId, pickedSchema, pickedTable, open && isSql);
+  const tableQuery = useSqlTable(sourceId, pickedSchema, pickedTable, isSql);
   const columns = useMemo(() => parseSqlColumns(tableQuery.data), [tableQuery.data]);
 
-  const indicesQuery = useEsIndices(sourceId, open && isEs);
+  const indicesQuery = useEsIndices(sourceId, isEs);
   const indices = indicesQuery.data?.items ?? [];
 
   const pickTable = (ref: string) => {
@@ -151,11 +305,84 @@ export function DatasetEditorDialog({
     if (!label.trim()) setLabel(ref.slice(dot + 1));
   };
 
+  const buildSource = useCallback(
+    async (): Promise<DatasetSource | null> => {
+      if (sourceMode === "connection") {
+        if (!sourceId || !query.trim()) return null;
+        return { kind: "connection", sourceId, query: query.trim() };
+      }
+      if (sourceMode === "file") {
+        let current = uploaded;
+        if (!current && file) current = await uploadFile.mutateAsync(file);
+        if (!current) return null;
+        setUploaded(current);
+        return {
+          kind: "file",
+          uploadRef: current.uploadRef,
+          filename: current.filename,
+          format: fileFormat,
+          ...(sheet.trim() ? { sheet: sheet.trim() } : {}),
+          ...(fileFormat === "csv" && delimiter ? { delimiter } : {}),
+        };
+      }
+      if (sourceMode === "google_drive") {
+        if (!driveConnectorId || !driveFile) return null;
+        return {
+          kind: "google_drive",
+          connectorId: driveConnectorId,
+          fileId: driveFile.id,
+          fileName: driveFile.name,
+          ...(driveFile.mimeType ? { mimeType: driveFile.mimeType } : {}),
+          // A native Sheet declares no format — it has none, and the server
+          // reads it through the Sheets API rather than downloading bytes.
+          ...(driveFile.isSheet ? {} : { format: inferFormat(driveFile.name) }),
+          ...(driveTab.trim() ? { sheet: driveTab.trim() } : {}),
+          ...(driveRange.trim() ? { range: driveRange.trim().toUpperCase() } : {}),
+        };
+      }
+      if (!storageUri.trim()) return null;
+      return {
+        kind: "object_storage",
+        provider: storageProvider,
+        uri: storageUri.trim(),
+        format: storageFormat,
+        ...(sheet.trim() ? { sheet: sheet.trim() } : {}),
+        ...(storageFormat === "csv" && delimiter ? { delimiter } : {}),
+      };
+    },
+    [
+      delimiter,
+      driveConnectorId,
+      driveFile,
+      driveRange,
+      driveTab,
+      file,
+      fileFormat,
+      query,
+      sheet,
+      sourceId,
+      sourceMode,
+      storageFormat,
+      storageProvider,
+      storageUri,
+      uploadFile,
+      uploaded,
+    ],
+  );
+
   const runPreview = useCallback(async () => {
-    if (!sourceId || !query.trim()) return;
     setPreviewError(null);
     try {
-      const result = await preview.mutateAsync({ sourceId, query });
+      const sourceDef = await buildSource();
+      if (!sourceDef) {
+        setPreviewError("Choose a source before previewing.");
+        return;
+      }
+      const result = await preview.mutateAsync(
+        sourceDef.kind === "connection"
+          ? { sourceId: sourceDef.sourceId, query: sourceDef.query, source: sourceDef }
+          : { source: sourceDef },
+      );
       setRows(result.rows ?? []);
       // The server already derived a field per result column. Adopt them when
       // the dataset has none; otherwise keep what the author curated and only
@@ -170,7 +397,7 @@ export function DatasetEditorDialog({
       setRows(null);
       setPreviewError(isApiError(err) ? err.message : "Preview failed.");
     }
-  }, [preview, query, sourceId]);
+  }, [buildSource, preview]);
 
   const setField = (key: string, patch: Partial<DatasetField>) =>
     setFields((current) => current.map((f) => (f.key === key ? { ...f, ...patch } : f)));
@@ -178,26 +405,36 @@ export function DatasetEditorDialog({
   const removeField = (key: string) => setFields((current) => current.filter((f) => f.key !== key));
 
   const saving = create.isPending || update.isPending;
-  const canSave = !!label.trim() && !!sourceId && !!query.trim() && !saving;
-
-  const close = () => onOpenChange(false);
+  const hasSource =
+    sourceMode === "connection"
+      ? !!sourceId && !!query.trim()
+      : sourceMode === "file"
+        ? !!uploaded || !!file
+        : sourceMode === "google_drive"
+          ? !!driveConnectorId && !!driveFile
+          : !!storageUri.trim();
+  const canSave = !!label.trim() && hasSource && !saving && !uploadFile.isPending;
 
   const save = async () => {
     if (!canSave) return;
+    const sourceDef = await buildSource();
+    if (!sourceDef) {
+      toast.error("Choose a source before saving.");
+      return;
+    }
     const body = {
       label: label.trim(),
-      sourceId,
-      query: query.trim(),
+      ...(sourceDef.kind === "connection" ? { sourceId: sourceDef.sourceId, query: sourceDef.query } : {}),
+      ...(sourceDef.kind !== "connection" ? { query: sourceText(sourceDef) } : {}),
+      source: sourceDef,
       fields,
       cache: ttl && ttl > 0 ? { ttlSeconds: ttl } : null,
     };
     try {
-      const saved = dataset
-        ? await update.mutateAsync({ id: dataset.id, body })
-        : await create.mutateAsync(body);
+      const saved = dataset ? await update.mutateAsync({ id: dataset.id, body }) : await create.mutateAsync(body);
       toast.success(dataset ? "Dataset updated." : "Dataset created.");
       onSaved?.(saved);
-      close();
+      onClose();
     } catch (err) {
       toast.error(isApiError(err) ? err.message : "Could not save the dataset.");
     }
@@ -210,30 +447,62 @@ export function DatasetEditorDialog({
   }, [rows]);
 
   return (
-    <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
-      <DialogContent className="flex max-h-[88vh] w-full max-w-[calc(100%-2rem)] flex-col sm:max-w-4xl">
-        <DialogHeader className="shrink-0">
-          <DialogTitle>{editing ? "Edit dataset" : "New dataset"}</DialogTitle>
-          <DialogDescription>
-            A dataset is a saved query over one connected source. Preview it to learn its columns —
-            everything downstream (fields, charts, policies) hangs off them.
-          </DialogDescription>
-        </DialogHeader>
+    <>
+      <DialogHeader className="shrink-0">
+        <DialogTitle>{editing ? "Edit dataset" : "New dataset"}</DialogTitle>
+        <DialogDescription>
+          A dataset can come from a connected query, an uploaded file, an object-storage URI, or a
+          file in Google Drive.
+          Preview it to learn its columns before charts, policies and alerts use them.
+        </DialogDescription>
+      </DialogHeader>
 
-        <div className="-mr-1 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label className="text-xs">Name</Label>
-              <Input
-                value={label}
-                onChange={(e) => setLabel(e.target.value)}
-                placeholder="Orders by branch"
-                className="h-9 text-sm"
-              />
-            </div>
+      <div className="-mr-1 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+        <div className="grid gap-2 sm:grid-cols-4">
+          {[
+            { value: "connection", label: "Connection", icon: Database },
+            { value: "file", label: "Upload", icon: Upload },
+            { value: "object_storage", label: "Storage URI", icon: Cloud },
+            { value: "google_drive", label: "Google Drive", icon: HardDrive },
+          ].map((mode) => {
+            const Icon = mode.icon;
+            return (
+              <button
+                key={mode.value}
+                type="button"
+                onClick={() => {
+                  setSourceMode(mode.value as typeof sourceMode);
+                  setRows(null);
+                  setPreviewError(null);
+                }}
+                className={cn(
+                  "flex cursor-pointer items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors",
+                  sourceMode === mode.value
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border text-muted-foreground hover:bg-muted",
+                )}
+              >
+                <Icon className="h-4 w-4" />
+                {mode.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label className="text-xs">Name</Label>
+            <Input
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              placeholder="Orders by branch"
+              className="h-9 text-sm"
+            />
+          </div>
+          {isConnection && (
             <div className="space-y-1.5">
               <Label className="text-xs">Source</Label>
-              <Select value={sourceId || undefined} onValueChange={(v) => setSourceId(v ?? "")}>
+              <Select value={sourceId || null} onValueChange={(v) => setSourceId(v ?? "")}>
                 <SelectTrigger className="h-9 w-full text-sm">
                   <SelectValue placeholder="Pick a source" />
                 </SelectTrigger>
@@ -246,282 +515,558 @@ export function DatasetEditorDialog({
                 </SelectContent>
               </Select>
             </div>
-          </div>
-
-          {sources.length === 0 && !sourcesQuery.isLoading && (
-            <p className="text-xs text-muted-foreground">
-              No PostgreSQL, MySQL or Elasticsearch source connected yet — connect one under Data
-              Sources first.
-            </p>
           )}
+        </div>
 
-          {source && (
-            <Tabs defaultValue={isSql ? "table" : "query"} className="space-y-3">
-              <TabsList>
-                {isSql && <TabsTrigger value="table">Pick a table</TabsTrigger>}
-                <TabsTrigger value="query">
-                  {isEs ? "Search body" : "Write the query"}
-                </TabsTrigger>
-              </TabsList>
+        {isConnection && sources.length === 0 && !sourcesQuery.isLoading && (
+          <p className="text-xs text-muted-foreground">
+            No PostgreSQL, MySQL or Elasticsearch source connected yet — connect one under Data
+            Sources first.
+          </p>
+        )}
 
-              {isSql && (
-                <TabsContent value="table" className="space-y-3">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Table</Label>
-                    <Select
-                      value={tableRef || undefined}
-                      onValueChange={(v) => pickTable(v ?? "")}
-                      disabled={schemasQuery.isLoading}
-                    >
-                      <SelectTrigger className="h-9 w-full text-sm">
-                        <SelectValue
-                          placeholder={
-                            schemasQuery.isLoading
-                              ? "Reading the schema..."
-                              : tables.length === 0
-                                ? "No tables found"
-                                : "Pick a table"
-                          }
-                        />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {tables.map((t) => (
-                          <SelectItem key={`${t.schema}.${t.name}`} value={`${t.schema}.${t.name}`}>
-                            {t.schema}.{t.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {schemasQuery.isError && (
-                      <p className="text-xs text-destructive">
-                        Could not read the schema — test the connection under Data Sources.
-                      </p>
-                    )}
-                  </div>
-
-                  {tableRef && (
-                    <div className="rounded-md border border-border bg-muted/20 p-3">
-                      <p className="text-xs text-muted-foreground">
-                        {tableQuery.isFetching
-                          ? "Reading columns..."
-                          : `${columns.length} columns`}
-                      </p>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {columns.map((c) => (
-                          <Badge key={c.name} variant="outline" className="text-[10px]">
-                            {c.name}
-                            {c.isPrimaryKey ? " · pk" : c.isForeignKey ? " · fk" : ""}
-                          </Badge>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </TabsContent>
-              )}
-
-              <TabsContent value="query" className="space-y-3">
-                {isEs && indices.length > 0 && (
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Index</Label>
-                    <Select
-                      value={undefined}
-                      onValueChange={(v) => {
-                        if (!v) return;
-                        setQuery(esStarter(v));
-                        if (!label.trim()) setLabel(v);
-                      }}
-                    >
-                      <SelectTrigger className="h-9 w-full text-sm">
-                        <SelectValue placeholder="Start from an index" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {indices.map((index) => (
-                          <SelectItem key={index} value={index}>
-                            {index}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                )}
-                <div className="space-y-1.5">
-                  <Label className="text-xs">
-                    {isEs ? 'Search body — JSON with a string "index"' : "Query"}
-                  </Label>
-                  <Textarea
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    spellCheck={false}
-                    rows={8}
-                    placeholder={
-                      isEs
-                        ? '{ "index": "logs-app-*", "size": 500 }'
-                        : "SELECT status, COUNT(*) AS orders FROM orders GROUP BY status"
-                    }
-                    className="min-h-40 font-mono text-xs"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    {"{{variable}}"} placeholders are bound as parameters at run time — never
-                    concatenated into the statement.
-                  </p>
-                </div>
-              </TabsContent>
-            </Tabs>
-          )}
-
-          <div className="flex flex-wrap items-center gap-3">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={!sourceId || !query.trim() || preview.isPending}
-              onClick={runPreview}
-            >
-              {preview.isPending ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Play className="mr-2 h-4 w-4" />
-              )}
-              Preview
-            </Button>
-            <div className="flex items-center gap-2">
-              <Label className="text-xs">Cache for</Label>
+        {isFile && (
+          <div className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-3">
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label className="text-xs">File</Label>
               <Input
-                type="number"
-                min={0}
-                value={ttl ?? ""}
-                onChange={(e) => setTtl(e.target.value === "" ? null : Number(e.target.value))}
-                placeholder={String(DEFAULT_TTL)}
-                className="h-8 w-24 text-xs"
+                type="file"
+                accept=".csv,.tsv,.xlsx,.xls,.parquet"
+                onChange={(e) => {
+                  const next = e.target.files?.[0] ?? null;
+                  setFile(next);
+                  setUploaded(null);
+                  setRows(null);
+                  if (next) {
+                    setFileFormat(inferFormat(next.name));
+                    if (!label.trim()) setLabel(next.name.replace(/\.[^.]+$/, ""));
+                  }
+                }}
+                className="h-9 text-sm"
               />
-              <span className="text-xs text-muted-foreground">
-                seconds {ttl && ttl > 0 ? "" : "· live query"}
-              </span>
-            </div>
-          </div>
-
-          {previewError && (
-            <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
-              {previewError}
-            </p>
-          )}
-
-          {rows && (
-            <div className="space-y-2">
               <p className="text-xs text-muted-foreground">
-                {rows.length} rows returned{rows.length > PREVIEW_ROWS ? ` · showing ${PREVIEW_ROWS}` : ""}
+                CSV, Excel and Parquet uploads are stored as dataset source metadata; large data
+                stays outside Postgres.
               </p>
-              {previewColumns.length > 0 ? (
-                <div className="max-h-56 overflow-auto rounded-md border border-border">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        {previewColumns.map((c) => (
-                          <TableHead key={c}>{c}</TableHead>
-                        ))}
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {rows.slice(0, PREVIEW_ROWS).map((row, i) => (
-                        <TableRow key={i}>
-                          {previewColumns.map((c) => (
-                            <TableCell key={c} className="max-w-56 truncate text-xs">
-                              {cellText((row as Record<string, unknown>)[c])}
-                            </TableCell>
-                          ))}
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              ) : (
-                <p className="text-xs text-muted-foreground">Query returned no rows.</p>
-              )}
             </div>
-          )}
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label className="text-xs">Fields</Label>
-              <span className="text-xs text-muted-foreground">
-                {fields.length === 0
-                  ? "Preview to derive them"
-                  : `${fields.length} declared`}
-              </span>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Format</Label>
+              <Select value={fileFormat} onValueChange={(v) => setFileFormat((v as DatasetFileFormat) ?? "csv")}>
+                <SelectTrigger className="h-9 w-full text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {FILE_FORMATS.map((format) => (
+                    <SelectItem key={format} value={format}>
+                      {format}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-            {fields.length === 0 ? (
-              <p className="rounded-md border border-dashed border-border p-3 text-xs text-muted-foreground">
-                A dataset with no declared fields still works — the columns are derived from each
-                result. Declaring them here fixes the labels and says which columns are measures.
-              </p>
-            ) : (
+            {fileFormat === "excel" && (
               <div className="space-y-1.5">
-                {fields.map((field) => (
-                  <div
-                    key={field.key}
-                    className="flex items-center gap-2 rounded-md border border-border p-2"
-                  >
-                    <span className="w-40 shrink-0 truncate font-mono text-xs text-muted-foreground">
-                      {field.key}
-                    </span>
-                    <Input
-                      value={field.label}
-                      onChange={(e) => setField(field.key, { label: e.target.value })}
-                      className="h-8 flex-1 text-xs"
-                    />
-                    <div className="flex shrink-0 overflow-hidden rounded-md border border-border">
-                      {(["dimension", "metric"] as const).map((kind) => (
-                        <button
-                          key={kind}
-                          type="button"
-                          onClick={() => setField(field.key, { kind })}
-                          className={cn(
-                            "flex cursor-pointer items-center gap-1 px-2 py-1 text-[11px] transition-colors",
-                            field.kind === kind
-                              ? "bg-primary/10 text-primary"
-                              : "text-muted-foreground hover:bg-muted",
-                          )}
-                        >
-                          {kind === "metric" ? (
-                            <Hash className="h-3 w-3" />
-                          ) : (
-                            <Tag className="h-3 w-3" />
-                          )}
-                          {kind}
-                        </button>
-                      ))}
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      onClick={() => removeField(field.key)}
-                      title="Remove field"
-                    >
-                      <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                    </Button>
-                  </div>
-                ))}
+                <Label className="text-xs">Sheet</Label>
+                <Input value={sheet} onChange={(e) => setSheet(e.target.value)} placeholder="Sheet1" />
+              </div>
+            )}
+            {fileFormat === "csv" && (
+              <div className="space-y-1.5">
+                <Label className="text-xs">Delimiter</Label>
+                <Input value={delimiter} onChange={(e) => setDelimiter(e.target.value)} placeholder="," />
+              </div>
+            )}
+            {uploaded && (
+              <div className="rounded-md border border-border bg-muted/20 p-3 sm:col-span-3">
+                <p className="text-xs text-muted-foreground">
+                  Uploaded {uploaded.filename} · {uploaded.sizeBytes.toLocaleString()} bytes
+                </p>
               </div>
             )}
           </div>
+        )}
+
+        {isDrive && (
+          <div className="space-y-3 rounded-md border border-border p-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Google Drive connection</Label>
+                <Select
+                  value={driveConnectorId || null}
+                  onValueChange={(v) => {
+                    setDriveConnectorId(v ?? "");
+                    setDriveFile(null);
+                    setDriveTab("");
+                    setRows(null);
+                  }}
+                >
+                  <SelectTrigger className="h-9 w-full text-sm">
+                    <SelectValue placeholder="Pick a connection" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {driveConnectors.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Find a file</Label>
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={driveSearch}
+                    onChange={(e) => setDriveSearch(e.target.value)}
+                    placeholder="Q3 orders"
+                    className="h-9 pl-8 text-sm"
+                    disabled={!driveConnectorId}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {driveConnectors.length === 0 && !sourcesQuery.isLoading && (
+              <p className="text-xs text-muted-foreground">
+                No Google Drive connection yet — add one under Settings → Data Sources, then share
+                the files you want with its service account address.
+              </p>
+            )}
+
+            {driveConnectorId && (
+              <div className="max-h-56 overflow-y-auto rounded-md border border-border/60">
+                {driveFilesQuery.isLoading && (
+                  <p className="p-3 text-xs text-muted-foreground">Reading Drive…</p>
+                )}
+                {driveFilesQuery.error && (
+                  <p className="p-3 text-xs text-destructive">
+                    {isApiError(driveFilesQuery.error)
+                      ? driveFilesQuery.error.message
+                      : "Could not list Drive files."}
+                  </p>
+                )}
+                {/* An empty list is the normal first state, and it means one
+                    specific thing: nothing has been shared with the service
+                    account yet. Saying "no files" would send people looking for
+                    a broken connection instead. */}
+                {!driveFilesQuery.isLoading &&
+                  !driveFilesQuery.error &&
+                  (driveFilesQuery.data?.items.length ?? 0) === 0 && (
+                    <p className="p-3 text-xs text-muted-foreground">
+                      This service account cannot see any spreadsheet yet. Open the file in Google
+                      Drive, press Share, and add the connection&apos;s client_email address as a
+                      Viewer.
+                    </p>
+                  )}
+                {(driveFilesQuery.data?.items ?? []).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setDriveFile(item);
+                      setDriveTab("");
+                      setRows(null);
+                      setPreviewError(null);
+                      if (!label.trim()) setLabel(item.name.replace(/\.[^.]+$/, ""));
+                    }}
+                    className={cn(
+                      "flex w-full cursor-pointer items-center gap-2 border-b border-border/40 px-3 py-2 text-left text-sm last:border-b-0 transition-colors",
+                      driveFile?.id === item.id ? "bg-primary/10 text-primary" : "hover:bg-muted",
+                    )}
+                  >
+                    <FileSpreadsheet className="h-4 w-4 shrink-0" />
+                    <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {item.isSheet ? "Sheet" : fileSize(item.sizeBytes) || inferFormat(item.name)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {driveFile && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Tab</Label>
+                  {driveFile.isSheet ? (
+                    <Select
+                      value={driveTab || null}
+                      onValueChange={(v) => {
+                        setDriveTab(v ?? "");
+                        setRows(null);
+                      }}
+                    >
+                      <SelectTrigger className="h-9 w-full text-sm">
+                        <SelectValue placeholder={driveSheetsQuery.isLoading ? "Reading tabs…" : "First tab"} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {driveTabs.map((tab) => (
+                          <SelectItem key={tab} value={tab}>
+                            {tab}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Input
+                      value={driveTab}
+                      onChange={(e) => setDriveTab(e.target.value)}
+                      placeholder="Sheet1 (Excel only)"
+                      className="h-9 text-sm"
+                    />
+                  )}
+                </div>
+                {driveFile.isSheet && (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Range (optional)</Label>
+                    <Input
+                      value={driveRange}
+                      onChange={(e) => setDriveRange(e.target.value)}
+                      placeholder="B2:H"
+                      className="h-9 font-mono text-xs"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      For a sheet whose table does not start at A1. The first row in range is the
+                      header.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {isStorage && (
+          <div className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Provider</Label>
+              <Select
+                value={storageProvider}
+                onValueChange={(v) => setStorageProvider((v as DatasetStorageProvider) ?? "s3")}
+              >
+                <SelectTrigger className="h-9 w-full text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {STORAGE_PROVIDERS.map((provider) => (
+                    <SelectItem key={provider} value={provider}>
+                      {provider.toUpperCase()}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Format</Label>
+              <Select
+                value={storageFormat}
+                onValueChange={(v) => setStorageFormat((v as DatasetFileFormat) ?? "parquet")}
+              >
+                <SelectTrigger className="h-9 w-full text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {FILE_FORMATS.map((format) => (
+                    <SelectItem key={format} value={format}>
+                      {format}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5 sm:col-span-3">
+              <Label className="text-xs">URI</Label>
+              <Input
+                value={storageUri}
+                onChange={(e) => {
+                  setStorageUri(e.target.value);
+                  setRows(null);
+                  if (!label.trim()) setLabel(e.target.value.split("/").pop()?.replace(/\.[^.]+$/, "") ?? "");
+                }}
+                placeholder="s3://bucket/path/table.parquet"
+                className="font-mono text-xs"
+              />
+            </div>
+            {storageFormat === "excel" && (
+              <div className="space-y-1.5">
+                <Label className="text-xs">Sheet</Label>
+                <Input value={sheet} onChange={(e) => setSheet(e.target.value)} placeholder="Sheet1" />
+              </div>
+            )}
+            {storageFormat === "csv" && (
+              <div className="space-y-1.5">
+                <Label className="text-xs">Delimiter</Label>
+                <Input value={delimiter} onChange={(e) => setDelimiter(e.target.value)} placeholder="," />
+              </div>
+            )}
+          </div>
+        )}
+
+        {isConnection && source && (
+          <Tabs defaultValue={isSql ? "table" : "query"} className="space-y-3">
+            <TabsList>
+              {isSql && <TabsTrigger value="table">Pick a table</TabsTrigger>}
+              <TabsTrigger value="query">{isEs ? "Search body" : "Write the query"}</TabsTrigger>
+            </TabsList>
+
+            {isSql && (
+              <TabsContent value="table" className="space-y-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Table</Label>
+                  <Select
+                    value={tableRef || null}
+                    onValueChange={(v) => pickTable(v ?? "")}
+                    disabled={schemasQuery.isLoading}
+                  >
+                    <SelectTrigger className="h-9 w-full text-sm">
+                      <SelectValue
+                        placeholder={
+                          schemasQuery.isLoading
+                            ? "Reading the schema..."
+                            : tables.length === 0
+                              ? "No tables found"
+                              : "Pick a table"
+                        }
+                      />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {tables.map((t) => (
+                        <SelectItem key={`${t.schema}.${t.name}`} value={`${t.schema}.${t.name}`}>
+                          {t.schema}.{t.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {schemasQuery.isError && (
+                    <p className="text-xs text-destructive">
+                      Could not read the schema — test the connection under Data Sources.
+                    </p>
+                  )}
+                </div>
+
+                {tableRef && (
+                  <div className="rounded-md border border-border bg-muted/20 p-3">
+                    <p className="text-xs text-muted-foreground">
+                      {tableQuery.isFetching ? "Reading columns..." : `${columns.length} columns`}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {columns.map((c) => (
+                        <Badge key={c.name} variant="outline" className="text-[10px]">
+                          {c.name}
+                          {c.isPrimaryKey ? " · pk" : c.isForeignKey ? " · fk" : ""}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </TabsContent>
+            )}
+
+            <TabsContent value="query" className="space-y-3">
+              {isEs && indices.length > 0 && (
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Index</Label>
+                  {/* An action picker, not a field: it seeds the query and keeps
+                      showing its placeholder, so the value stays null for the
+                      lifetime of the component rather than flipping to controlled. */}
+                  <Select
+                    value={null}
+                    onValueChange={(v) => {
+                      if (!v) return;
+                      setQuery(esStarter(v));
+                      if (!label.trim()) setLabel(v);
+                    }}
+                  >
+                    <SelectTrigger className="h-9 w-full text-sm">
+                      <SelectValue placeholder="Start from an index" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {indices.map((index) => (
+                        <SelectItem key={index} value={index}>
+                          {index}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              <div className="space-y-1.5">
+                <Label className="text-xs">
+                  {isEs ? 'Search body — JSON with a string "index"' : "Query"}
+                </Label>
+                <Textarea
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  spellCheck={false}
+                  rows={8}
+                  placeholder={
+                    isEs
+                      ? '{ "index": "logs-app-*", "size": 500 }'
+                      : "SELECT status, COUNT(*) AS orders FROM orders GROUP BY status"
+                  }
+                  className="min-h-40 font-mono text-xs"
+                />
+                <p className="text-xs text-muted-foreground">
+                  {"{{variable}}"} placeholders are bound as parameters at run time — never
+                  concatenated into the statement.
+                </p>
+              </div>
+            </TabsContent>
+          </Tabs>
+        )}
+
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!hasSource || preview.isPending || uploadFile.isPending}
+            onClick={runPreview}
+          >
+            {preview.isPending || uploadFile.isPending ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Play className="mr-2 h-4 w-4" />
+            )}
+            Preview
+          </Button>
+          <div className="flex items-center gap-2">
+            <Label className="text-xs">Cache for</Label>
+            <Input
+              type="number"
+              min={0}
+              value={ttl ?? ""}
+              onChange={(e) => setTtl(e.target.value === "" ? null : Number(e.target.value))}
+              placeholder={String(DEFAULT_TTL)}
+              className="h-8 w-24 text-xs"
+            />
+            <span className="text-xs text-muted-foreground">
+              seconds {ttl && ttl > 0 ? "" : "· live query"}
+            </span>
+          </div>
         </div>
 
-        <DialogFooter className="shrink-0">
-          <Button variant="outline" size="sm" onClick={close}>
-            Cancel
-          </Button>
-          <Button size="sm" disabled={!canSave} onClick={save}>
-            {saving ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : editing ? (
-              <Table2 className="mr-2 h-4 w-4" />
+        {previewError && (
+          <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
+            {previewError}
+          </p>
+        )}
+
+        {rows && (
+          <div className="space-y-2">
+            <p className="text-xs text-muted-foreground">
+              {rows.length} rows returned
+              {rows.length > PREVIEW_ROWS ? ` · showing ${PREVIEW_ROWS}` : ""}
+            </p>
+            {previewColumns.length > 0 ? (
+              <div className="max-h-56 overflow-auto rounded-md border border-border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      {previewColumns.map((c) => (
+                        <TableHead key={c}>{c}</TableHead>
+                      ))}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {rows.slice(0, PREVIEW_ROWS).map((row, i) => (
+                      <TableRow key={i}>
+                        {previewColumns.map((c) => (
+                          <TableCell key={c} className="max-w-56 truncate text-xs">
+                            {cellText((row as Record<string, unknown>)[c])}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
             ) : (
-              <Plus className="mr-2 h-4 w-4" />
+              <p className="text-xs text-muted-foreground">Query returned no rows.</p>
             )}
-            {editing ? "Save changes" : "Create dataset"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </div>
+        )}
+
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <Label className="text-xs">Fields</Label>
+            <span className="text-xs text-muted-foreground">
+              {fields.length === 0 ? "Preview to derive them" : `${fields.length} declared`}
+            </span>
+          </div>
+          {fields.length === 0 ? (
+            <p className="rounded-md border border-dashed border-border p-3 text-xs text-muted-foreground">
+              A dataset with no declared fields still works — the columns are derived from each
+              result. Declaring them here fixes the labels and says which columns are measures.
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {fields.map((field) => (
+                <div
+                  key={field.key}
+                  className="flex items-center gap-2 rounded-md border border-border p-2"
+                >
+                  <span className="w-40 shrink-0 truncate font-mono text-xs text-muted-foreground">
+                    {field.key}
+                  </span>
+                  <Input
+                    value={field.label}
+                    onChange={(e) => setField(field.key, { label: e.target.value })}
+                    className="h-8 flex-1 text-xs"
+                  />
+                  <div className="flex shrink-0 overflow-hidden rounded-md border border-border">
+                    {(["dimension", "metric"] as const).map((kind) => (
+                      <button
+                        key={kind}
+                        type="button"
+                        onClick={() => setField(field.key, { kind })}
+                        className={cn(
+                          "flex cursor-pointer items-center gap-1 px-2 py-1 text-[11px] transition-colors",
+                          field.kind === kind
+                            ? "bg-primary/10 text-primary"
+                            : "text-muted-foreground hover:bg-muted",
+                        )}
+                      >
+                        {kind === "metric" ? (
+                          <Hash className="h-3 w-3" />
+                        ) : (
+                          <Tag className="h-3 w-3" />
+                        )}
+                        {kind}
+                      </button>
+                    ))}
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => removeField(field.key)}
+                    title="Remove field"
+                  >
+                    <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <DialogFooter className="shrink-0">
+        <Button variant="outline" size="sm" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button size="sm" disabled={!canSave} onClick={save}>
+          {saving ? (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          ) : editing ? (
+            <Table2 className="mr-2 h-4 w-4" />
+          ) : (
+            <Plus className="mr-2 h-4 w-4" />
+          )}
+          {editing ? "Save changes" : "Create dataset"}
+        </Button>
+      </DialogFooter>
+    </>
   );
 }
 

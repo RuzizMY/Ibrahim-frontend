@@ -22,6 +22,16 @@ interface LayoutStore {
   /** Expansion state of the sidebar page tree, keyed by page id. */
   expandedPages: Record<string, boolean>;
   toggleExpandedPage: (pageId: string) => void;
+
+  /**
+   * The docked assistant (the logo button in the topbar). It is a separate flag
+   * from `isRightPanelOpen` on purpose: the dock is non-modal and survives a page
+   * opening its own detail drawer, so folding the two together would make one
+   * close the other.
+   */
+  isAssistantDockOpen: boolean;
+  toggleAssistantDock: () => void;
+  closeAssistantDock: () => void;
 }
 
 export const useLayoutStore = create<LayoutStore>()((set) => ({
@@ -49,4 +59,8 @@ export const useLayoutStore = create<LayoutStore>()((set) => ({
   expandedPages: {},
   toggleExpandedPage: (pageId) =>
     set((state) => ({ expandedPages: { ...state.expandedPages, [pageId]: !state.expandedPages[pageId] } })),
+
+  isAssistantDockOpen: false,
+  toggleAssistantDock: () => set((state) => ({ isAssistantDockOpen: !state.isAssistantDockOpen })),
+  closeAssistantDock: () => set({ isAssistantDockOpen: false }),
 }));

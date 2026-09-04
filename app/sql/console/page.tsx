@@ -392,7 +392,7 @@ export default function SqlConsolePage() {
   };
 
   return (
-    <div className="flex flex-col h-full bg-background">
+    <div className="flex flex-col h-full">
       {/* Header: title + data source picker */}
       <div className="bg-card border-b border-border px-4 py-3 flex items-center justify-between gap-4 shrink-0">
         <div className="flex items-center gap-3 min-w-0">

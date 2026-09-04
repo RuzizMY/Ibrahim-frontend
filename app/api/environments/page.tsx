@@ -124,7 +124,7 @@ export default function ApiEnvironmentsPage() {
   const colId = selectedColId || collections[0]?.id || "";
 
   return (
-    <div className="h-full overflow-y-auto bg-background">
+    <div className="h-full overflow-y-auto">
       <div className="p-6 space-y-6 max-w-4xl">
 
         {/* Header */}

@@ -95,19 +95,31 @@ export interface AnalyticsAlertPreset {
   metric?: string;
   name?: string;
   labels?: Record<string, string>;
+  agg?: Agg;
+  timeField?: string;
+  window?: string;
+  compare?: Compare;
+  operator?: BaseRuleDraft["operator"];
+  threshold?: string;
+  description?: string;
 }
 
 function draftFromRule(rule: AlertRule | null, preset?: AnalyticsAlertPreset): Draft {
   const query = rule?.condition?.query;
   const analytics = query?.kind === "analytics" ? query : null;
   return {
-    ...baseDraftFromRule(rule, { name: preset?.name }),
+    ...baseDraftFromRule(rule, {
+      name: preset?.name,
+      operator: preset?.operator,
+      threshold: preset?.threshold,
+    }),
+    description: rule?.description ?? preset?.description ?? "",
     datasetId: analytics?.datasetId ?? preset?.datasetId ?? "",
     metric: analytics?.metric ?? preset?.metric ?? "",
-    agg: (analytics?.agg as Agg | undefined) ?? "",
-    timeField: analytics?.timeField ?? "",
-    window: analytics?.window ?? "1h",
-    compare: (analytics?.compare as Compare | undefined) ?? "none",
+    agg: (analytics?.agg as Agg | undefined) ?? preset?.agg ?? "",
+    timeField: analytics?.timeField ?? preset?.timeField ?? "",
+    window: analytics?.window ?? preset?.window ?? "1h",
+    compare: (analytics?.compare as Compare | undefined) ?? preset?.compare ?? "none",
   };
 }
 

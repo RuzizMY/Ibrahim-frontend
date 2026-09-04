@@ -91,8 +91,36 @@ export interface ApiEnvironmentDto {
   updatedAt: string;
 }
 
+/** A send with nothing saved behind it — the whole request travels in the body. */
+export interface AdhocSendInput {
+  method: HttpMethod;
+  url: string;
+  headers?: KeyValue[];
+  query?: KeyValue[];
+  body?: string;
+  auth?: ItemAuth;
+  /** Left to the server to substitute; the caller may resolve them instead. */
+  variables?: Record<string, string>;
+  timeoutMs?: number;
+}
+
+/** What both send paths answer with. */
+export interface SendResult {
+  status: number;
+  statusText: string;
+  headers: Record<string, string>;
+  body: string;
+  elapsedMs: number;
+  sizeBytes: number;
+}
+
 /** Overrides sent alongside a request so the server executes the resolved call. */
 export interface SendOverrides {
+  /**
+   * The method the editor is showing. Omitted, the server uses the stored one —
+   * which is what a method changed but not yet saved used to fall back to.
+   */
+  method?: HttpMethod;
   url?: string;
   headers?: KeyValue[];
   query?: KeyValue[];
@@ -255,6 +283,12 @@ export const apiBuilder = {
         environmentId?: string;
       },
     ) => post<unknown>(`/api-requests/${id}/send`, { body: body ?? {} }),
+    /**
+     * Send a request that is not stored anywhere (the API catalog's "Try it").
+     * Same server-side path as a saved send — SSRF guard included — so trying a
+     * documented operation never has to write it into a collection first.
+     */
+    sendAdhoc: (body: AdhocSendInput) => post<SendResult>("/api-requests/send", { body }),
   },
   endpoints: {
     list: (query?: ListQuery) => get<Page<RuntimeEndpoint>>("/endpoints", { query }),

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import {
   Select,
@@ -54,10 +55,10 @@ import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { api, isApiError } from "@/lib/api";
 import { CloudAccountsPanel } from "@/components/cloud/CloudAccountsPanel";
-import { CloudflareConnectPanel } from "@/components/cloudflare/CloudflareConnectPanel";
 import { GitConnectionsPanel } from "@/components/settings/GitConnectionsPanel";
 import { FirewallPanel } from "@/components/settings/FirewallPanel";
 import { SigningKeyPanel } from "@/components/settings/SigningKeyPanel";
+import { EgressPanel } from "@/components/settings/EgressPanel";
 import { ApiTokensPanel } from "./ApiTokensPanel";
 import { MembersPanel } from "./MembersPanel";
 
@@ -94,6 +95,16 @@ function PGIcon({ color }: { color: string }) {
       <circle cx="10" cy="19" r="2" fill={color} />
       <circle cx="16" cy="19" r="2" fill={color} />
       <circle cx="22" cy="19" r="2" fill={color} />
+    </svg>
+  );
+}
+
+function DriveIcon({ color }: { color: string }) {
+  return (
+    <svg viewBox="0 0 32 32" fill="none" className="h-7 w-7">
+      <path d="M12 4h8l8 14h-8L12 4z" fill={color} opacity="0.9" />
+      <path d="M12 4 4 18l4 7 8-14-4-7z" fill={color} opacity="0.45" />
+      <path d="M8 25h16l4-7H12l-4 7z" fill={color} opacity="0.65" />
     </svg>
   );
 }
@@ -195,6 +206,26 @@ function TeamsIcon({ color }: { color: string }) {
   );
 }
 
+function StorageIcon({ color }: { color: string }) {
+  return (
+    <svg viewBox="0 0 32 32" fill="none" className="h-7 w-7">
+      <rect x="5" y="7" width="22" height="18" rx="3" fill={color} opacity="0.14" />
+      <path d="M7 12 h18 M7 18 h18" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
+      <circle cx="11" cy="12" r="1.2" fill={color} />
+      <circle cx="11" cy="18" r="1.2" fill={color} />
+    </svg>
+  );
+}
+
+function SupabaseIcon({ color }: { color: string }) {
+  return (
+    <svg viewBox="0 0 32 32" fill="none" className="h-7 w-7">
+      <path d="M18 4 8 18 h8 l-2 10 10-14 h-8 l2-10Z" fill={color} opacity="0.8" />
+      <path d="M18 4 8 18 h8" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 const CONNECTORS: ConnectorMeta[] = [
   {
     id: "elasticsearch",
@@ -240,6 +271,51 @@ const CONNECTORS: ConnectorMeta[] = [
     accent: "#9B72D0",
     accentDim: "rgba(155,114,208,0.12)",
     icon: <BearerIcon color="#9B72D0" />,
+  },
+  {
+    id: "google_drive",
+    name: "Google Drive",
+    tagline: "Sheets & files as datasets",
+    category: "data",
+    accent: "#2AA05A",
+    accentDim: "rgba(42,160,90,0.12)",
+    icon: <DriveIcon color="#2AA05A" />,
+  },
+  {
+    id: "aws_s3",
+    name: "AWS S3",
+    tagline: "Object storage for datasets",
+    category: "data",
+    accent: "#E39B26",
+    accentDim: "rgba(227,155,38,0.12)",
+    icon: <StorageIcon color="#E39B26" />,
+  },
+  {
+    id: "cloudflare_r2",
+    name: "Cloudflare R2",
+    tagline: "S3-compatible lake storage",
+    category: "data",
+    accent: "#F48120",
+    accentDim: "rgba(244,129,32,0.12)",
+    icon: <StorageIcon color="#F48120" />,
+  },
+  {
+    id: "minio",
+    name: "MinIO",
+    tagline: "Self-hosted S3-compatible storage",
+    category: "data",
+    accent: "#C72E49",
+    accentDim: "rgba(199,46,73,0.12)",
+    icon: <StorageIcon color="#C72E49" />,
+  },
+  {
+    id: "supabase",
+    name: "Supabase",
+    tagline: "Postgres, API and storage",
+    category: "data",
+    accent: "#3ECF8E",
+    accentDim: "rgba(62,207,142,0.12)",
+    icon: <SupabaseIcon color="#3ECF8E" />,
   },
   {
     id: "telegram",
@@ -309,6 +385,11 @@ function primaryFilled(type: ConnectorType, vals: FormValues): boolean {
     case "mysql": return !!vals.host;
     case "mongodb": return !!(vals.uri || vals.database);
     case "bearer": return !!vals.token;
+    case "google_drive": return !!vals.serviceAccountJson;
+    case "aws_s3": return !!(vals.bucket && vals.accessKeyId && vals.secretAccessKey);
+    case "cloudflare_r2": return !!(vals.accountId && vals.bucket && vals.accessKeyId && vals.secretAccessKey);
+    case "minio": return !!(vals.endpoint && vals.bucket && vals.accessKeyId && vals.secretAccessKey);
+    case "supabase": return !!(vals.projectUrl && (vals.serviceRoleKey || vals.anonKey || vals.databaseUrl || vals.password));
     case "telegram": return !!vals.botToken;
     case "email_smtp": return !!(vals.host && vals.fromEmail);
     case "resend": return !!(vals.apiKey && vals.fromEmail);
@@ -556,6 +637,208 @@ function BearerForm({ values, onChange }: { values: FormValues; onChange: (k: st
   );
 }
 
+/**
+ * PLAN_12 D0.3 — Google Drive as a dataset source.
+ *
+ * A service-account key rather than an OAuth sign-in, because a dashboard
+ * refreshes at 3am when nobody is there to consent. The trade is that access is
+ * granted by SHARING: the account starts able to see nothing at all, so the
+ * client_email below is the whole setup instruction, and it is read out of the
+ * pasted key rather than typed.
+ */
+function GoogleDriveForm({ values, onChange }: { values: FormValues; onChange: (k: string, v: string) => void }) {
+  const applyKey = (raw: string) => {
+    onChange("serviceAccountJson", raw);
+    // The browser is holding the key at this instant anyway, so reading the two
+    // public fields out of it here costs nothing and saves a round trip.
+    try {
+      const parsed = JSON.parse(raw) as { client_email?: string; project_id?: string };
+      if (parsed.client_email) onChange("clientEmail", parsed.client_email);
+      if (parsed.project_id) onChange("projectId", parsed.project_id);
+    } catch {
+      /* half-pasted JSON is the normal state of this field while typing */
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <Field label="Service Account Key (JSON)" full>
+        <Textarea
+          value={values.serviceAccountJson}
+          onChange={(e) => applyKey(e.target.value)}
+          placeholder={'{\n  "type": "service_account",\n  "client_email": "...@....iam.gserviceaccount.com",\n  "private_key": "-----BEGIN PRIVATE KEY-----\\n..."\n}'}
+          rows={6}
+          className="font-mono text-xs bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20"
+        />
+        <p className="mt-1.5 text-xs text-muted-foreground">
+          Google Cloud Console → IAM &amp; Admin → Service Accounts → Keys → Add key (JSON). Enable
+          the Drive API and the Sheets API on the same project. The key is stored in the vault and
+          never sent back to the browser.
+        </p>
+      </Field>
+      {values.clientEmail && (
+        <div className="rounded-md border border-border/60 bg-muted/30 p-3">
+          <p className="text-xs text-muted-foreground">
+            Share each spreadsheet or folder with this address (Viewer is enough) — until you do,
+            the connection works but sees nothing:
+          </p>
+          <p className="mt-1 font-mono text-xs break-all text-foreground">{values.clientEmail}</p>
+        </div>
+      )}
+      <FieldRow>
+        <Field label="Project ID">
+          <Input value={values.projectId} onChange={(e) => onChange("projectId", e.target.value)} placeholder="ibrahim-analytics" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+        </Field>
+        <Field label="Default Folder ID (optional)">
+          <Input value={values.folderId} onChange={(e) => onChange("folderId", e.target.value)} placeholder="1AbC_dEfGh…" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+        </Field>
+      </FieldRow>
+    </div>
+  );
+}
+
+function ObjectStorageForm({
+  type,
+  values,
+  onChange,
+}: {
+  type: Extract<ConnectorType, "aws_s3" | "cloudflare_r2" | "minio">;
+  values: FormValues;
+  onChange: (k: string, v: string) => void;
+}) {
+  const r2 = type === "cloudflare_r2";
+  const minio = type === "minio";
+  const endpointPlaceholder = r2
+    ? "https://<account-id>.r2.cloudflarestorage.com"
+    : minio
+      ? "https://minio.example.com"
+      : "Optional S3-compatible endpoint";
+
+  return (
+    <div className="space-y-4">
+      {r2 && (
+        <Field label="Cloudflare Account ID" full>
+          <Input value={values.accountId} onChange={(e) => onChange("accountId", e.target.value)} placeholder="0123456789abcdef0123456789abcdef" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+        </Field>
+      )}
+      <FieldRow>
+        <Field label="Bucket">
+          <Input value={values.bucket} onChange={(e) => onChange("bucket", e.target.value)} placeholder="analytics-lake" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+        </Field>
+        <Field label="Prefix">
+          <Input value={values.prefix} onChange={(e) => onChange("prefix", e.target.value)} placeholder="datasets/" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+        </Field>
+      </FieldRow>
+      <Field label={minio || r2 ? "Endpoint" : "Endpoint override"} full>
+        <Input value={values.endpoint} onChange={(e) => onChange("endpoint", e.target.value)} placeholder={endpointPlaceholder} className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+      </Field>
+      <FieldRow>
+        <Field label="Access Key ID">
+          <SecretInput id={`${type}-access-key`} value={values.accessKeyId} onChange={(v) => onChange("accessKeyId", v)} placeholder="AKIA…" />
+        </Field>
+        <Field label="Secret Access Key">
+          <SecretInput id={`${type}-secret-key`} value={values.secretAccessKey} onChange={(v) => onChange("secretAccessKey", v)} />
+        </Field>
+      </FieldRow>
+      {type === "aws_s3" && (
+        <Field label="Session Token (optional)" full>
+          <SecretInput id="aws-s3-session-token" value={values.sessionToken} onChange={(v) => onChange("sessionToken", v)} />
+        </Field>
+      )}
+      <FieldRow>
+        <Field label="Region">
+          <Input value={values.region} onChange={(e) => onChange("region", e.target.value)} placeholder="us-east-1" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+        </Field>
+        <Field label="Path-style URLs">
+          <Select value={values.forcePathStyle} onValueChange={(v) => onChange("forcePathStyle", v ?? "")}>
+            <SelectTrigger className="bg-muted/40 border-border/60 focus:ring-[var(--conn-accent)]/20">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="false">Disabled</SelectItem>
+              <SelectItem value="true">Enabled</SelectItem>
+            </SelectContent>
+          </Select>
+        </Field>
+      </FieldRow>
+      {minio && (
+        <Field label="Verify TLS Certificate">
+          <Select value={values.sslVerify} onValueChange={(v) => onChange("sslVerify", v ?? "")}>
+            <SelectTrigger className="bg-muted/40 border-border/60 focus:ring-[var(--conn-accent)]/20">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="true">Enabled</SelectItem>
+              <SelectItem value="false">Disabled (insecure)</SelectItem>
+            </SelectContent>
+          </Select>
+        </Field>
+      )}
+    </div>
+  );
+}
+
+function SupabaseForm({ values, onChange }: { values: FormValues; onChange: (k: string, v: string) => void }) {
+  return (
+    <div className="space-y-4">
+      <Field label="Project URL" full>
+        <Input value={values.projectUrl} onChange={(e) => onChange("projectUrl", e.target.value)} placeholder="https://abcxyz.supabase.co" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+      </Field>
+      <FieldRow>
+        <Field label="Anon Key">
+          <SecretInput id="supabase-anon-key" value={values.anonKey} onChange={(v) => onChange("anonKey", v)} placeholder="eyJhbGciOiJIUzI1NiIs…" />
+        </Field>
+        <Field label="Service Role Key">
+          <SecretInput id="supabase-service-role-key" value={values.serviceRoleKey} onChange={(v) => onChange("serviceRoleKey", v)} placeholder="eyJhbGciOiJIUzI1NiIs…" />
+        </Field>
+      </FieldRow>
+      <Field label="Database URL (optional)" full>
+        <SecretInput id="supabase-database-url" value={values.databaseUrl} onChange={(v) => onChange("databaseUrl", v)} placeholder="postgresql://postgres:password@db.project.supabase.co:5432/postgres" />
+      </Field>
+      <div className="flex items-center gap-2 my-1">
+        <div className="flex-1 h-px bg-border/60" />
+        <span className="text-xs text-muted-foreground px-2">or fill database fields</span>
+        <div className="flex-1 h-px bg-border/60" />
+      </div>
+      <FieldRow>
+        <Field label="Host">
+          <Input value={values.host} onChange={(e) => onChange("host", e.target.value)} placeholder="db.abcxyz.supabase.co" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+        </Field>
+        <Field label="Port">
+          <Input value={values.port} onChange={(e) => onChange("port", e.target.value)} placeholder="5432" type="number" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+        </Field>
+      </FieldRow>
+      <FieldRow>
+        <Field label="Database">
+          <Input value={values.database} onChange={(e) => onChange("database", e.target.value)} placeholder="postgres" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+        </Field>
+        <Field label="Username">
+          <Input value={values.username} onChange={(e) => onChange("username", e.target.value)} placeholder="postgres" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+        </Field>
+      </FieldRow>
+      <FieldRow>
+        <Field label="Password">
+          <SecretInput id="supabase-password" value={values.password} onChange={(v) => onChange("password", v)} />
+        </Field>
+        <Field label="SSL Mode">
+          <Select value={values.sslMode} onValueChange={(v) => onChange("sslMode", v ?? "")}>
+            <SelectTrigger className="bg-muted/40 border-border/60 focus:ring-[var(--conn-accent)]/20">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="disable">Disable</SelectItem>
+              <SelectItem value="allow">Allow</SelectItem>
+              <SelectItem value="prefer">Prefer</SelectItem>
+              <SelectItem value="require">Require</SelectItem>
+              <SelectItem value="verify-full">Verify Full</SelectItem>
+            </SelectContent>
+          </Select>
+        </Field>
+      </FieldRow>
+    </div>
+  );
+}
+
 function TelegramForm({ values, onChange }: { values: FormValues; onChange: (k: string, v: string) => void }) {
   return (
     <div className="space-y-4">
@@ -737,6 +1020,11 @@ function ConnectorForm({ type, values, onChange }: { type: ConnectorType; values
     case "mysql": return <MySQLForm values={values} onChange={onChange} />;
     case "mongodb": return <MongoDBForm values={values} onChange={onChange} />;
     case "bearer": return <BearerForm values={values} onChange={onChange} />;
+    case "google_drive": return <GoogleDriveForm values={values} onChange={onChange} />;
+    case "aws_s3": return <ObjectStorageForm type="aws_s3" values={values} onChange={onChange} />;
+    case "cloudflare_r2": return <ObjectStorageForm type="cloudflare_r2" values={values} onChange={onChange} />;
+    case "minio": return <ObjectStorageForm type="minio" values={values} onChange={onChange} />;
+    case "supabase": return <SupabaseForm values={values} onChange={onChange} />;
     case "telegram": return <TelegramForm values={values} onChange={onChange} />;
     case "email_smtp": return <SmtpForm values={values} onChange={onChange} />;
     case "resend": return <ResendForm values={values} onChange={onChange} />;
@@ -1296,12 +1584,14 @@ const TABS = [
   { id: "sources", label: "Data Sources", title: "Data Sources" },
   { id: "notifications", label: "Integrations", title: "Notification Integrations" },
   { id: "cloud", label: "Cloud", title: "Cloud Accounts" },
-  { id: "cloudflare", label: "Cloudflare", title: "Cloudflare" },
   { id: "git", label: "Git", title: "Git Connections" },
   // PLAN_11 R2 §42 — the workspace cosign key builds sign pushed images with
   { id: "signing", label: "Signing", title: "Image Signing" },
   // The platform's own edge rules — NOT Cloudflare's. See CLOUDFLARE.md §8.1.
   { id: "firewall", label: "Edge Firewall", title: "Edge Firewall Rules (platform)" },
+  // §22.4 — which private hosts the SERVER may fetch. Inbound rules live on the
+  // Edge Firewall tab; this is the outbound side, and they are not the same object.
+  { id: "egress", label: "Server Egress", title: "Server Egress Allow-list" },
   { id: "tokens", label: "API Tokens", title: "API Tokens" },
   { id: "members", label: "Members", title: "Members" },
 ] as const;
@@ -1311,6 +1601,15 @@ type TabId = (typeof TABS)[number]["id"];
 export default function SettingsPage() {
   const [view, setView] = useState<TabId>("sources");
   const active = TABS.find((t) => t.id === view)!;
+
+  // `?tab=cloud` — Cloudflare no longer has its own tab (the credential is a
+  // cloud account), so every "connect in Settings" pointer needs to land on the
+  // tab that owns it. Read after mount rather than through `useSearchParams`,
+  // which would force this page behind a Suspense boundary.
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("tab") as TabId | null;
+    if (wanted && TABS.some((t) => t.id === wanted)) setView(wanted);
+  }, []);
 
   return (
     <div className="flex flex-col h-full">
@@ -1341,10 +1640,14 @@ export default function SettingsPage() {
       {view === "sources" && <ConnectionsPanel key="data" category="data" />}
       {view === "notifications" && <ConnectionsPanel key="notification" category="notification" />}
       {view === "cloud" && <CloudAccountsPanel />}
-      {view === "cloudflare" && <CloudflareConnectPanel />}
       {view === "git" && (
         <div className="flex-1 overflow-y-auto">
           <GitConnectionsPanel />
+        </div>
+      )}
+      {view === "egress" && (
+        <div className="flex-1 overflow-y-auto">
+          <EgressPanel />
         </div>
       )}
       {view === "signing" && (

@@ -9,6 +9,7 @@ import {
   FileText,
   LayoutDashboard,
   LifeBuoy,
+  ShieldCheck,
   ScrollText,
   Waypoints,
 } from "lucide-react";
@@ -25,6 +26,7 @@ const ICONS = {
   model: BrainCircuit,
   document: FileText,
   case: LifeBuoy,
+  audit: ShieldCheck,
 } as const;
 
 export function AssistantCitationList({ citations }: { citations: AssistantCitation[] }) {

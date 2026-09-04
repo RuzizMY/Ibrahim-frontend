@@ -27,6 +27,15 @@ export function useService(id: string) {
   });
 }
 
+/** SLO rollup for one service over a range — uptime, error rate, p95, request rate. */
+export function useServiceSummary(id: string | null | undefined, args?: { range?: ObserveRange }) {
+  return useQuery({
+    queryKey: queryKeys.services({ id, summary: true, range: args?.range }),
+    queryFn: () => api.observe.services.summary(id!, args),
+    enabled: !!id,
+  });
+}
+
 export function useServiceMetrics(
   id: string,
   metric: MetricKey,

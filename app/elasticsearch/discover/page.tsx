@@ -43,7 +43,7 @@ export default function DiscoverPage() {
 
   if (tabs.length === 0) {
     return (
-      <div className="flex h-full items-center justify-center bg-background">
+      <div className="flex h-full items-center justify-center">
         <div className="flex flex-col items-center gap-3 text-center px-6">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
             <Database className="h-6 w-6 text-muted-foreground" />
@@ -61,7 +61,7 @@ export default function DiscoverPage() {
   }
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-background">
+    <div className="flex h-full flex-col overflow-hidden">
       <DiscoverTabBar
         tabs={tabs}
         activeId={activeId}

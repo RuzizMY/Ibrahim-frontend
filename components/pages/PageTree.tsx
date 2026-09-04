@@ -59,7 +59,7 @@ export function PageTree() {
         <Button
           variant="ghost"
           size="icon"
-          className="h-5 w-5"
+          className="h-5 w-5 rounded-md p-0 text-muted-foreground hover:text-foreground"
           aria-label="New page"
           onClick={async () => {
             const page = await createPage.mutateAsync({});

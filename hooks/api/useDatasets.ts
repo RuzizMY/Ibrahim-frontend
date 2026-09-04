@@ -3,7 +3,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { CreateDatasetInput, UpdateDatasetInput } from "@/lib/api/endpoints/datasets";
+import type { CreateDatasetInput, DatasetSource, UpdateDatasetInput } from "@/lib/api/endpoints/datasets";
 import type { ListQuery } from "@/lib/api/types";
 import { queryKeys } from "./queryKeys";
 
@@ -47,10 +47,49 @@ export function useDeleteDataset() {
   });
 }
 
+export function useUploadDatasetFile() {
+  return useMutation({
+    mutationFn: (file: File) => {
+      const body = new FormData();
+      body.set("file", file);
+      return api.datasets.upload(body);
+    },
+  });
+}
+
+/**
+ * The Google Drive file picker. A dataset stores a file ID and nobody knows
+ * one, so this is how "that sheet of last quarter's orders" becomes one. The
+ * listing is the service account's own view of Drive — only what has been
+ * shared with it — so an empty list means nothing was shared, not that the
+ * connection is broken.
+ */
+export function useDriveFiles(connectorId: string, search: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.driveFiles(connectorId, search),
+    queryFn: () => api.datasets.driveFiles({ connectorId, ...(search ? { search } : {}) }),
+    enabled: enabled && !!connectorId,
+  });
+}
+
+/** The tabs of one spreadsheet, so the editor offers them instead of asking for a name. */
+export function useDriveSheets(connectorId: string, fileId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.driveSheets(connectorId, fileId),
+    queryFn: () => api.datasets.driveSheets({ connectorId, fileId }),
+    enabled: enabled && !!connectorId && !!fileId,
+  });
+}
+
 /** Builder preview — an unsaved (sourceId, query) pair, hard row cap, no cache. */
 export function usePreviewDataset() {
   return useMutation({
-    mutationFn: (body: { sourceId: string; query: string; variables?: Record<string, unknown> }) =>
+    mutationFn: (body: {
+      sourceId?: string;
+      query?: string;
+      source?: DatasetSource;
+      variables?: Record<string, unknown>;
+    }) =>
       api.datasets.preview(body),
   });
 }

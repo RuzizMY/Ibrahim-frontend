@@ -106,7 +106,7 @@ export default function MockServerPage() {
   const fullUrl = server && route ? `${server.baseUrl}${route.path}` : "";
 
   return (
-    <div className="flex h-full overflow-hidden bg-background">
+    <div className="flex h-full overflow-hidden">
 
       {/* ── Left: servers + routes ── */}
       <div className="w-72 border-r border-border bg-card flex flex-col shrink-0">

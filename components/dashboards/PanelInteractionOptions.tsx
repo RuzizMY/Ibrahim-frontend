@@ -146,7 +146,7 @@ export function PanelInteractionOptions({
             );
           })}
 
-          <Select value={undefined} onValueChange={(v) => v && addLevel(v)}>
+          <Select value={null} onValueChange={(v) => v && addLevel(v)}>
             <SelectTrigger className="h-7 w-full text-[11px]">
               <SelectValue placeholder="Add a level" />
             </SelectTrigger>
@@ -184,7 +184,7 @@ export function PanelInteractionOptions({
 
       {interaction.onClick === "page" && (
         <Select
-          value={interaction.targetPageId || undefined}
+          value={interaction.targetPageId || null}
           onValueChange={(v) => onChange({ interaction: { ...interaction, targetPageId: v ?? "" } })}
         >
           <SelectTrigger className="h-8 w-full text-xs">

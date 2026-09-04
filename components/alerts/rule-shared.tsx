@@ -428,7 +428,7 @@ export function RuleNotifyEditor({
           <div key={i} className="space-y-2 rounded-md border border-border/60 bg-muted/20 p-2.5">
             <div className="flex items-center gap-2">
               <Select
-                value={channel.sourceId || undefined}
+                value={channel.sourceId || null}
                 onValueChange={(v) => setChannel(i, { sourceId: v ?? "" })}
               >
                 <SelectTrigger className="h-8 text-xs flex-1">
@@ -669,7 +669,7 @@ export function RuleBehaviourEditor({
           {draft.escalationChannels.map((channel, i) => (
             <div key={i} className="flex items-center gap-2">
               <Select
-                value={channel.sourceId || undefined}
+                value={channel.sourceId || null}
                 onValueChange={(v) => setEscalationChannel(i, { sourceId: v ?? "" })}
               >
                 <SelectTrigger className="h-8 text-xs flex-1">

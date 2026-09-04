@@ -48,7 +48,7 @@ If a phase cannot be built without breaking one of these, the phase is wrong —
 | §3 Multi-tenancy | **Done** — `workspace_id` on every row, enforced in the auth plugin; `X-Workspace-Id` from the auth store | `plugins/auth.ts`, `lib/api/client.ts` |
 | §3 RBAC | **Partial** — four workspace roles, `read`/`write` route guards. No per-dashboard grant | `db/schema/auth.ts` |
 | §4 Connectors | **Partial** — PostgreSQL · MySQL · MongoDB · Elasticsearch · HTTP, with pooling, health, `test`, schema/table/column introspection **including foreign keys** | `data-sources/`, `query-proxy/` |
-| §5 Datasets | **Partial** — `datasets` table: `sourceId` + `query` + `fields[{key,label,kind}]` + `{ttlSeconds}` cache; preview and run with variable interpolation | `modules/datasets/` |
+| §5 Datasets | **Done** — the table, preview and run were always there; what was missing was a way to AUTHOR one. Create · edit · delete now ship as one dialog (pick a table or write the query, preview, name the fields, cache TTL) | `modules/datasets/`, `components/datasets/DatasetEditorDialog.tsx` |
 | §6 Semantic layer | **Done (D0)** — `semantic_fields` (dimensions, metrics, aggregations, calculated expressions, formats) + `dataset_joins` | `modules/analytics/`, migration `0047` |
 | §7 Query engine | **Done (D0)** — `AnalyticsQuery` → planner → pg/mysql compilers + an ES adapter that refuses what it cannot express | `analytics/plan.ts`, `sql.ts`, `es.ts` |
 | §8 Optimization | **Partial** — Redis result cache keyed by (dataset, variables, range), pooled connections, `LIMIT` wrap, `statement_timeout`, `PANEL_TIMEOUT_MS` → 504. No cancellation, no execution log | `datasets/service.ts`, `query-proxy/sql.ts` |
@@ -240,6 +240,27 @@ client kill), and the panel timeout stays the outer bound.
 
 **Done when:** a user picks a dataset, picks `month` + `revenue`, adds `status = COMPLETED`, and gets
 correct rows with no SQL typed anywhere — on both PostgreSQL and MySQL.
+
+### D0.1 — Dataset authoring — **SHIPPED**
+
+Frontend-only, no migration, no new route. A correction rather than a phase: D0–D6 all build on a
+dataset, and nothing in the UI could make one. `POST/PATCH/DELETE /datasets` and
+`api.datasets.create|update|remove` had shipped with **zero callers** — a dataset could only be
+created with a hand-written HTTP request, while the empty state told people to create one.
+
+> **As built.** `components/datasets/DatasetEditorDialog.tsx` — one dialog for create and edit,
+> because the fields are identical and two components would be two places for a rule to drift.
+> Wired to `/datasets` (New dataset, plus the empty state's way out) and `/datasets/[id]`
+> (Edit · Delete). `lib/sql-introspect.ts` lifts the driver-tolerant schema/column readers out of
+> `/visualize/builder`, which had the only copy; `QueryState` gained `emptyAction`.
+>
+> **Preview is how a dataset learns its columns.** `POST /datasets/preview` already derives a
+> `{key,label,kind}` per result column, so running one populates `fields` with nobody typing a
+> column name — and a second preview only ADDS columns that appeared since, never overwrites a
+> label somebody curated. **A generated statement is quoted by us** (`sqlTableRef`), so a table
+> named in someone's schema cannot be the way a quote escapes. Delete surfaces the shipped 409
+> `dataset_in_use` by NAMING the visualizations that still point at the dataset, since the status
+> code alone leaves the reader with nothing to do next.
 
 ### D1 — Dashboard Studio grid — **SHIPPED**
 

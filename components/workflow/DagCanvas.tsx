@@ -28,6 +28,7 @@ import {
   Bell,
   Box,
   Code2,
+  Cpu,
   Database,
   GitBranch,
   Hourglass,
@@ -46,10 +47,14 @@ import type { TaskKind, TaskRun, TaskSpec } from "@/lib/api/endpoints/workflows"
 export type Positions = Record<string, { x: number; y: number }>;
 
 const KIND_ICON: Record<TaskKind, React.ElementType> = {
+  dataset_read: Database,
+  validation: Layers,
+  dataset_write: Database,
   script: Code2,
   query: Database,
   "saved-search": Search,
   sql_transform: Layers,
+  spark: Cpu,
   container: Box,
   // W6 — the two kinds that spend their time waiting rather than working
   sensor: Hourglass,
@@ -59,10 +64,14 @@ const KIND_ICON: Record<TaskKind, React.ElementType> = {
 };
 
 const KIND_STYLE: Record<TaskKind, { border: string; icon: string }> = {
+  dataset_read: { border: "border-emerald-500/50", icon: "text-emerald-400" },
+  validation: { border: "border-amber-500/50", icon: "text-amber-400" },
+  dataset_write: { border: "border-teal-500/50", icon: "text-teal-400" },
   query: { border: "border-emerald-500/50", icon: "text-emerald-400" },
   "saved-search": { border: "border-emerald-500/50", icon: "text-emerald-400" },
   script: { border: "border-sky-500/50", icon: "text-sky-400" },
   sql_transform: { border: "border-violet-500/50", icon: "text-violet-400" },
+  spark: { border: "border-orange-500/50", icon: "text-orange-400" },
   container: { border: "border-cyan-500/50", icon: "text-cyan-400" },
   // waiting reads as a distinct colour on the canvas: a graph that is "stuck" on
   // a sensor is behaving correctly, and should not look like a stuck task
@@ -145,10 +154,14 @@ export function autoLayout(tasks: TaskSpec[], existing: Positions = {}): Positio
 }
 
 const PALETTE: { kind: TaskKind; description: string }[] = [
+  { kind: "dataset_read", description: "Read a registered dataset version" },
   { kind: "query", description: "Read rows from a connection" },
   { kind: "saved-search", description: "Run a saved search" },
   { kind: "script", description: "Transform data in a sandbox" },
+  { kind: "validation", description: "Gate rows before writing a version" },
+  { kind: "dataset_write", description: "Emit a new immutable dataset version" },
   { kind: "sql_transform", description: "Run SQL in the database, keep the result there" },
+  { kind: "spark", description: "Submit large Parquet/Iceberg processing to Spark" },
   { kind: "container", description: "Run an image on docker or a k8s Job" },
   { kind: "sensor", description: "Wait until something is there" },
   { kind: "subworkflow", description: "Call another workflow" },

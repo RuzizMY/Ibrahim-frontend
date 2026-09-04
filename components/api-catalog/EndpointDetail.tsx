@@ -7,31 +7,23 @@ import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { JsonViewer } from "@/components/ui/json-viewer";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { toast } from "@/components/api/toast";
 import { SchemaTable } from "@/components/api-catalog/SchemaTable";
 import { MetricsOverlay } from "@/components/api-catalog/MetricsOverlay";
+import { TryItPanel } from "@/components/api-catalog/TryItPanel";
 import { useCatalogEndpointMetrics } from "@/hooks/api/useApiCatalog";
 import { cn } from "@/lib/utils";
 import {
-  buildRequest,
-  curlSnippet,
-  fetchSnippet,
-  formatExample,
   methodClass,
-  paramPlaceholder,
   paramsIn,
   statusClass,
   typeLabel,
   type RangeOption,
 } from "@/lib/api-catalog";
 import type { CatalogEndpoint, CatalogSchema } from "@/lib/api/endpoints/api-catalog";
-import { Activity, Check, Copy, Info } from "lucide-react";
+import { Activity } from "lucide-react";
 
 type Tab = "overview" | "request" | "responses" | "try" | "metrics";
 
@@ -40,32 +32,13 @@ interface Props {
   schemas: CatalogSchema[];
   /** Servers from the revision, used when the operation declares none of its own. */
   servers: string[];
+  /** The revision's security schemes — what "Try it" seeds its auth block from. */
+  securitySchemes: Record<string, unknown>;
+  /** Proposed name when "Try it" saves this operation into a new collection. */
+  apiName: string;
   onNavigateSchema: (schema: CatalogSchema) => void;
   range: RangeOption;
   onRangeChange: (range: RangeOption) => void;
-}
-
-function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <Button
-      variant="outline"
-      size="sm"
-      className="h-7 text-xs"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        } catch {
-          toast.error("Clipboard is unavailable in this context.");
-        }
-      }}
-    >
-      {copied ? <Check className="mr-1 h-3 w-3" /> : <Copy className="mr-1 h-3 w-3" />}
-      {copied ? "Copied" : label}
-    </Button>
-  );
 }
 
 function ParamTable({
@@ -141,12 +114,13 @@ export function EndpointDetail({
   endpoint,
   schemas,
   servers,
+  securitySchemes,
+  apiName,
   onNavigateSchema,
   range,
   onRangeChange,
 }: Props) {
   const [tab, setTab] = useState<Tab>("overview");
-  const [values, setValues] = useState<Record<string, string>>({});
 
   // a spec can declare the same server URL more than once (per-operation overrides
   // that repeat the root list, or a literal duplicate entry) — the URL is the React
@@ -155,14 +129,8 @@ export function EndpointDetail({
     const declared = endpoint.servers.length > 0 ? endpoint.servers : servers;
     return Array.from(new Set(declared));
   }, [endpoint.servers, servers]);
-  const [server, setServer] = useState(serverOptions[0] ?? "");
 
   const metricsQuery = useCatalogEndpointMetrics(tab === "metrics" ? endpoint.id : "", { range });
-
-  const draft = useMemo(
-    () => buildRequest(endpoint, server || "https://api.example.com", values),
-    [endpoint, server, values],
-  );
 
   const hasParams = endpoint.parameters.length > 0;
   const hasBody = endpoint.requestBody.length > 0;
@@ -318,85 +286,14 @@ export function EndpointDetail({
         </TabsContent>
 
         {/* ---- try it ---- */}
-        <TabsContent value="try" className="space-y-4 pt-4">
-          <div className="flex items-start gap-2 rounded-md border border-border/60 bg-muted/30 px-3 py-2.5">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-            <p className="text-xs text-muted-foreground">
-              This builds the exact request from the specification. Sending it from the browser is not
-              wired yet — it needs a server-side ad-hoc send route so calls stay behind the SSRF guard.
-              Copy the request below, or rebuild it in the API Builder.
-            </p>
-          </div>
-
-          {serverOptions.length > 1 && (
-            <div className="space-y-1.5">
-              <Label className="text-xs">Server</Label>
-              <Select value={server} onValueChange={(v) => setServer(v ?? serverOptions[0] ?? "")}>
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {serverOptions.map((s) => (
-                    <SelectItem key={s} value={s}>{s}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-
-          {(["path", "query", "header"] as const).map((location) => {
-            const params = paramsIn(endpoint, location);
-            if (params.length === 0) return null;
-            return (
-              <div key={location} className="space-y-2">
-                <h3 className="text-sm font-medium capitalize">{location}</h3>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {params.map((p) => (
-                    <div key={p.name} className="space-y-1.5">
-                      <Label className="text-xs font-mono">
-                        {p.name}
-                        {p.required && <span className="ml-1 text-destructive">*</span>}
-                      </Label>
-                      <Input
-                        value={values[`${location}:${p.name}`] ?? ""}
-                        onChange={(e) =>
-                          setValues((prev) => ({ ...prev, [`${location}:${p.name}`]: e.target.value }))
-                        }
-                        placeholder={paramPlaceholder(p)}
-                        className="font-mono text-xs"
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-
-          <Card>
-            <CardHeader className="flex-row items-center justify-between gap-3 space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Request</CardTitle>
-              <div className="flex gap-2">
-                <CopyButton text={curlSnippet(draft)} label="curl" />
-                <CopyButton text={fetchSnippet(draft)} label="fetch" />
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <p className="break-all font-mono text-xs">
-                <span className={cn("font-semibold", methodClass(draft.method).split(" ")[1])}>
-                  {draft.method}
-                </span>{" "}
-                {draft.url}
-              </p>
-              <pre className="overflow-x-auto rounded-md border border-border/60 bg-muted/30 p-3 font-mono text-xs text-muted-foreground">
-                {curlSnippet(draft)}
-              </pre>
-              {draft.body && (
-                <pre className="overflow-x-auto rounded-md border border-border/60 bg-muted/30 p-3 font-mono text-xs text-muted-foreground">
-                  {formatExample(draft.body)}
-                </pre>
-              )}
-            </CardContent>
-          </Card>
+        <TabsContent value="try" className="pt-4">
+          <TryItPanel
+            endpoint={endpoint}
+            schemas={schemas}
+            servers={serverOptions}
+            securitySchemes={securitySchemes}
+            apiName={apiName}
+          />
         </TabsContent>
 
         {/* ---- metrics (P3 overlay) ---- */}

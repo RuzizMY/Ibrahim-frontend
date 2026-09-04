@@ -646,15 +646,79 @@ shipped, with W5's executors alongside it.
 | Excluded | Where it belongs |
 |---|---|
 | Streaming (Kafka/Flink-style continuous) | Different engine entirely; batch + micro-batch only here |
-| Distributed compute engine (Spark) | Ibrahim orchestrates a Spark/duckdb job; it does not become one |
+| Spark engine implementation | Ibrahim submits Spark jobs through providers; it does not embed or reimplement Spark |
 | Data catalog / lineage graph | Real product on its own; W3's `workflow_datasets` is the seed, not the feature |
 | Data quality assertions | Natural W8 once tasks exist (`assert` task kind over a DataRef) |
 | AI-authored workflows | Parked with the unified assistant in [MULTI_TENANT.md §5](./MULTI_TENANT.md) |
 | CI/CD pipelines | Already shipped and separate — `modules/pipelines`, `/pipelines` |
 
+## 10. Spark processing contract
+
+Spark belongs in Ibrahim as a **workflow task kind and provider contract**, not as a second scheduler and not as
+code running inside the API process. A Spark task is submitted by the Node.js workflow backend, then observed like
+every other task: status, logs, duration, retry/cancel state, output URI, row/schema metadata and cost where the
+provider can report it.
+
+The first provider set should cover non-Kubernetes deployments:
+
+| Provider | How Node.js submits | Fit |
+|---|---|---|
+| `livy` | HTTP `POST /batches`, poll `/batches/:id/state`, delete to cancel | Best first platform integration: no shell command from the API, clean status/cancel/log API |
+| `spark-submit` | Queue-owned worker process runs `spark-submit` against a standalone/YARN/remote cluster | Fastest self-hosted path; must enforce allowlisted files, timeouts, log capture and resource limits |
+| `kubernetes` | Create a SparkApplication / driver job in a registered cluster | Best when Kubernetes is already managed by Ibrahim |
+| `emr` / `dataproc` | Cloud provider job API | Enterprise/cloud path; same task contract, provider-specific submission |
+
+The task shape should carry the platform-level facts, not provider command trivia:
+
+```ts
+type SparkTaskRun = {
+  kind: "spark"
+  provider: "livy" | "spark-submit" | "kubernetes" | "emr" | "dataproc"
+  application: "python" | "jar" | "sql"
+  mainFile?: string
+  mainClass?: string
+  code?: string
+  args?: string[]
+  input:
+    | { type: "dataset"; datasetId: string; versionId?: string }
+    | { type: "object_uri"; uri: string; format?: "parquet" | "iceberg" | "arrow" | "ndjson" | "csv" | "json" }
+    | { type: "upstream_ref"; taskId: string }
+    | { type: "sql_query"; sourceId: string; query: string; stagingFormat?: "parquet" | "ndjson" | "csv" }
+    | { type: "api_export"; sourceId: string; path: string; method?: "GET" | "POST"; stagingFormat?: "parquet" | "ndjson" | "csv" }
+  output:
+    | { type: "dataset_version"; datasetId?: string; label?: string; format: "parquet" | "iceberg" | "arrow" | "ndjson" | "csv"; uri?: string }
+    | { type: "object_uri"; uri: string; format: "parquet" | "iceberg" | "arrow" | "ndjson" | "csv" }
+    | { type: "sql_table"; sourceId: string; schema?: string; table: string; mode: "replace" | "append" }
+    | { type: "model_feature_set"; name: string; datasetId?: string; format?: "parquet" | "iceberg" | "arrow" | "ndjson" | "csv" }
+    | { type: "batch_prediction"; modelId: string; uri?: string; format?: "parquet" | "iceberg" | "arrow" | "ndjson" | "csv" }
+  conf?: Record<string,string>
+  env?: Record<string,string>
+}
+```
+
+Only `object_uri` is already in Spark-native shape. The backend resolves or stages the other input forms before
+submission: a registered dataset becomes its version `DataRef`, an upstream task reads its output ref, SQL/API
+inputs export to object storage first, then Spark receives the staged URI. Outputs follow the same rule in reverse:
+Spark writes durable files/tables first, then Ibrahim registers the dataset version, SQL table, feature set or batch
+prediction metadata.
+
+Where it fits:
+
+| Ibrahim area | Spark role |
+|---|---|
+| Workflows | `spark` task submits a distributed processing job; downstream tasks consume its `DataRef` |
+| Datasets | Input can be a registered dataset/version; output can register a new immutable dataset version |
+| Object storage | Spark reads/writes S3/R2/MinIO paths; large data does not enter Postgres |
+| Parquet/Iceberg | Default large-output formats: Parquet for files, Iceberg for managed lakehouse tables |
+| AI model lifecycle | Feature engineering, training-data prep, batch inference and drift calculations |
+| Observability | Driver/executor logs, provider status, duration, resource metrics, failures and cost roll up into task/run views |
+
+This keeps the core rule intact: Ibrahim orchestrates Spark work, but Spark remains the external distributed
+compute engine.
+
 ---
 
-## 10. Risks
+## 11. Risks
 
 | Risk | Mitigation |
 |---|---|
@@ -667,7 +731,7 @@ shipped, with W5's executors alongside it.
 
 ---
 
-## 11. Open questions
+## 12. Open questions
 
 1. ~~**Interval semantics for interval/webhook triggers**~~ — **decided in W6: an explicit "no interval".**
    A trigger with no schedule gets no window — the columns stay null and `ctx.interval` is null — rather than

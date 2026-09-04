@@ -133,7 +133,7 @@ export function AddPanelDialog({
               <div className="space-y-1.5">
                 <Label className="text-xs">Dataset</Label>
                 <Select
-                  value={datasetId || undefined}
+                  value={datasetId || null}
                   onValueChange={(v) => setDatasetId(v ?? "")}
                   disabled={!needsDataset}
                 >

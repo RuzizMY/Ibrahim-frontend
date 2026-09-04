@@ -18,8 +18,10 @@ import {
 } from "@/components/ui/select";
 import { toast } from "@/components/api/toast";
 import { api, isApiError } from "@/lib/api";
+import { useDatasets } from "@/hooks/api/useDatasets";
 import { useCreateModel, useModelProviders, useTestModelProvider } from "@/hooks/api/useModels";
 import { useGitConnections, useGitRepos } from "@/hooks/api/usePipelines";
+import { useWorkflowDatasets } from "@/hooks/api/useWorkflows";
 import type {
   CreateModelInput,
   ModelFramework,
@@ -99,11 +101,14 @@ const FALLBACK_PROVIDERS = Object.keys(PROVIDER_LABEL) as ModelProvider[];
 const NONE = "__none__";
 
 type MetricRow = { id: string; key: string; value: string };
+type TrainingDatasetOption = { id: string; label: string; detail: string };
 
 export default function NewModelPage() {
   const router = useRouter();
   const create = useCreateModel();
   const gitConnections = useGitConnections({ limit: 100 });
+  const datasetsQuery = useDatasets({ limit: 100 });
+  const workflowDatasetsQuery = useWorkflowDatasets({ limit: 100 });
 
   // ── Details ──
   const [name, setName] = useState("");
@@ -164,6 +169,20 @@ export default function NewModelPage() {
   const testProvider = useTestModelProvider();
   const providerList: ModelProviderMeta[] = providers.data?.items ?? [];
   const meta = providerList.find((p) => p.kind === provider) ?? null;
+
+  const trainingDatasets = useMemo<TrainingDatasetOption[]>(() => {
+    const registered = (datasetsQuery.data?.items ?? []).map((dataset) => ({
+      id: dataset.id,
+      label: `${dataset.label} · current`,
+      detail: `${dataset.fields.length} fields · registered dataset`,
+    }));
+    const workflowOutputs = (workflowDatasetsQuery.data?.items ?? []).map((dataset) => ({
+      id: dataset.id,
+      label: `${dataset.id} · workflow output`,
+      detail: `${dataset.format}${dataset.rows === null ? "" : ` · ${dataset.rows} rows`}`,
+    }));
+    return [...registered, ...workflowOutputs];
+  }, [datasetsQuery.data, workflowDatasetsQuery.data]);
 
   const selectProvider = (next: ModelProvider) => {
     setProvider(next);
@@ -580,8 +599,24 @@ export default function NewModelPage() {
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
           <div className="space-y-1.5">
-            <span className="text-xs text-muted-foreground">Dataset version ID</span>
-            <Input value={datasetVersionId} onChange={(e) => setDatasetVersionId(e.target.value)} placeholder="dsv_..." className="h-8 text-xs font-mono" />
+            <span className="text-xs text-muted-foreground">Training / evaluation dataset</span>
+            <Select value={datasetVersionId || NONE} onValueChange={(v) => setDatasetVersionId(v === NONE || v === null ? "" : v)}>
+              <SelectTrigger className="h-8 text-xs w-full">
+                <SelectValue placeholder="Pick a dataset version" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NONE}>No dataset lineage</SelectItem>
+                {trainingDatasets.map((option) => (
+                  <SelectItem key={option.id} value={option.id}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-[10px] text-muted-foreground">
+              {trainingDatasets.find((option) => option.id === datasetVersionId)?.detail ??
+                "Choose a registered dataset or a workflow output used for training/evaluation."}
+            </p>
           </div>
           <div className="space-y-1.5">
             <span className="text-xs text-muted-foreground">Feature set ID</span>

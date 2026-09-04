@@ -194,7 +194,7 @@ export function PanelInspector({ panel, pages = [], onChange, onRemove }: PanelI
                 <div className="space-y-1.5">
                   <Label className="text-xs">X axis</Label>
                   <Select
-                    value={inlineValue(panel, "xKey", "") || undefined}
+                    value={inlineValue(panel, "xKey", "") || null}
                     onValueChange={(v) => setInline({ xKey: v ?? "" })}
                   >
                     <SelectTrigger className="h-8 w-full text-xs">

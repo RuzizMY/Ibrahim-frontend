@@ -60,6 +60,8 @@ import {
   Users,
   Timer,
   Ticket,
+  Cpu,
+  FlaskConical,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
@@ -240,6 +242,15 @@ const NAV_SECTIONS: NavGroup[] = [
     ],
   },
   {
+    title: "ML",
+    icon: BrainCircuit,
+    items: [
+      { href: "/experiments", label: "Experiments", icon: FlaskConical },
+      { href: "/training", label: "Training Jobs", icon: Cpu },
+      { href: "/models", label: "Model Registry", icon: BrainCircuit },
+    ],
+  },
+  {
     // Dashboards + the chart builder — one home for everything that renders data.
     title: "Visualization",
     icon: BarChart3,
@@ -276,6 +287,11 @@ const NAV_SECTIONS: NavGroup[] = [
       { href: "/support/settings", label: "Settings", icon: SlidersHorizontal },
     ],
   },
+  {
+    title: "Governance",
+    icon: ShieldCheck,
+    items: [{ href: "/governance", label: "Governance", icon: ShieldCheck }],
+  },
 ];
 
 /**
@@ -309,7 +325,12 @@ const BOTTOM_SECTIONS: NavGroup[] = [
         icon: Table2,
         match: (p) => p === "/datasets" || p.startsWith("/datasets/"),
       },
-      { href: "/models", label: "Model Registry", icon: BrainCircuit },
+      {
+        href: "/object-storage",
+        label: "Object Storage",
+        icon: Cloud,
+      },
+      { href: "/features", label: "Feature Store", icon: Boxes },
       // PLAN_9 — runs on a registry model, so it sits beside the registry
       { href: "/assistant", label: "Assistant", icon: Bot },
     ],
@@ -432,29 +453,28 @@ function NavSection({
   );
 }
 
-/** Icon-only nav row for the collapsed rail. */
+/** One orb = one destination. The rail is circles only; the label is a tooltip. */
 function NavIconLink({ item, pathname }: { item: NavItem; pathname: string }) {
   const Icon = item.icon;
+  const active = isNavActive(pathname, item);
   return (
     <Link
       href={item.href}
       title={item.label}
       aria-label={item.label}
-      className={cn(
-        "flex h-8 w-8 items-center justify-center rounded-lg shrink-0 transition-colors",
-        isNavActive(pathname, item)
-          ? "nav-pill-active"
-          : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-      )}
+      aria-current={active ? "page" : undefined}
+      className={cn("nav-orb h-10 w-10 shrink-0", active && "nav-orb-active")}
     >
-      <Icon className="h-4.5 w-4.5" />
+      <Icon className="h-[18px] w-[18px]" />
     </Link>
   );
 }
 
 /**
- * Collapsed-rail group — one icon that opens the group's items as a dropdown.
- * The rail cannot show labels, so the menu carries them instead of a tooltip.
+ * A group orb. Clicking it expands the group as a flyout beside the rail — the
+ * rail has no room for labels, and a hover tooltip cannot hold a list. The
+ * trigger keeps its own open state (`data-popup-open`) separate from the routed
+ * one, so "what I am pointing at" never gets confused with "where I am".
  */
 function NavIconMenu({ group, pathname }: { group: NavGroup; pathname: string }) {
   const Icon = group.icon;
@@ -467,32 +487,33 @@ function NavIconMenu({ group, pathname }: { group: NavGroup; pathname: string })
             type="button"
             title={group.title}
             aria-label={group.title}
-            className={cn(
-              "flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors",
-              active
-                ? "nav-pill-active"
-                : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-            )}
+            className={cn("nav-orb h-10 w-10 shrink-0 cursor-pointer", active && "nav-orb-active")}
           />
         }
       >
-        <Icon className="h-4.5 w-4.5" />
+        <Icon className="h-[18px] w-[18px]" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="right" align="start" sideOffset={8} className="w-52">
-        <DropdownMenuLabel className="uppercase tracking-wider">{group.title}</DropdownMenuLabel>
+      <DropdownMenuContent side="right" align="start" sideOffset={12} className="rail-flyout w-56 p-1.5">
+        <DropdownMenuLabel className="flex items-center gap-2 px-2 pb-1.5 text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+          <Icon className="h-3.5 w-3.5" />
+          {group.title}
+        </DropdownMenuLabel>
+        <div className="rail-rule mx-2 mb-1" />
         {group.items.map((item) => {
           const ItemIcon = item.icon;
+          const itemActive = isNavActive(pathname, item);
           return (
             <DropdownMenuItem
               key={item.href}
               className={cn(
-                "cursor-pointer text-xs",
-                isNavActive(pathname, item) && "font-medium text-primary",
+                "cursor-pointer gap-2.5 rounded-lg px-2 py-1.5 text-xs",
+                itemActive && "bg-primary/10 font-medium text-primary",
               )}
               render={<Link href={item.href} />}
             >
-              <ItemIcon className="h-3.5 w-3.5" />
-              {item.label}
+              <ItemIcon className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{item.label}</span>
+              {itemActive ? <span className="ml-auto h-1.5 w-1.5 rounded-full bg-primary" /> : null}
             </DropdownMenuItem>
           );
         })}
@@ -612,43 +633,50 @@ export function Sidebar() {
 
   if (isCollapsed) {
     return (
-      <div className="app-chrome flex h-full w-14 shrink-0 flex-col items-center gap-2 py-3">
-        <Link href="/" className="flex items-center shrink-0">
+      <div className="app-rail m-3 flex w-[68px] shrink-0 flex-col items-center gap-2 py-3">
+        {/* The mark IS the expand control on the rail — a dedicated toggle orb at
+            the bottom was a second thing to find for an action the biggest target
+            on the rail can carry. Home stays one orb below, on Dashboard. */}
+        <button
+          type="button"
+          title="Expand sidebar"
+          aria-label="Expand sidebar"
+          aria-expanded={false}
+          onClick={() => setIsCollapsed(false)}
+          className="group relative shrink-0 cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
           <Image
             src="/logo_ibrahim.png"
             alt="Ibrahim"
             width={128}
             height={128}
             priority
-            className="h-8 w-8 rounded-lg object-cover shadow-sm"
+            className="h-9 w-9 rounded-full object-cover shadow-sm ring-1 ring-border transition-transform duration-150 group-hover:scale-105"
           />
-        </Link>
-        <Button
-          variant="ghost"
-          size="icon"
-          title="Expand sidebar"
-          className="h-8 w-8 shrink-0 rounded-full hover:bg-accent"
-          onClick={() => setIsCollapsed(false)}
-        >
-          <PanelLeftOpen className="h-4.5 w-4.5" />
-        </Button>
+          {/* Says what the mark does, only while pointed at. */}
+          <span className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-full bg-background/75 opacity-0 backdrop-blur-[2px] transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
+            <PanelLeftOpen className="h-4 w-4 text-foreground" />
+          </span>
+        </button>
 
-        <div className="flex-1 min-h-0 w-full overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-          <div className="flex flex-col items-center gap-1 py-1">
+        <div className="rail-rule my-1 w-7 shrink-0" />
+
+        <div className="min-h-0 w-full flex-1 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+          <div className="flex flex-col items-center gap-1.5 py-1">
             <NavIconLink item={DASHBOARD_NAV} pathname={pathname} />
 
-            <div className="my-1 h-px w-6 bg-border shrink-0" />
+            <div className="rail-rule my-1 w-7 shrink-0" />
             {navSections.map((section) => (
               <NavIconMenu key={section.title} group={section} pathname={pathname} />
             ))}
 
-            {/* Data + API — the rail cannot show a tree, so the menus link to
+            {/* Data + API — the rail cannot show a tree, so the flyouts link to
                 the registry and the consoles instead. */}
-            <div className="my-1 h-px w-6 bg-border shrink-0" />
+            <div className="rail-rule my-1 w-7 shrink-0" />
             <NavIconMenu group={DATA_GROUP} pathname={pathname} />
             <NavIconMenu group={API_GROUP} pathname={pathname} />
 
-            <div className="my-1 h-px w-6 bg-border shrink-0" />
+            <div className="rail-rule my-1 w-7 shrink-0" />
             <NavIconLink item={PAGES_NAV} pathname={pathname} />
             {BOTTOM_SECTIONS.map((section) => (
               <NavIconMenu key={section.title} group={section} pathname={pathname} />
@@ -656,7 +684,7 @@ export function Sidebar() {
           </div>
         </div>
 
-        <div className="my-1 h-px w-6 bg-border shrink-0" />
+        <div className="rail-rule my-1 w-7 shrink-0" />
         <NavIconLink item={SETTINGS_NAV} pathname={pathname} />
       </div>
     );
@@ -665,23 +693,31 @@ export function Sidebar() {
   // ─── Full sidebar ──────────────────────────────────────────────────────
 
   return (
-    <div className="app-chrome flex h-full w-64 shrink-0 flex-col overflow-hidden transition-all duration-300">
+    <div className="app-rail m-3 flex w-64 shrink-0 flex-col overflow-hidden">
       {/* Header */}
-      <div className="flex h-14 items-center justify-between px-4 shrink-0">
-        <Link href="/" className="flex items-center">
+      <div className="flex h-14 shrink-0 items-center justify-between px-4">
+        <Link href="/" className="flex items-center gap-2.5">
           <Image
             src="/logo_ibrahim.png"
             alt="Ibrahim"
             width={128}
             height={128}
             priority
-            className="h-9 w-9 rounded-xl object-cover shadow-sm"
+            className="h-9 w-9 rounded-full object-cover shadow-sm ring-1 ring-border"
           />
+          <span className="text-sm font-semibold tracking-[0.14em] uppercase">Ibrahim</span>
         </Link>
-        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full hover:bg-accent" onClick={() => setIsCollapsed(true)}>
+        <button
+          type="button"
+          title="Collapse sidebar"
+          aria-label="Collapse sidebar"
+          onClick={() => setIsCollapsed(true)}
+          className="nav-orb h-8 w-8 shrink-0 cursor-pointer"
+        >
           <PanelLeftClose className="h-4 w-4" />
-        </Button>
+        </button>
       </div>
+      <div className="rail-rule mx-4 shrink-0" />
 
       <div className="flex-1 flex flex-col min-h-0">
         <div className="px-3 pt-3 shrink-0">

@@ -259,7 +259,7 @@ export default function CloudflareZonePage({ params }: { params: Promise<{ zoneI
           <div className="py-24 text-center">
             <Globe className="mx-auto h-8 w-8 text-muted-foreground" />
             <p className="mt-3 text-sm font-medium">No Cloudflare account connected</p>
-            <Button className="mt-4" size="sm" render={<Link href="/settings" />}>
+            <Button className="mt-4" size="sm" render={<Link href="/settings?tab=cloud" />}>
               Connect in Settings
             </Button>
           </div>

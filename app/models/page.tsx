@@ -196,14 +196,19 @@ export default function ModelsPage() {
                   )}
 
                   <div className="flex gap-2 mt-auto pt-2">
+                    <Link href={`/models/${model.id}`} className="flex-1">
+                      <Button variant="outline" size="sm" className="w-full">
+                        <BrainCircuit className="mr-1.5 h-3.5 w-3.5" />
+                        Details
+                      </Button>
+                    </Link>
                     <Button
                       variant="outline"
                       size="sm"
-                      className="flex-1"
                       onClick={() => openApiPanel(model)}
                     >
                       <Globe className="mr-1.5 h-3.5 w-3.5" />
-                      View API
+                      API
                     </Button>
                     <Button
                       variant="ghost"

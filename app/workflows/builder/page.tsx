@@ -14,7 +14,7 @@ function Redirect() {
     router.replace(id ? `/workflows/${id}/edit` : "/workflows/new");
   }, [id, router]);
   return (
-    <div className="flex flex-1 items-center justify-center bg-background">
+    <div className="flex flex-1 items-center justify-center">
       <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
     </div>
   );

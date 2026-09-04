@@ -80,10 +80,12 @@
     --chart-7: #e87ba4;
     --chart-8: #eb6834;
     --radius: 0.75rem;
-    /* App chrome (sidebar + topbar) — deep slate in BOTH themes, see .app-chrome */
     --chrome: oklch(0.265 0.032 264);
-    /* Accent triad the chrome gradient and the nav pill are mixed from. Lives
-       at the root because .app-shell paints the gradient, .app-chrome the pill. */
+    /* Accent triad the canvas gradient is mixed from, and how strongly each
+       lands on this theme's surface. */
+    --canvas-a: 16%;
+    --canvas-b: 12%;
+    --canvas-c: 10%;
     --chrome-blue: oklch(0.66 0.16 254);
     --chrome-green: oklch(0.72 0.15 158);
     --chrome-yellow: oklch(0.82 0.15 92);
@@ -125,7 +127,10 @@
     --chart-6: #e66767;
     --chart-7: #d55181;
     --chart-8: #d95926;
-    /* App chrome (sidebar + topbar) — deeper still on dark, see .app-chrome */
+    /* Same triad, re-stepped: a wash that reads on white disappears on slate. */
+    --canvas-a: 20%;
+    --canvas-b: 14%;
+    --canvas-c: 11%;
     --chrome: oklch(0.205 0.024 264);
     --sidebar: var(--chrome);
     --sidebar-foreground: oklch(0.97 0.005 264);
@@ -138,67 +143,145 @@
 }
 
 @layer components {
-  /* Sidebar + Topbar. Rebinds the theme tokens locally so every child utility
-     (text-muted-foreground, hover:bg-muted, text-primary, border-border …)
-     resolves against the dark chrome surface — in light mode too. */
-  .app-chrome {
-    --background: oklch(0.31 0.035 264);
-    --foreground: oklch(0.97 0.005 264);
-    --card: oklch(0.31 0.035 264);
-    --card-foreground: oklch(0.97 0.005 264);
-    --muted: oklch(0.35 0.04 264);
-    --muted-foreground: oklch(0.76 0.028 264);
-    --accent: var(--sidebar-accent);
-    --accent-foreground: var(--sidebar-accent-foreground);
-    --primary: oklch(0.76 0.15 264);
-    --primary-foreground: oklch(0.19 0.03 264);
-    --secondary: oklch(0.35 0.04 264);
-    --secondary-foreground: oklch(0.97 0.005 264);
-    --border: oklch(1 0 0 / 12%);
-    --input: oklch(1 0 0 / 18%);
-    --ring: oklch(0.76 0.15 264);
-    /* Transparent on purpose: the gradient is painted ONCE on .app-shell below
-       and shows through both the sidebar and the topbar, so the L-shaped chrome
-       reads as one continuous surface instead of two panels that meet. */
-    background-color: transparent;
-    color: var(--sidebar-foreground);
-    position: relative;
-  }
-
-  /* The shell root. `main` covers everything but the L, so this one gradient
-     IS the sidebar + topbar surface — no seam at the corner where they join. */
-  .app-shell {
-    background-color: var(--chrome);
+  /* ── The canvas ────────────────────────────────────────────────────────────
+     The accent gradient lives on the PAGE now, not on the sidebar: the topbar,
+     the main scroller and the gaps around the floating rail all cut the same
+     image, so the shell reads as one continuous field. `fixed` attachment keeps
+     it pinned to the viewport, so nothing shifts when the rail resizes or main
+     scrolls. Strengths are per-theme (see --canvas-*): a wash strong enough to
+     see on white would drown a dark surface, and vice versa. */
+  .app-canvas {
+    background-color: var(--background);
     background-image:
-      radial-gradient(80% 55% at 0% 0%, color-mix(in oklab, var(--chrome-blue) 32%, transparent), transparent 72%),
-      radial-gradient(55% 60% at 4% 62%, color-mix(in oklab, var(--chrome-green) 26%, transparent), transparent 74%),
-      radial-gradient(60% 45% at 22% 104%, color-mix(in oklab, var(--chrome-yellow) 20%, transparent), transparent 70%),
-      radial-gradient(45% 90% at 92% 0%, color-mix(in oklab, var(--chrome-green) 18%, transparent), transparent 72%);
+      radial-gradient(
+        85% 55% at 6% -8%,
+        color-mix(in oklab, var(--chrome-blue) var(--canvas-a), transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        65% 50% at 96% 4%,
+        color-mix(in oklab, var(--chrome-green) var(--canvas-b), transparent),
+        transparent 72%
+      ),
+      radial-gradient(
+        70% 45% at 55% 112%,
+        color-mix(in oklab, var(--chrome-yellow) var(--canvas-c), transparent),
+        transparent 70%
+      );
     background-attachment: fixed;
   }
 
-  /* Active nav row — gradient pill with a green→blue rail on the leading edge. */
+  /* ── The rail ──────────────────────────────────────────────────────────────
+     Glass, not paint. It borrows the canvas underneath through a blur instead
+     of carrying a gradient of its own, which is what lets the same component
+     read correctly on both themes without rebinding every theme token. */
+  .app-rail {
+    background-color: color-mix(in oklab, var(--card) 72%, transparent);
+    backdrop-filter: blur(18px) saturate(150%);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    border-radius: var(--radius-2xl);
+    outline: 1px solid color-mix(in oklab, var(--border) 90%, transparent);
+    outline-offset: -1px;
+    box-shadow:
+      0 1px 2px oklch(0 0 0 / 6%),
+      0 24px 48px -32px oklch(0 0 0 / 45%);
+  }
+
+  /* A hairline that fades out at both ends — a separator that does not read as
+     a box edge inside a rounded glass panel. */
+  .rail-rule {
+    height: 1px;
+    background-image: linear-gradient(
+      to right,
+      transparent,
+      color-mix(in oklab, var(--foreground) 22%, transparent),
+      transparent
+    );
+  }
+
+  /* ── Nav orbs ──────────────────────────────────────────────────────────────
+     One circle per menu. At rest it is a ring, not a fill: colour in the rail is
+     reserved for state, so exactly one orb is ever tinted. */
+  .nav-orb {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    color: var(--muted-foreground);
+    background-color: color-mix(in oklab, var(--foreground) 4%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--border) 85%, transparent);
+    transition:
+      color 140ms ease,
+      background-color 140ms ease,
+      box-shadow 180ms ease,
+      transform 140ms ease;
+  }
+  .nav-orb:hover {
+    color: var(--foreground);
+    background-color: color-mix(in oklab, var(--foreground) 9%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 22%, transparent);
+  }
+  .nav-orb:active { transform: scale(0.94); }
+
+  /* Open (flyout showing) — held state, distinct from the routed one. */
+  .nav-orb[data-popup-open],
+  .nav-orb[aria-expanded="true"] {
+    color: var(--foreground);
+    background-color: color-mix(in oklab, var(--foreground) 10%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary) 45%, transparent);
+  }
+
+  /* Where you are. Filled core, soft halo, and a tick on the rail edge — three
+     encodings, so the active item survives a colourblind reader and a glare. */
+  .nav-orb-active,
+  .nav-orb-active:hover {
+    color: var(--primary-foreground);
+    background-color: var(--primary);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--primary) 70%, transparent),
+      0 0 0 4px color-mix(in oklab, var(--primary) 14%, transparent),
+      0 6px 18px -8px color-mix(in oklab, var(--primary) 85%, transparent);
+  }
+  .nav-orb-active::before {
+    content: "";
+    position: absolute;
+    left: -11px;
+    top: 50%;
+    translate: 0 -50%;
+    width: 2px;
+    height: 18px;
+    border-radius: 2px;
+    background-color: var(--primary);
+    box-shadow: 0 0 10px color-mix(in oklab, var(--primary) 80%, transparent);
+  }
+
+  /* The flyout a rail orb opens: same glass as the rail, hairline, no shadow
+     theatre. */
+  .rail-flyout {
+    background-color: color-mix(in oklab, var(--popover) 88%, transparent);
+    backdrop-filter: blur(18px) saturate(150%);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+  }
+
+  /* Active nav row in the expanded sidebar — a tinted pill with a leading rail,
+     matching the orb's three-encoding logic without repeating its halo. */
   .nav-pill-active {
     position: relative;
-    color: oklch(0.98 0.01 264);
+    color: var(--primary);
     font-weight: 500;
-    background-image: linear-gradient(
-      100deg,
-      color-mix(in oklab, var(--chrome-green) 30%, transparent),
-      color-mix(in oklab, var(--chrome-blue) 26%, transparent) 60%,
-      color-mix(in oklab, var(--chrome-yellow) 18%, transparent)
-    );
-    box-shadow: 0 1px 2px oklch(0 0 0 / 25%), inset 0 0 0 1px oklch(1 0 0 / 10%);
+    background-color: color-mix(in oklab, var(--primary) 12%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary) 22%, transparent);
   }
   .nav-pill-active::before {
     content: "";
     position: absolute;
     left: 0;
-    top: 15%;
-    bottom: 15%;
+    top: 18%;
+    bottom: 18%;
     width: 2px;
     border-radius: 2px;
-    background-image: linear-gradient(to bottom, var(--chrome-green), var(--chrome-blue));
+    background-color: var(--primary);
   }
 }
 

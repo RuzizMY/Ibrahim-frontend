@@ -167,7 +167,7 @@ export default function ObservePage() {
   );
 
   return (
-    <div className="flex-1 flex flex-col h-full overflow-y-auto bg-background p-6 space-y-6">
+    <div className="flex-1 flex flex-col h-full overflow-y-auto p-6 space-y-6">
       {/* ── Header ── */}
       <div className="flex items-center justify-between">
         <div>

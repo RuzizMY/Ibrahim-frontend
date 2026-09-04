@@ -4,6 +4,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type {
+  AdhocSendInput,
   CollectionItem,
   CollectionVariable,
   DeployEndpointInput,
@@ -178,6 +179,17 @@ export function useSendApiRequest() {
       overrides?: SendOverrides;
       environmentId?: string;
     }) => api.apiBuilder.requests.send(id, body),
+  });
+}
+
+/**
+ * Send a request the workspace has not saved (the API catalog's "Try it"). Same
+ * server-side path as a stored send, so nothing has to be written to a collection
+ * before an operation can be exercised.
+ */
+export function useSendAdhocRequest() {
+  return useMutation({
+    mutationFn: (body: AdhocSendInput) => api.apiBuilder.requests.sendAdhoc(body),
   });
 }
 

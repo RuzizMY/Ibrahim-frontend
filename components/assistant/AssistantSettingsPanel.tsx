@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { AlertTriangle, Check, Loader2, ServerCog, Cloud, Minus, Plus, Wrench } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import {
 } from "@/hooks/api/useAssistant";
 import { useModelProviders, useModels } from "@/hooks/api/useModels";
 import type { Model, ModelProviderMeta } from "@/lib/api/endpoints/models";
+import type { UpdateAssistantSettingsInput } from "@/lib/api/endpoints/assistant";
 import { isApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +40,24 @@ export function AssistantSettingsPanel() {
   const tools = useAssistantTools();
   const context = useAssistantContextStatus();
 
+  /**
+   * Edits are collected here and sent once, on Save.
+   *
+   * Every control used to PUT the moment it was touched, which made picking a
+   * model and then correcting the pick two writes and two audit entries — and
+   * made a half-configured state (a new model chosen, its tool budget not yet
+   * raised) briefly the live one for anyone mid-conversation. A draft is also
+   * the only way to abandon a change: with immediate writes, undo meant
+   * remembering the old value yourself.
+   *
+   * A key present with `undefined` is impossible here — `set` always writes a
+   * value, and `null` is a real one (it means "follow the deployment" for the
+   * clamps, "no embedding model" for that field) — so `!== undefined` is a safe
+   * test for "the draft has an opinion about this field".
+   */
+  const [draft, setDraft] = useState<UpdateAssistantSettingsInput>({});
+  const [saved, setSaved] = useState(false);
+
   const byKind = new Map<string, ModelProviderMeta>(
     (providers.data?.items ?? []).map((p) => [p.kind, p]),
   );
@@ -55,6 +75,30 @@ export function AssistantSettingsPanel() {
 
   const current = settings.data;
   const error = update.error && isApiError(update.error) ? update.error.message : null;
+
+  /** the draft's answer if it has one, otherwise what the server holds */
+  const value = <K extends keyof UpdateAssistantSettingsInput>(key: K): UpdateAssistantSettingsInput[K] =>
+    draft[key] !== undefined ? draft[key] : (current?.[key] as UpdateAssistantSettingsInput[K]);
+
+  const set = <K extends keyof UpdateAssistantSettingsInput>(key: K, next: UpdateAssistantSettingsInput[K]) => {
+    setSaved(false);
+    setDraft((prev) => ({ ...prev, [key]: next }));
+  };
+
+  const dirty = Object.keys(draft).length > 0;
+
+  const save = () => {
+    if (!dirty) return;
+    void update
+      .mutateAsync(draft)
+      // cleared only after the server accepted it: a rejected save must keep the
+      // edits on screen, or the person loses what they typed to an error message
+      .then(() => {
+        setDraft({});
+        setSaved(true);
+      })
+      .catch(() => {});
+  };
 
   return (
     <div className="space-y-5 p-4 text-sm">
@@ -77,9 +121,9 @@ export function AssistantSettingsPanel() {
               key={model.id}
               model={model}
               meta={model.source.kind === "provider" ? byKind.get(model.source.provider) : undefined}
-              selected={current?.defaultModelId === model.id}
+              selected={value("defaultModelId") === model.id}
               disabled={update.isPending}
-              onSelect={() => update.mutate({ defaultModelId: model.id })}
+              onSelect={() => set("defaultModelId", model.id)}
             />
           ))}
         </div>
@@ -117,13 +161,11 @@ export function AssistantSettingsPanel() {
               key={model.id}
               model={model}
               meta={model.source.kind === "provider" ? byKind.get(model.source.provider) : undefined}
-              selected={current?.embeddingModelId === model.id}
+              selected={value("embeddingModelId") === model.id}
               disabled={update.isPending}
               onSelect={() =>
-                update.mutate({
-                  // clicking the selected one clears it: an embedding model is optional
-                  embeddingModelId: current?.embeddingModelId === model.id ? null : model.id,
-                })
+                // clicking the selected one clears it: an embedding model is optional
+                set("embeddingModelId", value("embeddingModelId") === model.id ? null : model.id)
               }
             />
           ))}
@@ -145,10 +187,10 @@ export function AssistantSettingsPanel() {
         <Stepper
           label="Passages per answer"
           description="How many documentation chunks are pasted into a turn. Zero switches retrieval off."
-          value={current?.maxContextChunks ?? 0}
+          value={value("maxContextChunks") ?? 0}
           max={40}
           disabled={update.isPending}
-          onChange={(v) => update.mutate({ maxContextChunks: v })}
+          onChange={(v) => set("maxContextChunks", v)}
         />
       </section>
 
@@ -157,9 +199,9 @@ export function AssistantSettingsPanel() {
         <Toggle
           label="Allow hosted models"
           description="Off keeps every prompt on providers that run on your own infrastructure."
-          value={current?.allowCloudModels ?? false}
+          value={value("allowCloudModels") ?? false}
           disabled={update.isPending}
-          onChange={(v) => update.mutate({ allowCloudModels: v })}
+          onChange={(v) => set("allowCloudModels", v)}
         />
       </section>
 
@@ -168,10 +210,10 @@ export function AssistantSettingsPanel() {
         <Stepper
           label="Reads per answer"
           description="How many tool calls one turn may make. Zero turns tools off entirely."
-          value={current?.maxToolCallsPerTurn ?? 0}
+          value={value("maxToolCallsPerTurn") ?? 0}
           max={20}
           disabled={update.isPending}
-          onChange={(v) => update.mutate({ maxToolCallsPerTurn: v })}
+          onChange={(v) => set("maxToolCallsPerTurn", v)}
         />
         <div className="space-y-1 rounded-md border border-border/60 p-2">
           <p className="text-[11px] text-muted-foreground">
@@ -193,13 +235,57 @@ export function AssistantSettingsPanel() {
       </section>
 
       <section className="space-y-2">
+        <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          How much of a result the model sees
+        </h4>
+        {/* These three were deployment-wide env values only. They are still the
+            default — a workspace that never touches this section behaves exactly
+            as it did — but a workspace whose model has a bigger context window
+            can raise them without every other workspace on the same server
+            moving with it. */}
+        <OverrideField
+          label="Longest single value"
+          description="Characters of any one string in a tool result before it is cut with a marker. Log lines and stack traces are what this is about."
+          unit="chars"
+          min={100}
+          max={20000}
+          value={value("toolStringLimit") ?? null}
+          fallback={current?.deploymentDefaults?.stringLimit}
+          disabled={update.isPending}
+          onChange={(v) => set("toolStringLimit", v)}
+        />
+        <OverrideField
+          label="Rows per tool"
+          description="Hard ceiling on how many rows one read may return, whatever the model asked for. The model is told how many were dropped."
+          unit="rows"
+          min={1}
+          max={1000}
+          value={value("maxToolResultRows") ?? null}
+          fallback={current?.deploymentDefaults?.maxResults}
+          disabled={update.isPending}
+          onChange={(v) => set("maxToolResultRows", v)}
+        />
+        <OverrideField
+          label="Total result bytes per answer"
+          description="Budget shared by every tool call in one turn. Raise it only as far as the model's context window can actually take."
+          unit="bytes"
+          min={1000}
+          max={200000}
+          value={value("maxToolOutputBytes") ?? null}
+          fallback={current?.deploymentDefaults?.maxOutputBytes}
+          disabled={update.isPending}
+          onChange={(v) => set("maxToolOutputBytes", v)}
+        />
+      </section>
+
+      <section className="space-y-2">
         <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Availability</h4>
         <Toggle
           label="Assistant enabled"
           description="Off closes every assistant route in this workspace except these settings and its health numbers."
-          value={current?.enabled ?? true}
+          value={value("enabled") ?? true}
           disabled={update.isPending}
-          onChange={(v) => update.mutate({ enabled: v })}
+          onChange={(v) => set("enabled", v)}
         />
       </section>
 
@@ -214,10 +300,10 @@ export function AssistantSettingsPanel() {
             <Button
               key={choice.days}
               size="sm"
-              variant={(current?.retentionDays ?? 0) === choice.days ? "default" : "outline"}
+              variant={(value("retentionDays") ?? 0) === choice.days ? "default" : "outline"}
               className="h-7 px-2 text-[11px]"
               disabled={update.isPending}
-              onClick={() => update.mutate({ retentionDays: choice.days })}
+              onClick={() => set("retentionDays", choice.days)}
             >
               {choice.label}
             </Button>
@@ -229,6 +315,35 @@ export function AssistantSettingsPanel() {
         <p className="flex items-start gap-2 rounded-md border border-destructive/60 bg-destructive/10 p-2 text-xs text-destructive">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           {error}
+        </p>
+      )}
+
+      {/* Sticky, because the sections above are taller than the drawer: an edit
+          made at the top must not need a scroll to find the button that commits
+          it. It only appears once there is something to commit. */}
+      {dirty && (
+        <div className="sticky bottom-0 -mx-4 -mb-4 flex items-center gap-2 border-t border-border bg-background/95 px-4 py-3 backdrop-blur">
+          <span className="flex-1 text-[11px] text-muted-foreground">
+            {Object.keys(draft).length} unsaved change{Object.keys(draft).length === 1 ? "" : "s"}
+          </span>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 text-[11px]"
+            disabled={update.isPending}
+            onClick={() => setDraft({})}
+          >
+            Discard
+          </Button>
+          <Button size="sm" className="h-7 text-[11px]" disabled={update.isPending} onClick={save}>
+            {update.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Save changes"}
+          </Button>
+        </div>
+      )}
+      {saved && !dirty && (
+        <p className="flex items-center gap-2 text-[11px] text-emerald-500">
+          <Check className="h-3.5 w-3.5" />
+          Settings saved.
         </p>
       )}
     </div>
@@ -280,6 +395,115 @@ function ModelRow({
 }
 
 /** Bounded integer setting — the two the assistant exposes behave identically. */
+/**
+ * A number that may be the deployment's or the workspace's own.
+ *
+ * `null` is not zero and must never render as one: it means "whatever this
+ * server is configured for", so the inherited value is shown as the number it
+ * actually resolves to, with the server named as its source. Overriding starts
+ * from that number rather than from blank, because the useful edit is almost
+ * always "a bit more than the default", and "Use server default" is the only way
+ * back — an empty box would be ambiguous between clearing and mid-typing.
+ */
+function OverrideField({
+  label,
+  description,
+  unit,
+  min,
+  max,
+  value,
+  fallback,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  description: string;
+  unit: string;
+  min: number;
+  max: number;
+  /** null = inheriting the deployment value */
+  value: number | null;
+  /** what inheriting resolves to; undefined while settings are still loading */
+  fallback?: number;
+  disabled: boolean;
+  onChange: (value: number | null) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const inherited = value === null;
+  const shown = value ?? fallback;
+
+  const commit = (raw: string) => {
+    setDraft(null);
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return;
+    const clamped = Math.round(Math.min(max, Math.max(min, parsed)));
+    if (clamped !== value) onChange(clamped);
+  };
+
+  return (
+    <div className="space-y-1.5 rounded-md border border-border/60 p-2">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-0.5">
+          <p className="text-xs font-medium">{label}</p>
+          <p className="text-[11px] text-muted-foreground">{description}</p>
+        </div>
+        {inherited ? (
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 shrink-0 text-[11px]"
+            disabled={disabled || shown === undefined}
+            onClick={() => onChange(shown ?? min)}
+          >
+            Override
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 shrink-0 text-[11px]"
+            disabled={disabled}
+            onClick={() => {
+              setDraft(null);
+              onChange(null);
+            }}
+          >
+            Use server default
+          </Button>
+        )}
+      </div>
+      <div className="flex items-center gap-2">
+        {inherited ? (
+          <Badge variant="outline" className="text-[11px] font-normal text-muted-foreground">
+            <ServerCog className="mr-1 h-3 w-3" />
+            {shown === undefined ? "server default" : `${shown.toLocaleString()} ${unit} · server default`}
+          </Badge>
+        ) : (
+          <>
+            <input
+              type="number"
+              min={min}
+              max={max}
+              disabled={disabled}
+              value={draft ?? String(value)}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={(e) => commit(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+              }}
+              className="h-7 w-28 rounded-md border border-border bg-background px-2 text-xs"
+            />
+            <span className="text-[11px] text-muted-foreground">
+              {unit} · {min.toLocaleString()}–{max.toLocaleString()}
+              {fallback !== undefined && ` · server uses ${fallback.toLocaleString()}`}
+            </span>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Stepper({
   label,
   description,

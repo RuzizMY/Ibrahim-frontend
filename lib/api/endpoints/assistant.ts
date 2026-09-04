@@ -75,7 +75,7 @@ export interface AssistantSession {
 }
 
 export interface AssistantCitation {
-  kind: "log" | "trace" | "metric" | "alert" | "dashboard" | "datasource" | "model" | "document" | "case";
+  kind: "log" | "trace" | "metric" | "alert" | "dashboard" | "datasource" | "model" | "document" | "case" | "audit";
   label: string;
   href?: string;
   resourceId?: string;
@@ -142,7 +142,27 @@ export interface AssistantSettings {
   enabled: boolean;
   /** N5: days of conversation history kept. 0 = forever. */
   retentionDays: number;
+  /**
+   * How much of a tool result reaches the prompt. `null` = follow the
+   * deployment's own `ASSISTANT_*` value, which is what every workspace had
+   * before these were settable — nothing changes until one is set deliberately.
+   */
+  toolStringLimit: number | null;
+  maxToolResultRows: number | null;
+  maxToolOutputBytes: number | null;
+  /** read-only: what `null` above actually resolves to on this deployment */
+  deploymentDefaults?: AssistantToolLimits;
 }
+
+/** The three clamps, resolved — the server's env values. */
+export interface AssistantToolLimits {
+  stringLimit: number;
+  maxResults: number;
+  maxOutputBytes: number;
+}
+
+/** `deploymentDefaults` is reported, never written. */
+export type UpdateAssistantSettingsInput = Partial<Omit<AssistantSettings, "deploymentDefaults">>;
 
 // ---- N6 action requests -----------------------------------------------------------
 
@@ -207,6 +227,35 @@ export interface AssistantStats {
 // ---- N4 context / RAG -----------------------------------------------------------
 
 export type AssistantContextSource = "repo" | "runbook" | "incident" | "schema" | "api" | "user_note";
+export type AssistantContextSourceKind = "filesystem" | "s3" | "r2" | "minio";
+export type AssistantMemoryTier = "working" | "episodic" | "semantic" | "procedural";
+export type AssistantSkillStatus = "draft" | "published" | "archived";
+
+export interface AssistantContextSourceConfig {
+  root?: string;
+  bucket?: string;
+  prefix?: string;
+}
+
+export interface AssistantContextSourceDefinition {
+  id: string;
+  name: string;
+  kind: AssistantContextSourceKind;
+  source: AssistantContextSource;
+  memoryTier: AssistantMemoryTier;
+  enabled: boolean;
+  visibility: "internal" | "portal";
+  pinned: boolean;
+  priority: number;
+  staleAfterDays: number | null;
+  reindexEveryHours: number | null;
+  config: AssistantContextSourceConfig;
+  lastIndexedAt: string | null;
+  lastError: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
 
 /** One indexed chunk. The list view carries an excerpt, never the whole chunk. */
 export interface AssistantContextDocument {
@@ -236,6 +285,7 @@ export interface AssistantIndexRun {
 
 export interface AssistantContextStatus {
   bySource: Array<{ source: string; documents: number; chunks: number; embedded: number }>;
+  byMemoryTier: Array<{ tier: string; documents: number; chunks: number; embedded: number }>;
   totalChunks: number;
   embeddedChunks: number;
   lastIndexedAt: string | null;
@@ -245,8 +295,10 @@ export interface AssistantContextStatus {
   lastRun: AssistantIndexRun | null;
   /** directories the server indexes from — empty means this deployment has no filesystem docs */
   docRoots: string[];
+  /** DB-managed roots read by the assistant indexer */
+  sources: AssistantContextSourceDefinition[];
   /** how the next turn will retrieve: semantic, keyword-only, or not at all */
-  retrieval: "vector" | "lexical" | "off";
+  retrieval: "vector" | "lexical" | "hybrid" | "off";
   maxContextChunks: number;
 }
 
@@ -256,12 +308,18 @@ export interface AssistantRetrievedChunk {
   path: string | null;
   title: string;
   content: string;
+  memoryTier?: string | null;
+  skillId?: string | null;
+  priority?: number | null;
+  pinned?: boolean | null;
+  stale?: boolean;
+  updatedAt?: string;
   score: number;
 }
 
 export interface AssistantRetrievalResult {
   chunks: AssistantRetrievedChunk[];
-  mode: "vector" | "lexical" | "off";
+  mode: "vector" | "lexical" | "hybrid" | "off";
   degraded: boolean;
   reason?: string;
 }
@@ -270,6 +328,7 @@ export interface CreateAssistantDocumentInput {
   title: string;
   content: string;
   source?: "runbook" | "incident" | "schema" | "user_note";
+  memoryTier?: AssistantMemoryTier;
   /**
    * PLAN_10 Phase 7 — `internal` (the default) keeps the article to staff and the
    * assistant; `portal` also exposes it to signed-in customers on the support
@@ -277,6 +336,68 @@ export interface CreateAssistantDocumentInput {
    */
   visibility?: "internal" | "portal";
 }
+
+export interface CreateAssistantContextSourceInput {
+  name: string;
+  kind: AssistantContextSourceKind;
+  source?: AssistantContextSource;
+  memoryTier?: AssistantMemoryTier;
+  enabled?: boolean;
+  visibility?: "internal" | "portal";
+  pinned?: boolean;
+  priority?: number;
+  staleAfterDays?: number | null;
+  reindexEveryHours?: number | null;
+  config: AssistantContextSourceConfig;
+}
+
+export type UpdateAssistantContextSourceInput = Partial<CreateAssistantContextSourceInput>;
+
+export interface AssistantSkillStep {
+  title: string;
+  detail?: string;
+}
+
+export interface AssistantSkill {
+  id: string;
+  title: string;
+  description: string;
+  trigger: string;
+  steps: AssistantSkillStep[];
+  tools: string[];
+  tags: string[];
+  sourceRefs: string[];
+  status: AssistantSkillStatus;
+  version: number;
+  confidence: number;
+  uses: number;
+  successes: number;
+  failures: number;
+  lastUsedAt: string | null;
+  createdFrom: Record<string, unknown> | null;
+  publishedBy: string | null;
+  publishedAt: string | null;
+  archivedAt: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateAssistantSkillInput {
+  title: string;
+  description?: string;
+  trigger?: string;
+  steps: AssistantSkillStep[];
+  tools?: string[];
+  tags?: string[];
+  sourceRefs?: string[];
+  confidence?: number;
+  createdFrom?: Record<string, unknown> | null;
+}
+
+export type UpdateAssistantSkillInput = Partial<CreateAssistantSkillInput> & {
+  status?: AssistantSkillStatus;
+};
 
 export interface CreateAssistantSessionInput {
   title?: string;
@@ -408,7 +529,7 @@ export const assistant = {
     get<AssistantStats>("/assistant/stats", { query: { range } }),
   settings: {
     get: () => get<AssistantSettings>("/assistant/settings"),
-    update: (body: Partial<AssistantSettings>) => put<AssistantSettings>("/assistant/settings", { body }),
+    update: (body: UpdateAssistantSettingsInput) => put<AssistantSettings>("/assistant/settings", { body }),
   },
   sessions: {
     list: (query?: ListAssistantSessionsQuery | number) =>
@@ -431,6 +552,14 @@ export const assistant = {
    */
   context: {
     status: () => get<AssistantContextStatus>("/assistant/context/status"),
+    sources: {
+      list: () => get<{ items: AssistantContextSourceDefinition[] }>("/assistant/context/sources"),
+      create: (body: CreateAssistantContextSourceInput) =>
+        post<AssistantContextSourceDefinition>("/assistant/context/sources", { body }),
+      update: (id: string, body: UpdateAssistantContextSourceInput) =>
+        patch<AssistantContextSourceDefinition>(`/assistant/context/sources/${id}`, { body }),
+      remove: (id: string) => del<{ removed: number }>(`/assistant/context/sources/${id}`),
+    },
     /** Queues a full index pass; embedding a repo on a local model takes minutes. */
     reindex: () => post<{ status: string; docRoots: string[] }>("/assistant/context/reindex"),
     documents: (query?: { source?: AssistantContextSource; q?: string; limit?: number }) =>
@@ -451,6 +580,18 @@ export const assistant = {
     /** Run retrieval without spending a turn — the same mode the turn would use. */
     search: (query: string, limit?: number) =>
       post<AssistantRetrievalResult>("/assistant/context/search", { body: { query, limit } }),
+  },
+  skills: {
+    list: (query?: { status?: AssistantSkillStatus; q?: string; limit?: number }) =>
+      get<{ items: AssistantSkill[] }>("/assistant/skills", { query }),
+    create: (body: CreateAssistantSkillInput) => post<AssistantSkill>("/assistant/skills", { body }),
+    update: (id: string, body: UpdateAssistantSkillInput) =>
+      patch<AssistantSkill>(`/assistant/skills/${id}`, { body }),
+    publish: (id: string) => post<AssistantSkill>(`/assistant/skills/${id}/publish`),
+    archive: (id: string) => post<AssistantSkill>(`/assistant/skills/${id}/archive`),
+    feedback: (id: string, outcome: "success" | "failure") =>
+      post<AssistantSkill>(`/assistant/skills/${id}/feedback`, { body: { outcome } }),
+    remove: (id: string) => del<void>(`/assistant/skills/${id}`),
   },
   messages: {
     list: (sessionId: string, limit?: number) =>

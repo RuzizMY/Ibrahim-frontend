@@ -68,7 +68,7 @@ function FieldSelect({
   return (
     <div className="space-y-1.5">
       <Label className="text-xs">{label}</Label>
-      <Select value={value || undefined} onValueChange={(v) => onChange(v ?? "")}>
+      <Select value={value || null} onValueChange={(v) => onChange(v ?? "")}>
         <SelectTrigger className="h-8 w-full text-xs">
           <SelectValue placeholder={placeholder ?? "First one in the result"} />
         </SelectTrigger>

@@ -8,6 +8,11 @@ export type ConnectorType =
   | "mysql"
   | "mongodb"
   | "bearer"
+  | "google_drive"
+  | "aws_s3"
+  | "cloudflare_r2"
+  | "minio"
+  | "supabase"
   | "telegram"
   | "email_smtp"
   | "resend"
@@ -36,6 +41,52 @@ export const DEFAULT_FORMS: Record<ConnectorType, FormValues> = {
   mysql: { host: "", port: "3306", database: "", username: "", password: "", ssl: "false" },
   mongodb: { uri: "", database: "", authSource: "admin", username: "", password: "", ssl: "false" },
   bearer: { name: "", token: "", baseUrl: "", headerName: "Authorization", prefix: "Bearer" },
+  // PLAN_12 D0.3 — a Google service-account key. `clientEmail` is derived from
+  // the pasted key rather than typed: it is the address files have to be shared
+  // with, so it belongs on screen, and asking for it twice would only be a
+  // chance to get it wrong.
+  google_drive: { serviceAccountJson: "", clientEmail: "", projectId: "", folderId: "" },
+  aws_s3: {
+    region: "us-east-1",
+    bucket: "",
+    prefix: "",
+    accessKeyId: "",
+    secretAccessKey: "",
+    sessionToken: "",
+    endpoint: "",
+    forcePathStyle: "false",
+  },
+  cloudflare_r2: {
+    accountId: "",
+    bucket: "",
+    prefix: "",
+    accessKeyId: "",
+    secretAccessKey: "",
+    endpoint: "",
+    forcePathStyle: "true",
+  },
+  minio: {
+    endpoint: "http://localhost:9000",
+    bucket: "",
+    prefix: "",
+    accessKeyId: "",
+    secretAccessKey: "",
+    region: "us-east-1",
+    forcePathStyle: "true",
+    sslVerify: "true",
+  },
+  supabase: {
+    projectUrl: "",
+    anonKey: "",
+    serviceRoleKey: "",
+    databaseUrl: "",
+    host: "",
+    port: "5432",
+    database: "postgres",
+    username: "postgres",
+    password: "",
+    sslMode: "require",
+  },
   telegram: { botToken: "", chatId: "", parseMode: "HTML", webhookUrl: "" },
   email_smtp: {
     host: "",
@@ -62,6 +113,11 @@ export const CONNECTOR_CATEGORY: Record<ConnectorType, ConnectorCategory> = {
   mysql: "data",
   mongodb: "data",
   bearer: "data",
+  google_drive: "data",
+  aws_s3: "data",
+  cloudflare_r2: "data",
+  minio: "data",
+  supabase: "data",
   telegram: "notification",
   email_smtp: "notification",
   resend: "notification",

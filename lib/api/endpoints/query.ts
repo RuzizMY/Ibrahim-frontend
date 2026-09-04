@@ -1,6 +1,14 @@
 // Server-side query proxy — the browser never talks to a data source directly.
-import { get, post, put } from "../client";
+import { del, get, post, put } from "../client";
 import type { FieldTimeRange } from "../types";
+
+/** One allow-listed egress target: a hostname, an IP literal or an IPv4 CIDR block. */
+export interface EgressEntry {
+  id: string;
+  host: string;
+  createdBy: string | null;
+  createdAt: string;
+}
 
 export interface EsSearchInput {
   index: string;
@@ -219,5 +227,17 @@ export const query = {
   http: {
     request: (sourceId: string, body: HttpRequestInput) =>
       post<unknown>(`/query/http/${sourceId}/request`, { body }),
+  },
+  /**
+   * §22.4 egress allow-list — the hosts this workspace has opted back in for
+   * SERVER-side fetches. The guard refuses private and loopback targets by
+   * default; an entry here is how a service on the operator's own machine or LAN
+   * becomes reachable from the proxy (which, unlike the browser, is not subject
+   * to the target's CORS headers). Adding and removing are admin-only.
+   */
+  egress: {
+    list: () => get<{ items: EgressEntry[] }>("/egress-allowlist"),
+    allow: (host: string) => post<EgressEntry>("/egress-allowlist", { body: { host } }),
+    revoke: (id: string) => del<void>(`/egress-allowlist/${id}`),
   },
 };

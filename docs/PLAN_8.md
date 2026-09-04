@@ -398,6 +398,23 @@ Supported processing engines:
 
 * Apache Spark
 
+Spark is the large-data execution engine behind a processing job, not the platform runtime. The Node.js backend
+submits Spark work through a provider and records the same job facts as every other workflow task: status, logs,
+metrics, duration, cost, input dataset/ref and output dataset/ref.
+
+Spark inputs and outputs are platform objects, not only object-storage paths. Supported inputs should include a
+registered dataset version, an object URI, an upstream workflow output ref, a SQL query staged to storage, or an API
+export staged to storage. Supported outputs should include a registered dataset version, an object URI, a SQL table,
+an AI feature set, or a batch prediction result. Spark still reads/writes files or lakehouse tables underneath; the
+backend performs the staging and registration.
+
+Supported provider modes should be:
+
+* Livy — HTTP batch API; best first option when Kubernetes is not managed.
+* spark-submit worker — a queue-owned worker host runs allowlisted `spark-submit` jobs against a standalone/YARN cluster.
+* Kubernetes Spark Operator — create a SparkApplication when Ibrahim manages a cluster.
+* EMR / Dataproc — cloud-managed Spark jobs behind the same task contract.
+
 ### Future
 
 * Ray

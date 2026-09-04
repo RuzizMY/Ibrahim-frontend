@@ -55,7 +55,26 @@ const SUGGESTIONS: Record<AssistantScopeKind, string[]> = {
   ],
 };
 
-export function AssistantScopePanel({ scope, seed }: { scope: AssistantScope; seed?: string }) {
+export function AssistantScopePanel({
+  scope,
+  seed,
+  icon,
+  actions,
+  title,
+}: {
+  scope: AssistantScope;
+  seed?: string;
+  /**
+   * What the header shows. The scope's own `label` is written for the MODEL (it
+   * carries the route so the answer knows where the question came from), which is
+   * more than a 26rem header should read out.
+   */
+  title?: string;
+  /** replaces the bot mark — the dock puts the product logo here */
+  icon?: React.ReactNode;
+  /** extra buttons in the header, e.g. the dock's close control */
+  actions?: React.ReactNode;
+}) {
   // null = "start a fresh one on the next message", which is also the state a
   // subject with no conversation yet is in
   const [override, setOverride] = useState<string | null | undefined>(undefined);
@@ -99,9 +118,9 @@ export function AssistantScopePanel({ scope, seed }: { scope: AssistantScope; se
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-2">
         <div className="flex min-w-0 items-center gap-2">
-          <Bot className="h-4 w-4 shrink-0 text-primary" />
+          {icon ?? <Bot className="h-4 w-4 shrink-0 text-primary" />}
           <div className="min-w-0">
-            <p className="truncate text-xs font-medium">{scope.label ?? recipe?.label ?? scope.kind}</p>
+            <p className="truncate text-xs font-medium">{title ?? scope.label ?? recipe?.label ?? scope.kind}</p>
             <p className="text-[11px] text-muted-foreground">
               {/* what this drawer can actually reach, rather than an unqualified "AI" */}
               {recipe ? `Scoped to this ${recipe.label}` : "Scoped conversation"}
@@ -126,6 +145,7 @@ export function AssistantScopePanel({ scope, seed }: { scope: AssistantScope; se
               <ExternalLink className="h-3.5 w-3.5" />
             </Button>
           </Link>
+          {actions}
         </div>
       </div>
 

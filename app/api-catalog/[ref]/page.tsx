@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
+import { AddToCollectionDialog } from "@/components/api-catalog/AddToCollectionDialog";
 import { EndpointDetail } from "@/components/api-catalog/EndpointDetail";
 import { ImportSpecDialog } from "@/components/api-catalog/ImportSpecDialog";
 import { MetricsInline } from "@/components/api-catalog/MetricsOverlay";
@@ -40,12 +41,14 @@ import {
   methodClass,
   type RangeOption,
 } from "@/lib/api-catalog";
+import { endpointsToItems } from "@/lib/api-catalog-request";
 import type { CatalogEndpoint, CatalogSchema, EndpointMetrics } from "@/lib/api/endpoints/api-catalog";
 import {
   AlertTriangle,
   Braces,
   ChevronLeft,
   FileJson,
+  FolderPlus,
   Radio,
   RefreshCw,
   Route,
@@ -81,6 +84,7 @@ export default function ApiCatalogExplorerPage() {
   const [filter, setFilter] = useState("");
   const [range, setRange] = useState<RangeOption>("24h");
   const [importOpen, setImportOpen] = useState(false);
+  const [addAllOpen, setAddAllOpen] = useState(false);
 
   const versionArg = versionId === CURRENT ? undefined : versionId;
 
@@ -114,6 +118,15 @@ export default function ApiCatalogExplorerPage() {
     for (const row of overlay?.endpoints ?? []) map.set(row.endpointId, row.metrics);
     return map;
   }, [overlay]);
+
+  // The revision's first server is what a whole-catalog import writes its URLs
+  // against; the dialog offers to swap it for {{base_url}}, which is what makes
+  // one imported collection usable against every environment.
+  const baseServer = activeVersion?.servers[0] ?? "";
+  const collectionItems = useMemo(
+    () => (baseServer ? endpointsToItems(endpoints, { baseUrl: baseServer, schemas, securitySchemes: activeVersion?.securitySchemes ?? {} }) : []),
+    [endpoints, schemas, baseServer, activeVersion],
+  );
 
   const filtered = useMemo(
     () => endpoints.filter((e) => matchesFilter(e, filter)),
@@ -242,6 +255,22 @@ export default function ApiCatalogExplorerPage() {
                     <Button variant="outline" size="sm" onClick={handleResync} disabled={resync.isPending}>
                       <RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", resync.isPending && "animate-spin")} />
                       Re-sync
+                    </Button>
+                  )}
+                  {endpoints.length > 0 && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setAddAllOpen(true)}
+                      disabled={!baseServer}
+                      title={
+                        baseServer
+                          ? "Save every operation in this revision as a collection of requests"
+                          : "This revision declares no server, so there is nothing to send requests against"
+                      }
+                    >
+                      <FolderPlus className="mr-1.5 h-3.5 w-3.5" />
+                      Add to collection
                     </Button>
                   )}
                   <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
@@ -409,6 +438,8 @@ export default function ApiCatalogExplorerPage() {
                         endpoint={selectedEndpoint}
                         schemas={schemas}
                         servers={activeVersion?.servers ?? []}
+                        securitySchemes={activeVersion?.securitySchemes ?? {}}
+                        apiName={api.name}
                         onNavigateSchema={navigateSchema}
                         range={range}
                         onRangeChange={setRange}
@@ -437,6 +468,15 @@ export default function ApiCatalogExplorerPage() {
             )}
 
             <ImportSpecDialog open={importOpen} onOpenChange={setImportOpen} apiId={api.id} />
+
+            <AddToCollectionDialog
+              open={addAllOpen}
+              onOpenChange={setAddAllOpen}
+              items={collectionItems}
+              subject={`${endpoints.length} operation${endpoints.length === 1 ? "" : "s"} from ${api.name}`}
+              server={baseServer}
+              suggestedName={api.name}
+            />
           </>
         )}
       </QueryState>

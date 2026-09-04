@@ -35,7 +35,7 @@ export default function SQLDiscoverPage() {
 
   if (tabs.length === 0) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 bg-background text-muted-foreground">
+      <div className="flex h-full flex-col items-center justify-center gap-3 text-muted-foreground">
         <Database className="h-16 w-16 opacity-10" />
         <p className="text-sm">Select a SQL table from the sidebar</p>
         <p className="text-xs opacity-70">Each table opens in its own tab.</p>
@@ -44,7 +44,7 @@ export default function SQLDiscoverPage() {
   }
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-background">
+    <div className="flex h-full flex-col overflow-hidden">
       <DiscoverTabBar
         tabs={tabs}
         activeId={activeId}

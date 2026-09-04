@@ -95,7 +95,7 @@ function ViewContent() {
   const chartHeight = Math.max(bodyHeight - (isGraph ? 0 : 48), 240);
 
   return (
-    <div ref={pageRef} className="flex h-full flex-col bg-background">
+    <div ref={pageRef} className="flex h-full flex-col">
       <div className="flex items-center justify-between gap-4 border-b border-border px-6 py-3 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
           <Button variant="ghost" size="icon" onClick={() => router.push("/visualize")}>

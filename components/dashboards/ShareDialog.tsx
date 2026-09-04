@@ -175,7 +175,7 @@ export function ShareDialog({
             <div className="flex flex-wrap items-end gap-2">
               <div className="min-w-48 flex-1 space-y-1.5">
                 <Label className="text-xs">Teammate</Label>
-                <Select value={subjectId || undefined} onValueChange={(v) => setSubjectId(v ?? "")}>
+                <Select value={subjectId || null} onValueChange={(v) => setSubjectId(v ?? "")}>
                   <SelectTrigger className="h-8 w-full text-xs">
                     <SelectValue placeholder="Pick a member" />
                   </SelectTrigger>

@@ -8,10 +8,16 @@ import type {
   AssistantActionRequest,
   AssistantActionStatus,
   AssistantContextSource,
+  AssistantSkillStatus,
+  CreateAssistantContextSourceInput,
+  CreateAssistantSkillInput,
   AssistantScope,
   AssistantScopeKind,
   AssistantStatsRange,
   AssistantSettings,
+  UpdateAssistantSettingsInput,
+  UpdateAssistantContextSourceInput,
+  UpdateAssistantSkillInput,
   CreateAssistantDocumentInput,
   CreateAssistantSessionInput,
   UpdateAssistantSessionInput,
@@ -53,7 +59,7 @@ export function useAssistantSettings() {
 export function useUpdateAssistantSettings() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: Partial<AssistantSettings>) => api.assistant.settings.update(body),
+    mutationFn: (body: UpdateAssistantSettingsInput) => api.assistant.settings.update(body),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.assistantSettings() });
       void qc.invalidateQueries({ queryKey: queryKeys.assistantSessions() });
@@ -150,6 +156,49 @@ export function useAssistantContextDocuments(args?: {
   });
 }
 
+export function useAssistantContextSources() {
+  return useQuery({
+    queryKey: queryKeys.assistantContextSources(),
+    queryFn: () => api.assistant.context.sources.list(),
+    retry: false,
+  });
+}
+
+export function useCreateAssistantContextSource() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CreateAssistantContextSourceInput) => api.assistant.context.sources.create(body),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.assistantContextSources() });
+      void qc.invalidateQueries({ queryKey: queryKeys.assistantContextStatus() });
+    },
+  });
+}
+
+export function useUpdateAssistantContextSource() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: UpdateAssistantContextSourceInput }) =>
+      api.assistant.context.sources.update(id, body),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.assistantContextSources() });
+      void qc.invalidateQueries({ queryKey: queryKeys.assistantContextStatus() });
+    },
+  });
+}
+
+export function useRemoveAssistantContextSource() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.assistant.context.sources.remove(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.assistantContextSources() });
+      void qc.invalidateQueries({ queryKey: queryKeys.assistantContextStatus() });
+      void qc.invalidateQueries({ queryKey: ["assistant-context-documents"], exact: false });
+    },
+  });
+}
+
 export function useReindexAssistantContext() {
   const qc = useQueryClient();
   return useMutation({
@@ -200,6 +249,68 @@ export function useAssistantContextSearch() {
   return useMutation({
     mutationFn: ({ query, limit }: { query: string; limit?: number }) =>
       api.assistant.context.search(query, limit),
+  });
+}
+
+export function useAssistantSkills(args?: {
+  status?: AssistantSkillStatus;
+  q?: string;
+  limit?: number;
+}) {
+  return useQuery({
+    queryKey: queryKeys.assistantSkills(args),
+    queryFn: () => api.assistant.skills.list(args),
+    retry: false,
+  });
+}
+
+function useSkillInvalidations() {
+  const qc = useQueryClient();
+  return () => {
+    void qc.invalidateQueries({ queryKey: ["assistant-skills"], exact: false });
+    void qc.invalidateQueries({ queryKey: queryKeys.assistantContextStatus() });
+    void qc.invalidateQueries({ queryKey: ["assistant-context-documents"], exact: false });
+  };
+}
+
+export function useCreateAssistantSkill() {
+  const invalidate = useSkillInvalidations();
+  return useMutation({
+    mutationFn: (body: CreateAssistantSkillInput) => api.assistant.skills.create(body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateAssistantSkill() {
+  const invalidate = useSkillInvalidations();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: UpdateAssistantSkillInput }) =>
+      api.assistant.skills.update(id, body),
+    onSuccess: invalidate,
+  });
+}
+
+export function usePublishAssistantSkill() {
+  const invalidate = useSkillInvalidations();
+  return useMutation({
+    mutationFn: (id: string) => api.assistant.skills.publish(id),
+    onSuccess: invalidate,
+  });
+}
+
+export function useArchiveAssistantSkill() {
+  const invalidate = useSkillInvalidations();
+  return useMutation({
+    mutationFn: (id: string) => api.assistant.skills.archive(id),
+    onSuccess: invalidate,
+  });
+}
+
+export function useRemoveAssistantSkill() {
+  const invalidate = useSkillInvalidations();
+  return useMutation({
+    mutationFn: (id: string) => api.assistant.skills.remove(id),
+    onSuccess: invalidate,
   });
 }
 

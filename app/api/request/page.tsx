@@ -33,10 +33,39 @@ import {
   type MockResponse,
   type RequestBody,
   type RequestAuth,
-  type AuthType,
 } from "@/lib/api-collections";
+import {
+  HTTP_METHODS,
+  jsonError,
+  matchIndices,
+  readSendMode,
+  resolveAuthVars,
+  resolveSendMode,
+  statusColor,
+  statusDot,
+  toMockResponse,
+  humanSize,
+  writeSendMode,
+  type ResolvedSendMode,
+  type SendMode,
+} from "@/lib/api-send";
+import {
+  AuthEditor,
+  BrowserBlockedNotice,
+  HighlightVars,
+  KVTable,
+  ResponseBody,
+  SearchBar,
+  SendModeMenu,
+} from "@/components/api/request-parts";
 import type { CollectionItem as ApiItemDto } from "@/lib/api/endpoints/api-builder";
 import { requestToApiItem, toItemAuth, upsertItem } from "@/lib/api-collections-map";
+import {
+  sendFromBrowser,
+  BrowserSendError,
+  isLocalHost,
+  hostOf,
+} from "@/lib/api-browser-send";
 import {
   useVarStore,
   buildVarMap,
@@ -58,174 +87,19 @@ import {
   Save,
   Send,
   Trash2,
-  Copy,
-  Check,
-  Search,
-  X,
-  ArrowUp,
-  ArrowDown,
-  Lock,
   AlignLeft,
   AlertCircle,
   CheckCircle2,
-  List,
   Boxes,
   Variable as VariableIcon,
+  Server,
+  MonitorSmartphone,
+  Info,
+  Wand2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
-
-const HTTP_METHODS: HttpMethod[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
-const AUTH_TYPES: { type: AuthType; label: string }[] = [
-  { type: "none", label: "None" },
-  { type: "bearer", label: "Bearer" },
-  { type: "basic", label: "Basic" },
-  { type: "apiKey", label: "API Key" },
-  { type: "oauth2", label: "OAuth 2.0" },
-];
-
-function statusColor(status: number) {
-  if (status < 100) return "text-rose-400 bg-rose-500/10 border-rose-500/25";
-  if (status >= 500) return "text-rose-400 bg-rose-500/10 border-rose-500/25";
-  if (status >= 400) return "text-amber-400 bg-amber-500/10 border-amber-500/25";
-  if (status >= 300) return "text-sky-400 bg-sky-500/10 border-sky-500/25";
-  return "text-emerald-400 bg-emerald-500/10 border-emerald-500/25";
-}
-
-function statusDot(status: number) {
-  if (status < 100) return "bg-rose-400";
-  if (status >= 500) return "bg-rose-400";
-  if (status >= 400) return "bg-amber-400";
-  if (status >= 300) return "bg-sky-400";
-  return "bg-emerald-400";
-}
-
-const STATUS_TEXT: Record<number, string> = {
-  200: "OK", 201: "Created", 204: "No Content", 400: "Bad Request",
-  401: "Unauthorized", 403: "Forbidden", 404: "Not Found", 500: "Internal Server Error",
-};
-
-/** All start-indices of `query` (case-insensitive) inside `text`. */
-function matchIndices(text: string, query: string): number[] {
-  if (!query) return [];
-  const out: number[] = [];
-  const hay = text.toLowerCase();
-  const needle = query.toLowerCase();
-  let i = 0;
-  while (true) {
-    const idx = hay.indexOf(needle, i);
-    if (idx === -1) break;
-    out.push(idx);
-    i = idx + needle.length;
-  }
-  return out;
-}
-
-/** Compact find bar: query input, match count, prev/next, close. */
-function SearchBar({
-  query,
-  onQuery,
-  count,
-  active,
-  onPrev,
-  onNext,
-  onClose,
-  inputRef,
-}: {
-  query: string;
-  onQuery: (v: string) => void;
-  count: number;
-  active: number;
-  onPrev: () => void;
-  onNext: () => void;
-  onClose: () => void;
-  inputRef?: React.RefObject<HTMLInputElement | null>;
-}) {
-  return (
-    <div className="absolute top-2 right-3 z-20 flex items-center gap-1 rounded-md border border-border bg-card/95 backdrop-blur px-1.5 py-1 shadow-lg">
-      <Search className="h-3 w-3 text-muted-foreground shrink-0" />
-      <input
-        ref={inputRef}
-        value={query}
-        onChange={(e) => onQuery(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") { e.preventDefault(); e.shiftKey ? onPrev() : onNext(); }
-          if (e.key === "Escape") { e.preventDefault(); onClose(); }
-        }}
-        placeholder="Find"
-        className="w-32 bg-transparent text-xs outline-none placeholder:text-muted-foreground/40"
-        spellCheck={false}
-      />
-      <span className="text-[10px] font-mono text-muted-foreground tabular-nums w-12 text-right shrink-0">
-        {count ? `${active + 1}/${count}` : "0/0"}
-      </span>
-      <button onClick={onPrev} disabled={!count} className="text-muted-foreground hover:text-foreground disabled:opacity-30 shrink-0">
-        <ArrowUp className="h-3 w-3" />
-      </button>
-      <button onClick={onNext} disabled={!count} className="text-muted-foreground hover:text-foreground disabled:opacity-30 shrink-0">
-        <ArrowDown className="h-3 w-3" />
-      </button>
-      <button onClick={onClose} className="text-muted-foreground hover:text-foreground shrink-0">
-        <X className="h-3 w-3" />
-      </button>
-    </div>
-  );
-}
-
-/** Validate a JSON string. Returns null when valid/empty, else message + line/col of the error. */
-function jsonError(src: string): { message: string; line: number; col: number } | null {
-  const s = src.trim();
-  if (!s) return null;
-  try {
-    JSON.parse(s);
-    return null;
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : "Invalid JSON";
-    // Node/V8: "... at position 42 (line 3 column 5)" — prefer explicit line/column when present.
-    const lc = msg.match(/line (\d+) column (\d+)/i);
-    if (lc) return { message: msg, line: Number(lc[1]), col: Number(lc[2]) };
-    const pos = msg.match(/position (\d+)/i);
-    if (pos) {
-      const idx = Number(pos[1]);
-      const before = src.slice(0, idx);
-      const line = before.split("\n").length;
-      const col = idx - before.lastIndexOf("\n");
-      return { message: msg, line, col };
-    }
-    return { message: msg, line: 0, col: 0 };
-  }
-}
-
-function humanSize(s: string): string {
-  const bytes = new Blob([s]).size;
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
-/** Normalize a proxy send result — HTTP {status,headers,body,elapsedMs} or a SQL result — into the viewer shape. */
-function toMockResponse(res: Record<string, unknown>): MockResponse {
-  const rawHeaders = res.headers;
-  const headers: { key: string; value: string }[] = Array.isArray(rawHeaders)
-    ? (rawHeaders as { key?: string; name?: string; value?: string }[]).map((h) => ({ key: h.key ?? h.name ?? "", value: String(h.value ?? "") }))
-    : rawHeaders && typeof rawHeaders === "object"
-      ? Object.entries(rawHeaders as Record<string, unknown>).map(([k, v]) => ({ key: k, value: String(v) }))
-      : [];
-  const hasHttp = typeof res.status === "number";
-  const status = hasHttp ? (res.status as number) : 200;
-  const rawBody = res.body ?? (hasHttp ? "" : res);
-  const body = typeof rawBody === "string" ? rawBody : JSON.stringify(rawBody, null, 2);
-  const time = typeof res.elapsedMs === "number" ? (res.elapsedMs as number) : typeof res.durationMs === "number" ? (res.durationMs as number) : 0;
-  return {
-    status,
-    statusText: STATUS_TEXT[status] ?? "",
-    time,
-    size: humanSize(body),
-    body,
-    headers,
-  };
-}
 
 /** Find the collection id that holds a given request item id. */
 function findCollectionId(items: ApiItemDto[], reqId: string): boolean {
@@ -236,260 +110,11 @@ function findCollectionId(items: ApiItemDto[], reqId: string): boolean {
   return false;
 }
 
-// ─── Key-Value editor row ─────────────────────────────────────────────────
-
-function KVRow({
-  row,
-  index,
-  onChange,
-  onDelete,
-}: {
-  row: KeyValue;
-  index: number;
-  onChange: (i: number, field: keyof KeyValue, value: string | boolean) => void;
-  onDelete: (i: number) => void;
-}) {
-  return (
-    <div className={cn("flex items-center gap-2 px-3 py-2 border-b border-border/30 group text-xs", !row.enabled && "opacity-40")}>
-      <input
-        type="checkbox"
-        checked={row.enabled}
-        onChange={(e) => onChange(index, "enabled", e.target.checked)}
-        className="h-3.5 w-3.5 rounded accent-primary shrink-0 cursor-pointer"
-      />
-      <input
-        value={row.key}
-        onChange={(e) => onChange(index, "key", e.target.value)}
-        placeholder="Key"
-        className="flex-1 bg-transparent text-xs font-mono outline-none placeholder:text-muted-foreground/40 min-w-0"
-        spellCheck={false}
-      />
-      <span className="text-border shrink-0">:</span>
-      <input
-        value={row.value}
-        onChange={(e) => onChange(index, "value", e.target.value)}
-        placeholder="Value"
-        className="flex-1 bg-transparent text-xs font-mono outline-none placeholder:text-muted-foreground/40 min-w-0 text-muted-foreground"
-        spellCheck={false}
-      />
-      <button
-        onClick={() => onDelete(index)}
-        className="opacity-0 group-hover:opacity-60 hover:!opacity-100 text-muted-foreground hover:text-destructive shrink-0 transition-opacity"
-      >
-        <Trash2 className="h-3 w-3" />
-      </button>
-    </div>
-  );
-}
-
-function KVTable({
-  rows,
-  onChange,
-  onDelete,
-  onAdd,
-  placeholder,
-}: {
-  rows: KeyValue[];
-  onChange: (i: number, field: keyof KeyValue, value: string | boolean) => void;
-  onDelete: (i: number) => void;
-  onAdd: () => void;
-  placeholder?: string;
-}) {
-  return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center px-3 py-1.5 border-b border-border/50 bg-muted/20 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-        <span className="w-4 shrink-0 mr-2" />
-        <span className="flex-1">Key</span>
-        <span className="w-2 mr-2" />
-        <span className="flex-1">Value</span>
-        <span className="w-5" />
-      </div>
-      <ScrollArea className="flex-1">
-        {rows.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-10 text-muted-foreground/40 text-xs gap-2">
-            <List className="h-6 w-6" />
-            <span>{placeholder ?? "No items"}</span>
-          </div>
-        ) : (
-          rows.map((row, i) => (
-            <KVRow key={i} row={row} index={i} onChange={onChange} onDelete={onDelete} />
-          ))
-        )}
-      </ScrollArea>
-      <div className="p-2 border-t border-border/30 shrink-0">
-        <Button variant="ghost" size="sm" className="h-7 text-xs gap-1.5" onClick={onAdd}>
-          <Plus className="h-3 w-3" />
-          Add
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-// ─── Response JSON viewer (inline, lightweight) ───────────────────────────
-
-/** Raw text with case-insensitive matches wrapped in <mark>; active match gets a ref for scroll-into-view. */
-function HighlightedBody({ text, query, active }: { text: string; query: string; active: number }) {
-  const idxs = matchIndices(text, query);
-  const activeRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    activeRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [active, query]);
-
-  if (!idxs.length) return <span className="text-foreground/80">{text}</span>;
-
-  const nodes: React.ReactNode[] = [];
-  let cursor = 0;
-  idxs.forEach((start, n) => {
-    const end = start + query.length;
-    if (start > cursor) nodes.push(<span key={`t${cursor}`} className="text-foreground/80">{text.slice(cursor, start)}</span>);
-    const isActive = n === active;
-    nodes.push(
-      <mark
-        key={`m${start}`}
-        ref={isActive ? (el) => { activeRef.current = el; } : undefined}
-        className={cn("rounded-sm", isActive ? "bg-amber-400 text-black" : "bg-amber-400/30 text-foreground")}
-      >
-        {text.slice(start, end)}
-      </mark>
-    );
-    cursor = end;
-  });
-  if (cursor < text.length) nodes.push(<span key={`t${cursor}`} className="text-foreground/80">{text.slice(cursor)}</span>);
-  return <>{nodes}</>;
-}
-
-function ResponseBody({
-  body,
-  mode,
-  search,
-}: {
-  body: string;
-  mode: "pretty" | "raw";
-  search?: { query: string; active: number };
-}) {
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(body);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  };
-
-  if (!body) {
-    return (
-      <div className="flex flex-col items-center justify-center h-full text-muted-foreground/40 text-xs gap-2">
-        <AlignLeft className="h-6 w-6" />
-        <span>No response body</span>
-      </div>
-    );
-  }
-
-  let parsed: unknown = null;
-  let isJson = false;
-  try {
-    parsed = JSON.parse(body);
-    isJson = true;
-  } catch {
-    // not json — show raw
-  }
-
-  const searching = !!search?.query;
-
-  return (
-    <div className="relative h-full">
-      <button
-        onClick={handleCopy}
-        className="absolute top-3 right-3 z-10 text-muted-foreground hover:text-foreground transition-colors"
-      >
-        {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
-      </button>
-      <ScrollArea className="h-full">
-        <pre className="p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all">
-          {searching
-            ? <HighlightedBody text={body} query={search!.query} active={search!.active} />
-            : mode === "pretty" && isJson
-              ? formatJson(parsed, 0)
-              : <span className="text-foreground/80">{body}</span>
-          }
-        </pre>
-      </ScrollArea>
-    </div>
-  );
-}
-
-function formatJson(value: unknown, depth: number): React.ReactNode {
-  const indent = "  ".repeat(depth);
-  const childIndent = "  ".repeat(depth + 1);
-
-  if (value === null) return <span className="text-muted-foreground">null</span>;
-  if (typeof value === "boolean") return <span className="text-amber-400">{String(value)}</span>;
-  if (typeof value === "number") return <span className="text-sky-400">{value}</span>;
-  if (typeof value === "string") return <span className="text-emerald-400">&quot;{value}&quot;</span>;
-  if (Array.isArray(value)) {
-    if (value.length === 0) return <span className="text-muted-foreground">{"[]"}</span>;
-    return (
-      <>
-        <span className="text-muted-foreground">{"["}</span>
-        {"\n"}
-        {value.map((v, i) => (
-          <span key={i}>
-            {childIndent}{formatJson(v, depth + 1)}{i < value.length - 1 ? <span className="text-muted-foreground">,</span> : ""}{"\n"}
-          </span>
-        ))}
-        {indent}<span className="text-muted-foreground">{"]"}</span>
-      </>
-    );
-  }
-  if (typeof value === "object" && value !== null) {
-    const entries = Object.entries(value as Record<string, unknown>);
-    if (entries.length === 0) return <span className="text-muted-foreground">{"{}"}</span>;
-    return (
-      <>
-        <span className="text-muted-foreground">{"{"}</span>
-        {"\n"}
-        {entries.map(([k, v], i) => (
-          <span key={k}>
-            {childIndent}<span className="text-violet-300">&quot;{k}&quot;</span>
-            <span className="text-muted-foreground">: </span>
-            {formatJson(v, depth + 1)}
-            {i < entries.length - 1 ? <span className="text-muted-foreground">,</span> : ""}
-            {"\n"}
-          </span>
-        ))}
-        {indent}<span className="text-muted-foreground">{"}"}</span>
-      </>
-    );
-  }
-  return <span>{String(value)}</span>;
-}
-
-// ─── {{var}} highlighter for the URL bar ──────────────────────────────────
-
-function HighlightVars({ text, map }: { text: string; map: Record<string, string> }) {
-  const parts = text.split(/(\{\{\s*[\w.-]+\s*\}\})/g);
-  return (
-    <>
-      {parts.map((p, i) => {
-        const m = p.match(/^\{\{\s*([\w.-]+)\s*\}\}$/);
-        if (!m) return <span key={i}>{p}</span>;
-        const known = Object.prototype.hasOwnProperty.call(map, m[1]);
-        return (
-          <span key={i} className={known ? "text-primary" : "text-rose-400"} title={known ? map[m[1]] : "unresolved variable"}>
-            {p}
-          </span>
-        );
-      })}
-    </>
-  );
-}
-
 // ─── Empty state ───────────────────────────────────────────────────────────
 
 function EmptyState() {
   return (
-    <div className="flex h-full items-center justify-center bg-background">
+    <div className="flex h-full items-center justify-center">
       <div className="text-center space-y-3">
         <div className="relative inline-block">
           <div className="h-16 w-16 rounded-2xl bg-muted/30 border border-border flex items-center justify-center mx-auto">
@@ -573,6 +198,13 @@ export default function ApiRequestPage() {
 
   const [isSending, setIsSending] = useState(false);
   const [response, setResponse] = useState<MockResponse | null>(null);
+  const [sendMode, setSendMode] = useState<SendMode>("auto");
+  /** which mode the response on screen actually came from */
+  const [sentVia, setSentVia] = useState<ResolvedSendMode | null>(null);
+  /** cross-origin responses expose only the safelisted headers — the tab says so */
+  const [partialHeaders, setPartialHeaders] = useState(false);
+  /** a browser send the target answered but CORS hid — offers the server instead */
+  const [corsBlockedHost, setCorsBlockedHost] = useState<string | null>(null);
   const [extracted, setExtracted] = useState<{ varName: string; scope: VarScope; value: string }[]>([]);
 
   const bodyMatches = useMemo(
@@ -603,6 +235,18 @@ export default function ApiRequestPage() {
     if (!respMatches.length) return;
     setRespSearch((s) => ({ ...s, active: (s.active + dir + respMatches.length) % respMatches.length }));
   };
+
+  // The mode is a workstation preference, not a property of the request: someone
+  // testing against their laptop wants it to stay chosen across every request they
+  // open, which is also why it is not saved into the collection.
+  useEffect(() => {
+    setSendMode(readSendMode());
+  }, []);
+
+  const changeSendMode = useCallback((mode: SendMode) => {
+    setSendMode(mode);
+    writeSendMode(mode);
+  }, []);
 
   // Cmd/Ctrl+F opens the find bar for the pane the cursor last touched.
   useEffect(() => {
@@ -661,13 +305,25 @@ export default function ApiRequestPage() {
     });
   }, [selectedApiRequest, method, url, params, headers, body, auth, extractRules]);
 
-  const handleSend = useCallback(async () => {
+  /**
+   * `forceMode` is the retry path: a browser send the target answered but CORS
+   * hid can be re-run through the server without changing the workstation
+   * preference, which is what the notice in the response pane offers.
+   */
+  const handleSend = useCallback(async (forceMode?: ResolvedSendMode) => {
     if (!selectedApiRequest) return;
     setIsSending(true);
     setResponse(null);
     setExtracted([]);
+    setPartialHeaders(false);
+    setCorsBlockedHost(null);
 
     const map = buildVarMap(collectionId);
+    // Resolved here rather than from render state: the mode has to follow the URL
+    // this send is really using, {{vars}} included.
+    const finalUrl = resolveVars(url, map);
+    const mode = forceMode ?? resolveSendMode(sendMode, finalUrl);
+    setSentVia(mode);
     // Enabled params → overrides, with variables substituted.
     const paramOverrides: Record<string, string> = {};
     const resolvedQuery = params
@@ -684,19 +340,34 @@ export default function ApiRequestPage() {
     const resolvedAuth = toItemAuth(resolveAuthVars(auth, map));
 
     try {
-      const res = (await sendM.mutateAsync({
-        id: selectedApiRequest.id,
-        params: paramOverrides,
-        variables: map,
-        environmentId: activeEnvId ?? undefined,
-        overrides: {
-          url: resolveVars(url, map),
-          headers: resolvedHeaders,
-          query: resolvedQuery,
-          body: resolvedBody,
-          auth: resolvedAuth,
-        },
-      })) as Record<string, unknown>;
+      // Both paths return the same shape, so everything downstream — the viewer,
+      // the timing, the post-response extraction — is written once.
+      const res =
+        mode === "browser"
+          ? ((await sendFromBrowser({
+              method,
+              url: finalUrl,
+              query: resolvedQuery,
+              headers: resolvedHeaders,
+              body: resolvedBody,
+              bodyMode: body.mode,
+              auth: resolveAuthVars(auth, map),
+            })) as unknown as Record<string, unknown>)
+          : ((await sendM.mutateAsync({
+              id: selectedApiRequest.id,
+              params: paramOverrides,
+              variables: map,
+              environmentId: activeEnvId ?? undefined,
+              overrides: {
+                method,
+                url: finalUrl,
+                headers: resolvedHeaders,
+                query: resolvedQuery,
+                body: resolvedBody,
+                auth: resolvedAuth,
+              },
+            })) as Record<string, unknown>);
+      setPartialHeaders(mode === "browser" && res.headersComplete !== true);
       const mock = toMockResponse(res);
       setResponse(mock);
       setResTab("body");
@@ -706,12 +377,17 @@ export default function ApiRequestPage() {
       if (applied.length) toast.success(`Saved ${applied.map((a) => `{{${a.varName}}}`).join(", ")}`);
     } catch (err) {
       const msg = isApiError(err) ? err.message : err instanceof Error ? err.message : "Request failed";
+      // A browser failure is opaque by design (see describeSendFailure) — the hint
+      // is the part that tells the user what to actually do, so it goes in the pane
+      // rather than only in a toast that disappears.
+      const hint = err instanceof BrowserSendError ? err.hint : null;
+      if (err instanceof BrowserSendError && err.kind === "cors") setCorsBlockedHost(hostOf(finalUrl));
       setResponse({
         status: 0,
-        statusText: "Network Error",
+        statusText: mode === "browser" ? "Blocked by the browser" : "Network Error",
         time: 0,
         size: humanSize(msg),
-        body: msg,
+        body: hint ? `${msg}\n\n${hint}` : msg,
         headers: [],
       });
       setResTab("body");
@@ -719,7 +395,7 @@ export default function ApiRequestPage() {
     } finally {
       setIsSending(false);
     }
-  }, [selectedApiRequest, params, headers, body, auth, url, extractRules, collectionId, activeEnvId, sendM]);
+  }, [selectedApiRequest, params, headers, body, auth, method, url, extractRules, collectionId, activeEnvId, sendM, sendMode]);
 
   const handleSave = useCallback(async () => {
     const req = buildRequest();
@@ -759,11 +435,17 @@ export default function ApiRequestPage() {
   const activeParamCount = params.filter((p) => p.enabled && p.key).length;
   const activeHeaderCount = headers.filter((h) => h.enabled && h.key).length;
   const urlHasVars = referencedVars(url).length > 0;
+  const resolvedUrl = resolveVars(url, varMap);
+  const targetHost = hostOf(resolvedUrl);
+  // the server proxy physically cannot reach these — offer the browser before the
+  // SSRF guard answers with a 403 nobody asked for
+  const targetIsLocal = !!targetHost && isLocalHost(targetHost);
+  const effectiveMode = resolveSendMode(sendMode, resolvedUrl);
   const bodyJsonError = body.mode === "json" ? jsonError(body.content) : null;
   const bodyJsonValid = body.mode === "json" && body.content.trim().length > 0 && !bodyJsonError;
 
   return (
-    <div className="flex flex-col h-full overflow-hidden bg-background">
+    <div className="flex flex-col h-full overflow-hidden">
 
       {/* ── Breadcrumb ── */}
       <div className="flex items-center gap-1.5 px-4 h-9 border-b border-border bg-card shrink-0 text-xs text-muted-foreground">
@@ -835,6 +517,9 @@ export default function ApiRequestPage() {
               spellCheck={false}
             />
 
+            {/* Where the call is made from. Not a request property — see SendMode. */}
+            <SendModeMenu mode={sendMode} effective={effectiveMode} onChange={changeSendMode} />
+
             <Button variant="outline" size="sm" className="h-9 shrink-0 text-xs gap-1.5" onClick={handleSave} disabled={putItemsM.isPending}>
               {putItemsM.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               Save
@@ -843,7 +528,7 @@ export default function ApiRequestPage() {
             <Button
               size="sm"
               className="h-9 shrink-0 text-xs gap-1.5 min-w-[80px]"
-              onClick={handleSend}
+              onClick={() => handleSend()}
               disabled={isSending}
             >
               {isSending ? (
@@ -866,6 +551,47 @@ export default function ApiRequestPage() {
               <span className="shrink-0"><HighlightVars text={url} map={varMap} /></span>
               <span className="text-muted-foreground/40 shrink-0">→</span>
               <span className="text-foreground/70 truncate">{resolveVars(url, varMap)}</span>
+            </div>
+          )}
+
+          {/* Auto took a route the user did not pick. Saying which, and why, is the
+              difference between a helpful default and a mysterious one. */}
+          {sendMode === "auto" && targetIsLocal && (
+            <div className="flex items-center gap-2 px-4 py-1.5 border-b border-border/50 bg-muted/10 text-[11px] text-muted-foreground shrink-0">
+              <Wand2 className="h-3.5 w-3.5 shrink-0 text-amber-400/70" />
+              <span className="min-w-0 truncate">
+                <span className="font-mono text-foreground/70">{targetHost}</span> is on your machine, so this goes
+                from your browser — the server cannot reach it. The target must return{" "}
+                <code className="font-mono">Access-Control-Allow-Origin</code>.
+              </span>
+            </div>
+          )}
+
+          {/* The server is about to refuse this, and the reason is not the user's
+              fault — say so before the send rather than after the 403. */}
+          {targetIsLocal && sendMode === "server" && (
+            <div className="flex items-center gap-2 px-4 py-1.5 border-b border-amber-500/25 bg-amber-500/10 text-[11px] text-amber-300 shrink-0">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              <span className="min-w-0 truncate">
+                <span className="font-mono">{targetHost}</span> is on your machine — the server cannot reach it, and
+                its SSRF guard refuses private addresses.
+              </span>
+              <button
+                onClick={() => changeSendMode("auto")}
+                className="ml-auto shrink-0 rounded border border-amber-500/40 px-2 py-0.5 font-medium hover:bg-amber-500/15"
+              >
+                Let it choose
+              </button>
+            </div>
+          )}
+
+          {sendMode === "browser" && (
+            <div className="flex items-center gap-2 px-4 py-1.5 border-b border-border/50 bg-muted/10 text-[11px] text-muted-foreground shrink-0">
+              <MonitorSmartphone className="h-3.5 w-3.5 shrink-0 text-amber-400/70" />
+              <span className="min-w-0 truncate">
+                Sent from this browser, so the target must return{" "}
+                <code className="font-mono">Access-Control-Allow-Origin</code>. Cookies are not sent.
+              </span>
             </div>
           )}
 
@@ -1053,6 +779,23 @@ export default function ApiRequestPage() {
                   </Badge>
                 </div>
                 <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                  {/* which path answered — the two have different reachability and
+                      different header visibility, so the response is not the same
+                      object depending on how it was fetched */}
+                  {sentVia && (
+                    <span
+                      className="flex items-center gap-1"
+                      title={sentVia === "browser" ? "Sent from this browser" : "Sent through the server proxy"}
+                    >
+                      {sentVia === "browser" ? (
+                        <MonitorSmartphone className="h-3 w-3 text-amber-400/70" />
+                      ) : (
+                        <Server className="h-3 w-3" />
+                      )}
+                      {sentVia === "browser" ? "browser" : "server"}
+                    </span>
+                  )}
+                  <span className="text-muted-foreground/30">|</span>
                   <span>
                     <span className="text-foreground font-medium">{response.time}</span> ms
                   </span>
@@ -1096,6 +839,12 @@ export default function ApiRequestPage() {
             )}
           </div>
 
+          {/* The target answered and the browser hid it — the server can read the
+              same response, and this is the one place that says how. */}
+          {!resCollapsed && corsBlockedHost && (
+            <BrowserBlockedNotice host={corsBlockedHost} onSendFromServer={() => handleSend("server")} />
+          )}
+
           {/* Response tabs */}
           {resCollapsed ? null : response ? (
             <Tabs value={resTab} onValueChange={setResTab} className="flex-1 flex flex-col min-h-0 overflow-hidden">
@@ -1135,6 +884,19 @@ export default function ApiRequestPage() {
               </TabsContent>
 
               <TabsContent value="headers" className="flex-1 m-0 min-h-0 data-[state=active]:flex flex-col overflow-hidden">
+                {/* A cross-origin response hands the page the safelisted headers and
+                    whatever Access-Control-Expose-Headers names — not the real set.
+                    Showing the subset silently would misreport the response. */}
+                {partialHeaders && (
+                  <div className="flex items-center gap-2 px-4 py-1.5 border-b border-border/50 bg-muted/10 text-[11px] text-muted-foreground shrink-0">
+                    <Info className="h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      Cross-origin response — the browser only exposes safelisted headers plus those named in{" "}
+                      <code className="font-mono">Access-Control-Expose-Headers</code>. Send from the server to see all
+                      of them.
+                    </span>
+                  </div>
+                )}
                 <ScrollArea className="flex-1">
                   <div className="divide-y divide-border/30">
                     {response.headers.map((h, i) => (
@@ -1169,176 +931,6 @@ export default function ApiRequestPage() {
       </div>
     </div>
   );
-}
-
-// ─── Auth editor ────────────────────────────────────────────────────────────
-
-function AuthRow({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-3">
-      <span className="text-xs text-muted-foreground w-24 shrink-0">{label}</span>
-      {children}
-    </div>
-  );
-}
-
-function AuthEditor({ auth, onChange }: { auth: RequestAuth; onChange: (a: RequestAuth) => void }) {
-  return (
-    <ScrollArea className="flex-1">
-      <div className="p-4 space-y-4">
-        <div className="flex items-center gap-3">
-          <span className="text-xs text-muted-foreground w-24 shrink-0">Auth type</span>
-          <div className="flex gap-2 flex-wrap">
-            {AUTH_TYPES.map((t) => (
-              <button
-                key={t.type}
-                onClick={() => onChange(authForType(t.type))}
-                className={cn(
-                  "text-xs px-3 py-1.5 rounded border transition-colors",
-                  auth.type === t.type
-                    ? "bg-primary/10 border-primary/30 text-primary font-medium"
-                    : "border-border text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {auth.type === "none" && (
-          <p className="text-xs text-muted-foreground/60">This request does not use authentication.</p>
-        )}
-
-        {auth.type === "bearer" && (
-          <AuthRow label="Token">
-            <div className="flex items-center gap-2 flex-1">
-              <Lock className="h-3 w-3 text-muted-foreground shrink-0" />
-              <Input
-                value={auth.token ?? ""}
-                onChange={(e) => onChange({ type: "bearer", token: e.target.value })}
-                placeholder="Bearer token or {{token}}"
-                className="font-mono text-xs h-8"
-                spellCheck={false}
-              />
-            </div>
-          </AuthRow>
-        )}
-
-        {auth.type === "basic" && (
-          <>
-            <AuthRow label="Username">
-              <Input
-                value={auth.username ?? ""}
-                onChange={(e) => onChange({ ...auth, username: e.target.value })}
-                placeholder="username or {{user}}"
-                className="font-mono text-xs h-8"
-                spellCheck={false}
-              />
-            </AuthRow>
-            <AuthRow label="Password">
-              <Input
-                type="password"
-                value={auth.password ?? ""}
-                onChange={(e) => onChange({ ...auth, password: e.target.value })}
-                placeholder="password or {{pass}}"
-                className="font-mono text-xs h-8"
-                spellCheck={false}
-              />
-            </AuthRow>
-          </>
-        )}
-
-        {auth.type === "apiKey" && (
-          <>
-            <AuthRow label="Key">
-              <Input
-                value={auth.key ?? ""}
-                onChange={(e) => onChange({ ...auth, key: e.target.value })}
-                placeholder="X-API-Key"
-                className="font-mono text-xs h-8"
-                spellCheck={false}
-              />
-            </AuthRow>
-            <AuthRow label="Value">
-              <Input
-                value={auth.value ?? ""}
-                onChange={(e) => onChange({ ...auth, value: e.target.value })}
-                placeholder="{{api_key}}"
-                className="font-mono text-xs h-8"
-                spellCheck={false}
-              />
-            </AuthRow>
-            <AuthRow label="Add to">
-              <Select value={auth.in ?? "header"} onValueChange={(v) => onChange({ ...auth, in: (v as "header" | "query") ?? "header" })}>
-                <SelectTrigger className="h-8 text-xs w-40"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="header" className="text-xs">Header</SelectItem>
-                  <SelectItem value="query" className="text-xs">Query param</SelectItem>
-                </SelectContent>
-              </Select>
-            </AuthRow>
-          </>
-        )}
-
-        {auth.type === "oauth2" && (
-          <>
-            <AuthRow label="Access token">
-              <Input
-                value={auth.accessToken ?? ""}
-                onChange={(e) => onChange({ ...auth, accessToken: e.target.value })}
-                placeholder="{{access_token}}"
-                className="font-mono text-xs h-8"
-                spellCheck={false}
-              />
-            </AuthRow>
-            <AuthRow label="Token URL">
-              <Input
-                value={auth.tokenUrl ?? ""}
-                onChange={(e) => onChange({ ...auth, tokenUrl: e.target.value })}
-                placeholder="https://idp/oauth/token"
-                className="font-mono text-xs h-8"
-                spellCheck={false}
-              />
-            </AuthRow>
-            <div className="grid grid-cols-2 gap-3">
-              <AuthRow label="Client ID">
-                <Input value={auth.clientId ?? ""} onChange={(e) => onChange({ ...auth, clientId: e.target.value })} className="font-mono text-xs h-8" spellCheck={false} />
-              </AuthRow>
-              <AuthRow label="Secret">
-                <Input type="password" value={auth.clientSecret ?? ""} onChange={(e) => onChange({ ...auth, clientSecret: e.target.value })} className="font-mono text-xs h-8" spellCheck={false} />
-              </AuthRow>
-            </div>
-            <AuthRow label="Scope">
-              <Input value={auth.scope ?? ""} onChange={(e) => onChange({ ...auth, scope: e.target.value })} placeholder="read write" className="font-mono text-xs h-8" spellCheck={false} />
-            </AuthRow>
-          </>
-        )}
-      </div>
-    </ScrollArea>
-  );
-}
-
-function authForType(type: AuthType): RequestAuth {
-  switch (type) {
-    case "bearer": return { type: "bearer", token: "" };
-    case "basic": return { type: "basic", username: "", password: "" };
-    case "apiKey": return { type: "apiKey", key: "", value: "", in: "header" };
-    case "oauth2": return { type: "oauth2" };
-    default: return { type: "none" };
-  }
-}
-
-/** Substitute {{vars}} inside every string field of an auth block. */
-function resolveAuthVars(auth: RequestAuth, map: Record<string, string>): RequestAuth {
-  const r = (s?: string) => (s === undefined ? undefined : resolveVars(s, map));
-  switch (auth.type) {
-    case "bearer": return { type: "bearer", token: r(auth.token) };
-    case "basic": return { type: "basic", username: r(auth.username), password: r(auth.password) };
-    case "apiKey": return { type: "apiKey", key: r(auth.key), value: r(auth.value), in: auth.in };
-    case "oauth2": return { type: "oauth2", accessToken: r(auth.accessToken), tokenUrl: r(auth.tokenUrl), clientId: r(auth.clientId), clientSecret: r(auth.clientSecret), scope: r(auth.scope) };
-    default: return { type: "none" };
-  }
 }
 
 // ─── Post-response extraction editor ──────────────────────────────────────

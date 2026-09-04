@@ -651,7 +651,7 @@ export function PolicyForm({ policy }: { policy?: RemediationPolicy | null }) {
               <div className="space-y-1">
                 <Label>Alert rule</Label>
                 <Select
-                  value={trigger.alertRuleId || undefined}
+                  value={trigger.alertRuleId || null}
                   onValueChange={(v) =>
                     setTrigger({ ...trigger, alertRuleId: v ?? "" })
                   }

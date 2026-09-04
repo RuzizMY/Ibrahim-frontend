@@ -677,7 +677,7 @@ export default function StateMachinesPage() {
   // ─── Render ─────────────────────────────────────────────────────────────
 
   return (
-    <div className="flex-1 flex h-full overflow-hidden bg-background">
+    <div className="flex-1 flex h-full overflow-hidden">
       {/* Machines list rail */}
       <div className="w-56 border-r border-border bg-card flex flex-col shrink-0">
         <div className="flex h-14 items-center justify-between border-b border-border px-3 shrink-0">

@@ -26,7 +26,7 @@ export default function LogsPage() {
   const resolving = collectors.isLoading || (arrival.isLoading && !configured);
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-background">
+    <div className="flex h-full flex-col overflow-hidden">
       {resolving ? (
         <div className="flex h-full items-center justify-center">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />

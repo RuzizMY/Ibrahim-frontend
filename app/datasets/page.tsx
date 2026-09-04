@@ -31,6 +31,14 @@ function relTime(iso: string | null | undefined): string {
   return `${Math.round(hrs / 24)}d ago`;
 }
 
+function sourceLabel(dataset: Dataset, connectionName?: string): string {
+  if (connectionName) return connectionName;
+  if (dataset.source?.kind === "file") return dataset.source.filename;
+  if (dataset.source?.kind === "object_storage") return dataset.source.uri;
+  if (dataset.source?.kind === "google_drive") return dataset.source.fileName;
+  return dataset.sourceId ?? "source";
+}
+
 function DatasetCard({
   dataset,
   sourceName,
@@ -174,7 +182,7 @@ export default function DatasetsPage() {
             <DatasetCard
               key={dataset.id}
               dataset={dataset}
-              sourceName={sourceName.get(dataset.sourceId) ?? dataset.sourceId}
+              sourceName={sourceLabel(dataset, dataset.sourceId ? sourceName.get(dataset.sourceId) : undefined)}
             />
           ))}
         </div>

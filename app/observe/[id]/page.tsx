@@ -659,7 +659,7 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
   if (!mounted) return null;
 
   return (
-    <div className="flex-1 flex flex-col h-full overflow-y-auto bg-background">
+    <div className="flex-1 flex flex-col h-full overflow-y-auto">
       <QueryState
         isLoading={serviceQuery.isLoading}
         isError={serviceQuery.isError}
