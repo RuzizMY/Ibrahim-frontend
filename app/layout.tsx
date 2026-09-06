@@ -1,6 +1,6 @@
 import type {Metadata, Viewport} from 'next';
 import './globals.css';
-import { Geist } from "next/font/google";
+import { Geist, Inter } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { AppLayout } from '@/components/layout/AppLayout';
 import { ThemeProvider } from '@/components/layout/ThemeProvider';
@@ -9,6 +9,12 @@ import { AuthProvider } from '@/components/providers/AuthProvider';
 import { Toaster } from '@/components/api/toast';
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
+
+// The chrome (sidebar, topbar, tabs) wears Inter rather than the content face:
+// it is the interface-type standard every operations product a user already has
+// open is set in, its 13px rendering is what the rail is built on, and its
+// tighter caps make a dense nav read as one system instead of large prose.
+const inter = Inter({subsets:['latin'],variable:'--font-ui'});
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3003';
 
@@ -62,7 +68,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({children}: {children: React.ReactNode}) {
   return (
-    <html lang="en" className={cn("font-sans", geist.variable)} suppressHydrationWarning>
+    <html lang="en" className={cn("font-sans", geist.variable, inter.variable)} suppressHydrationWarning>
       <body suppressHydrationWarning>
         <ThemeProvider>
           <QueryProvider>

@@ -20,6 +20,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import type { SemanticField } from "@/lib/api/endpoints/analytics";
 import type { VizPanelConfig, VizType } from "@/lib/viz-types";
+// The same rollup picker the /visualize builder uses — a platform panel
+// configured in a dashboard and one configured there are the same object.
+import { PlatformOptions } from "@/components/viz/panels/platform/PlatformOptions";
 
 export interface PanelTypeOptionsProps {
   type: VizType;
@@ -477,6 +480,9 @@ export function PanelTypeOptions({ type, config, fields, onChange }: PanelTypeOp
         </div>
       );
     }
+
+    case "platform":
+      return <PlatformOptions config={config} onChange={set} />;
 
     default:
       return null;

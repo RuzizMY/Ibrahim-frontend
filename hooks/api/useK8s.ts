@@ -31,13 +31,17 @@ export function useK8sMeta() {
 
 // ---- cluster registry (K0) ------------------------------------------------
 
-export function useClusters(args?: Parameters<typeof api.k8s.clusters.list>[0]) {
+export function useClusters(
+  args?: Parameters<typeof api.k8s.clusters.list>[0],
+  opts?: { enabled?: boolean },
+) {
   return useQuery({
     queryKey: queryKeys.k8sClusters(args),
     queryFn: () => api.k8s.clusters.list(args),
     // health is written by a 60s backend probe; matching it here keeps the fleet
     // page current without asking every open tab to poll the API servers
     refetchInterval: 60_000,
+    enabled: opts?.enabled ?? true,
   });
 }
 

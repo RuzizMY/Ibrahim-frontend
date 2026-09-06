@@ -326,6 +326,14 @@ export function PanelFrame({
   );
 
   const body = () => {
+    // A platform panel reads this product with the READER's session, and an
+    // embedded or publicly-shared page has none — the whole point of an embed
+    // is that the audience is somebody else's customer. So it is not drawn
+    // there. `display` is exactly that signal: the server resolved what draws
+    // this panel because the frame had no session to look it up with.
+    if (config.type === "platform" && display) {
+      return placeholder("Platform panels are only shown inside the workspace");
+    }
     // Furniture draws itself; it has no dataset and never waits for one.
     if (!readsData) {
       return (

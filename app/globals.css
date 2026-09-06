@@ -7,6 +7,7 @@
 @theme inline {
     --font-heading: var(--font-sans);
     --font-sans: var(--font-sans);
+    --font-ui: var(--font-ui);
     --color-chrome: var(--chrome);
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
@@ -175,6 +176,42 @@
      Glass, not paint. It borrows the canvas underneath through a blur instead
      of carrying a gradient of its own, which is what lets the same component
      read correctly on both themes without rebinding every theme token. */
+  /* ── Chrome type ───────────────────────────────────────────────────────────
+     Interface type, not content type: Inter at 13px with the tabular figures
+     and slightly tightened tracking that keep a dense nav from reading as prose.
+     Scoped to the chrome, so page content keeps the reading face. */
+  .app-type {
+    font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
+    font-feature-settings: "cv05" 1, "cv11" 1, "ss03" 1;
+    letter-spacing: -0.008em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* A nav row: 13px is the size the whole rail is measured in — 14 reads as
+     content, 12 as a footnote. */
+  .rail-label {
+    font-size: 13px;
+    line-height: 1.15rem;
+    font-weight: 500;
+  }
+
+  /* A group heading. Small caps with real tracking, so it separates without a
+     rule and without competing with the rows under it. */
+  .rail-section {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  /* Identifiers inside the trees — an index name, a table, a request path. */
+  .rail-mono {
+    font-size: 12px;
+    line-height: 1.05rem;
+    font-variant-numeric: tabular-nums;
+  }
+
   .app-rail {
     background-color: color-mix(in oklab, var(--card) 72%, transparent);
     backdrop-filter: blur(18px) saturate(150%);

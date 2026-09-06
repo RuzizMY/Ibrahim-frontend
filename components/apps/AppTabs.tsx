@@ -44,8 +44,11 @@ export function AppTabs({ appId }: { appId: string }) {
   // the active tab is the segment after the id — "" for the overview itself
   const current = pathname.startsWith(base) ? pathname.slice(base.length).replace(/^\//, "").split("/")[0] : "";
 
+  // One scrolling row rather than a wrapping block: eleven tabs on a narrow
+  // window reflowed into three lines, which moved every tab's position as the
+  // sidebar expanded. Scroll keeps the order stable and the row one row.
   return (
-    <nav className="flex flex-wrap items-center gap-1 border-b border-border/60 pb-px">
+    <nav className="app-type -mx-1 flex items-center gap-0.5 overflow-x-auto border-b border-border/60 px-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
       {TABS.map((tab) => {
         const active = current === tab.segment;
         const Icon = tab.icon;
@@ -54,13 +57,13 @@ export function AppTabs({ appId }: { appId: string }) {
             key={tab.segment || "overview"}
             href={tab.segment ? `${base}/${tab.segment}` : base}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-t-md border-b-2 px-3 py-2 text-xs transition-colors",
+              "relative -mb-px inline-flex shrink-0 items-center gap-2 rounded-t-lg border-b-2 px-3.5 py-2.5 text-[13px] font-medium transition-colors",
               active
                 ? "border-primary text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground",
+                : "border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground",
             )}
           >
-            <Icon className="h-3.5 w-3.5" />
+            <Icon className={cn("h-4 w-4", active ? "text-primary" : "opacity-80")} />
             {tab.label}
           </Link>
         );

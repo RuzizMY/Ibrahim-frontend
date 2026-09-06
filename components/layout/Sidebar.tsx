@@ -380,14 +380,14 @@ function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
     <Link
       href={item.href}
       className={cn(
-        "flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer text-sm transition-colors",
+        "rail-label flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-[7px] transition-colors",
         isNavActive(pathname, item)
           ? "nav-pill-active"
           : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
       )}
     >
-      <Icon className="h-4 w-4 shrink-0" />
-      <span>{item.label}</span>
+      <Icon className="h-4 w-4 shrink-0 opacity-90" />
+      <span className="truncate">{item.label}</span>
     </Link>
   );
 }
@@ -411,10 +411,10 @@ function SectionHeader({
 }) {
   return (
     <div
-      className="flex items-center justify-between px-2 py-1.5 cursor-pointer text-muted-foreground hover:text-foreground"
+      className="flex cursor-pointer items-center justify-between rounded-md px-2.5 py-1.5 text-muted-foreground transition-colors hover:text-foreground"
       onClick={onToggle}
     >
-      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider">
+      <div className="rail-section flex items-center gap-2">
         {Icon && <Icon className="h-3.5 w-3.5" />}
         {title}
       </div>
@@ -443,12 +443,15 @@ function NavSection({
   onToggle: () => void;
 }) {
   return (
-    <div className="space-y-1">
+    <div className="space-y-0.5">
       <SectionHeader title={section.title} expanded={expanded} onToggle={onToggle} />
-      {expanded &&
-        section.items.map((item) => (
-          <NavLink key={item.href} item={item} pathname={pathname} />
-        ))}
+      {expanded && (
+        <div className="space-y-0.5 pl-1">
+          {section.items.map((item) => (
+            <NavLink key={item.href} item={item} pathname={pathname} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -493,8 +496,8 @@ function NavIconMenu({ group, pathname }: { group: NavGroup; pathname: string })
       >
         <Icon className="h-[18px] w-[18px]" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="right" align="start" sideOffset={12} className="rail-flyout w-56 p-1.5">
-        <DropdownMenuLabel className="flex items-center gap-2 px-2 pb-1.5 text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+      <DropdownMenuContent side="right" align="start" sideOffset={12} className="rail-flyout app-type w-56 p-1.5">
+        <DropdownMenuLabel className="rail-section flex items-center gap-2 px-2 pb-1.5 text-muted-foreground">
           <Icon className="h-3.5 w-3.5" />
           {group.title}
         </DropdownMenuLabel>
@@ -506,7 +509,7 @@ function NavIconMenu({ group, pathname }: { group: NavGroup; pathname: string })
             <DropdownMenuItem
               key={item.href}
               className={cn(
-                "cursor-pointer gap-2.5 rounded-lg px-2 py-1.5 text-xs",
+                "rail-label cursor-pointer gap-2.5 rounded-lg px-2 py-1.5",
                 itemActive && "bg-primary/10 font-medium text-primary",
               )}
               render={<Link href={item.href} />}
@@ -633,7 +636,7 @@ export function Sidebar() {
 
   if (isCollapsed) {
     return (
-      <div className="app-rail m-3 flex w-[68px] shrink-0 flex-col items-center gap-2 py-3">
+      <div className="app-rail app-type m-3 flex w-[68px] shrink-0 flex-col items-center gap-2 py-3">
         {/* The mark IS the expand control on the rail — a dedicated toggle orb at
             the bottom was a second thing to find for an action the biggest target
             on the rail can carry. Home stays one orb below, on Dashboard. */}
@@ -693,7 +696,7 @@ export function Sidebar() {
   // ─── Full sidebar ──────────────────────────────────────────────────────
 
   return (
-    <div className="app-rail m-3 flex w-64 shrink-0 flex-col overflow-hidden">
+    <div className="app-rail app-type m-3 flex w-64 shrink-0 flex-col overflow-hidden">
       {/* Header */}
       <div className="flex h-14 shrink-0 items-center justify-between px-4">
         <Link href="/" className="flex items-center gap-2.5">
@@ -705,7 +708,7 @@ export function Sidebar() {
             priority
             className="h-9 w-9 rounded-full object-cover shadow-sm ring-1 ring-border"
           />
-          <span className="text-sm font-semibold tracking-[0.14em] uppercase">Ibrahim</span>
+          <span className="text-[13px] font-semibold uppercase tracking-[0.16em]">Ibrahim</span>
         </Link>
         <button
           type="button"
@@ -751,7 +754,7 @@ export function Sidebar() {
               <Link
                 href={DATA_SOURCES_NAV.href}
                 className={cn(
-                  "flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer text-xs",
+                  "rail-label flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-[7px]",
                   pathname.startsWith(DATA_SOURCES_NAV.href)
                     ? "bg-primary/15 text-primary font-medium shadow-sm"
                     : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
@@ -764,7 +767,7 @@ export function Sidebar() {
               {/* Elasticsearch */}
               <div className="space-y-1">
                 <div
-                  className="flex items-center justify-between px-2 py-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider cursor-pointer hover:text-foreground"
+                  className="rail-section flex cursor-pointer items-center justify-between px-2.5 py-1.5 text-muted-foreground hover:text-foreground"
                   onClick={() => toggleType("Elasticsearch")}
                 >
                   <div className="flex items-center gap-2">
@@ -801,7 +804,7 @@ export function Sidebar() {
               {/* SQL — per-connection tree: connection → database → tables */}
               <div className="space-y-1">
                 <div
-                  className="flex items-center justify-between px-2 py-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider cursor-pointer hover:text-foreground"
+                  className="rail-section flex cursor-pointer items-center justify-between px-2.5 py-1.5 text-muted-foreground hover:text-foreground"
                   onClick={() => toggleType("SQL")}
                 >
                   <div className="flex items-center gap-2">
@@ -850,7 +853,7 @@ export function Sidebar() {
               {/* MongoDB — per-connection tree: connection → collections */}
               <div className="space-y-1">
                 <div
-                  className="flex items-center justify-between px-2 py-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider cursor-pointer hover:text-foreground"
+                  className="rail-section flex cursor-pointer items-center justify-between px-2.5 py-1.5 text-muted-foreground hover:text-foreground"
                   onClick={() => toggleType("MongoDB")}
                 >
                   <div className="flex items-center gap-2">

@@ -28,6 +28,7 @@ import {
   PieChart as PieIcon,
   SplitSquareVertical,
   SquareStack,
+  Server,
   Table2,
   Target,
   TrendingDown,
@@ -42,6 +43,7 @@ import { TablePanel } from "./panels/TablePanel";
 import { PivotPanel } from "./panels/PivotPanel";
 import { LeaderboardPanel } from "./panels/LeaderboardPanel";
 import { DividerPanel, IframePanel, ImagePanel, TextPanel } from "./panels/StaticPanels";
+import { PlatformPanel } from "./panels/PlatformPanel";
 
 const MANY = Number.POSITIVE_INFINITY;
 
@@ -76,6 +78,14 @@ const staticForm = {
   crossFilter: false,
   drill: false,
 };
+
+/**
+ * A platform panel reads the product, not a dataset — so `data: false` for the
+ * same reason furniture has it: nothing here goes through the planner, and the
+ * panel-data route is never called. What it draws comes from the module APIs
+ * the dedicated screens call, with the reader's own identity.
+ */
+const platformForm = { ...staticForm };
 
 const entries: VizTypeDef[] = [
   // ── charts ────────────────────────────────────────────────────────────────
@@ -180,6 +190,21 @@ const entries: VizTypeDef[] = [
   { type: "image", label: "Image", group: "static", hint: "A logo or a diagram.", icon: ImageIcon, capabilities: staticForm, defaults: { image: { fit: "contain" } }, Component: ImagePanel },
   { type: "divider", label: "Divider", group: "static", hint: "Break the page into sections.", icon: Minus, capabilities: staticForm, defaults: {}, Component: DividerPanel },
   { type: "iframe", label: "Embed", group: "static", hint: "Another https page, inline.", icon: LayoutGrid, capabilities: staticForm, defaults: {}, Component: IframePanel },
+
+  // ── the platform itself ───────────────────────────────────────────────────
+  {
+    type: "platform",
+    label: "Platform panel",
+    group: "platform",
+    hint: "A rollup of this workspace — services, apps, workflow runs or cases.",
+    icon: Server,
+    capabilities: platformForm,
+    // Switching an existing panel to this type lands on a real rollup rather
+    // than an empty one the server would refuse — the picker overwrites it, so
+    // this default is only ever what the type dropdown produces.
+    defaults: { platform: { panel: "service-health" as const } },
+    Component: PlatformPanel,
+  },
 ];
 
 export const vizRegistry: Record<VizType, VizTypeDef> = Object.fromEntries(
@@ -193,9 +218,10 @@ export const VIZ_GROUP_LABEL: Record<VizGroup, string> = {
   summary: "Summary",
   table: "Tables",
   static: "Layout",
+  platform: "Platform",
 };
 
-export const VIZ_GROUPS: VizGroup[] = ["chart", "summary", "table", "static"];
+export const VIZ_GROUPS: VizGroup[] = ["chart", "summary", "table", "static", "platform"];
 
 export function vizTypesInGroup(group: VizGroup): VizTypeDef[] {
   return entries.filter((entry) => entry.group === group);

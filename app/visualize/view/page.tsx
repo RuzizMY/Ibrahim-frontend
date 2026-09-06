@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { fieldLabel } from "@/components/viz/ChartRenderer";
 import { PanelRenderer } from "@/components/viz/PanelRenderer";
+import { getVizType } from "@/components/viz/registry";
 import { useVisualization } from "@/hooks/api";
 import { api } from "@/lib/api";
 import { toVizDataset } from "@/lib/viz-adapt";
@@ -20,13 +21,18 @@ function ViewContent() {
 
   const { data: viz, isLoading: metaLoading, isError: metaError } = useVisualization(id ?? "");
 
+  // A platform rollup fetches its own data and the data route refuses it
+  // outright ("this panel renders no data"), so it is never asked. `undefined`
+  // while the viz is still loading keeps the hook unconditional.
+  const readsData = viz ? getVizType(viz.type).capabilities.data : false;
+
   const { data, isLoading: dataLoading } = useQuery({
     queryKey: ["viz-data", id],
     queryFn: () => api.visualizations.data(id!),
-    enabled: !!id,
+    enabled: !!id && readsData,
   });
 
-  const vizDataset = viz
+  const vizDataset = viz && readsData
     ? toVizDataset(
         {
           id: viz.id,
@@ -127,15 +133,16 @@ function ViewContent() {
       </div>
 
       <div ref={bodyRef} className={cn("flex-1 min-h-0", isGraph ? "p-3" : "p-6")}>
-        {dataLoading ? (
+        {readsData && dataLoading ? (
           <div className="flex h-full items-center justify-center text-muted-foreground">
             <Loader2 className="h-6 w-6 animate-spin" />
           </div>
         ) : (
-          bodyHeight > 0 && vizDataset && (
+          bodyHeight > 0 &&
+          (vizDataset || !readsData) && (
             <PanelRenderer
               type={viz.type}
-              dataset={vizDataset}
+              dataset={vizDataset ?? null}
               config={viz.config ?? {}}
               xKey={viz.xKey}
               seriesKeys={viz.seriesKeys}

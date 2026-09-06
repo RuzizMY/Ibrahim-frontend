@@ -1,5 +1,5 @@
 // Authentication: register/login/logout, current user, OIDC start.
-import { get, post } from "../client";
+import { get, patch, post } from "../client";
 import { API_BASE } from "../config";
 import type { Role } from "../types";
 
@@ -8,6 +8,22 @@ export interface User {
   email: string;
   name: string;
   avatarUrl?: string | null;
+  preferences?: UserPreferences;
+}
+
+/**
+ * Which dashboard opens as the first page, per user. It NAMES a dashboard
+ * rather than describing one: the panels and their layout live in the
+ * dashboards module, so the first page is a dashboard somebody built and not a
+ * second, parallel dashboard system that would drift from it. Absent or null ⇒
+ * the built-in workspace overview.
+ */
+export interface FirstPageDashboardPreference {
+  dashboardId: string;
+}
+
+export interface UserPreferences {
+  firstPageDashboard?: FirstPageDashboardPreference | null;
 }
 
 export interface WorkspaceMembership {
@@ -33,6 +49,10 @@ export interface LoginInput {
   password: string;
 }
 
+export interface UpdateUserPreferencesInput {
+  firstPageDashboard?: FirstPageDashboardPreference | null;
+}
+
 export const auth = {
   register: (body: RegisterInput) =>
     post<{ user: User }>("/auth/register", { body, workspaceId: null }),
@@ -40,6 +60,8 @@ export const auth = {
     post<{ user: User }>("/auth/login", { body, workspaceId: null }),
   logout: () => post<{ ok: true }>("/auth/logout", { workspaceId: null }),
   me: () => get<MeResponse>("/auth/me", { workspaceId: null }),
+  updatePreferences: (body: UpdateUserPreferencesInput) =>
+    patch<User>("/auth/me/preferences", { body, workspaceId: null }),
   /** Provider is `google` | `github`. Returns the URL to navigate the browser to. */
   oidcStartUrl: (provider: "google" | "github") =>
     `${API_BASE}/auth/oidc/${provider}/start`,

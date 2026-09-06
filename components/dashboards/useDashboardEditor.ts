@@ -23,6 +23,8 @@ import type {
 } from "@/lib/api/endpoints/dashboards";
 
 const AUTOSAVE_DELAY_MS = 900;
+/** `DashboardGrid`'s widest breakpoint — the one layout that is written back. */
+const GRID_COLUMNS = 12;
 const MAX_HISTORY = 50;
 
 export type PanelDraft = Omit<Panel, "id">;
@@ -53,6 +55,12 @@ export interface DashboardEditor {
   updatePanel: (panelId: string, patch: Partial<Panel>) => void;
   updateLayouts: (layouts: Record<string, Panel["layout"]>) => void;
   addPanel: (panel: PanelDraft) => string;
+  /**
+   * Add several panels as ONE edit. A template puts four panels on the page,
+   * and four calls to `addPanel` would be four undo steps and four autosaves
+   * for what the reader did once.
+   */
+  addPanels: (panels: PanelDraft[]) => void;
   duplicatePanel: (panelId: string) => void;
   removePanel: (panelId: string) => void;
   copyPanel: (panelId: string) => void;
@@ -257,6 +265,39 @@ export function useDashboardEditor(server: Dashboard | undefined, editing: boole
     [setPanels],
   );
 
+  const addPanels = useCallback(
+    (drafts: PanelDraft[]) => {
+      if (drafts.length === 0) return;
+      setPanels((panels) => {
+        const next = [...panels];
+        // Packed left-to-right across the 12-column grid and wrapped when a
+        // panel no longer fits, so a template arrives as a LAYOUT rather than
+        // one column of panels the reader then has to arrange by hand.
+        let rowTop = nextFreeRow(next);
+        let cursorX = 0;
+        let rowHeight = 0;
+        for (const draft of drafts) {
+          const w = Math.min(draft.layout.w, GRID_COLUMNS);
+          if (cursorX + w > GRID_COLUMNS) {
+            rowTop += rowHeight;
+            cursorX = 0;
+            rowHeight = 0;
+          }
+          next.push({
+            ...draft,
+            id: crypto.randomUUID(),
+            layout: { ...draft.layout, w, x: cursorX, y: rowTop },
+          });
+          cursorX += w;
+          rowHeight = Math.max(rowHeight, draft.layout.h);
+        }
+        return next;
+      });
+      setSelectedId(null);
+    },
+    [setPanels],
+  );
+
   const duplicatePanel = useCallback(
     (panelId: string) =>
       setPanels((panels) => {
@@ -411,6 +452,7 @@ export function useDashboardEditor(server: Dashboard | undefined, editing: boole
     updatePanel,
     updateLayouts,
     addPanel,
+    addPanels,
     duplicatePanel,
     removePanel,
     copyPanel,

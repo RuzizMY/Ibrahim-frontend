@@ -12,12 +12,13 @@
 //     offers the deploy rather than pretending it already happened.
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, Eye, EyeOff, Loader2, Plus, Rocket, Save, Trash2 } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, FileUp, Loader2, Plus, Rocket, Save, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/api/toast";
 import { ConfirmEnvironmentDialog, needsConfirmation } from "@/components/apps/ConfirmEnvironmentDialog";
+import { ConfigImportDialog, type ImportedVar } from "@/components/apps/ConfigImportDialog";
 import { useDeleteAppVar, usePutAppVars } from "@/hooks/api/useApplications";
 import { isApiError } from "@/lib/api";
 import type { AppEnvironment, AppVar, AppVarInput } from "@/lib/api/endpoints/applications";
@@ -61,6 +62,7 @@ export function EnvVarEditor({
   const [drafts, setDrafts] = useState<Draft[]>(() => vars.map(toDraft));
   const [reveal, setReveal] = useState<Record<string, boolean>>({});
   const [confirming, setConfirming] = useState(false);
+  const [importing, setImporting] = useState(false);
   /** key awaiting a production delete confirmation */
   const [deleting, setDeleting] = useState<string | null>(null);
   const put = usePutAppVars();
@@ -79,6 +81,36 @@ export function EnvVarEditor({
 
   const update = (index: number, patch: Partial<Draft>) =>
     setDrafts((prev) => prev.map((d, i) => (i === index ? { ...d, ...patch, touched: true } : d)));
+
+  /**
+   * An import lands in the DRAFT, not on the server: the imported rows arrive
+   * touched and unsaved, so the production confirmation, the key validation and
+   * the "only changed rows are sent" rule all still apply exactly as they do to
+   * a row somebody typed. A key already in the form is overwritten in place
+   * rather than added twice — an environment cannot hold the same key twice.
+   */
+  const applyImport = (vars: ImportedVar[]) => {
+    setDrafts((prev) => {
+      const next = [...prev];
+      for (const v of vars) {
+        const at = next.findIndex((d) => d.key.trim() === v.key);
+        const row: Draft = {
+          originalKey: at >= 0 ? next[at]!.originalKey : null,
+          key: v.key,
+          value: v.value,
+          isSecret: v.isSecret,
+          touched: true,
+        };
+        if (at >= 0) next[at] = row;
+        else next.push(row);
+      }
+      return next;
+    });
+    setImporting(false);
+    toast.success(
+      `${vars.length} value${vars.length === 1 ? "" : "s"} filled in — review, then Save`,
+    );
+  };
 
   const changed = drafts.filter((d) => d.touched && d.key.trim().length > 0);
   const invalid = changed.filter((d) => !KEY_RE.test(d.key.trim()));
@@ -230,6 +262,10 @@ export function EnvVarEditor({
           <Plus className="h-3.5 w-3.5" />
           Add variable
         </Button>
+        <Button variant="outline" size="sm" onClick={() => setImporting(true)}>
+          <FileUp className="h-3.5 w-3.5" />
+          Import file
+        </Button>
         <Button size="sm" disabled={changed.length === 0 || put.isPending} onClick={submit}>
           {put.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
           Save {changed.length > 0 && <Badge variant="outline">{changed.length}</Badge>}
@@ -238,6 +274,16 @@ export function EnvVarEditor({
           <span className="text-xs text-muted-foreground">This is production — you will be asked to confirm.</span>
         )}
       </div>
+
+      {/* .env · application.properties · application.yml · appsettings.json →
+          draft rows. Parsed in the browser; nothing is stored until Save. */}
+      <ConfigImportDialog
+        open={importing}
+        onOpenChange={setImporting}
+        onImport={applyImport}
+        existingKeys={drafts.map((d) => d.key.trim()).filter(Boolean)}
+        destination={environment.name}
+      />
 
       <ConfirmEnvironmentDialog
         environment={environment}

@@ -12,10 +12,11 @@ import type {
 import type { ListQuery } from "@/lib/api/types";
 import { queryKeys } from "./queryKeys";
 
-export function useServices(args?: ListQuery) {
+export function useServices(args?: ListQuery, opts?: { enabled?: boolean }) {
   return useQuery({
     queryKey: queryKeys.services(args),
     queryFn: () => api.observe.services.list(args),
+    enabled: opts?.enabled ?? true,
   });
 }
 

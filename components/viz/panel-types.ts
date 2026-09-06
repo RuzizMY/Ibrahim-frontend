@@ -56,7 +56,7 @@ export interface PanelRenderProps {
  * the type, so a new panel type needs no edit to the dashboard core.
  */
 export interface VizCapabilities {
-  /** false ⇒ no dataset, no query, no fetch (text · image · divider · iframe) */
+  /** false ⇒ nothing resolved through the planner (furniture, and platform panels) */
   data: boolean;
   /** how many dimension keys the form uses; max Infinity ⇒ as many as given */
   dimensions: { min: number; max: number };
@@ -69,7 +69,7 @@ export interface VizCapabilities {
   drill: boolean;
 }
 
-export type VizGroup = "chart" | "summary" | "table" | "static";
+export type VizGroup = "chart" | "summary" | "table" | "static" | "platform";
 
 export interface VizTypeDef {
   type: VizType;

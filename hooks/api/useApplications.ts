@@ -36,10 +36,11 @@ import { queryKeys } from "./queryKeys";
 /** Every mutation touches the same tree; one root key keeps invalidation honest. */
 const APPLICATIONS_ROOT = ["applications"] as const;
 
-export function useApplications(args?: ListApplicationsQuery) {
+export function useApplications(args?: ListApplicationsQuery, opts?: { enabled?: boolean }) {
   return useQuery({
     queryKey: queryKeys.applications(args),
     queryFn: () => api.applications.list(args),
+    enabled: opts?.enabled ?? true,
   });
 }
 

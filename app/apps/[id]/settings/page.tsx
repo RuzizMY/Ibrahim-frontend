@@ -10,7 +10,9 @@
 
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Copy, KeyRound, Loader2, Plus, Save, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Copy, KeyRound, Loader2, Plus, Save, Trash2, TriangleAlert,
+  FileUp,
+} from "lucide-react";
 import {
   Card,
   CardContent,
@@ -33,6 +35,7 @@ import {
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { AppTabs } from "@/components/apps/AppTabs";
+import { ConfigImportDialog, type ImportedVar } from "@/components/apps/ConfigImportDialog";
 import { AdvancedSection } from "@/components/apps/AdvancedSection";
 import { StaticAssetsCard } from "@/components/apps/StaticAssetsCard";
 import { useApplication, useUpdateApplication } from "@/hooks/api/useApplications";
@@ -429,8 +432,35 @@ function BuildSecrets({ projectId }: { projectId: string }) {
   const delM = useDeleteProjectSecret();
   const [key, setKey] = useState("");
   const [value, setValue] = useState("");
+  const [importing, setImporting] = useState(false);
+  const [importCount, setImportCount] = useState(0);
 
   const keys = secretsQ.data?.items ?? [];
+
+  /**
+   * A build secret has no draft state — each one is its own PUT — so an import
+   * writes them one at a time and reports what actually landed. Sequential on
+   * purpose: a partial failure then names the key it stopped on, instead of
+   * leaving a dozen parallel writes in an unknown order.
+   */
+  const importSecrets = async (vars: ImportedVar[]) => {
+    setImportCount(vars.length);
+    let saved = 0;
+    try {
+      for (const v of vars) {
+        await setM.mutateAsync({ id: projectId, key: v.key, value: v.value });
+        saved++;
+      }
+      toast.success(`${saved} build secret${saved === 1 ? "" : "s"} saved`);
+    } catch (err) {
+      toast.error(
+        `${isApiError(err) ? err.message : "Import failed"} — ${saved} of ${vars.length} saved`,
+      );
+    } finally {
+      setImportCount(0);
+      setImporting(false);
+    }
+  };
 
   const add = () => {
     if (!key.trim() || !value) return;
@@ -519,7 +549,34 @@ function BuildSecrets({ projectId }: { projectId: string }) {
             {setM.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
             Add
           </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8"
+            disabled={importCount > 0}
+            onClick={() => setImporting(true)}
+          >
+            {importCount > 0 ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <FileUp className="h-3.5 w-3.5" />
+            )}
+            Import file
+          </Button>
         </div>
+
+        {/* Same reader as the Environment tab. Everything imported here is a
+            secret by definition — the toggle is off, not hidden, so nobody
+            thinks a plain build variable is possible and wonders where it went. */}
+        <ConfigImportDialog
+          open={importing}
+          onOpenChange={setImporting}
+          onImport={(vars) => void importSecrets(vars)}
+          existingKeys={keys}
+          alwaysSecret
+          destination="the build"
+          pending={importCount > 0}
+        />
       </CardContent>
     </Card>
   );

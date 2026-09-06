@@ -5,7 +5,7 @@
 // runs), reliability (alerts, service health, error rate) and capacity (nodes,
 // utilization). No tables to manage anything; deep work happens on the module page.
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -14,11 +14,14 @@ import {
   Clock,
   Cpu,
   Gauge,
+  LayoutDashboard,
+  Loader2,
   Radio,
   Rocket,
   Server,
   ShieldAlert,
   Timer,
+  X,
   Workflow as WorkflowIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -50,7 +53,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { QueryState } from "@/components/api/QueryState";
+import { DashboardView } from "@/components/dashboards/DashboardView";
 import {
   useOverview,
   useServiceMetricsBatch,
@@ -61,6 +67,9 @@ import { useAlerts, useAlertRules } from "@/hooks/api/useAlerts";
 import { useInfrastructureSummary } from "@/hooks/api/useApplications";
 import { useDeployments } from "@/hooks/api/useDeployments";
 import { useInfraNodes } from "@/hooks/api/useInfra";
+import { useAppInstalls } from "@/hooks/api/useApps";
+import { useMe, useUpdateUserPreferences } from "@/hooks/api/useAuth";
+import { useSupportCases, useSupportOverview } from "@/hooks/api/useSupport";
 import { useAllWorkflowRuns, useWorkflowsMetrics } from "@/hooks/api/useWorkflows";
 import type { AlertRule } from "@/lib/api/endpoints/alerts";
 import { OBSERVE_RANGES } from "@/lib/api/endpoints/observe";
@@ -353,7 +362,13 @@ function LegendDot({ color, children }: { color: string; children: React.ReactNo
 
 // ── page ────────────────────────────────────────────────────────────────────
 
-export default function OverviewPage() {
+/**
+ * The built-in workspace overview — what every account sees until somebody
+ * picks a dashboard to open instead. It is a separate component so that
+ * choosing one does not leave a dozen of its queries running behind a page
+ * nobody is looking at.
+ */
+function DefaultOverview() {
   // The service monitor is the one interactive thing on the page: which service
   // it reads and over what window. Everything else is a fixed workspace rollup.
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -367,8 +382,11 @@ export default function OverviewPage() {
   const services = useServices({ limit: PAGE });
   const nodes = useInfraNodes({ limit: PAGE });
   const deployments = useDeployments({ limit: PAGE });
+  const appInstalls = useAppInstalls({ limit: PAGE });
   const runs = useAllWorkflowRuns({ limit: PAGE });
   const wfMetrics = useWorkflowsMetrics();
+  const supportOverview = useSupportOverview();
+  const supportCases = useSupportCases({ open: true, limit: PAGE });
   const summary = useInfrastructureSummary();
 
   const ov = overview.data as Ov | undefined;
@@ -615,6 +633,28 @@ export default function OverviewPage() {
     run: WorkflowIcon,
     alert: AlertTriangle,
   };
+
+  const appItems = appInstalls.data?.items ?? NONE;
+  const appsInstalled = appItems.filter((a) => a.status === "installed").length;
+  const appsFailed = appItems.filter((a) => a.status === "failed").length;
+  const appsInstalling = appItems.filter((a) => a.status === "installing").length;
+  const appRows = appItems.slice(0, 6).map((app) => ({
+    id: app.id,
+    label: app.schemaName || app.appId,
+    meta: `${app.appId} / ${app.status}${app.error ? ` / ${app.error}` : ""}`,
+    tone: app.status === "failed" ? "bad" : app.status === "installed" ? "good" : "default",
+  })) satisfies { id: string; label: string; meta: string; tone?: Tone }[];
+
+  const openCases = supportOverview.data?.open ?? supportCases.data?.items.length ?? 0;
+  const unassignedCases = supportOverview.data?.unassigned ?? 0;
+  const slaBreached = supportOverview.data?.slaBreached ?? 0;
+  const slaAtRisk = supportOverview.data?.slaAtRisk ?? 0;
+  const caseRows = (supportCases.data?.items ?? NONE).slice(0, 6).map((c) => ({
+    id: c.id,
+    label: `${c.key} / ${c.title}`,
+    meta: `${c.priority} / ${c.status} / ${relTime(c.createdAt)}`,
+    tone: c.sla.resolution === "breached" || c.priority === "P1" ? "bad" : c.sla.resolution === "at_risk" ? "warn" : "default",
+  })) satisfies { id: string; label: string; meta: string; tone?: Tone }[];
 
   return (
     <div className="p-6 space-y-6">
@@ -1283,4 +1323,61 @@ export default function OverviewPage() {
       </Card>
     </div>
   );
+}
+
+/**
+ * What opens at "/".
+ *
+ * Either the built-in overview, or a dashboard this reader chose — the choice
+ * is made on /dashboards and stored as a user preference, so it follows the
+ * person and not the workspace, and two people sharing one workspace can open
+ * different first pages.
+ *
+ * The default is the overview, and it stays the default for every account that
+ * never picks anything. A chosen dashboard that has since been deleted, or that
+ * a grant stopped this reader from opening, falls back to the overview rather
+ * than showing an error where an overview belongs; the stale preference is left
+ * alone, because silently clearing somebody's setting is a worse answer than
+ * ignoring it until they change it themselves.
+ */
+export default function OverviewPage() {
+  const me = useMe();
+  const [unavailableId, setUnavailableId] = useState<string | null>(null);
+
+  const chosenId = me.data?.user.preferences?.firstPageDashboard?.dashboardId ?? null;
+  const markUnavailable = useCallback(() => setUnavailableId(chosenId), [chosenId]);
+
+  // The session has not resolved yet — rendering the overview first and swapping
+  // it for a dashboard a moment later would flash the page nobody chose.
+  if (me.isLoading) {
+    return (
+      <div className="flex items-center justify-center py-24">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (chosenId && chosenId !== unavailableId) {
+    return (
+      <div className="space-y-4 p-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-3xl font-bold tracking-tight">Home</h1>
+            <p className="text-muted-foreground">
+              Your first page. Change it under Dashboards → Set as first page.
+            </p>
+          </div>
+          <Link href={`/dashboards?id=${chosenId}`}>
+            <Button variant="outline" size="sm">
+              <LayoutDashboard className="mr-2 h-4 w-4" />
+              Open in Dashboards
+            </Button>
+          </Link>
+        </div>
+        <DashboardView id={chosenId} onUnavailable={markUnavailable} />
+      </div>
+    );
+  }
+
+  return <DefaultOverview />;
 }

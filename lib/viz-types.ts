@@ -21,8 +21,47 @@ export type PanelType = "kpi" | "gauge" | "table" | "pivot" | "leaderboard";
 /** PLAN_12 D2 — furniture: no dataset, no query, no fetch. */
 export type StaticType = "text" | "image" | "divider" | "iframe";
 
+/**
+ * A panel that reads THIS product rather than a dataset — monitored services,
+ * applications, workflow runs, support cases. One type: which rollup it draws
+ * is `config.platform.panel`, so a new rollup is a registry entry here and
+ * never a backend enum value.
+ */
+export type PlatformVizType = "platform";
+
 /** Anything a panel or a saved visualization may be. */
-export type VizType = ChartType | PanelType | StaticType;
+export type VizType = ChartType | PanelType | StaticType | PlatformVizType;
+
+/** The rollups a `platform` panel can draw. Mirrors the backend enum. */
+export type PlatformPanelId =
+  | "service-health"
+  | "service-focus"
+  | "app-installs"
+  | "deployments"
+  | "workflow-runs"
+  | "workflow-kpis"
+  | "support-inbox"
+  | "support-sla"
+  | "app-health"
+  | "app-metrics"
+  | "fleet-nodes"
+  | "fleet-metrics"
+  | "k8s-clusters";
+
+/** How far back a platform panel looks. */
+export type PlatformRange = "15m" | "1h" | "6h" | "24h" | "7d";
+
+/**
+ * What a rollup is pinned to, when it reads one entity rather than the fleet.
+ * Each rollup reads at most one of these; unset, it picks its own subject (the
+ * worst service, the first node) rather than refusing to draw.
+ */
+export interface PlatformScope {
+  serviceId?: string;
+  appId?: string;
+  nodeId?: string;
+  clusterId?: string;
+}
 
 export type CompareMode = "overlay" | "side-by-side" | "normalized";
 
@@ -115,6 +154,13 @@ export interface VizPanelConfig {
   image?: { url?: string; alt?: string; fit?: "contain" | "cover" };
   divider?: { label?: string };
   iframe?: { url?: string };
+
+  /**
+   * A `platform` panel: which rollup, and how far back it looks. The panel id
+   * names a renderer this app ships, so an unrecognized one draws nothing
+   * rather than an empty chart pretending to be data.
+   */
+  platform?: { panel?: PlatformPanelId; range?: PlatformRange } & PlatformScope;
 }
 
 export type SourceKind = "elasticsearch" | "postgresql" | "mysql" | "mongodb" | "api";

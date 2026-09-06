@@ -20,8 +20,10 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { fieldLabel, seriesColor } from "@/components/viz/ChartRenderer";
-import { vizTypesInGroup } from "@/components/viz/registry";
+import { vizTypeList } from "@/components/viz/registry";
 import { PanelRenderer } from "@/components/viz/PanelRenderer";
+import { PlatformOptions } from "@/components/viz/panels/platform/PlatformOptions";
+import { PLATFORM_PANEL_CATALOG } from "@/components/viz/panels/platform/rollups";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { api, isApiError } from "@/lib/api";
@@ -34,6 +36,7 @@ import type {
   QueryMode,
   VizType,
 } from "@/lib/api/endpoints/visualizations";
+import type { VizPanelConfig } from "@/lib/viz-types";
 import {
   useDataSources,
   useDatasets,
@@ -120,20 +123,26 @@ GROUP  BY status;`,
             "p95": { "percentiles": { "field": "event.duration" } } } } } }`,
 };
 
-// PLAN_12 D2 — the chart forms come from the registry, so this page and the
-// dashboard studio can never disagree about what a chart type is. Only the
-// `chart` group is offered here: a KPI or a table is configured against a
-// dataset's semantic fields on a dashboard panel, and a builder that could
-// create one but not configure it would be a way to save a broken panel.
-const CHART_TYPES: { type: VizType; label: string; icon: React.ElementType }[] = vizTypesInGroup(
-  "chart",
-).map((entry) => ({ type: entry.type, label: entry.label, icon: entry.icon }));
+// PLAN_12 D2 — the forms come from the registry, so this page and the dashboard
+// studio cannot disagree about what can be rendered. Static dashboard furniture
+// still belongs in dashboards; saved visualizations read data.
+const BUILDER_TYPES: { type: VizType; label: string; icon: React.ElementType }[] = vizTypeList
+  .filter((entry) => entry.capabilities.data)
+  .map((entry) => ({ type: entry.type, label: entry.label, icon: entry.icon }));
 
 // Single-value forms take exactly one metric; compare modes only apply to cartesian forms.
 const SINGLE_METRIC_TYPES: VizType[] = ["pie", "donut", "radial", "treemap", "funnel"];
 const COMPARABLE_TYPES: VizType[] = ["line", "area", "bar", "stacked-bar"];
 
 const NONE = "__none";
+
+/**
+ * How this builder asks for data. `dataset` and `custom` are the shipped query
+ * modes; `platform` is the third answer — a rollup of THIS product, which names
+ * no dataset and no source and is stored as `queryMode: "static"` because
+ * nothing about it goes through the planner.
+ */
+type DataMode = QueryMode | "platform";
 
 interface GraphSuggestion {
   id: string;
@@ -190,12 +199,15 @@ function BuilderContent() {
 
   // ── Form state ──
   const [name, setName] = useState("Untitled visualization");
-  const [queryMode, setQueryMode] = useState<QueryMode>("dataset");
+  const [dataMode, setDataMode] = useState<DataMode>("dataset");
+  const [platformConfig, setPlatformConfig] = useState<VizPanelConfig>({
+    platform: { panel: "service-health" },
+  });
   const [sourceId, setSourceId] = useState("");
   const [datasetId, setDatasetId] = useState("");
   const [customQuery, setCustomQuery] = useState("");
   const [type, setType] = useState<VizType>(
-    initialType && CHART_TYPES.some((c) => c.type === initialType) ? initialType : "line",
+    initialType && BUILDER_TYPES.some((c) => c.type === initialType) ? initialType : "line",
   );
   const [xKey, setXKey] = useState("");
   const [seriesKeys, setSeriesKeys] = useState<string[]>([]);
@@ -215,7 +227,7 @@ function BuilderContent() {
   const sqlSchemasQuery = useQuery({
     queryKey: ["viz-builder-sql-schemas", sourceId],
     queryFn: () => api.dataSources.sqlSchemas(sourceId),
-    enabled: queryMode === "custom" && isSqlSource && !!sourceId,
+    enabled: dataMode === "custom" && isSqlSource && !!sourceId,
     staleTime: 60_000,
   });
 
@@ -239,7 +251,7 @@ function BuilderContent() {
   const sqlTableQuery = useQuery({
     queryKey: ["viz-builder-sql-table", sourceId, selectedTableMeta?.schema, selectedTableMeta?.name],
     queryFn: () => api.dataSources.sqlTable(sourceId, selectedTableMeta!.schema, selectedTableMeta!.name),
-    enabled: queryMode === "custom" && isSqlSource && !!sourceId && !!selectedTableMeta,
+    enabled: dataMode === "custom" && isSqlSource && !!sourceId && !!selectedTableMeta,
     staleTime: 60_000,
   });
 
@@ -274,12 +286,20 @@ function BuilderContent() {
     prefilled.current = true;
     setName(v.name);
     setType(v.type);
-    setQueryMode(v.queryMode);
-    if (v.queryMode === "custom") {
-      setSourceId(v.sourceId ?? "");
-      setCustomQuery(v.customQuery ?? "");
+    // The stored `static` mode is shared with dashboard furniture, so the TYPE
+    // is what says this is a platform rollup — a text panel opened here would
+    // otherwise be mistaken for one.
+    if (v.type === "platform") {
+      setDataMode("platform");
+      setPlatformConfig({ platform: v.config?.platform ?? { panel: "service-health" } });
     } else {
-      setDatasetId(v.datasetId ?? "");
+      setDataMode(v.queryMode);
+      if (v.queryMode === "custom") {
+        setSourceId(v.sourceId ?? "");
+        setCustomQuery(v.customQuery ?? "");
+      } else {
+        setDatasetId(v.datasetId ?? "");
+      }
     }
     setXKey(v.xKey);
     setSeriesKeys(v.seriesKeys);
@@ -309,17 +329,17 @@ function BuilderContent() {
 
   useEffect(() => {
     if (editId) return;
-    if (queryMode === "dataset" && !datasetId && datasetList.length > 0) {
+    if (dataMode === "dataset" && !datasetId && datasetList.length > 0) {
       setDatasetId(datasetList[0].id);
     }
-  }, [editId, queryMode, datasetId, datasetList]);
+  }, [editId, dataMode, datasetId, datasetList]);
 
   // Entering custom mode with an empty editor → seed the source's template.
   useEffect(() => {
-    if (queryMode === "custom" && customQuery.trim() === "" && source) {
+    if (dataMode === "custom" && customQuery.trim() === "" && source) {
       setCustomQuery(QUERY_TEMPLATE[source.type] ?? "");
     }
-  }, [queryMode, customQuery, source]);
+  }, [dataMode, customQuery, source]);
 
   // ── Debounce the custom query so preview fires ~500ms after typing stops ──
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -330,9 +350,9 @@ function BuilderContent() {
 
   // ── Preview: custom → (sourceId, debouncedQuery); dataset → its (sourceId, query) ──
   const previewInput = useMemo(() => {
-    if (queryMode === "custom") return { sourceId, query: debouncedQuery };
+    if (dataMode === "custom") return { sourceId, query: debouncedQuery };
     return { sourceId: selectedDataset?.sourceId ?? "", query: selectedDataset?.query ?? "" };
-  }, [queryMode, sourceId, debouncedQuery, selectedDataset]);
+  }, [dataMode, sourceId, debouncedQuery, selectedDataset]);
 
   const previewQuery = useQuery({
     queryKey: ["viz-preview", previewInput.sourceId, previewInput.query],
@@ -345,13 +365,13 @@ function BuilderContent() {
     return toVizDataset(
       {
         id: "preview",
-        label: queryMode === "dataset" ? selectedDataset?.label ?? "Preview" : "Preview",
+        label: dataMode === "dataset" ? selectedDataset?.label ?? "Preview" : "Preview",
         sourceId: previewInput.sourceId,
         query: previewInput.query,
       },
       previewQuery.data,
     );
-  }, [previewQuery.data, queryMode, selectedDataset, previewInput]);
+  }, [previewQuery.data, dataMode, selectedDataset, previewInput]);
 
   const dataset = previewDataset;
   const dimensions = useMemo(() => dataset?.fields.filter((f) => f.kind === "dimension") ?? [], [dataset]);
@@ -384,10 +404,12 @@ function BuilderContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dataset, dimensions, metrics]);
 
+  const isPlatform = dataMode === "platform";
   const isGraph = type === "graph";
+  const isTable = type === "table";
   const singleMetric = SINGLE_METRIC_TYPES.includes(type);
   const comparable = COMPARABLE_TYPES.includes(type) && seriesKeys.length > 1;
-  const effectiveSeries = singleMetric ? seriesKeys.slice(0, 1) : seriesKeys;
+  const effectiveSeries = isTable ? [] : singleMetric ? seriesKeys.slice(0, 1) : seriesKeys;
 
   const toggleMetric = (key: string) => {
     setSeriesKeys((prev) => {
@@ -426,32 +448,53 @@ LIMIT 100;`);
   };
 
   const handleSave = async () => {
-    if (queryMode === "dataset" && !datasetId) {
+    if (dataMode === "dataset" && !datasetId) {
       toast.error("Pick a dataset before saving.");
       return;
     }
-    if (queryMode === "custom" && (!sourceId || customQuery.trim() === "")) {
+    if (dataMode === "custom" && (!sourceId || customQuery.trim() === "")) {
       toast.error("Pick a source and write a query before saving.");
       return;
     }
-    if (!dataset) {
+    // A platform rollup has no preview to run: it draws itself, live.
+    if (!isPlatform && !dataset) {
       toast.error("Run the query to load a preview before saving.");
       return;
     }
+    if (isPlatform && !platformConfig.platform?.panel) {
+      toast.error("Pick a rollup before saving.");
+      return;
+    }
 
-    const body: CreateVisualizationInput = {
-      name,
-      description: existingQuery.data?.description || undefined,
-      type,
-      queryMode,
-      datasetId: queryMode === "dataset" ? datasetId : undefined,
-      sourceId: queryMode === "custom" ? sourceId : undefined,
-      customQuery: queryMode === "custom" ? customQuery : undefined,
-      xKey,
-      seriesKeys: isGraph ? [] : effectiveSeries,
-      compare: comparable ? compare : "overlay",
-      graph: graphMapping ?? null,
-    };
+    const body: CreateVisualizationInput = isPlatform
+      ? {
+          name,
+          description: existingQuery.data?.description || undefined,
+          type: "platform",
+          // Stored `static`: no dataset, no source, nothing for the planner.
+          // The server enforces the same pairing, so this is the shape it takes
+          // or it is refused.
+          queryMode: "static",
+          xKey: "",
+          seriesKeys: [],
+          compare: "overlay",
+          graph: null,
+          config: platformConfig,
+          query: null,
+        }
+      : {
+          name,
+          description: existingQuery.data?.description || undefined,
+          type,
+          queryMode: dataMode as QueryMode,
+          datasetId: dataMode === "dataset" ? datasetId : undefined,
+          sourceId: dataMode === "custom" ? sourceId : undefined,
+          customQuery: dataMode === "custom" ? customQuery : undefined,
+          xKey: isTable ? "" : xKey,
+          seriesKeys: isGraph || isTable ? [] : effectiveSeries,
+          compare: comparable ? compare : "overlay",
+          graph: graphMapping ?? null,
+        };
 
     try {
       const result = editId
@@ -494,23 +537,40 @@ LIMIT 100;`);
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label className="text-xs text-muted-foreground">Data</Label>
-                {queryMode === "custom" && source && (
+                {dataMode === "custom" && source && (
                   <Badge variant="outline" className="text-[10px]">
                     {QUERY_LANG[source.type] ?? source.type}
                   </Badge>
                 )}
               </div>
               <Tabs
-                value={queryMode}
-                onValueChange={(v) => setQueryMode((v as QueryMode | null) ?? "dataset")}
+                value={dataMode}
+                onValueChange={(v) => setDataMode((v as DataMode | null) ?? "dataset")}
               >
                 <TabsList className="w-full">
                   <TabsTrigger value="dataset" className="flex-1 text-xs">Saved dataset</TabsTrigger>
                   <TabsTrigger value="custom" className="flex-1 text-xs">Custom query</TabsTrigger>
+                  <TabsTrigger value="platform" className="flex-1 text-xs">Platform</TabsTrigger>
                 </TabsList>
               </Tabs>
 
-              {queryMode === "dataset" ? (
+              {isPlatform ? (
+                <div className="space-y-2 pt-1">
+                  <PlatformOptions
+                    config={platformConfig}
+                    onChange={(patch) =>
+                      setPlatformConfig((current) => ({
+                        ...current,
+                        platform: { ...current.platform, ...patch.platform },
+                      }))
+                    }
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    A rollup reads this workspace directly — no dataset, no connection, and no query to
+                    run. It shows what the matching screen shows, with your own access.
+                  </p>
+                </div>
+              ) : dataMode === "dataset" ? (
                 <QueryState
                   isLoading={datasetsQuery.isLoading}
                   isError={datasetsQuery.isError}
@@ -723,10 +783,13 @@ LIMIT 100;`);
               )}
             </div>
 
+            {/* A rollup IS its form — there is no shape to pick, because the
+                rollup already decided how it draws itself. */}
+            {!isPlatform && (
             <div className="space-y-2">
-              <Label className="text-xs text-muted-foreground">Chart type</Label>
+              <Label className="text-xs text-muted-foreground">Visualization type</Label>
               <div className="grid grid-cols-4 gap-1.5">
-                {CHART_TYPES.map(({ type: t, label, icon: Icon }) => (
+                {BUILDER_TYPES.map(({ type: t, label, icon: Icon }) => (
                   <button
                     key={t}
                     onClick={() => setType(t)}
@@ -743,8 +806,9 @@ LIMIT 100;`);
                 ))}
               </div>
             </div>
+            )}
 
-            {isGraph ? (
+            {isPlatform ? null : isGraph ? (
               <>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
@@ -814,6 +878,10 @@ LIMIT 100;`);
                   Each row becomes one edge: source → target. Weight drives edge thickness and animates the heaviest paths.
                 </p>
               </>
+            ) : isTable ? (
+              <div className="rounded-md border border-border/60 bg-muted/20 p-3 text-xs text-muted-foreground">
+                Table visualizations show the columns returned by the selected dataset or custom data-source query.
+              </div>
             ) : (
               <>
                 <div className="space-y-2">
@@ -896,17 +964,27 @@ LIMIT 100;`);
             <div>
               <CardTitle className="text-sm font-medium">{name}</CardTitle>
               <CardDescription className="text-xs">
-                {dataset?.label}
-                {!isGraph && effectiveSeries.length > 0 && dataset && (
+                {isPlatform
+                  ? (platformConfig.platform?.panel
+                      ? PLATFORM_PANEL_CATALOG[platformConfig.platform.panel].hint
+                      : "Pick a rollup to preview it.")
+                  : dataset?.label}
+                {!isPlatform && !isGraph && effectiveSeries.length > 0 && dataset && (
                   <> · {effectiveSeries.map((k) => fieldLabel(dataset, k)).join(", ")}</>
                 )}
-                {isGraph && dataset && graphMapping?.sourceKey && graphMapping?.targetKey && (
+                {!isPlatform && isGraph && dataset && graphMapping?.sourceKey && graphMapping?.targetKey && (
                   <> · {fieldLabel(dataset, graphMapping.sourceKey)} → {fieldLabel(dataset, graphMapping.targetKey)}</>
                 )}
               </CardDescription>
             </div>
             <div className="flex items-center gap-2">
-              <Badge variant="outline" className="capitalize text-xs">{type.replace("-", " ")}</Badge>
+              <Badge variant="outline" className="capitalize text-xs">
+                {isPlatform
+                  ? (platformConfig.platform?.panel
+                      ? PLATFORM_PANEL_CATALOG[platformConfig.platform.panel].label
+                      : "platform")
+                  : type.replace("-", " ")}
+              </Badge>
               <Button
                 variant="outline"
                 size="icon"
@@ -920,7 +998,20 @@ LIMIT 100;`);
             </div>
           </CardHeader>
           <CardContent>
-            {previewQuery.isLoading && (previewQuery.isFetching || !dataset) ? (
+            {isPlatform ? (
+              // Live, not previewed: the rollup fetches its own data, so what is
+              // shown here is the panel itself rather than a rendering of a
+              // preview query that would not exist once it is saved.
+              <PanelRenderer
+                type="platform"
+                dataset={null}
+                config={platformConfig}
+                xKey=""
+                seriesKeys={[]}
+                compare="overlay"
+                height={420}
+              />
+            ) : previewQuery.isLoading && (previewQuery.isFetching || !dataset) ? (
               <div className="flex h-[420px] flex-col items-center justify-center gap-2 text-muted-foreground">
                 <Loader2 className="h-6 w-6 animate-spin" />
                 <p className="text-sm">Running query…</p>
@@ -947,7 +1038,7 @@ LIMIT 100;`);
               <div className="flex h-[420px] flex-col items-center justify-center gap-2 text-muted-foreground">
                 <Play className="h-6 w-6" />
                 <p className="text-sm">
-                  {queryMode === "custom"
+                  {dataMode === "custom"
                     ? "Write a query to preview."
                     : "Pick a dataset to preview."}
                 </p>

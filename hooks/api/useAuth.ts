@@ -4,7 +4,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { LoginInput, RegisterInput } from "@/lib/api/endpoints/auth";
+import type { LoginInput, RegisterInput, UpdateUserPreferencesInput } from "@/lib/api/endpoints/auth";
 import { useAuthStore } from "@/lib/auth-store";
 import { queryKeys } from "./queryKeys";
 
@@ -47,6 +47,22 @@ export function useLogout() {
     onSuccess: () => {
       clear();
       qc.clear();
+    },
+  });
+}
+
+export function useUpdateUserPreferences() {
+  const qc = useQueryClient();
+  const setMe = useAuthStore((s) => s.setMe);
+  return useMutation({
+    mutationFn: (input: UpdateUserPreferencesInput) => api.auth.updatePreferences(input),
+    onSuccess: (user) => {
+      qc.setQueryData(queryKeys.me(), (current) => {
+        if (!current || typeof current !== "object") return current;
+        const next = { ...(current as Awaited<ReturnType<typeof api.auth.me>>), user };
+        setMe(next);
+        return next;
+      });
     },
   });
 }

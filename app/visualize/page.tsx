@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { PanelRenderer } from "@/components/viz/PanelRenderer";
+import { getVizType } from "@/components/viz/registry";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { api, isApiError } from "@/lib/api";
@@ -33,9 +34,14 @@ import { GitFork, Loader2, Maximize2, MoreVertical, Pencil, Plus, Trash2 } from 
 
 function VizCard({ viz, onDelete }: { viz: Visualization; onDelete: (viz: Visualization) => void }) {
   const router = useRouter();
+  // A platform rollup draws itself from this workspace's own APIs; the data
+  // route refuses it outright, so the card never asks and renders the panel
+  // live instead of a preview of something that does not exist.
+  const readsData = getVizType(viz.type).capabilities.data;
   const dataQuery = useQuery({
     queryKey: ["viz-data", viz.id],
     queryFn: () => api.visualizations.data(viz.id),
+    enabled: readsData,
   });
 
   const vizDataset = dataQuery.data
@@ -81,7 +87,18 @@ function VizCard({ viz, onDelete }: { viz: Visualization; onDelete: (viz: Visual
       </CardHeader>
       <CardContent className="flex-1">
         <Link href={`/visualize/builder?id=${viz.id}`} className="block">
-          {dataQuery.isLoading ? (
+          {!readsData ? (
+            <PanelRenderer
+              type={viz.type}
+              dataset={null}
+              config={viz.config ?? {}}
+              xKey=""
+              seriesKeys={[]}
+              compare="overlay"
+              height={200}
+              compact
+            />
+          ) : dataQuery.isLoading ? (
             <div className="flex h-[200px] items-center justify-center rounded-md bg-muted/50">
               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
             </div>

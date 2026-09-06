@@ -51,6 +51,7 @@ import {
   useDeleteDashboard,
   useShareDashboard,
 } from "@/hooks/api";
+import { useMe, useUpdateUserPreferences } from "@/hooks/api/useAuth";
 import type { Dashboard } from "@/lib/api/endpoints/dashboards";
 import type { RelativeRangeValue } from "@/lib/api/types";
 import {
@@ -60,6 +61,7 @@ import {
   Eye,
   Filter,
   History,
+  Home,
   LayoutDashboard,
   Loader2,
   MoreVertical,
@@ -85,6 +87,46 @@ function timeRangeLabel(d: Dashboard): string {
   return `${d.timeRange.from} → ${d.timeRange.to}`;
 }
 
+/**
+ * Which dashboard opens as the first page, and how to change it.
+ *
+ * The choice is made HERE, on the dashboards screen, and never on the first
+ * page itself: a reader looking at the overview is reading it, not configuring
+ * it, and a picker sitting above the numbers would be a control the page has to
+ * carry forever. It is a per-user preference, so two people sharing a workspace
+ * can open different first pages.
+ *
+ * Nothing is resolved eagerly. A dashboard that was deleted, or that a grant
+ * later stopped this reader from opening, simply 404s when the first page asks
+ * for it and the built-in overview is shown instead — the same answer, without
+ * this screen having to know about grants.
+ */
+function useFirstPageDashboard() {
+  const me = useMe();
+  const updatePreferences = useUpdateUserPreferences();
+
+  // While a change is in flight the pending value wins, so the badge moves the
+  // moment it is clicked rather than after the round trip.
+  const pending = updatePreferences.variables?.firstPageDashboard;
+  const saved = me.data?.user.preferences?.firstPageDashboard;
+  const effective = updatePreferences.isPending ? pending : saved;
+
+  return {
+    firstPageId: effective?.dashboardId ?? null,
+    saving: updatePreferences.isPending,
+    async setFirstPage(dashboardId: string | null) {
+      try {
+        await updatePreferences.mutateAsync({
+          firstPageDashboard: dashboardId ? { dashboardId } : null,
+        });
+        toast.success(dashboardId ? "This is now your first page" : "First page back to the overview");
+      } catch (err) {
+        toast.error(isApiError(err) ? err.message : "Could not update your first page");
+      }
+    },
+  };
+}
+
 // ── Dashboard detail — viewer and studio are the same screen in two modes ─────
 
 function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
@@ -92,6 +134,7 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const updateDash = useUpdateDashboard();
   const deleteDash = useDeleteDashboard();
   const shareDash = useShareDashboard();
+  const firstPage = useFirstPageDashboard();
 
   const [editing, setEditing] = useState(false);
   // PLAN_12 D6 — history is a drawer rather than a tab: it is consulted, not
@@ -177,6 +220,8 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const relativeValue =
     dashboard?.timeRange.type === "relative" ? dashboard.timeRange.value : undefined;
 
+  const isFirstPage = !!dashboard && firstPage.firstPageId === dashboard.id;
+
   return (
     // PLAN_12 D3 — filter values, cross-filter clicks and per-panel drill state
     // live here for the life of the view. None of it is saved: a reload puts the
@@ -215,6 +260,12 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
                   {dashboard.shared && (
                     <Badge variant="outline" className="border-emerald-500 text-emerald-500">
                       shared
+                    </Badge>
+                  )}
+                  {isFirstPage && (
+                    <Badge variant="outline" className="border-primary text-primary">
+                      <Home className="mr-1 h-3 w-3" />
+                      first page
                     </Badge>
                   )}
                 </div>
@@ -323,6 +374,15 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
                     >
                       <Pencil className="mr-2 h-4 w-4" />
                       Rename
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() =>
+                        void firstPage.setFirstPage(isFirstPage ? null : dashboard.id)
+                      }
+                      disabled={firstPage.saving}
+                    >
+                      <Home className="mr-2 h-4 w-4" />
+                      {isFirstPage ? "Stop using as first page" : "Set as first page"}
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => setHistoryOpen(true)}>
                       <History className="mr-2 h-4 w-4" />
@@ -436,7 +496,12 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
         )}
       </QueryState>
 
-      <AddPanelDialog open={addOpen} onOpenChange={setAddOpen} onAdd={editor.addPanel} />
+      <AddPanelDialog
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        onAdd={editor.addPanel}
+        onAddMany={editor.addPanels}
+      />
 
       <ShareDialog
         open={shareOpen}
@@ -491,6 +556,7 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
 
 function DashboardList({ onOpen }: { onOpen: (id: string) => void }) {
   const query = useDashboards();
+  const firstPage = useFirstPageDashboard();
 
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -501,7 +567,10 @@ function DashboardList({ onOpen }: { onOpen: (id: string) => void }) {
       <div className="flex items-center justify-between">
         <div className="flex flex-col gap-2">
           <h1 className="text-3xl font-bold tracking-tight">Dashboards</h1>
-          <p className="text-muted-foreground">Visualize your data with customizable dashboards.</p>
+          <p className="text-muted-foreground">
+            Visualize your data with customizable dashboards. Make one of them the first page you see
+            when you open the platform.
+          </p>
         </div>
         <Button onClick={() => setCreateOpen(true)}>
           <Plus className="mr-2 h-4 w-4" />
@@ -520,41 +589,77 @@ function DashboardList({ onOpen }: { onOpen: (id: string) => void }) {
         onRetry={() => query.refetch()}
       >
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {items.map((d) => (
-            <button
-              key={d.id}
-              onClick={() => onOpen(d.id)}
-              className="flex cursor-pointer flex-col rounded-xl border border-border bg-card p-5 text-left transition-colors hover:bg-muted/50"
-            >
-              <div className="flex items-center gap-2">
-                <LayoutDashboard className="h-4 w-4 text-muted-foreground" />
-                <span className="truncate font-medium text-foreground">{d.name}</span>
-                {d.publishedVersion !== null && (
-                  <Badge variant="outline" className="ml-auto border-primary text-primary">
-                    published
-                  </Badge>
+          {items.map((d) => {
+            const isFirstPage = firstPage.firstPageId === d.id;
+            return (
+              // A div, not a button: the card carries its own "first page"
+              // action, and a button inside a button is not something a browser
+              // agrees to render.
+              <div
+                key={d.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => onOpen(d.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onOpen(d.id);
+                  }
+                }}
+                className="flex cursor-pointer flex-col rounded-xl border border-border bg-card p-5 text-left transition-colors hover:bg-muted/50 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <div className="flex items-center gap-2">
+                  <LayoutDashboard className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <span className="truncate font-medium text-foreground">{d.name}</span>
+                  {d.publishedVersion !== null && (
+                    <Badge variant="outline" className="ml-auto border-primary text-primary">
+                      published
+                    </Badge>
+                  )}
+                  {d.shared && (
+                    <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+                      shared
+                    </Badge>
+                  )}
+                </div>
+                {d.description && (
+                  <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{d.description}</p>
                 )}
-                {d.shared && (
-                  <Badge variant="outline" className="border-emerald-500 text-emerald-500">
-                    shared
+                <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <Badge variant="outline" className="text-xs">
+                    {d.panels.length} {d.panels.length === 1 ? "panel" : "panels"}
                   </Badge>
-                )}
+                  {d.tags.slice(0, 3).map((t) => (
+                    <Badge key={t} variant="outline" className="text-xs">
+                      {t}
+                    </Badge>
+                  ))}
+                </div>
+                <div className="mt-4 flex items-center justify-between gap-2 border-t border-border/60 pt-3">
+                  {isFirstPage ? (
+                    <Badge variant="outline" className="border-primary text-primary">
+                      <Home className="mr-1 h-3 w-3" />
+                      first page
+                    </Badge>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">Opens from the sidebar</span>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={firstPage.saving}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void firstPage.setFirstPage(isFirstPage ? null : d.id);
+                    }}
+                  >
+                    <Home className="mr-1.5 h-3.5 w-3.5" />
+                    {isFirstPage ? "Unset" : "Set as first page"}
+                  </Button>
+                </div>
               </div>
-              {d.description && (
-                <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{d.description}</p>
-              )}
-              <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <Badge variant="outline" className="text-xs">
-                  {d.panels.length} {d.panels.length === 1 ? "panel" : "panels"}
-                </Badge>
-                {d.tags.slice(0, 3).map((t) => (
-                  <Badge key={t} variant="outline" className="text-xs">
-                    {t}
-                  </Badge>
-                ))}
-              </div>
-            </button>
-          ))}
+            );
+          })}
 
           <button
             onClick={() => setCreateOpen(true)}
