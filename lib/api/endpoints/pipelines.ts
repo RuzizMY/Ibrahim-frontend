@@ -267,7 +267,7 @@ export const pipelines = {
     create: (body: CreateProjectInput) => post<Project>("/projects", { body }),
     update: (id: string, body: UpdateProjectInput) => patch<Project>(`/projects/${id}`, { body }),
     remove: (id: string) => del<void>(`/projects/${id}`),
-    branches: (id: string) => get<{ items: unknown[] }>(`/projects/${id}/branches`),
+    branches: (id: string) => get<{ items: GitBranch[] }>(`/projects/${id}/branches`),
     commits: (id: string, query?: { branch?: string; limit?: number }) =>
       get<{ items: unknown[] }>(`/projects/${id}/commits`, { query }),
     listSecrets: (id: string) => get<{ items: string[] }>(`/projects/${id}/secrets`),

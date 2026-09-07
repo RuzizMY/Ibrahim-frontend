@@ -31,6 +31,7 @@ import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
 import { AppTabs } from "@/components/apps/AppTabs";
+import { BranchPicker, DEFAULT_BRANCH } from "@/components/apps/BranchPicker";
 import { ApprovalBanner } from "@/components/apps/ApprovalBanner";
 import { LatestChanges } from "@/components/apps/LatestChanges";
 import { DeployTimeline, PhaseBadge, isInFlight } from "@/components/apps/DeployTimeline";
@@ -67,6 +68,10 @@ const DEPLOY_BADGE: Record<DeploymentStatus, string> = {
 export default function ApplicationOverviewPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [environmentId, setEnvironmentId] = useState<string | undefined>(undefined);
+  // A2 — which branch Deploy builds. DEFAULT_BRANCH sends no `branch` at all,
+  // which is what makes the server's own default (the project's default branch)
+  // reachable from the picker instead of being shadowed by it.
+  const [branch, setBranch] = useState<string>(DEFAULT_BRANCH);
   const appQuery = useApplication(id);
   const deploymentsQuery = useApplicationDeployments(id, 10);
   const timelineQuery = useAppTimeline(id);
@@ -100,8 +105,11 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
   // the button; an explicit id deploys one environment from its own row
   const deploy = (envId?: string, sha?: string) => {
     setEnvironmentId(envId);
+    // a commit deploys itself: sending a branch beside a sha would only mislabel
+    // the build when the two disagree
+    const ref = sha ? { sha } : branch !== DEFAULT_BRANCH ? { branch } : {};
     deployM.mutate(
-      { id, body: { ...(envId ? { environmentId: envId } : {}), ...(sha ? { sha } : {}) } },
+      { id, body: { ...(envId ? { environmentId: envId } : {}), ...ref } },
       {
         onSuccess: (result) =>
           // A7 — a gated environment turns this into a request; saying "Deploy
@@ -161,6 +169,15 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                   <ScrollText className="h-3.5 w-3.5" />
                   Logs
                 </Button>
+                {app.projectId && (
+                  <BranchPicker
+                    projectId={app.projectId}
+                    defaultBranch={app.repo?.defaultBranch}
+                    value={branch}
+                    onChange={setBranch}
+                    disabled={busy}
+                  />
+                )}
                 <Button size="sm" disabled={busy || needsTarget} onClick={() => deploy()}>
                   {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Rocket className="h-3.5 w-3.5" />}
                   {app.status === "never_deployed" ? "Deploy" : "Redeploy"}
@@ -255,7 +272,7 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                       <div className="font-mono text-xs">{app.repo.repo}</div>
                       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                         <GitBranch className="h-3.5 w-3.5" />
-                        {app.repo.defaultBranch}
+                        {branch === DEFAULT_BRANCH ? app.repo.defaultBranch : branch}
                         {app.repo.framework && <span className="ml-2 font-mono">{app.repo.framework}</span>}
                       </div>
                     </>
@@ -302,7 +319,10 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
             <Card>
               <CardHeader>
                 <CardTitle className="text-sm">Environments</CardTitle>
-                <CardDescription>Which branch deploys where</CardDescription>
+                <CardDescription>
+                  Which branch deploys automatically. A manual Deploy uses the branch picked above
+                  {branch === DEFAULT_BRANCH ? "" : ` — currently ${branch}`}.
+                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-2">
                 {(app.environments ?? []).map((env) => (
