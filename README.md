@@ -1,20 +1,29 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# Ibrahim — frontend
 
-# Run and deploy your AI Studio app
+Next.js 15 UI for the Ibrahim operations platform. The API lives in the sibling
+`ibrahim-service` repo; see [CLAUDE.md](./CLAUDE.md) for the project map.
 
-This contains everything you need to run your app locally.
+## Run locally
 
-View your app in AI Studio: https://ai.studio/apps/51a0918d-e79a-4965-be9f-867b9789a67d
+1. `npm install`
+2. Copy `.env.example` to `.env` and point `NEXT_PUBLIC_IBRAHIM_API_URL` at a running
+   backend (default `http://localhost:3000`).
+3. `npm run dev` — serves on http://localhost:3003.
 
-## Run Locally
+`next dev` reads `.env` once at startup; restart it after editing.
 
-**Prerequisites:**  Node.js
+## Deploy (Vercel)
 
+Set these under Project → Settings → Environment Variables, for Production and Preview:
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+| Variable | Value |
+|---|---|
+| `NEXT_PUBLIC_IBRAHIM_API_URL` | API origin, e.g. `https://api.recal.my/service-ops` — no `/api/v1` |
+| `NEXT_PUBLIC_SITE_URL` | the frontend URL, e.g. `https://ibrahim.ruziz.my` |
+
+Both are `NEXT_PUBLIC_*`, so they are baked in at build time: change one, then redeploy.
+A variable that exists in Vercel but is left blank overrides `.env` with an empty string.
+
+The backend must list the frontend origin in `CORS_ORIGINS`. When the frontend and the
+API are on different registrable domains, set `COOKIE_SAME_SITE=none` on the backend or
+the session cookie is never sent.
