@@ -472,6 +472,28 @@ export function useLinkTechnicalResource() {
   });
 }
 
+/**
+ * A commit, bound directly rather than through a token. Separate from the four
+ * above because a commit is identified by a project plus a sha, not by one id,
+ * and because it is never a correlation candidate that `accept()` could hand in.
+ */
+export function useLinkCommit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      caseId,
+      ...body
+    }: {
+      caseId: string;
+      projectId: string;
+      sha: string;
+      applicationId?: string | null;
+      note?: string;
+    }) => api.support.cases.linkCommit(caseId, body),
+    onSuccess: () => invalidateCase(qc),
+  });
+}
+
 // ─── customer portal settings (Phase 7, staff side) ─────────────────────────
 
 export function usePortalSettings() {

@@ -104,6 +104,184 @@ export interface CloudCost {
   budgets?: CloudBudget[];
 }
 
+// --- cost detail (the dimension under a summary line item) -----------------
+
+export type CostGroupBy =
+  | "service"
+  | "usage_type"
+  | "region"
+  | "instance_type"
+  | "linked_account"
+  | "record_type"
+  | "operation"
+  | "purchase_type"
+  | "resource_group"
+  | "resource"
+  | "tag";
+
+export type CostGranularity = "DAILY" | "MONTHLY";
+
+/**
+ * What a provider can actually tell us about its bill. Read BEFORE offering a
+ * drill control, so the UI never shows a dimension the provider would refuse —
+ * and `reason` is why a `false` is false, which is what the panel says instead
+ * of rendering an empty chart.
+ */
+export interface CloudCostCapabilities {
+  provider: CloudAccountProvider;
+  breakdown: boolean;
+  dimensions: CostGroupBy[];
+  granularities: CostGranularity[];
+  dimensionValues: boolean;
+  extras: {
+    credits: boolean;
+    commitments: boolean;
+    anomalies: boolean;
+    rightsizing: boolean;
+    forecast: boolean;
+  };
+  reason: string | null;
+}
+
+export interface CostGroupRow {
+  key: string;
+  cost: number;
+  /** 0..1 of the window's total */
+  share: number;
+  prevCost: number | null;
+  /** null means "nothing to compare against" — a new line, not an infinite rise */
+  changePct: number | null;
+}
+
+export interface CostSeriesPoint {
+  start: string;
+  end: string;
+  groups: Array<{ key: string; cost: number }>;
+}
+
+export interface CloudCostBreakdown {
+  provider: CloudAccountProvider;
+  dimension: CostGroupBy;
+  tagKey: string | null;
+  granularity: CostGranularity;
+  currency: string;
+  total: number;
+  prevTotal: number | null;
+  items: CostGroupRow[];
+  series: CostSeriesPoint[];
+  period: { from: string; to: string };
+  /** the tail the limit cut off — named, never silently dropped */
+  truncated: { count: number; cost: number } | null;
+  service: string | null;
+}
+
+export interface CostBreakdownQuery {
+  from?: string;
+  to?: string;
+  groupBy?: CostGroupBy;
+  tagKey?: string;
+  granularity?: CostGranularity;
+  /** narrow the window to one service — this is the drill-down itself */
+  service?: string;
+  limit?: number;
+  compare?: boolean;
+}
+
+export interface CostAnomaly {
+  id: string;
+  service: string;
+  region: string | null;
+  usageType: string | null;
+  startDate: string;
+  endDate: string | null;
+  totalImpact: number;
+  impactPct: number | null;
+}
+
+export interface RightsizingRec {
+  resourceId: string;
+  name: string;
+  service: string;
+  region: string | null;
+  action: "terminate" | "modify";
+  currentType: string | null;
+  recommendedType: string | null;
+  monthlyCost: number | null;
+  estimatedMonthlySaving: number | null;
+  currency: string;
+}
+
+/** Every field degrades on its own: `null` is "the provider would not say", not zero. */
+export interface CloudCostExtras {
+  credits: CloudCostItem[] | null;
+  savingsPlans: {
+    utilizationPct: number;
+    totalCommitment: number;
+    usedCommitment: number;
+    unusedCommitment: number;
+    netSavings: number | null;
+  } | null;
+  reservations: {
+    utilizationPct: number;
+    purchasedHours: number;
+    usedHours: number;
+    netSavings: number | null;
+  } | null;
+  anomalies: CostAnomaly[];
+  rightsizing: RightsizingRec[];
+  forecast: { amount: number; currency: string; from: string; to: string } | null;
+}
+
+/** Waste the platform derived deterministically, plus the provider's own priced recs. */
+export interface CostSignal {
+  kind: "stopped_instance" | "idle_load_balancer" | "nat_gateway" | "unhealthy_targets" | "rightsizing";
+  resourceId: string;
+  name: string;
+  region: string;
+  service: string;
+  detail: string;
+  /** only ever from the provider's own recommendation */
+  estimatedMonthlySaving: number | null;
+  currency: string | null;
+}
+
+export interface CostAnalysis {
+  summary: string;
+  drivers: Array<{ service: string; cost: number; share: number; changePct: number | null; why: string }>;
+  findings: Array<{
+    kind: string;
+    severity: "high" | "medium" | "low";
+    title: string;
+    service: string | null;
+    resourceId: string | null;
+    label: "FACT" | "INFERENCE";
+    evidence: string[];
+    confidence: number;
+    estimatedMonthlySaving: number | null;
+    currency: string | null;
+  }>;
+  recommendations: Array<{
+    title: string;
+    action: string;
+    effort: "low" | "medium" | "high";
+    risk: string;
+    steps: string[];
+    resourceId: string | null;
+    savingBasis: "provider_estimate" | "not_priced";
+    estimatedMonthlySaving: number | null;
+    currency: string | null;
+    addresses: string[];
+  }>;
+  pricedMonthlySaving: { amount: number; currency: string; from: number } | null;
+  /** what the server's validator dropped, and why. Shown, never hidden. */
+  warnings: string[];
+  /** sources that could not be read for this window */
+  gaps: string[];
+  model: string;
+  period: { from: string; to: string };
+  generatedAt: string;
+}
+
 /** CloudWatch metric point (AWS accounts only). */
 export interface CloudMetricPoint {
   t: string;
@@ -150,4 +328,34 @@ export const cloudAccounts = {
   /** CloudWatch timeseries for one metric — AWS accounts only. */
   metrics: (id: string, query?: CloudMetricsQuery) =>
     get<CloudMetrics>(`/cloud-accounts/${id}/metrics`, { query }),
+
+  // --- cost detail ---------------------------------------------------------
+
+  /** Static per provider and free to call — no provider API is contacted. */
+  costCapabilities: (id: string) =>
+    get<CloudCostCapabilities>(`/cloud-accounts/${id}/cost/capabilities`),
+  /** One dimension under the bill; `service` narrows it to a single line item. */
+  costBreakdown: (id: string, query?: CostBreakdownQuery) =>
+    get<CloudCostBreakdown>(`/cloud-accounts/${id}/cost/breakdown`, { query }),
+  /** Credits, commitments, anomalies, rightsizing, forecast. */
+  costExtras: (id: string, query?: { from?: string; to?: string }) =>
+    get<CloudCostExtras>(`/cloud-accounts/${id}/cost/extras`, { query }),
+  /** Real values a dimension took in the window, for the drill picker. */
+  costDimensionValues: (id: string, query: { dimension: CostGroupBy; from?: string; to?: string }) =>
+    get<{ dimension: CostGroupBy; values: string[] }>(`/cloud-accounts/${id}/cost/dimension-values`, { query }),
+  /** The model-free half: what the inventory and the provider already say. */
+  costSignals: (id: string, query?: { from?: string; to?: string }) =>
+    get<{ signals: CostSignal[] }>(`/cloud-accounts/${id}/cost/signals`, { query }),
+  /** The last analysis for this window, if one was run. Never starts a model call. */
+  costAnalysis: (id: string, query?: { from?: string; to?: string }) =>
+    get<{ analysis: CostAnalysis | null; period: { from: string; to: string } }>(
+      `/cloud-accounts/${id}/cost/analysis`,
+      { query },
+    ),
+  /** Spends a model turn — editor only, and audited server-side. */
+  analyzeCost: (id: string, body?: { from?: string; to?: string; force?: boolean; modelId?: string | null }) =>
+    post<{ analysis: CostAnalysis; cached: boolean; period: { from: string; to: string } }>(
+      `/cloud-accounts/${id}/cost/analyze`,
+      { body: body ?? {} },
+    ),
 };

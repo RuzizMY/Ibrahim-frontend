@@ -54,6 +54,73 @@ export interface CreateFleetTokenInput {
   expiresInDays?: number | null;
 }
 
+/**
+ * What the machine IS, as opposed to how busy it is. The metric series answers
+ * "is this host loaded"; only these numbers answer "can it take another service",
+ * because 80% of two cores and 80% of sixty-four are the same percentage and a
+ * different decision.
+ *
+ * Every field is optional and arrives independently — a Windows agent reports no
+ * load average, and an agent older than 2.4.0 reports none of it (`host: null`).
+ */
+export interface NodeHost {
+  cpuCores?: number;
+  memTotalMb?: number;
+  diskTotalGb?: number;
+  /** 1/5/15-minute load average. Read it against `cpuCores`, never against 100. */
+  loadAvg?: number[];
+  uptimeSeconds?: number;
+  os?: string;
+  kernel?: string;
+  arch?: string;
+}
+
+/** One container as the agent last saw it. */
+export interface NodeContainer {
+  id: string;
+  name: string;
+  image: string;
+  /** docker's own state word — `running`, `exited`, `restarting`, ... */
+  status: string;
+  /** percent of ONE core: a container on a busy 4-core host can legitimately read 260 */
+  cpuPct: number;
+  memMb: number;
+  /** absent or 0 = no cgroup limit, so this container is bounded only by the host */
+  memLimitMb?: number;
+  startedAt?: string;
+  /** docker HEALTHCHECK verdict, when the image declares one */
+  health?: string;
+  restarts: number;
+}
+
+/**
+ * One process on the host. CPU is measured over the last heartbeat interval, not
+ * averaged over the process lifetime the way `ps` reports it — a server started three
+ * weeks ago has a lifetime average that cannot move.
+ *
+ * `name` is the executable name only. The command line is deliberately not collected:
+ * an argv is where credentials passed as flags live.
+ */
+export interface NodeProcess {
+  pid: number;
+  name: string;
+  user?: string;
+  /** percent of one core */
+  cpuPct: number;
+  memPct: number;
+  memMb: number;
+}
+
+export interface NodeContainersResponse {
+  items: NodeContainer[];
+  reportedAt: string | null;
+  host: NodeHost | null;
+  /** busiest processes, container or not. null from an agent that does not report them. */
+  processes: NodeProcess[] | null;
+  /** the node stopped heartbeating — this list is the last one it sent, not the truth now */
+  stale: boolean;
+}
+
 export interface InfraNode {
   id: string;
   workspaceId: string;
@@ -66,6 +133,9 @@ export interface InfraNode {
   ssh: SshInfo | null;
   enrolled: boolean;
   containerCount: number;
+  /** of `containerCount`, the ones actually running — the agent reports stopped ones too */
+  runningContainerCount: number;
+  host: NodeHost | null;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -279,7 +349,7 @@ export const infra = {
         { query },
       ),
     containers: (id: string) =>
-      get<{ items: unknown[]; reportedAt: string }>(`/infra/nodes/${id}/containers`),
+      get<NodeContainersResponse>(`/infra/nodes/${id}/containers`),
     terminal: (id: string, body?: TerminalOpenInput) =>
       post<TerminalSession>(`/infra/nodes/${id}/terminal`, { body: body ?? {} }),
     files: {

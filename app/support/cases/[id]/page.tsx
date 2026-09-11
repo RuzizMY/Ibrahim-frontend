@@ -2,7 +2,7 @@
 
 // PLAN_10 Phase 1 — case workspace: conversation, timeline, tasks and SLA in one view.
 import Link from "next/link";
-import { use, useState } from "react";
+import { use, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -34,6 +34,7 @@ import {
   useAddSupportCaseMessage,
   useAddSupportCaseTask,
   useDeleteSupportCaseTask,
+  useCaseTechnicalLinks,
   useSupportCase,
   useSupportCaseConversations,
   useSupportCaseMessages,
@@ -51,6 +52,9 @@ import { EvidenceViewer } from "@/components/support/EvidenceViewer";
 import { CaseAiPanel } from "@/components/support/CaseAiPanel";
 import { CaseAutomationPanel } from "@/components/support/CaseAutomationPanel";
 import { CaseTechnicalPanel } from "@/components/support/CaseTechnicalPanel";
+import { CommitTokenText, type CommitSnapshot } from "@/components/support/CommitChip";
+import { CommitPickerDialog, type PickedCommit } from "@/components/apps/CommitPicker";
+import { commitTargetId, commitToken, hasCommitToken } from "@/lib/support/commit-token";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
 import {
   ChannelBadge,
@@ -89,6 +93,15 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
   // Phase 3 — undefined = auto (the channel of the case's conversation), null = platform only
   const [replyChannelId, setReplyChannelId] = useState<string | null | undefined>(undefined);
 
+  // Commit references. The picker is opened from a "/" in either textarea, and
+  // remembers which one and where the caret was, so the token lands where it was
+  // typed rather than at the end.
+  const draftBox = useRef<HTMLTextAreaElement>(null);
+  const resolutionBox = useRef<HTMLTextAreaElement>(null);
+  const [picker, setPicker] = useState<null | { field: "draft" | "resolution"; caret: number }>(null);
+  /** snapshots for tokens just inserted, before the server's link row lands */
+  const [draftCommits, setDraftCommits] = useState<Map<string, CommitSnapshot>>(new Map());
+
   const c = caseQuery.data;
   const customerQuery = useSupportCustomer(c?.customerId ?? "");
   // the browser SDK stamps applicationId on the case; without this the link back
@@ -96,6 +109,18 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
   const applicationQuery = useApplication(c?.applicationId ?? "");
   const channelsQuery = useSupportChannels();
   const conversationsQuery = useSupportCaseConversations(id);
+  // same query key CaseTechnicalPanel already uses, so this is deduped, not a
+  // second request — it is where a rendered commit chip gets its facts
+  const technicalLinks = useCaseTechnicalLinks(id);
+
+  const commitSnapshots = useMemo(() => {
+    const map = new Map<string, CommitSnapshot>(draftCommits);
+    for (const link of technicalLinks.data?.items ?? []) {
+      // the server's snapshot wins: it is the one that was actually read
+      if (link.targetType === "commit") map.set(link.targetId, link.data as CommitSnapshot);
+    }
+    return map;
+  }, [technicalLinks.data, draftCommits]);
 
   const enabledChannels = (channelsQuery.data?.items ?? []).filter((ch) => ch.enabled);
   const autoChannelId =
@@ -112,6 +137,57 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
       toast.error(isApiError(err) ? err.message : "Update failed");
     }
   };
+
+  /**
+   * "/" opens the commit picker, but only at a word boundary — otherwise `and/or`,
+   * `src/app` and `https://` stop being typeable in a support note.
+   */
+  const commitTrigger =
+    (field: "draft" | "resolution") => (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+      if (e.key !== "/") return;
+      if (field === "draft" && draftDirection !== "internal") return;
+      const el = e.currentTarget;
+      const caret = el.selectionStart ?? el.value.length;
+      const before = caret === 0 ? undefined : el.value[caret - 1];
+      if (before !== undefined && !/\s/.test(before)) return;
+      e.preventDefault();
+      setPicker({ field, caret });
+    };
+
+  const insertCommit = (commit: PickedCommit) => {
+    if (!picker) return;
+    const token = commitToken(commit.projectId, commit.sha);
+    setDraftCommits((prev) =>
+      new Map(prev).set(commitTargetId(commit.projectId, commit.sha), {
+        shortSha: commit.shortSha,
+        message: commit.message,
+        repo: commit.repo,
+        branch: commit.branch,
+        author: commit.author,
+        at: commit.date,
+        url: commit.url,
+        runStatus: commit.runStatus,
+      }),
+    );
+
+    const isDraft = picker.field === "draft";
+    const current = isDraft ? draft : (resolution ?? c?.resolutionSummary ?? "");
+    const at = Math.min(picker.caret, current.length);
+    const next = `${current.slice(0, at)}${token} ${current.slice(at)}`;
+    if (isDraft) setDraft(next);
+    else setResolution(next);
+    setPicker(null);
+
+    // put the caret back where the reader left it, past what was inserted
+    const box = isDraft ? draftBox.current : resolutionBox.current;
+    requestAnimationFrame(() => {
+      box?.focus();
+      const pos = at + token.length + 1;
+      box?.setSelectionRange(pos, pos);
+    });
+  };
+
+  const draftHasCommit = hasCommitToken(draft);
 
   const sendMessage = async () => {
     if (!draft.trim()) return;
@@ -294,7 +370,11 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
                                 {timeAgo(m.createdAt)}
                               </span>
                             </div>
-                            <p className="whitespace-pre-wrap text-sm">{m.body}</p>
+                            <CommitTokenText
+                              text={m.body}
+                              snapshots={commitSnapshots}
+                              className="whitespace-pre-wrap text-sm"
+                            />
                           </div>
                         ))}
                       </div>
@@ -336,17 +416,40 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
                         )}
                       </div>
                       <Textarea
+                        ref={draftBox}
                         value={draft}
                         onChange={(e) => setDraft(e.target.value)}
+                        onKeyDown={commitTrigger("draft")}
                         rows={3}
                         placeholder={
                           draftDirection === "internal"
-                            ? "Add an internal note (customers never see this)…"
+                            ? "Add an internal note — press / to reference a commit…"
                             : "Write a reply — sending stamps first response for SLA…"
                         }
                       />
-                      <div className="flex justify-end">
-                        <Button size="sm" onClick={() => void sendMessage()} disabled={addMessage.isPending}>
+                      {draftDirection === "internal" ? (
+                        <p className="text-xs text-muted-foreground">
+                          Press <kbd className="rounded border border-border/60 px-1">/</kbd> to reference a commit.
+                          Customers never see internal notes.
+                        </p>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">
+                          Commit references are internal-only and cannot be sent to a customer.
+                        </p>
+                      )}
+                      <div className="flex items-center justify-end gap-3">
+                        {/* the server refuses this too — said here so it is not a surprise
+                            at send time, and never by silently editing what they wrote */}
+                        {draftDirection === "outbound" && draftHasCommit && (
+                          <span className="text-xs text-destructive">
+                            Remove the commit reference before replying to the customer.
+                          </span>
+                        )}
+                        <Button
+                          size="sm"
+                          onClick={() => void sendMessage()}
+                          disabled={addMessage.isPending || (draftDirection === "outbound" && draftHasCommit)}
+                        >
                           {addMessage.isPending
                             ? "Sending…"
                             : draftDirection === "internal"
@@ -573,11 +676,25 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
                   </CardHeader>
                   <CardContent className="space-y-2">
                     <Textarea
+                      ref={resolutionBox}
                       rows={3}
-                      placeholder="What fixed it? Recorded on resolve."
+                      placeholder="What fixed it? Press / to reference a commit."
                       value={resolution ?? c.resolutionSummary}
                       onChange={(e) => setResolution(e.target.value)}
+                      onKeyDown={commitTrigger("resolution")}
                     />
+                    {/* a raw token in an editable textarea is unavoidable, so the
+                        rendered counterpart sits right beneath it */}
+                    {hasCommitToken(resolution ?? c.resolutionSummary) && (
+                      <CommitTokenText
+                        text={resolution ?? c.resolutionSummary}
+                        snapshots={commitSnapshots}
+                        className="whitespace-pre-wrap rounded-lg border border-border/60 bg-muted/30 p-2 text-xs"
+                      />
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                      Commit references are stripped from what the customer sees in the portal.
+                    </p>
                     <div className="flex justify-end gap-2">
                       {resolution !== null && resolution !== c.resolutionSummary && (
                         <Button
@@ -606,6 +723,14 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
                 </Card>
               </div>
             </div>
+
+            {/* the case's own application is the natural first answer to "which app" */}
+            <CommitPickerDialog
+              open={picker !== null}
+              onOpenChange={(open) => !open && setPicker(null)}
+              onPick={insertCommit}
+              defaultApplicationId={c.applicationId}
+            />
           </>
         )}
       </QueryState>

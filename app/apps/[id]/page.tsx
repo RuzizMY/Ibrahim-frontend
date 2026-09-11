@@ -432,9 +432,12 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                   <Zap className="h-3.5 w-3.5" />
                   Pipeline &amp; builds
                 </Button>
-                <Button variant="outline" size="sm" disabled={!app.serviceId} render={<Link href="/deployments" />}>
+                {/* PLAN_13 — the deploy service is this application's, so its editor
+                    is this application's Environment tab and not a workspace page
+                    listing everybody's services. */}
+                <Button variant="outline" size="sm" render={<Link href={`/apps/${app.id}/environment`} />}>
                   <Rocket className="h-3.5 w-3.5" />
-                  Deploy service
+                  Where &amp; how it runs
                 </Button>
                 <Button variant="outline" size="sm" render={<Link href="/kubernetes" />}>
                   <Boxes className="h-3.5 w-3.5" />

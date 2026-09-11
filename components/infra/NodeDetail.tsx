@@ -23,6 +23,7 @@ import { CommandHistory } from "@/components/infra/CommandHistory";
 import { FileBrowser } from "@/components/infra/FileBrowser";
 import { NodePolicyEditor } from "@/components/infra/NodePolicyEditor";
 import { NodeTerminal } from "@/components/infra/NodeTerminal";
+import { NodeWorkload } from "@/components/infra/NodeWorkload";
 import { ServicePriorityEditor } from "@/components/infra/ServicePriorityEditor";
 import { CollectorStatus } from "@/components/telemetry/CollectorStatus";
 import { LogsExplorer } from "@/components/telemetry/LogsExplorer";
@@ -81,6 +82,7 @@ export function NodeDetail({ node }: { node: InfraNode }) {
     <Tabs defaultValue="overview">
       <TabsList>
         <TabsTrigger value="overview">Overview</TabsTrigger>
+        <TabsTrigger value="workload">Workload</TabsTrigger>
         <TabsTrigger value="commands">Commands</TabsTrigger>
         <TabsTrigger value="files">Files</TabsTrigger>
         <TabsTrigger value="terminal">Terminal</TabsTrigger>
@@ -93,6 +95,13 @@ export function NodeDetail({ node }: { node: InfraNode }) {
 
       <TabsContent value="overview" className="space-y-5 pt-4">
         <NodeOverview node={node} />
+      </TabsContent>
+
+      {/* Consumption against capacity. Separate from Overview on purpose: the charts
+          there are four shapes over time, this is one question ("can it take more")
+          answered from the latest sample, and interleaving them would bury it. */}
+      <TabsContent value="workload" className="pt-4">
+        <NodeWorkload node={node} />
       </TabsContent>
 
       <TabsContent value="commands" className="space-y-6 pt-4">
@@ -155,7 +164,24 @@ function NodeOverview({ node }: { node: InfraNode }) {
           </Badge>
         </Detail>
         <Detail label="Agent">{node.agentVersion ?? "—"}</Detail>
-        <Detail label="Containers">{node.containerCount}</Detail>
+        <Detail label="Machine">
+          {node.host?.cpuCores || node.host?.memTotalMb
+            ? [
+                node.host.cpuCores ? `${node.host.cpuCores} vCPU` : null,
+                node.host.memTotalMb ? `${Math.round(node.host.memTotalMb / 1024)} GB` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            : "—"}
+        </Detail>
+        <Detail label="Containers">
+          {/* the agent reports stopped containers too, and "12" on a host running two
+              of them is the wrong headline */}
+          {node.runningContainerCount}
+          {node.containerCount > node.runningContainerCount && (
+            <span className="text-muted-foreground"> of {node.containerCount}</span>
+          )}
+        </Detail>
         <Detail label="Cloud">
           {node.cloud
             ? `${node.cloud.provider}${node.cloud.region ? ` · ${node.cloud.region}` : ""}`

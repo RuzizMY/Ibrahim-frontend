@@ -53,6 +53,11 @@ const SUGGESTIONS: Record<AssistantScopeKind, string[]> = {
     "What does the technical evidence show?",
     "Have we seen this problem before?",
   ],
+  cloud_account: [
+    "What is driving this bill?",
+    "What changed since last month?",
+    "What can we safely turn off?",
+  ],
 };
 
 export function AssistantScopePanel({

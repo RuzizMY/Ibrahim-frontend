@@ -17,6 +17,7 @@ import {
 } from "./api-catalog";
 import { newApiRequest, type ApiRequest, type HttpMethod, type KeyValue, type RequestAuth, type RequestBody } from "./api-collections";
 import { requestToApiItem } from "./api-collections-map";
+import { serializeFormRows } from "./api-send";
 import type { CollectionItem as ApiItemDto } from "./api/endpoints/api-builder";
 import type { CatalogEndpoint, CatalogSchema } from "./api/endpoints/api-catalog";
 
@@ -121,23 +122,38 @@ export function exampleFromSchema(
   }
 }
 
-/** The body text to start from: the spec's example, else a sample built from the schema. */
+/** The body to start from: the spec's example, else a sample built from the schema. */
 export function seedBody(endpoint: CatalogEndpoint, schemas: CatalogSchema[], index = 0): RequestBody {
   const body = endpoint.requestBody[index];
   if (!body) return { mode: "none", content: "" };
-  if (body.example !== undefined && body.example !== null) {
-    return { mode: bodyMode(body.contentType), content: formatExample(body.example) };
+  const mode = bodyMode(body.contentType);
+  const value =
+    body.example !== undefined && body.example !== null
+      ? body.example
+      : body.schema === undefined || body.schema === null
+        ? undefined
+        : exampleFromSchema(body.schema, schemas);
+
+  // A form operation is edited as rows, so it is SEEDED as rows — the documented
+  // object's own keys, rather than a JSON blob in a table's clothing.
+  if (mode === "form-data" || mode === "x-www-form-urlencoded") {
+    const obj = value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+    const form = Object.entries(obj).map(([key, v]) => ({
+      key,
+      value: v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v),
+      enabled: true,
+    }));
+    return { mode, content: serializeFormRows(form), form };
   }
-  if (body.schema === undefined || body.schema === null) {
-    return { mode: bodyMode(body.contentType), content: "" };
-  }
-  const sample = exampleFromSchema(body.schema, schemas);
-  return { mode: bodyMode(body.contentType), content: JSON.stringify(sample, null, 2) };
+
+  if (value === undefined) return { mode, content: "" };
+  return { mode, content: mode === "json" ? formatExample(value) : formatExample(value) };
 }
 
 function bodyMode(contentType: string): RequestBody["mode"] {
   if (contentType.includes("json")) return "json";
-  if (contentType.includes("x-www-form-urlencoded")) return "form-data";
+  if (contentType.includes("x-www-form-urlencoded")) return "x-www-form-urlencoded";
+  if (contentType.includes("multipart/form-data")) return "form-data";
   return "raw";
 }
 

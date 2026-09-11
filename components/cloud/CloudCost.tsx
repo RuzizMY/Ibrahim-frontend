@@ -6,17 +6,12 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import {
-  AlertTriangle,
-  Calendar,
-  Gift,
-  Loader2,
-  PiggyBank,
-  Wallet,
-} from "lucide-react";
+import { AlertTriangle, Calendar, Loader2 } from "lucide-react";
 import { useCloudAccounts, useCloudCost } from "@/hooks/api/useCloudAccounts";
 import type { CloudAccount } from "@/lib/api/endpoints/cloud-accounts";
 import { AccountPicker, fmtMoney, NoCloudAccounts } from "@/components/cloud/shared";
+import { ServiceBreakdown } from "@/components/cloud/CostDetail";
+import { CostAnalysisPanel, CostExtrasPanel, CostSignalsPanel } from "@/components/cloud/CostInsights";
 
 // ── Billing date range ──
 // Cost Explorer `End` is exclusive, so presets that include today run `to` to
@@ -106,10 +101,11 @@ export function BillingRangeControl({ value, onChange }: { value: CostRange; onC
   );
 }
 
-/** Live cost + budgets for one connected account. */
+/** Live cost + budgets for one connected account, with the detail under each line. */
 export function AccountCostView({ account }: { account: CloudAccount }) {
   const [range, setRange] = useState<CostRange>(() => costPresets()[0]!);
-  const cost = useCloudCost(account.id, { from: range.from, to: range.to });
+  const period = { from: range.from, to: range.to };
+  const cost = useCloudCost(account.id, period);
 
   return (
     <div className="space-y-4">
@@ -140,57 +136,35 @@ export function AccountCostView({ account }: { account: CloudAccount }) {
           );
         })()
       ) : (
-        <AccountCostBody data={cost.data} />
+        <AccountCostBody accountId={account.id} period={period} data={cost.data} />
       )}
 
-      {/* Savings Plans & credits — not yet exposed by the backend cost API. */}
-      <div className="rounded-lg border border-dashed border-border/60 bg-muted/10 p-3 space-y-1.5">
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-          <PiggyBank className="h-3.5 w-3.5" /> Savings &amp; Credits
-        </div>
-        <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
-          <span className="flex items-center gap-1"><Wallet className="h-3 w-3" /> Savings Plans</span>
-          <span className="flex items-center gap-1"><Gift className="h-3 w-3" /> Credits / refunds</span>
-        </div>
-        <div className="text-[10px] text-muted-foreground leading-relaxed">
-          Not exposed by the cost API yet — needs backend Cost Explorer support
-          (SavingsPlansUtilization + RECORD_TYPE credit line items).
-        </div>
-      </div>
+      {/* Credits, commitments, anomalies and the forecast — the parts of the
+          invoice the per-service summary never showed. This replaced a dashed
+          placeholder that promised them; the panel now either shows them or
+          names the provider that cannot report them. */}
+      <CostExtrasPanel accountId={account.id} period={period} currency={cost.data?.currency ?? "USD"} />
+
+      <CostSignalsPanel accountId={account.id} period={period} />
+
+      <CostAnalysisPanel account={account} period={period} />
     </div>
   );
 }
 
-export function AccountCostBody({ data }: { data: NonNullable<ReturnType<typeof useCloudCost>["data"]> }) {
-  const { items, total, currency, budgets, period } = data;
+export function AccountCostBody({
+  accountId,
+  period,
+  data,
+}: {
+  accountId: string;
+  period: { from: string; to: string };
+  data: NonNullable<ReturnType<typeof useCloudCost>["data"]>;
+}) {
+  const { currency, budgets } = data;
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-border overflow-hidden">
-        <div className="bg-muted/50 px-3 py-2 text-xs text-muted-foreground font-semibold uppercase tracking-wider flex justify-between">
-          <span>Service</span><span>Cost</span>
-        </div>
-        {items.length === 0 ? (
-          <div className="px-3 py-4 text-[11px] text-muted-foreground text-center">No billed line items this period.</div>
-        ) : (
-          items.map((item, i) => (
-            <div key={`${item.service}-${i}`} className="px-3 py-2 border-t border-border/50 flex justify-between items-start text-xs hover:bg-muted/30 transition-colors">
-              <div className="min-w-0">
-                <div className="font-medium text-foreground truncate">{item.service}</div>
-                <div className="text-muted-foreground text-[10px] truncate">{item.sku}</div>
-              </div>
-              <div className="text-right shrink-0 ml-2">
-                <span className="font-semibold">{fmtMoney(item.cost, item.currency)}</span>
-                <span className="text-muted-foreground">{item.unit}</span>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
-
-      <div className="flex items-center justify-between rounded-lg bg-primary/10 px-3 py-2">
-        <span className="text-sm font-semibold">Total</span>
-        <span className="text-lg font-bold text-primary">{fmtMoney(total, currency)}</span>
-      </div>
+      <ServiceBreakdown accountId={accountId} period={period} summary={data} />
 
       {budgets && budgets.length > 0 && (
         <div className="space-y-2">
@@ -217,7 +191,7 @@ export function AccountCostBody({ data }: { data: NonNullable<ReturnType<typeof 
       )}
 
       <div className="text-[10px] text-muted-foreground leading-relaxed">
-        Live from provider billing API · {period.from.slice(0, 10)} → {period.to.slice(0, 10)}
+        Live from provider billing API · {data.period.from.slice(0, 10)} → {data.period.to.slice(0, 10)}
       </div>
     </div>
   );

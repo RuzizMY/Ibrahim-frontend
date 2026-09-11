@@ -35,8 +35,12 @@ import {
   type RequestAuth,
 } from "@/lib/api-collections";
 import {
+  BODY_MODES,
   HTTP_METHODS,
+  isFormMode,
   jsonError,
+  materializeBody,
+  withContentType,
   matchIndices,
   readSendMode,
   resolveAuthVars,
@@ -52,6 +56,7 @@ import {
 import {
   AuthEditor,
   BrowserBlockedNotice,
+  FormBodyTable,
   HighlightVars,
   KVTable,
   ResponseBody,
@@ -333,10 +338,16 @@ export default function ApiRequestPage() {
         paramOverrides[p.key] = value;
         return { name: p.key, value, enabled: true };
       });
-    const resolvedHeaders = headers
-      .filter((h) => h.enabled && h.key)
-      .map((h) => ({ name: h.key, value: resolveVars(h.value, map), enabled: true }));
-    const resolvedBody = body.mode === "none" ? undefined : resolveVars(body.content, map);
+    // A form body is assembled from its rows, and the Content-Type it implies —
+    // a multipart boundary included — is added unless the request sets one.
+    const materialized = materializeBody(body, (text) => resolveVars(text, map));
+    const resolvedHeaders = withContentType(
+      headers
+        .filter((h) => h.enabled && h.key)
+        .map((h) => ({ name: h.key, value: resolveVars(h.value, map), enabled: true })),
+      materialized.contentType,
+    );
+    const resolvedBody = materialized.content;
     const resolvedAuth = toItemAuth(resolveAuthVars(auth, map));
 
     try {
@@ -650,7 +661,7 @@ export default function ApiRequestPage() {
             <TabsContent value="body" className="relative flex-1 m-0 min-h-0 data-[state=active]:flex flex-col overflow-hidden">
               <div className="flex items-center gap-3 px-3 py-2 border-b border-border/50 bg-muted/10 shrink-0">
                 <span className="text-xs text-muted-foreground">Body type:</span>
-                {(["none", "json", "form-data", "raw"] as const).map((mode) => (
+                {BODY_MODES.map(({ mode, label }) => (
                   <button
                     key={mode}
                     onClick={() => setBody((b) => ({ ...b, mode }))}
@@ -661,7 +672,7 @@ export default function ApiRequestPage() {
                         : "text-muted-foreground hover:text-foreground"
                     )}
                   >
-                    {mode}
+                    {label}
                   </button>
                 ))}
               </div>
@@ -670,6 +681,8 @@ export default function ApiRequestPage() {
                   <AlignLeft className="h-6 w-6" />
                   <span>This request has no body</span>
                 </div>
+              ) : isFormMode(body.mode) ? (
+                <FormBodyTable body={body} onChange={setBody} />
               ) : (
                 <>
                   {bodySearch.open && (

@@ -93,7 +93,7 @@ export default function ModelDetailPage() {
                 </p>
               </div>
               <div className="flex gap-2">
-                <Link href="/deployments">
+                <Link href="/apps?tab=activity">
                   <Button variant="outline">
                     <Layers className="mr-2 h-4 w-4" />
                     Deployments
@@ -324,7 +324,7 @@ export default function ModelDetailPage() {
                     <CardDescription>Model serving reuses the existing deployment system.</CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <Link href="/deployments">
+                    <Link href="/apps?tab=activity">
                       <Button variant="outline">Open Deployments</Button>
                     </Link>
                   </CardContent>
@@ -367,10 +367,8 @@ export default function ModelDetailPage() {
                       Access
                     </CardTitle>
                   </CardHeader>
-                  <CardContent>
-                    <Link href="/governance">
-                      <Button variant="outline">Open Governance</Button>
-                    </Link>
+                  <CardContent className="text-sm text-muted-foreground">
+                    Access is governed by workspace roles and the model&apos;s registry policy.
                   </CardContent>
                 </Card>
               </TabsContent>

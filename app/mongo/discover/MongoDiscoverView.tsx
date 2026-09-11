@@ -1,12 +1,10 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { JsonViewer } from "@/components/ui/json-viewer";
 import { QueryState } from "@/components/api/QueryState";
@@ -18,9 +16,13 @@ import { toast } from "@/components/api/toast";
 import { cn } from "@/lib/utils";
 import { FilterBar } from "@/components/query/FilterBar";
 import { ResultExportButtons } from "@/components/query/ResultExportButtons";
+import { ResultGrid, type GridColumn } from "@/components/query/ResultGrid";
+import { DiscoverToolbar, ToolbarTitle, ToolbarSpacer, ToolbarDivider, ToolbarCount } from "@/components/query/DiscoverToolbar";
 import type { ResultSet } from "@/lib/sheet-export";
 import { useQueryFilters } from "@/hooks/useQueryFilters";
-import { inferFieldType, toMongoFilter, toMongoSort, type FieldDef } from "@/lib/query-filter";
+import { inferFieldType, toMongoFilter, toMongoSort, type FieldDef, type FilterCond } from "@/lib/query-filter";
+import { RecordDrawer, type RecordFieldDef } from "@/components/query/RecordDrawer";
+import { useLayoutStore } from "@/lib/store";
 
 // ---- Defensive parsers (proxy response is `unknown`) ------------------------
 
@@ -87,6 +89,17 @@ const PAGE_SIZE = 50;
  */
 export function MongoDiscoverView({ sourceId, collection }: { sourceId: string; collection: string }) {
   const [page, setPage] = useState(0);
+  const [view, setView] = useState("table");
+  const [openDocIndex, setOpenDocIndex] = useState<number | null>(null);
+  // See SqlDiscoverView: re-expanding the document already under the cursor is
+  // not a state change, so a closed drawer would never re-open. Counting the
+  // clicks makes each one an edit the effect can see.
+  const [expandNonce, setExpandNonce] = useState(0);
+  const openDoc = (i: number) => { setOpenDocIndex(i); setExpandNonce((n) => n + 1); };
+  // Selector-scoped on purpose: destructuring the whole store subscribes this
+  // view to every panel change, so opening the drawer would re-render it.
+  const setRightPanel = useLayoutStore((s) => s.setRightPanel);
+  const closeRightPanel = useLayoutStore((s) => s.closeRightPanel);
 
   // Raw-JSON escape hatch: the structured bar covers the common cases, this
   // keeps `$expr`, `$elemMatch`, etc. reachable. Editor state (uncommitted)
@@ -97,6 +110,10 @@ export function MongoDiscoverView({ sourceId, collection }: { sourceId: string; 
   const [submitted, setSubmitted] = useState<{ filter: MongoDoc; sort?: MongoDoc; nonce: number }>(
     { filter: {}, nonce: 0 },
   );
+
+  // Selection — Mongo has no bulk write path, so a checked row is an export
+  // scope and nothing else.
+  const [selectedDocs, setSelectedDocs] = useState<Set<string>>(new Set());
 
   // Editing state
   const [editingCell, setEditingCell] = useState<{ row: number; col: string } | null>(null);
@@ -205,6 +222,89 @@ export function MongoDiscoverView({ sourceId, collection }: { sourceId: string; 
     setDocText(JSON.stringify(doc, null, 2));
   };
 
+  // ---- Document drawer ------------------------------------------------------
+  //
+  // The grid caps itself at 30 columns and truncates every cell, so a document
+  // is only ever half-readable there. Clicking a row opens the whole thing in
+  // the right panel — the Elasticsearch Discover behaviour, over Mongo.
+
+  // The panel stores a ReactNode, so the callbacks inside it are closures taken
+  // at open time. A ref keeps "filter for this value" appending to the filters
+  // that are applied NOW rather than the ones that were applied when it opened.
+  const appliedRef = useRef({ filters: appliedFilters, sorts: appliedSorts });
+  appliedRef.current = { filters: appliedFilters, sorts: appliedSorts };
+
+  const drawerFields = useMemo<RecordFieldDef[]>(
+    () =>
+      fields.map((f) => ({
+        name: f.name,
+        type: f.type,
+        // `_id` is the update key, so filtering on it from the drawer is fine
+        // but editing it is not — the grid already refuses that.
+        isPrimaryKey: f.name === "_id",
+      })),
+    [fields],
+  );
+
+  // useQueryFilters returns a new object on every render, so depending on it
+  // directly would make this callback — and the panel effect below — unstable,
+  // which is an infinite setRightPanel → render → effect loop.
+  const filterCtlRef = useRef(filterCtl);
+  filterCtlRef.current = filterCtl;
+  const rawModeRef = useRef(rawMode);
+  rawModeRef.current = rawMode;
+
+  const addFilterFromDoc = useCallback((cond: FilterCond) => {
+    // Raw mode has no structured filter list to append to; switching the reader
+    // out of their hand-written query would throw it away.
+    if (rawModeRef.current) {
+      toast.error("Switch to Basic mode to filter from a document");
+      return;
+    }
+    setPage(0);
+    filterCtlRef.current.load({
+      filters: [...appliedRef.current.filters, cond],
+      sorts: appliedRef.current.sorts,
+    });
+  }, []);
+
+  // Re-push the panel whenever the page's documents change, so a drawer left
+  // open across a refetch shows the current document rather than a stale copy.
+  useEffect(() => {
+    if (openDocIndex === null) return;
+    if (docs.length === 0) {
+      setOpenDocIndex(null);
+      closeRightPanel();
+      return;
+    }
+    setRightPanel(
+      "Document",
+      <RecordDrawer
+        noun="document"
+        records={docs}
+        index={Math.min(openDocIndex, docs.length - 1)}
+        fields={drawerFields}
+        meta={[{ label: "collection", value: collection }]}
+        onAddFilter={addFilterFromDoc}
+        onIndexChange={setOpenDocIndex}
+        onEdit={(i) => {
+          // Editing lives in the JSON tab; the drawer hands off rather than
+          // becoming a second write path for the same document.
+          setOpenDocIndex(null);
+          closeRightPanel();
+          setView("json");
+          beginDoc(i, docs[i]);
+        }}
+      />,
+    );
+    // `beginDoc` is a plain closure over setState only — stable in practice.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openDocIndex, expandNonce, docs, drawerFields, collection, addFilterFromDoc]);
+
+  // Leaving the tab (or switching collection) must not leave a document from a
+  // collection nobody is looking at pinned open.
+  useEffect(() => () => closeRightPanel(), [closeRightPanel]);
+
   const commitDoc = (orig: MongoDoc) => {
     let next: MongoDoc;
     try {
@@ -250,33 +350,81 @@ export function MongoDiscoverView({ sourceId, collection }: { sourceId: string; 
    */
   const buildExportSet = useCallback((): ResultSet | null => {
     if (docs.length === 0) return null;
+    // Checked rows are an export scope; nothing checked means the whole page.
+    const scope = selectedDocs.size
+      ? docs.filter((d, i) => selectedDocs.has(d?._id === undefined || d?._id === null ? `#${i}` : String(d._id)))
+      : docs;
+    if (scope.length === 0) return null;
     const seen = new Set<string>();
-    for (const d of docs) {
+    for (const d of scope) {
       if (d && typeof d === "object") for (const k of Object.keys(d)) seen.add(k);
     }
     const fields = [...seen].sort((a, b) => (a === "_id" ? -1 : b === "_id" ? 1 : 0));
     return {
       name: collection,
       fields,
-      rows: docs,
+      rows: scope,
       origin: `${collection} · page ${page + 1} · ${
         rawMode ? JSON.stringify(submitted.filter) : `${appliedFilters.length} filter(s)`
       }`,
       backHref: "/mongo/discover",
       backLabel: "Mongo Discover",
     };
-  }, [docs, collection, page, rawMode, submitted.filter, appliedFilters]);
+  }, [docs, selectedDocs, collection, page, rawMode, submitted.filter, appliedFilters]);
+
+  /**
+   * A document's grid identity. `_id` is the update key everywhere else in this
+   * view, so it is the identity here too; a document without one falls back to
+   * its position, which is stable for as long as the page is.
+   */
+  const docId = (doc: MongoDoc, i: number) =>
+    doc?._id === undefined || doc?._id === null ? `#${i}` : String(doc._id);
+
+  // A page of new documents is a new set of rows — keeping the old ids checked
+  // would export something the reader is no longer looking at.
+  useEffect(() => { setSelectedDocs((prev) => (prev.size ? new Set() : prev)); }, [docs]);
+
+  const gridColumns: GridColumn<MongoDoc>[] = columns.map((c) => ({
+    key: c,
+    cellClassName: (_doc, i) =>
+      cn(
+        "font-mono",
+        c !== "_id" && !(editingCell?.row === i && editingCell.col === c) && "cursor-text hover:bg-muted/40",
+      ),
+    // `_id` is the filter this view updates by, so it is not editable.
+    onCellDoubleClick: (doc, i, e) => {
+      e.stopPropagation();
+      if (c === "_id") return;
+      beginCell(i, c, doc[c]);
+    },
+    render: (doc, i) => {
+      if (editingCell?.row === i && editingCell.col === c) {
+        return (
+          <Input
+            autoFocus
+            value={cellValue}
+            onChange={(e) => setCellValue(e.target.value)}
+            onClick={(e) => e.stopPropagation()}
+            onBlur={commitCell}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") commitCell();
+              if (e.key === "Escape") setEditingCell(null);
+            }}
+            className="h-6 text-xs font-mono px-1"
+          />
+        );
+      }
+      return <span className="font-mono">{cellText(doc[c])}</span>;
+    },
+  }));
 
   return (
     <div className="flex h-full w-full flex-col">
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-border px-6 py-3 shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <Leaf className="h-4 w-4 text-primary shrink-0" />
-          <span className="font-semibold truncate">{collection}</span>
-          <Badge variant="outline" className="text-[10px] font-mono shrink-0">mongo</Badge>
-        </div>
-        <div className="flex items-center gap-2">
+      {/* Toolbar — same strip as SQL / ES Discover */}
+      <DiscoverToolbar>
+        <ToolbarTitle icon={Leaf} segments={[collection]} badge="mongo" />
+        <ToolbarSpacer />
+        <div className="flex items-center gap-1.5">
           {/* Mode switch — the active segment is the mode you are in, so there is
               no ambiguity about which filter editor is showing. */}
           <div
@@ -307,11 +455,16 @@ export function MongoDiscoverView({ sourceId, collection }: { sourceId: string; 
               Advanced
             </Button>
           </div>
-          <Button variant="ghost" size="icon" onClick={() => q.refetch()} disabled={q.isFetching}>
-            <RefreshCw className={cn("h-4 w-4", q.isFetching && "animate-spin")} />
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => q.refetch()} disabled={q.isFetching}>
+            <RefreshCw className={cn("h-3.5 w-3.5", q.isFetching && "animate-spin")} />
           </Button>
+          <ToolbarDivider />
+          <ToolbarCount>
+            {docs.length} doc{docs.length === 1 ? "" : "s"} · page {page + 1}
+          </ToolbarCount>
+          <ResultExportButtons getResult={buildExportSet} disabled={docs.length === 0} />
         </div>
-      </div>
+      </DiscoverToolbar>
 
       {/* Query bar — structured filter + sort, or the raw JSON escape hatch */}
       {rawMode ? (
@@ -359,77 +512,35 @@ export function MongoDiscoverView({ sourceId, collection }: { sourceId: string; 
           emptyText="This query returned no documents."
           onRetry={() => q.refetch()}
         >
-          <Tabs defaultValue="table" className="flex-1 min-h-0 flex flex-col">
-            <div className="flex items-center justify-between px-6 pt-3 shrink-0">
-              <TabsList>
-                <TabsTrigger value="table" className="text-xs">
+          <Tabs value={view} onValueChange={(v) => setView(v ?? "table")} className="flex-1 min-h-0 flex flex-col">
+            <div className="flex items-center justify-between border-b border-border/40 bg-card shrink-0 px-3">
+              <TabsList className="h-8 bg-transparent p-0 gap-0">
+                <TabsTrigger value="table" className="h-8 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 text-xs gap-1.5">
                   <LayoutList className="h-3.5 w-3.5" />
                   Table
                 </TabsTrigger>
-                <TabsTrigger value="json" className="text-xs">
+                <TabsTrigger value="json" className="h-8 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 text-xs gap-1.5">
                   <Braces className="h-3.5 w-3.5" />
                   JSON
                 </TabsTrigger>
               </TabsList>
-              <div className="flex items-center gap-3">
-                <span className="text-[10px] text-muted-foreground">Double-click a cell to edit</span>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {docs.length} doc{docs.length === 1 ? "" : "s"} · page {page + 1}
-                </span>
-                <ResultExportButtons getResult={buildExportSet} disabled={docs.length === 0} />
-              </div>
+              <span className="text-[10px] text-muted-foreground">
+                Expand a row to read it · double-click a cell to edit
+              </span>
             </div>
 
             {/* Table view */}
-            <TabsContent value="table" className="flex-1 min-h-0 mt-2">
-              <ScrollArea className="h-full">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      {columns.map((c) => (
-                        <TableHead key={c} className="text-xs font-mono whitespace-nowrap">{c}</TableHead>
-                      ))}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {docs.map((doc, i) => (
-                      <TableRow key={i}>
-                        {columns.map((c) => {
-                          const isEditing = editingCell?.row === i && editingCell.col === c;
-                          const immutable = c === "_id";
-                          return (
-                            <TableCell
-                              key={c}
-                              className={cn(
-                                "text-xs font-mono max-w-xs",
-                                !isEditing && "truncate",
-                                !immutable && !isEditing && "cursor-text hover:bg-muted/50",
-                              )}
-                              onDoubleClick={() => beginCell(i, c, doc[c])}
-                            >
-                              {isEditing ? (
-                                <Input
-                                  autoFocus
-                                  value={cellValue}
-                                  onChange={(e) => setCellValue(e.target.value)}
-                                  onBlur={commitCell}
-                                  onKeyDown={(e) => {
-                                    if (e.key === "Enter") commitCell();
-                                    if (e.key === "Escape") setEditingCell(null);
-                                  }}
-                                  className="h-6 text-xs font-mono px-1"
-                                />
-                              ) : (
-                                cellText(doc[c])
-                              )}
-                            </TableCell>
-                          );
-                        })}
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </ScrollArea>
+            <TabsContent value="table" className="flex-1 min-h-0 mt-0 flex flex-col">
+              <ResultGrid
+                rows={docs}
+                columns={gridColumns}
+                rowId={docId}
+                startIndex={page * PAGE_SIZE}
+                selected={selectedDocs}
+                onSelectedChange={setSelectedDocs}
+                expandedId={openDocIndex === null ? null : docId(docs[openDocIndex] ?? {}, openDocIndex)}
+                onExpand={(_doc, i) => openDoc(i)}
+              />
             </TabsContent>
 
             {/* JSON view */}

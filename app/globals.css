@@ -212,16 +212,19 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* A source-type tag beside a connection name (es · sql · mongo). Same face as
+     the rest of the rail — a monospace stamp here read as a different product. */
+  .rail-tag {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+  }
+
   .app-rail {
-    background-color: color-mix(in oklab, var(--card) 72%, transparent);
-    backdrop-filter: blur(18px) saturate(150%);
-    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    background-color: transparent;
     border-radius: var(--radius-2xl);
-    outline: 1px solid color-mix(in oklab, var(--border) 90%, transparent);
-    outline-offset: -1px;
-    box-shadow:
-      0 1px 2px oklch(0 0 0 / 6%),
-      0 24px 48px -32px oklch(0 0 0 / 45%);
   }
 
   /* A hairline that fades out at both ends — a separator that does not read as

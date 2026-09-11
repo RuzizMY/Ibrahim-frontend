@@ -20,7 +20,7 @@ export interface DeployTarget {
 }
 
 /** PLAN_11 R3/R4 — how a target carries a canary weight, probed on Test. */
-export type TrafficRouting = "ingress-nginx" | "traefik" | "replicas" | "none";
+export type TrafficRouting = "ingress-nginx" | "traefik" | "aws-alb" | "replicas" | "none";
 
 export interface TargetSecrets {
   kubeconfig?: string;

@@ -28,6 +28,8 @@ export const queryKeys = {
   dataSource: (id: string) => wsKey("data-sources", id),
 
   savedSearches: (args?: object) => wsKey("saved-searches", args),
+  sqlScripts: (args?: object) => wsKey("sql-scripts", args),
+  sqlScript: (id: string) => wsKey("sql-scripts", id),
   datasets: (args?: object) => wsKey("datasets", args),
   // PLAN_12 D0.3 — Google Drive listings, keyed by the connector they are read through
   driveFiles: (connectorId: string, search?: string) => wsKey("drive-files", { connectorId, search }),
@@ -177,11 +179,14 @@ export const queryKeys = {
   applicationChanges: (id: string, args?: object) => wsKey("applications", id, "changes", args),
   applicationApprovals: (id: string, limit?: number) => wsKey("applications", id, "approvals", limit),
   adoptable: () => wsKey("applications-adoptable"),
+  /** PLAN_13 S0 — the runtime catalog; a property of the drivers, so it is served */
+  appRuntimes: () => wsKey("applications-runtimes"),
 
   infraNodes: (args?: object) => wsKey("infra-nodes", args),
   fleetTokens: () => wsKey("infra-fleet-tokens"),
   nodeCommands: (nodeId: string, args?: object) => wsKey("node-commands", { nodeId, ...args }),
   nodeCommand: (commandId: string) => wsKey("node-command", commandId),
+  nodeContainers: (nodeId: string) => wsKey("node-containers", nodeId),
   nodePolicy: (nodeId: string) => wsKey("node-policy", nodeId),
   nodeCredential: (nodeId: string) => wsKey("node-credential", nodeId),
 

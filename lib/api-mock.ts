@@ -8,9 +8,98 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { HttpMethod, KeyValue } from "./api-collections";
+import {
+  defaultEndpointConfig,
+  type ApiRequest,
+  type EndpointConfig,
+  type HttpMethod,
+  type KeyValue,
+  type SqlApiConfig,
+} from "./api-collections";
 
 export type MockBodyType = "json" | "text" | "html" | "xml" | "raw" | "file";
+
+/**
+ * How a route answers. `static` returns the canned body below; `sql` runs a real
+ * query against a connected data source and can be published to the gateway —
+ * the SQL API builder lives here rather than on its own page.
+ */
+export type MockRouteMode = "static" | "sql";
+
+// ─── What a route ACCEPTS ────────────────────────────────────────────────────
+
+/** Where a mock route reads a declared input from. */
+export type MockParamIn = "query" | "path" | "header";
+
+export interface MockParam {
+  name: string;
+  in: MockParamIn;
+  required: boolean;
+  /** Used by the preview, and sent as the sample value in the generated curl. */
+  example: string;
+}
+
+/** How a caller is expected to send a body — the shapes a real client sends. */
+export type MockRequestBodyType = "none" | "json" | "form-data" | "x-www-form-urlencoded" | "raw" | "xml";
+
+export interface MockBodyField {
+  name: string;
+  required: boolean;
+  example: string;
+}
+
+export interface MockRequestSpec {
+  params: MockParam[];
+  bodyType: MockRequestBodyType;
+  /** form-data / x-www-form-urlencoded (and named JSON fields): what to expect. */
+  fields: MockBodyField[];
+  /** json / raw / xml: an example payload. */
+  example: string;
+  /** Answer 400 when a required declared input is missing, instead of the canned body. */
+  validate: boolean;
+}
+
+export function defaultRequestSpec(): MockRequestSpec {
+  return { params: [], bodyType: "none", fields: [], example: "", validate: false };
+}
+
+/** A route with no declaration accepts anything and echoes nothing. */
+export function routeRequest(r: MockRoute): MockRequestSpec {
+  return r.request ?? defaultRequestSpec();
+}
+
+/**
+ * Where a deployed SQL endpoint binds a parameter from. `body` reads a named
+ * field of the parsed body — JSON, multipart and x-www-form-urlencoded all
+ * present fields, so one source covers every shape; `body_raw` binds the whole
+ * unparsed body.
+ */
+export type SqlParamIn = "query" | "path" | "body" | "body_raw";
+
+export interface SqlParam {
+  name: string;
+  in: SqlParamIn;
+  type: "string" | "number" | "boolean";
+  required: boolean;
+  /** Value used by "Test query" and by the generated curl — never deployed. */
+  example: string;
+}
+
+export const SQL_PARAM_IN: { value: SqlParamIn; label: string }[] = [
+  { value: "query", label: "Query string" },
+  { value: "path", label: "Path" },
+  { value: "body", label: "Body field" },
+  { value: "body_raw", label: "Whole body" },
+];
+
+export const MOCK_REQUEST_BODY_TYPES: { value: MockRequestBodyType; label: string }[] = [
+  { value: "none", label: "None" },
+  { value: "json", label: "JSON" },
+  { value: "form-data", label: "Form data" },
+  { value: "x-www-form-urlencoded", label: "URL encoded" },
+  { value: "raw", label: "Raw" },
+  { value: "xml", label: "XML" },
+];
 
 export interface MockRoute {
   id: string;
@@ -30,6 +119,108 @@ export interface MockRoute {
   contentType?: string;
   headers: KeyValue[];
   enabled: boolean;
+  /** Absent = "static", so every route stored before SQL routes existed still reads. */
+  mode?: MockRouteMode;
+  /** sql mode only — the data source and query the endpoint is generated from. */
+  sql?: SqlApiConfig;
+  /** sql mode only — auth / cache / CORS / deployment policy for the published endpoint. */
+  endpoint?: EndpointConfig;
+  /** sql mode only — gateway URL once deployed. */
+  deployedUrl?: string;
+  /** sql mode only — id of the mirrored item in the "Generated APIs" collection. */
+  requestId?: string;
+  /** static mode — the inputs this route declares (absent = accepts anything). */
+  request?: MockRequestSpec;
+  /** sql mode — where each `{{param}}` in the query binds from. */
+  sqlParams?: SqlParam[];
+}
+
+/** Names referenced as `:name` in a route path. */
+export function pathParamNames(path: string): string[] {
+  return [...path.matchAll(/:([A-Za-z0-9_]+)/g)].map((m) => m[1]);
+}
+
+/** `{{param}}` placeholders in a SQL query, in first-seen order. */
+export function sqlParamNames(query: string): string[] {
+  const out: string[] = [];
+  for (const m of query.matchAll(/\{\{(\w+)\}\}/g)) if (!out.includes(m[1])) out.push(m[1]);
+  return out;
+}
+
+/**
+ * Reconcile the declared params with the placeholders actually in the query:
+ * keep what the user configured, add what appeared, drop what is gone. A name
+ * that is also a `:path` segment defaults to a path param; on a GET the rest
+ * default to the query string, otherwise to a body field.
+ */
+export function reconcileSqlParams(route: MockRoute): SqlParam[] {
+  const names = sqlParamNames(route.sql?.query ?? "");
+  const inPath = new Set(pathParamNames(route.path));
+  const existing = route.sqlParams ?? [];
+  return names.map(
+    (name) =>
+      existing.find((p) => p.name === name) ?? {
+        name,
+        in: inPath.has(name) ? "path" : route.method === "GET" ? "query" : "body",
+        type: "string",
+        required: false,
+        example: "",
+      },
+  );
+}
+
+/**
+ * Render `{{query.x}}` / `{{path.x}}` / `{{header.x}}` / `{{body.a.b}}` /
+ * `{{rawBody}}` the way the `/m/*` runtime does, so the editor's preview shows
+ * what a caller would actually receive. An unresolved reference renders empty —
+ * the mock answers with a value or with nothing, never with its own template.
+ */
+export function renderMockBody(
+  body: string,
+  ctx: {
+    query?: Record<string, string>;
+    path?: Record<string, string>;
+    header?: Record<string, string>;
+    body?: Record<string, unknown>;
+    rawBody?: string;
+  },
+): string {
+  if (!body.includes("{{")) return body;
+  return body.replace(
+    /\{\{\s*(query|path|header|body|rawBody)(?:\.([A-Za-z0-9_.\-]+))?\s*\}\}/g,
+    (_m, scope: string, key?: string) => {
+      if (scope === "rawBody") return ctx.rawBody ?? "";
+      if (!key) return "";
+      if (scope === "body") {
+        let cur: unknown = ctx.body ?? {};
+        for (const part of key.split(".")) {
+          if (cur == null || typeof cur !== "object") return "";
+          cur = (cur as Record<string, unknown>)[part];
+        }
+        return cur == null ? "" : typeof cur === "object" ? JSON.stringify(cur) : String(cur);
+      }
+      const source = (ctx[scope as "query" | "path" | "header"] ?? {}) as Record<string, string>;
+      return source[key] ?? "";
+    },
+  );
+}
+
+/** Example values a declared body would carry, for the preview. */
+export function exampleBodyObject(spec: MockRequestSpec): Record<string, unknown> {
+  if (spec.bodyType === "json" && spec.example.trim()) {
+    try {
+      const parsed = JSON.parse(spec.example);
+      if (parsed && typeof parsed === "object") return parsed as Record<string, unknown>;
+    } catch {
+      /* fall through to the declared fields */
+    }
+  }
+  return Object.fromEntries(spec.fields.map((f) => [f.name, f.example]));
+}
+
+/** A route with no `mode` predates SQL routes and is a canned response. */
+export function routeMode(r: MockRoute): MockRouteMode {
+  return r.mode ?? "static";
 }
 
 export interface MockServer {
@@ -79,14 +270,38 @@ export function newMockRoute(partial: Partial<MockRoute> = {}): MockRoute {
     body: JSON.stringify({ message: "Hello from Ibrahim mock" }, null, 2),
     headers: [],
     enabled: true,
+    mode: "static",
     ...partial,
   };
 }
+
+export function newSqlRoute(partial: Partial<MockRoute> = {}): MockRoute {
+  return newMockRoute({
+    name: "New SQL endpoint",
+    path: "/v1/generated/my-api",
+    mode: "sql",
+    body: "",
+    sql: { datasourceId: "", query: "SELECT id, name, email\nFROM users\nLIMIT {{limit}};" },
+    endpoint: defaultEndpointConfig(),
+    ...partial,
+  });
+}
+
+/** Server that holds SQL endpoints opened from the sidebar's collection tree. */
+export const GENERATED_SERVER_NAME = "Generated APIs";
 
 // ─── Store ──────────────────────────────────────────────────────────────────
 
 interface MockState {
   servers: MockServer[];
+  /**
+   * Which route the editor is on. It lives in the store rather than in page
+   * state so that opening a route from elsewhere (the sidebar's saved SQL APIs,
+   * "New SQL API") is one store write instead of a render-time hand-off.
+   */
+  activeServerId: string | null;
+  activeRouteId: string | null;
+  select: (serverId: string | null, routeId: string | null) => void;
   createServer: (name: string) => string;
   renameServer: (id: string, name: string) => void;
   deleteServer: (id: string) => void;
@@ -95,6 +310,11 @@ interface MockState {
   deleteRoute: (serverId: string, routeId: string) => void;
   /** Merge a batch of parsed routes into a server (used by OpenAPI import). */
   importRoutes: (name: string, routes: MockRoute[]) => string;
+  /**
+   * Open a saved SQL API (a collection item) as a route here. Upserts by the
+   * request id, so clicking the same request twice edits one route.
+   */
+  importSqlRequest: (req: ApiRequest) => { serverId: string; routeId: string };
 }
 
 function mockBase(id: string) {
@@ -104,6 +324,10 @@ function mockBase(id: string) {
 export const useMockStore = create<MockState>()(
   persist(
     (set) => ({
+      activeServerId: null,
+      activeRouteId: null,
+      select: (serverId, routeId) => set({ activeServerId: serverId, activeRouteId: routeId }),
+
       servers: [
         {
           id: "srv-demo",
@@ -132,17 +356,28 @@ export const useMockStore = create<MockState>()(
 
       createServer: (name) => {
         const id = `srv-${crypto.randomUUID().slice(0, 8)}`;
-        set((s) => ({ servers: [...s.servers, { id, name, baseUrl: mockBase(id), routes: [] }] }));
+        set((s) => ({
+          servers: [...s.servers, { id, name, baseUrl: mockBase(id), routes: [] }],
+          activeServerId: id,
+          activeRouteId: null,
+        }));
         return id;
       },
       renameServer: (id, name) =>
         set((s) => ({ servers: s.servers.map((sv) => (sv.id === id ? { ...sv, name } : sv)) })),
-      deleteServer: (id) => set((s) => ({ servers: s.servers.filter((sv) => sv.id !== id) })),
+      deleteServer: (id) =>
+        set((s) => ({
+          servers: s.servers.filter((sv) => sv.id !== id),
+          activeServerId: s.activeServerId === id ? null : s.activeServerId,
+          activeRouteId: s.activeServerId === id ? null : s.activeRouteId,
+        })),
 
       addRoute: (serverId, route) => {
         const r = newMockRoute(route);
         set((s) => ({
           servers: s.servers.map((sv) => (sv.id === serverId ? { ...sv, routes: [...sv.routes, r] } : sv)),
+          activeServerId: serverId,
+          activeRouteId: r.id,
         }));
         return r.id;
       },
@@ -159,11 +394,58 @@ export const useMockStore = create<MockState>()(
           servers: s.servers.map((sv) =>
             sv.id === serverId ? { ...sv, routes: sv.routes.filter((r) => r.id !== routeId) } : sv,
           ),
+          activeRouteId: s.activeRouteId === routeId ? null : s.activeRouteId,
         })),
+
+      importSqlRequest: (req) => {
+        let serverId = "";
+        let routeId = "";
+        set((s) => {
+          let servers = s.servers;
+          let target = servers.find((sv) => sv.name === GENERATED_SERVER_NAME);
+          if (!target) {
+            const id = `srv-${crypto.randomUUID().slice(0, 8)}`;
+            target = { id, name: GENERATED_SERVER_NAME, baseUrl: mockBase(id), routes: [] };
+            servers = [...servers, target];
+          }
+          serverId = target.id;
+          const existing = target.routes.find((r) => r.requestId === req.id);
+          const patch: Partial<MockRoute> = {
+            name: req.name,
+            method: req.method,
+            path: req.url.replace(/^https?:\/\/[^/]+/, "") || "/v1/generated/my-api",
+            sql: req.sql ?? { datasourceId: "", query: "" },
+            endpoint: req.endpoint ?? defaultEndpointConfig(),
+            deployedUrl: req.endpoint?.deployment.url,
+            requestId: req.id,
+          };
+          const next = existing ? { ...existing, ...patch } : newSqlRoute(patch);
+          routeId = next.id;
+          return {
+            activeServerId: serverId,
+            activeRouteId: routeId,
+            servers: servers.map((sv) =>
+              sv.id !== serverId
+                ? sv
+                : {
+                    ...sv,
+                    routes: existing
+                      ? sv.routes.map((r) => (r.id === next.id ? next : r))
+                      : [...sv.routes, next],
+                  },
+            ),
+          };
+        });
+        return { serverId, routeId };
+      },
 
       importRoutes: (name, routes) => {
         const id = `srv-${crypto.randomUUID().slice(0, 8)}`;
-        set((s) => ({ servers: [...s.servers, { id, name, baseUrl: mockBase(id), routes }] }));
+        set((s) => ({
+          servers: [...s.servers, { id, name, baseUrl: mockBase(id), routes }],
+          activeServerId: id,
+          activeRouteId: routes[0]?.id ?? null,
+        }));
         return id;
       },
     }),

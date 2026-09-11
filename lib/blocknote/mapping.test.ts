@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { BlockRow, DocBlock } from "@/lib/api";
 import { applyRebalance, diffSnapshot } from "./diff";
-import { buildTree, flatten, hashBlock, rowsFromSnapshot, snapshotFromRows } from "./mapping";
+import { buildTree, extractText, flatten, hashBlock, rowsFromSnapshot, snapshotFromRows } from "./mapping";
+import { knownInlineTypes } from "./schema";
 
 /**
  * The document ⇄ rows contract. A bug here silently corrupts a user's page, and
@@ -34,6 +35,73 @@ describe("buildTree / flatten round trip", () => {
     const again = rowsFromSnapshot(flatten(rebuilt, snapshotFromRows(rows)));
 
     expect(again).toEqual(rows);
+  });
+
+  it("a commitRef inline node round-trips with a stable hash", () => {
+    // Every prop is a string with a "" default precisely so this holds. An
+    // optional or numeric prop that BlockNote omits when unset would make the
+    // live node and the stored row hash differently, and the autosave would then
+    // emit an upsert for this block on every save, forever.
+    const commit = {
+      type: "commitRef",
+      props: {
+        projectId: "9f3a1c2e-4b7d-4a11-9c8e-2d5f60ab1234",
+        sha: "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+        shortSha: "a1b2c3d",
+        repo: "acme/web",
+        branch: "main",
+        message: "fix: guard the null cart total",
+        author: "Rin",
+        date: "2026-08-01T09:15:00.000Z",
+        url: "https://github.test/acme/web/commit/a1b2c3d",
+        runStatus: "ready",
+        appName: "Shop",
+      },
+    };
+    const doc: DocBlock[] = [
+      {
+        id: "p",
+        type: "paragraph",
+        props: {},
+        content: [{ type: "text", text: "shipped in ", styles: {} }, commit],
+        children: [],
+      },
+    ];
+    const { snapshot, rows } = persist(doc);
+    // the jsonb round trip: undefined dropped, key order not guaranteed
+    const persisted = JSON.parse(JSON.stringify(rows)) as BlockRow[];
+
+    const rebuilt = buildTree(persisted, undefined, knownInlineTypes);
+    const next = flatten(rebuilt, snapshotFromRows(persisted));
+    expect(diffSnapshot(snapshot, next).upserts).toHaveLength(0);
+    expect(diffSnapshot(snapshotFromRows(persisted), next).upserts).toHaveLength(0);
+  });
+
+  it("extractText reads a commitRef's short sha and subject", () => {
+    // must stay byte-identical to the backend's extractText, or page search and
+    // plain_text silently disagree with what the editor shows
+    expect(
+      extractText([
+        { type: "text", text: "shipped in ", styles: {} },
+        { type: "commitRef", props: { shortSha: "a1b2c3d", message: "fix: null guard" }, content: undefined },
+      ]),
+    ).toBe("shipped in a1b2c3d fix: null guard");
+  });
+
+  it("downgrades an inline node this bundle cannot render instead of throwing", () => {
+    const rows: BlockRow[] = [
+      {
+        id: "p",
+        parentId: null,
+        type: "paragraph",
+        props: {},
+        content: [{ type: "somethingFromTheFuture", props: { shortSha: "beef123" } }],
+        position: "a0",
+      },
+    ];
+    const tree = buildTree(rows, undefined, knownInlineTypes);
+    expect(JSON.stringify(tree)).not.toContain("somethingFromTheFuture");
+    expect(JSON.stringify(tree)).toContain("beef123");
   });
 
   it("never stores children inside a block's content", () => {

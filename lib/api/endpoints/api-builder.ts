@@ -33,6 +33,10 @@ export type CollectionItem =
       headers?: KeyValue[];
       query?: KeyValue[];
       body?: string;
+      /** How the editor composed the body; absent on items stored before it existed. */
+      bodyMode?: "none" | "json" | "form-data" | "x-www-form-urlencoded" | "raw";
+      /** form modes — the rows behind the serialized body, disabled ones included. */
+      bodyForm?: KeyValue[];
       auth?: ItemAuth;
       postResponse?: ItemExtractRule[];
     }
@@ -132,6 +136,31 @@ export interface SendOverrides {
 
 export type MockBodyType = "json" | "text" | "html" | "xml" | "raw" | "file";
 
+/** One input a mock route declares. */
+export interface MockParamDto {
+  name: string;
+  in: "query" | "path" | "header";
+  required?: boolean;
+  example?: string;
+}
+
+export type MockRequestBodyType = "none" | "json" | "form-data" | "x-www-form-urlencoded" | "raw" | "xml";
+
+export interface MockBodyFieldDto {
+  name: string;
+  required?: boolean;
+  example?: string;
+}
+
+/** What a mock route accepts — echoable from the response body, optionally validated. */
+export interface MockRequestDto {
+  params?: MockParamDto[];
+  bodyType?: MockRequestBodyType;
+  fields?: MockBodyFieldDto[];
+  example?: string;
+  validate?: boolean;
+}
+
 export interface MockRouteDto {
   id: string;
   name: string;
@@ -145,6 +174,7 @@ export interface MockRouteDto {
   contentType?: string;
   headers?: KeyValue[];
   enabled?: boolean;
+  request?: MockRequestDto;
 }
 
 export interface MockServerDto {
@@ -162,7 +192,13 @@ export type EndpointMethod = HttpMethod;
 
 export interface EndpointParam {
   name: string;
-  in: "query" | "path";
+  /**
+   * `body` reads a named field of the parsed body — JSON, multipart and
+   * x-www-form-urlencoded all present fields, so one source covers every shape
+   * a client sends. `body_raw` binds the whole unparsed body (text, XML, any
+   * unrecognized content type). `query` / `path` read the URL.
+   */
+  in: "query" | "path" | "body" | "body_raw";
   type?: "string" | "number" | "boolean";
   required?: boolean;
 }

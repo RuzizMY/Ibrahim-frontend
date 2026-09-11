@@ -190,6 +190,7 @@ function NodesTab() {
                   <TableHead>Roles</TableHead>
                   <TableHead>Agent</TableHead>
                   <TableHead className="text-right">Containers</TableHead>
+                  <TableHead>Capacity</TableHead>
                   <TableHead>Enrolled</TableHead>
                   <TableHead>Last seen</TableHead>
                 </TableRow>
@@ -224,7 +225,25 @@ function NodesTab() {
                       {node.agentVersion ?? "—"}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {node.containerCount}
+                      {node.runningContainerCount}
+                      {node.containerCount > node.runningContainerCount && (
+                        <span className="text-muted-foreground"> / {node.containerCount}</span>
+                      )}
+                    </TableCell>
+                    {/* the size of the machine, so "which host has room" is answerable
+                        across the fleet without opening each one. Null until the host
+                        heartbeats with an agent that reports it. */}
+                    <TableCell className="text-muted-foreground tabular-nums">
+                      {node.host?.cpuCores || node.host?.memTotalMb
+                        ? [
+                            node.host.cpuCores ? `${node.host.cpuCores} vCPU` : null,
+                            node.host.memTotalMb
+                              ? `${Math.round(node.host.memTotalMb / 1024)} GB`
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")
+                        : "—"}
                     </TableCell>
                     <TableCell>
                       {node.enrolled ? (

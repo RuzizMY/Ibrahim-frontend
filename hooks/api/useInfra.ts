@@ -50,6 +50,23 @@ export function useNodeMetrics(id: string, args?: { range?: InfraRange; metric?:
 }
 
 /**
+ * What is running on this host, and what the host has to run it with.
+ *
+ * Polled rather than streamed: the list is a snapshot the agent pushes on its
+ * heartbeat, so refetching faster than the heartbeat interval only re-reads the same
+ * row. 20s is a little under the shipped default interval, which is close enough that
+ * a container appearing shows up within one refresh.
+ */
+export function useNodeContainers(id: string, opts?: { pollMs?: number | false }) {
+  return useQuery({
+    queryKey: queryKeys.nodeContainers(id),
+    queryFn: () => api.infra.nodes.containers(id),
+    enabled: !!id,
+    refetchInterval: opts?.pollMs === false ? undefined : (opts?.pollMs ?? 20_000),
+  });
+}
+
+/**
  * Fleet enrollment tokens. `pollMs` is the wizard's stage-1 signal: `uses` rising is
  * the exact statement "a host enrolled through this token", which a node-status poll
  * cannot give you when the node row does not exist until the host boots.

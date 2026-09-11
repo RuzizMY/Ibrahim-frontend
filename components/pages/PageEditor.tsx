@@ -7,11 +7,18 @@ import "./blocknote.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTheme } from "next-themes";
 import { BlockNoteView } from "@blocknote/mantine";
-import { useCreateBlockNote } from "@blocknote/react";
+import { filterSuggestionItems } from "@blocknote/core";
+import {
+  getDefaultReactSlashMenuItems,
+  SuggestionMenuController,
+  useCreateBlockNote,
+} from "@blocknote/react";
+import { GitCommitHorizontal } from "lucide-react";
 import { api } from "@/lib/api";
 import type { BlockRow, DocBlock } from "@/lib/api";
 import { buildTree } from "@/lib/blocknote/mapping";
-import { knownBlockTypes, schema } from "@/lib/blocknote/schema";
+import { knownBlockTypes, knownInlineTypes, schema } from "@/lib/blocknote/schema";
+import { CommitPickerDialog, type PickedCommit } from "@/components/apps/CommitPicker";
 import { usePageEditor } from "@/hooks/api/usePageEditor";
 import { usePageStream } from "@/hooks/api/usePageStream";
 import { ConflictBanner } from "./ConflictBanner";
@@ -34,7 +41,7 @@ export default function PageEditor({ pageId, initialRows, initialVersion, editab
   // types this bundle does not know, so a page containing a newly shipped
   // custom block must not white-screen an older client.
   const initialContent = useMemo(() => {
-    const tree = buildTree(initialRows, knownBlockTypes);
+    const tree = buildTree(initialRows, knownBlockTypes, knownInlineTypes);
     // BlockNote rejects a genuinely empty document
     return tree.length > 0 ? tree : undefined;
   }, [initialRows]);
@@ -58,11 +65,43 @@ export default function PageEditor({ pageId, initialRows, initialVersion, editab
   const getDocument = useCallback(() => editor.document as unknown as DocBlock[], [editor]);
 
   const [remoteEdit, setRemoteEdit] = useState(false);
+  const [commitPicker, setCommitPicker] = useState(false);
+
+  /**
+   * The chip stores a snapshot rather than an id: a page must render with no
+   * network, and must not change meaning when the branch is force-pushed. The
+   * trailing space is how the caret escapes an atom node.
+   */
+  const insertCommit = useCallback(
+    (c: PickedCommit) => {
+      setCommitPicker(false);
+      editor.insertInlineContent([
+        {
+          type: "commitRef",
+          props: {
+            projectId: c.projectId,
+            sha: c.sha,
+            shortSha: c.shortSha,
+            repo: c.repo,
+            branch: c.branch,
+            message: c.message.slice(0, 160),
+            author: c.author,
+            date: c.date ?? "",
+            url: c.url,
+            runStatus: c.runStatus,
+            appName: c.appName,
+          },
+        },
+        " ",
+      ] as never);
+    },
+    [editor],
+  );
 
   const applyServerRows = useCallback(
     (rows: BlockRow[]) => {
       const cursor = editor.getTextCursorPosition();
-      const tree = buildTree(rows, knownBlockTypes);
+      const tree = buildTree(rows, knownBlockTypes, knownInlineTypes);
       editor.replaceBlocks(editor.document, (tree.length ? tree : [{ type: "paragraph" }]) as never);
       setRemoteEdit(false);
       // restore the caret only if the block it was anchored to survived
@@ -134,14 +173,41 @@ export default function PageEditor({ pageId, initialRows, initialVersion, editab
         />
       )}
 
+      {/* The stock slash menu is turned off and its items re-supplied, because
+          mounting a controller beside it would render two menus. The controller
+          calls closeMenu() then clearQuery() before the item runs, so the "/" and
+          whatever was typed after it are already gone by the time we insert. */}
       <BlockNoteView
         editor={editor}
         theme={bnTheme}
         editable={editable}
+        slashMenu={false}
         onBlur={() => {
           if (editable) void save.flush();
         }}
-      />
+      >
+        <SuggestionMenuController
+          triggerCharacter="/"
+          getItems={async (query) =>
+            filterSuggestionItems(
+              [
+                ...getDefaultReactSlashMenuItems(editor),
+                {
+                  title: "Commit",
+                  subtext: "Reference a commit from an application's repository",
+                  aliases: ["commit", "sha", "git", "repo"],
+                  group: "References",
+                  icon: <GitCommitHorizontal size={18} />,
+                  onItemClick: () => setCommitPicker(true),
+                },
+              ],
+              query,
+            )
+          }
+        />
+      </BlockNoteView>
+
+      <CommitPickerDialog open={commitPicker} onOpenChange={setCommitPicker} onPick={insertCommit} />
     </div>
   );
 }

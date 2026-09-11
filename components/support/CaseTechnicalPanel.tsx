@@ -15,6 +15,7 @@ import {
   ExternalLink,
   FileText,
   GitBranch,
+  GitCommitHorizontal,
   Link2,
   ListTree,
   Loader2,
@@ -50,6 +51,7 @@ const KIND_ICON: Record<string, typeof FileText> = {
   trace: Waypoints,
   deployment: GitBranch,
   alert: BellRing,
+  commit: GitCommitHorizontal,
   evidence: Radar,
   case: Activity,
 };
@@ -59,6 +61,7 @@ const KIND_LABEL: Record<string, string> = {
   trace: "Trace",
   deployment: "Deployment",
   alert: "Alert",
+  commit: "Commit",
   application: "Application",
   service: "Service",
   pod: "Pod",
@@ -100,6 +103,9 @@ export function CaseTechnicalPanel({ caseId }: { caseId: string }) {
   // the links query is the live one, so union the two to keep the button honest
   for (const link of links.data?.items ?? []) linked.add(`${link.targetType}:${link.targetId}`);
 
+  // Deliberately the four correlated kinds only. A commit is never a *candidate*
+  // — nothing about a case implies which commit fixed it — so it arrives through
+  // the picker or a token in a note, never from this list.
   const accept = (candidate: CorrelationCandidate) => {
     if (
       candidate.targetType !== "log" &&
@@ -285,6 +291,17 @@ export function CaseTechnicalPanel({ caseId }: { caseId: string }) {
                       <Link href={String(link.data.href)} className="text-muted-foreground hover:text-primary">
                         <ExternalLink className="h-3.5 w-3.5" />
                       </Link>
+                    )}
+                    {/* a commit's link is the provider's, not a route of ours */}
+                    {!link.data?.href && typeof link.data?.url === "string" && link.data.url && (
+                      <a
+                        href={link.data.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-muted-foreground hover:text-primary"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
                     )}
                     <button
                       className="opacity-0 transition-opacity group-hover:opacity-100"

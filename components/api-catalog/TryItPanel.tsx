@@ -28,6 +28,7 @@ import { toast } from "@/components/api/toast";
 import {
   AuthEditor,
   BrowserBlockedNotice,
+  FormBodyTable,
   KVTable,
   ResponseBody,
   SendModeMenu,
@@ -39,8 +40,12 @@ import { BrowserSendError, hostOf, sendFromBrowser } from "@/lib/api-browser-sen
 import { toItemAuth } from "@/lib/api-collections-map";
 import { buildVarMap, resolveVars, useVarStore } from "@/lib/api-variables";
 import {
+  BODY_MODES,
   humanSize,
+  isFormMode,
   jsonError,
+  materializeBody,
+  withContentType,
   readSendMode,
   resolveAuthVars,
   resolveSendMode,
@@ -193,11 +198,15 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
     const map: Record<string, string> = {};
     for (const h of headers) if (h.enabled && h.key) map[h.key] = h.value;
     applyAuthToSnippet(auth, map);
+    const materialized = materializeBody(body, (text) => text);
+    if (materialized.contentType && !Object.keys(map).some((k) => k.toLowerCase() === "content-type")) {
+      map["Content-Type"] = materialized.contentType;
+    }
     return {
       method: endpoint.method,
       url: `${url}${search ? `?${search}` : ""}`,
       headers: map,
-      body: body.mode === "none" ? null : body.content,
+      body: materialized.content ?? null,
     };
   }, [auth, body, endpoint.method, headers, query, url]);
 
@@ -216,10 +225,16 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
     const resolvedQuery = query
       .filter((q) => q.enabled && q.key)
       .map((q) => ({ name: q.key, value: resolveVars(q.value, map), enabled: true }));
-    const resolvedHeaders = headers
-      .filter((h) => h.enabled && h.key)
-      .map((h) => ({ name: h.key, value: resolveVars(h.value, map), enabled: true }));
-    const resolvedBody = body.mode === "none" ? undefined : resolveVars(body.content, map);
+    // A form body is assembled from its rows, and the Content-Type it implies —
+    // a multipart boundary included — is added unless the request sets one.
+    const materialized = materializeBody(body, (text) => resolveVars(text, map));
+    const resolvedHeaders = withContentType(
+      headers
+        .filter((h) => h.enabled && h.key)
+        .map((h) => ({ name: h.key, value: resolveVars(h.value, map), enabled: true })),
+      materialized.contentType,
+    );
+    const resolvedBody = materialized.content;
     const resolvedAuth = resolveAuthVars(auth, map);
 
     try {
@@ -417,7 +432,7 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
           </div>
 
           {pathParams.length > 0 && (
-            <TabsContent value="path" className="m-0 h-56">
+            <TabsContent value="path" className="m-0 h-[26rem] shrink-0 grow-0 basis-auto">
               <ScrollArea className="h-full">
                 <div className="grid gap-3 p-3 sm:grid-cols-2">
                   {pathParams.map((p) => (
@@ -440,7 +455,7 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
             </TabsContent>
           )}
 
-          <TabsContent value="params" className="m-0 h-56">
+          <TabsContent value="params" className="m-0 h-[26rem] shrink-0 grow-0 basis-auto">
             <KVTable
               rows={query}
               onChange={(i, f, v) => mutateKV(setQuery, i, f, v)}
@@ -451,7 +466,7 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
             />
           </TabsContent>
 
-          <TabsContent value="headers" className="m-0 h-56">
+          <TabsContent value="headers" className="m-0 h-[26rem] shrink-0 grow-0 basis-auto">
             <KVTable
               rows={headers}
               onChange={(i, f, v) => mutateKV(setHeaders, i, f, v)}
@@ -462,10 +477,10 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
             />
           </TabsContent>
 
-          <TabsContent value="body" className="m-0 flex h-56 flex-col">
+          <TabsContent value="body" className="m-0 flex h-[26rem] shrink-0 grow-0 basis-auto flex-col">
             <div className="flex shrink-0 items-center gap-3 border-b border-border/50 bg-muted/10 px-3 py-2">
               <span className="text-xs text-muted-foreground">Body type:</span>
-              {(["none", "json", "form-data", "raw"] as const).map((mode) => (
+              {BODY_MODES.map(({ mode, label }) => (
                 <button
                   key={mode}
                   onClick={() => setBody((b) => ({ ...b, mode }))}
@@ -474,7 +489,7 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
                     body.mode === mode ? "bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {mode}
+                  {label}
                 </button>
               ))}
               {endpoint.requestBody[0] && (
@@ -492,6 +507,8 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
                     : "This operation takes no body"}
                 </span>
               </div>
+            ) : isFormMode(body.mode) ? (
+              <FormBodyTable body={body} onChange={setBody} />
             ) : (
               <>
                 <Textarea
@@ -499,7 +516,7 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
                   onChange={(e) => setBody((b) => ({ ...b, content: e.target.value }))}
                   placeholder={body.mode === "json" ? '{\n  "key": "{{value}}"\n}' : ""}
                   className={cn(
-                    "field-sizing-fixed h-full min-h-0 flex-1 resize-none overflow-auto rounded-none border-0 bg-transparent p-3 font-mono text-xs focus-visible:ring-0 focus-visible:ring-offset-0",
+                    "field-sizing-fixed h-full min-h-0 flex-1 resize-none overflow-auto rounded-none border-0 bg-transparent p-4 font-mono text-xs leading-relaxed focus-visible:ring-0 focus-visible:ring-offset-0",
                     bodyJsonError && "text-rose-300",
                   )}
                   spellCheck={false}
@@ -530,7 +547,7 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
             )}
           </TabsContent>
 
-          <TabsContent value="auth" className="m-0 flex h-56 flex-col">
+          <TabsContent value="auth" className="m-0 flex h-[26rem] shrink-0 grow-0 basis-auto flex-col">
             <AuthEditor
               auth={auth}
               onChange={setAuth}
@@ -542,7 +559,7 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
             />
           </TabsContent>
 
-          <TabsContent value="code" className="m-0 h-56">
+          <TabsContent value="code" className="m-0 h-[26rem] shrink-0 grow-0 basis-auto">
             <ScrollArea className="h-full">
               <div className="space-y-3 p-3">
                 <Snippet label="curl" text={curlSnippet(draft)} />

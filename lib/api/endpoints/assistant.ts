@@ -33,7 +33,9 @@ export type AssistantScopeKind =
   | "log"
   | "workflow"
   // PLAN_10 Phase 4 — the support case drawer + case AI panel
-  | "support_case";
+  | "support_case"
+  // the /cloud Cost tab's "Explain this" — one connected provider account
+  | "cloud_account";
 
 /** What the session is about — set by a contextual entry point (N7). */
 export interface AssistantScope {

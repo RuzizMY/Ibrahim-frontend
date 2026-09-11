@@ -1522,7 +1522,7 @@ Shared list query (used by `/deploy-targets`, `/services-deploy`, `/secret-group
 - `limit` (int 1–100, default from `DEFAULT_LIMIT`)
 - `cursor` (opaque string, keyset pagination over `createdAt`/`id`)
 
-Environments enum: `dev` | `staging` | `production`. Target types: `kubernetes` | `docker_swarm` | `ssh` | `vercel` | `railway`. Strategies: `rolling` | `blue_green` | `canary`. Deployment statuses: `pending` | `in_progress` | `healthy` | `unhealthy` | `rolled_back` | `failed`.
+Environments enum: `dev` | `staging` | `production`. Target types: `kubernetes` | `docker_swarm` | `ssh` | `agent` | `vercel` | `railway`. Strategies: `rolling` | `blue_green` | `canary`. Deployment statuses: `pending` | `in_progress` | `healthy` | `unhealthy` | `rolled_back` | `failed`.
 
 #### Deploy Targets
 
@@ -1614,6 +1614,43 @@ Update a deployable service.
 - **Body:** all `serviceBase` fields optional: `name`, `projectId`, `targetId`, `strategy`, `canary`, `healthCheck`, `deployConfig`, `autoRollback`. Refinement: setting `strategy=canary` with `canary=null` is rejected.
 - **Response:** serialized service.
 - **Notes:** If `targetId` changes it must resolve. `strategy=canary` requires an effective (existing or new) `canary` config (400 `canary_steps_required`). Renaming regenerates `slug` via `uniqueServiceSlug`.
+
+#### Traffic Routers
+
+Traffic routers are stored on application environments, not deploy targets. The
+deploy target answers where the release runs; the traffic router answers how
+users move between the previous and new release. Application environment
+responses include `trafficRouter: null | object`, and
+`PATCH /api/v1/applications/:id/environments/:envId` accepts the same
+`trafficRouter` field.
+
+Router shape:
+
+```json
+{
+  "type": "none | aws_alb | kubernetes_ingress | host_proxy",
+  "strategy": "instant | rolling | gradual",
+  "preset": "5-25-50-100 | 10-50-100 | manual",
+  "autoRollback": true,
+  "healthCheckPath": "/",
+  "aws": {
+    "cloudAccountId": "uuid",
+    "region": "ap-southeast-1",
+    "ruleArn": "arn:aws:elasticloadbalancing:...",
+    "stableTargetGroupArn": "arn:aws:elasticloadbalancing:...:targetgroup/app-blue/...",
+    "canaryTargetGroupArn": "arn:aws:elasticloadbalancing:...:targetgroup/app-green/..."
+  }
+}
+```
+
+Validation rules:
+
+- `type=none` accepts `strategy=instant` or `strategy=rolling`.
+- `type=aws_alb` requires `strategy=gradual`, `aws.cloudAccountId`, `aws.region`, `aws.ruleArn`, `aws.stableTargetGroupArn`, and `aws.canaryTargetGroupArn`.
+- `aws.cloudAccountId` must reference an AWS cloud account in the workspace; AWS secrets stay in that cloud account's vault entry.
+- The UI should prefer discovered AWS inventory from `GET /api/v1/cloud-accounts/:id/resources?type=loadbalancer`: application load balancers expose nested `metadata.listeners[].rules[]`, and `metadata.targetGroups[]` includes `targetGroupArn` when the AWS account can read ELBv2. Manual ARN entry remains a fallback for limited IAM permissions.
+- `type=kubernetes_ingress` is valid only when the environment target is Kubernetes and the target test has detected `ingress-nginx` or Traefik weighted routing.
+- `type=host_proxy` is reserved for a future host-local Nginx/HAProxy/Traefik router.
 
 #### `DELETE /api/v1/services-deploy/:id`
 Delete a deployable service and all its dependents.

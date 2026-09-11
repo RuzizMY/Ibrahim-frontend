@@ -3,7 +3,6 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Search, Calendar, Filter, Plus, X, Database, RefreshCw, Save, Play, LayoutList, Code, BarChart2, Activity, Terminal, ChevronDown, ChevronLeft, ChevronRight, Trash2, Inbox, Maximize2, Minimize2 } from "lucide-react";
 import { JsonViewer } from "@/components/ui/json-viewer";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -26,6 +25,8 @@ import { useLayoutStore } from "@/lib/store";
 import { useDiscoverTabs } from "@/lib/discover-tabs";
 import { FilterBar } from "@/components/query/FilterBar";
 import { ResultExportButtons } from "@/components/query/ResultExportButtons";
+import { ResultGrid, type GridColumn } from "@/components/query/ResultGrid";
+import { DiscoverToolbar, ToolbarDivider, ToolbarSpacer, ToolbarCount } from "@/components/query/DiscoverToolbar";
 import type { ResultSet } from "@/lib/sheet-export";
 import { useQueryFilters } from "@/hooks/useQueryFilters";
 import { newFilter, type FieldDef, type FilterCond } from "@/lib/query-filter";
@@ -173,6 +174,9 @@ export function DiscoverView({
   const [pageOffset, setPageOffset] = useState(0);
   // Full-height table: hides the tab strip and the histogram card above the rows.
   const [tableExpanded, setTableExpanded] = useState(false);
+  // Checked rows are an export scope and nothing else: Discover has no write
+  // path, so a checkbox here must not imply one.
+  const [selectedDocs, setSelectedDocs] = useState<Set<string>>(new Set());
   // null = no time filter (matches the Console tab's raw match_all).
   const [rangeFrom, setRangeFrom] = useState<string | null>(null);
   const rangeLabel =
@@ -327,6 +331,12 @@ export function DiscoverView({
   // ES `total` can be a lower-bound (gte) on large indices, but is a safe
   // "next page exists" signal for the mock/proxy responses here.
   const hasMore = pageOffset + docs.length < total;
+
+  // A new page or a new search is a new set of rows — keeping the old ids
+  // checked would export documents the reader is no longer looking at.
+  useEffect(() => {
+    setSelectedDocs((prev) => (prev.size ? new Set() : prev));
+  }, [pageOffset, query, appliedFilters, rangeFrom]);
   const chartData = useMemo<ChartPoint[]>(
     () => (histogramQuery.data ?? []).map((p) => ({ time: shortTime(p.key), hits: p.hits })),
     [histogramQuery.data],
@@ -366,22 +376,25 @@ export function DiscoverView({
    */
   const buildExportSet = useCallback((): ResultSet | null => {
     if (rows.length === 0) return null;
+    // Nothing checked exports the whole page — the shape before selection existed.
+    const scope = selectedDocs.size ? rows.filter((d) => selectedDocs.has(d.id)) : rows;
+    if (scope.length === 0) return null;
     let fields = selectedColumns;
     if (fields.length === 0) {
       const seen = new Set<string>();
-      for (const d of rows) Object.keys(d.source).forEach((k) => seen.add(k));
+      for (const d of scope) Object.keys(d.source).forEach((k) => seen.add(k));
       if (timeField) seen.delete(timeField);
       fields = [...(timeField ? [timeField] : []), ...seen];
     }
     return {
       name: driver.indexLabel || "documents",
       fields,
-      rows: rows.map((d) => Object.fromEntries(fields.map((f) => [f, getByPath(d.source, f)]))),
+      rows: scope.map((d) => Object.fromEntries(fields.map((f) => [f, getByPath(d.source, f)]))),
       origin: `${driver.sourceLabel} / ${driver.indexLabel} · ${rangeLabel}${query ? ` · ${query}` : ""}`,
       backHref: driver.savedSearch ? "/elasticsearch/discover" : "/logs",
       backLabel: driver.savedSearch ? "Discover" : "Logs",
     };
-  }, [rows, selectedColumns, timeField, driver, rangeLabel, query]);
+  }, [rows, selectedDocs, selectedColumns, timeField, driver, rangeLabel, query]);
 
   // Saved searches. Bound to a data-source row, so a driver without one (the
   // platform telemetry store is not a `data_sources` row and never will be)
@@ -513,6 +526,60 @@ export function DiscoverView({
     isError: searchQuery.isError,
     error: searchQuery.error,
   };
+
+  /**
+   * Grid columns. With no column picked the table is a summary — time, then the
+   * whole `_source` on one line — which is why that column opts out of the
+   * grid's default cell clamp instead of the grid guessing when to clamp.
+   */
+  const gridColumns: GridColumn<DiscoverDoc>[] =
+    selectedColumns.length === 0
+      ? [
+          ...(timeField
+            ? [{
+                key: timeField,
+                header: <span className="font-mono">{timeField}</span>,
+                headerClassName: "w-[180px]",
+                cellClassName: "font-mono whitespace-nowrap align-top",
+                render: (doc: DiscoverDoc) => renderTime(doc.source[timeField]),
+              }]
+            : []),
+          {
+            key: "__document",
+            header: <span>Document</span>,
+            cellClassName: "font-mono align-top max-w-none whitespace-normal py-1.5",
+            render: (doc: DiscoverDoc) => (
+              <div className="flex flex-wrap gap-x-4 gap-y-0.5">
+                {Object.entries(doc.source).map(([k, v]) => (
+                  <span key={k} className="truncate max-w-[320px]">
+                    <span className="text-muted-foreground">{k}:</span> {fmtValue(v)}
+                  </span>
+                ))}
+              </div>
+            ),
+          },
+        ]
+      : selectedColumns.map((col) => ({
+          key: col,
+          header: (
+            <span className="inline-flex items-center gap-1 font-mono">
+              {col}
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); toggleColumn(col); }}
+                className="text-muted-foreground hover:text-destructive"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ),
+          cellClassName: "font-mono align-top max-w-[400px] truncate",
+          render: (doc: DiscoverDoc) => {
+            const v = getByPath(doc.source, col);
+            if (col === timeField) return renderTime(v);
+            return fmtValue(v) ? fmtValue(v) : <span className="text-muted-foreground">—</span>;
+          },
+        }));
 
   return (
     <div className="flex h-full overflow-hidden bg-background">
@@ -821,15 +888,15 @@ export function DiscoverView({
 
             {/* Data Table */}
             <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-background">
-              <div className="p-2 border-b border-border flex items-center justify-between gap-3 text-xs text-muted-foreground bg-muted/30 shrink-0">
-                <div className="flex items-center gap-3">
-                  <span>{total} hits</span>
-                  <span className="hidden sm:inline">{timeField ? `Sorted by ${timeField} desc` : "Unsorted (no time field)"}</span>
-                </div>
+              <DiscoverToolbar className="text-xs text-muted-foreground">
+                <ToolbarCount>{total} hits</ToolbarCount>
+                <span className="hidden sm:inline">{timeField ? `Sorted by ${timeField} desc` : "Unsorted (no time field)"}</span>
+                <ToolbarSpacer />
                 <div className="flex items-center gap-2 shrink-0">
                   <ResultExportButtons getResult={buildExportSet} disabled={rows.length === 0} compact />
+                  <ToolbarDivider />
                   <select
-                    className="h-6 bg-background border border-border/60 rounded-md px-1.5 text-foreground font-mono"
+                    className="h-7 bg-background border border-border/50 rounded-md px-1.5 text-foreground font-mono"
                     value={pageSize}
                     disabled={searchQuery.isFetching}
                     onChange={(e) => setPageSize(Number(e.target.value))}
@@ -842,7 +909,7 @@ export function DiscoverView({
                     {total > 0 && ` of ${total}`}
                   </span>
                   <Button
-                    variant="ghost" size="icon" className="h-6 w-6"
+                    variant="ghost" size="icon" className="h-7 w-7"
                     disabled={searchQuery.isFetching || pageOffset === 0}
                     onClick={() => setPageOffset(Math.max(0, pageOffset - pageSize))}
                     title="Previous page"
@@ -850,7 +917,7 @@ export function DiscoverView({
                     <ChevronLeft className="h-3.5 w-3.5" />
                   </Button>
                   <Button
-                    variant="ghost" size="icon" className="h-6 w-6"
+                    variant="ghost" size="icon" className="h-7 w-7"
                     disabled={searchQuery.isFetching || !hasMore}
                     onClick={() => setPageOffset(pageOffset + pageSize)}
                     title="Next page"
@@ -858,14 +925,14 @@ export function DiscoverView({
                     <ChevronRight className="h-3.5 w-3.5" />
                   </Button>
                   <Button
-                    variant="ghost" size="icon" className="h-6 w-6"
+                    variant="ghost" size="icon" className="h-7 w-7"
                     onClick={() => setTableExpanded((v) => !v)}
                     title={tableExpanded ? "Exit full table (Esc)" : "Expand table"}
                   >
                     {tableExpanded ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
                   </Button>
                 </div>
-              </div>
+              </DiscoverToolbar>
               <QueryState
                 isLoading={searchState.isLoading}
                 isError={searchState.isError}
@@ -879,84 +946,15 @@ export function DiscoverView({
               >
                 {/* min-h-0: a flex child defaults to min-height:auto, which lets
                     the table stretch the column instead of scrolling inside it. */}
-                <ScrollArea className="flex-1 min-h-0">
-                  <Table>
-                    <TableHeader className="sticky top-0 bg-background z-10 shadow-sm">
-                      <TableRow>
-                        {selectedColumns.length === 0 ? (
-                          <>
-                            {timeField && <TableHead className="w-[180px]">{timeField}</TableHead>}
-                            <TableHead>Document</TableHead>
-                          </>
-                        ) : (
-                          selectedColumns.map((col) => (
-                            <TableHead key={col} className="whitespace-nowrap">
-                              <span className="inline-flex items-center gap-1 font-mono">
-                                {col}
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    toggleColumn(col);
-                                  }}
-                                  className="text-muted-foreground hover:text-destructive"
-                                >
-                                  <X className="h-3 w-3" />
-                                </button>
-                              </span>
-                            </TableHead>
-                          ))
-                        )}
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {rows.map((doc) => (
-                        <TableRow
-                          key={doc.id}
-                          className="cursor-pointer hover:bg-muted/50"
-                          onClick={() => handleRowClick(doc)}
-                        >
-                          {selectedColumns.length === 0 ? (
-                            <>
-                              {timeField && (
-                                <TableCell className="font-mono text-xs whitespace-nowrap align-top">
-                                  {renderTime(doc.source[timeField])}
-                                </TableCell>
-                              )}
-                              <TableCell className="font-mono text-xs align-top">
-                                <div className="flex flex-wrap gap-x-4 gap-y-0.5">
-                                  {Object.entries(doc.source).map(([k, v]) => (
-                                    <span key={k} className="truncate max-w-[320px]">
-                                      <span className="text-muted-foreground">{k}:</span>{" "}
-                                      {fmtValue(v)}
-                                    </span>
-                                  ))}
-                                </div>
-                              </TableCell>
-                            </>
-                          ) : (
-                            selectedColumns.map((col) => {
-                              const v = getByPath(doc.source, col);
-                              return (
-                                <TableCell
-                                  key={col}
-                                  className="font-mono text-xs align-top max-w-[400px] truncate"
-                                >
-                                  {col === timeField ? (
-                                    renderTime(v)
-                                  ) : fmtValue(v) ? (
-                                    fmtValue(v)
-                                  ) : (
-                                    <span className="text-muted-foreground">—</span>
-                                  )}
-                                </TableCell>
-                              );
-                            })
-                          )}
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </ScrollArea>
+                <ResultGrid
+                  rows={rows}
+                  columns={gridColumns}
+                  rowId={(doc) => doc.id}
+                  startIndex={pageOffset}
+                  selected={selectedDocs}
+                  onSelectedChange={setSelectedDocs}
+                  onExpand={(doc) => handleRowClick(doc)}
+                />
               </QueryState>
             </div>
           </TabsContent>

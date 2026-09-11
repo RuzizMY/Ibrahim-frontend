@@ -129,7 +129,11 @@ function applyAuth(auth: RequestAuth, url: URL, headers: Headers): void {
 const IMPLIED_CONTENT_TYPE: Record<RequestBody["mode"], string | null> = {
   none: null,
   json: "application/json",
-  "form-data": "application/x-www-form-urlencoded",
+  // Both form modes arrive with their Content-Type already set by
+  // `materializeBody` — multipart cannot be implied at all, since the header has
+  // to name the boundary the payload was built with.
+  "form-data": null,
+  "x-www-form-urlencoded": "application/x-www-form-urlencoded",
   raw: null,
 };
 

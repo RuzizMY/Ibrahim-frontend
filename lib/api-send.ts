@@ -10,7 +10,7 @@
 // Pure functions only. No React, no fetching.
 
 import { resolveVars } from "./api-variables";
-import type { AuthType, HttpMethod, MockResponse, RequestAuth } from "./api-collections";
+import type { AuthType, HttpMethod, KeyValue, MockResponse, RequestAuth, RequestBody } from "./api-collections";
 import { hostOf, isLocalHost } from "./api-browser-send";
 
 export const HTTP_METHODS: HttpMethod[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
@@ -189,4 +189,107 @@ export function resolveAuthVars(auth: RequestAuth, map: Record<string, string>):
     case "oauth2": return { type: "oauth2", accessToken: r(auth.accessToken), tokenUrl: r(auth.tokenUrl), clientId: r(auth.clientId), clientSecret: r(auth.clientSecret), scope: r(auth.scope) };
     default: return { type: "none" };
   }
+}
+
+
+// ─── Request bodies ────────────────────────────────────────────────────────
+
+/** Body modes edited as rows rather than as text. */
+export const FORM_MODES: RequestBody["mode"][] = ["form-data", "x-www-form-urlencoded"];
+
+export const BODY_MODES: { mode: RequestBody["mode"]; label: string }[] = [
+  { mode: "none", label: "none" },
+  { mode: "json", label: "json" },
+  { mode: "form-data", label: "form-data" },
+  { mode: "x-www-form-urlencoded", label: "urlencoded" },
+  { mode: "raw", label: "raw" },
+];
+
+export function isFormMode(mode: RequestBody["mode"]): boolean {
+  return FORM_MODES.includes(mode);
+}
+
+/** `a=1&b=2` → rows. Used when a body typed as text is switched to the row editor. */
+export function parseFormRows(content: string): KeyValue[] {
+  if (!content.trim()) return [];
+  return content
+    .split("&")
+    .filter(Boolean)
+    .map((pair) => {
+      const eq = pair.indexOf("=");
+      const rawKey = eq === -1 ? pair : pair.slice(0, eq);
+      const rawValue = eq === -1 ? "" : pair.slice(eq + 1);
+      const decode = (v: string) => {
+        try {
+          return decodeURIComponent(v.replace(/\+/g, " "));
+        } catch {
+          return v;
+        }
+      };
+      return { key: decode(rawKey), value: decode(rawValue), enabled: true };
+    });
+}
+
+/** Rows → `a=1&b=2`, disabled and unnamed rows dropped. */
+export function serializeFormRows(rows: KeyValue[]): string {
+  return rows
+    .filter((r) => r.enabled && r.key)
+    .map((r) => `${encodeURIComponent(r.key)}=${encodeURIComponent(r.value)}`)
+    .join("&");
+}
+
+/** The rows behind a body — stored ones, else parsed back out of the text. */
+export function formRows(body: RequestBody): KeyValue[] {
+  return body.form ?? parseFormRows(body.content);
+}
+
+/**
+ * A multipart payload built by hand, because both send paths carry the body as
+ * a string: `fetch` only picks the boundary itself when handed a `FormData`, and
+ * the server proxy forwards exactly the bytes and headers it is given. Text
+ * values only — a row editor has no file to attach.
+ */
+function multipartBody(rows: KeyValue[], boundary: string): string {
+  const parts = rows
+    .filter((r) => r.enabled && r.key)
+    .map(
+      (r) =>
+        `--${boundary}\r\nContent-Disposition: form-data; name="${r.key.replace(/"/g, "%22")}"\r\n\r\n${r.value}\r\n`,
+    );
+  return `${parts.join("")}--${boundary}--\r\n`;
+}
+
+export interface MaterializedBody {
+  /** undefined for `none` — the request carries no body at all. */
+  content?: string;
+  /** Applied only when the request does not already set Content-Type itself. */
+  contentType?: string;
+}
+
+/**
+ * What actually goes on the wire for the body the editor is showing, with
+ * `{{vars}}` resolved by the caller's map. A form body is built from its ROWS,
+ * so what the table shows is what is sent — never a stale serialization.
+ */
+export function materializeBody(body: RequestBody, resolve: (text: string) => string): MaterializedBody {
+  if (body.mode === "none") return {};
+  if (isFormMode(body.mode)) {
+    const rows = formRows(body).map((r) => ({ ...r, key: resolve(r.key), value: resolve(r.value) }));
+    if (body.mode === "x-www-form-urlencoded") {
+      return { content: serializeFormRows(rows), contentType: "application/x-www-form-urlencoded" };
+    }
+    const boundary = `----IbrahimFormBoundary${Math.random().toString(36).slice(2, 12)}`;
+    return { content: multipartBody(rows, boundary), contentType: `multipart/form-data; boundary=${boundary}` };
+  }
+  const content = resolve(body.content);
+  return body.mode === "json" ? { content, contentType: "application/json" } : { content };
+}
+
+/** Add the body's implied Content-Type unless the request already carries one. */
+export function withContentType(
+  headers: { name: string; value: string; enabled: boolean }[],
+  contentType: string | undefined,
+): { name: string; value: string; enabled: boolean }[] {
+  if (!contentType || headers.some((h) => h.name.toLowerCase() === "content-type")) return headers;
+  return [...headers, { name: "Content-Type", value: contentType, enabled: true }];
 }

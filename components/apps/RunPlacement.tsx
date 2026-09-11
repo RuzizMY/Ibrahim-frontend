@@ -1,0 +1,307 @@
+"use client";
+
+// PLAN_13 S1 — WHERE it runs × HOW it runs, asked once, in one place.
+//
+// `deploy_targets` has always answered which machine. Nothing answered what runs
+// on it, so every hint in the product said "container" while the ssh and agent
+// drivers were executing arbitrary shell and the deploy runner was exporting
+// `$IBRAHIM_ARTIFACT_URL` to nobody. A bare deploy — pm2, systemd, a venv — was
+// shipped and unreachable because no screen asked the second question.
+//
+// It stays as quiet as it honestly can be. The workspace default answers WHERE,
+// `container` answers HOW, and a beginner sees two sentences and no controls. The
+// operator opens the same component and gets the whole surface, including their
+// own script.
+
+import { useEffect, useMemo, useState } from "react";
+import { Loader2, RotateCcw, TriangleAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { DeployTargetPicker } from "@/components/apps/DeployTargetPicker";
+import { useRuntimeCatalog } from "@/hooks/api/useApplications";
+import { useDeployTargets } from "@/hooks/api/useDeployments";
+import { api } from "@/lib/api";
+import type { AppConfig, AppRuntime, ScriptRecipe } from "@/lib/api/endpoints/applications";
+import { cn } from "@/lib/utils";
+
+export interface RunPlacementValue {
+  targetId: string | null;
+  config: AppConfig;
+}
+
+export function RunPlacement({
+  slug,
+  value,
+  onChange,
+  disabled,
+  allowNone = false,
+  autoSelectDefault = false,
+  className,
+}: {
+  /** used only to generate a preview script; a wizard passes its draft slug */
+  slug: string;
+  value: RunPlacementValue;
+  onChange: (next: RunPlacementValue) => void;
+  disabled?: boolean;
+  allowNone?: boolean;
+  autoSelectDefault?: boolean;
+  className?: string;
+}) {
+  const catalog = useRuntimeCatalog();
+  const targets = useDeployTargets({ limit: 100 });
+  const target = (targets.data?.items ?? []).find((t) => t.id === value.targetId) ?? null;
+  const runtime: AppRuntime = value.config.runtime ?? "container";
+
+  const setConfig = (patch: Partial<AppConfig>) => onChange({ ...value, config: { ...value.config, ...patch } });
+
+  /**
+   * What THIS target can honour. A target that is not picked yet constrains
+   * nothing — offering every runtime and refusing one later is worse than
+   * offering the ones that can work.
+   */
+  const allowed: AppRuntime[] = useMemo(() => {
+    if (!target || !catalog.data) return catalog.data?.runtimes.map((r) => r.id) ?? ["container"];
+    return catalog.data.byTarget[target.type] ?? ["container"];
+  }, [target, catalog.data]);
+
+  // A target change can strip the runtime out from under the app. Correcting it
+  // here rather than letting the server refuse the save keeps the two controls
+  // honest about each other; the alternative is a form that looks valid and 400s.
+  useEffect(() => {
+    if (!target || !catalog.data) return;
+    if (allowed.includes(runtime)) return;
+    onChange({ ...value, config: { ...value.config, runtime: allowed[0] ?? "container" } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target?.id, allowed.join(","), runtime]);
+
+  return (
+    <div className={cn("space-y-5", className)}>
+      <Field label="Where it runs" hint="The machine or account we deploy onto. Once per workspace, not once per app.">
+        <DeployTargetPicker
+          value={value.targetId}
+          onChange={(targetId) => onChange({ ...value, targetId })}
+          disabled={disabled}
+          allowNone={allowNone}
+          autoSelectDefault={autoSelectDefault}
+        />
+      </Field>
+
+      <Field label="How it runs" hint="What actually starts on that machine.">
+        {catalog.isLoading ? (
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            Loading runtimes…
+          </div>
+        ) : (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(catalog.data?.runtimes ?? []).map((r) => {
+              const ok = allowed.includes(r.id);
+              const active = runtime === r.id;
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  disabled={disabled || !ok}
+                  onClick={() => setConfig({ runtime: r.id })}
+                  className={cn(
+                    "rounded-lg border p-3 text-left transition-colors",
+                    active ? "border-primary bg-primary/5" : "border-border/60 hover:bg-muted/50",
+                    !ok && "cursor-not-allowed opacity-40 hover:bg-transparent",
+                  )}
+                >
+                  <p className="text-[13px] font-medium">{r.title}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{r.summary}</p>
+                  {!ok && target && (
+                    // said out loud rather than hidden: "why can't I pick that"
+                    // is the question a disabled control always raises
+                    <p className="mt-1.5 text-xs text-amber-500">A {target.type} target cannot run this.</p>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </Field>
+
+      {runtime === "script" && (
+        <ScriptRuntimeFields slug={slug} value={value} onChange={onChange} disabled={disabled} />
+      )}
+
+      {runtime === "static" && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Build output folder" hint="What the build writes, relative to the project root.">
+            <Input
+              className="h-8 max-w-sm text-sm"
+              disabled={disabled}
+              placeholder="dist"
+              value={value.config.outputDir ?? ""}
+              onChange={(e) => setConfig({ outputDir: e.target.value || null })}
+            />
+          </Field>
+          <Field label="Web root on the host" hint="A folder the web server on that machine already serves.">
+            <Input
+              className="h-8 max-w-sm text-sm"
+              disabled={disabled}
+              placeholder={`/var/www/${slug}`}
+              value={value.config.webRoot ?? ""}
+              onChange={(e) => setConfig({ webRoot: e.target.value || null })}
+            />
+          </Field>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The recipe, the install directory, and the script itself.
+ *
+ * The script is EDITABLE and the generated one is only a starting point: the
+ * whole reason this runtime exists is that the operator knows something about
+ * their host that we do not. Once they have edited it we never regenerate over
+ * it — "Reset" is a button they press, not something a re-render does.
+ */
+function ScriptRuntimeFields({
+  slug,
+  value,
+  onChange,
+  disabled,
+}: {
+  slug: string;
+  value: RunPlacementValue;
+  onChange: (next: RunPlacementValue) => void;
+  disabled?: boolean;
+}) {
+  const catalog = useRuntimeCatalog();
+  const recipe: ScriptRecipe = value.config.scriptRecipe ?? "pm2";
+  const [generating, setGenerating] = useState(false);
+  const setConfig = (patch: Partial<AppConfig>) => onChange({ ...value, config: { ...value.config, ...patch } });
+
+  const generate = async (next: ScriptRecipe) => {
+    // `custom` generates nothing on purpose — a script somebody did not ask for
+    // is a script they have to read before they can delete it
+    if (next === "custom") return setConfig({ scriptRecipe: next, deployScript: value.config.deployScript ?? "" });
+    setGenerating(true);
+    try {
+      const { script } = await api.applications.runtimeScript({
+        slug,
+        config: { ...value.config, runtime: "script", scriptRecipe: next },
+      });
+      setConfig({ scriptRecipe: next, deployScript: script });
+    } catch {
+      // a preview that could not be fetched must not clear what is there
+      setConfig({ scriptRecipe: next });
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  // first open with nothing stored: show the default recipe's script rather than
+  // an empty box the user has to discover a button to fill
+  useEffect(() => {
+    if (value.config.deployScript == null && recipe !== "custom") void generate(recipe);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div className="space-y-4 rounded-lg border border-border/60 bg-muted/30 p-4">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="How the process is supervised">
+          <Select
+            value={recipe}
+            disabled={disabled}
+            onValueChange={(v) => void generate((v ?? "pm2") as ScriptRecipe)}
+          >
+            <SelectTrigger className="h-8 w-full max-w-sm text-sm">
+              <SelectValue placeholder="Pick one" />
+            </SelectTrigger>
+            <SelectContent>
+              {(catalog.data?.recipes ?? []).map((r) => (
+                <SelectItem key={r.id} value={r.id}>
+                  {r.title}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            {catalog.data?.recipes.find((r) => r.id === recipe)?.summary}
+          </p>
+        </Field>
+        <Field label="Where releases land" hint="One folder per app, one subfolder per version.">
+          <Input
+            className="h-8 max-w-sm text-sm"
+            disabled={disabled}
+            placeholder={`/opt/ibrahim/${slug}`}
+            value={value.config.installDir ?? ""}
+            onChange={(e) => setConfig({ installDir: e.target.value || null })}
+          />
+        </Field>
+      </div>
+
+      <div>
+        <div className="mb-1.5 flex items-center justify-between gap-3">
+          <label className="text-[13px] font-medium">Deploy script</label>
+          {recipe !== "custom" && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={disabled || generating}
+              onClick={() => void generate(recipe)}
+            >
+              {generating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
+              Reset to generated
+            </Button>
+          )}
+        </div>
+        <Textarea
+          rows={12}
+          spellCheck={false}
+          disabled={disabled}
+          className="font-mono text-xs"
+          placeholder={"# runs on the host after every successful build\ncurl -fsSL \"$IBRAHIM_ARTIFACT_URL\" -o release.tar"}
+          value={value.config.deployScript ?? ""}
+          onChange={(e) => setConfig({ deployScript: e.target.value })}
+        />
+        <p className="mt-1.5 text-xs text-muted-foreground">
+          Runs on the target after each successful build. The build&apos;s files arrive as{" "}
+          <span className="font-mono">$IBRAHIM_ARTIFACT_URL</span>, alongside{" "}
+          <span className="font-mono">$IBRAHIM_VERSION</span>, <span className="font-mono">$IBRAHIM_APP_ID</span> and
+          your environment variables.
+        </p>
+        {recipe === "custom" && !value.config.deployScript?.trim() && (
+          <p className="mt-1.5 flex items-center gap-1.5 text-xs text-amber-500">
+            <TriangleAlert className="h-3.5 w-3.5" />
+            A deploy needs a script here, or it will fail with nothing to run.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div>
+      <label className="text-[13px] font-medium">{label}</label>
+      {hint && <p className="mb-1.5 text-xs text-muted-foreground">{hint}</p>}
+      <div className={hint ? "" : "mt-1.5"}>{children}</div>
+    </div>
+  );
+}

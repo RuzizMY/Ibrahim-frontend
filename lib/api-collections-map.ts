@@ -45,7 +45,15 @@ export function apiItemToRequest(item: LeafItem): ApiRequest {
     source: "http",
     params: (item.query ?? []).map((kv) => ({ key: kv.name, value: kv.value, enabled: kv.enabled !== false })),
     headers: (item.headers ?? []).map((kv) => ({ key: kv.name, value: kv.value, enabled: kv.enabled !== false })),
-    body: item.body ? { mode: "raw", content: item.body } : { mode: "none", content: "" },
+    // An item stored before bodyMode existed carries only the string, and reads
+    // back as raw text the way it always has.
+    body: {
+      mode: item.bodyMode ?? (item.body ? "raw" : "none"),
+      content: item.body ?? "",
+      ...(item.bodyForm
+        ? { form: item.bodyForm.map((kv) => ({ key: kv.name, value: kv.value, enabled: kv.enabled !== false })) }
+        : {}),
+    },
     auth: item.auth ?? { type: "none" },
     postResponse: item.postResponse,
   });
@@ -98,6 +106,8 @@ export function requestToApiItem(req: ApiRequest): ApiItemDto {
     headers: req.headers.map((kv) => ({ name: kv.key, value: kv.value, enabled: kv.enabled })),
     query: req.params.map((kv) => ({ name: kv.key, value: kv.value, enabled: kv.enabled })),
     body: req.body.mode === "none" ? undefined : req.body.content,
+    bodyMode: req.body.mode,
+    bodyForm: req.body.form?.map((kv) => ({ name: kv.key, value: kv.value, enabled: kv.enabled })),
     auth: toItemAuth(req.auth),
     postResponse: req.postResponse,
   };

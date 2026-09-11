@@ -6,6 +6,8 @@ import { api } from "@/lib/api";
 import type {
   CloudAccountProvider,
   CloudMetricsQuery,
+  CostBreakdownQuery,
+  CostGroupBy,
   CreateCloudAccountInput,
   UpdateCloudAccountInput,
 } from "@/lib/api/endpoints/cloud-accounts";
@@ -40,6 +42,76 @@ export function useCloudCost(id: string, args?: { from?: string; to?: string }) 
     queryKey: queryKeys.cloudAccounts({ id, cost: true, ...args }),
     queryFn: () => api.cloudAccounts.cost(id, args),
     enabled: !!id,
+  });
+}
+
+// --- cost detail ----------------------------------------------------------
+// Every one of these is a provider call the customer may be billed for (AWS
+// Cost Explorer charges per request), so nothing here fetches until the panel
+// that needs it is actually open — `enabled` is the point, not an optimization.
+
+/** What this provider can be asked about its bill. Free; no provider API call. */
+export function useCloudCostCapabilities(id: string) {
+  return useQuery({
+    queryKey: queryKeys.cloudAccounts({ id, costCapabilities: true }),
+    queryFn: () => api.cloudAccounts.costCapabilities(id),
+    enabled: !!id,
+    staleTime: Infinity,
+  });
+}
+
+export function useCloudCostBreakdown(id: string, query: CostBreakdownQuery, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.cloudAccounts({ id, breakdown: true, ...query }),
+    queryFn: () => api.cloudAccounts.costBreakdown(id, query),
+    enabled: !!id && enabled,
+  });
+}
+
+export function useCloudCostExtras(id: string, query?: { from?: string; to?: string }, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.cloudAccounts({ id, extras: true, ...query }),
+    queryFn: () => api.cloudAccounts.costExtras(id, query),
+    enabled: !!id && enabled,
+  });
+}
+
+export function useCloudCostDimensionValues(
+  id: string,
+  query: { dimension: CostGroupBy; from?: string; to?: string },
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.cloudAccounts({ id, dimValues: true, ...query }),
+    queryFn: () => api.cloudAccounts.costDimensionValues(id, query),
+    enabled: !!id && enabled,
+  });
+}
+
+export function useCloudCostSignals(id: string, query?: { from?: string; to?: string }, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.cloudAccounts({ id, signals: true, ...query }),
+    queryFn: () => api.cloudAccounts.costSignals(id, query),
+    enabled: !!id && enabled,
+  });
+}
+
+/** The stored analysis for a window. Reading one never spends a model call. */
+export function useCloudCostAnalysis(id: string, query?: { from?: string; to?: string }, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.cloudAccounts({ id, analysis: true, ...query }),
+    queryFn: () => api.cloudAccounts.costAnalysis(id, query),
+    enabled: !!id && enabled,
+  });
+}
+
+/** Spends a model turn, so it is a mutation and never fires on render. */
+export function useAnalyzeCloudCost(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body?: { from?: string; to?: string; force?: boolean }) =>
+      api.cloudAccounts.analyzeCost(id, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["cloud-accounts"] }),
   });
 }
 

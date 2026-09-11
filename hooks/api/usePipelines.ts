@@ -87,11 +87,16 @@ export function useProjectBranches(id: string) {
   });
 }
 
-export function useProjectCommits(id: string, branch?: string) {
+export function useProjectCommits(
+  id: string,
+  branch?: string,
+  opts?: { limit?: number; enabled?: boolean },
+) {
   return useQuery({
-    queryKey: queryKeys.projects({ id, commits: true, branch }),
-    queryFn: () => api.pipelines.projects.commits(id, { branch }),
-    enabled: !!id,
+    queryKey: queryKeys.projects({ id, commits: true, branch, limit: opts?.limit }),
+    queryFn: () => api.pipelines.projects.commits(id, { branch, limit: opts?.limit }),
+    // a closed picker should cost nothing, so the caller can gate the fetch
+    enabled: !!id && (opts?.enabled ?? true),
   });
 }
 

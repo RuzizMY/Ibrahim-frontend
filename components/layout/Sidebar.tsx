@@ -26,8 +26,8 @@ import {
   Braces,
   FileText,
   Radio,
-  Rocket,
   BarChart3,
+  ChartNoAxesCombined,
   GitFork,
   ShieldCheck,
   FolderPlus,
@@ -147,7 +147,7 @@ type NavGroup = { title: string; icon: LucideIcon; items: NavItem[] };
 const DASHBOARD_NAV: NavItem = {
   href: "/",
   label: "Dashboard",
-  icon: LayoutDashboard,
+  icon: ChartNoAxesCombined,
   match: (p) => p === "/",
 };
 
@@ -187,7 +187,9 @@ const NAV_SECTIONS: NavGroup[] = [
         icon: LayoutGrid,
         match: (p) => p === "/apps" || p.startsWith("/apps/"),
       },
-      { href: "/deployments", label: "Deploy History", icon: Rocket },
+      // PLAN_13 S2 — "Deploy History" was a second entry for what My Apps already
+      // is: the same feed lives there as the Activity tab, and deploy targets are
+      // workspace furniture that moved to Settings → Infrastructure.
     ],
   },
   {
@@ -286,11 +288,6 @@ const NAV_SECTIONS: NavGroup[] = [
       { href: "/support/portal", label: "Customer Portal", icon: Globe },
       { href: "/support/settings", label: "Settings", icon: SlidersHorizontal },
     ],
-  },
-  {
-    title: "Governance",
-    icon: ShieldCheck,
-    items: [{ href: "/governance", label: "Governance", icon: ShieldCheck }],
   },
 ];
 
@@ -629,7 +626,7 @@ export function Sidebar() {
 
   const handleRequestClick = (req: ApiRequest) => {
     setApiRequest(req);
-    router.push(req.source === "sql" ? "/api/builder" : "/api/request");
+    router.push(req.source === "sql" ? "/api/mock" : "/api/request");
   };
 
   // ─── Collapsed view ────────────────────────────────────────────────────
@@ -823,7 +820,7 @@ export function Sidebar() {
                     <Link
                       href="/sql/console"
                       className={cn(
-                        "flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer text-xs",
+                        "flex items-center gap-2.5 px-2 py-1.5 rounded-lg cursor-pointer rail-mono",
                         pathname.startsWith("/sql/console")
                           ? "bg-primary/15 text-primary font-medium shadow-sm"
                           : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
@@ -920,24 +917,24 @@ export function Sidebar() {
                         <Plus className="h-3.5 w-3.5" />
                       </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" className="w-56">
-                      <DropdownMenuItem className="text-xs cursor-pointer" onClick={() => setAddDialog("collection")}>
+                      <DropdownMenuItem className="rail-label cursor-pointer" onClick={() => setAddDialog("collection")}>
                         <Layers className="h-3.5 w-3.5" />
                         New Collection
                       </DropdownMenuItem>
-                      <DropdownMenuItem className="text-xs cursor-pointer" onClick={() => setAddDialog("folder")}>
+                      <DropdownMenuItem className="rail-label cursor-pointer" onClick={() => setAddDialog("folder")}>
                         <FolderPlus className="h-3.5 w-3.5" />
                         New Folder
                       </DropdownMenuItem>
-                      <DropdownMenuItem className="text-xs cursor-pointer" onClick={() => setAddDialog("request")}>
+                      <DropdownMenuItem className="rail-label cursor-pointer" onClick={() => setAddDialog("request")}>
                         <FilePlus2 className="h-3.5 w-3.5" />
                         New API Request
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
-                        className="text-xs cursor-pointer"
+                        className="rail-label cursor-pointer"
                         onClick={() => {
                           setApiRequest(null);
-                          router.push("/api/builder");
+                          router.push("/api/mock?new=sql");
                         }}
                       >
                         <DatabaseZap className="h-3.5 w-3.5" />
@@ -945,7 +942,7 @@ export function Sidebar() {
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
-                        className="text-xs cursor-pointer"
+                        className="rail-label cursor-pointer"
                         onClick={() => postmanInputRef.current?.click()}
                       >
                         <Upload className="h-3.5 w-3.5" />
@@ -966,7 +963,7 @@ export function Sidebar() {
                         key={item.href}
                         href={item.href}
                         className={cn(
-                          "flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer text-xs",
+                          "flex items-center gap-2.5 px-2 py-1.5 rounded-lg cursor-pointer rail-mono",
                           isNavActive(pathname, item)
                             ? "bg-primary/15 text-primary font-medium shadow-sm"
                             : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
@@ -982,7 +979,7 @@ export function Sidebar() {
                     <div key={collection.id}>
                       {/* Collection row */}
                       <div
-                        className="group flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer text-sm hover:bg-accent text-muted-foreground hover:text-accent-foreground"
+                        className="group flex items-center gap-2.5 px-2 py-1.5 rounded-lg cursor-pointer rail-label hover:bg-accent text-muted-foreground hover:text-accent-foreground"
                         onClick={() => toggleCollection(collection.id)}
                       >
                         {expandedCollections[collection.id] ? (
@@ -991,7 +988,7 @@ export function Sidebar() {
                           <ChevronRight className="h-3.5 w-3.5 shrink-0" />
                         )}
                         <Layers className="h-3.5 w-3.5 shrink-0 text-primary/70" />
-                        <span className="truncate font-medium text-xs flex-1">{collection.name}</span>
+                        <span className="truncate font-medium flex-1">{collection.name}</span>
                         <span onClick={(e) => e.stopPropagation()}>
                           <DropdownMenu>
                             <DropdownMenuTrigger
@@ -1002,17 +999,17 @@ export function Sidebar() {
                               <MoreHorizontal className="h-3.5 w-3.5" />
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-44">
-                              <DropdownMenuItem className="text-xs cursor-pointer" onClick={() => setCollectionAction({ mode: "rename", id: collection.id, name: collection.name })}>
+                              <DropdownMenuItem className="rail-label cursor-pointer" onClick={() => setCollectionAction({ mode: "rename", id: collection.id, name: collection.name })}>
                                 <Pencil className="h-3.5 w-3.5" />
                                 Rename
                               </DropdownMenuItem>
-                              <DropdownMenuItem className="text-xs cursor-pointer" onClick={() => setCollectionAction({ mode: "share", id: collection.id, name: collection.name })}>
+                              <DropdownMenuItem className="rail-label cursor-pointer" onClick={() => setCollectionAction({ mode: "share", id: collection.id, name: collection.name })}>
                                 <Share2 className="h-3.5 w-3.5" />
                                 Share
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
-                                className="text-xs cursor-pointer text-destructive"
+                                className="rail-label cursor-pointer text-destructive"
                                 onClick={() => {
                                   if (window.confirm(`Delete collection "${collection.name}"? This cannot be undone.`)) {
                                     deleteColM.mutate(collection.id, {
@@ -1039,7 +1036,7 @@ export function Sidebar() {
                                 <div key={folder.id}>
                                   {/* Folder row */}
                                   <div
-                                    className="flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer text-xs hover:bg-accent text-muted-foreground hover:text-accent-foreground"
+                                    className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg cursor-pointer rail-mono hover:bg-accent text-muted-foreground hover:text-accent-foreground"
                                     onClick={() => toggleFolder(folder.id)}
                                   >
                                     {isOpen ? (
@@ -1418,7 +1415,7 @@ function RequestRow({
   return (
     <div
       className={cn(
-        "flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer text-xs",
+        "flex items-center gap-2.5 px-2 py-1.5 rounded-lg cursor-pointer rail-mono",
         isActive
           ? "bg-primary/10 text-foreground"
           : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
@@ -1427,7 +1424,7 @@ function RequestRow({
     >
       <span
         className={cn(
-          "font-mono font-bold text-[9px] w-7 shrink-0 text-right tabular-nums",
+          "font-mono font-semibold text-[10px] w-7 shrink-0 text-right tabular-nums",
           METHOD_COLOR[req.method]
         )}
       >
@@ -1483,13 +1480,13 @@ function EsSourceNode({
       {/* Chevron toggles the tree; the name opens the connection overview page. */}
       <div
         className={cn(
-          "flex items-center justify-between px-2 py-1.5 rounded-lg text-sm",
+          "flex items-center justify-between px-2.5 py-[7px] rounded-lg rail-label",
           selectedSource === source.id && !selectedIndex
             ? "bg-primary/15 text-primary font-medium shadow-sm"
             : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
         )}
       >
-        <div className="flex items-center gap-2 truncate">
+        <div className="flex items-center gap-2.5 truncate">
           <button
             type="button"
             aria-label={expanded ? "Collapse" : "Expand"}
@@ -1521,19 +1518,19 @@ function EsSourceNode({
       {expanded && (
         <div className="ml-6 mt-0.5 space-y-0.5 border-l border-border pl-2">
           {isLoading && (
-            <div className="px-2 py-1.5 text-xs text-muted-foreground">Loading indices…</div>
+            <div className="px-2 py-1.5 rail-mono text-muted-foreground">Loading indices…</div>
           )}
           {isError && (
-            <div className="px-2 py-1.5 text-xs text-destructive">Failed to load indices</div>
+            <div className="px-2 py-1.5 rail-mono text-destructive">Failed to load indices</div>
           )}
           {!isLoading && !isError && indices.length === 0 && (
-            <div className="px-2 py-1.5 text-xs text-muted-foreground">No indices</div>
+            <div className="px-2 py-1.5 rail-mono text-muted-foreground">No indices</div>
           )}
           {indices.map((child) => (
             <div key={child}>
               <div
                 className={cn(
-                  "px-2 py-1.5 rounded-lg cursor-pointer text-xs flex items-center justify-between",
+                  "px-2 py-1.5 rounded-lg cursor-pointer rail-mono flex items-center justify-between",
                   selectedSource === source.id && selectedIndex === child
                     ? "bg-primary/15 text-primary font-medium shadow-sm"
                     : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
@@ -1542,7 +1539,7 @@ function EsSourceNode({
                 // Dashboard / Discover children are.
                 onClick={() => onToggleIndex(child)}
               >
-                <div className="flex items-center gap-2 truncate">
+                <div className="flex items-center gap-2.5 truncate">
                   <Table2 className="h-3 w-3 shrink-0" />
                   <span className="truncate">{child}</span>
                 </div>
@@ -1555,7 +1552,7 @@ function EsSourceNode({
               {expandedIndices[child] && (
                 <div className="ml-4 mt-0.5 space-y-0.5 border-l border-border pl-2">
                   <div
-                    className="px-2 py-1.5 rounded-lg cursor-pointer text-xs flex items-center gap-2 hover:bg-accent text-muted-foreground hover:text-accent-foreground"
+                    className="px-2 py-1.5 rounded-lg cursor-pointer rail-mono flex items-center gap-2.5 hover:bg-accent text-muted-foreground hover:text-accent-foreground"
                     onClick={() => {
                       onSelect(source.id, "elasticsearch", child);
                       router.push("/elasticsearch/dashboard");
@@ -1565,7 +1562,7 @@ function EsSourceNode({
                     <span>Dashboard</span>
                   </div>
                   <div
-                    className="px-2 py-1.5 rounded-lg cursor-pointer text-xs flex items-center gap-2 hover:bg-accent text-muted-foreground hover:text-accent-foreground"
+                    className="px-2 py-1.5 rounded-lg cursor-pointer rail-mono flex items-center gap-2.5 hover:bg-accent text-muted-foreground hover:text-accent-foreground"
                     onClick={() => {
                       onSelect(source.id, "elasticsearch", child);
                       router.push("/elasticsearch/discover");
@@ -1647,7 +1644,7 @@ function SqlSourceNode({
     <div>
       <div
         className={cn(
-          "flex items-center justify-between px-2 py-1.5 rounded-lg cursor-pointer text-sm",
+          "flex items-center justify-between px-2.5 py-[7px] rounded-lg cursor-pointer rail-label",
           selectedSource === source.id && !selectedIndex
             ? "bg-primary/15 text-primary font-medium shadow-sm"
             : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
@@ -1657,14 +1654,14 @@ function SqlSourceNode({
           onSelect(source.id, source.type);
         }}
       >
-        <div className="flex items-center gap-2 truncate">
+        <div className="flex items-center gap-2.5 truncate">
           {expanded ? (
             <ChevronDown className="h-3.5 w-3.5 shrink-0" />
           ) : (
             <ChevronRight className="h-3.5 w-3.5 shrink-0" />
           )}
           <span className="truncate">{source.name}</span>
-          <span className="text-[9px] font-mono text-muted-foreground/70 shrink-0">
+          <span className="rail-tag text-muted-foreground/70 shrink-0">
             {SQL_DB_LABEL[source.type] ?? source.type}
           </span>
         </div>
@@ -1674,13 +1671,13 @@ function SqlSourceNode({
       {expanded && (
         <div className="ml-6 mt-0.5 space-y-0.5 border-l border-border pl-2">
           {isLoading && (
-            <div className="px-2 py-1.5 text-xs text-muted-foreground">Loading schemas…</div>
+            <div className="px-2 py-1.5 rail-mono text-muted-foreground">Loading schemas…</div>
           )}
           {isError && (
-            <div className="px-2 py-1.5 text-xs text-destructive">Failed to load schemas</div>
+            <div className="px-2 py-1.5 rail-mono text-destructive">Failed to load schemas</div>
           )}
           {!isLoading && !isError && schemas.length === 0 && (
-            <div className="px-2 py-1.5 text-xs text-muted-foreground">No schemas</div>
+            <div className="px-2 py-1.5 rail-mono text-muted-foreground">No schemas</div>
           )}
           {schemas.map((db) => {
             const dbKey = `${source.id}:${db.name}`;
@@ -1690,7 +1687,7 @@ function SqlSourceNode({
               <div key={db.name}>
                 <div
                   className={cn(
-                    "px-2 py-1.5 rounded-lg cursor-pointer text-xs flex items-center justify-between",
+                    "px-2 py-1.5 rounded-lg cursor-pointer rail-mono flex items-center justify-between",
                     !hasTables && selectedSource === source.id && selectedIndex === db.name
                       ? "bg-primary/15 text-primary font-medium shadow-sm"
                       : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
@@ -1704,7 +1701,7 @@ function SqlSourceNode({
                     }
                   }}
                 >
-                  <div className="flex items-center gap-2 truncate">
+                  <div className="flex items-center gap-2.5 truncate">
                     <Database className="h-3 w-3 shrink-0 text-sky-400/70" />
                     <span className="truncate">{db.name}</span>
                   </div>
@@ -1724,7 +1721,7 @@ function SqlSourceNode({
                         <div
                           key={table}
                           className={cn(
-                            "px-2 py-1.5 rounded-lg cursor-pointer text-xs flex items-center gap-2 truncate",
+                            "px-2 py-1.5 rounded-lg cursor-pointer rail-mono flex items-center gap-2.5 truncate",
                             selectedSource === source.id && selectedIndex === qualified
                               ? "bg-primary/15 text-primary font-medium shadow-sm"
                               : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
@@ -1788,7 +1785,7 @@ function MongoSourceNode({
     <div>
       <div
         className={cn(
-          "flex items-center justify-between px-2 py-1.5 rounded-lg cursor-pointer text-sm",
+          "flex items-center justify-between px-2.5 py-[7px] rounded-lg cursor-pointer rail-label",
           selectedSource === source.id && !selectedIndex
             ? "bg-primary/15 text-primary font-medium shadow-sm"
             : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
@@ -1798,14 +1795,14 @@ function MongoSourceNode({
           onSelect(source.id, "mongodb");
         }}
       >
-        <div className="flex items-center gap-2 truncate">
+        <div className="flex items-center gap-2.5 truncate">
           {expanded ? (
             <ChevronDown className="h-3.5 w-3.5 shrink-0" />
           ) : (
             <ChevronRight className="h-3.5 w-3.5 shrink-0" />
           )}
           <span className="truncate">{source.name}</span>
-          <span className="text-[9px] font-mono text-muted-foreground/70 shrink-0">mongo</span>
+          <span className="rail-tag text-muted-foreground/70 shrink-0">mongo</span>
         </div>
         <div className={cn("h-2 w-2 rounded-full shrink-0", statusDotClass(source.status))} />
       </div>
@@ -1813,19 +1810,19 @@ function MongoSourceNode({
       {expanded && (
         <div className="ml-6 mt-0.5 space-y-0.5 border-l border-border pl-2">
           {isLoading && (
-            <div className="px-2 py-1.5 text-xs text-muted-foreground">Loading collections…</div>
+            <div className="px-2 py-1.5 rail-mono text-muted-foreground">Loading collections…</div>
           )}
           {isError && (
-            <div className="px-2 py-1.5 text-xs text-destructive">Failed to load collections</div>
+            <div className="px-2 py-1.5 rail-mono text-destructive">Failed to load collections</div>
           )}
           {!isLoading && !isError && collections.length === 0 && (
-            <div className="px-2 py-1.5 text-xs text-muted-foreground">No collections</div>
+            <div className="px-2 py-1.5 rail-mono text-muted-foreground">No collections</div>
           )}
           {collections.map((coll) => (
             <div
               key={coll}
               className={cn(
-                "px-2 py-1.5 rounded-lg cursor-pointer text-xs flex items-center gap-2 truncate",
+                "px-2 py-1.5 rounded-lg cursor-pointer rail-mono flex items-center gap-2.5 truncate",
                 selectedSource === source.id && selectedIndex === coll
                   ? "bg-primary/15 text-primary font-medium shadow-sm"
                   : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"

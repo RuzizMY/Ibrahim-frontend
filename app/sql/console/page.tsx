@@ -15,6 +15,9 @@ import {
   Check,
   Lock,
   Grid3x3,
+  Save,
+  FilePlus2,
+  ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,8 +38,27 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { api, isApiError } from "@/lib/api";
 import { useDataSources } from "@/hooks/api/useDataSources";
+import {
+  useCreateSqlScript,
+  useDeleteSqlScript,
+  useSqlScripts,
+  useUpdateSqlScript,
+} from "@/hooks/api/useSqlScripts";
+import type { SqlScript } from "@/lib/api/endpoints/sql-scripts";
+import {
+  ScriptLibrary,
+  ScriptSaveDialog,
+  useFilteredScripts,
+  type ScriptDraft,
+} from "@/components/sql/ScriptLibrary";
 import { useLayoutStore } from "@/lib/store";
 import { toast } from "@/components/api/toast";
 import { downloadCsv, openInSheet as openSheetTab } from "@/lib/sheet-export";
@@ -246,12 +268,33 @@ export default function SqlConsolePage() {
 
   const [sql, setSql] = useState(SAMPLE);
   const [running, setRunning] = useState(false);
+  // ── Saved scripts: the console's library ──
+  // `savedSql` is the text as the SERVER last saw it, so "unsaved changes" is a
+  // comparison and never a flag someone has to remember to clear.
+  const [activeScriptId, setActiveScriptId] = useState<string | null>(null);
+  const [savedSql, setSavedSql] = useState<string | null>(null);
+  const [scriptSearch, setScriptSearch] = useState("");
+  const [dialog, setDialog] = useState<
+    | null
+    | { mode: "saveAs"; title: string; initial: ScriptDraft; sql: string }
+    | { mode: "rename"; title: string; initial: ScriptDraft; id: string }
+  >(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<SqlResult | null>(null);
   const [elapsed, setElapsed] = useState<number | null>(null);
   const [ranQuery, setRanQuery] = useState("");
   const [saving, setSaving] = useState(false);
   const textRef = useRef<HTMLTextAreaElement>(null);
+
+  const scriptsQuery = useSqlScripts({ limit: 200 });
+  const scripts = useMemo(() => scriptsQuery.data?.items ?? [], [scriptsQuery.data]);
+  const visibleScripts = useFilteredScripts(scripts, scriptSearch);
+  const createScript = useCreateSqlScript();
+  const updateScript = useUpdateSqlScript();
+  const deleteScript = useDeleteSqlScript();
+  const activeScript = scripts.find((s) => s.id === activeScriptId) ?? null;
+  const dirty = savedSql !== null && sql !== savedSql;
+  const scriptBusy = createScript.isPending || updateScript.isPending;
 
   const dialect = activeSource?.type ?? selectedSourceType;
   // The table backing the *last run* query — enables row edits when detectable.
@@ -292,6 +335,128 @@ export default function SqlConsolePage() {
   );
 
   const run = useCallback(() => runQuery(sql), [runQuery, sql]);
+
+  // ── Script library ────────────────────────────────────────────────────────
+
+  /** Open a saved script: its text becomes the editor, its source the console's. */
+  const openScript = useCallback(
+    (script: SqlScript) => {
+      setSql(script.sql);
+      setSavedSql(script.sql);
+      setActiveScriptId(script.id);
+      setResult(null);
+      setError(null);
+      setElapsed(null);
+      // A script remembers where it was written; switch to it when that source
+      // still exists, and otherwise leave the current pick alone rather than
+      // clearing it — a missing connection is a hint gone stale, not a reset.
+      if (script.sourceId && sqlSources.some((x) => x.id === script.sourceId)) {
+        pickSource(script.sourceId);
+      }
+    },
+    // pickSource closes over sqlSources/setSelection only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sqlSources],
+  );
+
+  const newScript = useCallback(() => {
+    setActiveScriptId(null);
+    setSavedSql(null);
+    setSql("");
+    setResult(null);
+    setError(null);
+    setElapsed(null);
+  }, []);
+
+  /** Create (save-as / duplicate) or rename — one submit path, one 409 handler. */
+  const submitDialog = useCallback(
+    async (draft: ScriptDraft) => {
+      if (!dialog) return;
+      try {
+        if (dialog.mode === "rename") {
+          await updateScript.mutateAsync({
+            id: dialog.id,
+            body: { name: draft.name, description: draft.description },
+          });
+          toast.success("Script renamed");
+        } else {
+          const created = await createScript.mutateAsync({
+            name: draft.name,
+            description: draft.description,
+            sql: dialog.sql,
+            sourceId: sourceId || null,
+          });
+          // Only follow the new script when it is the text on screen — a
+          // duplicate of some other script must not hijack the editor.
+          if (dialog.sql === sql) {
+            setActiveScriptId(created.id);
+            setSavedSql(created.sql);
+          }
+          toast.success(`Saved "${created.name}"`);
+        }
+        setDialog(null);
+      } catch (e) {
+        toast.error(isApiError(e) ? e.message : "Could not save the script");
+      }
+    },
+    [dialog, updateScript, createScript, sourceId, sql],
+  );
+
+  const openSaveAs = useCallback(
+    (from?: SqlScript) => {
+      setDialog({
+        mode: "saveAs",
+        title: from ? "Duplicate script" : "Save script",
+        initial: {
+          name: from ? `${from.name} copy` : "",
+          description: from?.description ?? "",
+        },
+        sql: from ? from.sql : sql,
+      });
+    },
+    [sql],
+  );
+
+  /** Save over the open script; with none open, name it first. */
+  const saveScript = useCallback(async () => {
+    if (!sql.trim()) {
+      toast.error("Nothing to save");
+      return;
+    }
+    if (!activeScriptId) {
+      openSaveAs();
+      return;
+    }
+    try {
+      await updateScript.mutateAsync({
+        id: activeScriptId,
+        body: { sql, sourceId: sourceId || null },
+      });
+      setSavedSql(sql);
+      toast.success("Script saved");
+    } catch (e) {
+      toast.error(isApiError(e) ? e.message : "Could not save the script");
+    }
+  }, [sql, activeScriptId, openSaveAs, updateScript, sourceId]);
+
+  const removeScript = useCallback(
+    async (script: SqlScript) => {
+      if (!window.confirm(`Delete "${script.name}"? This cannot be undone.`)) return;
+      try {
+        await deleteScript.mutateAsync(script.id);
+        // The editor keeps the text — deleting the library entry must not also
+        // throw away what is on screen.
+        if (script.id === activeScriptId) {
+          setActiveScriptId(null);
+          setSavedSql(null);
+        }
+        toast.success("Script deleted");
+      } catch (e) {
+        toast.error(isApiError(e) ? e.message : "Could not delete the script");
+      }
+    },
+    [deleteScript, activeScriptId],
+  );
 
   // ── Persist a single-row edit from the drawer via an UPDATE ──
   const saveRow = useCallback(
@@ -379,6 +544,20 @@ export default function SqlConsolePage() {
     }
   };
 
+  // Ctrl/Cmd + S saves the open script. It is a window listener rather than a
+  // textarea one because the browser's own Save dialog is what opens otherwise,
+  // wherever the focus happens to be on this page.
+  useEffect(() => {
+    const onSaveKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === "s" || e.key === "S")) {
+        e.preventDefault();
+        void saveScript();
+      }
+    };
+    window.addEventListener("keydown", onSaveKey);
+    return () => window.removeEventListener("keydown", onSaveKey);
+  }, [saveScript]);
+
   // Clear stale results when the source changes.
   useEffect(() => {
     setResult(null);
@@ -448,6 +627,31 @@ export default function SqlConsolePage() {
         </div>
       </div>
 
+      {/* Body: the script library beside the editor. The rail stays mounted with
+          no connection picked — finding a saved script is not a thing that
+          needs a database open. */}
+      <div className="flex flex-1 min-h-0">
+        <ScriptLibrary
+          scripts={visibleScripts}
+          loading={scriptsQuery.isLoading}
+          activeId={activeScriptId}
+          dirty={dirty}
+          search={scriptSearch}
+          onSearch={setScriptSearch}
+          onOpen={openScript}
+          onNew={newScript}
+          onRename={(sc) =>
+            setDialog({
+              mode: "rename",
+              title: "Rename script",
+              initial: { name: sc.name, description: sc.description },
+              id: sc.id,
+            })
+          }
+          onDuplicate={(sc) => openSaveAs(sc)}
+          onDelete={removeScript}
+        />
+
       {/* Guard: no source picked */}
       {!sourceId ? (
         <div className="flex flex-1 items-center justify-center">
@@ -486,6 +690,42 @@ export default function SqlConsolePage() {
                   )}
                   Run
                 </Button>
+                {/* Save writes over the open script; with none open it names
+                    one first, so "Save" always means the same thing. */}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8"
+                  onClick={saveScript}
+                  disabled={scriptBusy || !sql.trim()}
+                  title={activeScript ? `Save over "${activeScript.name}"` : "Save as a new script"}
+                >
+                  {scriptBusy ? (
+                    <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="mr-2 h-3.5 w-3.5" />
+                  )}
+                  Save
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger className="inline-flex h-8 items-center justify-center rounded-md border border-border px-2 text-xs outline-none hover:bg-accent">
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-48">
+                    <DropdownMenuItem
+                      className="text-xs"
+                      onClick={() => openSaveAs()}
+                      disabled={!sql.trim()}
+                    >
+                      <Save className="mr-2 h-3.5 w-3.5" />
+                      Save as new script
+                    </DropdownMenuItem>
+                    <DropdownMenuItem className="text-xs" onClick={newScript}>
+                      <FilePlus2 className="mr-2 h-3.5 w-3.5" />
+                      New empty script
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
                 <Button
                   variant="outline"
                   size="sm"
@@ -496,6 +736,18 @@ export default function SqlConsolePage() {
                   <Trash2 className="mr-2 h-3.5 w-3.5" />
                   Clear
                 </Button>
+                {/* Which script is on screen, and whether it still matches what
+                    was saved. */}
+                <span className="ml-1 truncate text-xs text-muted-foreground">
+                  {activeScript ? (
+                    <>
+                      {activeScript.name}
+                      {dirty && <span className="ml-1 text-amber-500">• unsaved</span>}
+                    </>
+                  ) : (
+                    "Untitled"
+                  )}
+                </span>
               </div>
               <div className="flex items-center gap-3 text-xs text-muted-foreground">
                 {elapsed !== null && (
@@ -601,6 +853,21 @@ export default function SqlConsolePage() {
             )}
           </div>
         </div>
+      )}
+      </div>
+
+      {dialog && (
+        <ScriptSaveDialog
+          open
+          title={dialog.title}
+          initial={dialog.initial}
+          saving={scriptBusy}
+          sourceName={activeSource?.name ?? null}
+          onOpenChange={(o) => {
+            if (!o) setDialog(null);
+          }}
+          onSubmit={submitDialog}
+        />
       )}
     </div>
   );

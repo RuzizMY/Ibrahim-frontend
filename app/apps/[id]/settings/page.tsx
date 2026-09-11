@@ -35,6 +35,14 @@ import {
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { AppTabs } from "@/components/apps/AppTabs";
+import { BranchPatternInput, BranchPicker } from "@/components/apps/BranchPicker";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ConfigImportDialog, type ImportedVar } from "@/components/apps/ConfigImportDialog";
 import { AdvancedSection } from "@/components/apps/AdvancedSection";
 import { StaticAssetsCard } from "@/components/apps/StaticAssetsCard";
@@ -90,6 +98,17 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
       setBranchRules(project.branchRules ?? []);
     }
   }, [project]);
+
+  // slots this application actually has, plus any a stored rule already names
+  const appSlots = (app?.environments ?? []).map((e) => e.slot as string);
+  const environmentChoices = Array.from(
+    new Set([
+      // before the application loads there is nothing to offer; the three slots
+      // are the whole vocabulary, so an empty picker would be worse than them
+      ...(appSlots.length > 0 ? appSlots : ["dev", "staging", "production"]),
+      ...branchRules.map((r) => r.environment).filter(Boolean),
+    ]),
+  );
 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmText, setConfirmText] = useState("");
@@ -211,10 +230,15 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
                   <div className="grid gap-3 sm:grid-cols-3">
                     <div className="space-y-1.5">
                       <Label className="text-xs">Default branch</Label>
-                      <Input
+                      {/* read off the provider — a typo here silently stops
+                          every build, since nothing resolves a branch that is
+                          not there until a push arrives */}
+                      <BranchPicker
+                        projectId={projectId}
                         value={defaultBranch}
-                        className="text-sm"
-                        onChange={(e) => setDefaultBranch(e.target.value)}
+                        onChange={setDefaultBranch}
+                        allowDefault={false}
+                        className="h-9 w-full justify-start text-sm [&>[data-slot=select-value]]:flex-1 [&>[data-slot=select-value]]:text-left"
                       />
                     </div>
                     <div className="space-y-1.5">
@@ -269,27 +293,39 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
                     )}
                     {branchRules.map((rule, i) => (
                       <div key={i} className="flex flex-wrap items-center gap-2">
-                        <Input
+                        <BranchPatternInput
+                          projectId={projectId}
                           value={rule.pattern}
-                          placeholder="release/*"
-                          className="h-8 w-40 font-mono text-xs"
-                          onChange={(e) =>
+                          onChange={(next) =>
                             setBranchRules((prev) =>
-                              prev.map((r, idx) => (idx === i ? { ...r, pattern: e.target.value } : r)),
+                              prev.map((r, idx) => (idx === i ? { ...r, pattern: next } : r)),
                             )
                           }
                         />
                         <span className="text-xs text-muted-foreground">→</span>
-                        <Input
+                        {/* the rule names an environment the runner deploys to,
+                            so the choices are this application's own slots; a
+                            rule stored against something else stays selectable
+                            rather than being silently rewritten */}
+                        <Select
                           value={rule.environment}
-                          placeholder="production"
-                          className="h-8 w-40 text-xs"
-                          onChange={(e) =>
+                          onValueChange={(v) =>
                             setBranchRules((prev) =>
-                              prev.map((r, idx) => (idx === i ? { ...r, environment: e.target.value } : r)),
+                              prev.map((r, idx) => (idx === i ? { ...r, environment: v ?? "" } : r)),
                             )
                           }
-                        />
+                        >
+                          <SelectTrigger className="h-8 w-40 text-xs">
+                            <SelectValue placeholder="environment" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {environmentChoices.map((slot) => (
+                              <SelectItem key={slot} value={slot}>
+                                {slot}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                         <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
                           <input
                             type="checkbox"

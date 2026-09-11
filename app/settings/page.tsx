@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { InfrastructurePanel } from "@/components/deployments/InfrastructurePanel";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -1584,6 +1585,10 @@ const TABS = [
   { id: "sources", label: "Data Sources", title: "Data Sources" },
   { id: "notifications", label: "Integrations", title: "Notification Integrations" },
   { id: "cloud", label: "Cloud", title: "Cloud Accounts" },
+  // PLAN_13 S2 — deploy targets, shared secrets and the raw deploy services.
+  // Workspace furniture, configured once, so it belongs beside the other
+  // credentials rather than on a top-level page beside My Apps.
+  { id: "infrastructure", label: "Infrastructure", title: "Deploy Infrastructure" },
   { id: "git", label: "Git", title: "Git Connections" },
   // PLAN_11 R2 §42 — the workspace cosign key builds sign pushed images with
   { id: "signing", label: "Signing", title: "Image Signing" },
@@ -1640,6 +1645,7 @@ export default function SettingsPage() {
       {view === "sources" && <ConnectionsPanel key="data" category="data" />}
       {view === "notifications" && <ConnectionsPanel key="notification" category="notification" />}
       {view === "cloud" && <CloudAccountsPanel />}
+      {view === "infrastructure" && <InfrastructurePanel />}
       {view === "git" && (
         <div className="flex-1 overflow-y-auto">
           <GitConnectionsPanel />

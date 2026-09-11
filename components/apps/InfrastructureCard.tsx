@@ -38,7 +38,7 @@ export function InfrastructureCard() {
         />
         <Stat
           icon={Rocket}
-          href="/deployments"
+          href="/apps?tab=activity"
           label="Deploys today"
           value={String(data.deployments.last24h)}
           detail={

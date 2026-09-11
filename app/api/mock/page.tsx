@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -31,14 +31,23 @@ import {
   useMockStore,
   parseOpenApi,
   routeContentType,
+  routeMode,
+  routeRequest,
+  renderMockBody,
+  exampleBodyObject,
+  newSqlRoute,
   MOCK_BODY_TYPES,
   type MockRoute,
 } from "@/lib/api-mock";
+import { SqlRouteEditor } from "@/components/api/SqlRouteEditor";
+import { RequestInputsCard } from "@/components/api/RequestInputsCard";
+import { useLayoutStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import {
   Check,
   ChevronDown,
   Copy,
+  DatabaseZap,
   Eye,
   FileJson,
   MoreHorizontal,
@@ -52,22 +61,61 @@ import {
 } from "lucide-react";
 
 const HTTP_METHODS: HttpMethod[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+/** Verbs the gateway serves a SQL endpoint on — the ones that carry a body, plus GET. */
+const SQL_METHODS: HttpMethod[] = ["GET", "POST", "PUT", "PATCH"];
 const STATUS_PRESETS = [200, 201, 204, 400, 401, 403, 404, 500];
 
 export default function MockServerPage() {
-  const { servers, createServer, renameServer, deleteServer, addRoute, updateRoute, deleteRoute, importRoutes } =
-    useMockStore();
+  const {
+    servers,
+    activeServerId,
+    activeRouteId,
+    select,
+    createServer,
+    renameServer,
+    deleteServer,
+    addRoute,
+    updateRoute,
+    deleteRoute,
+    importRoutes,
+    importSqlRequest,
+  } = useMockStore();
 
-  const [activeServerId, setActiveServerId] = useState("");
-  const serverId = activeServerId || servers[0]?.id || "";
-  const server = servers.find((s) => s.id === serverId);
+  // A saved SQL API clicked in the sidebar tree opens as a route here.
+  const { selectedApiRequest } = useLayoutStore();
 
-  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
-  const route = server?.routes.find((r) => r.id === selectedRouteId) ?? server?.routes[0] ?? null;
+  // Selection lives in the mock store, so anything that opens a route (the
+  // sidebar, an import) writes it there and this page only reads.
+  const server = servers.find((s) => s.id === activeServerId) ?? servers[0];
+  const serverId = server?.id ?? "";
+  const route = server?.routes.find((r) => r.id === activeRouteId) ?? server?.routes[0] ?? null;
+
+  const isSql = route ? routeMode(route) === "sql" : false;
 
   const [renaming, setRenaming] = useState(false);
   const [serverName, setServerName] = useState("");
   const openApiRef = useRef<HTMLInputElement>(null);
+  const importedRequestId = useRef<string | null>(null);
+  const newSqlHandled = useRef(false);
+
+  // "New SQL API" in the sidebar lands here with ?new=sql and expects a route
+  // already open. Read from location rather than useSearchParams so the page
+  // needs no Suspense boundary.
+  useEffect(() => {
+    if (newSqlHandled.current) return;
+    if (new URLSearchParams(window.location.search).get("new") !== "sql") return;
+    newSqlHandled.current = true;
+    const target = servers[0]?.id ?? createServer("New Mock Server");
+    addRoute(target, newSqlRoute());
+    window.history.replaceState(null, "", "/api/mock");
+  }, [servers, addRoute, createServer]);
+
+  useEffect(() => {
+    if (!selectedApiRequest || selectedApiRequest.source !== "sql") return;
+    if (importedRequestId.current === selectedApiRequest.id) return;
+    importedRequestId.current = selectedApiRequest.id;
+    importSqlRequest(selectedApiRequest);
+  }, [selectedApiRequest, importSqlRequest]);
 
   const patch = (p: Partial<MockRoute>) => {
     if (!server || !route) return;
@@ -84,9 +132,7 @@ export default function MockServerPage() {
         toast.error("Not a recognizable OpenAPI 3 / Swagger 2 JSON document");
         return;
       }
-      const id = importRoutes(parsed.name, parsed.routes);
-      setActiveServerId(id);
-      setSelectedRouteId(parsed.routes[0]?.id ?? null);
+      importRoutes(parsed.name, parsed.routes);
       toast.success(`Imported ${parsed.routes.length} routes from "${parsed.name}"`);
     });
   };
@@ -103,7 +149,9 @@ export default function MockServerPage() {
     reader.readAsDataURL(file);
   };
 
-  const fullUrl = server && route ? `${server.baseUrl}${route.path}` : "";
+  // A canned route is served off the mock base; a SQL route is served by the
+  // gateway, so until it is deployed there is no URL to show yet.
+  const fullUrl = !server || !route ? "" : isSql ? route.deployedUrl ?? "" : `${server.baseUrl}${route.path}`;
 
   return (
     <div className="flex h-full overflow-hidden">
@@ -113,7 +161,7 @@ export default function MockServerPage() {
         {/* Server bar */}
         <div className="p-3 border-b border-border space-y-2 shrink-0">
           <div className="flex items-center gap-2">
-            <Select value={serverId} onValueChange={(v) => { setActiveServerId(v ?? ""); setSelectedRouteId(null); }}>
+            <Select value={serverId} onValueChange={(v) => select(v ?? null, null)}>
               <SelectTrigger className="h-8 text-xs flex-1"><SelectValue placeholder="Select a mock server" /></SelectTrigger>
               <SelectContent>
                 {servers.map((s) => (
@@ -126,7 +174,7 @@ export default function MockServerPage() {
                 <MoreHorizontal className="h-4 w-4" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-44">
-                <DropdownMenuItem className="text-xs cursor-pointer" onClick={() => { const id = createServer("New Mock Server"); setActiveServerId(id); setSelectedRouteId(null); }}>
+                <DropdownMenuItem className="text-xs cursor-pointer" onClick={() => createServer("New Mock Server")}>
                   <Plus className="h-3.5 w-3.5" /> New server
                 </DropdownMenuItem>
                 <DropdownMenuItem className="text-xs cursor-pointer" onClick={() => { if (server) { setServerName(server.name); setRenaming(true); } }}>
@@ -138,7 +186,7 @@ export default function MockServerPage() {
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   className="text-xs cursor-pointer text-destructive"
-                  onClick={() => { if (server && window.confirm(`Delete "${server.name}"?`)) { deleteServer(server.id); setActiveServerId(""); } }}
+                  onClick={() => { if (server && window.confirm(`Delete "${server.name}"?`)) deleteServer(server.id); }}
                 >
                   <Trash2 className="h-3.5 w-3.5" /> Delete server
                 </DropdownMenuItem>
@@ -169,15 +217,26 @@ export default function MockServerPage() {
             </div>
           )}
 
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 w-full text-xs gap-1.5"
-            disabled={!server}
-            onClick={() => { if (server) { const id = addRoute(server.id); setSelectedRouteId(id); } }}
-          >
-            <Plus className="h-3 w-3" /> New route
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 flex-1 text-xs gap-1.5"
+              disabled={!server}
+              onClick={() => { if (server) addRoute(server.id); }}
+            >
+              <Plus className="h-3 w-3" /> Mock route
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 flex-1 text-xs gap-1.5"
+              disabled={!server}
+              onClick={() => { if (server) addRoute(server.id, newSqlRoute()); }}
+            >
+              <DatabaseZap className="h-3 w-3" /> SQL endpoint
+            </Button>
+          </div>
         </div>
 
         {/* Route list */}
@@ -191,7 +250,7 @@ export default function MockServerPage() {
             server.routes.map((r) => (
               <button
                 key={r.id}
-                onClick={() => setSelectedRouteId(r.id)}
+                onClick={() => select(server.id, r.id)}
                 className={cn(
                   "w-full flex items-center gap-2 px-3 py-2 text-xs border-b border-border/30 text-left",
                   route?.id === r.id ? "bg-primary/10" : "hover:bg-muted",
@@ -200,7 +259,11 @@ export default function MockServerPage() {
               >
                 <span className={cn("font-mono font-bold text-[9px] w-8 shrink-0", METHOD_COLOR[r.method])}>{r.method}</span>
                 <span className="truncate flex-1 font-mono text-foreground/80">{r.path}</span>
-                <Badge variant="outline" className="h-4 text-[9px] shrink-0 tabular-nums">{r.status}</Badge>
+                {routeMode(r) === "sql" ? (
+                  <DatabaseZap className="h-3 w-3 shrink-0 text-primary" />
+                ) : (
+                  <Badge variant="outline" className="h-4 text-[9px] shrink-0 tabular-nums">{r.status}</Badge>
+                )}
               </button>
             ))
           )}
@@ -219,7 +282,11 @@ export default function MockServerPage() {
             <div className="flex items-start justify-between gap-4">
               <div className="flex-1 min-w-0 space-y-1">
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <FileJson className="h-3.5 w-3.5 text-primary" /> Mock route
+                  {isSql ? (
+                    <><DatabaseZap className="h-3.5 w-3.5 text-primary" /> SQL endpoint</>
+                  ) : (
+                    <><FileJson className="h-3.5 w-3.5 text-primary" /> Mock route</>
+                  )}
                 </div>
                 <Input
                   value={route.name}
@@ -233,7 +300,7 @@ export default function MockServerPage() {
                   <input type="checkbox" checked={route.enabled} onChange={(e) => patch({ enabled: e.target.checked })} className="h-3.5 w-3.5 rounded accent-primary cursor-pointer" />
                   <span className={route.enabled ? "text-emerald-500" : "text-muted-foreground"}>{route.enabled ? "enabled" : "disabled"}</span>
                 </label>
-                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => { if (server) { deleteRoute(server.id, route.id); setSelectedRouteId(null); } }}>
+                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => { if (server) deleteRoute(server.id, route.id); }}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
@@ -248,7 +315,7 @@ export default function MockServerPage() {
                       {route.method}<ChevronDown className="h-3 w-3 ml-1" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" className="w-28">
-                      {HTTP_METHODS.map((m) => (
+                      {(isSql ? SQL_METHODS : HTTP_METHODS).map((m) => (
                         <DropdownMenuItem key={m} onClick={() => patch({ method: m })} className={cn("font-mono font-bold text-xs cursor-pointer", METHOD_COLOR[m])}>{m}</DropdownMenuItem>
                       ))}
                     </DropdownMenuContent>
@@ -262,13 +329,20 @@ export default function MockServerPage() {
                   />
                 </div>
                 <div className="flex items-center gap-2 rounded-md border border-border bg-muted/20 px-3 py-2">
-                  <code className="font-mono text-xs text-foreground/70 flex-1 truncate">{fullUrl}</code>
-                  <button onClick={() => { navigator.clipboard.writeText(fullUrl); toast.success("URL copied"); }} className="text-muted-foreground hover:text-foreground shrink-0">
-                    <Copy className="h-3.5 w-3.5" />
-                  </button>
+                  {fullUrl ? (
+                    <>
+                      <code className="font-mono text-xs text-foreground/70 flex-1 truncate">{fullUrl}</code>
+                      <button onClick={() => { navigator.clipboard.writeText(fullUrl); toast.success("URL copied"); }} className="text-muted-foreground hover:text-foreground shrink-0">
+                        <Copy className="h-3.5 w-3.5" />
+                      </button>
+                    </>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">Not deployed yet — deploy below to get a URL.</span>
+                  )}
                 </div>
 
-                {/* Status + delay + content-type */}
+                {/* Status + delay + content-type — canned responses only. */}
+                {!isSql && (
                 <div className="flex items-end gap-3 flex-wrap">
                   <div className="space-y-1.5">
                     <span className="text-xs text-muted-foreground">Status</span>
@@ -291,8 +365,16 @@ export default function MockServerPage() {
                     <Input value={route.contentType ?? ""} onChange={(e) => patch({ contentType: e.target.value })} placeholder={routeContentType(route)} className="h-8 font-mono text-xs" spellCheck={false} />
                   </div>
                 </div>
+                )}
               </CardContent>
             </Card>
+
+            {isSql ? (
+              <SqlRouteEditor route={route} patch={patch} />
+            ) : (
+              <>
+            {/* What the route accepts */}
+            <RequestInputsCard route={route} patch={patch} />
 
             {/* Response body */}
             <Card>
@@ -342,6 +424,8 @@ export default function MockServerPage() {
 
             {/* Preview */}
             <Preview route={route} />
+              </>
+            )}
           </div>
         )}
       </div>
@@ -416,8 +500,34 @@ function Preview({ route }: { route: MockRoute }) {
 
   const run = () => { setOpen(true); setRendered(false); setTimeout(() => setRendered(true), Math.min(route.delayMs, 2000)); };
 
-  let jsonPretty = route.body;
-  if (route.bodyType === "json") { try { jsonPretty = JSON.stringify(JSON.parse(route.body), null, 2); } catch { /* keep raw */ } }
+  // The preview answers as the runtime would: declared example values are
+  // substituted into the body, so a route that echoes its inputs is visible
+  // here rather than only once it is called.
+  const spec = routeRequest(route);
+  const byIn = (where: "query" | "path" | "header") =>
+    Object.fromEntries(spec.params.filter((p) => p.in === where).map((p) => [p.name, p.example]));
+  const sampleUrl = (() => {
+    const qs = spec.params
+      .filter((p) => p.in === "query" && p.example)
+      .map((p) => `${encodeURIComponent(p.name)}=${encodeURIComponent(p.example)}`)
+      .join("&");
+    const withPath = route.path.replace(/:([A-Za-z0-9_]+)/g, (m, name: string) => {
+      const declared = spec.params.find((p) => p.in === "path" && p.name === name);
+      return declared?.example || m;
+    });
+    return qs ? `${withPath}?${qs}` : withPath;
+  })();
+
+  const body = route.bodyType === "file" ? route.body : renderMockBody(route.body, {
+    query: byIn("query"),
+    path: byIn("path"),
+    header: byIn("header"),
+    body: exampleBodyObject(spec),
+    rawBody: spec.bodyType === "raw" || spec.bodyType === "xml" ? spec.example : "",
+  });
+
+  let jsonPretty = body;
+  if (route.bodyType === "json") { try { jsonPretty = JSON.stringify(JSON.parse(body), null, 2); } catch { /* keep raw */ } }
 
   return (
     <Card>
@@ -429,15 +539,20 @@ function Preview({ route }: { route: MockRoute }) {
       </CardHeader>
       {open && (
         <CardContent className="space-y-2">
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex items-center gap-2 text-xs flex-wrap">
             <Badge variant="outline" className="h-5 font-mono tabular-nums border-emerald-500/40 text-emerald-400">{route.status}</Badge>
             <span className="font-mono text-muted-foreground">{routeContentType(route)}</span>
             {route.delayMs > 0 && <span className="text-muted-foreground/60">· {route.delayMs}ms delay</span>}
           </div>
+          {sampleUrl !== route.path && (
+            <p className="text-[11px] text-muted-foreground font-mono">
+              {route.method} {sampleUrl}
+            </p>
+          )}
           {!rendered ? (
             <div className="h-24 flex items-center justify-center text-muted-foreground/50 text-xs">Waiting {route.delayMs}ms…</div>
           ) : route.bodyType === "html" ? (
-            <iframe title="preview" sandbox="" srcDoc={route.body} className="w-full h-64 rounded-md border border-border bg-white" />
+            <iframe title="preview" sandbox="" srcDoc={body} className="w-full h-64 rounded-md border border-border bg-white" />
           ) : route.bodyType === "file" ? (
             route.body.startsWith("data:") ? (
               <a href={route.body} download={route.fileName} className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"><Download className="h-3.5 w-3.5" /> Download {route.fileName}</a>

@@ -363,9 +363,9 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
                       <Boxes className="h-3.5 w-3.5" />
                       Open in Kubernetes
                     </Button>
-                    <Button variant="outline" size="sm" render={<Link href="/deployments" />}>
+                    <Button variant="outline" size="sm" render={<Link href={`/apps/${id}/environment`} />}>
                       <Scale className="h-3.5 w-3.5" />
-                      Deploy service
+                      Where &amp; how it runs
                     </Button>
                   </div>
                 </CardContent>

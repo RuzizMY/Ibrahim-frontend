@@ -13,6 +13,7 @@ import { secrets } from "./endpoints/secrets";
 import { dataSources } from "./endpoints/data-sources";
 import { query } from "./endpoints/query";
 import { savedSearches } from "./endpoints/saved-searches";
+import { sqlScripts } from "./endpoints/sql-scripts";
 import { datasets } from "./endpoints/datasets";
 import { analytics } from "./endpoints/analytics";
 import { visualizations } from "./endpoints/visualizations";
@@ -49,6 +50,7 @@ export const api = {
   dataSources,
   query,
   savedSearches,
+  sqlScripts,
   datasets,
   analytics,
   visualizations,

@@ -22,8 +22,19 @@ export interface KeyValue {
 }
 
 export interface RequestBody {
-  mode: "none" | "json" | "form-data" | "raw";
+  /**
+   * `form-data` is multipart, `x-www-form-urlencoded` is the classic key=value
+   * pairs — the same distinction Postman draws, and the two go on the wire
+   * differently, so they are two modes rather than one guess.
+   */
+  mode: "none" | "json" | "form-data" | "x-www-form-urlencoded" | "raw";
   content: string;
+  /**
+   * form modes only — the rows the editor shows, disabled ones included. The
+   * payload is built from these at send time; `content` keeps the urlencoded
+   * serialization so the body is still readable as text.
+   */
+  form?: KeyValue[];
 }
 
 export interface MockResponse {

@@ -4,7 +4,7 @@
 // costs: provider accounts, their live inventory, the service graph, and spend.
 // Each was its own route before; they share the same accounts, so they share a page.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Cloud, Plus, RefreshCw, Server } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -17,11 +17,28 @@ import { AccountResourcesView } from "@/components/cloud/CloudResources";
 import { TopologyCanvas } from "@/components/cloud/TopologyCanvas";
 import { CloudSpend } from "@/components/cloud/CostViews";
 
+const TAB_IDS = ["accounts", "resources", "topology", "cost"] as const;
+type TabId = (typeof TAB_IDS)[number];
+
 export default function CloudPage() {
   const [connectOpen, setConnectOpen] = useState(false);
+  const [tab, setTab] = useState<TabId>("accounts");
+  const [account, setAccount] = useState("");
   const accountsQuery = useCloudAccounts();
   const accounts = accountsQuery.data?.items ?? [];
   const connectedCount = accounts.filter((a) => a.status === "connected").length;
+
+  // `?tab=cost&account=<id>` — every pointer at a bill (an assistant citation, a
+  // link out of an analysis) has to land on the account it is about, not on the
+  // first one in the list. Read after mount rather than through
+  // `useSearchParams`, which would force this page behind a Suspense boundary.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const wanted = params.get("tab") as TabId | null;
+    if (wanted && TAB_IDS.includes(wanted)) setTab(wanted);
+    const wantedAccount = params.get("account");
+    if (wantedAccount) setAccount(wantedAccount);
+  }, []);
 
   return (
     <div className="p-6 space-y-6">
@@ -48,7 +65,7 @@ export default function CloudPage() {
         </div>
       </div>
 
-      <Tabs defaultValue="accounts" className="space-y-6">
+      <Tabs value={tab} onValueChange={(v) => setTab((v as TabId) ?? "accounts")} className="space-y-6">
         <TabsList>
           <TabsTrigger value="accounts">
             Accounts{accounts.length > 0 ? ` (${connectedCount}/${accounts.length})` : ""}
@@ -82,7 +99,7 @@ export default function CloudPage() {
         </TabsContent>
 
         <TabsContent value="resources">
-          <ResourcesTab onConnect={() => setConnectOpen(true)} />
+          <ResourcesTab onConnect={() => setConnectOpen(true)} initialAccountId={account} />
         </TabsContent>
 
         {/* The canvas fills a flex parent, so it needs an explicit height here. */}
@@ -93,7 +110,7 @@ export default function CloudPage() {
         </TabsContent>
 
         <TabsContent value="cost">
-          <CloudSpend onConnect={() => setConnectOpen(true)} />
+          <CloudSpend onConnect={() => setConnectOpen(true)} initialAccountId={account} />
         </TabsContent>
       </Tabs>
 
@@ -102,11 +119,11 @@ export default function CloudPage() {
   );
 }
 
-function ResourcesTab({ onConnect }: { onConnect: () => void }) {
+function ResourcesTab({ onConnect, initialAccountId }: { onConnect: () => void; initialAccountId?: string }) {
   const { data, isLoading } = useCloudAccounts();
   const accounts = data?.items ?? [];
   const [selId, setSelId] = useState("");
-  const selectedId = selId || accounts[0]?.id || "";
+  const selectedId = selId || initialAccountId || accounts[0]?.id || "";
   const selected = accounts.find((a) => a.id === selectedId);
 
   if (isLoading) {

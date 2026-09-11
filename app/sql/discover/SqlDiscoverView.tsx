@@ -25,7 +25,7 @@ import {
   Check,
   FileCode2,
   Loader2,
-  PanelRightOpen,
+  Pencil,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +36,8 @@ import { useLayoutStore } from "@/lib/store";
 import { api, isApiError, type SqlStatement } from "@/lib/api";
 import { toast } from "@/components/api/toast";
 import { FilterBar } from "@/components/query/FilterBar";
+import { ResultGrid, type GridColumn } from "@/components/query/ResultGrid";
+import { DiscoverToolbar, ToolbarTitle, ToolbarDivider, ToolbarSpacer, ToolbarCount } from "@/components/query/DiscoverToolbar";
 import { ResultExportButtons } from "@/components/query/ResultExportButtons";
 import type { ResultSet } from "@/lib/sheet-export";
 import { useQueryFilters } from "@/hooks/useQueryFilters";
@@ -46,7 +48,9 @@ import {
   type AppliedQuery,
   type FieldDef,
   type FieldType,
+  type FilterCond,
 } from "@/lib/query-filter";
+import { RecordDrawer, type RecordFieldDef } from "@/components/query/RecordDrawer";
 
 // ══════════════════════════════════════════════════════════════════
 // TYPES
@@ -539,7 +543,10 @@ export function SqlDiscoverView({
   /** Called after a successful DROP TABLE so the host can close this tab. */
   onDropped?: () => void;
 }) {
-  const { setRightPanel, closeRightPanel } = useLayoutStore();
+  // Selector-scoped on purpose: destructuring the whole store subscribes this
+  // view to every panel change, so opening the drawer would re-render it.
+  const setRightPanel = useLayoutStore((s) => s.setRightPanel);
+  const closeRightPanel = useLayoutStore((s) => s.closeRightPanel);
 
   const [targetSchema, targetName] = useMemo(() => {
     const dot = target.indexOf(".");
@@ -567,6 +574,13 @@ export function SqlDiscoverView({
   const [pageLimit,       setPageLimit      ] = useState(10);
   const [pageOffset,      setPageOffset     ] = useState(0);
   const [hasMore,         setHasMore        ] = useState(false);
+  const [openRowId,       setOpenRowId      ] = useState<string | null>(null);
+  // Pushing the drawer is a state-diff effect, so re-expanding the row that is
+  // already the cursor changes nothing and a drawer somebody closed would never
+  // come back — fatal on a one-row result, where there is no other row to
+  // bounce off. This counter makes every expand click a distinct edit.
+  const [expandNonce,     setExpandNonce    ] = useState(0);
+  const openRow = (rowId: string) => { setOpenRowId(rowId); setExpandNonce((n) => n + 1); };
 
   // Applied column filters + sort are mirrored to a ref so pagination/refresh
   // re-runs keep the same WHERE / ORDER BY without re-creating loadTable.
@@ -871,9 +885,89 @@ export function SqlDiscoverView({
     setColEditor(null);
   };
 
-  const filteredRows = filter
-    ? rows.filter((r) => Object.values(r).some((v) => v !== null && String(v).toLowerCase().includes(filter.toLowerCase())))
-    : rows;
+  // Memoised: the drawer effect below depends on this list, and rebuilding it
+  // every render would re-push the right panel on every render.
+  const filteredRows = useMemo(
+    () =>
+      filter
+        ? rows.filter((r) => Object.values(r).some((v) => v !== null && String(v).toLowerCase().includes(filter.toLowerCase())))
+        : rows,
+    [filter, rows],
+  );
+
+  // ── Row drawer ────────────────────────────────────────────────────────────
+  //
+  // A wide table is unreadable in a grid that truncates every cell at 240px.
+  // Clicking a row opens the whole record in the right panel — the same move
+  // the Elasticsearch Discover screen has always made for a document.
+
+  const drawerFields = useMemo<RecordFieldDef[]>(
+    () =>
+      (activeTable?.columns ?? []).map((c) => ({
+        name: c.name,
+        type: c.type,
+        isPrimaryKey: c.isPrimaryKey,
+        isForeignKey: c.isForeignKey,
+      })),
+    [activeTable],
+  );
+
+  // useQueryFilters returns a new object on every render, so depending on it
+  // directly would make this callback — and the panel effect below — unstable.
+  const filterCtlRef = useRef(filterCtl);
+  filterCtlRef.current = filterCtl;
+
+  const addFilterFromRow = useCallback((cond: FilterCond) => {
+    // load() commits, which fires onApply → loadTable → closeRightPanel, so the
+    // drawer goes away with the result set it described.
+    filterCtlRef.current.load({
+      filters: [...appliedRef.current.filters, cond],
+      sorts: appliedRef.current.sorts,
+    });
+  }, []);
+
+  // A row can vanish under the drawer (row filter typed, page turned, table
+  // reloaded). Drop the cursor rather than pinning a record that is no longer
+  // in the result.
+  useEffect(() => {
+    if (openRowId && !filteredRows.some((r) => r._rowId === openRowId)) setOpenRowId(null);
+  }, [openRowId, filteredRows]);
+
+  useEffect(() => {
+    if (!openRowId) return;
+    const index = filteredRows.findIndex((r) => r._rowId === openRowId);
+    if (index === -1) return;
+    setRightPanel(
+      "Row",
+      <RecordDrawer
+        noun="row"
+        records={filteredRows}
+        index={index}
+        fields={drawerFields}
+        meta={
+          activeTable
+            ? [{ label: "table", value: `${activeTable.schema}.${activeTable.name}` }]
+            : undefined
+        }
+        onAddFilter={addFilterFromRow}
+        onIndexChange={(i) => {
+          const next = filteredRows[i];
+          if (next) setOpenRowId(next._rowId);
+        }}
+        onEdit={(i) => {
+          const next = filteredRows[i];
+          if (!next) return;
+          // Hand the panel over to the editor — leaving the cursor set would
+          // let the next row change re-push the drawer over an open edit.
+          setOpenRowId(null);
+          editRowInPanel(next._rowId);
+        }}
+      />,
+    );
+    // editRowInPanel closes over `rows`/`dirty` and is re-created every render;
+    // depending on it would re-push the panel on every keystroke in the grid.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openRowId, expandNonce, filteredRows, drawerFields, activeTable, addFilterFromRow, setRightPanel]);
 
   /**
    * Export payload for CSV / Sheet. It is the grid as shown — current page,
@@ -902,6 +996,80 @@ export function SqlDiscoverView({
   const totalDirty  = insertCount + updateCount + deleteCount;
   const previewSQL  = activeTable ? generateSQL(activeTable.name, activeTable.schema, dv, activeTable.columns, sourceType) : "";
 
+  /**
+   * Columns for the shared `ResultGrid`. The header (key / FK marks, type, NOT
+   * NULL) and the cell (inline editor, dirty shading, NULL styling) are what
+   * make a SQL grid a SQL grid; everything around them is the shared chrome.
+   */
+  const gridColumns: GridColumn<TableRow>[] = (activeTable?.columns ?? []).map((col) => ({
+    key: col.name,
+    header: (
+      <div className="flex items-center gap-1.5">
+        {col.isPrimaryKey && <KeyRound className="h-3 w-3 text-amber-400 shrink-0" />}
+        {col.isForeignKey && !col.isPrimaryKey && <Link2 className="h-3 w-3 text-blue-400 shrink-0" />}
+        <span className="font-mono">{col.name}</span>
+        <span className="text-muted-foreground/40 font-normal text-[10px]">{col.type}</span>
+        {!col.nullable && <span className="text-red-400/60 font-bold text-[9px]">NN</span>}
+      </div>
+    ),
+    onHeaderContextMenu: (e) => {
+      e.preventDefault(); e.stopPropagation();
+      setColEditorData({ ...col });
+      setColEditor({ colName: col.name, x: e.clientX, y: e.clientY });
+    },
+    onHeaderClick: (e) => {
+      e.stopPropagation();
+      const rect = e.currentTarget.getBoundingClientRect();
+      setColEditorData({ ...col });
+      setColEditor({ colName: col.name, x: rect.left, y: rect.bottom + 2 });
+    },
+    cellClassName: (row) => (isDirtyCell(row._rowId, col.name) ? "bg-amber-500/15" : undefined),
+    onCellDoubleClick: (row, _i, e) => {
+      e.stopPropagation();
+      if (isDeleted(row._rowId)) return;
+      const v = row[col.name];
+      setEditingCell({ rowId: row._rowId, colName: col.name });
+      setEditValue(v === null || v === undefined ? "" : String(v));
+    },
+    render: (row) => {
+      const v      = row[col.name];
+      const isNull = v === null || v === undefined;
+      const del    = isDeleted(row._rowId);
+      if (editingCell?.rowId === row._rowId && editingCell?.colName === col.name) {
+        return (
+          <input
+            ref={cellRef}
+            className="w-full h-7 bg-primary/5 border border-primary outline-none px-1 font-mono text-xs"
+            value={editValue}
+            onChange={(e) => setEditValue(e.target.value)}
+            onBlur={() => commitCell(row._rowId, col.name, editValue)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") { commitCell(row._rowId, col.name, editValue); }
+              else if (e.key === "Escape") { setEditingCell(null); }
+              else if (e.key === "Tab") {
+                e.preventDefault();
+                commitCell(row._rowId, col.name, editValue);
+                const ci = activeTable!.columns.findIndex((c) => c.name === col.name);
+                const nc = activeTable!.columns[ci + 1];
+                if (nc) {
+                  const nv = row[nc.name];
+                  setEditingCell({ rowId: row._rowId, colName: nc.name });
+                  setEditValue(nv === null || nv === undefined ? "" : String(nv));
+                }
+              }
+            }}
+            onClick={(e) => e.stopPropagation()}
+          />
+        );
+      }
+      return (
+        <span className={`font-mono ${isNull ? "text-muted-foreground/30 italic" : del ? "line-through text-muted-foreground/50" : ""}`}>
+          {isNull ? "NULL" : String(v)}
+        </span>
+      );
+    },
+  }));
+
   return (
     <div className="flex h-full w-full overflow-hidden bg-background text-foreground" onClick={() => { setCtxMenu(null); setColEditor(null); }}>
 
@@ -924,14 +1092,9 @@ export function SqlDiscoverView({
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
 
           {/* Toolbar */}
-          <div className="flex items-center gap-1.5 px-3 h-10 border-b border-border/40 bg-card shrink-0">
-            <span className="text-xs text-muted-foreground flex items-center gap-1 shrink-0 font-mono">
-              <Database className="h-3.5 w-3.5 mr-0.5" />
-              {activeTable.schema}
-              <ChevronRight className="h-3 w-3 mx-0.5" />
-              <span className="text-foreground font-semibold">{activeTable.name}</span>
-            </span>
-            <div className="w-px h-4 bg-border/50 mx-1" />
+          <DiscoverToolbar>
+            <ToolbarTitle icon={Database} segments={[activeTable.schema, activeTable.name]} />
+            <ToolbarDivider />
             <Button variant="ghost" size="sm" className="h-7 px-2 text-xs gap-1" onClick={addRow}>
               <Plus className="h-3.5 w-3.5" /> Add Row
             </Button>
@@ -952,7 +1115,7 @@ export function SqlDiscoverView({
             <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => loadTable(activeTable)}>
               <RefreshCw className="h-3.5 w-3.5" />
             </Button>
-            <div className="flex-1" />
+            <ToolbarSpacer />
             <div className="relative">
               <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
               <Input
@@ -962,13 +1125,11 @@ export function SqlDiscoverView({
                 onChange={(e) => setFilter(e.target.value)}
               />
             </div>
-            <Badge variant="outline" className="text-xs border-border/50 font-mono shrink-0 h-6 tabular-nums">
-              {filteredRows.length} rows
-            </Badge>
+            <ToolbarCount>{filteredRows.length} rows</ToolbarCount>
             <ResultExportButtons getResult={buildExportSet} disabled={filteredRows.length === 0} />
 
             {/* Pagination (backend LIMIT / OFFSET) */}
-            <div className="w-px h-4 bg-border/50 mx-1" />
+            <ToolbarDivider />
             <select
               className="h-7 text-xs bg-background border border-border/50 rounded-md px-1.5 text-foreground font-mono shrink-0"
               value={pageLimit}
@@ -1007,7 +1168,7 @@ export function SqlDiscoverView({
             >
               <MoreVertical className="h-3.5 w-3.5" />
             </Button>
-          </div>
+          </DiscoverToolbar>
 
           {/* ── Filter + sort bar (shared with Mongo / ES Discover) ── */}
           <FilterBar control={filterCtl} fields={filterFields} />
@@ -1042,131 +1203,38 @@ export function SqlDiscoverView({
                 </div>
               ) : (
                 <>
-                  <ScrollArea className="flex-1">
-                    <table className="w-full text-xs border-collapse" style={{ minWidth: "max-content" }}>
-                      <thead className="sticky top-0 z-10">
-                        <tr className="bg-card border-b border-border/50">
-                          <th className="w-24 border-r border-border/40 bg-muted/30 sticky left-0 text-center px-2 py-1.5">
-                            <input
-                              type="checkbox" className="h-3 w-3 accent-primary"
-                              checked={selectedRows.size === filteredRows.length && filteredRows.length > 0}
-                              onChange={(e) => setSelectedRows(e.target.checked ? new Set(filteredRows.map((r) => r._rowId)) : new Set())}
-                            />
-                          </th>
-                          {activeTable.columns.map((col) => (
-                            <th
-                              key={col.name}
-                              className="border-r border-border/40 bg-muted/20 text-left font-medium whitespace-nowrap px-2 py-1.5 cursor-pointer hover:bg-muted/40 select-none"
-                              onContextMenu={(e) => {
-                                e.preventDefault(); e.stopPropagation();
-                                setColEditorData({ ...col });
-                                setColEditor({ colName: col.name, x: e.clientX, y: e.clientY });
-                              }}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                const rect = e.currentTarget.getBoundingClientRect();
-                                setColEditorData({ ...col });
-                                setColEditor({ colName: col.name, x: rect.left, y: rect.bottom + 2 });
-                              }}
-                            >
-                              <div className="flex items-center gap-1.5">
-                                {col.isPrimaryKey && <KeyRound className="h-3 w-3 text-amber-400 shrink-0" />}
-                                {col.isForeignKey && !col.isPrimaryKey && <Link2 className="h-3 w-3 text-blue-400 shrink-0" />}
-                                <span className="font-mono">{col.name}</span>
-                                <span className="text-muted-foreground/40 font-normal text-[10px]">{col.type}</span>
-                                {!col.nullable && <span className="text-red-400/60 font-bold text-[9px]">NN</span>}
-                              </div>
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredRows.map((row, idx) => {
-                          const del  = isDeleted(row._rowId);
-                          const nrow = isNew(row._rowId);
-                          const sel  = selectedRows.has(row._rowId);
-                          return (
-                            <tr
-                              key={row._rowId}
-                              className={`group border-b border-border/25 cursor-default ${sel ? "bg-primary/10" : "hover:bg-muted/20"} ${del ? "opacity-40" : ""}`}
-                              style={nrow ? { boxShadow: "inset 3px 0 0 0 rgb(16 185 129)" } : undefined}
-                              onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setCtxMenu({ type: "row", x: e.clientX, y: e.clientY, rowId: row._rowId }); }}
-                              onClick={() => setSelectedRows((p) => { const n = new Set(p); n.has(row._rowId) ? n.delete(row._rowId) : n.add(row._rowId); return n; })}
-                            >
-                              {/* Gutter */}
-                              <td className="w-24 border-r border-border/40 bg-muted/10 sticky left-0 px-2 h-8">
-                                <div className="flex items-center gap-1 justify-center">
-                                  <input
-                                    type="checkbox" className="h-3 w-3 accent-primary shrink-0"
-                                    checked={sel}
-                                    onChange={(e) => { e.stopPropagation(); setSelectedRows((p) => { const n = new Set(p); n.has(row._rowId) ? n.delete(row._rowId) : n.add(row._rowId); return n; }); }}
-                                    onClick={(e) => e.stopPropagation()}
-                                  />
-                                  <span className="text-[10px] text-muted-foreground/40 tabular-nums w-5 text-right">{idx + 1}</span>
-                                  <button
-                                    className="text-muted-foreground/30 hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-                                    title="Open row details"
-                                    onClick={(e) => { e.stopPropagation(); editRowInPanel(row._rowId); }}
-                                  >
-                                    <PanelRightOpen className="h-3.5 w-3.5" />
-                                  </button>
-                                </div>
-                              </td>
-                              {/* Cells */}
-                              {activeTable.columns.map((col) => {
-                                const v      = row[col.name];
-                                const isNull = v === null || v === undefined;
-                                const isEdit = editingCell?.rowId === row._rowId && editingCell?.colName === col.name;
-                                const dc     = isDirtyCell(row._rowId, col.name);
-                                return (
-                                  <td
-                                    key={col.name}
-                                    className={`border-r border-border/25 px-2 h-8 max-w-[240px] overflow-hidden whitespace-nowrap ${dc ? "bg-amber-500/15" : ""}`}
-                                    onDoubleClick={(e) => {
-                                      e.stopPropagation();
-                                      if (del) return;
-                                      setEditingCell({ rowId: row._rowId, colName: col.name });
-                                      setEditValue(isNull ? "" : String(v));
-                                    }}
-                                  >
-                                    {isEdit ? (
-                                      <input
-                                        ref={cellRef}
-                                        className="w-full h-7 bg-primary/5 border border-primary outline-none px-1 font-mono text-xs"
-                                        value={editValue}
-                                        onChange={(e) => setEditValue(e.target.value)}
-                                        onBlur={() => commitCell(row._rowId, col.name, editValue)}
-                                        onKeyDown={(e) => {
-                                          if (e.key === "Enter") { commitCell(row._rowId, col.name, editValue); }
-                                          else if (e.key === "Escape") { setEditingCell(null); }
-                                          else if (e.key === "Tab") {
-                                            e.preventDefault();
-                                            commitCell(row._rowId, col.name, editValue);
-                                            const ci = activeTable.columns.findIndex((c) => c.name === col.name);
-                                            const nc = activeTable.columns[ci + 1];
-                                            if (nc) {
-                                              const nv = row[nc.name];
-                                              setEditingCell({ rowId: row._rowId, colName: nc.name });
-                                              setEditValue(nv === null || nv === undefined ? "" : String(nv));
-                                            }
-                                          }
-                                        }}
-                                        onClick={(e) => e.stopPropagation()}
-                                      />
-                                    ) : (
-                                      <span className={`font-mono ${isNull ? "text-muted-foreground/30 italic" : del ? "line-through text-muted-foreground/50" : ""}`}>
-                                        {isNull ? "NULL" : String(v)}
-                                      </span>
-                                    )}
-                                  </td>
-                                );
-                              })}
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </ScrollArea>
+                  <ResultGrid
+                    rows={filteredRows}
+                    columns={gridColumns}
+                    rowId={(row) => row._rowId}
+                    selected={selectedRows}
+                    onSelectedChange={setSelectedRows}
+                    expandedId={openRowId}
+                    onExpand={(row) => openRow(row._rowId)}
+                    rowActions={(row) => (
+                      <button
+                        type="button"
+                        className="text-muted-foreground/30 hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+                        title="Edit this row"
+                        onClick={(e) => { e.stopPropagation(); editRowInPanel(row._rowId); }}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    rowClassName={(row) => (isDeleted(row._rowId) ? "opacity-40" : undefined)}
+                    rowStyle={(row) => (isNew(row._rowId) ? { boxShadow: "inset 3px 0 0 0 rgb(16 185 129)" } : undefined)}
+                    onRowClick={(row, _i, e) => {
+                      // The gutter's expand icon opens the drawer; a modifier click
+                      // keeps the grid's multi-select for bulk actions.
+                      if (e.metaKey || e.ctrlKey || e.shiftKey) {
+                        setSelectedRows((p) => { const n = new Set(p); n.has(row._rowId) ? n.delete(row._rowId) : n.add(row._rowId); return n; });
+                      }
+                    }}
+                    onRowContextMenu={(row, _i, e) => {
+                      e.preventDefault(); e.stopPropagation();
+                      setCtxMenu({ type: "row", x: e.clientX, y: e.clientY, rowId: row._rowId });
+                    }}
+                  />
 
                   {/* Bottom Action Bar */}
                   {totalDirty > 0 && (

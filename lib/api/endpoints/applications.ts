@@ -62,6 +62,14 @@ export interface ApplicationSource {
   defaultBranch?: string;
 }
 
+/**
+ * PLAN_13 S0 — HOW an application runs, beside the deploy target's WHERE.
+ * `container` is the default and what every application stored before PLAN_13
+ * reads as.
+ */
+export type AppRuntime = "container" | "script" | "static" | "managed";
+export type ScriptRecipe = "pm2" | "systemd" | "plain" | "python_venv" | "custom";
+
 /** The reviewed config A2 provisions a pipeline + deploy service from. */
 export interface AppConfig {
   buildCommand?: string | null;
@@ -72,6 +80,23 @@ export interface AppConfig {
   dockerfilePath?: string | null;
   nodeVersion?: string | null;
   template?: "simple" | "automatic" | "safe" | "enterprise";
+  runtime?: AppRuntime;
+  scriptRecipe?: ScriptRecipe;
+  /** where releases are unpacked on the host (script / static runtimes) */
+  installDir?: string | null;
+  /** `static` only — the web root the host already serves */
+  webRoot?: string | null;
+  /** `static` only — the folder the build writes, relative to rootDir */
+  outputDir?: string | null;
+  /** the operator's own script; generated when absent, never overwritten */
+  deployScript?: string | null;
+}
+
+/** `GET /applications/runtimes` — served, never duplicated in the client. */
+export interface RuntimeCatalog {
+  runtimes: { id: AppRuntime; title: string; summary: string; targets: string[] }[];
+  recipes: { id: ScriptRecipe; title: string; summary: string }[];
+  byTarget: Record<string, AppRuntime[]>;
 }
 
 export interface AppEnvironment {
@@ -82,10 +107,47 @@ export interface AppEnvironment {
   branchPattern: string;
   autoDeploy: boolean;
   targetId: string | null;
+  /**
+   * How user traffic is moved between releases for this environment. This is
+   * deliberately separate from `targetId`: the target says where the app runs,
+   * the router says how production traffic reaches the old/new versions.
+   */
+  trafficRouter: TrafficRouterConfig | null;
   requiresApproval: boolean;
   order: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export type TrafficRouterType = "none" | "aws_alb" | "kubernetes_ingress" | "host_proxy";
+export type RolloutStrategy = "instant" | "rolling" | "gradual";
+export type RolloutPreset = "5-25-50-100" | "10-50-100" | "manual";
+
+export interface TrafficRouterConfig {
+  type: TrafficRouterType;
+  strategy: RolloutStrategy;
+  preset?: RolloutPreset;
+  autoRollback?: boolean;
+  healthCheckPath?: string;
+  /**
+   * AWS ALB/NLB routing. These ARNs are read server-side by the ALB router
+   * driver; the deploy runtime still comes from the environment's target.
+   */
+  aws?: {
+    cloudAccountId?: string;
+    region?: string;
+    listenerArn?: string;
+    ruleArn?: string;
+    stableTargetGroupArn?: string;
+    canaryTargetGroupArn?: string;
+    stickinessSeconds?: number;
+  };
+  /** Host-local proxy routing for a future Nginx/HAProxy/Traefik driver. */
+  hostProxy?: {
+    kind?: "nginx" | "haproxy" | "traefik";
+    configPath?: string;
+    reloadCommand?: string;
+  };
 }
 
 export interface Application {
@@ -242,6 +304,7 @@ export interface CreateEnvironmentInput {
   branchPattern?: string;
   autoDeploy?: boolean;
   targetId?: string | null;
+  trafficRouter?: TrafficRouterConfig | null;
   requiresApproval?: boolean;
   order?: number;
 }
@@ -835,6 +898,11 @@ export const applications = {
   generatePipeline: (body: GeneratePipelineInput) =>
     post<PipelineProposal>("/applications/detect/pipeline", { body }),
   adoptable: () => get<Adoptable>("/applications/adoptable"),
+  /** PLAN_13 S0 — which runtimes exist and which targets can honour each. */
+  runtimes: () => get<RuntimeCatalog>("/applications/runtimes"),
+  /** The script a runtime + recipe would generate. Pure; writes nothing. */
+  runtimeScript: (body: { slug: string; config: AppConfig }) =>
+    post<{ script: string }>("/applications/runtime-script", { body }),
   deployments: (id: string, limit?: number) =>
     get<{ items: (Deployment & { phase: AppEventPhase })[] }>(`/applications/${id}/deployments`, {
       query: { limit },

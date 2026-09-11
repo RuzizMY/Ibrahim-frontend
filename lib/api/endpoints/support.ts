@@ -380,7 +380,9 @@ export type LinkTargetType =
   | "application"
   | "service"
   | "pod"
-  | "dashboard";
+  | "dashboard"
+  /** a git commit — `targetId` is `<projectId>:<sha>`, matching the token in the text */
+  | "commit";
 
 export interface SupportCaseLink {
   id: string;
@@ -448,7 +450,7 @@ export interface CaseCorrelationReport {
 
 export interface TechnicalTimelineEntry {
   at: string;
-  kind: "case" | "evidence" | "log" | "trace" | "deployment" | "alert" | "link" | "message";
+  kind: "case" | "evidence" | "log" | "trace" | "deployment" | "alert" | "commit" | "link" | "message";
   title: string;
   detail: string;
   href: string | null;
@@ -777,6 +779,15 @@ export const support = {
       }),
     linkAlert: (id: string, alertId: string, note?: string) =>
       post<SupportCaseLink>(`/support/cases/${id}/link-alert`, { body: { alertId, note } }),
+    /**
+     * The body names a project and a sha; the title, author, date and permalink
+     * are all read server-side. Rarely called directly — a token written into a
+     * note or a resolution links itself.
+     */
+    linkCommit: (
+      id: string,
+      body: { projectId: string; sha: string; applicationId?: string | null; note?: string },
+    ) => post<SupportCaseLink>(`/support/cases/${id}/link-commit`, { body }),
   },
 
   sla: {

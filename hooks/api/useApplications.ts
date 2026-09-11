@@ -68,6 +68,19 @@ export function useApplicationDeployments(id: string | null | undefined, limit?:
   });
 }
 
+/**
+ * PLAN_13 S0 — which runtimes exist and which deploy targets can honour each.
+ * Served rather than hard-coded here: the answer is a property of the drivers,
+ * and a second copy in the client would be a second answer that drifts.
+ */
+export function useRuntimeCatalog() {
+  return useQuery({
+    queryKey: queryKeys.appRuntimes(),
+    queryFn: () => api.applications.runtimes(),
+    staleTime: 10 * 60 * 1000,
+  });
+}
+
 /** CI projects / deploy services that no Application wraps yet. */
 export function useAdoptableSources(enabled = true) {
   return useQuery({

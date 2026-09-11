@@ -21,12 +21,13 @@ one on purpose.
 | Surface | Entry | Shape |
 |---|---|---|
 | Assistant chat | `/assistant` | Multi-turn session, streamed, tools + citations |
-| "Explain this" drawers | 9 pages (§5) | Same sessions and tools, scoped to one subject |
+| "Explain this" drawers | 10 pages (§5) | Same sessions and tools, scoped to one subject |
 | Support case AI | `/support/cases/[id]` | 5 one-shot analyses (`support/ai.ts`) |
 | Workflow `model` task | Workflow builder | A DAG asks the model one question; the answer is the task output |
 | `support_ai` workflow action | Workflow builder | The 5 support analyses, on a trigger |
 | AI dashboards + insights | `/dashboards` → From a sentence | `analytics/ai.ts`, validated by `enforceDashboardInvariants` |
 | Proposed pipelines | `/apps/new` → step 4 | `applications/generate.ts`, diffed against the deterministic template |
+| Cloud cost analysis | `/cloud` → Cost → Analyze this bill | `cloud-accounts/cost-analyze.ts`, validated by `enforceAnalysisInvariants` |
 
 Everything but the chat path goes through one primitive — `runOneShotJson` in
 `assistant/oneshot.ts` (fence-tolerant JSON, one corrective retry). That is the sanctioned way any
@@ -34,7 +35,7 @@ module asks the workspace model a structured question.
 
 ---
 
-## 2. Read tools — 39
+## 2. Read tools — 43
 
 Every tool calls the owning module's own loader with the **caller's identity**, so a tool can never
 reach past the person asking. Results are then redacted, string-clamped, array-clamped and
@@ -70,6 +71,27 @@ default a workspace may override.
 | `listCloudResources` | Connected cloud accounts/resources with non-secret config and health |
 | `listAutoFixExecutions` | Automated remediation/autofix execution history, guard skips, errors and dry-run status |
 | `listWorkflows` | Workflows with status and trigger kind |
+
+### Cloud cost — `tools.cloud.ts`
+
+`listCloudResources` said which accounts exist and could not say what any of them cost, so "why did
+the bill go up" had no answer that did not start with somebody pasting a screenshot. These four are
+that answer. Every one goes through the **same read cache** the `/cloud-accounts/:id/cost/*` routes
+use, because AWS Cost Explorer bills **$0.01 per request**: a reader who opens the Cost tab and then
+asks the assistant about it pays once.
+
+| Tool | What it answers |
+|---|---|
+| `getCloudCost` | One account's bill for a window: total, cost per service, budgets with actual and forecast spend |
+| `getCloudCostBreakdown` | The bill sliced by one dimension (usage type, region, instance type, tag, …), optionally narrowed to a single service, each group compared against the previous window of equal length |
+| `listCloudAccountResources` | Live inventory inside one account — what it is, where, how big — as opposed to what the platform deployed |
+| `getCloudCostSignals` | The model-free half: stopped instances still holding disks, load balancers with no healthy targets, NAT gateways, plus the provider's own rightsizing, commitment utilization, credits and anomalies |
+
+Reads only, and that is a decision rather than an omission. There is no cloud write path in the
+platform at all, and the first one must not be a model asking to terminate an instance — a cost
+recommendation is something a person acts on in their own console (§8, the line the agent command
+channel already sits behind). `getCloudCostSignals` returns `null` where a provider would not answer,
+never `0`: "no credits" and "we were refused credit access" are different facts.
 
 ### Analytics — `tools.analytics.ts`
 
@@ -253,6 +275,7 @@ subset is intersected with the caller's role, so a scope never widens what anyon
 | `log` | logs | `searchTraces` `getTrace` `listDataSources` |
 | `workflow` | workflow_builder | `listWorkflows` `listWorkflowRuns` `getWorkflowRun` `getTaskRunLogs` `draftWorkflow` `createWorkflow` `runWorkflow` |
 | `support_case` | incident | `getSupportCase` `listCaseMessages` `listCaseEvidence` `getCaseTimeline` `searchSupportCases` `searchTraces` `getTrace` `listApplications` `listDeployments` |
+| `cloud_account` | ops | `getCloudCost` `getCloudCostBreakdown` `getCloudCostSignals` `listCloudAccountResources` `listCloudResources` `listNodes` |
 
 10 modes: `ops` `logs` `metrics` `traces` `datasource` `model_registry` `incident` `analysis`
 `workflow_builder` `dashboard_builder`.
@@ -266,7 +289,8 @@ before the model's first word, since "why did it fail" is the question that open
 [models](../app/models/page.tsx) · [observe/[id]](../app/observe/[id]/page.tsx) ·
 [support/cases/[id]](../app/support/cases/[id]/page.tsx) ·
 [traces/[traceId]](../app/traces/[traceId]/page.tsx) ·
-[LogsExplorer](../components/telemetry/LogsExplorer.tsx).
+[LogsExplorer](../components/telemetry/LogsExplorer.tsx) ·
+[cloud → Cost](../components/cloud/CostInsights.tsx).
 
 ---
 
@@ -340,6 +364,7 @@ Three judgements worth keeping:
 | `listReleases` · `getRelease` | `pipelines/releases.ts`, `releases` table |
 | `listAutoFixExecutions` | `remediation_executions` + `remediation_policies` — "did the platform already try to fix this?" |
 | `listCloudResources` | `cloud_accounts` non-secret account/resource metadata |
+| `getCloudCost` · `getCloudCostBreakdown` · `listCloudAccountResources` · `getCloudCostSignals` | `cloud-accounts/drivers.ts` + `cost-detail.ts` + `cost-analyze.ts`, through the shared Cost Explorer read cache |
 | `getServiceGraph` | `monitored_services` plus active alert signals; dependency edges are empty until topology data exists |
 | `getSloStatus` | `observe/service.ts` `getSummary` plus stored SLO thresholds |
 | `getDashboard` (panels, not just the list) | `dashboards/service.ts` |

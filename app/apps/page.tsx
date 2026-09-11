@@ -5,9 +5,10 @@
 // wrapped without moving a row, so this page is useful on day one rather than
 // after a migration.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { LayoutGrid, Link2, Plus, Rocket, Search } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -23,6 +24,7 @@ import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { AppCard } from "@/components/apps/AppCard";
 import { InfrastructureCard } from "@/components/apps/InfrastructureCard";
+import { DeploymentsTab } from "@/components/deployments/panels";
 import {
   useAdoptApplication,
   useAdoptableSources,
@@ -41,6 +43,7 @@ const STATUS_FILTERS: { value: AppStatus | "all"; label: string }[] = [
 ];
 
 export default function ApplicationsPage() {
+  const [tab, setTab] = useState<"apps" | "activity">("apps");
   const [statusFilter, setStatusFilter] = useState<AppStatus | "all">("all");
   const [search, setSearch] = useState("");
   const [adoptOpen, setAdoptOpen] = useState(false);
@@ -67,6 +70,13 @@ export default function ApplicationsPage() {
       );
     });
   }, [items, search, statusFilter]);
+
+  // PLAN_13 S2 — `?tab=activity` is where `/deployments` now lands. Read after
+  // mount rather than through `useSearchParams`, which would force this page
+  // behind a Suspense boundary for one parameter.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "activity") setTab("activity");
+  }, []);
 
   const counts = useMemo(() => {
     const acc: Record<string, number> = { all: items.length };
@@ -100,6 +110,25 @@ export default function ApplicationsPage() {
         </div>
       </div>
 
+      <Tabs value={tab} onValueChange={(v) => setTab((v as "apps" | "activity") ?? "apps")}>
+        <TabsList>
+          <TabsTrigger value="apps">
+            <LayoutGrid className="h-4 w-4" />
+            Applications
+          </TabsTrigger>
+          {/* PLAN_13 S2 — the workspace-wide deploy feed. It used to be a page of
+              its own beside this one, which meant deploy history had two homes. */}
+          <TabsTrigger value="activity">
+            <Rocket className="h-4 w-4" />
+            Activity
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="activity">
+          <DeploymentsTab />
+        </TabsContent>
+
+        <TabsContent value="apps" className="space-y-6">
       {/* A6 §20 — what everything runs on, one screen, click-through to depth */}
       <InfrastructureCard />
 
@@ -169,6 +198,8 @@ export default function ApplicationsPage() {
           ))}
         </div>
       </QueryState>
+        </TabsContent>
+      </Tabs>
 
       {adoptOpen && (
         <AdoptDialog

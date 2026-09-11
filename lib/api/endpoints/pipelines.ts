@@ -216,6 +216,24 @@ export interface GitBranch {
   sha: string;
 }
 
+/**
+ * One commit as `/projects/:id/commits` returns it — the provider's own data,
+ * merged with the latest pipeline run for that sha, so a picker row can say
+ * whether the commit ever built.
+ */
+export interface ProjectCommit {
+  sha: string;
+  shortSha: string;
+  message: string;
+  author: string;
+  authorAvatar: string | null;
+  branch: string | null;
+  date: string | null;
+  /** the provider's permalink; "" when the payload omitted one */
+  url: string;
+  run: { id: string; number: number; status: PipelineRunStatus } | null;
+}
+
 export interface Domain {
   id: string;
   projectId: string;
@@ -269,7 +287,7 @@ export const pipelines = {
     remove: (id: string) => del<void>(`/projects/${id}`),
     branches: (id: string) => get<{ items: GitBranch[] }>(`/projects/${id}/branches`),
     commits: (id: string, query?: { branch?: string; limit?: number }) =>
-      get<{ items: unknown[] }>(`/projects/${id}/commits`, { query }),
+      get<{ items: ProjectCommit[] }>(`/projects/${id}/commits`, { query }),
     listSecrets: (id: string) => get<{ items: string[] }>(`/projects/${id}/secrets`),
     setSecret: (id: string, body: { key: string; value: string }) =>
       put<void>(`/projects/${id}/secrets`, { body }),

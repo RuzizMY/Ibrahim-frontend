@@ -7,7 +7,7 @@
 // statement" exists so the advanced user can check what that produced.
 
 import { useMemo, useState } from "react";
-import { Loader2, Play, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Loader2, Play, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -136,6 +136,17 @@ function parseValue(row: FilterRow): AnalyticsQuery["filters"] extends (infer F)
   return coerce(row.value) as never;
 }
 
+/** What a refusal code means to a reader, for the ones the broker and the compilers raise. */
+const REFUSAL_TITLES: Record<string, string> = {
+  side_too_large: "A side of this join is too large to read into the broker",
+  broker_timeout: "The broker ran out of time",
+  broker_error: "The analytics engine rejected the statement",
+  unsupported_on_elasticsearch: "Elasticsearch cannot express this",
+  unsupported_aggregation: "This aggregation is not available on this source",
+  metric_filter_unsupported: "Filtering on an aggregated value is not supported",
+  field_masked: "A field in this query is hidden from you by a policy",
+};
+
 export function QueryExplorer({ datasetId }: { datasetId: string }) {
   const fieldsQuery = useSemanticFields(datasetId);
   const preview = usePreviewAnalyticsQuery();
@@ -153,6 +164,10 @@ export function QueryExplorer({ datasetId }: { datasetId: string }) {
   const [limit, setLimit] = useState("100");
   const [result, setResult] = useState<AnalyticsResult | null>(null);
   const [showSql, setShowSql] = useState(false);
+  // FEDERATED_QUERY Tier B — a refusal is part of the result, not a passing
+  // toast: the broker says WHY (a side past the row ceiling, a statement the
+  // engine rejected) and the reader needs to still be looking at it.
+  const [refusal, setRefusal] = useState<{ code: string; message: string } | null>(null);
 
   const byKey = useMemo(() => new Map(fields.map((f) => [f.key, f])), [fields]);
   const canRun = dimensions.some((d) => d.field) || metrics.some((m) => m.field);
@@ -178,10 +193,12 @@ export function QueryExplorer({ datasetId }: { datasetId: string }) {
 
   const run = async () => {
     try {
+      setRefusal(null);
       setResult(await preview.mutateAsync(buildQuery()));
     } catch (err) {
       setResult(null);
-      toast.error(isApiError(err) ? err.message : "The query could not run");
+      if (isApiError(err)) setRefusal({ code: err.code, message: err.message });
+      else toast.error("The query could not run");
     }
   };
 
@@ -416,6 +433,17 @@ export function QueryExplorer({ datasetId }: { datasetId: string }) {
           </div>
         </CardContent>
       </Card>
+
+      {refusal && (
+        <div className="flex items-start gap-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+          <div className="space-y-1">
+            <p className="font-medium text-destructive">{REFUSAL_TITLES[refusal.code] ?? "The query was refused"}</p>
+            <p className="text-xs text-muted-foreground">{refusal.message}</p>
+            <p className="font-mono text-[10px] text-muted-foreground">{refusal.code}</p>
+          </div>
+        </div>
+      )}
 
       {result && (
         <Card>

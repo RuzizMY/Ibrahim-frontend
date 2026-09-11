@@ -4,6 +4,7 @@ import {
   defaultInlineContentSpecs,
   defaultStyleSpecs,
 } from "@blocknote/core";
+import { CommitRefInline } from "./CommitRefInline";
 
 /**
  * The editor schema, and the seam for custom blocks.
@@ -28,9 +29,19 @@ import {
  */
 export const schema = BlockNoteSchema.create({
   blockSpecs: { ...defaultBlockSpecs },
-  inlineContentSpecs: { ...defaultInlineContentSpecs },
+  inlineContentSpecs: { ...defaultInlineContentSpecs, commitRef: CommitRefInline },
   styleSpecs: { ...defaultStyleSpecs },
 });
 
 /** Every block type this bundle can render — the allow-list `buildTree` uses. */
 export const knownBlockTypes: ReadonlySet<string> = new Set(Object.keys(schema.blockSchema));
+
+/**
+ * The same allow-list, for inline content.
+ *
+ * Needed for the same reason as `knownBlockTypes` and with a sharper edge:
+ * BlockNote throws on an unknown INLINE type too, but nothing downgraded those,
+ * so the first page carrying a `commitRef` would white-screen any client still on
+ * an older bundle. `buildTree` sanitizes with this.
+ */
+export const knownInlineTypes: ReadonlySet<string> = new Set(Object.keys(schema.inlineContentSchema));

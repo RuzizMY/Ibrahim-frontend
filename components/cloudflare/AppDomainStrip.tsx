@@ -64,6 +64,8 @@ export function AppDomainStrip({ domain }: { domain: AppDomain }) {
   const zoneId = domain.zoneId ?? "";
   const [open, setOpen] = useState(false);
   const [confirmProxy, setConfirmProxy] = useState(false);
+  // The checkbox edits a draft; Apply writes it. null = "as the record says".
+  const [proxiedDraft, setProxiedDraft] = useState<boolean | null>(null);
 
   const zoneQuery = useCloudflareZone(accountId, zoneId, !!accountId && !!zoneId);
   // The record itself is only needed for the proxy state, so it waits for the
@@ -88,6 +90,8 @@ export function AppDomainStrip({ domain }: { domain: AppDomain }) {
     null;
   const ssl = sslQuery.data;
   const pack = ssl?.certificatePacks?.filter((p) => covers(p, domain.domain))[0] ?? null;
+  const proxiedWanted = proxiedDraft ?? record?.proxied ?? false;
+  const proxyDirty = !!record && proxiedWanted !== record.proxied;
 
   const setProxied = (proxied: boolean, acknowledgeProxyBreaksAcme = false) => {
     if (!record) return;
@@ -106,6 +110,7 @@ export function AppDomainStrip({ domain }: { domain: AppDomain }) {
       {
         onSuccess: () => {
           setConfirmProxy(false);
+          setProxiedDraft(null);
           toast.success(proxied ? "Proxied through Cloudflare" : "Serving DNS only");
         },
         onError: (err) => toast.error(isApiError(err) ? err.message : "Could not change the record"),
@@ -148,13 +153,30 @@ export function AppDomainStrip({ domain }: { domain: AppDomain }) {
             <label className="flex items-center gap-1.5">
               <input
                 type="checkbox"
-                checked={record?.proxied ?? false}
+                checked={proxiedWanted}
                 disabled={!record || updateM.isPending || !record.proxiable}
-                onChange={(e) => setProxied(e.target.checked)}
+                onChange={(e) => setProxiedDraft(e.target.checked)}
               />
               Proxy through Cloudflare
-              {updateM.isPending && <Loader2 className="h-3 w-3 animate-spin" />}
             </label>
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={!proxyDirty || updateM.isPending}
+              onClick={() => setProxied(proxiedWanted)}
+            >
+              {updateM.isPending && <Loader2 className="h-3 w-3 animate-spin" />}
+              Apply
+            </Button>
+            {proxyDirty && !updateM.isPending && (
+              <button
+                type="button"
+                className="text-muted-foreground underline-offset-2 hover:underline"
+                onClick={() => setProxiedDraft(null)}
+              >
+                discard
+              </button>
+            )}
 
             {record && !record.proxiable && (
               <span className="text-muted-foreground">

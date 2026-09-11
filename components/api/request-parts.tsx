@@ -20,7 +20,15 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { AUTH_TYPES, authForType, matchIndices, type ResolvedSendMode, type SendMode } from "@/lib/api-send";
+import {
+  AUTH_TYPES,
+  authForType,
+  formRows,
+  matchIndices,
+  serializeFormRows,
+  type ResolvedSendMode,
+  type SendMode,
+} from "@/lib/api-send";
 import { isLocalHost } from "@/lib/api-browser-send";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
@@ -29,7 +37,7 @@ import {
   useCanGovernEgress,
   useEgressAllowlist,
 } from "@/hooks/api/useEgress";
-import type { AuthType, KeyValue, RequestAuth } from "@/lib/api-collections";
+import type { AuthType, KeyValue, RequestAuth, RequestBody } from "@/lib/api-collections";
 import { cn } from "@/lib/utils";
 import {
   AlignLeft,
@@ -315,6 +323,51 @@ export function KVTable({
           <Plus className="h-3 w-3" />
           Add
         </Button>
+      </div>
+    </div>
+  );
+}
+
+// ─── Form body (rows, not free text) ──────────────────────────────────────
+
+/**
+ * A form body is key/value pairs, so it is edited as key/value pairs — the same
+ * table Params and Headers use. The rows are the source of truth; `content`
+ * keeps the urlencoded serialization beside them so the body is still readable
+ * as text (and so an item saved before this still round-trips).
+ */
+export function FormBodyTable({
+  body,
+  onChange,
+}: {
+  body: RequestBody;
+  onChange: (body: RequestBody) => void;
+}) {
+  const rows = formRows(body);
+  const commit = (next: KeyValue[]) => onChange({ ...body, form: next, content: serializeFormRows(next) });
+  const serialized = serializeFormRows(rows);
+
+  return (
+    <div className="flex flex-col h-full min-h-0">
+      <KVTable
+        rows={rows}
+        onChange={(i, field, value) => commit(rows.map((r, idx) => (idx === i ? { ...r, [field]: value } : r)))}
+        onDelete={(i) => commit(rows.filter((_, idx) => idx !== i))}
+        onAdd={() => commit([...rows, { key: "", value: "", enabled: true }])}
+        placeholder={body.mode === "form-data" ? "No form fields" : "No urlencoded fields"}
+      />
+      <div className="shrink-0 border-t border-border/30 px-3 py-1.5 text-[11px] text-muted-foreground">
+        {body.mode === "form-data" ? (
+          <span>
+            Sent as <code className="font-mono">multipart/form-data</code> — text values only, no file parts.
+          </span>
+        ) : serialized ? (
+          <span className="font-mono truncate block text-foreground/60">{serialized}</span>
+        ) : (
+          <span>
+            Sent as <code className="font-mono">application/x-www-form-urlencoded</code>.
+          </span>
+        )}
       </div>
     </div>
   );

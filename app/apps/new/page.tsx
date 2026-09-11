@@ -52,7 +52,7 @@ import {
 } from "@/components/ui/select";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
-import { DeployTargetPicker } from "@/components/apps/DeployTargetPicker";
+import { RunPlacement } from "@/components/apps/RunPlacement";
 import { PipelineDiffList } from "@/components/apps/PipelineDiffList";
 import {
   useCreateApplication,
@@ -60,7 +60,9 @@ import {
   useGeneratePipeline,
 } from "@/hooks/api/useApplications";
 import { useGitBranches, useGitConnections, useGitRepos } from "@/hooks/api/usePipelines";
+import { useDeployTargets } from "@/hooks/api/useDeployments";
 import type {
+  AppConfig,
   AppEnvSlot,
   AppKind,
   DetectionResult,
@@ -107,7 +109,10 @@ const TEMPLATES: { id: PipelineTemplate; title: string; summary: string }[] = [
   },
 ];
 
-const STEPS = ["What you're deploying", "Where the code lives", "Review configuration", "How it gets built"];
+// PLAN_13 S3 — two steps, not four. The kind picker that opened the wizard was
+// a question detection answers a moment later, and "review configuration" and
+// "how it gets built" were two pages of the same confirmation.
+const STEPS = ["Connect the repo", "Confirm & deploy"];
 
 export default function NewApplicationPage() {
   const router = useRouter();
@@ -115,6 +120,7 @@ export default function NewApplicationPage() {
 
   // step 1
   const [name, setName] = useState("");
+  const [nameTouched, setNameTouched] = useState(false);
   const [kind, setKind] = useState<AppKind>("web");
   const [kindTouched, setKindTouched] = useState(false);
 
@@ -134,6 +140,9 @@ export default function NewApplicationPage() {
   const [port, setPort] = useState("");
   const [rootDir, setRootDir] = useState("");
   const [targetId, setTargetId] = useState<string | null>(null);
+  // PLAN_13 S1 — the HOW half of the placement question. `container` is the
+  // default and what every application created before PLAN_13 reads as.
+  const [placement, setPlacement] = useState<AppConfig>({ runtime: "container" });
   const [withStaging, setWithStaging] = useState(false);
   const [withDev, setWithDev] = useState(false);
 
@@ -147,6 +156,7 @@ export default function NewApplicationPage() {
   const connections = connectionsQuery.data?.items ?? [];
   const reposQuery = useGitRepos(connectionId, repoSearch || undefined);
   const branchesQuery = useGitBranches(connectionId, repo);
+  const targets = useDeployTargets({ limit: 100 }).data?.items ?? [];
   const detectM = useDetectRepo();
   const createM = useCreateApplication();
   const generateM = useGeneratePipeline();
@@ -205,11 +215,12 @@ export default function NewApplicationPage() {
   };
 
   const goToReview = () => {
-    setStep(2);
+    setStep(1);
     if (!skippedSource) runDetect();
   };
 
-  const appConfig = () => ({
+  const appConfig = (): AppConfig => ({
+    ...placement,
     installCommand: installCommand.trim() || null,
     buildCommand: buildCommand.trim() || null,
     startCommand: startCommand.trim() || null,
@@ -308,6 +319,20 @@ export default function NewApplicationPage() {
 
   const canLeaveStep1 = name.trim().length > 0;
   const canLeaveStep2 = skippedSource || (!!connectionId && !!repo);
+  // only ever used to preview a generated deploy script, so a rough slug is
+  // enough — the server assigns the real one
+  const slugPreview = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "app";
+  const runtimeLabel: Record<string, string> = {
+    container: "as a container",
+    script: `as a process on the host (${placement.scriptRecipe ?? "pm2"})`,
+    static: "as static files",
+    managed: "by the provider",
+  };
+  const placementSummary = targetId
+    ? `Deploys to ${targets.find((t) => t.id === targetId)?.name ?? "the selected target"} ${
+        runtimeLabel[placement.runtime ?? "container"]
+      }`
+    : "Nowhere to deploy yet — pick where and how it runs";
 
   return (
     <div className="p-6 space-y-6 max-w-3xl">
@@ -355,66 +380,8 @@ export default function NewApplicationPage() {
         ))}
       </div>
 
-      {/* ── Step 1: kind + name ── */}
+      {/* ── Step 1: connect the repository ── */}
       {step === 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">What are you deploying?</CardTitle>
-            <CardDescription>This decides how we build it. You can change it later.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="grid gap-3 sm:grid-cols-2">
-              {KINDS.map((k) => {
-                const Icon = k.icon;
-                return (
-                  <button
-                    key={k.value}
-                    onClick={() => {
-                      setKind(k.value);
-                      setKindTouched(true);
-                    }}
-                    className={cn(
-                      "flex items-start gap-3 rounded-xl border p-3 text-left transition-colors",
-                      kind === k.value
-                        ? "border-primary/60 bg-primary/5"
-                        : "border-border/60 hover:border-primary/40"
-                    )}
-                  >
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                      <Icon className="h-4 w-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-sm">{k.label}</div>
-                      <div className="text-xs text-muted-foreground">{k.hint}</div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="space-y-1.5">
-              <span className="text-xs text-muted-foreground">Application name</span>
-              <Input
-                autoFocus
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && canLeaveStep1 && setStep(1)}
-                placeholder="e.g. Checkout API"
-                className="h-8 text-xs"
-              />
-            </div>
-
-            <div className="flex justify-end">
-              <Button size="sm" disabled={!canLeaveStep1} onClick={() => setStep(1)}>
-                Continue
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* ── Step 2: source ── */}
-      {step === 1 && (
         <Card>
           <CardHeader>
             <CardTitle className="text-sm">Where does the code live?</CardTitle>
@@ -423,6 +390,7 @@ export default function NewApplicationPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
+
             <QueryState
               isLoading={connectionsQuery.isLoading}
               isError={connectionsQuery.isError}
@@ -483,6 +451,9 @@ export default function NewApplicationPage() {
                             onClick={() => {
                               setRepo(r.fullName);
                               setBranch(r.defaultBranch);
+                              // the repository name is the name people would have
+                              // typed; asking first meant asking with no context
+                              if (!nameTouched) setName(prettyName(r.fullName));
                             }}
                             className={cn(
                               "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs",
@@ -523,6 +494,22 @@ export default function NewApplicationPage() {
               </div>
             </QueryState>
 
+            {/* Named last, and prefilled from the repository: asking for a name
+                before knowing which repo it is was a question with no context. */}
+            <div className="space-y-1.5">
+              <span className="text-xs text-muted-foreground">Application name</span>
+              <Input
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setNameTouched(true);
+                }}
+                onKeyDown={(e) => e.key === "Enter" && canLeaveStep1 && canLeaveStep2 && goToReview()}
+                placeholder="e.g. Checkout API"
+                className="h-8 text-xs"
+              />
+            </div>
+
             <div className="flex items-center justify-between">
               <Button
                 variant="ghost"
@@ -530,33 +517,34 @@ export default function NewApplicationPage() {
                 onClick={() => {
                   setSkippedSource(true);
                   setRepo("");
-                  setStep(2);
+                  setStep(1);
                 }}
               >
                 Skip — connect later
               </Button>
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" onClick={() => setStep(0)}>
-                  Back
-                </Button>
-                <Button
-                  size="sm"
-                  disabled={!canLeaveStep2}
-                  onClick={() => {
-                    setSkippedSource(false);
-                    goToReview();
-                  }}
-                >
-                  Continue
-                </Button>
-              </div>
+              <Button
+                size="sm"
+                disabled={!canLeaveStep2 || !canLeaveStep1}
+                onClick={() => {
+                  setSkippedSource(false);
+                  goToReview();
+                }}
+              >
+                Continue
+              </Button>
             </div>
           </CardContent>
         </Card>
       )}
 
-      {/* ── Step 3: review ── */}
-      {step === 2 && (
+      {/* ── Step 2: confirm & deploy ──
+          PLAN_13 S3. This used to be two steps ("review configuration", "how it
+          gets built") on top of a kind picker that step two's detection then
+          answered again. It is one page of SENTENCES now: everything detection
+          worked out, stated in a line, each with its own Change. A beginner reads
+          four lines and presses Create; an operator opens the one that is wrong.
+          Nothing was removed — every control is still here, one click in. */}
+      {step === 1 && (
         <div className="space-y-4">
           {!skippedSource && (
             <DetectionCard
@@ -603,16 +591,52 @@ export default function NewApplicationPage() {
             </Card>
           )}
 
+
           <Card>
             <CardHeader>
-              <CardTitle className="text-sm">Build &amp; run</CardTitle>
-              <CardDescription>
-                {detection && !detection.needsReview
-                  ? "Detected from your repository — change anything that looks wrong."
-                  : "Tell us how to build and start this application."}
-              </CardDescription>
+              <CardTitle className="text-sm">Ready to create</CardTitle>
+              <CardDescription>Check each line. Change anything that looks wrong.</CardDescription>
             </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-2">
+            <CardContent className="divide-y divide-border/60">
+              <Reveal
+                summary={
+                  buildCommand.trim() || startCommand.trim()
+                    ? `${KINDS.find((k) => k.value === kind)?.label ?? "App"}, built with ${
+                        buildCommand.trim() || "no build step"
+                      } and started with ${startCommand.trim() || "its default command"}`
+                    : "How to build and start it — we could not work this out"
+                }
+                warn={!buildCommand.trim() && !startCommand.trim()}
+              >
+                <div className="space-y-4">
+                  <div>
+                    <p className="mb-2 text-xs text-muted-foreground">What kind of application is this?</p>
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      {KINDS.map((k) => {
+                        const Icon = k.icon;
+                        return (
+                          <button
+                            key={k.value}
+                            onClick={() => {
+                              setKind(k.value);
+                              setKindTouched(true);
+                            }}
+                            className={cn(
+                              "flex items-center gap-2 rounded-lg border p-2 text-left text-xs transition-colors",
+                              kind === k.value
+                                ? "border-primary/60 bg-primary/5"
+                                : "border-border/60 hover:border-primary/40",
+                            )}
+                          >
+                            <Icon className="h-3.5 w-3.5 shrink-0 text-primary" />
+                            <span className="truncate">{k.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+
               <Field label="Install command" value={installCommand} onChange={setInstallCommand} placeholder="npm install" />
               <Field label="Build command" value={buildCommand} onChange={setBuildCommand} placeholder="npm run build" />
               <Field label="Start command" value={startCommand} onChange={setStartCommand} placeholder="npm run start" />
@@ -624,97 +648,47 @@ export default function NewApplicationPage() {
                 placeholder="repository root"
                 className="sm:col-span-2"
               />
-            </CardContent>
-          </Card>
+                              </div>
+                </div>
+              </Reveal>
 
-          {/* PLAN_6 × PLAN_7 — said once, here, because it is the one thing a user
-              would otherwise go looking for a settings page to turn on */}
-          <Card className="border-border/60 bg-muted/20">
-            <CardContent className="flex items-start gap-2 p-4 text-xs text-muted-foreground">
-              <Activity className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
-              <span>
-                Logs, traces and metrics need no setup. Every deploy stamps this application&apos;s identity
-                onto the workload, so its output shows up under its own Logs tab and it is monitored as a
-                service — from the health check once a domain is live, and from its own telemetry before that.
-              </span>
-            </CardContent>
-          </Card>
-
-          {/* §16 — the deploy target. Asked here because it is the one answer the
-              first Deploy cannot invent: it decides which driver provisions the
-              deploy service, and there is no default that is right for everyone. */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm">Where it runs</CardTitle>
-              <CardDescription>
-                The machine or platform this deploys onto. Every environment starts here — you can point
-                staging somewhere else later.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <DeployTargetPicker value={targetId} onChange={setTargetId} allowNone autoSelectDefault />
-              {!targetId && (
-                <p className="text-xs text-amber-500">
-                  Without a target the application is created, but Deploy will refuse until one is set on
-                  the Environment tab.
-                </p>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm">Environments</CardTitle>
-              <CardDescription>Production always exists. Add the others if you use them.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                <input type="checkbox" checked disabled className="accent-primary" />
-                Production — deploys {branch || "main"}
-              </label>
-              <label className="flex cursor-pointer items-center gap-2 text-xs">
-                <input
-                  type="checkbox"
-                  checked={withStaging}
-                  onChange={(e) => setWithStaging(e.target.checked)}
-                  className="accent-primary"
+              {/* PLAN_13 S1 — WHERE it runs and WHAT runs there, the two halves of
+                  one question. The workspace default answers the first and
+                  `container` the second, so this line usually needs no opening. */}
+              <Reveal
+                summary={placementSummary}
+                warn={!targetId}
+              >
+                <RunPlacement
+                  slug={slugPreview}
+                  value={{ targetId, config: placement }}
+                  onChange={(next) => {
+                    setTargetId(next.targetId);
+                    setPlacement(next.config);
+                    // a pipeline proposed for a different runtime is not a
+                    // proposal for this one
+                    setProposal(null);
+                    setUseProposal(false);
+                  }}
+                  allowNone
+                  autoSelectDefault
                 />
-                Staging
-              </label>
-              <label className="flex cursor-pointer items-center gap-2 text-xs">
-                <input
-                  type="checkbox"
-                  checked={withDev}
-                  onChange={(e) => setWithDev(e.target.checked)}
-                  className="accent-primary"
-                />
-                Development
-              </label>
-            </CardContent>
-          </Card>
+                {!targetId && (
+                  <p className="mt-2 text-xs text-amber-500">
+                    Without a target the application is created, but Deploy will refuse until one is set on the
+                    Environment tab.
+                  </p>
+                )}
+              </Reveal>
 
-          <div className="flex justify-between">
-            <Button variant="outline" size="sm" onClick={() => setStep(1)}>
-              Back
-            </Button>
-            <Button size="sm" disabled={detectM.isPending} onClick={() => setStep(3)}>
-              Continue
-            </Button>
-          </div>
-        </div>
-      )}
+              <Reveal
+                summary={`Builds on every push to ${branch || "main"}, using the ${
+                  TEMPLATES.find((t) => t.id === template)?.title ?? template
+                } pipeline`}
+              >
+                <div className="space-y-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
 
-      {/* ── Step 4: pipeline (R5 §9 · §38) ── */}
-      {step === 3 && (
-        <div className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm">How it gets built</CardTitle>
-              <CardDescription>
-                Every push to {branch || "main"} runs this. You can change it later on the Pipeline tab.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-2">
               {TEMPLATES.map((t) => (
                 <button
                   key={t.id}
@@ -740,9 +714,7 @@ export default function NewApplicationPage() {
                   <div className="text-xs text-muted-foreground">{t.summary}</div>
                 </button>
               ))}
-            </CardContent>
-          </Card>
-
+                              </div>
           {/* §38 — the model proposes, the schema decides, the user reads the diff */}
           {!skippedSource && (
             <Card>
@@ -820,21 +792,65 @@ export default function NewApplicationPage() {
             </Card>
           )}
 
+                </div>
+              </Reveal>
+
+              <Reveal
+                summary={`Environments: production${withStaging ? " · staging" : ""}${withDev ? " · development" : ""}`}
+              >
+                <div className="space-y-2">
+                  <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <input type="checkbox" checked disabled className="accent-primary" />
+                    Production — deploys {branch || "main"}
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={withStaging}
+                      onChange={(e) => setWithStaging(e.target.checked)}
+                      className="accent-primary"
+                    />
+                    Staging
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={withDev}
+                      onChange={(e) => setWithDev(e.target.checked)}
+                      className="accent-primary"
+                    />
+                    Development
+                  </label>
+                </div>
+              </Reveal>
+            </CardContent>
+          </Card>
+
+          {/* PLAN_6 × PLAN_7 — said once, here, because it is the one thing a user
+              would otherwise go looking for a settings page to turn on */}
+          <Card className="border-border/60 bg-muted/20">
+            <CardContent className="flex items-start gap-2 p-4 text-xs text-muted-foreground">
+              <Activity className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
+              <span>
+                Logs, traces and metrics need no setup. Every deploy stamps this application&apos;s identity
+                onto the workload, so its output shows up under its own Logs tab and it is monitored as a
+                service — from the health check once a domain is live, and from its own telemetry before that.
+              </span>
+            </CardContent>
+          </Card>
+
           <div className="flex justify-between">
-            <Button variant="outline" size="sm" onClick={() => setStep(2)}>
+            <Button variant="outline" size="sm" onClick={() => setStep(0)}>
               Back
             </Button>
-            <Button
-              size="sm"
-              disabled={createM.isPending || generateM.isPending}
-              onClick={submit}
-            >
+            <Button size="sm" disabled={createM.isPending || generateM.isPending || detectM.isPending} onClick={submit}>
               {(createM.isPending || generateM.isPending) && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               Create application
             </Button>
           </div>
         </div>
       )}
+
     </div>
   );
 }
@@ -964,6 +980,51 @@ function Field({
         placeholder={placeholder}
         className="h-8 font-mono text-xs"
       />
+    </div>
+  );
+}
+
+/** "org/checkout-api" → "Checkout Api". A starting point, not a decision. */
+function prettyName(fullName: string): string {
+  const leaf = fullName.split("/").pop() ?? fullName;
+  return leaf
+    .replace(/[-_.]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/**
+ * One line of the confirmation, and the control behind it.
+ *
+ * The wizard's job at this point is to be READ, not filled in: detection has
+ * already answered, and a form of open boxes invites re-typing what is already
+ * right. So each decision states itself in a sentence and opens only when
+ * somebody disagrees with it.
+ */
+function Reveal({
+  summary,
+  warn,
+  children,
+}: {
+  summary: string;
+  warn?: boolean;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="py-3 first:pt-0 last:pb-0">
+      <div className="flex items-start justify-between gap-3">
+        <p className={cn("text-xs", warn ? "text-amber-500" : "text-muted-foreground")}>{summary}</p>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="shrink-0 text-xs text-primary hover:underline"
+        >
+          {open ? "Done" : "Change"}
+        </button>
+      </div>
+      {open && <div className="mt-3">{children}</div>}
     </div>
   );
 }

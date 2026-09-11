@@ -28,6 +28,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { QueryState } from "@/components/api/QueryState";
+import { DatasetJoinsPanel } from "@/components/analytics/DatasetJoinsPanel";
 import { QueryExplorer } from "@/components/analytics/QueryExplorer";
 import { SemanticFieldsPanel } from "@/components/analytics/SemanticFieldsPanel";
 import { DatasetPoliciesPanel } from "@/components/analytics/DatasetPoliciesPanel";
@@ -426,8 +427,9 @@ export default function DatasetDetailPage() {
                 </Card>
               </TabsContent>
 
-              <TabsContent value="fields">
+              <TabsContent value="fields" className="space-y-6">
                 <SemanticFieldsPanel datasetId={dataset.id} />
+                <DatasetJoinsPanel datasetId={dataset.id} />
               </TabsContent>
 
               <TabsContent value="explore">

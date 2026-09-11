@@ -8,7 +8,7 @@
 
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRightLeft, GitBranch, Loader2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRightLeft, GitBranch, Loader2, Save, ShieldCheck } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -23,7 +23,8 @@ import { Label } from "@/components/ui/label";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { AppTabs } from "@/components/apps/AppTabs";
-import { DeployTargetPicker } from "@/components/apps/DeployTargetPicker";
+import { RunPlacement } from "@/components/apps/RunPlacement";
+import { TrafficRouterSettings, awsRouterReady } from "@/components/apps/TrafficRouterSettings";
 import { EnvVarEditor } from "@/components/apps/EnvVarEditor";
 import { PromoteVarsDialog } from "@/components/apps/PromoteVarsDialog";
 import {
@@ -31,9 +32,17 @@ import {
   useApplication,
   useDeployApplication,
   useUpdateAppEnvironment,
+  useUpdateApplication,
 } from "@/hooks/api/useApplications";
+import { useDeployTargets } from "@/hooks/api/useDeployments";
 import { isApiError } from "@/lib/api";
-import type { AppEnvironment } from "@/lib/api/endpoints/applications";
+import type {
+  AppConfig,
+  AppEnvironment,
+  Application,
+  TrafficRouterConfig,
+  UpdateEnvironmentInput,
+} from "@/lib/api/endpoints/applications";
 import { cn } from "@/lib/utils";
 
 export default function ApplicationEnvironmentPage({ params }: { params: Promise<{ id: string }> }) {
@@ -45,13 +54,9 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
 
   const environments = appQuery.data?.environments ?? [];
   // default to production: it is the environment people come here worried about
-  useEffect(() => {
-    if (envId || environments.length === 0) return;
-    setEnvId((environments.find((e) => e.slot === "production") ?? environments[0])!.id);
-  }, [envId, environments]);
-
-  const environment = environments.find((e) => e.id === envId) ?? null;
-  const varsQuery = useAppVars(id, envId);
+  const selectedEnvId = envId ?? (environments.find((e) => e.slot === "production") ?? environments[0])?.id ?? null;
+  const environment = environments.find((e) => e.id === selectedEnvId) ?? null;
+  const varsQuery = useAppVars(id, selectedEnvId);
 
   const deploy = () => {
     if (!environment) return;
@@ -137,7 +142,9 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
             </Card>
 
             <EnvironmentSettings
+              key={environment.id}
               appId={id}
+              application={appQuery.data ?? null}
               environment={environment}
               provisioned={!!appQuery.data?.serviceId}
             />
@@ -166,35 +173,108 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
  * §16 — the deploy rules of one environment: which branch lands here, whether it
  * lands on its own, and whether a human has to say yes first. `requiresApproval`
  * is the gate the A7 "Safe" template consumes; it is set here.
+ *
+ * One draft, one Save. Nothing on this card writes when it is clicked: a toggle,
+ * the target picker and the rollout options all edit a local copy, and the
+ * footer's Save sends whatever differs from the server — the environment fields
+ * to the environment row, the runtime config to the application row. Discard
+ * throws the draft away.
  */
+interface RulesDraft {
+  branchPattern: string;
+  targetId: string | null;
+  trafficRouter: TrafficRouterConfig | null;
+  autoDeploy: boolean;
+  requiresApproval: boolean;
+}
+
+const rulesOf = (env: AppEnvironment): RulesDraft => ({
+  branchPattern: env.branchPattern,
+  targetId: env.targetId,
+  trafficRouter: env.trafficRouter ?? null,
+  autoDeploy: env.autoDeploy,
+  requiresApproval: env.requiresApproval,
+});
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
 function EnvironmentSettings({
   appId,
+  application,
   environment,
   provisioned,
 }: {
   appId: string;
+  application: Application | null;
   environment: AppEnvironment;
   provisioned: boolean;
 }) {
-  const [branch, setBranch] = useState(environment.branchPattern);
   const update = useUpdateAppEnvironment();
+  const updateApp = useUpdateApplication();
+  const targetsQuery = useDeployTargets({ limit: 100 });
 
-  useEffect(() => setBranch(environment.branchPattern), [environment.id, environment.branchPattern]);
+  const storedRules = rulesOf(environment);
+  const storedConfig = (application?.config ?? {}) as AppConfig;
+  const [rules, setRules] = useState<RulesDraft>(storedRules);
+  const [config, setConfig] = useState<AppConfig>(storedConfig);
+  const saving = update.isPending || updateApp.isPending;
 
-  const patch = (body: Parameters<typeof update.mutate>[0]["body"]) =>
-    update.mutate(
-      { id: appId, envId: environment.id, body },
-      {
-        onSuccess: () => toast.success(`${environment.name} updated`),
-        onError: (err) => toast.error(isApiError(err) ? err.message : "Could not update the environment"),
-      },
-    );
+  // re-seed when the server's answer changes under us (a save landed, another
+  // tab, a deploy that reconciled the config) — but never while a save is in flight
+  useEffect(() => {
+    if (!saving) {
+      setRules(storedRules);
+      setConfig(storedConfig);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [environment.id, application?.id, JSON.stringify(storedRules), JSON.stringify(storedConfig)]);
+
+  // the target the DRAFT names, so the rollout options follow the picker before Save
+  const target = (targetsQuery.data?.items ?? []).find((t) => t.id === rules.targetId) ?? null;
+
+  const envBody: UpdateEnvironmentInput = {};
+  if (rules.branchPattern !== storedRules.branchPattern) envBody.branchPattern = rules.branchPattern;
+  if (rules.targetId !== storedRules.targetId) envBody.targetId = rules.targetId;
+  if (!same(rules.trafficRouter, storedRules.trafficRouter)) envBody.trafficRouter = rules.trafficRouter;
+  if (rules.autoDeploy !== storedRules.autoDeploy) envBody.autoDeploy = rules.autoDeploy;
+  if (rules.requiresApproval !== storedRules.requiresApproval) envBody.requiresApproval = rules.requiresApproval;
+  const envDirty = Object.keys(envBody).length > 0;
+  const configDirty = !same(config, storedConfig);
+  const dirty = envDirty || configDirty;
+
+  const branchEmpty = rules.branchPattern.trim().length === 0;
+  const routerIncomplete = rules.trafficRouter?.type === "aws_alb" && !awsRouterReady(rules.trafficRouter);
+  const blocked = branchEmpty || routerIncomplete;
+
+  const discard = () => {
+    setRules(storedRules);
+    setConfig(storedConfig);
+  };
+
+  const save = async () => {
+    if (!dirty || blocked) return;
+    try {
+      if (envDirty) {
+        await update.mutateAsync({ id: appId, envId: environment.id, body: envBody });
+      }
+      if (configDirty) {
+        await updateApp.mutateAsync({ id: appId, body: { config } });
+      }
+      toast.success(
+        configDirty
+          ? `${environment.name} updated — how it runs takes effect on the next deploy`
+          : `${environment.name} updated`,
+      );
+    } catch (err) {
+      toast.error(isApiError(err) ? err.message : "Could not save the deploy rules");
+    }
+  };
 
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-sm">Deploy rules</CardTitle>
-        <CardDescription>What reaches {environment.name}, and how</CardDescription>
+        <CardDescription>What reaches {environment.name}, and how. Nothing changes until you press Save.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-end gap-3">
@@ -203,62 +283,124 @@ function EnvironmentSettings({
             <div className="flex items-center gap-2">
               <GitBranch className="h-3.5 w-3.5 text-muted-foreground" />
               <Input
-                value={branch}
+                value={rules.branchPattern}
                 className="w-48 font-mono text-xs"
-                onChange={(e) => setBranch(e.target.value)}
+                disabled={saving}
+                onChange={(e) => setRules({ ...rules, branchPattern: e.target.value })}
               />
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={branch === environment.branchPattern || update.isPending}
-                onClick={() => patch({ branchPattern: branch })}
-              >
-                {update.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Save"}
-              </Button>
             </div>
+            {branchEmpty && <p className="text-xs text-destructive">A branch pattern is required.</p>}
           </div>
         </div>
 
-        {/* Where this environment runs. Until the app is provisioned this is the
-            answer the first Deploy needs — with no target it fails outright. Once
-            provisioned the deploy service holds the target, so the note says so
-            rather than letting the picker imply it can move a running app. */}
-        <div className="space-y-1.5 rounded-lg border border-border/60 p-3">
-          <Label className="text-xs">Where it runs</Label>
-          <DeployTargetPicker
-            value={environment.targetId}
-            onChange={(targetId) => patch({ targetId })}
-            disabled={update.isPending}
-          />
-          {!environment.targetId && (
-            <p className="text-xs text-amber-500">
-              {environment.name} has no deploy target. Deploying will fail with
-              &ldquo;target_required&rdquo; until one is picked.
-            </p>
-          )}
-          {provisioned && (
-            <p className="text-xs text-muted-foreground">
-              This application is already provisioned, so its deploys keep running on the target its deploy
-              service was created with. Changing this moves environment-scoped operations (scaling, domains,
-              shell), not a live deployment.
-            </p>
-          )}
-        </div>
+        {/* PLAN_13 S1 — where it runs AND what runs there, the two halves of one
+            question. Until the app is provisioned this is the answer the first
+            Deploy needs; with no target it fails outright. Once provisioned the
+            deploy service holds the target, so the note says so rather than
+            letting the picker imply it can move a live deployment. */}
+        <Placement
+          application={application}
+          environment={environment}
+          provisioned={provisioned}
+          value={{ targetId: rules.targetId, config }}
+          onChange={(next) => {
+            if (next.targetId !== rules.targetId) setRules({ ...rules, targetId: next.targetId });
+            setConfig(next.config);
+          }}
+          busy={saving}
+        />
+
+        <TrafficRouterSettings
+          environment={environment}
+          targetType={target?.type ?? null}
+          busy={saving}
+          value={rules.trafficRouter}
+          onChange={(trafficRouter) => setRules({ ...rules, trafficRouter })}
+        />
 
         <Toggle
           label="Deploy automatically on push"
-          hint={`Every push to ${environment.branchPattern} builds and deploys into ${environment.name}.`}
-          value={environment.autoDeploy}
-          onChange={(v) => patch({ autoDeploy: v })}
+          hint={`Every push to ${rules.branchPattern || "the branch"} builds and deploys into ${environment.name}.`}
+          value={rules.autoDeploy}
+          disabled={saving}
+          onChange={(v) => setRules({ ...rules, autoDeploy: v })}
         />
         <Toggle
           label="Require approval before deploying"
           hint="A deploy waits until someone approves it. Use this on the environment your users see."
-          value={environment.requiresApproval}
-          onChange={(v) => patch({ requiresApproval: v })}
+          value={rules.requiresApproval}
+          disabled={saving}
+          onChange={(v) => setRules({ ...rules, requiresApproval: v })}
         />
+
+        <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-4">
+          <Button size="sm" disabled={!dirty || blocked || saving} onClick={save}>
+            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+            Save changes
+          </Button>
+          <Button size="sm" variant="ghost" disabled={!dirty || saving} onClick={discard}>
+            Discard
+          </Button>
+          {dirty && !blocked && (
+            <span className="text-xs text-muted-foreground">Unsaved changes</span>
+          )}
+          {routerIncomplete && (
+            <span className="text-xs text-amber-500">
+              Finish the AWS load balancer fields before saving.
+            </span>
+          )}
+        </div>
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * The two questions, and the two rows they write to.
+ *
+ * `targetId` lives on the ENVIRONMENT (this app may be on a cluster in
+ * production and a single host in dev) and the runtime lives on the
+ * APPLICATION (what it IS does not change between environments). Both halves
+ * are edited here as one draft and written by the card's Save — this component
+ * never calls the API itself.
+ */
+function Placement({
+  application,
+  environment,
+  provisioned,
+  value,
+  onChange,
+  busy,
+}: {
+  application: Application | null;
+  environment: AppEnvironment;
+  provisioned: boolean;
+  value: { targetId: string | null; config: AppConfig };
+  onChange: (next: { targetId: string | null; config: AppConfig }) => void;
+  busy?: boolean;
+}) {
+  return (
+    <div className="space-y-3 rounded-lg border border-border/60 p-3">
+      <RunPlacement
+        slug={application?.slug ?? "app"}
+        value={value}
+        onChange={onChange}
+        disabled={busy}
+      />
+      {!value.targetId && (
+        <p className="text-xs text-amber-500">
+          {environment.name} has no deploy target. Deploying will fail with
+          &ldquo;target_required&rdquo; until one is picked.
+        </p>
+      )}
+      {provisioned && (
+        <p className="text-xs text-muted-foreground">
+          This application is already provisioned, so its deploys keep running on the target its deploy service
+          was created with. Changing where it runs moves environment-scoped operations (scaling, domains,
+          shell), not a live deployment.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -266,11 +408,13 @@ function Toggle({
   label,
   hint,
   value,
+  disabled,
   onChange,
 }: {
   label: string;
   hint: string;
   value: boolean;
+  disabled?: boolean;
   onChange: (value: boolean) => void;
 }) {
   return (
@@ -282,6 +426,7 @@ function Toggle({
       <Button
         variant="outline"
         size="sm"
+        disabled={disabled}
         className={cn(value && "border-emerald-500 text-emerald-500")}
         onClick={() => onChange(!value)}
       >
