@@ -120,7 +120,19 @@ const TOC: TocGroup[] = [
     group: "More tools",
     items: [
       { id: "assistant", title: "AI assistant" },
-      { id: "support", title: "Support desk" },
+    ],
+  },
+  {
+    group: "Support desk",
+    items: [
+      { id: "support", title: "Overview & SLAs" },
+      { id: "support-widget", title: "Embed the website widget" },
+      { id: "support-channels", title: "Channels" },
+      { id: "support-cases", title: "Replies, notes & commits" },
+      { id: "support-ai", title: "AI triage & correlation" },
+      { id: "support-answers", title: "Answering questions" },
+      { id: "support-automation", title: "Automate with workflows" },
+      { id: "support-portal", title: "Customer portal & settings" },
     ],
   },
   {
@@ -630,6 +642,7 @@ export default function DocsPage() {
                   ["Analytics", "Datasets, 25+ visualization types and a drag-and-drop dashboard studio with sharing and embedding."],
                   ["APIs", "API Catalog, a Postman-style client, environments, a runner, mock servers and SQL-backed endpoints."],
                   ["Machine learning", "Model Registry, feature extraction pipelines, experiments and training jobs."],
+                  ["Support desk", "Website widget, email and chat channels, AI triage, workflows and a customer portal — tied to your deploys and traces."],
                 ]}
               />
               <p>Not sure where to begin? Pick what you want to do first:</p>
@@ -1585,17 +1598,523 @@ LIMIT 50;`}
               <DocImage alt="Assistant conversation with tool calls" file="assistant.png" />
             </DocSection>
 
-            <DocSection id="support" eyebrow="More tools" title="Support desk">
+            {/* ─── Support desk ───────────────────────────────────────── */}
+            <DocSection id="support" eyebrow="Support desk" title="Support desk overview">
               <p>
-                A help desk connected to your technical data. Customer messages from email, Telegram, Slack, WhatsApp or the
-                browser widget become <strong>cases</strong> with SLAs.
+                A help desk that lives next to your technical data. Customer problems arrive from your website, email or chat
+                apps and become <strong>cases</strong>. Agents answer them, AI helps triage and investigate, workflows automate
+                the routine, and every case can be tied to the deploy, alert, trace or commit behind it.
+              </p>
+              <DocImage alt="Support overview — open cases, SLA and channels" file="support-overview.png" />
+              <DefList
+                rows={[
+                  ["Case", "One customer problem, numbered SUP-1, SUP-2… with a conversation, internal notes, tasks, links and a timeline that cannot be edited."],
+                  ["Customer & contacts", "The company and the people who write in. Messages are matched to them by email, phone or chat id."],
+                  ["Inbox", "New and unassigned cases across every channel."],
+                  ["Type", "ticket · incident · problem · service request · question · bug · security"],
+                  ["Priority / severity", "P1–P4 · critical, high, medium, low"],
+                  ["Status", "new → triaged → assigned → investigating → waiting on customer / engineering / approval → resolved → closed (or cancelled)"],
+                ]}
+              />
+              <DocSubheading>SLA policies</DocSubheading>
+              <p>
+                <strong>Support → SLA</strong> sets first-response and resolution targets per priority. Mark one policy as the
+                default. Each case gets due times when it opens, the first reply stops the first-response clock, and a breach
+                is recorded once — which can trigger a workflow.
+              </p>
+              <DocImage alt="SLA policy editor with targets per priority" file="support-sla.png" />
+            </DocSection>
+
+            <DocSection id="support-widget" eyebrow="Support desk" title="Embed the widget on your website">
+              <p>
+                Add two script tags and your site gets a floating <strong>Report a problem</strong> button. When a user reports
+                something, the widget attaches what an engineer needs — recent console errors, failing network requests, page
+                and browser details, and a screenshot if the user allows it — and opens a case.
+              </p>
+              <Steps>
+                <Step title="Create an ingest token">
+                  <strong>Settings → API Tokens</strong> → new token with only the <Kbd>ingest:support</Kbd> scope. It can
+                  submit reports and nothing else — it cannot read a single case.
+                </Step>
+                <Step title="Copy the snippet">
+                  <strong>Support → Channels</strong> shows it with your hosts filled in. Paste it before{" "}
+                  <Kbd>{"</body>"}</Kbd>.
+                </Step>
+                <Step title="Tell it who is signed in (optional)">Pass the user’s id, email and name so the case is matched to the right customer.</Step>
+              </Steps>
+              <CodeTabs
+                tabs={[
+                  {
+                    id: "html",
+                    label: "HTML",
+                    blocks: [
+                      {
+                        lang: "html",
+                        code: `<script src="https://ibrahim.example.com/support-sdk/support.js"></script>
+<script>
+  IbrahimSupport.init({
+    apiUrl: "https://api.ibrahim.example.com",  // the Ibrahim API origin
+    token: "ibr_YOUR_INGEST_TOKEN",             // scope: ingest:support
+    applicationId: "YOUR_APP_ID",               // optional — links reports to an app
+    user: {                                     // optional — who is reporting
+      id: "user-123",
+      email: "jane@example.com",
+      name: "Jane Doe",
+    },
+    position: "bottom-right",                   // or "bottom-left"
+    color: "#6366f1",
+    title: "Report a problem",
+  });
+</script>`,
+                      },
+                    ],
+                  },
+                  {
+                    id: "nextjs",
+                    label: "Next.js",
+                    blocks: [
+                      {
+                        title: "components/SupportWidget.tsx — render it once in app/layout.tsx",
+                        lang: "tsx",
+                        code: `"use client";
+
+import Script from "next/script";
+
+declare global {
+  interface Window {
+    IbrahimSupport?: { init: (options: Record<string, unknown>) => void };
+  }
+}
+
+export function SupportWidget({ user }: { user?: { id: string; email: string; name: string } }) {
+  return (
+    <Script
+      src="https://ibrahim.example.com/support-sdk/support.js"
+      strategy="afterInteractive"
+      onLoad={() =>
+        window.IbrahimSupport?.init({
+          apiUrl: "https://api.ibrahim.example.com",
+          token: process.env.NEXT_PUBLIC_IBRAHIM_SUPPORT_TOKEN,
+          applicationId: process.env.NEXT_PUBLIC_IBRAHIM_APP_ID,
+          user,
+        })
+      }
+    />
+  );
+}`,
+                      },
+                    ],
+                  },
+                  {
+                    id: "react",
+                    label: "React",
+                    blocks: [
+                      {
+                        lang: "tsx",
+                        code: `import { useEffect } from "react";
+
+export function SupportWidget({ user }: { user?: { id: string; email: string; name: string } }) {
+  useEffect(() => {
+    const script = document.createElement("script");
+    script.src = "https://ibrahim.example.com/support-sdk/support.js";
+    script.async = true;
+    script.onload = () =>
+      (window as any).IbrahimSupport?.init({
+        apiUrl: "https://api.ibrahim.example.com",
+        token: import.meta.env.VITE_IBRAHIM_SUPPORT_TOKEN,
+        user,
+      });
+    document.body.appendChild(script);
+    return () => script.remove();
+  }, [user]);
+
+  return null;
+}`,
+                      },
+                    ],
+                  },
+                  {
+                    id: "api",
+                    label: "No widget (API)",
+                    blocks: [
+                      {
+                        title: "Send a report from your own form, app or backend",
+                        lang: "bash",
+                        code: `curl -X POST https://api.ibrahim.example.com/api/v1/support/diagnostics/browser \\
+  -H "Authorization: Bearer ibr_YOUR_INGEST_TOKEN" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "description": "Checkout fails with HTTP 500",
+    "user": { "email": "jane@example.com", "name": "Jane" }
+  }'`,
+                      },
+                    ],
+                  },
+                ]}
+              />
+              <DocSubheading>All options</DocSubheading>
+              <DefList
+                rows={[
+                  [<Kbd key="a">apiUrl</Kbd>, "Ibrahim API origin. Required."],
+                  [<Kbd key="t">token</Kbd>, "API token with the ingest:support scope. Required."],
+                  [<Kbd key="ap">applicationId</Kbd>, "Link every report to an application, so its deploys, logs and traces are searched."],
+                  [<Kbd key="u">user</Kbd>, "{ id, email, name } of the signed-in user."],
+                  [<Kbd key="p">position</Kbd>, "bottom-right (default) or bottom-left."],
+                  [<Kbd key="c">color</Kbd>, "Button and accent colour."],
+                  [<Kbd key="l">logoUrl</Kbd>, "Image inside the round button. Defaults to the Ibrahim logo; pass \"\" for a plain coloured button."],
+                  [<Kbd key="ti">title</Kbd>, "Heading of the report form."],
+                  [<Kbd key="b">buttonText</Kbd>, "Text on the button when there is no logo (default “?”)."],
+                  [<Kbd key="w">windowMinutes</Kbd>, "How many minutes of console and network history to attach (default 5)."],
+                ]}
+              />
+              <DocSubheading>What the widget captures</DocSubheading>
+              <ul className="list-disc space-y-1 pl-5">
+                <li><strong>Console</strong> — recent errors and warnings from the last few minutes.</li>
+                <li><strong>Network</strong> — method, URL, status and timing of recent requests. Request and response bodies are never captured.</li>
+                <li><strong>Page & browser</strong> — URL, browser, screen size.</li>
+                <li><strong>Screenshot</strong> — only when the user ticks <em>Include a screenshot</em> and approves the browser prompt.</li>
+              </ul>
+              <Callout kind="note" title="Privacy by default">
+                Authorization headers, cookies, bearer and JWT-like tokens, credential query parameters and card-number-shaped
+                digits are removed in the browser before anything is sent — and removed again on the server.
+              </Callout>
+              <DocImage alt="Widget open on a website — description and screenshot checkbox" file="support-widget.png" />
+              <DocImage alt="Case detail — Technical evidence with console and network" file="support-evidence.png" />
+            </DocSection>
+
+            <DocSection id="support-channels" eyebrow="Support desk" title="Channels — email, Telegram, Slack, WhatsApp, Teams">
+              <p>
+                Connect the places customers already write to. Every inbound message becomes a case (or joins its open case),
+                and your reply goes back through the <strong>same channel</strong> it came from.
+              </p>
+              <Steps>
+                <Step title="Add the credentials">Create the connection in <strong>Data Sources</strong> — bot token, app secret, webhook URL.</Step>
+                <Step title="Create the channel">
+                  <strong>Support → Channels → Connect</strong>, pick the connection. Ibrahim gives you a webhook URL to paste
+                  into the provider.
+                </Step>
+                <Step title="Test it">Press <strong>Test</strong>, then send a message from a real account.</Step>
+              </Steps>
+              <DefList
+                rows={[
+                  ["Email", "Point your email provider’s inbound webhook at the channel URL. Replies thread by the [SUP-n] tag in the subject."],
+                  ["Telegram", "Bot token. Verified with the webhook secret token."],
+                  ["Slack", "Bot token. Verified with the signing secret."],
+                  ["WhatsApp", "Meta access token and phone number id. Verified with the app secret."],
+                  ["Microsoft Teams", "Outgoing webhook. Verified with the security token."],
+                ]}
+              />
+              <Callout kind="warning" title="Turn on signature checks">
+                A channel without its signing secret is shown as <strong>unsigned</strong>. Enable <em>Require webhook
+                signatures</em> in <strong>Support → Settings</strong> so forged messages are refused.
+              </Callout>
+              <p>A message on a closed case opens a fresh case instead of reopening an old conversation.</p>
+              <DocImage alt="Support channels — webhook URL, signed badge, test" file="support-channels.png" />
+            </DocSection>
+
+            <DocSection id="support-cases" eyebrow="Support desk" title="Working a case — replies, internal notes & commits">
+              <DocImage alt="Case detail — conversation, composer and side panels" file="support-case.png" />
+              <DocSubheading>Reply or internal note</DocSubheading>
+              <p>
+                The composer has two modes. <strong>Reply</strong> sends to the customer through the case’s channel.{" "}
+                <strong>Internal note</strong> is for your team only — customers never see it, not in email, chat or the portal.
+                Notes are highlighted in amber in the conversation.
+              </p>
+              <DocSubheading id="support-commit-tags">Tag a commit</DocSubheading>
+              <p>
+                In an internal note or the resolution summary, type <Kbd>/</Kbd> to open the commit picker: choose the{" "}
+                <strong>application → branch → commit</strong>. The note shows a commit chip, and the commit is linked to the
+                case with its message, author and a link to GitHub, GitLab or Bitbucket.
+              </p>
+              <Steps>
+                <Step title="Type in an internal note">
+                  <CodeBlock lang="text" code={`Root cause is the rounding change in /`} />
+                </Step>
+                <Step title="Pick application → branch → commit">The picker lists the latest commits on the branch you choose.</Step>
+                <Step title="The note shows a commit chip">
+                  <CodeBlock lang="text" code={`Root cause is the rounding change in  ⎇ a1b2c3d fix: round totals to 2dp\nRolled back in v1.8.2 — customer confirmed checkout works.`} />
+                </Step>
+              </Steps>
+              <DocImage alt="Commit picker opened with / in an internal note" file="support-commit-picker.png" />
+              <Callout kind="note" title="Commits stay internal">
+                A reply to the customer that contains a commit reference is refused, and commit references are stripped from
+                anything the portal or an AI knowledge draft can show a customer.
+              </Callout>
+              <DocSubheading>Everything else on a case</DocSubheading>
+              <DefList
+                rows={[
+                  ["Assign & status", "Pick an owner and move the status; every change lands on the timeline."],
+                  ["Tasks", "Checklist items with their own status — “reproduce on staging”, “ship hotfix”."],
+                  ["Links", "Relate cases: related, duplicate of, parent / child, caused by. Link incidents, deploys, alerts, traces, logs, services, pods and dashboards."],
+                  ["Resolution", "A summary of what fixed it. The customer can confirm or reopen from the portal."],
+                  ["Timeline", "An append-only history of every message, change, AI analysis and workflow run."],
+                  ["Tags", "Free-form labels for filtering and reporting."],
+                ]}
+              />
+            </DocSection>
+
+            <DocSection id="support-ai" eyebrow="Support desk" title="AI triage, summary & investigation">
+              <p>
+                The <strong>AI analysis</strong> panel on a case runs on the model chosen in <strong>Support → Settings</strong>{" "}
+                (or the assistant’s default). AI <strong>suggests</strong> — nothing on the case changes until a person presses{" "}
+                <strong>Apply</strong> or <strong>Link</strong>.
+              </p>
+              <DefList
+                rows={[
+                  ["Triage", "Suggests type, priority and severity with reasons and a confidence score. Apply sets them."],
+                  ["Summarize", "What we know (facts), what it probably means (inference), what to do next (recommendation)."],
+                  ["Find related", "Similar or duplicate cases, ranked. Link attaches one."],
+                  ["Investigate · Ask about this case", "A conversation that can read the case, its evidence, logs, traces, deploys and alerts — with your permissions, never more — and cites what it read."],
+                  ["Draft knowledge", "Turns a resolved case into a knowledge-base article you can edit and publish."],
+                ]}
+              />
+              <DocImage alt="AI analysis panel — triage with Apply" file="support-ai-triage.png" />
+
+              <DocSubheading id="support-correlation">Technical correlation</DocSubheading>
+              <p>
+                The <strong>Technical correlation</strong> panel reads the report for trace ids, request ids and failing
+                requests, then looks for what changed around the time the customer hit the problem:
               </p>
               <ul className="list-disc space-y-1 pl-5">
-                <li><strong>AI analysis</strong> — triage, summary, similar cases.</li>
-                <li><strong>Technical correlation</strong> — the deploys, alerts, logs and traces around the customer’s problem.</li>
-                <li><strong>Customer portal</strong> — customers sign in by email link to follow their cases.</li>
+                <li>deployments shortly before the first symptom (closer in time scores higher),</li>
+                <li>alerts that were firing in the same window,</li>
+                <li>the matching logs and traces.</li>
               </ul>
-              <DocImage alt="Support case detail with AI and correlation panels" file="support-case.png" />
+              <p>
+                Each candidate shows its signals and a confidence — it is a lead, not a verdict. <strong>Link</strong> saves a
+                snapshot, and the merged technical timeline puts customer messages and system events on one line.
+              </p>
+              <DocImage alt="Technical correlation — deploy, alert and trace candidates" file="support-correlation.png" />
+            </DocSection>
+
+            <DocSection id="support-answers" eyebrow="Support desk" title="Answering customer questions">
+              <p>Three ways to answer faster, from fully human to fully automatic:</p>
+              <DefList
+                rows={[
+                  ["Self-service knowledge", "Publish articles to the customer portal. Customers search them before opening a case. Draft articles straight from resolved cases."],
+                  ["AI-assisted agent", "Press Summarize or Ask about this case to get the context and a suggested next step, then write the reply yourself."],
+                  ["Automatic reply", "A workflow on message.received asks a model to draft an answer and sends it through the case’s channel — see the example under Automation."],
+                ]}
+              />
+              <Callout kind="tip" title="Start with drafts">
+                Run the automatic-reply workflow with <Kbd>op: add_note</Kbd> first, so the AI’s answer lands as an internal
+                note an agent can copy. Switch to <Kbd>op: reply</Kbd> once you trust it.
+              </Callout>
+            </DocSection>
+
+            <DocSection id="support-automation" eyebrow="Support desk" title="Automate with workflows">
+              <p>
+                Any workflow can be started by a support event and act on the case. Build it on the canvas or paste YAML into the{" "}
+                <strong>Code</strong> tab. The case’s <strong>Automation</strong> card lists every run and lets you run a
+                workflow on the case by hand.
+              </p>
+              <DocSubheading>Triggers</DocSubheading>
+              <DefList
+                rows={[
+                  [<Kbd key="1">case.created</Kbd>, "A new case from any channel."],
+                  [<Kbd key="2">case.updated</Kbd>, "Status, priority, assignee or fields changed."],
+                  [<Kbd key="3">message.received</Kbd>, "A customer wrote in."],
+                  [<Kbd key="4">sla.breached</Kbd>, "A first-response or resolution target was missed."],
+                  [<Kbd key="5">diagnostic.received</Kbd>, "The website widget or API sent a report."],
+                ]}
+              />
+              <p>
+                Narrow a trigger to one <strong>priority</strong> or <strong>channel</strong>. Inside the workflow the case is{" "}
+                <Kbd>ctx</Kbd>: <Kbd>{"{{ctx.caseId}}"}</Kbd>, <Kbd>{"{{ctx.caseKey}}"}</Kbd>, <Kbd>{"{{ctx.title}}"}</Kbd>,{" "}
+                <Kbd>{"{{ctx.message}}"}</Kbd>, <Kbd>ctx.priority</Kbd>, <Kbd>ctx.severity</Kbd>, <Kbd>ctx.channel</Kbd>,{" "}
+                <Kbd>ctx.type</Kbd> — use them in templates and <Kbd>when</Kbd> guards.
+              </p>
+              <DocSubheading>Actions</DocSubheading>
+              <DefList
+                rows={[
+                  ["support", "assign · set_status · set_priority · add_note · create_task · reply (through the original channel)"],
+                  ["support_ai", "triage · summarize · correlate · investigate · propose_knowledge — optionally with its own model"],
+                  ["Everything else", "Model questions, HTTP calls, Telegram / Slack / email notifications, SQL, scripts — any workflow task."],
+                ]}
+              />
+              <DocSubheading>Examples</DocSubheading>
+              <CodeTabs
+                tabs={[
+                  {
+                    id: "auto-answer",
+                    label: "Auto-answer questions",
+                    blocks: [
+                      {
+                        lang: "yaml",
+                        code: `name: Answer common questions
+trigger:
+  type: support
+  event: message.received
+tasks:
+  - id: draft
+    name: Draft an answer
+    retries: 1
+    run:
+      kind: model
+      system: >-
+        You are the support agent for Acme. Answer only from what you know about
+        Acme's product. If you are not sure, choose "escalate".
+      prompt: |
+        Decide whether you can answer this customer message.
+        Return JSON with exactly these fields:
+          decision  one of: answer, escalate
+          reply     a short, friendly reply (empty when escalating)
+      input:
+        subject: "{{ctx.title}}"
+        message: "{{ctx.message}}"
+      responseFormat: json
+      temperature: 0.2
+
+  - id: reply
+    name: Send the answer
+    needs: [draft]
+    when: tasks.draft.decision == "answer"
+    run:
+      kind: action
+      action:
+        type: support
+        op: reply            # start with add_note while you review answers
+        caseId: "{{ctx.caseId}}"
+        template: "{{tasks.draft.reply}}"
+
+  - id: escalate
+    name: Hand to a human
+    needs: [draft]
+    when: tasks.draft.decision == "escalate"
+    run:
+      kind: action
+      action:
+        type: support
+        op: set_status
+        caseId: "{{ctx.caseId}}"
+        status: waiting_engineering`,
+                      },
+                    ],
+                  },
+                  {
+                    id: "triage",
+                    label: "Triage every new case",
+                    blocks: [
+                      {
+                        lang: "yaml",
+                        code: `name: Triage and summarize new cases
+trigger:
+  type: support
+  event: case.created
+tasks:
+  - id: triage
+    run:
+      kind: action
+      action: { type: support_ai, op: triage, caseId: "{{ctx.caseId}}" }
+  - id: summary
+    run:
+      kind: action
+      action: { type: support_ai, op: summarize, caseId: "{{ctx.caseId}}" }
+  - id: related
+    run:
+      kind: action
+      action: { type: support_ai, op: correlate, caseId: "{{ctx.caseId}}" }`,
+                      },
+                    ],
+                    note: <>The results appear in the case’s AI panel as suggestions; an agent still presses Apply.</>,
+                  },
+                  {
+                    id: "p1",
+                    label: "P1 escalation",
+                    blocks: [
+                      {
+                        lang: "yaml",
+                        code: `name: P1 — investigate and open a review task
+trigger:
+  type: support
+  event: case.created
+  priority: P1
+tasks:
+  - id: investigating
+    run:
+      kind: action
+      action: { type: support, op: set_status, caseId: "{{ctx.caseId}}", status: investigating }
+  - id: investigate
+    run:
+      kind: action
+      action: { type: support_ai, op: investigate, caseId: "{{ctx.caseId}}" }
+  - id: review
+    run:
+      kind: action
+      action:
+        type: support
+        op: create_task
+        caseId: "{{ctx.caseId}}"
+        template: "Post-incident review for {{ctx.caseKey}}"`,
+                      },
+                    ],
+                    note: <>An AI investigation inside a workflow reads data with the permissions its author has today.</>,
+                  },
+                  {
+                    id: "sla",
+                    label: "SLA breach",
+                    blocks: [
+                      {
+                        lang: "yaml",
+                        code: `name: Escalate breached SLAs
+trigger:
+  type: support
+  event: sla.breached
+tasks:
+  - id: bump
+    run:
+      kind: action
+      action: { type: support, op: set_priority, caseId: "{{ctx.caseId}}", priority: P1 }
+  - id: note
+    run:
+      kind: action
+      action:
+        type: support
+        op: add_note
+        caseId: "{{ctx.caseId}}"
+        template: "SLA breached on {{ctx.caseKey}} — escalated to P1 by automation."`,
+                      },
+                    ],
+                  },
+                ]}
+              />
+              <Callout kind="note">
+                Changes a workflow makes to a case do not fire <Kbd>case.updated</Kbd> again, so a workflow cannot trigger itself in a loop.
+              </Callout>
+              <p>
+                Prefer a ready-made graph? <strong>Workflows → New → “Classify with a model, then route”</strong> classifies each
+                inbound message and pages on-call for security or urgent ones.
+              </p>
+              <DocImage alt="Workflow builder — support trigger and support actions" file="support-workflow.png" />
+              <DocImage alt="Case Automation card — runs and Run workflow" file="support-automation-card.png" />
+            </DocSection>
+
+            <DocSection id="support-portal" eyebrow="Support desk" title="Customer portal & settings">
+              <DocSubheading>Customer portal</DocSubheading>
+              <p>
+                Turn it on in <strong>Support → Customer Portal</strong> and add your branding. Customers sign in with a
+                one-time email link — no password — and can:
+              </p>
+              <ul className="list-disc space-y-1 pl-5">
+                <li>see their open and past cases,</li>
+                <li>reply (it lands on the same case and fires <Kbd>message.received</Kbd>),</li>
+                <li>confirm a resolution or say it is not fixed,</li>
+                <li>search published knowledge articles.</li>
+              </ul>
+              <p>Internal notes, commit references and anything not marked customer-safe are never shown.</p>
+              <DocImage alt="Customer portal — case list and knowledge search" file="support-portal.png" />
+              <DocSubheading>Support settings</DocSubheading>
+              <DefList
+                rows={[
+                  ["Support model", "Which registered model runs triage, summaries, correlation and knowledge drafts."],
+                  ["Webhook signatures", "Refuse channel messages that are not signed."],
+                  ["Retention", "How long to keep browser evidence and closed cases. Default: forever."],
+                ]}
+              />
+              <p className="text-xs">
+                The widget, channel webhooks and AI endpoints are rate-limited by the server, so a flood of reports cannot
+                overwhelm the desk.
+              </p>
             </DocSection>
 
             {/* ─── Reference ──────────────────────────────────────────── */}
