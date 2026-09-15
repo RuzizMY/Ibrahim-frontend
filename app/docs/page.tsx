@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import {
   Callout,
   CodeBlock,
+  CodeTabs,
   DefList,
   DocImage,
   DocSection,
@@ -23,6 +24,7 @@ import {
   Kbd,
   Step,
   Steps,
+  type CodeTab,
 } from "@/components/docs/DocPrimitives";
 
 type TocItem = { id: string; title: string };
@@ -43,8 +45,14 @@ const TOC: TocGroup[] = [
     group: "Set up",
     items: [
       { id: "workspace", title: "Workspace, members & roles" },
-      { id: "connections", title: "Connect data sources" },
       { id: "install-agent", title: "Install a Fleet Agent" },
+    ],
+  },
+  {
+    group: "Data",
+    items: [
+      { id: "connections", title: "Data sources" },
+      { id: "query-consoles", title: "Query consoles" },
     ],
   },
   {
@@ -61,7 +69,7 @@ const TOC: TocGroup[] = [
     group: "Observe",
     items: [
       { id: "logs-traces", title: "Logs, traces & events" },
-      { id: "services", title: "Services & SLOs" },
+      { id: "services", title: "Service monitoring" },
       { id: "alerts", title: "Alerts & incidents" },
       { id: "auto-fix", title: "Auto-Fix" },
     ],
@@ -77,8 +85,17 @@ const TOC: TocGroup[] = [
     group: "Analyze",
     items: [
       { id: "datasets", title: "Datasets" },
+      { id: "visualizations", title: "Visualizations" },
       { id: "dashboards", title: "Dashboards" },
       { id: "sharing", title: "Sharing, embedding & access" },
+    ],
+  },
+  {
+    group: "Machine learning",
+    items: [
+      { id: "models", title: "Model Registry" },
+      { id: "feature-store", title: "Feature extraction & store" },
+      { id: "experiments-training", title: "Experiments & training" },
     ],
   },
   {
@@ -91,9 +108,17 @@ const TOC: TocGroup[] = [
     ],
   },
   {
+    group: "APIs",
+    items: [
+      { id: "api-catalog", title: "API Catalog" },
+      { id: "api-client", title: "API Client" },
+      { id: "api-runner", title: "Environments & runner" },
+      { id: "mock-servers", title: "Mock servers & SQL endpoints" },
+    ],
+  },
+  {
     group: "More tools",
     items: [
-      { id: "api-tools", title: "API tools" },
       { id: "assistant", title: "AI assistant" },
       { id: "support", title: "Support desk" },
     ],
@@ -110,6 +135,298 @@ const TOC: TocGroup[] = [
 ];
 
 const ALL_IDS = TOC.flatMap((g) => g.items.map((i) => i.id));
+
+// Per-framework OpenTelemetry setup. Every example targets the agent on the same
+// host (127.0.0.1:4318 HTTP, :4317 gRPC) — no token in the app. Direct OTLP only
+// changes the endpoint and adds a header, shown once below the tabs.
+const OTEL_EXAMPLES: CodeTab[] = [
+  {
+    id: "nodejs",
+    label: "Node.js",
+    blocks: [
+      {
+        title: "1. Install",
+        lang: "bash",
+        code: `npm install @opentelemetry/api @opentelemetry/auto-instrumentations-node`,
+      },
+      {
+        title: "2. Run with instrumentation — no code change",
+        lang: "bash",
+        code: `export OTEL_SERVICE_NAME=orders-api
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+export OTEL_TRACES_EXPORTER=otlp
+export OTEL_LOGS_EXPORTER=otlp
+export OTEL_RESOURCE_ATTRIBUTES=deployment.environment=production
+
+node --require @opentelemetry/auto-instrumentations-node/register server.js`,
+      },
+      {
+        title: "Using pm2? Add it to ecosystem.config.cjs",
+        lang: "js",
+        code: `module.exports = {
+  apps: [{
+    name: "orders-api",
+    script: "server.js",
+    node_args: "--require @opentelemetry/auto-instrumentations-node/register",
+    env: {
+      OTEL_SERVICE_NAME: "orders-api",
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://127.0.0.1:4318",
+    },
+  }],
+};`,
+      },
+    ],
+    note: (
+      <>
+        Covers Express, Koa, <code>http</code>, <code>pg</code>, <code>mysql2</code>, Redis, MongoDB and the pino / winston
+        loggers automatically — log lines get <code>trace_id</code> and <code>span_id</code>, which powers <strong>View Trace</strong>.
+      </>
+    ),
+  },
+  {
+    id: "nextjs",
+    label: "Next.js",
+    blocks: [
+      {
+        title: "1. Install",
+        lang: "bash",
+        code: `npm install @vercel/otel @opentelemetry/api @opentelemetry/api-logs @opentelemetry/sdk-logs @opentelemetry/instrumentation`,
+      },
+      {
+        title: "2. Create instrumentation.ts in the project root (or src/)",
+        lang: "ts",
+        code: `import { registerOTel } from "@vercel/otel";
+
+export function register() {
+  registerOTel({ serviceName: "web-frontend" });
+}`,
+      },
+      {
+        title: "3. Point it at Ibrahim — .env.production",
+        lang: "bash",
+        code: `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+OTEL_RESOURCE_ATTRIBUTES=deployment.environment=production`,
+      },
+    ],
+    note: (
+      <>
+        Next.js 15 loads <code>instrumentation.ts</code> automatically (13.4–14 also need{" "}
+        <code>experimental.instrumentationHook: true</code> in <code>next.config</code>). You get server-side spans: route
+        handlers, server components, middleware and outgoing <code>fetch</code> calls.
+      </>
+    ),
+  },
+  {
+    id: "fastify",
+    label: "Fastify",
+    blocks: [
+      {
+        title: "1. Install",
+        lang: "bash",
+        code: `npm install @opentelemetry/sdk-node @opentelemetry/auto-instrumentations-node \\
+  @opentelemetry/exporter-trace-otlp-proto @fastify/otel`,
+      },
+      {
+        title: "2. Create instrumentation.cjs",
+        lang: "js",
+        code: `const { NodeSDK } = require("@opentelemetry/sdk-node");
+const { getNodeAutoInstrumentations } = require("@opentelemetry/auto-instrumentations-node");
+const { OTLPTraceExporter } = require("@opentelemetry/exporter-trace-otlp-proto");
+const { FastifyOtelInstrumentation } = require("@fastify/otel");
+
+const sdk = new NodeSDK({
+  traceExporter: new OTLPTraceExporter(), // reads OTEL_EXPORTER_OTLP_ENDPOINT
+  instrumentations: [
+    // @fastify/otel is the maintained Fastify instrumentation — turn the old one off
+    getNodeAutoInstrumentations({ "@opentelemetry/instrumentation-fastify": { enabled: false } }),
+    new FastifyOtelInstrumentation({ registerOnInitialization: true }),
+  ],
+});
+
+sdk.start();
+process.on("SIGTERM", () => sdk.shutdown().finally(() => process.exit(0)));`,
+      },
+      {
+        title: "3. Load it before your server",
+        lang: "bash",
+        code: `export OTEL_SERVICE_NAME=orders-api
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+export OTEL_LOGS_EXPORTER=otlp
+export OTEL_RESOURCE_ATTRIBUTES=deployment.environment=production
+
+node --require ./instrumentation.cjs server.js`,
+      },
+    ],
+    note: (
+      <>
+        Every route becomes a span named after its route pattern (<code>GET /orders/:id</code>), and Fastify’s built-in pino
+        logger gets <code>trace_id</code> / <code>span_id</code> on each line.
+      </>
+    ),
+  },
+  {
+    id: "litestar",
+    label: "Litestar",
+    blocks: [
+      {
+        title: "1. Install",
+        lang: "bash",
+        code: `pip install "litestar[opentelemetry]" opentelemetry-distro opentelemetry-exporter-otlp
+opentelemetry-bootstrap -a install   # adds instrumentations for the libraries you use (httpx, asyncpg, sqlalchemy…)`,
+      },
+      {
+        title: "2. Add the plugin — app.py",
+        lang: "python",
+        code: `from litestar import Litestar, get
+from litestar.plugins.opentelemetry import OpenTelemetryConfig, OpenTelemetryPlugin
+
+
+@get("/health")
+async def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+app = Litestar(
+    route_handlers=[health],
+    plugins=[OpenTelemetryPlugin(OpenTelemetryConfig())],
+)`,
+      },
+      {
+        title: "3. Run",
+        lang: "bash",
+        code: `export OTEL_SERVICE_NAME=orders-api
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+export OTEL_TRACES_EXPORTER=otlp
+export OTEL_LOGS_EXPORTER=otlp
+export OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED=true
+export OTEL_RESOURCE_ATTRIBUTES=deployment.environment=production
+
+opentelemetry-instrument uvicorn app:app --host 0.0.0.0 --port 8000`,
+      },
+    ],
+    note: (
+      <>
+        On older Litestar 2.x the import is <code>litestar.contrib.opentelemetry</code>. Don’t combine{" "}
+        <code>opentelemetry-instrument</code> with <code>--reload</code> — the reloader’s child process starts without it.
+      </>
+    ),
+  },
+  {
+    id: "quarkus",
+    label: "Quarkus",
+    blocks: [
+      {
+        title: "1. Add the extension",
+        lang: "bash",
+        code: `./mvnw quarkus:add-extension -Dextensions="opentelemetry"`,
+      },
+      {
+        title: "2. Configure — src/main/resources/application.properties",
+        lang: "properties",
+        code: `quarkus.application.name=orders-service
+# gRPC to the agent on this host (Quarkus' default protocol)
+quarkus.otel.exporter.otlp.endpoint=http://127.0.0.1:4317
+quarkus.otel.resource.attributes=deployment.environment=production
+
+# also send logs and metrics (build-time switches)
+quarkus.otel.logs.enabled=true
+quarkus.otel.metrics.enabled=true`,
+      },
+      {
+        title: "Direct OTLP instead of the agent",
+        lang: "properties",
+        code: `quarkus.otel.exporter.otlp.endpoint=https://ingest.ibrahim.example.com
+quarkus.otel.exporter.otlp.protocol=http/protobuf
+quarkus.otel.exporter.otlp.headers=authorization=Bearer \${IBRAHIM_INGEST_TOKEN}`,
+      },
+    ],
+    note: (
+      <>
+        No code change: REST endpoints, the REST client, JDBC datasources, Kafka and gRPC are traced out of the box — in JVM
+        and native mode.
+      </>
+    ),
+  },
+  {
+    id: "springboot",
+    label: "Spring Boot",
+    blocks: [
+      {
+        title: "1. Download the Java agent",
+        lang: "bash",
+        code: `curl -L -o opentelemetry-javaagent.jar \\
+  https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/latest/download/opentelemetry-javaagent.jar`,
+      },
+      {
+        title: "2. Run your jar with it",
+        lang: "bash",
+        code: `export OTEL_SERVICE_NAME=billing-service
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+export OTEL_RESOURCE_ATTRIBUTES=deployment.environment=production
+
+java -javaagent:./opentelemetry-javaagent.jar -jar target/billing-service.jar`,
+      },
+      {
+        title: "In a container — Dockerfile",
+        lang: "dockerfile",
+        code: `ADD https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/latest/download/opentelemetry-javaagent.jar /otel/agent.jar
+ENV JAVA_TOOL_OPTIONS="-javaagent:/otel/agent.jar"
+ENV OTEL_SERVICE_NAME=billing-service`,
+      },
+    ],
+    note: (
+      <>
+        The agent sends traces, metrics and Logback / Log4j logs with no code change — Spring MVC, WebFlux, JDBC, JPA,
+        RestTemplate, WebClient and Kafka included. Prefer a dependency over an agent? Use{" "}
+        <code>io.opentelemetry.instrumentation:opentelemetry-spring-boot-starter</code> with the same <code>OTEL_*</code> variables.
+      </>
+    ),
+  },
+  {
+    id: "php",
+    label: "PHP",
+    blocks: [
+      {
+        title: "1. Install the extension (enable it in php.ini)",
+        lang: "bash",
+        code: `pecl install opentelemetry
+# php.ini
+extension=opentelemetry`,
+      },
+      {
+        title: "2. Add the SDK and the auto-instrumentation for your framework",
+        lang: "bash",
+        code: `composer require open-telemetry/sdk open-telemetry/exporter-otlp php-http/guzzle7-adapter
+
+composer require open-telemetry/opentelemetry-auto-laravel   # Laravel
+composer require open-telemetry/opentelemetry-auto-slim      # Slim
+composer require open-telemetry/opentelemetry-auto-psr15     # any PSR-15 app`,
+      },
+      {
+        title: "3. Set the environment — e.g. php-fpm pool (www.conf)",
+        lang: "ini",
+        code: `env[OTEL_PHP_AUTOLOAD_ENABLED] = true
+env[OTEL_SERVICE_NAME] = shop-web
+env[OTEL_TRACES_EXPORTER] = otlp
+env[OTEL_EXPORTER_OTLP_ENDPOINT] = http://127.0.0.1:4318
+env[OTEL_EXPORTER_OTLP_PROTOCOL] = http/protobuf
+env[OTEL_PROPAGATORS] = baggage,tracecontext
+env[OTEL_RESOURCE_ATTRIBUTES] = deployment.environment=production`,
+      },
+    ],
+    note: (
+      <>
+        Set these in the server environment, not Laravel’s <code>.env</code> — the SDK starts before the framework reads
+        it. For logs, add <code>open-telemetry/opentelemetry-logger-monolog</code> and set{" "}
+        <code>OTEL_LOGS_EXPORTER=otlp</code>.
+      </>
+    ),
+  },
+];
 
 function scrollToSection(id: string) {
   const el = document.getElementById(id);
@@ -306,9 +623,13 @@ export default function DocsPage() {
                   ["CI / CD", "Pipelines, builds, test results, security scans — instead of GitHub Actions."],
                   ["Hosting & deploys", "Deploy to your own servers, Kubernetes, Docker Swarm, Vercel or Railway."],
                   ["Orchestration", "DAG workflows with retries, backfills and schedules — instead of Airflow / Prefect."],
-                  ["Metrics & dashboards", "Service SLOs and a drag-and-drop dashboard studio — instead of Grafana."],
+                  ["Service monitoring", "HTTP probes, Prometheus scrapes and PromQL queries with SLOs and error budgets — instead of Grafana + Prometheus alerting."],
                   ["Logs & traces", "Search, live tail and trace waterfalls on our own pipeline — instead of Kibana."],
                   ["Alerting", "Alert rules, escalation, incidents, Slack / Teams / PagerDuty delivery."],
+                  ["Data", "Manage every data source in one place and query Postgres, MySQL, Elasticsearch and MongoDB safely."],
+                  ["Analytics", "Datasets, 25+ visualization types and a drag-and-drop dashboard studio with sharing and embedding."],
+                  ["APIs", "API Catalog, a Postman-style client, environments, a runner, mock servers and SQL-backed endpoints."],
+                  ["Machine learning", "Model Registry, feature extraction pipelines, experiments and training jobs."],
                 ]}
               />
               <p>Not sure where to begin? Pick what you want to do first:</p>
@@ -316,7 +637,11 @@ export default function DocsPage() {
                 <JumpCard id="getting-started" title="Run Ibrahim" body="Start the backend and this web app on your machine." />
                 <JumpCard id="deploy-app" title="Deploy an app" body="Go from a git repository to a running URL." />
                 <JumpCard id="install-agent" title="Monitor a server" body="Install the agent and get metrics, logs and traces." />
-                <JumpCard id="dashboards" title="Build a dashboard" body="Connect a database and chart it." />
+                <JumpCard id="services" title="Monitor with Prometheus" body="Probe a URL, scrape an exporter or run PromQL." />
+                <JumpCard id="connections" title="Connect your data" body="Add a database and explore it in a console." />
+                <JumpCard id="dashboards" title="Build a dashboard" body="Turn a dataset into charts and share them." />
+                <JumpCard id="mock-servers" title="Mock or publish an API" body="Fake an endpoint, or serve a SQL query as one." />
+                <JumpCard id="models" title="Register a model" body="Track versions, stages and monitor it in production." />
               </div>
             </DocSection>
 
@@ -456,31 +781,6 @@ ALLOW_REGISTRATION=1                   # 0 = invite-only`}
               <DocImage alt="Settings → Members tab" file="settings-members.png" />
             </DocSection>
 
-            <DocSection id="connections" eyebrow="Set up" title="Connect data sources">
-              <p>
-                Connections let Ibrahim query your databases and send notifications. Add them in{" "}
-                <strong>Settings → Data Sources</strong> or from <strong>All Connections</strong> in the sidebar.
-                Passwords and keys go to the server-side vault and are never sent back to the browser.
-              </p>
-              <DefList
-                rows={[
-                  ["Elasticsearch", "Node URL + username/password or API key"],
-                  ["PostgreSQL / MySQL", "Host, port, database, username, password, SSL mode"],
-                  ["MongoDB", "Connection URI, or host + database + credentials"],
-                  ["Google Drive", "Service-account key — then share files with its email"],
-                  ["Telegram / Slack / Teams / WhatsApp", "Bot or app credentials, used for notifications and support channels"],
-                  ["Bearer token", "Token, base URL and header name for any HTTP API"],
-                ]}
-              />
-              <Steps>
-                <Step title="Choose a type and fill in the form" />
-                <Step title="Press Test">A green result means Ibrahim reached the source with those credentials.</Step>
-                <Step title="Save — then browse it">Databases appear in the sidebar tree; open the SQL Console, Elasticsearch Discover or MongoDB to query.</Step>
-              </Steps>
-              <DocImage alt="New connection form with Test button" file="connection-form.png" />
-              <Callout>Queries from the SQL Console run in a <strong>read-only</strong> transaction with a row limit and a timeout, so exploring production is safe.</Callout>
-            </DocSection>
-
             <DocSection id="install-agent" eyebrow="Set up" title="Install a Fleet Agent">
               <p>
                 The agent is a single binary, <Kbd>ibrahim-agent</Kbd>, for Linux, Windows, macOS, Docker and Kubernetes.
@@ -550,6 +850,67 @@ sudo ibrahim-agent status`}
                 Send telemetry straight from your app with OpenTelemetry — see{" "}
                 <a href="#logs-traces" onClick={(e) => { e.preventDefault(); scrollToSection("logs-traces"); }} className="text-primary hover:underline">Logs, traces & events</a>.
               </Callout>
+            </DocSection>
+
+            {/* ─── Data ───────────────────────────────────────────────── */}
+            <DocSection id="connections" eyebrow="Data" title="Data sources">
+              <p>
+                <strong>Data Sources</strong> is where you manage every connection Ibrahim uses — databases to query,
+                storage to read files from, channels to notify, git providers to build from. Open it from{" "}
+                <strong>All Connections</strong> in the sidebar or <strong>Settings → Data Sources</strong>. Passwords,
+                tokens and keys go to the server-side vault and are never sent back to the browser.
+              </p>
+              <DefList
+                rows={[
+                  ["Databases & search", "Elasticsearch · PostgreSQL · MySQL · MongoDB · Supabase"],
+                  ["Storage & files", "MinIO / S3-compatible storage · Google Drive (service account)"],
+                  ["Notifications", "Telegram · Email (SMTP) · Resend · Slack · Microsoft Teams · WhatsApp · Twilio · SendGrid · PagerDuty"],
+                  ["Git", "GitHub · GitLab · Bitbucket"],
+                  ["Integrations", "Stripe · Salesforce · any HTTP API with a bearer token"],
+                ]}
+              />
+              <Steps>
+                <Step title="Add a connection">Choose a type and fill in the form — host and database for Postgres, node URL and API key for Elasticsearch, a bot token for Telegram.</Step>
+                <Step title="Press Test">Ibrahim reaches the source with those credentials and marks it <Badge variant="outline" className="border-emerald-500 text-emerald-500">connected</Badge> or <Badge variant="outline" className="border-destructive text-destructive">error</Badge>.</Step>
+                <Step title="Use it everywhere">
+                  The same connection powers the query consoles, datasets and dashboards, SQL-backed API endpoints, alert
+                  channels, workflow tasks and support channels — you never enter the credentials twice.
+                </Step>
+              </Steps>
+              <DocImage alt="Data Sources list with connection status" file="data-sources-list.png" />
+              <DocImage alt="New connection form with Test button" file="connection-form.png" />
+              <Callout kind="note" title="Deleting a connection that is in use">
+                Ibrahim refuses to delete a connection that a dataset, alert channel or support channel still depends on,
+                and names what is using it.
+              </Callout>
+            </DocSection>
+
+            <DocSection id="query-consoles" eyebrow="Data" title="Query consoles">
+              <p>Once a database is connected, it appears in the sidebar tree. Pick a table, index or collection to explore it.</p>
+              <DefList
+                rows={[
+                  ["SQL Console", "Write PostgreSQL / MySQL queries with autocomplete. Save scripts to a library (⌘S), rename, duplicate and search them."],
+                  ["SQL Discover", "Browse a table’s rows with filters and sorting — no SQL needed."],
+                  ["Elasticsearch", "Discover (search, histogram, field filters, saved searches) · Indices · Cluster health · Index dashboard with settings editor and actions (refresh, flush, force-merge, rollover, shrink) · Dev console."],
+                  ["MongoDB", "Query a collection with filters and projections."],
+                ]}
+              />
+              <CodeBlock
+                lang="sql"
+                code={`-- SQL Console: revenue per day for the last 30 days
+SELECT date_trunc('day', created_at) AS day,
+       sum(total_amount)             AS revenue
+FROM orders
+WHERE created_at > now() - interval '30 days'
+GROUP BY 1
+ORDER BY 1;`}
+              />
+              <Callout title="Safe on production">
+                Console queries run in a <strong>read-only</strong> transaction with a row limit and a statement timeout,
+                so exploring a production database cannot change or lock it.
+              </Callout>
+              <DocImage alt="SQL Console with saved scripts rail" file="sql-console.png" />
+              <DocImage alt="Elasticsearch Discover" file="es-discover.png" />
             </DocSection>
 
             {/* ─── Ship ───────────────────────────────────────────────── */}
@@ -664,10 +1025,16 @@ sudo ibrahim-agent status`}
                 ]}
               />
               <Callout>Every search needs a <strong>time range</strong> (up to 7 days for logs and traces, 90 days for events). This keeps queries fast for everyone.</Callout>
-              <DocSubheading>Send traces from your app</DocSubheading>
-              <p>With an agent on the host, point your OpenTelemetry SDK at it — no token needed:</p>
-              <CodeBlock lang="bash" code={`OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318\nOTEL_SERVICE_NAME=payment-service`} />
-              <p>Without an agent, create a write-only token in <strong>Add data → Direct OTLP</strong>:</p>
+              <DocSubheading id="instrument-your-app">Send traces and logs from your app</DocSubheading>
+              <p>
+                Ibrahim speaks standard <strong>OpenTelemetry</strong>, so any language works. Pick your stack — every
+                example sends to the Fleet Agent on the same host (<Kbd>127.0.0.1:4318</Kbd>), so no token lives in your app.
+              </p>
+              <CodeTabs tabs={OTEL_EXAMPLES} />
+              <p>
+                <strong>No agent on the host?</strong> Create a write-only token in <strong>Add data → Direct OTLP</strong>{" "}
+                and change only the endpoint and headers — the rest of each example stays the same:
+              </p>
               <CodeBlock
                 lang="bash"
                 code={`OTEL_EXPORTER_OTLP_ENDPOINT=https://ingest.ibrahim.example.com
@@ -680,16 +1047,178 @@ OTEL_RESOURCE_ATTRIBUTES=deployment.environment=production`}
               <DocImage alt="Trace waterfall" file="trace-waterfall.png" />
             </DocSection>
 
-            <DocSection id="services" eyebrow="Observe" title="Services & SLOs">
+            <DocSection id="services" eyebrow="Observe" title="Service monitoring — Prometheus, PromQL & probes">
               <p>
-                <strong>Services</strong> lists everything being monitored: HTTP probes, scraped metrics, services discovered
-                from traces, and models. Open one to see uptime, error budget, latency panels and its alert rules.
+                <strong>Observe → Services</strong> watches anything you run — a website, an API, a database, a host, a
+                model. Ibrahim collects its numbers on an interval, charts them, tracks an <strong>SLO</strong> and error
+                budget, and alerts when it breaks. You do <strong>not</strong> need Grafana, and you don’t need a Prometheus
+                server unless you already have one.
               </p>
+              <DocSubheading>Six ways to collect metrics</DocSubheading>
+              <DefList
+                rows={[
+                  ["HTTP probe", "Call a URL every N seconds. Checks status (200, 2xx, 200-299), a word in the body, response time and page size — or read numbers out of a JSON response."],
+                  ["Prometheus scrape", "Scrape a /metrics endpoint directly — node_exporter, postgres_exporter, your app’s own exporter. No Prometheus server needed."],
+                  ["PromQL", "Query an existing Prometheus, Thanos, Mimir, Cortex or VictoriaMetrics with any PromQL expression."],
+                  ["Elasticsearch", "Average a numeric field from an index on a connected Elasticsearch."],
+                  ["Telemetry", "Use the logs, traces and metrics Ibrahim already collects for a service.name — no target to reach."],
+                  ["Model", "Call volume, errors and latency of a model in the Model Registry."],
+                ]}
+              />
+
+              <DocSubheading>Start from a template</DocSubheading>
+              <p>Templates fill in the metrics and panels for common software, so a new service has a useful dashboard immediately:</p>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  "Website uptime",
+                  "JSON API endpoint",
+                  "HTTP service (RED)",
+                  "Host (node_exporter)",
+                  "Process runtime",
+                  "PostgreSQL",
+                  "MySQL",
+                  "Redis",
+                  "MongoDB",
+                  "NGINX",
+                  "JVM / Spring Boot (Micrometer)",
+                  "Kubernetes workload",
+                  "RabbitMQ",
+                  "Blackbox uptime probe",
+                  "App metrics from Elasticsearch",
+                ].map((t) => (
+                  <Badge key={t} variant="outline" className="font-normal">
+                    {t}
+                  </Badge>
+                ))}
+              </div>
+
+              <DocSubheading>Create a service</DocSubheading>
               <Steps>
-                <Step title="Promote a detected service">Services that send traces appear under <strong>Detected</strong>. Promote one in a click.</Step>
-                <Step title="Set an SLO">E.g. 99.9% of requests succeed over 30 days. The page shows how much error budget is left.</Step>
+                <Step title="New service">Observe → Services → <strong>New service</strong>, give it a name and environment.</Step>
+                <Step title="Choose a template or a collection type">Enter the URL, pick the auth (none, bearer, basic) and the interval (from 5 seconds).</Step>
+                <Step title="Map metrics">
+                  Each metric key reads one thing — a series name, a PromQL expression, a field. Name it, choose a unit
+                  (%, ms, bytes, ops…) and how to aggregate (avg, sum, min, max, last, p95). The keys{" "}
+                  <Kbd>requests</Kbd>, <Kbd>errors</Kbd> and <Kbd>latency</Kbd> power the SLO and status.
+                </Step>
+                <Step title="Set the SLO">Targets for p95 latency (ms), error rate (%) and uptime (%).</Step>
+                <Step title="Save">The service page shows status, uptime, error budget and panels from 15 minutes to 7 days.</Step>
               </Steps>
-              <DocImage alt="Service detail with SLO and error budget" file="service-slo.png" />
+
+              <DocSubheading>Mapping examples</DocSubheading>
+              <CodeTabs
+                tabs={[
+                  {
+                    id: "promql",
+                    label: "PromQL",
+                    blocks: [
+                      { title: "Prometheus URL", lang: "text", code: `http://prometheus.internal:9090` },
+                      {
+                        title: "Metric → expression",
+                        lang: "json",
+                        code: `{
+  "requests": {
+    "expr": "sum(rate(http_requests_total{job=\\"orders-api\\"}[5m]))",
+    "unit": "ops", "agg": "avg"
+  },
+  "errors": {
+    "expr": "sum(rate(http_requests_total{job=\\"orders-api\\",status=~\\"5..\\"}[5m]))",
+    "unit": "ops", "agg": "avg"
+  },
+  "latency": {
+    "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job=\\"orders-api\\"}[5m]))) * 1000",
+    "unit": "ms", "agg": "p95"
+  },
+  "cpu": {
+    "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{mode=\\"idle\\"}[5m])))",
+    "unit": "percent", "agg": "avg"
+  }
+}`,
+                      },
+                    ],
+                    note: <>Works the same against Thanos, Mimir, Cortex and VictoriaMetrics — Ibrahim calls their Prometheus-compatible query API.</>,
+                  },
+                  {
+                    id: "prometheus",
+                    label: "Prometheus scrape",
+                    blocks: [
+                      { title: "Exporter URL", lang: "text", code: `http://10.0.0.12:9187/metrics   # postgres_exporter` },
+                      {
+                        title: "Metric → series name",
+                        lang: "json",
+                        code: `{
+  "connections": { "expr": "pg_stat_database_numbackends", "unit": "count", "agg": "sum" },
+  "memory":      { "expr": "process_resident_memory_bytes", "unit": "bytes", "agg": "last" },
+  "up":          { "expr": "pg_up", "agg": "last" }
+}`,
+                      },
+                    ],
+                    note: <>Ibrahim reads the text exposition format directly, so any exporter works without running Prometheus.</>,
+                  },
+                  {
+                    id: "http",
+                    label: "HTTP probe",
+                    blocks: [
+                      {
+                        title: "Check settings",
+                        lang: "text",
+                        code: `URL             https://shop.example.com/health
+Method          GET
+Expect status   2xx
+Body contains   "ok"
+Timeout         10s
+Interval        60s`,
+                      },
+                      {
+                        title: "Optional — read business numbers from the JSON body",
+                        lang: "json",
+                        code: `{
+  "latency":      { "expr": "probe.latency_ms", "unit": "ms", "agg": "p95" },
+  "queue_depth":  { "expr": "data.queue.pending", "unit": "count", "agg": "last" },
+  "orders_today": { "expr": "$.stats.orders.0.total", "unit": "count", "agg": "last" }
+}`,
+                      },
+                    ],
+                    note: <>With no mapping, a probe records checks, failures, response time, availability, status code and page size automatically.</>,
+                  },
+                  {
+                    id: "elasticsearch",
+                    label: "Elasticsearch",
+                    blocks: [
+                      { title: "Source", lang: "text", code: `Connection   logs-cluster\nIndex        app-metrics-*\nTime field   @timestamp` },
+                      {
+                        title: "Metric → numeric field",
+                        lang: "json",
+                        code: `{
+  "latency":  { "expr": "response_time_ms", "unit": "ms", "agg": "p95" },
+  "requests": { "expr": "request_count", "unit": "count", "agg": "sum" }
+}`,
+                      },
+                    ],
+                  },
+                  {
+                    id: "telemetry",
+                    label: "Telemetry",
+                    blocks: [
+                      { title: "Service", lang: "text", code: `service.name   payment-service\nenvironment    production` },
+                      {
+                        title: "Metric → expression over logs, traces or metrics",
+                        lang: "json",
+                        code: `{
+  "requests": { "from": "traces",  "expr": "count()",                    "unit": "count" },
+  "errors":   { "from": "logs",    "expr": "rate(severity>=ERROR)",      "unit": "percent" },
+  "latency":  { "from": "traces",  "expr": "p95(durationMs)",            "unit": "ms" },
+  "cpu":      { "from": "metrics", "expr": "avg(system.cpu.utilization)", "unit": "percent" }
+}`,
+                      },
+                    ],
+                    note: <>Services that already send traces appear under <strong>Detected</strong> — promote one and this is filled in for you.</>,
+                  },
+                ]}
+              />
+              <DocImage alt="New service — template and collection type" file="service-new.png" />
+              <DocImage alt="Service detail with SLO, uptime and panels" file="service-slo.png" />
+              <Callout kind="tip">Every service metric can drive an alert rule — open the service and press <strong>New alert rule</strong>.</Callout>
             </DocSection>
 
             <DocSection id="alerts" eyebrow="Observe" title="Alerts & incidents">
@@ -742,6 +1271,16 @@ OTEL_RESOURCE_ATTRIBUTES=deployment.environment=production`}
                 ]}
               />
               <p>Open <strong>Workflows → Runs</strong> to follow a run live: the graph, a Gantt chart and each task’s logs.</p>
+              <DocSubheading>What teams build with workflows</DocSubheading>
+              <DefList
+                rows={[
+                  ["ETL & reporting", "Pull from a database or API, transform with SQL, write a dataset, email a digest."],
+                  ["Feature extraction", "Scheduled SQL / Python tasks that produce feature sets — see Feature Store."],
+                  ["Model training", "Train in a container or Kubernetes Job, evaluate, register the new model version."],
+                  ["AI steps", "Ask a registered model to classify or summarize, then branch on the answer."],
+                  ["Ops automation", "React to an alert or a support case: gather context, notify, open a ticket."],
+                ]}
+              />
               <DocImage alt="Workflow builder canvas" file="workflow-builder.png" />
               <DocImage alt="Workflow run detail with Gantt" file="workflow-run.png" />
             </DocSection>
@@ -767,6 +1306,32 @@ OTEL_RESOURCE_ATTRIBUTES=deployment.environment=production`}
                 them, mark metrics, add calculated fields and join other datasets — even from a different source.
               </p>
               <DocImage alt="Dataset editor — fields and preview" file="dataset-fields.png" />
+            </DocSection>
+
+            <DocSection id="visualizations" eyebrow="Analyze" title="Visualizations">
+              <p>
+                A visualization is one saved chart. Build it in <strong>Visualize → New visualization</strong>, keep it in the
+                gallery, and reuse it on as many dashboards as you like.
+              </p>
+              <Steps>
+                <Step title="Pick the data">
+                  A saved <strong>dataset</strong>, a <strong>custom query</strong> against a connection, or a{" "}
+                  <strong>Platform</strong> rollup that charts Ibrahim itself (services, apps, fleet, workflows).
+                </Step>
+                <Step title="Pick a form">The builder only offers forms that fit the fields you chose.</Step>
+                <Step title="Map fields and style">X / Y axes, series, aggregation, legend, labels, colours and number format.</Step>
+                <Step title="Save">It appears in the gallery and in a dashboard’s <strong>Add panel → Saved visualization</strong>.</Step>
+              </Steps>
+              <DefList
+                rows={[
+                  ["Charts", "Line · Area · Bar · Stacked bar · Combo · Pie · Donut · Scatter · Radar · Radial · Treemap · Funnel · Heatmap"],
+                  ["Numbers & tables", "KPI · Gauge · Table · Pivot · Leaderboard"],
+                  ["Relationships", "Graph — nodes and links, opened full-screen in Relationship Graph"],
+                  ["Layout", "Text · Image · Divider · Embed (another https page)"],
+                ]}
+              />
+              <DocImage alt="Visualization builder — data, form and fields" file="viz-builder.png" />
+              <DocImage alt="Visualization gallery" file="viz-gallery.png" />
             </DocSection>
 
             <DocSection id="dashboards" eyebrow="Analyze" title="Dashboards">
@@ -798,6 +1363,80 @@ OTEL_RESOURCE_ATTRIBUTES=deployment.environment=production`}
                 e.g. each customer sees only their own rows.
               </p>
               <DocImage alt="Share dialog — People, Public link, Embed" file="dashboard-share.png" />
+            </DocSection>
+
+            {/* ─── Machine learning ───────────────────────────────────── */}
+            <DocSection id="models" eyebrow="Machine learning" title="Model Registry">
+              <p>
+                One registry for every model your team uses — hosted LLMs, self-hosted models, and your own trained files —
+                with versions, stages and governance.
+              </p>
+              <DefList
+                rows={[
+                  ["External provider", "OpenAI · Anthropic · Gemini · Azure OpenAI · Bedrock · Vertex · Mistral · Groq · Together · OpenRouter · DeepSeek · xAI · Cohere · Hugging Face · Replicate"],
+                  ["Self-hosted", "Ollama, or any OpenAI-compatible endpoint (vLLM, LM Studio, LiteLLM, TGI) with your own base URL"],
+                  ["Your own file", "Upload a model file, or point to a path — ONNX, PyTorch, TensorFlow, scikit-learn, XGBoost, LightGBM, custom Python"],
+                ]}
+              />
+              <Steps>
+                <Step title="Register">Models → <strong>New</strong>. Choose the source, then <strong>Test</strong> — for a provider it lists the models your key can reach.</Step>
+                <Step title="Describe it">Inputs and outputs, framework, container image, git commit, training dataset and run, evaluation metrics.</Step>
+                <Step title="Move through stages">development → validation → staging → production → archived. Each <strong>version</strong> keeps its own metadata.</Step>
+                <Step title="Govern">Record risk level, security scan status and a deployment policy (manual approval, allow staging, allow production).</Step>
+                <Step title="Use it">Call it from its API panel, from a workflow’s <strong>Model</strong> task, or as the AI assistant’s model.</Step>
+              </Steps>
+              <Callout kind="tip" title="Monitor a model like a service">
+                Press <strong>Monitor this model</strong> to create a monitored service with its request count, error rate and
+                latency — then add SLOs and alerts.
+              </Callout>
+              <DocImage alt="Model Registry list with stages" file="models-list.png" />
+              <DocImage alt="New model — choose a source" file="models-new.png" />
+            </DocSection>
+
+            <DocSection id="feature-store" eyebrow="Machine learning" title="Feature extraction & Feature Store">
+              <p>
+                Features are built with the tools you already have: a <strong>workflow</strong> reads raw data, transforms it
+                and writes the result as a <strong>dataset</strong>. The Feature Store lists those feature sets and the
+                workflows that materialize them.
+              </p>
+              <Steps>
+                <Step title="Write the extraction">A workflow with a <strong>SQL transform</strong> or <strong>script</strong> task (Python, Node) — for example per-customer order counts and average basket value.</Step>
+                <Step title="Schedule it">A cron trigger keeps the features fresh; use <strong>Backfill</strong> to compute history.</Step>
+                <Step title="Find it">Its output shows up in <strong>Feature Store</strong> as a candidate feature set, linked to the workflow that produced it.</Step>
+              </Steps>
+              <CodeBlock
+                lang="sql"
+                code={`-- sql_transform task: customer features
+SELECT customer_id,
+       count(*)                                   AS orders_90d,
+       avg(total_amount)                          AS avg_basket,
+       max(created_at)                            AS last_order_at,
+       sum(CASE WHEN refunded THEN 1 ELSE 0 END)  AS refunds_90d
+FROM orders
+WHERE created_at > now() - interval '90 days'
+GROUP BY customer_id;`}
+              />
+              <Callout kind="note">The Feature Store is a catalog of feature sets and their lineage. Online feature serving is not part of it yet.</Callout>
+              <DocImage alt="Feature Store — candidate feature sets" file="feature-store.png" />
+            </DocSection>
+
+            <DocSection id="experiments-training" eyebrow="Machine learning" title="Experiments & Training Jobs">
+              <p>
+                Training runs as a workflow, so it gets retries, schedules, logs and resource pools for free. Run the
+                training step on a Fleet Agent host, a Kubernetes Job or a container with the GPU and memory it needs.
+              </p>
+              <DefList
+                rows={[
+                  ["Training Jobs", "Workflows that train models — their recent runs, the datasets they read, and which registry models record that training lineage."],
+                  ["Experiments", "Experiment workflows and their runs next to the models they produced, so you can see what was tried and what came out."],
+                ]}
+              />
+              <p>
+                A typical pipeline: <strong>extract features</strong> → <strong>train</strong> (container task) →{" "}
+                <strong>evaluate</strong> → <strong>register a new model version</strong> with its metrics and the run id.
+              </p>
+              <DocImage alt="Training Jobs — workflow-backed jobs and lineage" file="training-jobs.png" />
+              <DocImage alt="Experiments — runs and linked models" file="experiments.png" />
             </DocSection>
 
             {/* ─── Infrastructure ─────────────────────────────────────── */}
@@ -842,22 +1481,94 @@ OTEL_RESOURCE_ATTRIBUTES=deployment.environment=production`}
               <DocImage alt="Cloudflare zone — Analytics tab" file="cloudflare-zone.png" />
             </DocSection>
 
-            {/* ─── More tools ─────────────────────────────────────────── */}
-            <DocSection id="api-tools" eyebrow="More tools" title="API tools">
+            {/* ─── APIs ───────────────────────────────────────────────── */}
+            <DocSection id="api-catalog" eyebrow="APIs" title="API Catalog">
+              <p>
+                One searchable home for every API your team owns, whatever format its specification is written in.
+              </p>
               <DefList
                 rows={[
-                  ["API Client", "Send requests, save them to collections, import Postman."],
-                  ["API Catalog", "Browse OpenAPI specs and “Try it” in the same client."],
-                  ["Environments", "Variables like {{base_url}} shared by requests."],
-                  ["Endpoint Runner", "Run a collection in order with assertions."],
-                  ["Mock Servers", "Fake endpoints — or real SQL-backed endpoints — for frontend work."],
-                  ["JSON Crack", "Visualize a JSON payload as a graph."],
+                  ["Formats", "OpenAPI (REST) · AsyncAPI (events) · GraphQL · Protobuf (gRPC) · TypeSpec"],
+                  ["Import", "Upload or paste a spec, or link a file in a GitHub / GitLab repository and resync when it changes."],
+                  ["Versions", "Every import is a version. Promote the one that is current; older ones stay readable."],
+                  ["Browse", "Endpoints, request / response schemas and examples, grouped by the spec’s own tags."],
+                  ["Try it", "Send a real request from the docs page — parameters and body are pre-filled from the spec."],
+                  ["Add to collection", "Save one operation, or the whole API, into the API Client."],
                 ]}
               />
-              <Callout>If a local API blocks the browser with CORS, add its host in <strong>Settings → Server Egress</strong> and send from the server instead.</Callout>
-              <DocImage alt="API Client with request and response" file="api-client.png" />
+              <DocImage alt="API Catalog list" file="api-catalog.png" />
+              <DocImage alt="API detail — endpoints and Try it" file="api-catalog-try-it.png" />
             </DocSection>
 
+            <DocSection id="api-client" eyebrow="APIs" title="API Client">
+              <p>A Postman-style client built in. Organise requests into <strong>collections</strong> and folders, and share a collection with teammates.</p>
+              <ul className="list-disc space-y-1 pl-5">
+                <li><strong>Params, headers, auth</strong> — bearer, basic, API key.</li>
+                <li><strong>Body</strong> — JSON, form-data (multipart), x-www-form-urlencoded, raw text, XML.</li>
+                <li><strong>Variables</strong> — write <Kbd>{"{{base_url}}"}</Kbd> once and switch environments.</li>
+                <li><strong>Send from browser or server</strong> — use the server when the target blocks browsers with CORS.</li>
+                <li><strong>Import Postman</strong> — from the <strong>+</strong> menu beside API in the sidebar.</li>
+              </ul>
+              <DocImage alt="API Client with request and response" file="api-client.png" />
+              <Callout>
+                Sending from the server to a private or local host? Allow it first in <strong>Settings → Server Egress</strong>.
+              </Callout>
+            </DocSection>
+
+            <DocSection id="api-runner" eyebrow="APIs" title="Environments & Endpoint Runner">
+              <DocSubheading>Environments</DocSubheading>
+              <p>
+                Sets of variables — <Kbd>base_url</Kbd>, <Kbd>token</Kbd>, <Kbd>tenant_id</Kbd> — for local, staging and
+                production. Requests reference them as <Kbd>{"{{name}}"}</Kbd>.
+              </p>
+              <DocSubheading>Endpoint Runner</DocSubheading>
+              <p>
+                Pick one saved request and fire it many times. Each iteration can carry its own params, headers, body and
+                data variables. Run one after another or with a concurrency pool for a quick load test, add a delay, and
+                stop on the first failure.
+              </p>
+              <DocImage alt="Endpoint Runner results per iteration" file="api-runner.png" />
+            </DocSection>
+
+            <DocSection id="mock-servers" eyebrow="APIs" title="Mock servers & SQL endpoints">
+              <p>
+                Create a <strong>mock server</strong> so the frontend can build against an API that does not exist yet — or
+                turn a route into a <strong>real endpoint backed by a SQL query</strong>, without writing a backend.
+              </p>
+              <DocSubheading>Mock route</DocSubheading>
+              <p>
+                Define the path (<Kbd>/api/users/:id</Kbd>), method, status, headers and a response body. The body can echo
+                what the caller sent, and a route can reject calls missing a required parameter.
+              </p>
+              <CodeBlock
+                lang="json"
+                code={`{
+  "id": "{{path.id}}",
+  "search": "{{query.q}}",
+  "name": "{{body.user.name}}",
+  "status": "active"
+}`}
+              />
+              <DocSubheading>SQL endpoint</DocSubheading>
+              <p>
+                Switch the route’s mode to <strong>SQL</strong>, choose a connection and write a query. Each{" "}
+                <Kbd>{"{{name}}"}</Kbd> is bound from the query string, path or body — always as a parameter, never pasted
+                into the SQL. Add auth, caching and CORS, then deploy.
+              </p>
+              <CodeBlock
+                lang="sql"
+                code={`-- GET /customers?country=MY
+SELECT id, email, created_at
+FROM customers
+WHERE country = {{country}}
+ORDER BY created_at DESC
+LIMIT 50;`}
+              />
+              <DocImage alt="Mock server route editor" file="mock-route.png" />
+              <DocImage alt="SQL endpoint editor — connection, query, auth, cache" file="sql-endpoint.png" />
+            </DocSection>
+
+            {/* ─── More tools ─────────────────────────────────────────── */}
             <DocSection id="assistant" eyebrow="More tools" title="AI assistant">
               <p>
                 The assistant answers questions about your workspace using read-only tools — logs, traces, alerts, apps,

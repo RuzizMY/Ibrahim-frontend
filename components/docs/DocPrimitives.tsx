@@ -124,6 +124,53 @@ export function CodeBlock({ code, lang }: { code: string; lang?: string }) {
   );
 }
 
+export type CodeTab = {
+  id: string;
+  label: string;
+  /** One or more code blocks, each with an optional heading such as "1. Install". */
+  blocks: { title?: string; lang: string; code: string }[];
+  note?: ReactNode;
+};
+
+/** Language / framework switcher over code blocks — one tab visible at a time. */
+export function CodeTabs({ tabs }: { tabs: CodeTab[] }) {
+  const [active, setActive] = useState(tabs[0]?.id);
+  const tab = tabs.find((t) => t.id === active) ?? tabs[0];
+  if (!tab) return null;
+  return (
+    <div className="rounded-xl border border-border/60 bg-card">
+      <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-border/60 p-1.5">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={t.id === tab.id}
+            onClick={() => setActive(t.id)}
+            className={cn(
+              "whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+              t.id === tab.id
+                ? "bg-primary/15 text-primary"
+                : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" className="space-y-3 p-3">
+        {tab.blocks.map((b, i) => (
+          <div key={`${tab.id}-${i}`} className="space-y-1.5">
+            {b.title && <p className="text-xs font-medium text-foreground">{b.title}</p>}
+            <CodeBlock lang={b.lang} code={b.code} />
+          </div>
+        ))}
+        {tab.note && <div className="text-xs leading-relaxed text-muted-foreground">{tab.note}</div>}
+      </div>
+    </div>
+  );
+}
+
 const CALLOUT = {
   note: { icon: Info, className: "border-primary/40 bg-primary/5", iconClass: "text-primary" },
   tip: { icon: Lightbulb, className: "border-emerald-500/40 bg-emerald-500/5", iconClass: "text-emerald-500" },
