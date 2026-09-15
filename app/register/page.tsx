@@ -86,6 +86,10 @@ export default function RegisterPage() {
             <Link href="/login" className="text-primary hover:underline">
               Sign in
             </Link>
+            {" · "}
+            <Link href="/docs" className="text-primary hover:underline">
+              Read the docs
+            </Link>
           </p>
         </form>
       </div>

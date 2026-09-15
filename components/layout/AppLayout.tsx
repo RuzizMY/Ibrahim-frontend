@@ -25,12 +25,17 @@ const isPortalRoute = (pathname: string) => pathname === "/portal" || pathname.s
 // would be the opposite of white-label.
 const isEmbedRoute = (pathname: string) => pathname === "/embed" || pathname.startsWith("/embed/");
 
+// Product documentation is public: somebody deciding whether to sign up must be
+// able to read it. A signed-in member still gets the full shell around it.
+const isDocsRoute = (pathname: string) => pathname === "/docs" || pathname.startsWith("/docs/");
+
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const { rightPanelContent, rightPanelTitle, rightPanelWidth, isRightPanelOpen, closeRightPanel } = useLayoutStore();
   const pathname = usePathname();
   const router = useRouter();
   const { isAuthenticated, isLoading } = useAuth();
   const isBare = AUTH_ROUTES.has(pathname) || isPortalRoute(pathname) || isEmbedRoute(pathname);
+  const isPublic = isDocsRoute(pathname);
 
   // Close the drawer on Escape while it's open.
   useEffect(() => {
@@ -44,10 +49,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   // Guard: bounce unauthenticated users to /login once the session resolves.
   useEffect(() => {
-    if (!isBare && !isLoading && !isAuthenticated) {
+    if (!isBare && !isPublic && !isLoading && !isAuthenticated) {
       router.replace("/login");
     }
-  }, [isBare, isLoading, isAuthenticated, router]);
+  }, [isBare, isPublic, isLoading, isAuthenticated, router]);
 
   // Auth pages, the customer portal and embeds: bare, no shell, no staff guard.
   if (isBare) {
@@ -61,6 +66,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
       </div>
     );
+  }
+  // A public page for a visitor with no session: bare, the page draws its own header.
+  if (!isAuthenticated && isPublic) {
+    return <div className="min-h-screen bg-background text-foreground">{children}</div>;
   }
   if (!isAuthenticated) return null;
 

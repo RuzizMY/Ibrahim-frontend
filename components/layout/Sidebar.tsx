@@ -64,6 +64,7 @@ import {
   Cpu,
   FlaskConical,
   CalendarClock,
+  BookMarked,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
@@ -173,6 +174,9 @@ const PAGES_NAV: NavItem = { href: "/pages", label: "Pages", icon: FileText };
 
 /** Settings sits alone in the footer, away from the scrolling section list. */
 const SETTINGS_NAV: NavItem = { href: "/settings", label: "Settings", icon: Settings };
+
+/** Product documentation — beside Settings so it is findable without scrolling. */
+const DOCS_NAV: NavItem = { href: "/docs", label: "Documentation", icon: BookMarked };
 
 /**
  * Sections rendered above the Data Sources tree. One noun per route — no word is
@@ -691,6 +695,7 @@ export function Sidebar() {
         </div>
 
         <div className="rail-rule my-1 w-7 shrink-0" />
+        <NavIconLink item={DOCS_NAV} pathname={pathname} />
         <NavIconLink item={SETTINGS_NAV} pathname={pathname} />
       </div>
     );
@@ -1110,6 +1115,7 @@ export function Sidebar() {
       </div>
 
       <div className="p-2 border-t border-border shrink-0">
+        <NavLink item={DOCS_NAV} pathname={pathname} />
         <NavLink item={SETTINGS_NAV} pathname={pathname} />
       </div>
 
