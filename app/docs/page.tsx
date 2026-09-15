@@ -13,6 +13,7 @@ import { BookMarked, ChevronDown, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { API_BASE } from "@/lib/api/config";
 import {
   Callout,
   CodeBlock,
@@ -148,102 +149,122 @@ const TOC: TocGroup[] = [
 
 const ALL_IDS = TOC.flatMap((g) => g.items.map((i) => i.id));
 
-// Per-framework OpenTelemetry setup. Every example targets the agent on the same
-// host (127.0.0.1:4318 HTTP, :4317 gRPC) — no token in the app. Direct OTLP only
-// changes the endpoint and adds a header, shown once below the tabs.
-const OTEL_EXAMPLES: CodeTab[] = [
-  {
-    id: "nodejs",
-    label: "Node.js",
-    blocks: [
-      {
-        title: "1. Install",
-        lang: "bash",
-        code: `npm install @opentelemetry/api @opentelemetry/auto-instrumentations-node`,
-      },
-      {
-        title: "2. Run with instrumentation — no code change",
-        lang: "bash",
-        code: `export OTEL_SERVICE_NAME=orders-api
-export OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+// Per-framework OpenTelemetry setup, rendered for one of two destinations: straight to
+// this deployment's OTLP endpoint (a write-only ingest token lives in the app), or to the
+// Fleet Agent on the same host (127.0.0.1:4318 HTTP, :4317 gRPC — no token in the app).
+//
+// The direct endpoint is built from NEXT_PUBLIC_IBRAHIM_API_URL, so the page shows the host
+// it was built for instead of a placeholder. It equals `GET /telemetry/ingest` → `otlpEndpoint`
+// whenever ingest shares the API host (TELEMETRY_INGEST_URL unset); a split ingest host is only
+// knowable signed in, which is why Add data → Direct OTLP reads it from the API instead.
+// SDKs append `/v1/<signal>` themselves, so this stops at `/otlp`.
+const OTLP_ENDPOINT = `${API_BASE}/otlp`;
+
+type OtlpMode = "direct" | "agent";
+type OtlpTarget = { endpoint: string; token: boolean };
+
+const OTLP_TARGETS: Record<OtlpMode, OtlpTarget> = {
+  direct: { endpoint: OTLP_ENDPOINT, token: true },
+  agent: { endpoint: "http://127.0.0.1:4318", token: false },
+};
+
+/** The auth-header line for a direct send, on its own line; nothing when the agent receives. */
+const authLine = (t: OtlpTarget, line: string) => (t.token ? `\n${line}` : "");
+
+function otelExamples(t: OtlpTarget): CodeTab[] {
+  const tabs: CodeTab[] = [
+    {
+      id: "nodejs",
+      label: "Node.js",
+      blocks: [
+        {
+          title: "1. Install",
+          lang: "bash",
+          code: `npm install @opentelemetry/api @opentelemetry/auto-instrumentations-node`,
+        },
+        {
+          title: "2. Run with instrumentation — no code change",
+          lang: "bash",
+          code: `export OTEL_SERVICE_NAME=orders-api
+export OTEL_EXPORTER_OTLP_ENDPOINT=${t.endpoint}${authLine(t, `export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer <ingest token>"`)}
 export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 export OTEL_TRACES_EXPORTER=otlp
 export OTEL_LOGS_EXPORTER=otlp
 export OTEL_RESOURCE_ATTRIBUTES=deployment.environment=production
 
 node --require @opentelemetry/auto-instrumentations-node/register server.js`,
-      },
-      {
-        title: "Using pm2? Add it to ecosystem.config.cjs",
-        lang: "js",
-        code: `module.exports = {
+        },
+        {
+          title: "Using pm2? Add it to ecosystem.config.cjs",
+          lang: "js",
+          code: `module.exports = {
   apps: [{
     name: "orders-api",
     script: "server.js",
     node_args: "--require @opentelemetry/auto-instrumentations-node/register",
     env: {
       OTEL_SERVICE_NAME: "orders-api",
-      OTEL_EXPORTER_OTLP_ENDPOINT: "http://127.0.0.1:4318",
+      OTEL_EXPORTER_OTLP_ENDPOINT: "${t.endpoint}",${authLine(t, `      OTEL_EXPORTER_OTLP_HEADERS: "Authorization=Bearer <ingest token>",`)}
     },
   }],
 };`,
-      },
-    ],
-    note: (
-      <>
-        Covers Express, Koa, <code>http</code>, <code>pg</code>, <code>mysql2</code>, Redis, MongoDB and the pino / winston
-        loggers automatically — log lines get <code>trace_id</code> and <code>span_id</code>, which powers <strong>View Trace</strong>.
-      </>
-    ),
-  },
-  {
-    id: "nextjs",
-    label: "Next.js",
-    blocks: [
-      {
-        title: "1. Install",
-        lang: "bash",
-        code: `npm install @vercel/otel @opentelemetry/api @opentelemetry/api-logs @opentelemetry/sdk-logs @opentelemetry/instrumentation`,
-      },
-      {
-        title: "2. Create instrumentation.ts in the project root (or src/)",
-        lang: "ts",
-        code: `import { registerOTel } from "@vercel/otel";
+        },
+      ],
+      note: (
+        <>
+          Covers Express, Koa, <code>http</code>, <code>pg</code>, <code>mysql2</code>, Redis, MongoDB and the pino / winston
+          loggers automatically — log lines get <code>trace_id</code> and <code>span_id</code>, which powers <strong>View Trace</strong>.
+        </>
+      ),
+    },
+    {
+      id: "nextjs",
+      label: "Next.js",
+      blocks: [
+        {
+          title: "1. Install",
+          lang: "bash",
+          code: `npm install @vercel/otel @opentelemetry/api @opentelemetry/api-logs @opentelemetry/sdk-logs @opentelemetry/instrumentation`,
+        },
+        {
+          title: "2. Create instrumentation.ts in the project root (or src/)",
+          lang: "ts",
+          code: `import { registerOTel } from "@vercel/otel";
 
 export function register() {
   registerOTel({ serviceName: "web-frontend" });
 }`,
-      },
-      {
-        title: "3. Point it at Ibrahim — .env.production",
-        lang: "bash",
-        code: `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+        },
+        {
+          title: "3. Point it at Ibrahim — .env.production",
+          lang: "bash",
+          code: `OTEL_EXPORTER_OTLP_ENDPOINT=${t.endpoint}${authLine(t, `OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer <ingest token>`)}
 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 OTEL_RESOURCE_ATTRIBUTES=deployment.environment=production`,
-      },
-    ],
-    note: (
-      <>
-        Next.js 15 loads <code>instrumentation.ts</code> automatically (13.4–14 also need{" "}
-        <code>experimental.instrumentationHook: true</code> in <code>next.config</code>). You get server-side spans: route
-        handlers, server components, middleware and outgoing <code>fetch</code> calls.
-      </>
-    ),
-  },
-  {
-    id: "fastify",
-    label: "Fastify",
-    blocks: [
-      {
-        title: "1. Install",
-        lang: "bash",
-        code: `npm install @opentelemetry/sdk-node @opentelemetry/auto-instrumentations-node \\
+        },
+      ],
+      note: (
+        <>
+          Next.js 15 loads <code>instrumentation.ts</code> automatically (13.4–14 also need{" "}
+          <code>experimental.instrumentationHook: true</code> in <code>next.config</code>). You get server-side spans: route
+          handlers, server components, middleware and outgoing <code>fetch</code> calls.
+        </>
+      ),
+    },
+    {
+      id: "fastify",
+      label: "Fastify",
+      blocks: [
+        {
+          title: "1. Install",
+          lang: "bash",
+          code: `npm install @opentelemetry/sdk-node @opentelemetry/auto-instrumentations-node \\
   @opentelemetry/exporter-trace-otlp-proto @fastify/otel`,
-      },
-      {
-        title: "2. Create instrumentation.cjs",
-        lang: "js",
-        code: `const { NodeSDK } = require("@opentelemetry/sdk-node");
+        },
+        {
+          title: "2. Create instrumentation.cjs",
+          lang: "js",
+          code: `const { NodeSDK } = require("@opentelemetry/sdk-node");
 const { getNodeAutoInstrumentations } = require("@opentelemetry/auto-instrumentations-node");
 const { OTLPTraceExporter } = require("@opentelemetry/exporter-trace-otlp-proto");
 const { FastifyOtelInstrumentation } = require("@fastify/otel");
@@ -259,39 +280,39 @@ const sdk = new NodeSDK({
 
 sdk.start();
 process.on("SIGTERM", () => sdk.shutdown().finally(() => process.exit(0)));`,
-      },
-      {
-        title: "3. Load it before your server",
-        lang: "bash",
-        code: `export OTEL_SERVICE_NAME=orders-api
-export OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+        },
+        {
+          title: "3. Load it before your server",
+          lang: "bash",
+          code: `export OTEL_SERVICE_NAME=orders-api
+export OTEL_EXPORTER_OTLP_ENDPOINT=${t.endpoint}${authLine(t, `export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer <ingest token>"`)}
 export OTEL_LOGS_EXPORTER=otlp
 export OTEL_RESOURCE_ATTRIBUTES=deployment.environment=production
 
 node --require ./instrumentation.cjs server.js`,
-      },
-    ],
-    note: (
-      <>
-        Every route becomes a span named after its route pattern (<code>GET /orders/:id</code>), and Fastify’s built-in pino
-        logger gets <code>trace_id</code> / <code>span_id</code> on each line.
-      </>
-    ),
-  },
-  {
-    id: "litestar",
-    label: "Litestar",
-    blocks: [
-      {
-        title: "1. Install",
-        lang: "bash",
-        code: `pip install "litestar[opentelemetry]" opentelemetry-distro opentelemetry-exporter-otlp
+        },
+      ],
+      note: (
+        <>
+          Every route becomes a span named after its route pattern (<code>GET /orders/:id</code>), and Fastify’s built-in pino
+          logger gets <code>trace_id</code> / <code>span_id</code> on each line.
+        </>
+      ),
+    },
+    {
+      id: "litestar",
+      label: "Litestar",
+      blocks: [
+        {
+          title: "1. Install",
+          lang: "bash",
+          code: `pip install "litestar[opentelemetry]" opentelemetry-distro opentelemetry-exporter-otlp
 opentelemetry-bootstrap -a install   # adds instrumentations for the libraries you use (httpx, asyncpg, sqlalchemy…)`,
-      },
-      {
-        title: "2. Add the plugin — app.py",
-        lang: "python",
-        code: `from litestar import Litestar, get
+        },
+        {
+          title: "2. Add the plugin — app.py",
+          lang: "python",
+          code: `from litestar import Litestar, get
 from litestar.plugins.opentelemetry import OpenTelemetryConfig, OpenTelemetryPlugin
 
 
@@ -304,12 +325,12 @@ app = Litestar(
     route_handlers=[health],
     plugins=[OpenTelemetryPlugin(OpenTelemetryConfig())],
 )`,
-      },
-      {
-        title: "3. Run",
-        lang: "bash",
-        code: `export OTEL_SERVICE_NAME=orders-api
-export OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+        },
+        {
+          title: "3. Run",
+          lang: "bash",
+          code: `export OTEL_SERVICE_NAME=orders-api
+export OTEL_EXPORTER_OTLP_ENDPOINT=${t.endpoint}${authLine(t, `export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer <ingest token>"`)}
 export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 export OTEL_TRACES_EXPORTER=otlp
 export OTEL_LOGS_EXPORTER=otlp
@@ -317,128 +338,254 @@ export OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED=true
 export OTEL_RESOURCE_ATTRIBUTES=deployment.environment=production
 
 opentelemetry-instrument uvicorn app:app --host 0.0.0.0 --port 8000`,
-      },
-    ],
-    note: (
-      <>
-        On older Litestar 2.x the import is <code>litestar.contrib.opentelemetry</code>. Don’t combine{" "}
-        <code>opentelemetry-instrument</code> with <code>--reload</code> — the reloader’s child process starts without it.
-      </>
-    ),
-  },
-  {
-    id: "quarkus",
-    label: "Quarkus",
-    blocks: [
-      {
-        title: "1. Add the extension",
-        lang: "bash",
-        code: `./mvnw quarkus:add-extension -Dextensions="opentelemetry"`,
-      },
-      {
-        title: "2. Configure — src/main/resources/application.properties",
-        lang: "properties",
-        code: `quarkus.application.name=orders-service
-# gRPC to the agent on this host (Quarkus' default protocol)
-quarkus.otel.exporter.otlp.endpoint=http://127.0.0.1:4317
+        },
+      ],
+      note: (
+        <>
+          On older Litestar 2.x the import is <code>litestar.contrib.opentelemetry</code>. Don’t combine{" "}
+          <code>opentelemetry-instrument</code> with <code>--reload</code> — the reloader’s child process starts without it.
+        </>
+      ),
+    },
+    {
+      id: "quarkus",
+      label: "Quarkus",
+      blocks: [
+        {
+          title: "1. Add the extension",
+          lang: "bash",
+          code: `./mvnw quarkus:add-extension -Dextensions="opentelemetry"`,
+        },
+        {
+          title: "2. Configure — src/main/resources/application.properties",
+          lang: "properties",
+          code: `quarkus.application.name=orders-service
+${
+  t.token
+    ? `quarkus.otel.exporter.otlp.endpoint=${t.endpoint}
+quarkus.otel.exporter.otlp.protocol=http/protobuf
+quarkus.otel.exporter.otlp.headers=authorization=Bearer \${IBRAHIM_INGEST_TOKEN}`
+    : `# gRPC to the agent on this host (Quarkus' default protocol)
+quarkus.otel.exporter.otlp.endpoint=http://127.0.0.1:4317`
+}
 quarkus.otel.resource.attributes=deployment.environment=production
 
 # also send logs and metrics (build-time switches)
 quarkus.otel.logs.enabled=true
 quarkus.otel.metrics.enabled=true`,
-      },
-      {
-        title: "Direct OTLP instead of the agent",
-        lang: "properties",
-        code: `quarkus.otel.exporter.otlp.endpoint=https://ingest.ibrahim.example.com
-quarkus.otel.exporter.otlp.protocol=http/protobuf
-quarkus.otel.exporter.otlp.headers=authorization=Bearer \${IBRAHIM_INGEST_TOKEN}`,
-      },
-    ],
-    note: (
-      <>
-        No code change: REST endpoints, the REST client, JDBC datasources, Kafka and gRPC are traced out of the box — in JVM
-        and native mode.
-      </>
-    ),
-  },
-  {
-    id: "springboot",
-    label: "Spring Boot",
-    blocks: [
-      {
-        title: "1. Download the Java agent",
-        lang: "bash",
-        code: `curl -L -o opentelemetry-javaagent.jar \\
+        },
+      ],
+      note: (
+        <>
+          No code change: REST endpoints, the REST client, JDBC datasources, Kafka and gRPC are traced out of the box — in JVM
+          and native mode.
+        </>
+      ),
+    },
+    {
+      id: "springboot",
+      label: "Spring Boot",
+      blocks: [
+        {
+          title: "1. Download the Java agent",
+          lang: "bash",
+          code: `curl -L -o opentelemetry-javaagent.jar \\
   https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/latest/download/opentelemetry-javaagent.jar`,
-      },
-      {
-        title: "2. Run your jar with it",
-        lang: "bash",
-        code: `export OTEL_SERVICE_NAME=billing-service
-export OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+        },
+        {
+          title: "2. Run your jar with it",
+          lang: "bash",
+          code: `export OTEL_SERVICE_NAME=billing-service
+export OTEL_EXPORTER_OTLP_ENDPOINT=${t.endpoint}${authLine(t, `export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer <ingest token>"`)}
 export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 export OTEL_RESOURCE_ATTRIBUTES=deployment.environment=production
 
 java -javaagent:./opentelemetry-javaagent.jar -jar target/billing-service.jar`,
-      },
-      {
-        title: "In a container — Dockerfile",
-        lang: "dockerfile",
-        code: `ADD https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/latest/download/opentelemetry-javaagent.jar /otel/agent.jar
+        },
+        {
+          title: "In a container — Dockerfile",
+          lang: "dockerfile",
+          code: `ADD https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/latest/download/opentelemetry-javaagent.jar /otel/agent.jar
 ENV JAVA_TOOL_OPTIONS="-javaagent:/otel/agent.jar"
 ENV OTEL_SERVICE_NAME=billing-service`,
-      },
-    ],
-    note: (
-      <>
-        The agent sends traces, metrics and Logback / Log4j logs with no code change — Spring MVC, WebFlux, JDBC, JPA,
-        RestTemplate, WebClient and Kafka included. Prefer a dependency over an agent? Use{" "}
-        <code>io.opentelemetry.instrumentation:opentelemetry-spring-boot-starter</code> with the same <code>OTEL_*</code> variables.
-      </>
-    ),
-  },
-  {
-    id: "php",
-    label: "PHP",
-    blocks: [
-      {
-        title: "1. Install the extension (enable it in php.ini)",
-        lang: "bash",
-        code: `pecl install opentelemetry
+        },
+      ],
+      note: (
+        <>
+          The agent sends traces, metrics and Logback / Log4j logs with no code change — Spring MVC, WebFlux, JDBC, JPA,
+          RestTemplate, WebClient and Kafka included. Prefer a dependency over an agent? Use{" "}
+          <code>io.opentelemetry.instrumentation:opentelemetry-spring-boot-starter</code> with the same <code>OTEL_*</code> variables.
+        </>
+      ),
+    },
+    {
+      id: "php",
+      label: "PHP",
+      blocks: [
+        {
+          title: "1. Install the extension (enable it in php.ini)",
+          lang: "bash",
+          code: `pecl install opentelemetry
 # php.ini
 extension=opentelemetry`,
-      },
-      {
-        title: "2. Add the SDK and the auto-instrumentation for your framework",
-        lang: "bash",
-        code: `composer require open-telemetry/sdk open-telemetry/exporter-otlp php-http/guzzle7-adapter
+        },
+        {
+          title: "2. Add the SDK and the auto-instrumentation for your framework",
+          lang: "bash",
+          code: `composer require open-telemetry/sdk open-telemetry/exporter-otlp php-http/guzzle7-adapter
 
 composer require open-telemetry/opentelemetry-auto-laravel   # Laravel
 composer require open-telemetry/opentelemetry-auto-slim      # Slim
 composer require open-telemetry/opentelemetry-auto-psr15     # any PSR-15 app`,
-      },
-      {
-        title: "3. Set the environment — e.g. php-fpm pool (www.conf)",
-        lang: "ini",
-        code: `env[OTEL_PHP_AUTOLOAD_ENABLED] = true
+        },
+        {
+          title: "3. Set the environment — e.g. php-fpm pool (www.conf)",
+          lang: "ini",
+          code: `env[OTEL_PHP_AUTOLOAD_ENABLED] = true
 env[OTEL_SERVICE_NAME] = shop-web
 env[OTEL_TRACES_EXPORTER] = otlp
-env[OTEL_EXPORTER_OTLP_ENDPOINT] = http://127.0.0.1:4318
+env[OTEL_EXPORTER_OTLP_ENDPOINT] = ${t.endpoint}${authLine(t, `env[OTEL_EXPORTER_OTLP_HEADERS] = "Authorization=Bearer <ingest token>"`)}
 env[OTEL_EXPORTER_OTLP_PROTOCOL] = http/protobuf
 env[OTEL_PROPAGATORS] = baggage,tracecontext
 env[OTEL_RESOURCE_ATTRIBUTES] = deployment.environment=production`,
-      },
-    ],
-    note: (
-      <>
-        Set these in the server environment, not Laravel’s <code>.env</code> — the SDK starts before the framework reads
-        it. For logs, add <code>open-telemetry/opentelemetry-logger-monolog</code> and set{" "}
-        <code>OTEL_LOGS_EXPORTER=otlp</code>.
-      </>
-    ),
-  },
-];
+        },
+      ],
+      note: (
+        <>
+          Set these in the server environment, not Laravel’s <code>.env</code> — the SDK starts before the framework reads
+          it. For logs, add <code>open-telemetry/opentelemetry-logger-monolog</code> and set{" "}
+          <code>OTEL_LOGS_EXPORTER=otlp</code>.
+        </>
+      ),
+    },
+  ];
+  return tabs.map((tab) => ({ ...tab, prompt: otelPrompt(tab, t) }));
+}
+
+// What an AI coding assistant needs beyond the reference snippets: the traps each stack
+// has that a generic "add OpenTelemetry" answer gets wrong.
+const OTEL_PROMPT_HINTS: Record<string, string[]> = {
+  nodejs: [
+    "Use @opentelemetry/auto-instrumentations-node so Express, Koa, http, pg, mysql2, Redis, MongoDB, pino and winston are covered without code changes.",
+    "The instrumentation must load before any application code: `--require .../register` for CommonJS, `--import @opentelemetry/auto-instrumentations-node/register` for ESM, or NODE_OPTIONS when the start command cannot change.",
+    "If the app runs under pm2, put the flag in node_args and the OTEL_* variables in the ecosystem file's env.",
+  ],
+  nextjs: [
+    "Use @vercel/otel from an instrumentation.ts in the project root (or src/). Next.js 15 loads it automatically; 13.4–14 also need experimental.instrumentationHook: true.",
+    "This is server-side instrumentation only. Never expose the token through a NEXT_PUBLIC_ variable — it must stay out of the browser bundle.",
+    "Set the OTEL_* variables in the server runtime environment (hosting provider settings or .env.production), not in client code.",
+  ],
+  fastify: [
+    "Use @fastify/otel (FastifyOtelInstrumentation) and disable @opentelemetry/instrumentation-fastify in getNodeAutoInstrumentations — running both double-instruments every route.",
+    "Load instrumentation.cjs with --require before fastify is imported, or instrumentation will silently not apply.",
+    "Keep Fastify's built-in pino logger so each log line carries trace_id and span_id.",
+  ],
+  litestar: [
+    "Add OpenTelemetryPlugin(OpenTelemetryConfig()) to the Litestar app. On older Litestar 2.x the import is litestar.contrib.opentelemetry.",
+    "Run under opentelemetry-instrument and run opentelemetry-bootstrap -a install so installed libraries (httpx, asyncpg, sqlalchemy…) are instrumented.",
+    "Do not combine opentelemetry-instrument with uvicorn --reload — the reloader's child process starts uninstrumented.",
+    "Set OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED=true so standard logging is exported with trace context.",
+  ],
+  quarkus: [
+    "Use the quarkus-opentelemetry extension and configure it in application.properties; quarkus.otel.logs.enabled and quarkus.otel.metrics.enabled are build-time switches.",
+    "Read the token through property expansion (${IBRAHIM_INGEST_TOKEN}) rather than writing it into application.properties.",
+    "It must work in both JVM and native mode — avoid adding a Java agent.",
+  ],
+  springboot: [
+    "Prefer the OpenTelemetry Java agent (-javaagent, or JAVA_TOOL_OPTIONS in a container image). If a dependency is preferred, use io.opentelemetry.instrumentation:opentelemetry-spring-boot-starter with the same OTEL_* variables.",
+    "Logback / Log4j logs should be exported and carry trace_id and span_id.",
+    "If there is a Dockerfile, update it so the agent is present in the image and loaded at startup.",
+  ],
+  php: [
+    "Install the opentelemetry PHP extension (pecl) and the auto-instrumentation package for this framework (Laravel, Slim, or PSR-15), plus open-telemetry/sdk and open-telemetry/exporter-otlp.",
+    "Set the OTEL_* variables in the server environment (php-fpm pool, container, or web server) — not in Laravel's .env, because the SDK starts before the framework reads it.",
+    "For logs, add open-telemetry/opentelemetry-logger-monolog and set OTEL_LOGS_EXPORTER=otlp.",
+  ],
+};
+
+/** A self-contained brief an AI coding assistant can act on for one framework tab. */
+function otelPrompt(tab: CodeTab, t: OtlpTarget): string {
+  const destination = t.token
+    ? [
+        `- OTLP endpoint: ${t.endpoint} (a base URL — the SDK appends /v1/traces, /v1/logs and /v1/metrics itself, so do not add them).`,
+        "- Protocol: http/protobuf.",
+        '- Authentication: header "Authorization: Bearer <token>", set through OTEL_EXPORTER_OTLP_HEADERS. Read the token from an environment variable named IBRAHIM_INGEST_TOKEN; never hard-code it or commit it.',
+      ]
+    : [
+        `- OTLP endpoint: ${t.endpoint} — an Ibrahim Fleet Agent runs on the same host and receives OTLP (HTTP on 4318, gRPC on 4317).`,
+        "- Protocol: http/protobuf (gRPC to 127.0.0.1:4317 is fine where it is the framework default).",
+        "- No authentication header and no token in the app — the agent authenticates to Ibrahim itself.",
+      ];
+
+  const reference = tab.blocks
+    .map((b) => `${b.title ? `${b.title}\n` : ""}\`\`\`${b.lang}\n${b.code}\n\`\`\``)
+    .join("\n\n");
+
+  return [
+    `Integrate OpenTelemetry into this ${tab.label} application so it sends traces and logs to Ibrahim, an OTLP-compatible observability platform.`,
+    "",
+    "## Destination",
+    ...destination,
+    "- Set service.name (OTEL_SERVICE_NAME) to this application's real name, and deployment.environment through OTEL_RESOURCE_ATTRIBUTES.",
+    "",
+    "## Requirements",
+    "- Inspect the project first: framework and version, package manager, entry point, and how it is started in production. Adapt the reference below to it rather than copying it blindly.",
+    "- Prefer auto-instrumentation and standard OTEL_* environment variables over hand-written exporter code.",
+    "- Export traces and logs; log lines must carry trace_id and span_id so logs link to their traces.",
+    ...(OTEL_PROMPT_HINTS[tab.id] ?? []).map((h) => `- ${h}`),
+    "- Only add instrumentation. Do not change application behavior, existing log formats, or unrelated dependencies.",
+    "",
+    "## When you are done, tell me",
+    "- Which files you changed and why.",
+    "- Which environment variables to set, per environment (local, staging, production).",
+    "- How to verify: start the app, make one request, then find the service in Ibrahim → Traces and its lines in Ibrahim → Logs.",
+    "",
+    "## Reference setup (from the Ibrahim docs)",
+    reference,
+  ].join("\n");
+}
+
+/** The framework tabs with a destination switch above them — direct is the default. */
+function OtelExamples() {
+  const [mode, setMode] = useState<OtlpMode>("direct");
+  const tabs = useMemo(() => otelExamples(OTLP_TARGETS[mode]), [mode]);
+  const options: { id: OtlpMode; label: string }[] = [
+    { id: "direct", label: "Direct to Ibrahim" },
+    { id: "agent", label: "Via Fleet Agent" },
+  ];
+  return (
+    <div className="space-y-3">
+      <div role="tablist" className="inline-flex gap-1 rounded-lg border border-border/60 bg-muted/40 p-1">
+        {options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            role="tab"
+            aria-selected={mode === o.id}
+            onClick={() => setMode(o.id)}
+            className={cn(
+              "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+              mode === o.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      {mode === "direct" ? (
+        <p className="text-sm text-muted-foreground">
+          Sends straight to <Kbd>{OTLP_ENDPOINT}</Kbd>. Create a write-only token in{" "}
+          <strong>Add data → Direct OTLP</strong> and put it where the examples say <Kbd>{"<ingest token>"}</Kbd>.
+        </p>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Sends to the Fleet Agent on the same host (<Kbd>127.0.0.1:4318</Kbd>), so no token lives in your app.
+        </p>
+      )}
+      <CodeTabs tabs={tabs} />
+    </div>
+  );
+}
 
 function scrollToSection(id: string) {
   const el = document.getElementById(id);
@@ -814,7 +961,7 @@ ALLOW_REGISTRATION=1                   # 0 = invite-only`}
                     lang="bash"
                     code={`sudo install -m 0755 ibrahim-agent-linux-amd64 /usr/local/bin/ibrahim-agent
 sudo ibrahim-agent install \\
-  --url https://ibrahim.example.com/api/v1 \\
+  --url ${API_BASE} \\
   --join-token ibrfleet_… \\
   --environment production
 
@@ -825,7 +972,7 @@ sudo ibrahim-agent status`}
                     lang="bash"
                     code={`docker run -d --name ibrahim-agent --restart unless-stopped \\
   --pid host \\
-  -e IBRAHIM_URL="https://ibrahim.example.com/api/v1" \\
+  -e IBRAHIM_URL="${API_BASE}" \\
   -e IBRAHIM_JOIN_TOKEN="ibrfleet_…" \\
   -e IBRAHIM_ENVIRONMENT="production" \\
   -p 127.0.0.1:4317:4317 -p 127.0.0.1:4318:4318 \\
@@ -840,7 +987,7 @@ sudo ibrahim-agent status`}
                     lang="bash"
                     code={`helm install ibrahim ./deploy/helm/ibrahim-agent \\
   --namespace ibrahim --create-namespace \\
-  --set ibrahim.url="https://ibrahim.example.com/api/v1" \\
+  --set ibrahim.url="${API_BASE}" \\
   --set ibrahim.joinToken="ibrfleet_…" \\
   --set ibrahim.environment="production" \\
   --set ibrahim.clusterName="prod-eu-1"   # must match the cluster name in Ibrahim`}
@@ -849,7 +996,7 @@ sudo ibrahim-agent status`}
                   <CodeBlock
                     lang="powershell"
                     code={`.\\ibrahim-agent-windows-amd64.exe install \`
-  --url https://ibrahim.example.com/api/v1 \`
+  --url ${API_BASE} \`
   --join-token ibrfleet_… \`
   --environment production`}
                   />
@@ -1040,22 +1187,10 @@ ORDER BY 1;`}
               <Callout>Every search needs a <strong>time range</strong> (up to 7 days for logs and traces, 90 days for events). This keeps queries fast for everyone.</Callout>
               <DocSubheading id="instrument-your-app">Send traces and logs from your app</DocSubheading>
               <p>
-                Ibrahim speaks standard <strong>OpenTelemetry</strong>, so any language works. Pick your stack — every
-                example sends to the Fleet Agent on the same host (<Kbd>127.0.0.1:4318</Kbd>), so no token lives in your app.
+                Ibrahim speaks standard <strong>OpenTelemetry</strong>, so any language works. Choose where your app sends,
+                then pick your stack.
               </p>
-              <CodeTabs tabs={OTEL_EXAMPLES} />
-              <p>
-                <strong>No agent on the host?</strong> Create a write-only token in <strong>Add data → Direct OTLP</strong>{" "}
-                and change only the endpoint and headers — the rest of each example stays the same:
-              </p>
-              <CodeBlock
-                lang="bash"
-                code={`OTEL_EXPORTER_OTLP_ENDPOINT=https://ingest.ibrahim.example.com
-OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
-OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer <ingest token>
-OTEL_SERVICE_NAME=payment-service
-OTEL_RESOURCE_ATTRIBUTES=deployment.environment=production`}
-              />
+              <OtelExamples />
               <DocImage alt="Logs explorer with histogram and facets" file="logs-explorer.png" />
               <DocImage alt="Trace waterfall" file="trace-waterfall.png" />
             </DocSection>

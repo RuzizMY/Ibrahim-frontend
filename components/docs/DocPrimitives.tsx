@@ -5,7 +5,7 @@
 // a copyable code block, a callout and a numbered step list.
 
 import { useState, type ReactNode } from "react";
-import { Check, Copy, ImageIcon, Info, Link2, Lightbulb, TriangleAlert } from "lucide-react";
+import { Check, Copy, ImageIcon, Info, Link2, Lightbulb, Sparkles, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function DocSection({
@@ -93,17 +93,23 @@ export function DocImage({
   );
 }
 
-export function CodeBlock({ code, lang }: { code: string; lang?: string }) {
+/** Clipboard write with a brief "copied" flag for the button that triggered it. */
+function useCopy(text: string) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(code);
+      await navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
       /* clipboard blocked — nothing useful to do */
     }
   };
+  return { copied, copy };
+}
+
+export function CodeBlock({ code, lang }: { code: string; lang?: string }) {
+  const { copied, copy } = useCopy(code);
   return (
     <div className="relative overflow-hidden rounded-lg border border-border/60 bg-muted/50">
       <div className="flex items-center justify-between border-b border-border/60 px-3 py-1.5">
@@ -130,13 +136,38 @@ export type CodeTab = {
   /** One or more code blocks, each with an optional heading such as "1. Install". */
   blocks: { title?: string; lang: string; code: string }[];
   note?: ReactNode;
+  /** A ready-to-paste brief for an AI coding assistant; adds a "Copy AI prompt" button. */
+  prompt?: string;
 };
+
+/** Copies a tab's AI prompt — its own component so the "copied" flag resets per tab. */
+function CopyPromptButton({ prompt }: { prompt: string }) {
+  const { copied, copy } = useCopy(prompt);
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      className="flex shrink-0 items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/20"
+    >
+      {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Sparkles className="h-3.5 w-3.5" />}
+      {copied ? "Prompt copied" : "Copy AI prompt"}
+    </button>
+  );
+}
 
 /** Language / framework switcher over code blocks — one tab visible at a time. */
 export function CodeTabs({ tabs }: { tabs: CodeTab[] }) {
   const [active, setActive] = useState(tabs[0]?.id);
   const tab = tabs.find((t) => t.id === active) ?? tabs[0];
   if (!tab) return null;
+  const panelHeader = tab.prompt && (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/40 px-3 py-2">
+      <p className="text-xs text-muted-foreground">
+        Using an AI coding assistant? Copy a prompt with this {tab.label} setup and paste it into your assistant.
+      </p>
+      <CopyPromptButton key={tab.id} prompt={tab.prompt} />
+    </div>
+  );
   return (
     <div className="rounded-xl border border-border/60 bg-card">
       <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-border/60 p-1.5">
@@ -159,6 +190,7 @@ export function CodeTabs({ tabs }: { tabs: CodeTab[] }) {
         ))}
       </div>
       <div role="tabpanel" className="space-y-3 p-3">
+        {panelHeader}
         {tab.blocks.map((b, i) => (
           <div key={`${tab.id}-${i}`} className="space-y-1.5">
             {b.title && <p className="text-xs font-medium text-foreground">{b.title}</p>}
