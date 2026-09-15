@@ -1,0 +1,202 @@
+"use client";
+
+// `/logs` — one-click scope toggles over the log explorer. Picking a node or a source
+// pins a `nodeId` / `sourceId` filter as the explorer's scope, the same shape the node
+// drawer and the app Logs tab already pass, so the query bar text survives a switch.
+//
+// The buttons come from the collector rows: a source id is only unique per host, so
+// the Source row narrows to the picked node's sources, and with "All nodes" one button
+// covers every host that tails a source with that id.
+
+import { useMemo } from "react";
+import { FileText, Server } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { useInfraNodes } from "@/hooks/api/useInfra";
+import { useTelemetryCollectors } from "@/hooks/api/useTelemetry";
+import type { LogSourceKind, TelemetryFilter } from "@/lib/api/endpoints/telemetry";
+
+export interface LogScopeSelection {
+  nodeId: string | null;
+  sourceId: string | null;
+}
+
+/** The pinned filters + label for a selection — what `LogsExplorer` takes as `scope`. */
+export function logScopeFor(
+  selection: LogScopeSelection,
+  nodeName: (id: string) => string,
+): { scope?: TelemetryFilter[]; scopeLabel?: string } {
+  const scope: TelemetryFilter[] = [];
+  const label: string[] = [];
+  if (selection.nodeId) {
+    scope.push({ field: "nodeId", op: "eq", value: selection.nodeId });
+    label.push(nodeName(selection.nodeId));
+  }
+  if (selection.sourceId) {
+    scope.push({ field: "sourceId", op: "eq", value: selection.sourceId });
+    label.push(selection.sourceId);
+  }
+  return scope.length ? { scope, scopeLabel: label.join(" · ") } : {};
+}
+
+/** `/logs` with a selection preselected — the node page links here, and `/logs` keeps its URL in step. */
+export function logsHref(selection: LogScopeSelection): string {
+  const params = new URLSearchParams();
+  if (selection.nodeId) params.set("node", selection.nodeId);
+  if (selection.sourceId) params.set("source", selection.sourceId);
+  const qs = params.toString();
+  return qs ? `/logs?${qs}` : "/logs";
+}
+
+export function readLogsSelection(): LogScopeSelection {
+  if (typeof window === "undefined") return { nodeId: null, sourceId: null };
+  const params = new URLSearchParams(window.location.search);
+  return { nodeId: params.get("node"), sourceId: params.get("source") };
+}
+
+export function useNodeNames(): (id: string) => string {
+  const nodes = useInfraNodes({ limit: 100 });
+  return useMemo(() => {
+    const names = new Map((nodes.data?.items ?? []).map((n) => [n.id, n.name]));
+    return (id: string) => names.get(id) ?? id.slice(0, 8);
+  }, [nodes.data]);
+}
+
+function ToggleRow({
+  icon: Icon,
+  label,
+  allLabel,
+  items,
+  value,
+  onChange,
+}: {
+  icon: typeof Server;
+  label: string;
+  allLabel: string;
+  items: Array<{ id: string; label: string; hint?: string }>;
+  value: string | null;
+  onChange: (id: string | null) => void;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="flex w-16 shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+        <Icon className="h-3.5 w-3.5" />
+        {label}
+      </span>
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-0.5">
+        <Button
+          size="sm"
+          variant={value === null ? "default" : "outline"}
+          className="h-7 shrink-0 px-2.5 text-xs"
+          onClick={() => onChange(null)}
+        >
+          {allLabel}
+        </Button>
+        {items.map((item) => (
+          <Button
+            key={item.id}
+            size="sm"
+            variant={value === item.id ? "default" : "outline"}
+            className="h-7 shrink-0 px-2.5 text-xs"
+            title={item.hint}
+            // a second click on the active button goes back to "All"
+            onClick={() => onChange(value === item.id ? null : item.id)}
+          >
+            {item.label}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const KIND_LABEL: Record<LogSourceKind, string> = {
+  file: "file",
+  journald: "journald",
+  docker: "docker",
+  kubernetes: "kubernetes",
+  windows_event: "windows event",
+};
+
+export function LogScopeBar({
+  value,
+  onChange,
+  nodeName,
+  lockNode = false,
+}: {
+  value: LogScopeSelection;
+  onChange: (next: LogScopeSelection) => void;
+  nodeName: (id: string) => string;
+  /** the node page: `value.nodeId` is fixed, so only its sources are offered */
+  lockNode?: boolean;
+}) {
+  const collectors = useTelemetryCollectors();
+  const rows = useMemo(
+    () => (collectors.data?.items ?? []).filter((c) => c.version > 0),
+    [collectors.data],
+  );
+
+  const nodes = useMemo(
+    () =>
+      rows
+        .map((c) => ({ id: c.nodeId, label: nodeName(c.nodeId), hint: `${c.platform} · ${c.sources.length} sources` }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    [rows, nodeName],
+  );
+
+  const sources = useMemo(() => {
+    const byId = new Map<string, { kinds: Set<string>; nodes: Set<string>; path?: string }>();
+    for (const c of rows) {
+      if (value.nodeId && c.nodeId !== value.nodeId) continue;
+      for (const s of c.sources) {
+        const entry = byId.get(s.id) ?? { kinds: new Set<string>(), nodes: new Set<string>(), path: s.path ?? s.unit };
+        entry.kinds.add(KIND_LABEL[s.kind]);
+        entry.nodes.add(c.nodeId);
+        byId.set(s.id, entry);
+      }
+    }
+    return [...byId.entries()]
+      .map(([id, e]) => ({
+        id,
+        label: !value.nodeId && e.nodes.size > 1 ? `${id} (${e.nodes.size})` : id,
+        hint: [[...e.kinds].join(", "), e.path, !value.nodeId ? `on ${e.nodes.size} node(s)` : null]
+          .filter(Boolean)
+          .join(" · "),
+      }))
+      .sort((a, b) => a.id.localeCompare(b.id));
+  }, [rows, value.nodeId]);
+
+  if (lockNode ? !sources.length : !nodes.length) return null;
+
+  return (
+    <div className="space-y-1.5 border-b border-border/60 px-4 py-2">
+      {!lockNode && (
+        <ToggleRow
+          icon={Server}
+          label="Node"
+          allLabel="All nodes"
+          items={nodes}
+          value={value.nodeId}
+          onChange={(nodeId) => {
+            // keep the source only if the newly picked node also tails it
+            const keep =
+              value.sourceId &&
+              (nodeId === null ||
+                rows.some((c) => c.nodeId === nodeId && c.sources.some((s) => s.id === value.sourceId)));
+            onChange({ nodeId, sourceId: keep ? value.sourceId : null });
+          }}
+        />
+      )}
+      {sources.length > 0 && (
+        <ToggleRow
+          icon={FileText}
+          label="Source"
+          allLabel="All sources"
+          items={sources}
+          value={value.sourceId}
+          onChange={(sourceId) => onChange({ ...value, sourceId })}
+        />
+      )}
+    </div>
+  );
+}

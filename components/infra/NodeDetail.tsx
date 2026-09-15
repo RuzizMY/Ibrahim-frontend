@@ -5,7 +5,8 @@
 // keyboard-driven surfaces that a modal was always the wrong container for.
 
 import { useMemo, useState } from "react";
-import { Copy, Loader2, ShieldAlert } from "lucide-react";
+import Link from "next/link";
+import { Copy, ExternalLink, Loader2, ShieldAlert } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -27,6 +28,7 @@ import { NodeTerminal } from "@/components/infra/NodeTerminal";
 import { NodeWorkload } from "@/components/infra/NodeWorkload";
 import { ServicePriorityEditor } from "@/components/infra/ServicePriorityEditor";
 import { CollectorStatus } from "@/components/telemetry/CollectorStatus";
+import { LogScopeBar, logScopeFor, logsHref } from "@/components/telemetry/LogScopeBar";
 import { LogsExplorer } from "@/components/telemetry/LogsExplorer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -53,6 +55,41 @@ import {
 } from "@/lib/infra-format";
 
 const RANGES: InfraRange[] = ["15m", "1h", "6h", "24h", "7d"];
+
+/**
+ * The `/logs` scope bar with this host locked in: only the Source toggles show, and
+ * "Open in Logs" carries the same node + source over as `?node=&source=`.
+ */
+function NodeLogs({ node }: { node: InfraNode }) {
+  const [sourceId, setSourceId] = useState<string | null>(null);
+  const selection = { nodeId: node.id, sourceId };
+  const { scope, scopeLabel } = logScopeFor(selection, () => node.name);
+
+  return (
+    <div className="space-y-2">
+      <div className="flex justify-end">
+        <Link
+          href={logsHref(selection)}
+          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+        >
+          Open in Logs
+          <ExternalLink className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+      <div className="flex h-[70vh] flex-col overflow-hidden rounded-md border border-border/60">
+        <LogScopeBar
+          value={selection}
+          onChange={(next) => setSourceId(next.sourceId)}
+          nodeName={() => node.name}
+          lockNode
+        />
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <LogsExplorer scope={scope} scopeLabel={scopeLabel} />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /**
  * All four series the agent reports, drawn together. One metric at a time behind
@@ -140,12 +177,7 @@ export function NodeDetail({ node }: { node: InfraNode }) {
           the Commands tab's `logs` action, which streams one container or unit live
           and keeps nothing; these lines are the durable, searchable copy. */}
       <TabsContent value="logs" className="pt-4">
-        <div className="h-[70vh] overflow-hidden rounded-md border border-border/60">
-          <LogsExplorer
-            scope={[{ field: "nodeId", op: "eq", value: node.id }]}
-            scopeLabel={node.name}
-          />
-        </div>
+        <NodeLogs node={node} />
       </TabsContent>
 
       <TabsContent value="agent" className="pt-4">

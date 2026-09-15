@@ -8,14 +8,32 @@
 // gets a search bar over an empty index and no way to tell whether that means "nothing
 // matched" or "nothing was ever installed" — so before rendering the explorer, ask.
 
+import { useState } from "react";
 import { Loader2 } from "lucide-react";
 
 import { AddDataEmptyState } from "@/components/telemetry/AddDataWizard";
+import {
+  LogScopeBar,
+  logScopeFor,
+  logsHref,
+  readLogsSelection,
+  useNodeNames,
+  type LogScopeSelection,
+} from "@/components/telemetry/LogScopeBar";
 import { LogsExplorer } from "@/components/telemetry/LogsExplorer";
 import { useTelemetryArrival, useTelemetryCollectors } from "@/hooks/api/useTelemetry";
 
 export default function LogsPage() {
   const collectors = useTelemetryCollectors();
+  // `?node=&source=` — read once, not through `useSearchParams`, which would force the
+  // page behind a Suspense boundary. The first render is the spinner either way.
+  const [selection, setSelectionState] = useState<LogScopeSelection>(readLogsSelection);
+  const setSelection = (next: LogScopeSelection) => {
+    setSelectionState(next);
+    window.history.replaceState(null, "", logsHref(next));
+  };
+  const nodeName = useNodeNames();
+  const { scope, scopeLabel } = logScopeFor(selection, nodeName);
   // a Direct OTLP workspace ships logs with no collector row at all, so the second
   // question is needed: 30 days, because "we onboarded last month and it went quiet"
   // is a search result, not an onboarding problem
@@ -32,7 +50,12 @@ export default function LogsPage() {
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
       ) : configured || everReceived ? (
-        <LogsExplorer />
+        <>
+          <LogScopeBar value={selection} onChange={setSelection} nodeName={nodeName} />
+          <div className="min-h-0 flex-1 overflow-hidden">
+            <LogsExplorer scope={scope} scopeLabel={scopeLabel} />
+          </div>
+        </>
       ) : (
         <AddDataEmptyState />
       )}
