@@ -4,6 +4,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Role } from "@/lib/api/types";
+import type { AddMemberInput } from "@/lib/api/endpoints/workspaces";
 import { queryKeys } from "./queryKeys";
 
 export function useWorkspaces() {
@@ -43,8 +44,8 @@ export function useMembers(workspaceId: string) {
 export function useAddMember() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ workspaceId, email, role }: { workspaceId: string; email: string; role: Role }) =>
-      api.workspaces.members.add(workspaceId, { email, role }),
+    mutationFn: ({ workspaceId, ...body }: AddMemberInput & { workspaceId: string }) =>
+      api.workspaces.members.add(workspaceId, body),
     onSuccess: (_d, v) => qc.invalidateQueries({ queryKey: ["members", v.workspaceId] }),
   });
 }
@@ -63,6 +64,15 @@ export function useRemoveMember() {
   return useMutation({
     mutationFn: ({ workspaceId, userId }: { workspaceId: string; userId: string }) =>
       api.workspaces.members.remove(workspaceId, userId),
+    onSuccess: (_d, v) => qc.invalidateQueries({ queryKey: ["members", v.workspaceId] }),
+  });
+}
+
+export function useResetMemberPassword() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ workspaceId, userId, password }: { workspaceId: string; userId: string; password: string }) =>
+      api.workspaces.members.resetPassword(workspaceId, userId, { password }),
     onSuccess: (_d, v) => qc.invalidateQueries({ queryKey: ["members", v.workspaceId] }),
   });
 }

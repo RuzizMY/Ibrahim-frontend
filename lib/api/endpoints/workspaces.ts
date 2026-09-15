@@ -16,6 +16,19 @@ export interface Member {
   name: string;
   role: Role;
   createdAt: string;
+  /**
+   * Whether the caller may reset this member's password. `reason` says why not —
+   * a reset needs admin in EVERY workspace the member belongs to.
+   */
+  passwordReset: { allowed: boolean; reason: string | null };
+}
+
+/** `name` + `password` create the account when no one has one under `email`. */
+export interface AddMemberInput {
+  email: string;
+  role: Role;
+  name?: string;
+  password?: string;
 }
 
 export const workspaces = {
@@ -27,14 +40,19 @@ export const workspaces = {
   members: {
     list: (workspaceId: string) =>
       get<{ items: Member[] }>(`/workspaces/${workspaceId}/members`, { workspaceId: null }),
-    add: (workspaceId: string, body: { email: string; role: Role }) =>
-      post<{ userId: string; role: Role }>(`/workspaces/${workspaceId}/members`, {
+    add: (workspaceId: string, body: AddMemberInput) =>
+      post<{ userId: string; role: Role; accountCreated: boolean }>(`/workspaces/${workspaceId}/members`, {
         body,
         workspaceId: null,
       }),
     updateRole: (workspaceId: string, userId: string, body: { role: Role }) =>
       patch<{ userId: string; role: Role }>(
         `/workspaces/${workspaceId}/members/${userId}`,
+        { body, workspaceId: null },
+      ),
+    resetPassword: (workspaceId: string, userId: string, body: { password: string }) =>
+      post<{ userId: string; signedOut: boolean }>(
+        `/workspaces/${workspaceId}/members/${userId}/password`,
         { body, workspaceId: null },
       ),
     remove: (workspaceId: string, userId: string) =>

@@ -167,7 +167,10 @@ export default function ObservePage() {
   );
 
   return (
-    <div className="flex-1 flex flex-col h-full overflow-y-auto p-6 space-y-6">
+    // a block, not a flex column: in a flex column every card is a shrinkable item, and
+    // Card's `overflow-hidden` lets it shrink below its content — the Detected card got
+    // squeezed to half its height and clipped once the page outgrew the viewport
+    <div className="flex-1 h-full overflow-y-auto p-6 space-y-6">
       {/* ── Header ── */}
       <div className="flex items-center justify-between">
         <div>

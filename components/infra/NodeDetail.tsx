@@ -4,9 +4,10 @@
 // hold a terminal, a file browser and a command console — long-lived, scrolling,
 // keyboard-driven surfaces that a modal was always the wrong container for.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
-import { Copy, ExternalLink, Loader2, ShieldAlert } from "lucide-react";
+import { Copy, ExternalLink, Loader2, Maximize2, Minimize2, ShieldAlert } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -46,6 +47,7 @@ import { useResourceEvents } from "@/hooks/api/useTelemetry";
 import { EVENT_KIND_LABEL, NODE_EVENT_KINDS, NODE_MARKER_EVENT_KINDS } from "@/lib/api/endpoints/telemetry";
 import { isApiError } from "@/lib/api";
 import type { InfraNode, InfraRange, NodeMetric } from "@/lib/api/endpoints/infra";
+import { useLayoutStore } from "@/lib/store";
 import {
   formatClock,
   formatStamp,
@@ -59,34 +61,101 @@ const RANGES: InfraRange[] = ["15m", "1h", "6h", "24h", "7d"];
 /**
  * The `/logs` scope bar with this host locked in: only the Source toggles show, and
  * "Open in Logs" carries the same node + source over as `?node=&source=`.
+ *
+ * "Full screen" lifts the explorer into a layer over the whole app. Not a modal Sheet:
+ * a log row opens its detail in the layout's right panel, and a modal dialog would make
+ * that panel inert underneath it. This layer sits at z-30, under the panel (z-40/z-50),
+ * so row details still open on top of it.
  */
 function NodeLogs({ node }: { node: InfraNode }) {
   const [sourceId, setSourceId] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const selection = { nodeId: node.id, sourceId };
   const { scope, scopeLabel } = logScopeFor(selection, () => node.name);
 
+  useEffect(() => {
+    if (!expanded) return;
+    // capture phase, so this reads the panel state before AppLayout's Escape handler
+    // closes it: the first Escape closes an open row detail, the next one this layer
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !useLayoutStore.getState().isRightPanelOpen) setExpanded(false);
+    };
+    window.addEventListener("keydown", onKey, { capture: true });
+    return () => window.removeEventListener("keydown", onKey, { capture: true });
+  }, [expanded]);
+
+  const openInLogs = (
+    <Link
+      href={logsHref(selection)}
+      className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+    >
+      Open in Logs
+      <ExternalLink className="h-3.5 w-3.5" />
+    </Link>
+  );
+
+  // one explorer at a time — two would mean two live tails for the same host
+  const explorer = (
+    <>
+      <LogScopeBar
+        value={selection}
+        onChange={(next) => setSourceId(next.sourceId)}
+        nodeName={() => node.name}
+        lockNode
+      />
+      <div className="min-h-0 flex-1 overflow-hidden">
+        <LogsExplorer scope={scope} scopeLabel={scopeLabel} />
+      </div>
+    </>
+  );
+
   return (
     <div className="space-y-2">
-      <div className="flex justify-end">
-        <Link
-          href={logsHref(selection)}
-          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-        >
-          Open in Logs
-          <ExternalLink className="h-3.5 w-3.5" />
-        </Link>
+      <div className="flex items-center justify-end gap-3">
+        {openInLogs}
+        <Button variant="outline" size="sm" className="h-7" onClick={() => setExpanded(true)}>
+          <Maximize2 className="h-3.5 w-3.5" />
+          Full screen
+        </Button>
       </div>
       <div className="flex h-[70vh] flex-col overflow-hidden rounded-md border border-border/60">
-        <LogScopeBar
-          value={selection}
-          onChange={(next) => setSourceId(next.sourceId)}
-          nodeName={() => node.name}
-          lockNode
-        />
-        <div className="min-h-0 flex-1 overflow-hidden">
-          <LogsExplorer scope={scope} scopeLabel={scopeLabel} />
-        </div>
+        {expanded ? (
+          <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+            <Maximize2 className="h-5 w-5" />
+            Logs are open in full screen
+            <Button variant="outline" size="sm" onClick={() => setExpanded(false)}>
+              Exit full screen
+            </Button>
+          </div>
+        ) : (
+          explorer
+        )}
       </div>
+
+      {expanded &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-label={`Logs — ${node.name}`}
+            className="fixed inset-0 z-30 flex flex-col bg-background animate-in fade-in duration-150"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-2">
+              <div className="min-w-0">
+                <h2 className="truncate text-sm font-semibold">Logs — {node.name}</h2>
+                <p className="text-xs text-muted-foreground">Esc to exit full screen</p>
+              </div>
+              <div className="flex shrink-0 items-center gap-3">
+                {openInLogs}
+                <Button variant="outline" size="sm" className="h-7" onClick={() => setExpanded(false)}>
+                  <Minimize2 className="h-3.5 w-3.5" />
+                  Exit full screen
+                </Button>
+              </div>
+            </div>
+            {explorer}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

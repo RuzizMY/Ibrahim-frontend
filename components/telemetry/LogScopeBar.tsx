@@ -83,7 +83,8 @@ function ToggleRow({
         <Icon className="h-3.5 w-3.5" />
         {label}
       </span>
-      <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-0.5">
+      {/* scrolls sideways (trackpad, shift+wheel) with the scrollbar hidden */}
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <Button
           size="sm"
           variant={value === null ? "default" : "outline"}
