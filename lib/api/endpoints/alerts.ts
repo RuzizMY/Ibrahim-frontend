@@ -130,7 +130,27 @@ export interface AnalyticsAlertQuery {
   compare?: "none" | "percent" | "absolute";
 }
 
+/**
+ * DATADOG_IMPLT_2 O4 — a rule over other rules. Runs no query: its value is how many
+ * member rules are firing. The API pins the comparison to `>= ruleIds.length` for `and`
+ * and `>= 1` for `or` — use `compositeComparison` rather than asking the user.
+ */
+export interface CompositeAlertQuery {
+  kind: "composite";
+  ruleIds: string[];
+  op: "and" | "or";
+}
+
+export const compositeComparison = (q: Pick<CompositeAlertQuery, "ruleIds" | "op">) => ({
+  operator: ">=" as AlertOperator,
+  threshold: q.op === "and" ? q.ruleIds.length : 1,
+});
+
+/** O4 — the condition kinds that accept a warning threshold. */
+export const WARNING_KINDS = ["metric", "logs", "traces", "analytics", "es", "sql"] as const;
+
 export type AlertQuery =
+  | CompositeAlertQuery
   | AnalyticsAlertQuery
   | MetricAlertQuery
   | K8sAlertQuery
@@ -148,6 +168,10 @@ export interface AlertCondition {
   threshold: number;
   forDuration?: string;
   evaluateEvery: string;
+  /** O4 — an earlier threshold: the rule goes `warning` and sends one warn, no alert is created */
+  warning?: { threshold: number };
+  /** O4 — open a support case of type incident when this fires */
+  openIncident?: boolean;
 }
 
 /** Dry-run result for a rule that may not be saved yet. */
@@ -170,7 +194,7 @@ export interface AlertRulePreviewInput {
   condition: AlertCondition;
   template?: string;
   labels?: Record<string, string>;
-  kind?: "fire" | "escalate" | "resolve";
+  kind?: "fire" | "escalate" | "resolve" | "warn";
 }
 
 export interface AlertChannel {
@@ -201,6 +225,8 @@ export interface AlertRule {
     lastEvaluatedAt: string | null;
     lastError: string | null;
     activeAlertId: string | null;
+    /** O4 — the open incident case later firings append to */
+    incidentCaseId: string | null;
   };
   createdBy: string;
   createdAt: string;
@@ -222,6 +248,20 @@ export interface CreateAlertRuleInput {
 export type UpdateAlertRuleInput = Partial<CreateAlertRuleInput>;
 
 export type AlertStatus = "active" | "acknowledged" | "resolved";
+
+/** O4 — one change of a rule's evaluation status. */
+export type RuleEvalStatus = "ok" | "warning" | "pending" | "firing";
+
+export interface AlertTransition {
+  id: string;
+  from: RuleEvalStatus;
+  to: RuleEvalStatus;
+  /** null when a person resolved it and nothing was measured */
+  value: number | null;
+  threshold: number | null;
+  alertId: string | null;
+  at: string;
+}
 
 export interface Alert {
   id: string;
@@ -252,6 +292,9 @@ export const alerts = {
       patch<AlertRule>(`/alert-rules/${id}`, { body }),
     remove: (id: string) => del<void>(`/alert-rules/${id}`),
     test: (id: string) => post<{ value: number; wouldFire: boolean }>(`/alert-rules/${id}/test`),
+    /** O4 — newest first */
+    transitions: (id: string, query?: { limit?: number }) =>
+      get<{ items: AlertTransition[] }>(`/alert-rules/${id}/transitions`, { query }),
     /** Evaluate + render without saving — powers the editor's live sample. */
     preview: (body: AlertRulePreviewInput) =>
       post<AlertRulePreview>("/alert-rules/preview", { body }),

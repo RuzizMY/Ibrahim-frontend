@@ -184,6 +184,10 @@ export const queryKeys = {
 
   infraNodes: (args?: object) => wsKey("infra-nodes", args),
   fleetTokens: () => wsKey("infra-fleet-tokens"),
+  // DATADOG_IMPLT_2 O5 — releases + fleet eligibility, and staged rollouts (list prefixes detail)
+  agentReleases: () => wsKey("agent-releases"),
+  agentRollouts: () => wsKey("agent-rollouts"),
+  agentRollout: (id: string) => wsKey("agent-rollouts", id),
   nodeCommands: (nodeId: string, args?: object) => wsKey("node-commands", { nodeId, ...args }),
   nodeCommand: (commandId: string) => wsKey("node-command", commandId),
   nodeContainers: (nodeId: string) => wsKey("node-containers", nodeId),
@@ -294,7 +298,16 @@ export const queryKeys = {
 
   // PLAN_7 T6 — "has anything arrived yet?" behind the onboarding wizard
   telemetryArrival: (args?: object) => wsKey("telemetry-arrival", args),
+  // DATADOG_IMPLT_2 O7 — events for one resource (chart markers)
+  telemetryEvents: (args?: object) => wsKey("telemetry-events", args),
   telemetryIngestInfo: () => wsKey("telemetry-ingest-info"),
+  // DATADOG_IMPLT_2 O2 — usage against limits, metric cardinality, label drop rules
+  telemetryUsage: (days: number) => wsKey("telemetry-usage", days),
+  telemetryCardinality: () => wsKey("telemetry-cardinality"),
+  telemetryDropLabels: () => wsKey("telemetry-drop-labels"),
+  // DATADOG_IMPLT_2 O3 — retention per signal and direct-OTLP sampling
+  telemetryRetention: () => wsKey("telemetry-retention"),
+  telemetrySampling: () => wsKey("telemetry-sampling"),
 
   // PLAN_9 N1 — assistant conversations and the workspace's model choice
   assistantSettings: () => wsKey("assistant-settings"),

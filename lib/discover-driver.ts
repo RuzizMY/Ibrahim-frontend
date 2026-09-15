@@ -106,7 +106,30 @@ export interface DiscoverDriver {
   renderToolbar?: (ctx: { query: DiscoverQuery }) => ReactNode;
   /** Rows to prepend to the table — the live tail's buffer, newest first. */
   liveDocs?: DiscoverDoc[];
+  /**
+   * DATADOG_IMPLT_2 O7 — the ranges this store accepts. Present = no "All time" option: the
+   * platform store refuses an unbounded query (`time_range_required`) and a range past its
+   * ceiling, so the picker offers only what will be answered.
+   */
+  timeRanges?: Array<{ label: string; from: string }>;
+  /** the range a fresh tab opens on; defaults to the first of `timeRanges` */
+  defaultFrom?: string;
 }
+
+/** Logs and traces: the plane refuses wider than 7 days by default. */
+export const TELEMETRY_TIME_RANGES = [
+  { label: "Last 15 minutes", from: "now-15m" },
+  { label: "Last 1 hour", from: "now-1h" },
+  { label: "Last 24 hours", from: "now-24h" },
+  { label: "Last 7 days", from: "now-7d" },
+];
+
+/** Events: a lower-volume store, 90 days by default. */
+export const EVENT_TIME_RANGES = [
+  ...TELEMETRY_TIME_RANGES,
+  { label: "Last 30 days", from: "now-30d" },
+  { label: "Last 90 days", from: "now-90d" },
+];
 
 // ---- Elasticsearch proxy driver (the shipped behaviour) --------------------
 
@@ -276,6 +299,8 @@ export function telemetryDiscoverDriver(opts: TelemetryDriverOptions = {}): Disc
     renderDoc: opts.renderDoc,
     renderToolbar: opts.renderToolbar,
     liveDocs: opts.liveDocs,
+    timeRanges: TELEMETRY_TIME_RANGES,
+    defaultFrom: "now-24h",
 
     fields: async () =>
       (await api.telemetry.logs.fields()).items.map((f) => ({
@@ -306,6 +331,48 @@ export function telemetryDiscoverDriver(opts: TelemetryDriverOptions = {}): Disc
       const res = await api.telemetry.logs.facets(withScope(toTelemetryInput(query)));
       return res.items;
     },
+  };
+}
+
+// ---- platform events driver (DATADOG_IMPLT_2 O7) --------------------------
+
+/**
+ * `ibrahim-events` — alerts, deployments, audit entries and the agent lifecycle. The same
+ * structured input and the same UI as `/logs` (D7: a driver, not a fork); the query bar
+ * searches kind / resourceType / resourceId / actor, so `kind:node.*` finds every agent event.
+ */
+export function eventsDiscoverDriver(): DiscoverDriver {
+  return {
+    id: "telemetry:events",
+    sourceLabel: "Platform events",
+    indexLabel: "events",
+    searchPlaceholder: 'Search... (e.g. kind:node.* OR kind:"alert.incident_failed")',
+    timeRanges: EVENT_TIME_RANGES,
+    defaultFrom: "now-24h",
+
+    fields: async () =>
+      (await api.telemetry.events.fields()).items.map((f) => ({
+        name: f.name,
+        type: f.type === "date" ? "date" : "string",
+      })),
+
+    resolveTimeField: () => "@timestamp",
+
+    search: async (query, paging) => {
+      const res = await api.telemetry.events.search({
+        ...toTelemetryInput(query),
+        offset: paging.offset,
+        limit: paging.limit,
+      });
+      return { docs: res.items.map((h) => ({ id: h.id, index: "", source: h.source })), total: res.total };
+    },
+
+    histogram: async (query, interval) => {
+      const res = await api.telemetry.events.histogram({ ...toTelemetryInput(query), interval });
+      return res.items.map((b) => ({ key: b.key_as_string ?? b.key, hits: b.doc_count }));
+    },
+
+    facets: async (query) => (await api.telemetry.events.facets(toTelemetryInput(query))).items,
   };
 }
 

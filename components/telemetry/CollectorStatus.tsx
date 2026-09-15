@@ -2,8 +2,10 @@
 
 // PLAN_7 T1 — what this host's telemetry data plane is doing.
 //
-// The agent stays the control plane; Fluent Bit and the OpenTelemetry Collector are
-// child processes it supervises. This panel reads the two things an operator needs to
+// The agent stays the control plane; the collector is a child process it supervises —
+// on a current agent the "Ibrahim pipeline", the same binary re-exec'd (DATADOG_IMPLT_2
+// A3), and on an older one Fluent Bit plus the OpenTelemetry Collector, which is why those
+// two labels are still here. This panel reads the two things an operator needs to
 // answer "are my logs actually arriving?": the config version the plane wants versus
 // the one each collector is running, and the on-disk buffer behind each of them.
 //
@@ -18,6 +20,7 @@ import { ChevronDown, ChevronRight, Loader2, RefreshCw } from "lucide-react";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { LogSourceEditor } from "@/components/telemetry/LogSourceEditor";
+import { TraceSamplingEditor } from "@/components/telemetry/TraceSamplingEditor";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -37,11 +40,13 @@ import { relativeTime } from "@/lib/infra-format";
 const COLLECTOR_LABELS: Record<CollectorReport["name"], string> = {
   fluentbit: "Fluent Bit",
   otelcol: "OpenTelemetry Collector",
+  pipeline: "Ibrahim pipeline",
 };
 
 const COLLECTOR_ROLES: Record<CollectorReport["name"], string> = {
   fluentbit: "Files · journald · docker logs",
   otelcol: "OTLP receive (traces, logs, metrics)",
+  pipeline: "Logs · OTLP receive",
 };
 
 function formatBytes(bytes: number | null | undefined): string {
@@ -197,6 +202,13 @@ export function CollectorStatus({ nodeId }: { nodeId: string }) {
           <LogSourceEditor nodeId={nodeId} data={data} />
 
           <Separator />
+
+          {data.otlp.enabled && (
+            <>
+              <TraceSamplingEditor key={data.desiredHash} nodeId={nodeId} data={data} />
+              <Separator />
+            </>
+          )}
 
           <div className="space-y-3">
             <h3 className="text-sm font-semibold">Collectors</h3>

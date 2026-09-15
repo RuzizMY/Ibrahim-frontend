@@ -55,6 +55,13 @@ interface MetricPanelProps {
   onEdit?: () => void;
   onRemove?: () => void;
   onMove?: (direction: -1 | 1) => void;
+  /**
+   * DATADOG_IMPLT_2 O7 — events to draw as vertical markers (deploys, alerts, status changes).
+   * Snapped to the nearest bucket; a marker whose bucket label repeats on the axis (a range
+   * spanning days, where 10:00 appears more than once) is not drawn rather than drawn on the
+   * wrong day.
+   */
+  markers?: Array<{ id: string; at: string; label: string }>;
 }
 
 const axisProps = {
@@ -110,6 +117,7 @@ export function MetricPanel({
   onEdit,
   onRemove,
   onMove,
+  markers,
 }: MetricPanelProps) {
   const unit = panelUnit(panel, mapping);
   const keys = panel.series.map((s) => s.key);
@@ -134,6 +142,39 @@ export function MetricPanel({
         label: seriesLabel(s, mapping),
         color: seriesColor(s.color, i),
       }));
+
+  const markerLines = (() => {
+    if (!markers?.length || rows.length === 0) return null;
+    const points = percentileMode
+      ? (series?.[keys[0]] ?? [])
+      : keys.reduce<MetricSeriesPoint[]>(
+          (best, k) => ((series?.[k]?.length ?? 0) > best.length ? series![k]! : best),
+          [],
+        );
+    const times = points.map((p) => Date.parse(p.time));
+    if (times.length === 0) return null;
+    const counts = new Map<string, number>();
+    for (const r of rows) counts.set(r.time, (counts.get(r.time) ?? 0) + 1);
+    return markers.flatMap((m) => {
+      const at = Date.parse(m.at);
+      if (!Number.isFinite(at) || at < times[0]! || at > times[times.length - 1]!) return [];
+      let idx = 0;
+      for (let i = 1; i < times.length; i += 1) {
+        if (Math.abs(times[i]! - at) < Math.abs(times[idx]! - at)) idx = i;
+      }
+      const x = rows[idx]?.time;
+      if (!x || counts.get(x) !== 1) return [];
+      return [
+        <ReferenceLine
+          key={`ev-${m.id}`}
+          x={x}
+          stroke="var(--muted-foreground)"
+          strokeDasharray="2 4"
+          label={{ value: m.label, position: "insideTopLeft", fontSize: 9, fill: "var(--muted-foreground)" }}
+        />,
+      ];
+    });
+  })();
 
   const body = () => {
     if (isLoading) {
@@ -280,6 +321,7 @@ export function MetricPanel({
                   opacity={0.6}
                 />
               ))}
+              {markerLines}
               {chartSeries.map((s) => (
                 <Bar
                   key={s.key}
@@ -322,6 +364,7 @@ export function MetricPanel({
                   opacity={0.6}
                 />
               ))}
+              {markerLines}
               {chartSeries.map((s) => (
                 <Area
                   key={s.key}
@@ -360,6 +403,7 @@ export function MetricPanel({
                   opacity={0.6}
                 />
               ))}
+              {markerLines}
               {chartSeries.map((s) => (
                 <Line
                   key={s.key}

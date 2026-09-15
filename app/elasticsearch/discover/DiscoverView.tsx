@@ -65,6 +65,7 @@ const HISTOGRAM_INTERVALS: Record<string, string> = {
   "now-24h": "30m",
   "now-7d": "3h",
   "now-30d": "12h",
+  "now-90d": "1d",
 };
 const ALL_TIME_INTERVAL = "1d";
 
@@ -177,10 +178,14 @@ export function DiscoverView({
   // Checked rows are an export scope and nothing else: Discover has no write
   // path, so a checkbox here must not imply one.
   const [selectedDocs, setSelectedDocs] = useState<Set<string>>(new Set());
-  // null = no time filter (matches the Console tab's raw match_all).
-  const [rangeFrom, setRangeFrom] = useState<string | null>(null);
+  // null = no time filter (matches the Console tab's raw match_all). A driver that
+  // declares its ranges (the platform store, O7) never offers null — it would be refused.
+  const timeRanges: { label: string; from: string | null }[] = driver.timeRanges ?? TIME_RANGES;
+  const [rangeFrom, setRangeFrom] = useState<string | null>(() =>
+    driver.timeRanges ? (driver.defaultFrom ?? driver.timeRanges[0]?.from ?? null) : null,
+  );
   const rangeLabel =
-    TIME_RANGES.find((r) => r.from === rangeFrom)?.label ?? "All time";
+    timeRanges.find((r) => r.from === rangeFrom)?.label ?? "All time";
 
   // Structured column filters + sort (shared with SQL / Mongo Discover).
   const filterCtl = useQueryFilters();
@@ -743,7 +748,7 @@ export function DiscoverView({
               <DropdownMenuContent align="end" className="w-48">
                 <DropdownMenuLabel>Time range</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {TIME_RANGES.map((r) => (
+                {timeRanges.map((r) => (
                   <DropdownMenuItem
                     key={r.label}
                     onClick={() => setRangeFrom(r.from)}

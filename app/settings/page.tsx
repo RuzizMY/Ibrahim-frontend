@@ -1,5 +1,6 @@
 "use client";
 
+import { Siren as PagerDutyGlyph } from "lucide-react";
 import { useEffect, useState } from "react";
 import { InfrastructurePanel } from "@/components/deployments/InfrastructurePanel";
 import { Input } from "@/components/ui/input";
@@ -60,6 +61,7 @@ import { GitConnectionsPanel } from "@/components/settings/GitConnectionsPanel";
 import { FirewallPanel } from "@/components/settings/FirewallPanel";
 import { SigningKeyPanel } from "@/components/settings/SigningKeyPanel";
 import { EgressPanel } from "@/components/settings/EgressPanel";
+import { TelemetryLimitsPanel } from "@/components/telemetry/TelemetryLimitsPanel";
 import { ApiTokensPanel } from "./ApiTokensPanel";
 import { MembersPanel } from "./MembersPanel";
 
@@ -373,6 +375,16 @@ const CONNECTORS: ConnectorMeta[] = [
     accentDim: "rgba(98,100,167,0.14)",
     icon: <TeamsIcon color="#8B8CC7" />,
   },
+  // DATADOG_IMPLT_2 O4 — alert rules page on-call; one PagerDuty incident per alert
+  {
+    id: "pagerduty",
+    name: "PagerDuty",
+    tagline: "Events API v2 — page on-call from alert rules",
+    category: "notification",
+    accent: "#25C151",
+    accentDim: "rgba(37,193,81,0.12)",
+    icon: <PagerDutyGlyph className="h-5 w-5" style={{ color: "#25C151" }} />,
+  },
 ];
 
 const META: Record<ConnectorType, ConnectorMeta> = Object.fromEntries(
@@ -397,6 +409,7 @@ function primaryFilled(type: ConnectorType, vals: FormValues): boolean {
     case "slack": return !!(vals.botToken || vals.webhookUrl);
     case "whatsapp": return !!(vals.accessToken && vals.phoneNumberId);
     case "teams": return !!vals.webhookUrl;
+    case "pagerduty": return !!vals.routingKey;
   }
 }
 
@@ -1597,6 +1610,8 @@ const TABS = [
   // §22.4 — which private hosts the SERVER may fetch. Inbound rules live on the
   // Edge Firewall tab; this is the outbound side, and they are not the same object.
   { id: "egress", label: "Server Egress", title: "Server Egress Allow-list" },
+  // DATADOG_IMPLT_2 O2 — telemetry usage against limits, metric cardinality, drop rules
+  { id: "telemetry", label: "Telemetry", title: "Telemetry Usage & Limits" },
   { id: "tokens", label: "API Tokens", title: "API Tokens" },
   { id: "members", label: "Members", title: "Members" },
 ] as const;
@@ -1654,6 +1669,11 @@ export default function SettingsPage() {
       {view === "egress" && (
         <div className="flex-1 overflow-y-auto">
           <EgressPanel />
+        </div>
+      )}
+      {view === "telemetry" && (
+        <div className="flex-1 overflow-y-auto">
+          <TelemetryLimitsPanel />
         </div>
       )}
       {view === "signing" && (

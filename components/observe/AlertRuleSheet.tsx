@@ -56,6 +56,8 @@ import {
 import type { MetricMapping, MonitoredService } from "@/lib/api/endpoints/observe";
 import {
   RuleBehaviourEditor,
+  RuleTransitionsStrip,
+  baseConditionExtras,
   RuleIdentityFields,
   RuleNotifyEditor,
   RulePreviewCard,
@@ -306,6 +308,7 @@ export function AlertRuleSheet({
           agg: draft.agg,
           window: draft.window,
         },
+        ...baseConditionExtras(draft),
         operator: draft.operator,
         threshold: thresholdValue,
         forDuration: draft.forDuration,
@@ -488,7 +491,7 @@ export function AlertRuleSheet({
                   </SelectContent>
                 </Select>
               </div>
-              <RuleThresholdFields draft={draft} onChange={set} unit={guide?.unitLabel || undefined} />
+              <RuleThresholdFields allowWarning draft={draft} onChange={set} unit={guide?.unitLabel || undefined} />
             </div>
 
             {/* A threshold outside the metric's range is not a strict rule — it is
@@ -577,6 +580,7 @@ export function AlertRuleSheet({
           />
 
           {/* ── Escalation + behaviour ── */}
+          {rule && <RuleTransitionsStrip ruleId={rule.id} />}
           <RuleBehaviourEditor
             draft={draft}
             onChange={set}

@@ -5,6 +5,9 @@ import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type {
+  AgentRollout,
+  CreateAgentRolloutInput,
+  ResumeAgentRolloutInput,
   CreateFleetTokenInput,
   CreateNodeInput,
   InfraRange,
@@ -79,6 +82,62 @@ export function useFleetTokens(opts?: { pollMs?: number; enabled?: boolean }) {
     refetchInterval: opts?.pollMs,
   });
 }
+
+// ---- agent upgrades (DATADOG_IMPLT_2 O5) ----------------------------------------
+
+/** Published releases plus every host's version and why a rollout could not touch it. */
+export function useAgentReleases() {
+  return useQuery({
+    queryKey: queryKeys.agentReleases(),
+    queryFn: () => api.infra.agentReleases(),
+    refetchInterval: 30_000,
+  });
+}
+
+const rolloutLive = (r?: AgentRollout) => r?.status === "running" || r?.status === "paused";
+
+export function useAgentRollouts() {
+  return useQuery({
+    queryKey: queryKeys.agentRollouts(),
+    queryFn: () => api.infra.agentRollouts.list(),
+    // a live rollout moves on the worker tick; nothing moves once they have all finished
+    refetchInterval: (q) => (q.state.data?.items.some(rolloutLive) ? 5_000 : false),
+  });
+}
+
+export function useAgentRollout(id: string | null) {
+  return useQuery({
+    queryKey: queryKeys.agentRollout(id ?? ""),
+    queryFn: () => api.infra.agentRollouts.get(id!),
+    enabled: !!id,
+    refetchInterval: (q) =>
+      rolloutLive(q.state.data) || (q.state.data?.counts.upgrading ?? 0) > 0 ? 5_000 : false,
+  });
+}
+
+function useRolloutMutation<V, R>(fn: (vars: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.agentRollouts() });
+      qc.invalidateQueries({ queryKey: queryKeys.agentReleases() });
+      // an issued upgrade flips node status to `upgrading`
+      qc.invalidateQueries({ queryKey: queryKeys.infraNodes() });
+    },
+  });
+}
+
+export const useCreateAgentRollout = () =>
+  useRolloutMutation((body: CreateAgentRolloutInput) => api.infra.agentRollouts.create(body));
+export const usePauseAgentRollout = () =>
+  useRolloutMutation((id: string) => api.infra.agentRollouts.pause(id));
+export const useResumeAgentRollout = () =>
+  useRolloutMutation(({ id, body }: { id: string; body: ResumeAgentRolloutInput }) =>
+    api.infra.agentRollouts.resume(id, body),
+  );
+export const useCancelAgentRollout = () =>
+  useRolloutMutation((id: string) => api.infra.agentRollouts.cancel(id));
 
 export function useCreateFleetToken() {
   const qc = useQueryClient();

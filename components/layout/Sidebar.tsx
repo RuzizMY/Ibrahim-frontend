@@ -50,6 +50,7 @@ import {
   Boxes,
   Columns3,
   Bell,
+  Siren,
   Package,
   Cloud,
   CloudCog,
@@ -62,6 +63,7 @@ import {
   Ticket,
   Cpu,
   FlaskConical,
+  CalendarClock,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
@@ -240,7 +242,11 @@ const NAV_SECTIONS: NavGroup[] = [
         icon: Waypoints,
         match: (p) => p === "/traces" || p.startsWith("/traces/"),
       },
+      // DATADOG_IMPLT_2 O7 — ibrahim-events: alerts, deploys, audit and the agent lifecycle
+      { href: "/events", label: "Events", icon: CalendarClock },
       { href: "/alerts", label: "Alerts", icon: Bell },
+      // DATADOG_IMPLT_2 O4 — support cases of type incident, opened by alert rules or by hand
+      { href: "/incidents", label: "Incidents", icon: Siren },
     ],
   },
   {

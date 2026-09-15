@@ -18,7 +18,8 @@ export type ConnectorType =
   | "resend"
   | "slack"
   | "whatsapp"
-  | "teams";
+  | "teams"
+  | "pagerduty";
 
 /** Integrations are grouped by what they do, not by vendor. */
 export type ConnectorCategory = "data" | "notification";
@@ -104,6 +105,8 @@ export const DEFAULT_FORMS: Record<ConnectorType, FormValues> = {
   slack: { botToken: "", webhookUrl: "", channel: "", signingSecret: "" },
   whatsapp: { accessToken: "", phoneNumberId: "", toPhone: "", appSecret: "" },
   teams: { webhookUrl: "", securityToken: "" },
+  // DATADOG_IMPLT_2 O4 — Events API v2: an alert triggers, a resolve resolves, keyed by alert id
+  pagerduty: { routingKey: "" },
 };
 
 /** Which tab a connector lives under in /settings. */
@@ -124,6 +127,7 @@ export const CONNECTOR_CATEGORY: Record<ConnectorType, ConnectorCategory> = {
   slack: "notification",
   whatsapp: "notification",
   teams: "notification",
+  pagerduty: "notification",
 };
 
 export const seedDataSources: DataSourceEntry[] = [

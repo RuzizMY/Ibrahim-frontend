@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -22,6 +23,7 @@ import {
   Pause,
   Pencil,
   Play,
+  Siren,
   Trash2,
 } from "lucide-react";
 import { QueryState } from "@/components/api/QueryState";
@@ -63,6 +65,15 @@ function relTime(iso: string | null): string {
 
 function conditionLabel(c: AlertCondition | undefined): string {
   if (!c) return "—";
+  // O4 — a composite counts rules; a warning is an earlier threshold on the same comparison
+  if (c.query.kind === "composite") {
+    return `${c.query.op === "and" ? "all" : "any"} of ${c.query.ruleIds.length} rules firing`;
+  }
+  const base = baseConditionLabel(c);
+  return c.warning ? `${base} · warn ${c.operator} ${c.warning.threshold}` : base;
+}
+
+function baseConditionLabel(c: AlertCondition): string {
   const q = c.query;
   if (q.kind === "metric") {
     return `${q.agg ?? "avg"}(${q.metric}) over ${q.window ?? "5m"} ${c.operator} ${c.threshold}`;
@@ -88,6 +99,11 @@ function ruleServiceId(rule: AlertRule): string | null {
   return rule.labels?.serviceId || null;
 }
 
+/** O4 — a composite rule is edited by its own sheet. */
+function ruleIsComposite(rule: AlertRule): boolean {
+  return rule.condition?.query?.kind === "composite";
+}
+
 /** Logs and traces rules are edited by their own sheet, with no service to load. */
 function ruleTelemetryKind(rule: AlertRule): "logs" | "traces" | null {
   const kind = rule.condition?.query?.kind;
@@ -102,6 +118,7 @@ const severityClass: Record<string, string> = {
 
 const stateClass: Record<string, string> = {
   ok: "border-emerald-500 text-emerald-500",
+  warning: "border-amber-500 text-amber-500",
   pending: "border-amber-500 text-amber-500",
   firing: "border-destructive text-destructive",
 };
@@ -205,6 +222,10 @@ export default function AlertsPage() {
   };
 
   const startEdit = (rule: AlertRule) => {
+    if (ruleIsComposite(rule)) {
+      setEditing({ target: { composite: true }, rule });
+      return;
+    }
     const telemetry = ruleTelemetryKind(rule);
     if (telemetry) {
       setEditing({ target: { telemetry }, rule });
@@ -266,6 +287,7 @@ export default function AlertsPage() {
                     rule.labels?.app ||
                     rule.labels?.service ||
                     (telemetry === "logs" ? "log search" : telemetry === "traces" ? "spans" : "") ||
+                    (ruleIsComposite(rule) ? "other rules" : "") ||
                     (serviceId ? "service" : "—");
                   const busy = updateRule.isPending || deleteRule.isPending;
                   return (
@@ -277,6 +299,17 @@ export default function AlertsPage() {
                             <Badge variant="secondary" className="text-[10px]">
                               paused
                             </Badge>
+                          )}
+                          {rule.state?.incidentCaseId && (
+                            <Link
+                              href={`/support/cases/${rule.state.incidentCaseId}`}
+                              title="The open incident this rule's firings are added to"
+                            >
+                              <Badge variant="outline" className="gap-1 border-destructive/60 text-[10px] text-destructive">
+                                <Siren className="h-3 w-3" />
+                                incident
+                              </Badge>
+                            </Link>
                           )}
                         </div>
                       </TableCell>
@@ -335,7 +368,7 @@ export default function AlertsPage() {
                             variant="ghost"
                             size="icon"
                             title="Edit"
-                            disabled={busy || (!serviceId && !telemetry)}
+                            disabled={busy || (!serviceId && !telemetry && !ruleIsComposite(rule))}
                             onClick={() => startEdit(rule)}
                           >
                             <Pencil className="h-4 w-4" />

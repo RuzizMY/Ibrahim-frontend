@@ -46,6 +46,8 @@ import {
 
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
+import { AgentUpdates } from "@/components/infra/AgentUpdates";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AddDataWizard } from "@/components/telemetry/AddDataWizard";
 import { FleetTokens } from "@/components/telemetry/FleetTokens";
 import { api, isApiError } from "@/lib/api";
@@ -69,7 +71,19 @@ export default function InfrastructurePage() {
         </p>
       </div>
 
-      <NodesTab />
+      <Tabs defaultValue="nodes">
+        <TabsList>
+          <TabsTrigger value="nodes">Nodes</TabsTrigger>
+          {/* DATADOG_IMPLT_2 O5 — versions across the fleet and staged agent rollouts */}
+          <TabsTrigger value="updates">Updates</TabsTrigger>
+        </TabsList>
+        <TabsContent value="nodes" className="pt-2">
+          <NodesTab />
+        </TabsContent>
+        <TabsContent value="updates" className="pt-2">
+          <AgentUpdates />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
@@ -152,6 +166,7 @@ function NodesTab() {
             <SelectItem value="all">All statuses</SelectItem>
             <SelectItem value="online">online</SelectItem>
             <SelectItem value="degraded">degraded</SelectItem>
+            <SelectItem value="upgrading">upgrading</SelectItem>
             <SelectItem value="offline">offline</SelectItem>
           </SelectContent>
         </Select>
@@ -308,18 +323,18 @@ const NODE_OS = [
   { value: "macos", label: "macOS", supported: false },
 ];
 
-/** Env flags the client may opt into on the host — everything is deny-by-default. */
+/** Agent flags the client may opt into on the host — everything is deny-by-default. */
 const AGENT_CAPABILITIES = [
   {
-    flag: "IBRAHIM_ALLOW_TERMINAL=1",
+    flag: "--allow-terminal",
     what: "Browser terminal (pty over the agent socket)",
   },
   {
-    flag: "IBRAHIM_ALLOW_SCRIPT=1",
+    flag: "--allow-script",
     what: "run-script remediation action",
   },
   {
-    flag: "IBRAHIM_ALLOWED_PATHS=/var/www:/etc/nginx",
+    flag: "--allowed-paths /var/www:/etc/nginx",
     what: "File browser + transfer, limited to these path prefixes",
   },
 ];
@@ -344,9 +359,9 @@ function EnrollNodeDialog({
 
   const agentCommand = joinToken
     ? [
-        `IBRAHIM_JOIN_TOKEN=${joinToken} \\`,
-        `IBRAHIM_URL=${API_BASE} \\`,
-        `node ibrahim-agent.mjs`,
+        `sudo ./ibrahim-agent-linux-amd64 install \\`,
+        `  --url ${API_BASE} \\`,
+        `  --join-token ${joinToken}`,
       ].join("\n")
     : "";
 
@@ -441,9 +456,10 @@ function EnrollNodeDialog({
                 <TerminalSquare className="h-3.5 w-3.5" /> Run on the server
               </div>
               <p className="text-xs text-muted-foreground">
-                Copy <span className="font-mono">agent/ibrahim-agent.mjs</span> to the host
-                (single file, no dependencies, Node.js ≥ 20) and start it with the token.
-                Root is recommended so metrics, services and the docker socket are readable.
+                Copy the <span className="font-mono">ibrahim-agent</span> binary for the host&apos;s
+                architecture to the server (one static file, nothing to install) and run{" "}
+                <span className="font-mono">install</span> as root — it enrolls with the token and
+                registers a systemd service, so metrics, services and the docker socket are readable.
               </p>
               <div className="flex items-start gap-2">
                 <pre className="flex-1 overflow-x-auto rounded-md border border-border bg-muted/50 p-3 font-mono text-xs whitespace-pre">
@@ -456,7 +472,7 @@ function EnrollNodeDialog({
               <p className="text-xs text-muted-foreground">
                 On first run the agent generates an ed25519 keypair, exchanges this join
                 token for a long-lived agent token, and stores both in{" "}
-                <span className="font-mono">./ibrahim-agent.json</span> (0600). It then
+                <span className="font-mono">/etc/ibrahim/agent.json</span> (0600). It then
                 connects over WSS (HTTP-poll fallback) and starts streaming metrics —
                 the node flips to <span className="text-emerald-500">online</span> here
                 within its report interval. Only outbound HTTPS/WSS is needed; no inbound ports.
@@ -590,7 +606,7 @@ function EnrollNodeDialog({
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> What the agent supports
               </div>
               <ul className="list-disc pl-4 space-y-0.5">
-                <li>Any Linux distro with <span className="font-mono">/proc</span> and Node.js ≥ 20 — VM, bare metal or Docker host, on any provider</li>
+                <li>Any Linux distro with <span className="font-mono">/proc</span> — VM, bare metal or Docker host, on any provider; one static binary, no runtime to install</li>
                 <li>CPU / memory / disk / network metrics, running containers, service status</li>
                 <li>Remote commands, browser terminal, file browser — each individually opt-in</li>
                 <li>Outbound-only networking (HTTPS + WSS) — no inbound ports on the server</li>

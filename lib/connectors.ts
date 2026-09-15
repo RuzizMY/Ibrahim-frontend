@@ -32,6 +32,7 @@ export const SECRET_KEYS: Record<ConnectorType, readonly string[]> = {
   slack: ["botToken", "webhookUrl", "signingSecret"],
   whatsapp: ["accessToken", "phoneNumberId", "appSecret"],
   teams: ["webhookUrl", "securityToken"],
+  pagerduty: ["routingKey"],
 };
 
 const FORM_TYPES = new Set<ConnectorType>(Object.keys(DEFAULT_FORMS) as ConnectorType[]);

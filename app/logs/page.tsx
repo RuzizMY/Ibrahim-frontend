@@ -22,7 +22,7 @@ export default function LogsPage() {
   const arrival = useTelemetryArrival([], !collectors.isLoading, "now-30d", 0);
 
   const configured = (collectors.data?.items ?? []).some((c) => c.version > 0);
-  const everReceived = (arrival.data?.total ?? 0) > 0;
+  const everReceived = arrival.data?.received === true;
   const resolving = collectors.isLoading || (arrival.isLoading && !configured);
 
   return (

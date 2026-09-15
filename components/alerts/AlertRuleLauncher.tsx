@@ -19,7 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Activity, BarChart3, Boxes, FileText, Loader2, Plus, Search, Waypoints } from "lucide-react";
+import { Activity, BarChart3, Layers, Boxes, FileText, Loader2, Plus, Search, Waypoints } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AlertRuleSheet } from "@/components/observe/AlertRuleSheet";
 import {
@@ -35,6 +35,7 @@ import {
   AnalyticsAlertRuleSheet,
   type AnalyticsAlertPreset,
 } from "@/components/alerts/AnalyticsAlertRuleSheet";
+import { CompositeAlertRuleSheet } from "@/components/alerts/CompositeAlertRuleSheet";
 import type { AlertRule } from "@/lib/api/endpoints/alerts";
 
 /** A rule attached to a monitored service — its condition reads that service's metrics. */
@@ -59,8 +60,17 @@ export interface AnalyticsAlertTarget {
   preset?: AnalyticsAlertPreset;
 }
 
+/** DATADOG_IMPLT_2 O4 — a rule over other rules; nothing to resolve first. */
+export interface CompositeAlertTarget {
+  composite: true;
+}
+
 /** What a rule is being attached to. */
-export type AlertTarget = ServiceAlertTarget | TelemetryAlertTarget | AnalyticsAlertTarget;
+export type AlertTarget = ServiceAlertTarget | TelemetryAlertTarget | AnalyticsAlertTarget | CompositeAlertTarget;
+
+export function isCompositeTarget(t: AlertTarget): t is CompositeAlertTarget {
+  return "composite" in t;
+}
 
 export function isTelemetryTarget(t: AlertTarget): t is TelemetryAlertTarget {
   return "telemetry" in t;
@@ -87,12 +97,17 @@ export function AlertRuleSheetHost({
 }) {
   const telemetry = target && isTelemetryTarget(target) ? target : null;
   const analytics = target && isAnalyticsTarget(target) ? target : null;
+  const composite = target && isCompositeTarget(target) ? target : null;
   const serviceQuery = useService(
-    open && target && !telemetry && !analytics ? (target as ServiceAlertTarget).serviceId : "",
+    open && target && !telemetry && !analytics && !composite ? (target as ServiceAlertTarget).serviceId : "",
   );
   const service = serviceQuery.data;
 
   if (!open || !target) return null;
+
+  if (composite) {
+    return <CompositeAlertRuleSheet open onOpenChange={onOpenChange} rule={rule ?? null} onSaved={onSaved} />;
+  }
 
   // an analytics rule has nothing to resolve either — the condition is the model
   if (analytics) {
@@ -207,7 +222,7 @@ function TargetPicker({
   onOpenChange: (open: boolean) => void;
   onPick: (target: AlertTarget) => void;
 }) {
-  const [tab, setTab] = useState<"services" | "apps" | "logs" | "traces" | "analytics">("services");
+  const [tab, setTab] = useState<"services" | "apps" | "logs" | "traces" | "analytics" | "composite">("services");
   const [q, setQ] = useState("");
 
   const servicesQuery = useServices({ limit: 100 });
@@ -264,7 +279,9 @@ function TargetPicker({
           ? logFacets.isLoading
           : tab === "analytics"
             ? datasetsQuery.isLoading
-            : traceOps.isLoading;
+            : tab === "composite"
+              ? false
+              : traceOps.isLoading;
   // logs and traces always offer the unscoped row, so those tabs are never empty
   const empty =
     tab === "services" ? services.length === 0 : tab === "apps" ? apps.length === 0 : false;
@@ -275,6 +292,7 @@ function TargetPicker({
     logs: "Search services that are logging",
     traces: "Search services that are tracing",
     analytics: "Search datasets",
+    composite: "",
   };
 
   return (
@@ -321,9 +339,17 @@ function TargetPicker({
             <BarChart3 className="mr-1 h-3.5 w-3.5" />
             Business metric
           </Button>
+          <Button
+            variant={tab === "composite" ? "default" : "ghost"}
+            size="sm"
+            onClick={() => setTab("composite")}
+          >
+            <Layers className="mr-1 h-3.5 w-3.5" />
+            Other rules
+          </Button>
         </div>
 
-        <div className="relative">
+        <div className={tab === "composite" ? "hidden" : "relative"}>
           <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={q}
@@ -462,6 +488,15 @@ function TargetPicker({
                 </p>
               )}
             </>
+          )}
+
+          {tab === "composite" && (
+            <Row
+              icon={Layers}
+              title="Combine existing rules"
+              subtitle="Fire when all — or any — of the rules you pick are firing"
+              onClick={() => onPick({ composite: true })}
+            />
           )}
 
           {!loading && tab === "analytics" && (

@@ -32,7 +32,8 @@ export type ConnectorType =
   | "resend"
   | "telegram"
   | "whatsapp"
-  | "teams";
+  | "teams"
+  | "pagerduty";
 
 export type SourceStatus = "connected" | "error" | "unknown";
 

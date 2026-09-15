@@ -467,6 +467,7 @@ function installCommand(path: Path, e: Enrollment): { text: string; copy: string
       `  -e IBRAHIM_URL="${API_BASE}" \\`,
       `  -e IBRAHIM_JOIN_TOKEN="${joinToken}" \\`,
       `  -e IBRAHIM_ENVIRONMENT="${e.environment}" \\`,
+      "  -p 127.0.0.1:4317:4317 -p 127.0.0.1:4318:4318 \\",
       "  -v /var/run/docker.sock:/var/run/docker.sock:ro \\",
       "  -v /var/lib/docker/containers:/var/lib/docker/containers:ro \\",
       "  -v /proc:/host/proc:ro \\",
@@ -487,19 +488,19 @@ function installCommand(path: Path, e: Enrollment): { text: string; copy: string
     return { text, copy: text.replace(/ \\\n\s*/g, " ") };
   }
   const text = [
-    `IBRAHIM_JOIN_TOKEN=${joinToken} \\`,
-    `IBRAHIM_URL=${API_BASE} \\`,
-    `IBRAHIM_ENVIRONMENT=${e.environment} \\`,
-    "node ibrahim-agent.mjs",
+    "sudo ./ibrahim-agent-linux-amd64 install \\",
+    `  --url ${API_BASE} \\`,
+    `  --join-token ${joinToken} \\`,
+    `  --environment ${e.environment}`,
   ].join("\n");
   return { text, copy: text.replace(/ \\\n\s*/g, " ") };
 }
 
 const INSTALL_NOTES: Record<string, string> = {
   linux:
-    "Copy agent/ibrahim-agent.mjs to the host (single file, no dependencies, Node.js ≥ 20) and run it as root so /proc, systemd and the docker socket are readable. Only outbound HTTPS and WSS are needed — no inbound ports.",
+    "Copy the ibrahim-agent binary for the host's architecture to the server (one static file — log collection and OTLP receive are compiled in, so there is no Fluent Bit or OpenTelemetry Collector to install) and run install as root — it enrolls, then registers a systemd service so /proc, the journal and the docker socket are readable. Apps on the host can export OTLP to 127.0.0.1:4318 once it connects. Only outbound HTTPS and WSS are needed — no inbound ports.",
   docker:
-    "Each mount earns its place: the socket for container discovery, /var/lib/docker/containers for the json-file logs Fluent Bit tails, /proc for real host metrics rather than this container's cgroup, and the named volume for the agent's identity — lose it and the host re-enrolls as a new node.",
+    "Each flag earns its place: the two ports publish OTLP receive on this host's loopback only, the socket is for container discovery, /var/lib/docker/containers holds the json-file logs the agent tails, /proc gives real host metrics rather than this container's cgroup, and the named volume keeps the agent's identity — lose it and the host re-enrolls as a new node.",
   kubernetes:
     "The chart owns where the agent runs and what it may read; the plane owns what is collected. A collector change is therefore a version bump the agent picks up on its next heartbeat, not a helm upgrade and a rolling restart.",
 };
@@ -540,7 +541,7 @@ function InstallStep({
     fleet ? [] : [{ field: "nodeId", op: "eq", value: nodeId ?? "" }],
     connected,
   );
-  const receiving = (arrival.data?.total ?? 0) > 0;
+  const receiving = arrival.data?.received === true;
 
   return (
     <div className="space-y-4">
@@ -597,7 +598,7 @@ function InstallStep({
                 ? "Logs are searchable now. This check is workspace-wide, so confirm the host count above matches what you rolled out."
                 : "Logs are searchable now. Host metrics are already on the node's charts."
               : connected
-                ? "The plane sends a collector config on the next heartbeat; Fluent Bit and the OpenTelemetry Collector start from it. If this stays empty, the node drawer's Collectors tab reports why."
+                ? "The plane sends a collector config on the next heartbeat; the agent's built-in pipeline starts from it. If this stays empty, the node drawer's Collectors tab reports why."
                 : "Starts once the agent is connected."
           }
         />

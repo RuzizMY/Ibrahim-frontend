@@ -610,6 +610,18 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
 
   const summary = summaryQuery.data;
   const eventItems = eventsQuery.data?.items ?? [];
+  // O7 — the same timeline, drawn on the panels: a deploy or an alert at the moment a line moved
+  const eventMarkers = useMemo(
+    () =>
+      eventItems.flatMap((ev, i) => {
+        const o = (ev ?? {}) as Record<string, unknown>;
+        const at = typeof o.time === "string" ? o.time : null;
+        if (!at) return [];
+        const label = typeof o.message === "string" ? o.message : typeof o.kind === "string" ? o.kind : "event";
+        return [{ id: `${at}-${i}`, at, label: label.length > 24 ? `${label.slice(0, 23)}…` : label }];
+      }),
+    [eventItems],
+  );
 
   const refetchAll = () => {
     serviceQuery.refetch();
@@ -1010,6 +1022,7 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                             mapping={mapping}
                             series={metricsQuery.data?.series}
                             isLoading={metricsQuery.isLoading}
+                            markers={eventMarkers}
                             editing={editing}
                             onEdit={() => {
                               setEditingPanel(panel);

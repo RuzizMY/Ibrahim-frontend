@@ -23,7 +23,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { AlertTriangle, CheckCircle2, ChevronDown, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, History, Plus, Trash2 } from "lucide-react";
+import { useAlertRuleTransitions } from "@/hooks/api/useAlerts";
 import { cn } from "@/lib/utils";
 import { useDataSources } from "@/hooks/api/useDataSources";
 import {
@@ -42,7 +43,7 @@ import {
 } from "@/components/observe/alert-vars";
 
 /** Connector types the API accepts as a notification channel. */
-export const CHANNEL_TYPES = ["telegram", "slack", "email_smtp", "resend", "bearer"];
+export const CHANNEL_TYPES = ["telegram", "slack", "teams", "whatsapp", "email_smtp", "resend", "bearer", "pagerduty"];
 
 export const WINDOWS = ["1m", "5m", "15m", "30m", "1h", "6h"];
 export const FOR_DURATIONS = ["0s", "1m", "2m", "5m", "10m", "15m"];
@@ -73,6 +74,11 @@ export interface BaseRuleDraft {
   escalationEnabled: boolean;
   escalationAfterMinutes: string;
   escalationChannels: AlertChannel[];
+  /** O4 — an earlier threshold that warns without creating an alert */
+  warningEnabled: boolean;
+  warningThreshold: string;
+  /** O4 — open a support incident case when the rule fires */
+  openIncident: boolean;
 }
 
 export function baseDraftFromRule(rule: AlertRule | null, defaults?: Partial<BaseRuleDraft>): BaseRuleDraft {
@@ -90,7 +96,39 @@ export function baseDraftFromRule(rule: AlertRule | null, defaults?: Partial<Bas
     escalationEnabled: !!rule?.escalation,
     escalationAfterMinutes: String(rule?.escalation?.afterMinutes ?? 15),
     escalationChannels: rule?.escalation?.channels?.map((c) => ({ ...c })) ?? [],
+    warningEnabled: !!rule?.condition?.warning,
+    warningThreshold: rule?.condition?.warning ? String(rule.condition.warning.threshold) : "",
+    openIncident: !!rule?.condition?.openIncident,
   };
+}
+
+/** O4 — the condition keys every editor shares: spread into `condition`. */
+export function baseConditionExtras(draft: BaseRuleDraft): {
+  warning?: { threshold: number };
+  openIncident?: boolean;
+} {
+  return {
+    ...(draft.warningEnabled && draft.warningThreshold.trim() !== ""
+      ? { warning: { threshold: Number(draft.warningThreshold) } }
+      : {}),
+    ...(draft.openIncident ? { openIncident: true } : {}),
+  };
+}
+
+/**
+ * Mirrors the API rule: the warning must be reached BEFORE the threshold, so it is below
+ * it for > / >= and above it for < / <=, and "==" / "!=" have no before. Null = fine.
+ */
+export function warningProblem(draft: BaseRuleDraft): string | null {
+  if (!draft.warningEnabled) return null;
+  const w = Number(draft.warningThreshold);
+  const t = Number(draft.threshold);
+  if (draft.warningThreshold.trim() === "" || !Number.isFinite(w)) return "Enter a warning threshold.";
+  if (draft.operator === "==" || draft.operator === "!=") return `"${draft.operator}" has no direction to warn before.`;
+  if (!Number.isFinite(t)) return null;
+  const rising = draft.operator === ">" || draft.operator === ">=";
+  if (rising ? w >= t : w <= t) return `With "${draft.operator} ${t}" the warning must be ${rising ? "below" : "above"} ${t}.`;
+  return null;
 }
 
 /** Channels + escalation, in the shape the API takes. */
@@ -121,6 +159,7 @@ export function baseDraftValid(draft: BaseRuleDraft): boolean {
     draft.threshold.trim() !== "" &&
     Number.isFinite(thresholdValue) &&
     draft.channels.every((c) => !!c.sourceId) &&
+    warningProblem(draft) === null &&
     (!draft.escalationEnabled ||
       (draft.escalationChannels.length > 0 && draft.escalationChannels.every((c) => !!c.sourceId)))
   );
@@ -198,12 +237,16 @@ export function RuleThresholdFields({
   draft,
   onChange,
   unit,
+  allowWarning = false,
 }: {
   draft: BaseRuleDraft;
   onChange: (patch: Partial<BaseRuleDraft>) => void;
   /** rendered under the threshold box — e.g. "%" or "ms" */
   unit?: string;
+  /** O4 — the condition kind has a scale, so an earlier warning threshold means something */
+  allowWarning?: boolean;
 }) {
+  const problem = allowWarning ? warningProblem(draft) : null;
   return (
     <>
       <div className={fieldCls}>
@@ -234,6 +277,35 @@ export function RuleThresholdFields({
         />
         {unit && <p className="text-[11px] text-muted-foreground/70">{unit}</p>}
       </div>
+      {allowWarning && (
+        <div className={cn(fieldCls, "col-span-full")}>
+          <label className="flex items-center gap-2 text-xs">
+            <input
+              type="checkbox"
+              className="accent-primary"
+              checked={draft.warningEnabled}
+              onChange={(e) => onChange({ warningEnabled: e.target.checked })}
+            />
+            Warn earlier
+            <span className="text-[11px] text-muted-foreground/70">
+              — one heads-up through the same integrations; no alert is raised
+            </span>
+          </label>
+          {draft.warningEnabled && (
+            <div className="flex items-center gap-2 pl-6">
+              <span className="text-xs text-muted-foreground">at {draft.operator}</span>
+              <Input
+                className="h-8 w-32 text-xs"
+                value={draft.warningThreshold}
+                inputMode="decimal"
+                placeholder="80"
+                onChange={(e) => onChange({ warningThreshold: e.target.value })}
+              />
+              {problem && <span className="text-[11px] text-amber-500">{problem}</span>}
+            </div>
+          )}
+        </div>
+      )}
     </>
   );
 }
@@ -625,6 +697,22 @@ export function RuleBehaviourEditor({
         <input
           type="checkbox"
           className="mt-0.5 accent-primary"
+          checked={draft.openIncident}
+          onChange={(e) => onChange({ openIncident: e.target.checked })}
+        />
+        <span>
+          Open an incident when this fires
+          <span className="block text-[11px] text-muted-foreground/70">
+            A support case of type incident, linked to the alert. Firing again while it is open adds
+            to the same case instead of opening another.
+          </span>
+        </span>
+      </label>
+
+      <label className="flex items-start gap-2 text-xs">
+        <input
+          type="checkbox"
+          className="mt-0.5 accent-primary"
           checked={draft.escalationEnabled}
           onChange={(e) => onChange({ escalationEnabled: e.target.checked })}
         />
@@ -702,6 +790,59 @@ export function RuleBehaviourEditor({
             </p>
           )}
         </div>
+      )}
+    </div>
+  );
+}
+
+// ─── O4 — transitions ────────────────────────────────────────────────────────
+
+const statusTone: Record<string, string> = {
+  ok: "border-emerald-500/60 text-emerald-500",
+  warning: "border-amber-500/60 text-amber-500",
+  pending: "border-amber-500/60 text-amber-500",
+  firing: "border-destructive/60 text-destructive",
+};
+
+function when(iso: string): string {
+  const d = new Date(iso);
+  const mins = Math.round((Date.now() - d.getTime()) / 60_000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  if (mins < 60 * 24) return `${Math.round(mins / 60)}h ago`;
+  return d.toLocaleDateString();
+}
+
+/** How a saved rule's status changed — the stored history, newest first. */
+export function RuleTransitionsStrip({ ruleId }: { ruleId: string }) {
+  const q = useAlertRuleTransitions(ruleId, 20);
+  const items = q.data?.items ?? [];
+  return (
+    <div className="space-y-2 rounded-lg border border-border/60 p-3">
+      <Label className={cn(lblCls, "flex items-center gap-1.5")}>
+        <History className="h-3.5 w-3.5" />
+        Recent state changes
+      </Label>
+      {q.isLoading ? (
+        <p className="text-[11px] text-muted-foreground">Loading…</p>
+      ) : items.length === 0 ? (
+        <p className="text-[11px] text-muted-foreground">
+          No changes yet — this rule has stayed in one state since it was saved.
+        </p>
+      ) : (
+        <ol className="space-y-1">
+          {items.map((t) => (
+            <li key={t.id} className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className={cn("rounded border px-1.5 py-0.5 font-mono", statusTone[t.from])}>{t.from}</span>
+              <span className="text-muted-foreground">→</span>
+              <span className={cn("rounded border px-1.5 py-0.5 font-mono", statusTone[t.to])}>{t.to}</span>
+              <span className="text-muted-foreground tabular-nums">
+                {t.value === null ? "resolved by hand" : `value ${t.value}${t.threshold !== null ? ` · threshold ${t.threshold}` : ""}`}
+              </span>
+              <span className="ml-auto text-muted-foreground">{when(t.at)}</span>
+            </li>
+          ))}
+        </ol>
       )}
     </div>
   );

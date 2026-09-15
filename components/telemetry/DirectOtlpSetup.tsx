@@ -44,21 +44,29 @@ export function DirectOtlpSetup() {
   // Both signals, because an SDK wired for logs only would otherwise never flip.
   const traces = useTraceArrival(!!token);
   const logs = useTelemetryArrival([], !!token);
-  const receiving = (traces.data?.total ?? 0) > 0 || (logs.data?.total ?? 0) > 0;
+  const receiving = traces.data?.received === true || logs.data?.received === true;
 
-  const base = info.data?.url ?? "";
+  // the SDK appends /v1/<signal> itself, so this is `…/otlp`, never the bare API base
+  const base = info.data?.otlpEndpoint ?? "";
+  const grpcEndpoint = info.data?.grpc ?? null;
   const secret = token ?? "<your ingest token>";
 
-  const env = [
-    `OTEL_EXPORTER_OTLP_ENDPOINT=${base || "https://ibrahim.example.com"}`,
-    // the plane refuses OTLP/protobuf with a message naming this fix (T0); an SDK left
-    // on its http/protobuf default fails at the first export, which reads as a network
-    // fault to whoever wired it up
-    `OTEL_EXPORTER_OTLP_PROTOCOL=http/json`,
+  const shared = [
     `OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer ${secret}`,
     `OTEL_SERVICE_NAME=${serviceName || "my-service"}`,
     `OTEL_RESOURCE_ATTRIBUTES=deployment.environment=${environment || "production"}`,
+  ];
+
+  const env = [
+    `OTEL_EXPORTER_OTLP_ENDPOINT=${base || "https://ibrahim.example.com/api/v1/otlp"}`,
+    // the SDK default — stated anyway so a copied block survives an env that overrode it
+    `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`,
+    ...shared,
   ].join("\n");
+
+  const grpcEnv = grpcEndpoint
+    ? [`OTEL_EXPORTER_OTLP_ENDPOINT=${grpcEndpoint}`, `OTEL_EXPORTER_OTLP_PROTOCOL=grpc`, ...shared].join("\n")
+    : null;
 
   async function mint() {
     const trimmed = name.trim();
@@ -143,8 +151,20 @@ export function DirectOtlpSetup() {
           Every OpenTelemetry SDK reads these. The endpoint is the base URL — the SDK appends{" "}
           <span className="font-mono">/v1/traces</span>, <span className="font-mono">/v1/logs</span>{" "}
           and <span className="font-mono">/v1/metrics</span> itself. Metrics are normalised into
-          the same store the host charts already read, so no second metric backend appears.
+          the same store the host charts already read, so no second metric backend appears.{" "}
+          <span className="font-mono">http/json</span> works on the same endpoint too.
         </p>
+
+        {grpcEnv && (
+          <>
+            <CopyBlock text={grpcEnv} label="Or over gRPC" />
+            <p className="text-xs text-muted-foreground">
+              Same token, same documents. An <span className="font-mono">http://</span> gRPC
+              endpoint is plaintext — most SDKs also want{" "}
+              <span className="font-mono">OTEL_EXPORTER_OTLP_INSECURE=true</span> for it.
+            </p>
+          </>
+        )}
 
         {info.data && (
           <div className="grid gap-1 rounded-md border border-border/60 bg-muted/30 p-3 text-xs sm:grid-cols-2">
@@ -152,6 +172,7 @@ export function DirectOtlpSetup() {
             <Endpoint label="Logs" url={info.data.endpoints.logs} />
             <Endpoint label="Metrics" url={info.data.endpoints.metrics} />
             <Endpoint label="Plain log batches" url={info.data.endpoints.rawLogs} />
+            {info.data.grpc && <Endpoint label="OTLP/gRPC" url={info.data.grpc} />}
           </div>
         )}
       </div>

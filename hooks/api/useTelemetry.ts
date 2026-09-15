@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { telemetryLogs, type StreamHandle } from "@/lib/api/realtime";
 import type {
   CollectorConfigInput,
+  DropLabelRule,
   LogSearchInput,
   PromoteServiceInput,
   TelemetryFilter,
@@ -170,9 +171,11 @@ export function useTelemetryArrival(
 ) {
   return useQuery({
     queryKey: queryKeys.telemetryArrival({ filters, since }),
-    queryFn: () => api.telemetry.logs.search({ filters, from: since, limit: 1 }),
+    // O7: a probe, not a search — it stops at the first match, so a 30-day look back is cheap
+    // and is not subject to the search range ceiling
+    queryFn: () => api.telemetry.logs.arrival({ filters, from: since }),
     enabled,
-    refetchInterval: (q) => (!pollMs || (q.state.data?.total ?? 0) > 0 ? false : pollMs),
+    refetchInterval: (q) => (!pollMs || q.state.data?.received ? false : pollMs),
     // a brand-new host has nothing; an empty result is the expected first answer
     retry: false,
   });
@@ -182,10 +185,38 @@ export function useTelemetryArrival(
 export function useTraceArrival(enabled: boolean, since = "now-1h") {
   return useQuery({
     queryKey: queryKeys.telemetryArrival({ traces: true, since }),
-    queryFn: () => api.telemetry.traces.search({ from: since, limit: 1 }),
+    queryFn: () => api.telemetry.traces.arrival({ from: since }),
     enabled,
-    refetchInterval: (q) => ((q.state.data?.total ?? 0) > 0 ? false : 5_000),
+    refetchInterval: (q) => (q.state.data?.received ? false : 5_000),
     retry: false,
+  });
+}
+
+// ---- O7: events --------------------------------------------------------------
+
+/**
+ * Events about one resource inside a window — what the node charts and observe panels draw
+ * as markers. Oldest first, so markers and the list under a chart read left to right.
+ */
+export function useResourceEvents(
+  args: { resourceType: string; resourceId: string; from: string; kinds?: string[] },
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.telemetryEvents(args),
+    queryFn: () =>
+      api.telemetry.events.search({
+        from: args.from,
+        filters: [
+          { field: "resourceType", op: "eq", value: args.resourceType },
+          { field: "resourceId", op: "eq", value: args.resourceId },
+          ...(args.kinds?.length ? [{ field: "kind", op: "in" as const, value: args.kinds.join(",") }] : []),
+        ],
+        sorts: [{ field: "@timestamp", direction: "asc" }],
+        limit: 200,
+      }),
+    enabled: enabled && !!args.resourceId,
+    refetchInterval: 30_000,
   });
 }
 
@@ -267,5 +298,68 @@ export function useForgetDetectedService() {
   return useMutation({
     mutationFn: (id: string) => api.telemetry.services.forget(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["telemetry-detected-services"] }),
+  });
+}
+
+// ---- DATADOG_IMPLT_2 O2 — ingest guards ---------------------------------------------------
+
+/** Today (and the days before it) against the workspace's limits. Counters move with ingest. */
+export function useTelemetryUsage(days = 7) {
+  return useQuery({
+    queryKey: queryKeys.telemetryUsage(days),
+    queryFn: () => api.telemetry.usage.get({ days }),
+    refetchInterval: 30_000,
+  });
+}
+
+export function useTelemetryCardinality() {
+  return useQuery({
+    queryKey: queryKeys.telemetryCardinality(),
+    queryFn: () => api.telemetry.cardinality.get(),
+    refetchInterval: 60_000,
+  });
+}
+
+export function useTelemetryDropLabels() {
+  return useQuery({
+    queryKey: queryKeys.telemetryDropLabels(),
+    queryFn: () => api.telemetry.dropLabels.list(),
+  });
+}
+
+/** Replaces the list. The cardinality table's `dropped` flags depend on it, so both refresh. */
+export function usePutTelemetryDropLabels() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (rules: DropLabelRule[]) => api.telemetry.dropLabels.put(rules),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.telemetryDropLabels() });
+      qc.invalidateQueries({ queryKey: queryKeys.telemetryCardinality() });
+    },
+  });
+}
+
+// ---- DATADOG_IMPLT_2 O3 — retention + sampling ------------------------------------------
+
+/** Configured retention beside what Elasticsearch applied, plus this workspace's log tier. */
+export function useTelemetryRetention() {
+  return useQuery({
+    queryKey: queryKeys.telemetryRetention(),
+    queryFn: () => api.telemetry.retention.get(),
+  });
+}
+
+export function useTelemetrySampling() {
+  return useQuery({
+    queryKey: queryKeys.telemetrySampling(),
+    queryFn: () => api.telemetry.sampling.get(),
+  });
+}
+
+export function usePutTelemetrySampling() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (tracePercent: number | null) => api.telemetry.sampling.put(tracePercent),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.telemetrySampling() }),
   });
 }

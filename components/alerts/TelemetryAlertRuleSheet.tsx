@@ -55,6 +55,8 @@ import {
 import type { TelemetryFilter, TelemetryFilterOp } from "@/lib/api/endpoints/telemetry";
 import {
   RuleBehaviourEditor,
+  RuleTransitionsStrip,
+  baseConditionExtras,
   RuleIdentityFields,
   RuleNotifyEditor,
   RulePreviewCard,
@@ -268,6 +270,7 @@ export function TelemetryAlertRuleSheet({
       autoResolve: draft.autoResolve,
       condition: {
         query,
+        ...baseConditionExtras(draft),
         operator: draft.operator,
         threshold: thresholdValue,
         forDuration: draft.forDuration,
@@ -626,7 +629,7 @@ export function TelemetryAlertRuleSheet({
                   </SelectContent>
                 </Select>
               </div>
-              <RuleThresholdFields
+              <RuleThresholdFields allowWarning
                 draft={draft}
                 onChange={set}
                 unit={kind === "traces" ? CHECK_UNIT[draft.check] : undefined}
@@ -656,6 +659,7 @@ export function TelemetryAlertRuleSheet({
             previewing={previewRule.isPending}
           />
 
+          {rule && <RuleTransitionsStrip ruleId={rule.id} />}
           <RuleBehaviourEditor
             draft={draft}
             onChange={set}

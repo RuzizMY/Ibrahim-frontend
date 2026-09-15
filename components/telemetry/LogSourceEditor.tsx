@@ -8,7 +8,7 @@
 // `version` and flips the row to `pending`. The agent reconciles on its next heartbeat;
 // **Reapply config** (in `CollectorStatus`, above this list) is only the fast path.
 //
-// The rendered `fluent-bit.conf` / `otelcol.yaml` stay visible under this list's
+// The rendered `pipeline.yaml` (or `fluent-bit.conf` / `otelcol.yaml` on an older agent) stays visible under this list's
 // Advanced disclosure — PLAN_7 §48: hide the implementation, never lock it away.
 //
 // Validation here mirrors `schemas.ts` exactly. Not because the browser is a gate — the

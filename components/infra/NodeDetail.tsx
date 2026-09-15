@@ -9,6 +9,7 @@ import { Copy, Loader2, ShieldAlert } from "lucide-react";
 import {
   Area,
   AreaChart,
+  ReferenceLine,
   CartesianGrid,
   ResponsiveContainer,
   Tooltip,
@@ -39,6 +40,8 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useNodeCredential, useNodeMetrics, useRotateNodeCert } from "@/hooks/api/useInfra";
+import { useResourceEvents } from "@/hooks/api/useTelemetry";
+import { EVENT_KIND_LABEL, NODE_EVENT_KINDS, NODE_MARKER_EVENT_KINDS } from "@/lib/api/endpoints/telemetry";
 import { isApiError } from "@/lib/api";
 import type { InfraNode, InfraRange, NodeMetric } from "@/lib/api/endpoints/infra";
 import {
@@ -152,8 +155,37 @@ export function NodeDetail({ node }: { node: InfraNode }) {
   );
 }
 
+/** One agent lifecycle event placed on the node's time axis (O7). */
+interface EventMarker {
+  id: string;
+  ts: number;
+  kind: string;
+}
+
+const MARKER_STROKE: Record<string, string> = {
+  [NODE_EVENT_KINDS.reboot]: "var(--destructive)",
+  [NODE_EVENT_KINDS.disconnected]: "#f59e0b",
+  [NODE_EVENT_KINDS.collectorFailed]: "var(--destructive)",
+};
+
 function NodeOverview({ node }: { node: InfraNode }) {
   const [range, setRange] = useState<InfraRange>("1h");
+  // O7 — the lifecycle events inside the same window, drawn on every chart so a gap or a
+  // spike can be read against "the agent dropped" or "the host rebooted"
+  const eventsQuery = useResourceEvents({
+    resourceType: "node",
+    resourceId: node.id,
+    from: `now-${range}`,
+    kinds: NODE_MARKER_EVENT_KINDS,
+  });
+  const markers = useMemo<EventMarker[]>(
+    () =>
+      (eventsQuery.data?.items ?? []).flatMap((hit) => {
+        const ts = Date.parse(String(hit.source["@timestamp"] ?? ""));
+        return Number.isFinite(ts) ? [{ id: hit.id, ts, kind: String(hit.source.kind ?? "") }] : [];
+      }),
+    [eventsQuery.data],
+  );
 
   return (
     <>
@@ -218,9 +250,30 @@ function NodeOverview({ node }: { node: InfraNode }) {
 
         <div className="grid gap-4 xl:grid-cols-2">
           {SERIES.map((series) => (
-            <MetricChart key={series.key} nodeId={node.id} range={range} series={series} />
+            <MetricChart key={series.key} nodeId={node.id} range={range} series={series} markers={markers} />
           ))}
         </div>
+
+        {markers.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span>Events in this window:</span>
+            {markers.map((m) => (
+              <Badge
+                key={m.id}
+                variant="outline"
+                className={
+                  m.kind === NODE_EVENT_KINDS.reboot || m.kind === NODE_EVENT_KINDS.collectorFailed
+                    ? "border-destructive text-destructive"
+                    : m.kind === NODE_EVENT_KINDS.disconnected
+                      ? "border-amber-500 text-amber-500"
+                      : undefined
+                }
+              >
+                {EVENT_KIND_LABEL[m.kind] ?? m.kind} · {formatStamp(m.ts)}
+              </Badge>
+            ))}
+          </div>
+        )}
       </div>
     </>
   );
@@ -230,10 +283,12 @@ function MetricChart({
   nodeId,
   range,
   series,
+  markers = [],
 }: {
   nodeId: string;
   range: InfraRange;
   series: (typeof SERIES)[number];
+  markers?: EventMarker[];
 }) {
   const query = useNodeMetrics(nodeId, { metric: series.key, range });
   const points = useMemo(() => normalizePoints(query.data?.points ?? []), [query.data]);
@@ -324,6 +379,17 @@ function MetricChart({
               labelFormatter={(v) => formatStamp(Number(v))}
               formatter={(v) => [formatValue(Number(v), series.unit), series.label] as [string, string]}
             />
+            {/* numeric time axis, so an event lands at its exact instant; one outside the
+                sampled window is discarded by recharts rather than pinned to an edge */}
+            {markers.map((m) => (
+              <ReferenceLine
+                key={m.id}
+                x={m.ts}
+                stroke={MARKER_STROKE[m.kind] ?? "var(--muted-foreground)"}
+                strokeDasharray="3 3"
+                ifOverflow="discard"
+              />
+            ))}
             <Area
               type="monotone"
               dataKey="value"

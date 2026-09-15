@@ -63,6 +63,16 @@ export function useDeleteAlertRule() {
   });
 }
 
+/** O4 — how a rule's status changed over time, newest first. */
+export function useAlertRuleTransitions(ruleId: string, limit = 50) {
+  return useQuery({
+    queryKey: [...queryKeys.alertRules({ id: ruleId }), "transitions", limit],
+    queryFn: () => api.alerts.rules.transitions(ruleId, { limit }),
+    enabled: !!ruleId,
+    refetchInterval: 30_000,
+  });
+}
+
 /** Evaluate a saved rule now — no state change, no notifications. */
 export function useTestAlertRule() {
   return useMutation({ mutationFn: (id: string) => api.alerts.rules.test(id) });

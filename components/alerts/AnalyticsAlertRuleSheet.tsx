@@ -51,6 +51,8 @@ import type {
 } from "@/lib/api/endpoints/alerts";
 import {
   RuleBehaviourEditor,
+  RuleTransitionsStrip,
+  baseConditionExtras,
   RuleIdentityFields,
   RuleNotifyEditor,
   RulePreviewCard,
@@ -202,6 +204,7 @@ export function AnalyticsAlertRuleSheet({
           ...(draft.window ? { window: draft.window } : {}),
           compare: draft.compare,
         },
+        ...baseConditionExtras(draft),
         operator: draft.operator,
         threshold: thresholdValue,
         forDuration: draft.forDuration,
@@ -432,7 +435,7 @@ export function AnalyticsAlertRuleSheet({
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <RuleThresholdFields
+              <RuleThresholdFields allowWarning
                 draft={draft}
                 onChange={set}
                 unit={draft.compare === "percent" ? "percent change" : undefined}
@@ -462,6 +465,7 @@ export function AnalyticsAlertRuleSheet({
             previewing={previewRule.isPending}
           />
 
+          {rule && <RuleTransitionsStrip ruleId={rule.id} />}
           <RuleBehaviourEditor
             draft={draft}
             onChange={set}

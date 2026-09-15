@@ -179,6 +179,11 @@ export const COMMAND_ACTIONS = [
   "collect",
   /** PLAN_7 T1 — re-read the collector config now instead of on the next heartbeat. */
   "telemetry-apply",
+  /**
+   * DATADOG_IMPLT_2 O5 — replace the agent binary with a signed release. Only a rollout
+   * (Fleet Agents → Updates) issues it; allowing it here is what makes a node eligible.
+   */
+  "agent-upgrade",
 ] as const;
 export type CommandAction = (typeof COMMAND_ACTIONS)[number];
 
@@ -326,7 +331,135 @@ export interface TerminalSession {
   expiresAt: string;
 }
 
+// --- Agent upgrades (DATADOG_IMPLT_2 O5) -------------------------------------
+
+export interface AgentReleaseArtifact {
+  os: string;
+  arch: string;
+  file: string;
+  sha256: string;
+  size: number;
+}
+
+export interface AgentRelease {
+  version: string;
+  createdAt: string | null;
+  artifacts: AgentReleaseArtifact[];
+  /** false = unsigned, tampered or unreadable — never offered for a rollout */
+  verified: boolean;
+  problem: string | null;
+}
+
+/** One host, as the Updates tab sees it. `reason` is why a rollout cannot touch it. */
+export interface FleetUpgradeNode {
+  nodeId: string;
+  name: string;
+  status: string;
+  agentVersion: string | null;
+  platform: string;
+  agentOs: string | null;
+  agentArch: string | null;
+  reason: string | null;
+}
+
+export interface AgentReleasesResponse {
+  items: AgentRelease[];
+  /** object storage configured but unreachable — releases cannot be listed */
+  storageError: string | null;
+  fleet: FleetUpgradeNode[];
+  minUpgradableVersion: string;
+  storageConfigured: boolean;
+}
+
+export type AgentRolloutStatus = "running" | "paused" | "completed" | "failed" | "cancelled";
+export type AgentRolloutNodeStatus =
+  | "pending"
+  | "upgrading"
+  | "applied"
+  | "failed"
+  | "rolled_back"
+  | "skipped";
+
+export interface AgentRolloutStage {
+  index: number;
+  /** cumulative share of the eligible nodes */
+  percent: number;
+  total: number;
+  applied: number;
+  failed: number;
+  skipped: number;
+  upgrading: number;
+  pending: number;
+  /** set once every node of the stage has settled and at least one applied */
+  soakEndsAt: string | null;
+}
+
+export interface AgentRolloutNode {
+  nodeId: string;
+  name: string;
+  nodeStatus: string | null;
+  currentVersion: string | null;
+  fromVersion: string | null;
+  stage: number;
+  status: AgentRolloutNodeStatus;
+  error: string | null;
+  commandId: string | null;
+  startedAt: string | null;
+  appliedAt: string | null;
+}
+
+export interface AgentRollout {
+  id: string;
+  workspaceId: string;
+  targetVersion: string;
+  stages: number[];
+  soakMinutes: number;
+  maxFailures: number;
+  upgradeTimeoutSeconds: number;
+  status: AgentRolloutStatus;
+  statusReason: string | null;
+  currentStage: number;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+  counts: Record<AgentRolloutNodeStatus, number> & { total: number };
+  failures: number;
+  stageProgress: AgentRolloutStage[];
+  /** detail reads only */
+  nodes?: AgentRolloutNode[];
+}
+
+export interface CreateAgentRolloutInput {
+  targetVersion: string;
+  stages?: number[];
+  soakMinutes?: number;
+  maxFailures?: number;
+  upgradeTimeoutSeconds?: number;
+  /** omit to upgrade every eligible node */
+  nodeIds?: string[];
+}
+
+export interface ResumeAgentRolloutInput {
+  maxFailures?: number;
+  retryFailed?: boolean;
+}
+
 export const infra = {
+  agentReleases: () => get<AgentReleasesResponse>("/infra/agent-releases"),
+  agentRollouts: {
+    list: () => get<{ items: AgentRollout[] }>("/infra/agent-rollouts"),
+    get: (id: string) => get<AgentRollout>(`/infra/agent-rollouts/${id}`),
+    create: (body: CreateAgentRolloutInput) =>
+      post<{ rollout: AgentRollout; excluded: Array<{ nodeId: string; name: string; reason: string }> }>(
+        "/infra/agent-rollouts",
+        { body },
+      ),
+    pause: (id: string) => post<AgentRollout>(`/infra/agent-rollouts/${id}/pause`),
+    resume: (id: string, body: ResumeAgentRolloutInput) =>
+      post<AgentRollout>(`/infra/agent-rollouts/${id}/resume`, { body }),
+    cancel: (id: string) => post<AgentRollout>(`/infra/agent-rollouts/${id}/cancel`),
+  },
   fleetTokens: {
     list: () => get<{ items: FleetToken[] }>("/infra/fleet-tokens"),
     create: (body: CreateFleetTokenInput) =>
