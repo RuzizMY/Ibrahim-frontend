@@ -12,16 +12,13 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
-  Cpu,
   Gauge,
   LayoutDashboard,
   Loader2,
   Radio,
   Rocket,
-  Server,
   ShieldAlert,
   Timer,
-  X,
   Workflow as WorkflowIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -36,8 +33,6 @@ import {
   Line,
   Pie,
   PieChart,
-  RadialBar,
-  RadialBarChart,
   ReferenceLine,
   ResponsiveContainer,
   ComposedChart,
@@ -65,9 +60,7 @@ import {
   useServices,
 } from "@/hooks/api/useObserve";
 import { useAlerts, useAlertRules } from "@/hooks/api/useAlerts";
-import { useInfrastructureSummary } from "@/hooks/api/useApplications";
 import { useDeployments } from "@/hooks/api/useDeployments";
-import { useInfraNodes } from "@/hooks/api/useInfra";
 import { useAppInstalls } from "@/hooks/api/useApps";
 import { useMe, useUpdateUserPreferences } from "@/hooks/api/useAuth";
 import { useSupportCases, useSupportOverview } from "@/hooks/api/useSupport";
@@ -381,21 +374,18 @@ function DefaultOverview() {
   const allAlerts = useAlerts({ limit: PAGE });
   const rulesQuery = useAlertRules({ limit: PAGE });
   const services = useServices({ limit: PAGE });
-  const nodes = useInfraNodes({ limit: PAGE });
   const deployments = useDeployments({ limit: PAGE });
   const appInstalls = useAppInstalls({ limit: PAGE });
   const runs = useAllWorkflowRuns({ limit: PAGE });
   const wfMetrics = useWorkflowsMetrics();
   const supportOverview = useSupportOverview();
   const supportCases = useSupportCases({ open: true, limit: PAGE });
-  const summary = useInfrastructureSummary();
 
   const ov = overview.data as Ov | undefined;
 
   // ── alerts ────────────────────────────────────────────────────────────────
   const alerts = activeAlerts.data?.items ?? NONE;
   const criticalCount = alerts.filter((a) => a.severity === "critical").length;
-  const recentAlerts = alerts.slice(0, 5);
 
   const ruleMap = useMemo(() => {
     const m = new Map<string, AlertRule>();
@@ -510,17 +500,6 @@ function DefaultOverview() {
   const slo = focusService?.slo;
   const focusEmpty =
     latencyRows.length === 0 && trafficRows.length === 0 && fallbackRows.length === 0;
-
-  // ── fleet ─────────────────────────────────────────────────────────────────
-  const nodeItems = nodes.data?.items ?? NONE;
-  const nodesOnline = nodeItems.filter(
-    (n) => n.status === "online" || n.status === "ready" || n.status === "healthy",
-  ).length;
-  const util = summary.data?.utilization;
-  const utilData = [
-    { name: "Memory", value: util?.memoryPct ?? 0, fill: C.info },
-    { name: "CPU", value: util?.cpuPct ?? 0, fill: C.warn },
-  ];
 
   // ── delivery ──────────────────────────────────────────────────────────────
   const deployItems = deployments.data?.items ?? NONE;
@@ -1171,121 +1150,6 @@ function DefaultOverview() {
                     <Line type="monotone" dataKey="p50Min" name="p50 duration (min)" stroke={C.warn} strokeWidth={2} dot={{ r: 3 }} />
                   </ComposedChart>
                 </ResponsiveContainer>
-              </QueryState>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Capacity + state: fleet utilization beside what is firing right now. */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Fleet utilization</CardTitle>
-            <CardDescription>CPU and memory across enrolled nodes.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[220px] w-full">
-              <QueryState
-                isLoading={summary.isLoading}
-                isError={summary.isError}
-                error={summary.error}
-                isEmpty={util?.cpuPct === null && util?.memoryPct === null}
-                emptyIcon={Cpu}
-                emptyTitle="No utilization data"
-                emptyText="Nodes are not reporting CPU or memory yet."
-                onRetry={() => summary.refetch()}
-              >
-                <div className="flex h-full items-center">
-                  <div className="h-full w-1/2">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <RadialBarChart
-                        data={utilData}
-                        innerRadius="45%"
-                        outerRadius="95%"
-                        startAngle={90}
-                        endAngle={-270}
-                      >
-                        <Tooltip {...TOOLTIP} />
-                        <RadialBar dataKey="value" background cornerRadius={4} />
-                      </RadialBarChart>
-                    </ResponsiveContainer>
-                  </div>
-                  <div className="w-1/2 space-y-3 pl-2">
-                    <div>
-                      <p className="text-xs text-muted-foreground">CPU</p>
-                      <p className="text-2xl font-bold tabular-nums">{pct(util?.cpuPct, 1)}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground">Memory</p>
-                      <p className="text-2xl font-bold tabular-nums">{pct(util?.memoryPct, 1)}</p>
-                    </div>
-                    <div className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
-                      <Server className="h-3.5 w-3.5" />
-                      {nodesOnline}/{nodeItems.length} nodes online
-                      {summary.data ? ` · ${summary.data.clusters.pods} pods` : ""}
-                    </div>
-                  </div>
-                </div>
-              </QueryState>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Firing now</CardTitle>
-            <CardDescription>Active alerts, newest first.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[220px] overflow-y-auto pr-1">
-              <QueryState
-                isLoading={activeAlerts.isLoading}
-                isError={activeAlerts.isError}
-                error={activeAlerts.error}
-                isEmpty={recentAlerts.length === 0}
-                emptyIcon={CheckCircle2}
-                emptyTitle="No active alerts"
-                emptyText="Everything looks healthy right now."
-                onRetry={() => activeAlerts.refetch()}
-              >
-                <div className="space-y-3">
-                  {recentAlerts.map((alert) => {
-                    const rule = ruleMap.get(alert.ruleId);
-                    const critical = alert.severity === "critical";
-                    return (
-                      <div
-                        key={alert.id}
-                        className="flex items-center justify-between gap-3 border-b border-border/60 pb-3 last:border-0 last:pb-0"
-                      >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <div
-                            className={`rounded-full p-2 ${
-                              critical ? "bg-destructive/10 text-destructive" : "bg-amber-500/10 text-amber-500"
-                            }`}
-                          >
-                            <AlertTriangle className="h-3.5 w-3.5" />
-                          </div>
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-medium leading-none">
-                              {rule?.name ?? alert.ruleId}
-                            </p>
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              {relTime(alert.triggeredAt)} · {alert.value} / {alert.threshold}
-                            </p>
-                          </div>
-                        </div>
-                        <span
-                          className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                            critical ? "bg-destructive/20 text-destructive" : "bg-amber-500/20 text-amber-500"
-                          }`}
-                        >
-                          {alert.severity}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
               </QueryState>
             </div>
           </CardContent>
