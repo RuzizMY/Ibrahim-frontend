@@ -57,6 +57,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { QueryState } from "@/components/api/QueryState";
 import { DashboardView } from "@/components/dashboards/DashboardView";
+import { FleetAgentMonitor } from "@/components/infra/FleetAgentMonitor";
 import {
   useOverview,
   useServiceMetricsBatch,
@@ -1016,6 +1017,10 @@ function DefaultOverview() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Fleet Agents — the host counterpart of the service row: one node in focus,
+          the fleet beside it. */}
+      <FleetAgentMonitor />
 
       {/* Reliability — error rate over the window, alert volume by severity. */}
       <div className="grid gap-4 lg:grid-cols-7">

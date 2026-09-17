@@ -183,15 +183,6 @@ export function NodeWorkload({ node }: { node: InfraNode }) {
   // either number being slightly stale
   const cpuSeries = useNodeMetrics(node.id, { metric: "cpu", range: "15m" });
   const memSeries = useNodeMetrics(node.id, { metric: "memory", range: "15m" });
-  const diskSeries = useNodeMetrics(node.id, { metric: "disk", range: "15m" });
-
-  const latest = (points: unknown[] | undefined): number | null => {
-    const normalized = normalizePoints(points ?? []);
-    for (let i = normalized.length - 1; i >= 0; i -= 1) {
-      if (normalized[i].value !== 0) return normalized[i].value;
-    }
-    return normalized.at(-1)?.value ?? null;
-  };
 
   const host = query.data?.host ?? node.host ?? null;
   const containers = useMemo(
@@ -200,9 +191,8 @@ export function NodeWorkload({ node }: { node: InfraNode }) {
   );
   const processes = query.data?.processes ?? null;
 
-  const cpuNow = latest(cpuSeries.data?.points);
-  const memNow = latest(memSeries.data?.points);
-  const diskNow = latest(diskSeries.data?.points);
+  const cpuNow = latestValue(cpuSeries.data?.points);
+  const memNow = latestValue(memSeries.data?.points);
 
   const running = containers.filter((c) => c.status === "running");
   // what the containers account for, so the gap between this and the host figure is
@@ -224,57 +214,7 @@ export function NodeWorkload({ node }: { node: InfraNode }) {
       />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <CapacityGauge
-          icon={Cpu}
-          label="CPU"
-          value={cpuNow}
-          detail={
-            host?.cpuCores
-              ? `${host.cpuCores} core${host.cpuCores === 1 ? "" : "s"}${
-                  host.loadAvg?.length
-                    ? ` · load ${host.loadAvg.map((n) => n.toFixed(2)).join(" / ")}`
-                    : ""
-                }`
-              : "core count not reported"
-          }
-          used={
-            host?.cpuCores && cpuNow != null
-              ? `${((cpuNow / 100) * host.cpuCores).toFixed(1)} cores`
-              : null
-          }
-          free={
-            host?.cpuCores && cpuNow != null
-              ? `${((1 - cpuNow / 100) * host.cpuCores).toFixed(1)} cores`
-              : null
-          }
-          freeLabel="Idle"
-        />
-        <CapacityGauge
-          icon={MemoryStick}
-          label="Memory"
-          value={memNow}
-          detail={host?.memTotalMb ? `${mb(host.memTotalMb)} total` : "total memory not reported"}
-          used={host?.memTotalMb && memNow != null ? mb((memNow / 100) * host.memTotalMb) : null}
-          free={
-            host?.memTotalMb && memNow != null ? mb((1 - memNow / 100) * host.memTotalMb) : null
-          }
-        />
-        <CapacityGauge
-          icon={HardDrive}
-          label="Disk"
-          value={diskNow}
-          detail={host?.diskTotalGb ? `${host.diskTotalGb.toFixed(0)} GB total` : "size not reported"}
-          used={
-            host?.diskTotalGb && diskNow != null
-              ? `${((diskNow / 100) * host.diskTotalGb).toFixed(0)} GB`
-              : null
-          }
-          free={
-            host?.diskTotalGb && diskNow != null
-              ? `${((1 - diskNow / 100) * host.diskTotalGb).toFixed(0)} GB`
-              : null
-          }
-        />
+        <NodeCapacityGauges node={node} host={host} />
         <CapacityCard
           icon={Boxes}
           label="Containers"
@@ -420,6 +360,87 @@ function CapacityCard({
       <p className="text-xs text-muted-foreground">{detail}</p>
     </div>
   );
+}
+
+/**
+ * CPU · memory · disk as three dials, each read against the host's capacity. Returned
+ * as a fragment so the caller's grid decides the columns — the Workload section puts a
+ * containers tile beside them, the overview page does not. The 15m queries share keys
+ * with `NodeWorkload`'s, so mounting both costs no extra request.
+ */
+export function NodeCapacityGauges({ node, host: hostOverride }: { node: InfraNode; host?: NodeHost | null }) {
+  const cpuSeries = useNodeMetrics(node.id, { metric: "cpu", range: "15m" });
+  const memSeries = useNodeMetrics(node.id, { metric: "memory", range: "15m" });
+  const diskSeries = useNodeMetrics(node.id, { metric: "disk", range: "15m" });
+  const host = hostOverride ?? node.host ?? null;
+  const cpuNow = latestValue(cpuSeries.data?.points);
+  const memNow = latestValue(memSeries.data?.points);
+  const diskNow = latestValue(diskSeries.data?.points);
+
+  return (
+    <>
+      <CapacityGauge
+        icon={Cpu}
+        label="CPU"
+        value={cpuNow}
+        detail={
+          host?.cpuCores
+            ? `${host.cpuCores} core${host.cpuCores === 1 ? "" : "s"}${
+                host.loadAvg?.length
+                  ? ` · load ${host.loadAvg.map((n) => n.toFixed(2)).join(" / ")}`
+                  : ""
+              }`
+            : "core count not reported"
+        }
+        used={
+          host?.cpuCores && cpuNow != null
+            ? `${((cpuNow / 100) * host.cpuCores).toFixed(1)} cores`
+            : null
+        }
+        free={
+          host?.cpuCores && cpuNow != null
+            ? `${((1 - cpuNow / 100) * host.cpuCores).toFixed(1)} cores`
+            : null
+        }
+        freeLabel="Idle"
+      />
+      <CapacityGauge
+        icon={MemoryStick}
+        label="Memory"
+        value={memNow}
+        detail={host?.memTotalMb ? `${mb(host.memTotalMb)} total` : "total memory not reported"}
+        used={host?.memTotalMb && memNow != null ? mb((memNow / 100) * host.memTotalMb) : null}
+        free={
+          host?.memTotalMb && memNow != null ? mb((1 - memNow / 100) * host.memTotalMb) : null
+        }
+      />
+      <CapacityGauge
+        icon={HardDrive}
+        label="Disk"
+        value={diskNow}
+        detail={host?.diskTotalGb ? `${host.diskTotalGb.toFixed(0)} GB total` : "size not reported"}
+        used={
+          host?.diskTotalGb && diskNow != null
+            ? `${((diskNow / 100) * host.diskTotalGb).toFixed(0)} GB`
+            : null
+        }
+        free={
+          host?.diskTotalGb && diskNow != null
+            ? `${((1 - diskNow / 100) * host.diskTotalGb).toFixed(0)} GB`
+            : null
+        }
+      />
+    </>
+  );
+}
+
+/** Last bucket that reported — a date_histogram pads the tail of the window with zeroes. */
+function latestValue(points: unknown[] | undefined): number | null {
+  const normalized = normalizePoints(points ?? []);
+  for (let i = normalized.length - 1; i >= 0; i -= 1) {
+    if (normalized[i].value !== 0) return normalized[i].value;
+  }
+  return normalized.at(-1)?.value ?? null;
 }
 
 // ---------------------------------------------------------------------------
