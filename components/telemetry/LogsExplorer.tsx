@@ -15,22 +15,30 @@ import { BellPlus, Radio } from "lucide-react";
 import { DiscoverView } from "@/app/elasticsearch/discover/DiscoverView";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
 import { LogDocDrawer } from "@/components/telemetry/LogDocDrawer";
+import { useNodeNames } from "@/components/telemetry/LogScopeBar";
 import { AlertRuleSheetHost, type AlertTarget } from "@/components/alerts/AlertRuleLauncher";
 import { Button } from "@/components/ui/button";
 import { useLogTail } from "@/hooks/api/useTelemetry";
 import type { TelemetryFilter } from "@/lib/api/endpoints/telemetry";
 import { telemetryDiscoverDriver, telemetryScope } from "@/lib/discover-driver";
+import type { FilterCond } from "@/lib/query-filter";
 
 export function LogsExplorer({
   scope,
   scopeLabel,
   visible = true,
+  initialFilters,
+  onFiltersChange,
 }: {
   /** pinned filters — e.g. the node drawer's `nodeId`, an app's `appId` */
   scope?: TelemetryFilter[];
   scopeLabel?: string;
   visible?: boolean;
+  /** removable filters to open with — `/logs?service=` */
+  initialFilters?: FilterCond[];
+  onFiltersChange?: (filters: FilterCond[]) => void;
 }) {
+  const nodeName = useNodeNames();
   const [tailing, setTailing] = useState(false);
   const tail = useLogTail(tailing);
   /** the rule being built from the search on screen */
@@ -42,6 +50,10 @@ export function LogsExplorer({
         scope,
         scopeLabel,
         liveDocs: tail.docs,
+        // the Node facet buckets are ids; the filter keeps the id, the panel shows the name
+        facetValueLabel: (field, value) => (field === "nodeId" ? nodeName(value) : value),
+        initialFilters,
+        onFiltersChange,
         renderDoc: (doc, ctx) => <LogDocDrawer doc={doc} onAddFilter={ctx.addFilter} />,
         renderToolbar: ({ query }) => (
           <>
@@ -93,7 +105,7 @@ export function LogsExplorer({
     // the driver id is derived from `scope`, so rebuilding it on tail changes keeps
     // the same query keys — only `liveDocs` and the toolbar closure move
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [JSON.stringify(scope), scopeLabel, tailing, tail.connected, tail.docs],
+    [JSON.stringify(scope), scopeLabel, tailing, tail.connected, tail.docs, nodeName],
   );
 
   return (

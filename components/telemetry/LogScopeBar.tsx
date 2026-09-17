@@ -1,6 +1,7 @@
 "use client";
 
-// `/logs` — one-click scope toggles over the log explorer. Picking a node or a source
+// The node page's Source toggles over the log explorer (`/logs` itself filters through the
+// explorer's facet panel instead — see `readLogsFilters`). Picking a node or a source
 // pins a `nodeId` / `sourceId` filter as the explorer's scope, the same shape the node
 // drawer and the app Logs tab already pass, so the query bar text survives a switch.
 //
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { useInfraNodes } from "@/hooks/api/useInfra";
 import { useTelemetryCollectors } from "@/hooks/api/useTelemetry";
 import type { LogSourceKind, TelemetryFilter } from "@/lib/api/endpoints/telemetry";
+import { newFilter, type FilterCond } from "@/lib/query-filter";
 
 export interface LogScopeSelection {
   nodeId: string | null;
@@ -48,10 +50,35 @@ export function logsHref(selection: LogScopeSelection): string {
   return qs ? `/logs?${qs}` : "/logs";
 }
 
-export function readLogsSelection(): LogScopeSelection {
-  if (typeof window === "undefined") return { nodeId: null, sourceId: null };
+/**
+ * `/logs` URL params ↔ the explorer's facet filters. `node` and `source` keep the names
+ * `logsHref` has always written, so a link from the node page still lands filtered;
+ * `service` is `service.name`. Comma-separated values are one multi-select facet.
+ */
+const URL_FACETS = [
+  { param: "service", field: "service.name" },
+  { param: "node", field: "nodeId" },
+  { param: "source", field: "sourceId" },
+] as const;
+
+export function readLogsFilters(): FilterCond[] {
+  if (typeof window === "undefined") return [];
   const params = new URLSearchParams(window.location.search);
-  return { nodeId: params.get("node"), sourceId: params.get("source") };
+  return URL_FACETS.flatMap(({ param, field }) => {
+    const value = params.get(param);
+    return value ? [{ ...newFilter(field, "in"), value }] : [];
+  });
+}
+
+/** The `/logs` URL for the facet selections in effect; other filters stay out of the URL. */
+export function logsHrefForFilters(filters: FilterCond[]): string {
+  const params = new URLSearchParams();
+  for (const { param, field } of URL_FACETS) {
+    const f = filters.find((x) => x.column === field && x.op === "in" && x.value.trim());
+    if (f) params.set(param, f.value);
+  }
+  const qs = params.toString();
+  return qs ? `/logs?${qs}` : "/logs";
 }
 
 export function useNodeNames(): (id: string) => string {

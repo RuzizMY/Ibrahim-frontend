@@ -89,6 +89,14 @@ export interface DiscoverDriver {
    * honoured its own selection could never offer a second value to combine.
    */
   facets?: (query: DiscoverQuery) => Promise<Record<string, FacetBucket[]>>;
+  /** Facet heading per field (`service.name` → "Service"); an unlisted field shows its name. */
+  facetTitles?: Record<string, string>;
+  /** Display text for a facet value — a node id shown as the node's name. The filter keeps the raw value. */
+  facetValueLabel?: (field: string, value: string) => string;
+  /** Filters a fresh tab opens with (a deep link's `?service=`). Loaded once, then editable like any other. */
+  initialFilters?: FilterCond[];
+  /** Fired with the applied filters whenever they change — lets a page keep its URL in step. */
+  onFiltersChange?: (filters: FilterCond[]) => void;
 
   /** Present = the saved-search menu and Save button are shown, bound to this source. */
   savedSearch?: { sourceId: string; indexPattern: string };
@@ -281,7 +289,22 @@ export interface TelemetryDriverOptions {
   renderDoc?: DiscoverDriver["renderDoc"];
   renderToolbar?: DiscoverDriver["renderToolbar"];
   liveDocs?: DiscoverDoc[];
+  facetValueLabel?: DiscoverDriver["facetValueLabel"];
+  initialFilters?: DiscoverDriver["initialFilters"];
+  onFiltersChange?: DiscoverDriver["onFiltersChange"];
 }
+
+/** Friendly headings for the log facet axes the plane returns (`FACET_FIELDS` server-side). */
+export const LOG_FACET_TITLES: Record<string, string> = {
+  "service.name": "Service",
+  severity: "Severity",
+  nodeId: "Node",
+  source: "Ingest type",
+  sourceId: "Source",
+  "host.name": "Host",
+  "container.name": "Container",
+  "k8s.namespace.name": "Namespace",
+};
 
 /** Platform telemetry — `ibrahim-logs`, ours, never the query proxy. */
 export function telemetryDiscoverDriver(opts: TelemetryDriverOptions = {}): DiscoverDriver {
@@ -299,6 +322,10 @@ export function telemetryDiscoverDriver(opts: TelemetryDriverOptions = {}): Disc
     renderDoc: opts.renderDoc,
     renderToolbar: opts.renderToolbar,
     liveDocs: opts.liveDocs,
+    facetTitles: LOG_FACET_TITLES,
+    facetValueLabel: opts.facetValueLabel,
+    initialFilters: opts.initialFilters,
+    onFiltersChange: opts.onFiltersChange,
     timeRanges: TELEMETRY_TIME_RANGES,
     defaultFrom: "now-24h",
 

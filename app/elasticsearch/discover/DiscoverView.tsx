@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Search, Calendar, Filter, Plus, X, Database, RefreshCw, Save, Play, LayoutList, Code, BarChart2, Activity, Terminal, ChevronDown, ChevronLeft, ChevronRight, Trash2, Inbox, Maximize2, Minimize2 } from "lucide-react";
@@ -190,6 +190,29 @@ export function DiscoverView({
   // Structured column filters + sort (shared with SQL / Mongo Discover).
   const filterCtl = useQueryFilters();
   const { filters: appliedFilters, sorts: appliedSorts } = filterCtl.appliedQuery;
+
+  // A deep link's filters, loaded once as ordinary applied filters so they show as chips
+  // and facet selections the person can remove. Reporting waits until they are in, or
+  // the first report (no filters yet) would wipe the very URL they came from.
+  const seeded = useRef(false);
+  const initialFilters = driver.initialFilters;
+  useEffect(() => {
+    if (seeded.current) return;
+    seeded.current = true;
+    if (initialFilters?.length) filterCtl.load({ filters: initialFilters, sorts: [] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const onFiltersChange = useRef(driver.onFiltersChange);
+  onFiltersChange.current = driver.onFiltersChange;
+  const reportedOnce = useRef(false);
+  useEffect(() => {
+    if (!reportedOnce.current) {
+      reportedOnce.current = true;
+      if (initialFilters?.length) return;
+    }
+    onFiltersChange.current?.(appliedFilters);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appliedFilters]);
 
   const { setRightPanel, closeRightPanel } = useLayoutStore();
   const openTab = useDiscoverTabs((s) => s.openTab);
@@ -619,10 +642,14 @@ export function DiscoverView({
                 {Object.entries(facetsQuery.data ?? {}).map(([field, buckets]) => {
                   const selected = facetSelection(field);
                   if (buckets.length === 0 && selected.length === 0) return null;
+                  const valueLabel = (v: string) => driver.facetValueLabel?.(field, v) ?? v;
                   return (
                     <div key={field}>
-                      <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground truncate">
-                        {field}
+                      <div
+                        title={field}
+                        className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground truncate"
+                      >
+                        {driver.facetTitles?.[field] ?? field}
                       </div>
                       <div className="space-y-0.5">
                         {buckets.map(({ value, count }) => {
@@ -645,14 +672,14 @@ export function DiscoverView({
                             <div
                               key={value}
                               onClick={() => toggleFacetValue(field, value)}
-                              title={active ? "Remove from filter" : "Filter to this value"}
+                              title={`${valueLabel(value) === value ? "" : `${value} · `}${active ? "Remove from filter" : "Filter to this value"}`}
                               className={`flex items-center justify-between gap-2 px-2 py-1 rounded-md cursor-pointer text-xs ${
                                 active
                                   ? "bg-primary/10 text-primary font-medium"
                                   : "hover:bg-muted text-foreground"
                               }`}
                             >
-                              <span className="truncate font-mono">{value}</span>
+                              <span className="truncate font-mono">{valueLabel(value)}</span>
                               <span className="shrink-0 font-mono tabular-nums text-muted-foreground">
                                 {active ? <X className="h-3 w-3" /> : count}
                               </span>
@@ -670,7 +697,7 @@ export function DiscoverView({
                               title="Remove from filter"
                               className="flex items-center justify-between gap-2 px-2 py-1 rounded-md cursor-pointer text-xs bg-primary/10 text-primary font-medium"
                             >
-                              <span className="truncate font-mono">{value}</span>
+                              <span className="truncate font-mono">{valueLabel(value)}</span>
                               <X className="h-3 w-3 shrink-0" />
                             </div>
                           ))}
