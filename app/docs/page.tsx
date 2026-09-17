@@ -1599,7 +1599,7 @@ GROUP BY customer_id;`}
                 ]}
               />
               <p><strong>Fleet Agents → Updates</strong> upgrades agents in stages with automatic rollback if a new version misbehaves.</p>
-              <DocImage alt="Node drawer — Workload tab" file="node-workload.png" />
+              <DocImage alt="Node drawer — Overview workload" file="node-workload.png" />
             </DocSection>
 
             <DocSection id="kubernetes" eyebrow="Infrastructure" title="Kubernetes">

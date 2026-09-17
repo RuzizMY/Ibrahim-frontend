@@ -2,7 +2,7 @@
 
 // What is running on this host, and whether the host can take more.
 //
-// The Overview tab charts four percentages, which answers "is this machine busy" and
+// The Overview charts four percentages, which answers "is this machine busy" and
 // never "can it take another service": 80% of two cores and 80% of sixty-four are the
 // same number and a different decision. So everything here is consumption placed
 // against CAPACITY — cores, total memory, the load average divided by the core count —
@@ -107,7 +107,7 @@ const PRESSURE_CLASS: Record<Pressure, string> = {
  * this machine can do") and memory used, which has no elasticity at all.
  *
  * Disk is left out on purpose — a full disk is an incident, not a capacity ceiling for
- * one more service, and it already has its own chart on the Overview tab.
+ * one more service, and it already has its own chart further down the Overview.
  */
 function assessPressure(args: {
   host: NodeHost | null;
@@ -178,7 +178,7 @@ function assessPressure(args: {
 
 export function NodeWorkload({ node }: { node: InfraNode }) {
   const query = useNodeContainers(node.id);
-  // the latest point of the series the Overview tab already charts, reused rather than
+  // the latest point of the series the Overview already charts, reused rather than
   // re-derived: two screens disagreeing about the current CPU of one host is worse than
   // either number being slightly stale
   const cpuSeries = useNodeMetrics(node.id, { metric: "cpu", range: "15m" });
@@ -224,11 +224,10 @@ export function NodeWorkload({ node }: { node: InfraNode }) {
       />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <CapacityCard
+        <CapacityGauge
           icon={Cpu}
           label="CPU"
-          value={pct(cpuNow, 1)}
-          bar={cpuNow}
+          value={cpuNow}
           detail={
             host?.cpuCores
               ? `${host.cpuCores} core${host.cpuCores === 1 ? "" : "s"}${
@@ -238,24 +237,43 @@ export function NodeWorkload({ node }: { node: InfraNode }) {
                 }`
               : "core count not reported"
           }
+          used={
+            host?.cpuCores && cpuNow != null
+              ? `${((cpuNow / 100) * host.cpuCores).toFixed(1)} cores`
+              : null
+          }
+          free={
+            host?.cpuCores && cpuNow != null
+              ? `${((1 - cpuNow / 100) * host.cpuCores).toFixed(1)} cores`
+              : null
+          }
+          freeLabel="Idle"
         />
-        <CapacityCard
+        <CapacityGauge
           icon={MemoryStick}
           label="Memory"
-          value={pct(memNow, 1)}
-          bar={memNow}
-          detail={
-            host?.memTotalMb
-              ? `${mb((memNow ?? 0) * 0.01 * host.memTotalMb)} of ${mb(host.memTotalMb)} used`
-              : "total memory not reported"
+          value={memNow}
+          detail={host?.memTotalMb ? `${mb(host.memTotalMb)} total` : "total memory not reported"}
+          used={host?.memTotalMb && memNow != null ? mb((memNow / 100) * host.memTotalMb) : null}
+          free={
+            host?.memTotalMb && memNow != null ? mb((1 - memNow / 100) * host.memTotalMb) : null
           }
         />
-        <CapacityCard
+        <CapacityGauge
           icon={HardDrive}
           label="Disk"
-          value={pct(diskNow, 1)}
-          bar={diskNow}
+          value={diskNow}
           detail={host?.diskTotalGb ? `${host.diskTotalGb.toFixed(0)} GB total` : "size not reported"}
+          used={
+            host?.diskTotalGb && diskNow != null
+              ? `${((diskNow / 100) * host.diskTotalGb).toFixed(0)} GB`
+              : null
+          }
+          free={
+            host?.diskTotalGb && diskNow != null
+              ? `${((1 - diskNow / 100) * host.diskTotalGb).toFixed(0)} GB`
+              : null
+          }
         />
         <CapacityCard
           icon={Boxes}
@@ -386,13 +404,11 @@ function CapacityCard({
   label,
   value,
   detail,
-  bar,
 }: {
   icon: typeof Cpu;
   label: string;
   value: string;
   detail: string;
-  bar?: number | null;
 }) {
   return (
     <div className="space-y-2 rounded-lg border border-border/60 p-3">
@@ -401,8 +417,102 @@ function CapacityCard({
         {label}
       </div>
       <p className="font-mono text-xl">{value}</p>
-      {bar != null && <Meter value={bar} />}
       <p className="text-xs text-muted-foreground">{detail}</p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// speedometer
+// ---------------------------------------------------------------------------
+
+const GAUGE_TICKS = 48;
+// 270° of dial, open at the bottom: 0° is twelve o'clock, clockwise positive
+const GAUGE_START = -135;
+const GAUGE_SWEEP = 270;
+
+/**
+ * A segmented dial for one 0–100 figure. Lit segments stay neutral while there is
+ * headroom and take the verdict's amber/red past the same thresholds `Meter` uses, so
+ * the colour still means something. No value lights nothing and reads "—" — an empty
+ * dial is "not reported", never 0%.
+ */
+function CapacityGauge({
+  icon: Icon,
+  label,
+  value,
+  detail,
+  used,
+  free,
+  freeLabel = "Free",
+}: {
+  icon: typeof Cpu;
+  label: string;
+  value: number | null;
+  detail: string;
+  used: string | null;
+  free: string | null;
+  freeLabel?: string;
+}) {
+  const clamped = value == null ? null : Math.max(0, Math.min(100, value));
+  const lit = clamped == null ? 0 : Math.round((clamped / 100) * GAUGE_TICKS);
+  const tone =
+    clamped == null
+      ? "text-foreground/60"
+      : clamped >= 90
+        ? "text-destructive"
+        : clamped >= 75
+          ? "text-amber-500"
+          : "text-foreground/60";
+
+  return (
+    <div className="flex flex-col items-center rounded-xl border border-border/60 bg-card px-4 pt-4 pb-3">
+      <div className="relative aspect-square w-full max-w-[220px]">
+        <svg viewBox="0 0 200 200" className="h-full w-full" role="img" aria-label={`${label} ${pct(value, 1)}`}>
+          {Array.from({ length: GAUGE_TICKS }, (_, i) => {
+            const angle = ((GAUGE_START + (GAUGE_SWEEP * i) / (GAUGE_TICKS - 1)) * Math.PI) / 180;
+            const sin = Math.sin(angle);
+            const cos = Math.cos(angle);
+            const on = i < lit;
+            return (
+              <line
+                key={i}
+                x1={100 + 68 * sin}
+                y1={100 - 68 * cos}
+                x2={100 + 92 * sin}
+                y2={100 - 92 * cos}
+                strokeWidth={5.5}
+                strokeLinecap="round"
+                className={cn(on ? tone : "text-muted-foreground/25")}
+                stroke="currentColor"
+              />
+            );
+          })}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
+          <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-full bg-muted">
+            <Icon className="h-4 w-4 text-muted-foreground" />
+          </div>
+          <span className="text-xs text-muted-foreground">{label}</span>
+          <span className="font-mono text-lg font-semibold leading-none">{pct(value, 1)}</span>
+        </div>
+      </div>
+
+      <div className="-mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs">
+        <span className="flex items-center gap-1.5">
+          <span className={cn("h-2 w-2 rounded-full bg-current", tone)} aria-hidden />
+          <span className="text-muted-foreground">Used</span>
+          <span className="font-mono">{used ?? "—"}</span>
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-muted-foreground/25" aria-hidden />
+          <span className="text-muted-foreground">{freeLabel}</span>
+          <span className="font-mono">{free ?? "—"}</span>
+        </span>
+      </div>
+      <p className="mt-2 w-full rounded-md bg-muted/50 px-2 py-1.5 text-center text-xs text-muted-foreground">
+        {detail}
+      </p>
     </div>
   );
 }

@@ -191,7 +191,6 @@ export function NodeDetail({ node }: { node: InfraNode }) {
     <Tabs defaultValue="overview">
       <TabsList>
         <TabsTrigger value="overview">Overview</TabsTrigger>
-        <TabsTrigger value="workload">Workload</TabsTrigger>
         <TabsTrigger value="commands">Commands</TabsTrigger>
         <TabsTrigger value="files">Files</TabsTrigger>
         <TabsTrigger value="terminal">Terminal</TabsTrigger>
@@ -204,13 +203,6 @@ export function NodeDetail({ node }: { node: InfraNode }) {
 
       <TabsContent value="overview" className="space-y-5 pt-4">
         <NodeOverview node={node} />
-      </TabsContent>
-
-      {/* Consumption against capacity. Separate from Overview on purpose: the charts
-          there are four shapes over time, this is one question ("can it take more")
-          answered from the latest sample, and interleaving them would bury it. */}
-      <TabsContent value="workload" className="pt-4">
-        <NodeWorkload node={node} />
       </TabsContent>
 
       <TabsContent value="commands" className="space-y-6 pt-4">
@@ -323,6 +315,12 @@ function NodeOverview({ node }: { node: InfraNode }) {
         <Detail label="SSH">{node.ssh ? `${node.ssh.user}@${node.ssh.host}` : "—"}</Detail>
         <Detail label="Last seen">{relativeTime(node.lastSeenAt)}</Detail>
       </div>
+
+      <Separator />
+
+      {/* consumption against capacity, from the latest sample — above the charts so
+          "can it take more" is answered before the four shapes over time */}
+      <NodeWorkload node={node} />
 
       <Separator />
 
