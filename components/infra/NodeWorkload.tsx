@@ -432,9 +432,18 @@ const GAUGE_START = -135;
 const GAUGE_SWEEP = 270;
 
 /**
- * A segmented dial for one 0–100 figure. Lit segments stay neutral while there is
- * headroom and take the verdict's amber/red past the same thresholds `Meter` uses, so
- * the colour still means something. No value lights nothing and reads "—" — an empty
+ * Green → amber → red along the dial. Each segment keeps the colour of its POSITION,
+ * so the scale reads even where it is unlit; the hue runs 142 → 0 in HSL, which passes
+ * through amber near 75% — the point where the verdict starts calling a host tight.
+ */
+function gaugeColour(position: number): string {
+  const t = Math.max(0, Math.min(1, position));
+  return `hsl(${Math.round(142 * (1 - t))} 72% 48%)`;
+}
+
+/**
+ * A segmented dial for one 0–100 figure. Lit segments run green to red by position
+ * (`gaugeColour`), unlit ones keep a faint trace of theirs. No value lights nothing and reads "—" — an empty
  * dial is "not reported", never 0%.
  */
 function CapacityGauge({
@@ -456,14 +465,7 @@ function CapacityGauge({
 }) {
   const clamped = value == null ? null : Math.max(0, Math.min(100, value));
   const lit = clamped == null ? 0 : Math.round((clamped / 100) * GAUGE_TICKS);
-  const tone =
-    clamped == null
-      ? "text-foreground/60"
-      : clamped >= 90
-        ? "text-destructive"
-        : clamped >= 75
-          ? "text-amber-500"
-          : "text-foreground/60";
+  const needle = clamped == null ? null : gaugeColour(clamped / 100);
 
   return (
     <div className="flex flex-col items-center rounded-xl border border-border/60 bg-card px-4 pt-4 pb-3">
@@ -474,6 +476,7 @@ function CapacityGauge({
             const sin = Math.sin(angle);
             const cos = Math.cos(angle);
             const on = i < lit;
+            const colour = gaugeColour(i / (GAUGE_TICKS - 1));
             return (
               <line
                 key={i}
@@ -483,8 +486,8 @@ function CapacityGauge({
                 y2={100 - 92 * cos}
                 strokeWidth={5.5}
                 strokeLinecap="round"
-                className={cn(on ? tone : "text-muted-foreground/25")}
-                stroke="currentColor"
+                stroke={colour}
+                strokeOpacity={on ? 1 : 0.15}
               />
             );
           })}
@@ -500,7 +503,11 @@ function CapacityGauge({
 
       <div className="-mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs">
         <span className="flex items-center gap-1.5">
-          <span className={cn("h-2 w-2 rounded-full bg-current", tone)} aria-hidden />
+          <span
+            className="h-2 w-2 rounded-full bg-muted-foreground/40"
+            style={needle ? { background: needle } : undefined}
+            aria-hidden
+          />
           <span className="text-muted-foreground">Used</span>
           <span className="font-mono">{used ?? "—"}</span>
         </span>
