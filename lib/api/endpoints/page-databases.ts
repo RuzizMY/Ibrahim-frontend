@@ -288,6 +288,74 @@ export interface PatchDbRowInput {
   properties?: Record<string, unknown>;
 }
 
+// ── actions & automations (contract §4) ─────────────────────────────────────
+
+/** Resolved server-side: `me` = acting user, `creator` = row creator, `today`±offsetDays (in `timezone`), `now`. */
+export interface DbDynamicValue {
+  $: "me" | "creator" | "today" | "now";
+  offsetDays?: number;
+}
+
+export const DB_MUTATION_OPS = ["set", "clear", "add", "remove", "toggle", "increment"] as const;
+export type DbMutationOp = (typeof DB_MUTATION_OPS)[number];
+
+/** One property change. `propertyId` may be the pseudo-property `"title"` (op set, string value). */
+export interface DbMutation {
+  propertyId: string;
+  /** default "set" */
+  op?: DbMutationOp;
+  value?: unknown;
+}
+
+/** At least one of rowIds / filter / viewId. The server resolves at most 1000 rows (409 too_many_rows). */
+export interface DbActionTarget {
+  rowIds?: string[];
+  filter?: DbFilterNode | null;
+  viewId?: string;
+}
+
+export type DatabaseAction =
+  | { type: "updateRows"; target: DbActionTarget; set: DbMutation[] }
+  | { type: "createRow"; title?: string; set?: DbMutation[] }
+  | { type: "duplicateRows"; target: DbActionTarget }
+  | { type: "archiveRows"; target: DbActionTarget };
+
+export type DatabaseActionResult =
+  | { type: "updateRows"; updated: number; rowIds: string[] }
+  | { type: "createRow"; row: DbRowDetail }
+  | { type: "duplicateRows"; created: string[] }
+  | { type: "archiveRows"; archived: number; rowIds: string[] };
+
+export type DbAutomationTrigger =
+  | { type: "rowCreated" }
+  | { type: "propertyChanged"; propertyId: string; /** fire only when the new value equals / contains this */ to?: unknown };
+
+export interface DbAutomation {
+  id: string;
+  name: string;
+  enabled: boolean;
+  trigger: DbAutomationTrigger;
+  /** the row must match this after the change */
+  condition: DbFilterNode | null;
+  actions: DbMutation[];
+  timezone: string | null;
+  runCount: number;
+  lastRunAt: string | null;
+  lastError: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DbAutomationInput {
+  name: string;
+  enabled?: boolean;
+  trigger: DbAutomationTrigger;
+  condition?: DbFilterNode | null;
+  actions: DbMutation[];
+  timezone?: string | null;
+}
+
 export const pageDatabases = {
   lookup: (pageId: string) => get<DatabaseLookup>("/page-databases/lookup", { query: { pageId } }),
 
@@ -314,6 +382,20 @@ export const pageDatabases = {
 
   query: (id: string, body: DatabaseQueryInput) =>
     post<DatabaseQueryResult>(`/page-databases/${id}/query`, { body }),
+
+  /** Bulk/quick/button actions. Always pass the browser's IANA `timezone` so `today` means the user's today. */
+  runAction: (id: string, body: { action: DatabaseAction; timezone?: string }) =>
+    post<DatabaseActionResult>(`/page-databases/${id}/actions`, { body }),
+
+  automations: {
+    list: (id: string) => get<{ items: DbAutomation[] }>(`/page-databases/${id}/automations`),
+    create: (id: string, body: DbAutomationInput) =>
+      post<DbAutomation>(`/page-databases/${id}/automations`, { body }),
+    update: (id: string, automationId: string, body: Partial<DbAutomationInput>) =>
+      patch<DbAutomation>(`/page-databases/${id}/automations/${automationId}`, { body }),
+    remove: (id: string, automationId: string) =>
+      del<void>(`/page-databases/${id}/automations/${automationId}`),
+  },
 
   rows: {
     create: (id: string, body: CreateDbRowInput) =>

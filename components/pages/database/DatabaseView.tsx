@@ -9,6 +9,10 @@ import { visibleProperties } from "@/lib/page-database/board";
 import { completeFilter, toRootGroup } from "@/lib/page-database/filter-tree";
 import { todayKey } from "@/lib/page-database/dates";
 import { RowIcon } from "./cells/chips";
+import { errorMessage } from "./errors";
+import { BulkActionBar } from "./actions/BulkActionBar";
+import { ToastProvider } from "./toast";
+import { useRowSelection } from "./useRowSelection";
 import { DatabaseViewProvider, type DatabaseViewContextValue } from "./context";
 import { Toolbar } from "./Toolbar";
 import { ViewTabs } from "./ViewTabs";
@@ -34,14 +38,6 @@ function useDebounced<T>(value: T, ms: number): T {
     return () => clearTimeout(t);
   }, [value, ms]);
   return v;
-}
-
-function errorMessage(err: unknown): string {
-  if (isApiError(err)) {
-    const reason = err.details?.reason;
-    return typeof reason === "string" ? `${err.message} (${reason})` : err.message;
-  }
-  return err instanceof Error ? err.message : "Something went wrong";
 }
 
 /**
@@ -70,6 +66,7 @@ export default function DatabaseView({
   const [local, setLocal] = useState<Record<string, Partial<DbViewConfig>>>({});
   const [search, setSearch] = useState("");
   const [banner, setBanner] = useState<string | null>(null);
+  const selection = useRowSelection(editable);
 
   const views = useMemo(() => [...(database?.views ?? [])].sort(byPosition), [database?.views]);
   const properties = useMemo(() => [...(database?.properties ?? [])].sort(byPosition), [database?.properties]);
@@ -143,6 +140,7 @@ export default function DatabaseView({
     effectiveFilter,
     setConfig,
     reportError: (err) => setBanner(errorMessage(err)),
+    selection,
   };
 
   const onNew = () => {
@@ -155,69 +153,75 @@ export default function DatabaseView({
   };
 
   return (
-    <DatabaseViewProvider value={ctx}>
-      <section className="flex flex-col gap-2" aria-label={database.title || "Database"}>
-        {inline && (
-          <NextLink
-            href={`/pages/${database.pageId}`}
-            className="flex w-fit items-center gap-2 rounded-md px-1 text-lg font-semibold hover:bg-muted/60"
-          >
-            <RowIcon icon={database.icon} className="text-lg" />
-            {database.title || "Untitled database"}
-          </NextLink>
-        )}
+    <ToastProvider>
+      <DatabaseViewProvider value={ctx}>
+        <section className="flex flex-col gap-2" aria-label={database.title || "Database"}>
+          {inline && (
+            <NextLink
+              href={`/pages/${database.pageId}`}
+              className="flex w-fit items-center gap-2 rounded-md px-1 text-lg font-semibold hover:bg-muted/60"
+            >
+              <RowIcon icon={database.icon} className="text-lg" />
+              {database.title || "Untitled database"}
+            </NextLink>
+          )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-1">
-          <ViewTabs
-            database={schema}
-            views={views}
-            activeId={view.id}
-            onSelect={setActiveViewId}
-            editable={editable}
-            onError={(err) => setBanner(errorMessage(err))}
-          />
-          <Toolbar
-            database={schema}
-            view={view}
-            config={config}
-            filterRoot={toRootGroup(config.filter)}
-            sorts={config.sorts ?? []}
-            onFilterChange={(next: DbFilterGroup) => setDraft({ ...startDraft(), filter: next })}
-            onSortsChange={(sorts) => setDraft({ ...startDraft(), sorts })}
-            dirty={Boolean(draft)}
-            onResetDraft={clearDraft}
-            onSaveDraft={() => {
-              if (!draft) return;
-              updateView.mutate(
-                {
-                  viewId: view.id,
-                  body: { config: { ...view.config, filter: completeFilter(draft.filter, properties), sorts: draft.sorts } },
-                },
-                { onSuccess: clearDraft, onError: (err) => setBanner(errorMessage(err)) },
-              );
-            }}
-            search={search}
-            onSearchChange={setSearch}
-            setConfig={setConfig}
-            editable={editable}
-            onNew={onNew}
-            creating={createRow.isPending}
-          />
-        </div>
-
-        {banner && (
-          <div role="alert" className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-xs text-destructive">
-            <TriangleAlert className="h-3.5 w-3.5 shrink-0" />
-            <span className="flex-1">{banner}</span>
-            <button type="button" aria-label="Dismiss" onClick={() => setBanner(null)}>
-              <X className="h-3.5 w-3.5" />
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-1">
+            <ViewTabs
+              database={schema}
+              views={views}
+              activeId={view.id}
+              onSelect={(id) => {
+                setActiveViewId(id);
+                selection.clear();
+              }}
+              editable={editable}
+              onError={(err) => setBanner(errorMessage(err))}
+            />
+            <Toolbar
+              database={schema}
+              view={view}
+              config={config}
+              filterRoot={toRootGroup(config.filter)}
+              sorts={config.sorts ?? []}
+              onFilterChange={(next: DbFilterGroup) => setDraft({ ...startDraft(), filter: next })}
+              onSortsChange={(sorts) => setDraft({ ...startDraft(), sorts })}
+              dirty={Boolean(draft)}
+              onResetDraft={clearDraft}
+              onSaveDraft={() => {
+                if (!draft) return;
+                updateView.mutate(
+                  {
+                    viewId: view.id,
+                    body: { config: { ...view.config, filter: completeFilter(draft.filter, properties), sorts: draft.sorts } },
+                  },
+                  { onSuccess: clearDraft, onError: (err) => setBanner(errorMessage(err)) },
+                );
+              }}
+              search={search}
+              onSearchChange={setSearch}
+              setConfig={setConfig}
+              editable={editable}
+              onNew={onNew}
+              creating={createRow.isPending}
+            />
           </div>
-        )}
 
-        <ViewBody key={view.id} type={view.type} />
-      </section>
-    </DatabaseViewProvider>
+          {banner && (
+            <div role="alert" className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-xs text-destructive">
+              <TriangleAlert className="h-3.5 w-3.5 shrink-0" />
+              <span className="flex-1">{banner}</span>
+              <button type="button" aria-label="Dismiss" onClick={() => setBanner(null)}>
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
+          <ViewBody key={view.id} type={view.type} />
+          {editable && <BulkActionBar searching={Boolean(debouncedSearch)} />}
+        </section>
+      </DatabaseViewProvider>
+    </ToastProvider>
   );
 }
 

@@ -10,8 +10,15 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { api, pageStream } from "@/lib/api";
+import { useAuthStore } from "@/lib/auth-store";
+import { todayKey } from "@/lib/page-database/dates";
+import { applyMutations, browserTimezone } from "@/lib/page-database/mutations";
 import type {
   CreateDatabaseInput,
+  DatabaseAction,
+  DatabaseActionResult,
+  DbAutomation,
+  DbAutomationInput,
   CreateDbRowInput,
   Database,
   DatabaseQueryInput,
@@ -58,6 +65,19 @@ function patchCachedRow(qc: QueryClient, databaseId: string, rowId: string, fn: 
   qc.setQueryData<DbRowDetail>(queryKeys.pageDatabaseRow(databaseId, rowId), (row) =>
     row ? { ...row, ...fn(row) } : row,
   );
+}
+
+/** Drop rows from every cached list of a database (optimistic archive). */
+function removeCachedRows(qc: QueryClient, databaseId: string, rowIds: Set<string>) {
+  qc.setQueriesData<RowsData | DatabaseQueryResult>({ queryKey: queryPrefix(databaseId) }, (data) => {
+    if (!data) return data;
+    const mapPage = (page: DatabaseQueryResult) => {
+      const items = page.items.filter((r) => !rowIds.has(r.id));
+      return { ...page, items, total: Math.max(0, page.total - (page.items.length - items.length)) };
+    };
+    if ("pages" in data) return { ...data, pages: data.pages.map(mapPage) };
+    return mapPage(data);
+  });
 }
 
 function invalidateDatabase(qc: QueryClient, databaseId: string) {
@@ -345,6 +365,107 @@ export function useMoveRow(database: Pick<Database, "id" | "pageId">) {
       invalidateDatabase(qc, database.id);
       qc.invalidateQueries({ queryKey: PAGES_PREFIX });
     },
+  });
+}
+
+// ── actions & automations ─────────────────────────────────────────────────
+
+/**
+ * POST /page-databases/:id/actions — bulk edits, quick actions, button blocks.
+ * Fills in the browser timezone so `today` is the user's today. rowIds-targeted
+ * updates and archives are applied to the cache immediately (dynamic values
+ * are resolved locally the same way the server does); filter-targeted ones
+ * just refetch.
+ */
+export function useRunDatabaseAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ databaseId, action }: { databaseId: string; action: DatabaseAction }): Promise<DatabaseActionResult> =>
+      api.pageDatabases.runAction(databaseId, { action, timezone: browserTimezone() }),
+    onMutate: async ({ databaseId, action }) => {
+      if (action.type !== "updateRows" && action.type !== "archiveRows") return;
+      const ids = action.target.rowIds;
+      // a filter/view target is resolved server-side — the local cache cannot know which rows match
+      if (!ids?.length || action.target.filter !== undefined || action.target.viewId !== undefined) return;
+      await qc.cancelQueries({ queryKey: queryPrefix(databaseId) });
+      if (action.type === "archiveRows") {
+        removeCachedRows(qc, databaseId, new Set(ids));
+        return;
+      }
+      const schema = qc.getQueryData<Database>(queryKeys.pageDatabase(databaseId));
+      if (!schema) return;
+      const ctx = { me: useAuthStore.getState().user?.id, today: todayKey(), now: new Date().toISOString() };
+      for (const rowId of ids) {
+        patchCachedRow(qc, databaseId, rowId, (row) => applyMutations(row, schema.properties, action.set, ctx) ?? row);
+      }
+    },
+    onSettled: (_r, _e, { databaseId, action }) => {
+      invalidateDatabase(qc, databaseId);
+      const touchesPages =
+        action.type !== "updateRows" || action.set.some((m) => m.propertyId === "title");
+      if (touchesPages) qc.invalidateQueries({ queryKey: PAGES_PREFIX });
+    },
+  });
+}
+
+/** Undo for archiveRows: restore each row page from the trash. */
+export function useRestoreRows(databaseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (rowIds: string[]) => Promise.all(rowIds.map((id) => api.pages.restore(id))),
+    onSettled: () => {
+      invalidateDatabase(qc, databaseId);
+      qc.invalidateQueries({ queryKey: PAGES_PREFIX });
+    },
+  });
+}
+
+export function useAutomations(databaseId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.pageDatabaseAutomations(databaseId ?? ""),
+    queryFn: () => api.pageDatabases.automations.list(databaseId!),
+    enabled: Boolean(databaseId),
+  });
+}
+
+export function useCreateAutomation(databaseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: DbAutomationInput) =>
+      api.pageDatabases.automations.create(databaseId, { timezone: browserTimezone(), ...body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.pageDatabaseAutomations(databaseId) }),
+  });
+}
+
+/** Optimistic, so the enable toggle flips instantly. */
+export function useUpdateAutomation(databaseId: string) {
+  const qc = useQueryClient();
+  const key = queryKeys.pageDatabaseAutomations(databaseId);
+  return useMutation({
+    mutationFn: ({ automationId, body }: { automationId: string; body: Partial<DbAutomationInput> }) =>
+      api.pageDatabases.automations.update(databaseId, automationId, body),
+    onMutate: async ({ automationId, body }) => {
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<{ items: DbAutomation[] }>(key);
+      if (previous) {
+        qc.setQueryData<{ items: DbAutomation[] }>(key, {
+          items: previous.items.map((a) => (a.id === automationId ? ({ ...a, ...body } as DbAutomation) : a)),
+        });
+      }
+      return { previous };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.previous) qc.setQueryData(key, ctx.previous);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+  });
+}
+
+export function useDeleteAutomation(databaseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (automationId: string) => api.pageDatabases.automations.remove(databaseId, automationId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.pageDatabaseAutomations(databaseId) }),
   });
 }
 

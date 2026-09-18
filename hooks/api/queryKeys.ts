@@ -281,6 +281,7 @@ export const queryKeys = {
   pageDatabase: (id: string) => wsKey("page-databases", id),
   pageDatabaseQuery: (id: string, args?: object) => wsKey("page-databases", id, "query", args),
   pageDatabaseRow: (id: string, rowId: string) => wsKey("page-databases", id, "rows", rowId),
+  pageDatabaseAutomations: (id: string) => wsKey("page-databases", id, "automations"),
 
   apiTokens: () => wsKey("api-tokens"),
 

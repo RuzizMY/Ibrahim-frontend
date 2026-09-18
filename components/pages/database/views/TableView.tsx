@@ -7,16 +7,17 @@ import { useDatabaseRows } from "@/hooks/api";
 import { cn } from "@/lib/utils";
 import { clampWidth } from "@/lib/page-database/board";
 import { PropertyCell } from "../cells/PropertyCell";
-import { useDbView, useRowActions } from "../context";
+import { RowActionsButton, RowContextMenu } from "../actions/RowActions";
+import { useDbView, useRegisterRows, useRowActions } from "../context";
 import { AddPropertyButton } from "../properties/AddPropertyButton";
 import { PropertyEditor } from "../properties/PropertyEditor";
 import { PROPERTY_TYPE_META } from "../properties/icons";
 import { Popover } from "../ui/Popover";
-import { EmptyRows, LoadMore, RowMenu, TitleCell } from "./shared";
+import { EmptyRows, LoadMore, SelectCheckbox, TitleCell } from "./shared";
 
 const DEFAULT_WIDTH = 180;
 const TITLE_WIDTH = 280;
-const GUTTER = 52;
+const GUTTER = 72;
 
 /**
  * Spreadsheet view. The table scrolls inside its own box so the header can
@@ -24,9 +25,13 @@ const GUTTER = 52;
  * the title column) and are saved when a resize ends.
  */
 export function TableView() {
-  const { database, config, editable, inline, visible, queryBase, setConfig } = useDbView();
+  const { database, config, editable, inline, visible, queryBase, setConfig, selection } = useDbView();
   const actions = useRowActions();
   const rows = useDatabaseRows(database.id, { ...queryBase, limit: 100 });
+  useRegisterRows(rows.items, rows.total);
+  const allLoadedSelected =
+    rows.items.length > 0 && (selection.all || rows.items.every((r) => selection.ids.has(r.id)));
+  const someSelected = selection.all || selection.ids.size > 0;
   const [liveWidths, setLiveWidths] = useState<Record<string, number>>({});
   const [dragRow, setDragRow] = useState<string | null>(null);
   const [dropRow, setDropRow] = useState<string | null>(null);
@@ -81,7 +86,20 @@ export function TableView() {
           </colgroup>
           <thead className="sticky top-0 z-10 bg-background">
             <tr>
-              <th className="border-b border-border/60" aria-label="Row actions" />
+              <th className="border-b border-border/60 pl-2 text-left" aria-label="Select rows">
+                {selection.enabled && (
+                  <input
+                    type="checkbox"
+                    aria-label="Select all loaded rows"
+                    className="h-3.5 w-3.5 cursor-pointer accent-primary"
+                    checked={allLoadedSelected}
+                    ref={(el) => {
+                      if (el) el.indeterminate = someSelected && !allLoadedSelected;
+                    }}
+                    onChange={() => (allLoadedSelected ? selection.clear() : selection.setIds(rows.items.map((r) => r.id)))}
+                  />
+                )}
+              </th>
               <HeaderCell label="Name" icon={PROPERTY_TYPE_META.text.icon} onResize={(e) => startResize("title", e)} />
               {visible.map((p) => (
                 <PropertyHeader key={p.id} property={p} onResize={(e) => startResize(p.id, e)} />
@@ -108,73 +126,86 @@ export function TableView() {
             </tr>
           </thead>
           <tbody>
-            {rows.items.map((row, index) => (
-              <tr
-                key={row.id}
-                className={cn(
-                  "group/row hover:bg-muted/30",
-                  dropRow === row.id && dragRow !== row.id && "outline outline-1 -outline-offset-1 outline-primary/60",
-                  dragRow === row.id && "opacity-50",
-                )}
-                onDragOver={(e) => {
-                  if (!dragRow) return;
-                  e.preventDefault();
-                  setDropRow(row.id);
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  if (dragRow && dragRow !== row.id) {
-                    const from = rows.items.findIndex((r) => r.id === dragRow);
-                    actions.moveRow(dragRow, from > index ? { beforeId: row.id } : { afterId: row.id });
-                  }
-                  setDragRow(null);
-                  setDropRow(null);
-                }}
-              >
-                <td className="border-b border-border/40">
-                  <div className="flex items-center justify-end gap-0.5 pr-1 opacity-0 group-hover/row:opacity-100 focus-within:opacity-100">
-                    {manualOrder && (
-                      <span
-                        draggable
-                        role="button"
-                        aria-label="Drag to reorder"
-                        tabIndex={-1}
-                        className="cursor-grab text-muted-foreground"
-                        onDragStart={(e) => {
-                          setDragRow(row.id);
-                          e.dataTransfer.effectAllowed = "move";
-                          e.dataTransfer.setData("text/plain", row.id);
-                        }}
-                        onDragEnd={() => {
-                          setDragRow(null);
-                          setDropRow(null);
-                        }}
-                      >
-                        <GripVertical className="h-3.5 w-3.5" />
-                      </span>
+            {rows.items.map((row, index) => {
+              const selected = selection.isSelected(row.id);
+              return (
+                <RowContextMenu key={row.id} database={database} row={row} editable={editable}>
+                  <tr
+                    aria-selected={selection.enabled ? selected : undefined}
+                    className={cn(
+                      "group/row hover:bg-muted/30",
+                      selected && "bg-primary/5 hover:bg-primary/10",
+                      dropRow === row.id && dragRow !== row.id && "outline outline-1 -outline-offset-1 outline-primary/60",
+                      dragRow === row.id && "opacity-50",
                     )}
-                    <RowMenu row={row} editable={editable} />
-                  </div>
-                </td>
-                <td className="border-b border-r border-border/40 p-0">
-                  <TitleCell row={row} editable={editable} />
-                </td>
-                {visible.map((p) => (
-                  <td key={p.id} className="h-9 border-b border-r border-border/40 p-0 align-middle">
-                    <PropertyCell
-                      databaseId={database.id}
-                      property={p}
-                      schema={database.properties}
-                      value={row.properties[p.id]}
-                      relatedPages={rows.relatedPages}
-                      editable={editable}
-                      onChange={(value) => actions.updateCell(row.id, p.id, value)}
-                    />
-                  </td>
-                ))}
-                {editable && <td className="border-b border-border/40" />}
-              </tr>
-            ))}
+                    onDragOver={(e) => {
+                      if (!dragRow) return;
+                      e.preventDefault();
+                      setDropRow(row.id);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (dragRow && dragRow !== row.id) {
+                        const from = rows.items.findIndex((r) => r.id === dragRow);
+                        actions.moveRow(dragRow, from > index ? { beforeId: row.id } : { afterId: row.id });
+                      }
+                      setDragRow(null);
+                      setDropRow(null);
+                    }}
+                  >
+                    <td className="border-b border-border/40">
+                      <div className="flex items-center gap-0.5 pr-1 pl-2">
+                        <SelectCheckbox
+                          rowId={row.id}
+                          label={row.title || "Untitled"}
+                          className={cn(!someSelected && "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100")}
+                        />
+                        <div className="ml-auto flex items-center gap-0.5 opacity-0 group-hover/row:opacity-100 focus-within:opacity-100">
+                          {manualOrder && (
+                            <span
+                              draggable
+                              role="button"
+                              aria-label="Drag to reorder"
+                              tabIndex={-1}
+                              className="cursor-grab text-muted-foreground"
+                              onDragStart={(e) => {
+                                setDragRow(row.id);
+                                e.dataTransfer.effectAllowed = "move";
+                                e.dataTransfer.setData("text/plain", row.id);
+                              }}
+                              onDragEnd={() => {
+                                setDragRow(null);
+                                setDropRow(null);
+                              }}
+                            >
+                              <GripVertical className="h-3.5 w-3.5" />
+                            </span>
+                          )}
+                          <RowActionsButton database={database} row={row} editable={editable} />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="border-b border-r border-border/40 p-0">
+                      <TitleCell row={row} editable={editable} />
+                    </td>
+                    {visible.map((p) => (
+                      <td key={p.id} className="h-9 border-b border-r border-border/40 p-0 align-middle">
+                        <PropertyCell
+                          databaseId={database.id}
+                          property={p}
+                          schema={database.properties}
+                          value={row.properties[p.id]}
+                          relatedPages={rows.relatedPages}
+                          editable={editable}
+                          onChange={(value) => actions.updateCell(row.id, p.id, value)}
+                        />
+                      </td>
+                    ))}
+                    {editable && <td className="border-b border-border/40" />}
+                  </tr>
+                </RowContextMenu>
+              );
+            })}
           </tbody>
         </table>
         {!rows.isLoading && rows.items.length === 0 && <EmptyRows filtered={filtered} />}

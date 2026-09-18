@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import type { ReactNode } from "react";
 import type { DbFilterCondition, DbRelatedPage } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { ValueEditorKind } from "@/lib/page-database/operators";
@@ -9,7 +8,7 @@ import { OptionPill } from "../cells/chips";
 import { OptionPicker } from "../cells/OptionPicker";
 import { ME, PersonPicker } from "../cells/PersonPicker";
 import { RelationPicker } from "../cells/RelationPicker";
-import { Popover } from "../ui/Popover";
+import { PickerButton } from "../ui/PickerButton";
 import { MiniSelect } from "../ui/MiniSelect";
 import { useWorkspaceMembers } from "../useWorkspaceMembers";
 import type { Field } from "./fields";
@@ -143,23 +142,9 @@ function PersonValue({ value, onChange }: { value: string | undefined; onChange:
 }
 
 function PopoverValue({ label, children }: { label: ReactNode; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
   return (
-    <Popover
-      open={open}
-      onOpenChange={setOpen}
-      trigger={
-        <button
-          type="button"
-          aria-label="Filter value"
-          className={cn(inputClass, "flex items-center justify-between gap-1 text-left")}
-        >
-          {label ?? <span className="text-muted-foreground">Select…</span>}
-          <ChevronDown className="h-3 w-3 shrink-0 text-muted-foreground" />
-        </button>
-      }
-    >
-      {children}
-    </Popover>
+    <PickerButton label={label} ariaLabel="Filter value">
+      {() => children}
+    </PickerButton>
   );
 }

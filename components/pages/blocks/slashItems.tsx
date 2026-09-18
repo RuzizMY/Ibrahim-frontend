@@ -10,6 +10,7 @@ import {
   KanbanSquare,
   Lightbulb,
   Link2,
+  MousePointerClick,
   Scale,
   Table2,
 } from "lucide-react";
@@ -88,6 +89,14 @@ export function getPageSlashMenuItems(
       group,
       icon: <Database size={18} />,
       onItemClick: handlers.onInlineDatabase,
+    },
+    {
+      title: "Button",
+      subtext: "Run a database action in one click",
+      aliases: ["button", "action", "automation", "trigger"],
+      group,
+      icon: <MousePointerClick size={18} />,
+      onItemClick: () => insertPageBlock(editor, { type: "button", props: { label: "New button" } }),
     },
     {
       title: "Table view",

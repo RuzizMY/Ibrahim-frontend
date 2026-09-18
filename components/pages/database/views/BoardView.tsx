@@ -13,10 +13,11 @@ import {
   valueForNewInLane,
 } from "@/lib/page-database/board";
 import { OptionPill, RowIcon } from "../cells/chips";
-import { useDbView, useRowActions } from "../context";
+import { useDbView, useRegisterRows, useRowActions } from "../context";
 import { useWorkspaceMembers } from "../useWorkspaceMembers";
 import { MiniSelect } from "../ui/MiniSelect";
 import { CardProperties } from "./CardProperties";
+import { SelectableCard } from "./SelectableCard";
 import { EmptyRows, LoadMore } from "./shared";
 
 /**
@@ -28,6 +29,7 @@ export function BoardView() {
   const actions = useRowActions();
   const { members } = useWorkspaceMembers();
   const rows = useDatabaseRows(database.id, { ...queryBase, limit: 200 });
+  useRegisterRows(rows.items, rows.total);
   const [drag, setDrag] = useState<{ rowId: string; fromLane: string } | null>(null);
   const [overLane, setOverLane] = useState<string | null>(null);
 
@@ -121,8 +123,9 @@ export function BoardView() {
                 )}
               </header>
               {cards.map((row) => (
-                <article
+                <SelectableCard
                   key={`${lane.id}:${row.id}`}
+                  row={row}
                   draggable={editable}
                   onDragStart={(e) => {
                     setDrag({ rowId: row.id, fromLane: lane.id });
@@ -134,7 +137,7 @@ export function BoardView() {
                     setOverLane(null);
                   }}
                   className={cn(
-                    "rounded-md border border-border/60 bg-card p-2 shadow-xs",
+                    "rounded-md border border-border/60 bg-card p-2 pr-12 shadow-xs",
                     editable && "cursor-grab active:cursor-grabbing",
                     drag?.rowId === row.id && "opacity-50",
                   )}
@@ -148,7 +151,7 @@ export function BoardView() {
                     <span className="truncate">{row.title || "Untitled"}</span>
                   </button>
                   <CardProperties row={row} properties={cardProps} schema={database.properties} relatedPages={rows.relatedPages} />
-                </article>
+                </SelectableCard>
               ))}
               {editable && (
                 <button

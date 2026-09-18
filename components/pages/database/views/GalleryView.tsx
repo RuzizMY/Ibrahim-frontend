@@ -3,23 +3,26 @@
 import { Plus } from "lucide-react";
 import { useDatabaseRows } from "@/hooks/api";
 import { RowIcon } from "../cells/chips";
-import { useDbView, useRowActions } from "../context";
+import { useDbView, useRegisterRows, useRowActions } from "../context";
 import { CardProperties } from "./CardProperties";
-import { EmptyRows, LoadMore, RowMenu } from "./shared";
+import { SelectableCard } from "./SelectableCard";
+import { EmptyRows, LoadMore } from "./shared";
 
 /** Cards grid: title plus the visible properties' non-empty values. */
 export function GalleryView() {
   const { database, config, editable, visible, queryBase } = useDbView();
   const actions = useRowActions();
   const rows = useDatabaseRows(database.id, { ...queryBase, limit: 100 });
+  useRegisterRows(rows.items, rows.total);
 
   return (
     <div className="flex flex-col gap-2">
       <div className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
         {rows.items.map((row) => (
-          <article
+          <SelectableCard
             key={row.id}
-            className="group/card relative flex flex-col rounded-lg border border-border/60 bg-card p-3 shadow-xs transition-colors hover:border-border"
+            row={row}
+            className="flex flex-col rounded-lg border border-border/60 bg-card p-3 pr-14 shadow-xs transition-colors hover:border-border"
           >
             <button
               type="button"
@@ -30,12 +33,7 @@ export function GalleryView() {
               <span className="truncate">{row.title || "Untitled"}</span>
             </button>
             <CardProperties row={row} properties={visible} schema={database.properties} relatedPages={rows.relatedPages} />
-            <RowMenu
-              row={row}
-              editable={editable}
-              className="absolute top-2 right-2 opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100"
-            />
-          </article>
+          </SelectableCard>
         ))}
         {editable && (
           <button

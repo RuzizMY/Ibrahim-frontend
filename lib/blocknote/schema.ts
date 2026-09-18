@@ -4,6 +4,7 @@ import {
   defaultInlineContentSpecs,
   defaultStyleSpecs,
 } from "@blocknote/core";
+import { ButtonBlock } from "@/components/pages/blocks/button/ButtonBlock";
 import { CalloutBlock } from "@/components/pages/blocks/CalloutBlock";
 import { DatabaseBlock } from "@/components/pages/blocks/DatabaseBlock";
 import { DecisionBlock } from "@/components/pages/blocks/DecisionBlock";
@@ -54,6 +55,7 @@ export const schema = BlockNoteSchema.create({
     calendarView: CalendarViewBlock(),
     timelineView: TimelineViewBlock(),
     database: DatabaseBlock(),
+    button: ButtonBlock(),
   },
   inlineContentSpecs: { ...defaultInlineContentSpecs, commitRef: CommitRefInline },
   styleSpecs: { ...defaultStyleSpecs },

@@ -4,6 +4,8 @@ import type { BlockRow, DocBlock } from "@/lib/api";
 import { diffSnapshot, isEmpty } from "./diff";
 import { buildTree, flatten, rowsFromSnapshot, snapshotFromRows } from "./mapping";
 import { knownBlockTypes, knownInlineTypes, schema } from "./schema";
+import { actionResultMessage } from "@/lib/page-database/mutations";
+import { actionForKind, actionKind, actionProblem, mutationsOf, readButtonAction } from "./buttonAction";
 import {
   applyFilters,
   laneValues,
@@ -40,6 +42,39 @@ const kanbanRow: BlockRow = {
   },
   content: text("Sprint board"),
   position: "a0",
+};
+
+/** A button whose `action` is a nested OBJECT: updateRows with a filter group and dynamic values. */
+const buttonRow: BlockRow = {
+  id: "btn1",
+  parentId: null,
+  type: "button",
+  props: {
+    label: "Start sprint",
+    databaseId: "7f1d2c9e-0000-4000-8000-000000000003",
+    color: "green",
+    action: {
+      type: "updateRows",
+      target: {
+        filter: {
+          and: [
+            { property: "prop_status", operator: "equals", value: "opt_todo" },
+            { or: [{ property: "prop_owner", operator: "contains", value: "@me" }, { property: "prop_owner", operator: "isEmpty" }] },
+          ],
+        },
+      },
+      set: [
+        { propertyId: "prop_status", op: "set", value: "opt_doing" },
+        { propertyId: "prop_owner", op: "add", value: { $: "me" } },
+        { propertyId: "prop_due", op: "set", value: { $: "today", offsetDays: 7 } },
+        { propertyId: "prop_started", op: "set", value: { $: "now" } },
+        { propertyId: "prop_points", op: "increment", value: -1 },
+        { propertyId: "prop_flag", op: "toggle" },
+      ],
+    },
+  },
+  content: [],
+  position: "b0",
 };
 
 /** One of every custom type, with the props the fixtures write. */
@@ -98,6 +133,7 @@ const fixtureRows: BlockRow[] = [
     position: "a8",
   },
   { id: "b10", parentId: null, type: "database", props: { databaseId: "7f1d2c9e-0000-4000-8000-000000000003" }, content: [], position: "a9" },
+  buttonRow,
 ];
 
 function loadIntoEditor(rows: BlockRow[]) {
@@ -107,7 +143,7 @@ function loadIntoEditor(rows: BlockRow[]) {
 
 describe("custom block round trip", () => {
   it("registers every NOTION_STYLE block type", () => {
-    for (const t of ["callout", "linkedPage", "metric", "decision", "tableView", "kanbanView", "calendarView", "timelineView", "database"]) {
+    for (const t of ["callout", "linkedPage", "metric", "decision", "tableView", "kanbanView", "calendarView", "timelineView", "database", "button"]) {
       expect(knownBlockTypes.has(t)).toBe(true);
     }
   });
@@ -139,6 +175,20 @@ describe("custom block round trip", () => {
     expect(isEmpty(ops)).toBe(true);
   });
 
+  it("a button's nested action object survives the real editor unchanged", () => {
+    const editor = loadIntoEditor([buttonRow]);
+    const doc = editor.document as unknown as DocBlock[];
+    expect(doc[0]!.props).toEqual(buttonRow.props);
+    const again = rowsFromSnapshot(flatten(doc, snapshotFromRows([buttonRow])));
+    expect(again).toEqual([buttonRow]);
+
+    // relabelling keeps the action object intact
+    editor.updateBlock("btn1", { props: { label: "Go" } } as never);
+    const props = (editor.document[0] as unknown as DocBlock).props;
+    expect(props.label).toBe("Go");
+    expect(props.action).toEqual(buttonRow.props.action);
+  });
+
   it("editing one prop leaves the array props intact", () => {
     const editor = loadIntoEditor([kanbanRow]);
     editor.updateBlock("b1", { props: { groupBy: "priority" } } as never);
@@ -146,6 +196,32 @@ describe("custom block round trip", () => {
     expect(props.groupBy).toBe("priority");
     expect(props.filters).toEqual(kanbanRow.props.filters);
     expect(props.properties).toEqual(kanbanRow.props.properties);
+  });
+});
+
+describe("button action", () => {
+  it("reads the stored action and describes its result", () => {
+    const action = readButtonAction(buttonRow.props.action);
+    expect(action?.type).toBe("updateRows");
+    expect(actionKind(action)).toBe("updateFiltered");
+    expect(actionProblem("db", action)).toBeNull();
+    expect(readButtonAction("[object Object]")).toBeNull();
+    // result text is the database UI's (shared toast wording)
+    expect(actionResultMessage({ type: "updateRows", updated: 4, rowIds: [] })).toBe("Updated 4 rows");
+  });
+
+  it("switching action type keeps the authored changes", () => {
+    const action = readButtonAction(buttonRow.props.action);
+    const asCreate = actionForKind("createRow", action);
+    expect(asCreate.type).toBe("createRow");
+    expect(mutationsOf(asCreate)).toEqual(mutationsOf(action));
+    const asView = actionForKind("updateView", asCreate, { viewId: "v1" });
+    expect(asView).toEqual({ type: "updateRows", target: { viewId: "v1" }, set: mutationsOf(action) });
+  });
+
+  it("refuses an update with no target", () => {
+    expect(actionProblem("db", { type: "updateRows", target: {}, set: [{ propertyId: "x", op: "clear" }] })).toMatch(/view or add a filter/);
+    expect(actionProblem("", { type: "createRow" })).toMatch(/database/);
   });
 });
 

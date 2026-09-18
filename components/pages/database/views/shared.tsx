@@ -1,19 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Ellipsis, ExternalLink, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { ExternalLink } from "lucide-react";
 import type { DbRow } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { RowIcon } from "../cells/chips";
-import { useRowActions } from "../context";
+import { useDbView, useRowActions } from "../context";
 
 /** Fetches the next cursor page when scrolled into view; a button as the keyboard/no-IO fallback. */
 export function LoadMore({
@@ -103,33 +96,43 @@ export function TitleCell({ row, editable, className }: { row: DbRow; editable: 
   );
 }
 
-/** "…" menu for a row: open, delete (rows are pages — delete archives the page). */
-export function RowMenu({ row, editable, className }: { row: DbRow; editable: boolean; className?: string }) {
-  const { openRow, deleteRow } = useRowActions();
+/** Selection checkbox for a row/card; shift-click extends the range from the last toggled row. */
+export function SelectCheckbox({ rowId, label, className }: { rowId: string; label: string; className?: string }) {
+  const { selection } = useDbView();
+  if (!selection.enabled) return null;
+  const checked = selection.isSelected(rowId);
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button variant="ghost" size="icon-xs" aria-label={`Actions for ${row.title || "Untitled"}`} className={className} />
-        }
-      >
-        <Ellipsis />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-40">
-        <DropdownMenuItem onClick={() => openRow(row.id)}>
-          <ExternalLink /> Open page
-        </DropdownMenuItem>
-        {editable && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onClick={() => deleteRow(row.id)}>
-              <Trash2 /> Delete
-            </DropdownMenuItem>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <input
+      type="checkbox"
+      aria-label={`Select ${label}`}
+      checked={checked}
+      onChange={() => {}}
+      onClick={(e) => {
+        e.stopPropagation();
+        selection.toggle(rowId, { range: e.shiftKey });
+      }}
+      className={cn("h-3.5 w-3.5 cursor-pointer accent-primary", className)}
+    />
   );
+}
+
+/**
+ * Card selection by modifier click: ⌘/Ctrl-click toggles, Shift-click extends
+ * a range. Runs in the capture phase so the card's own "open" click never
+ * fires for a selecting click.
+ */
+export function useCardSelect(rowId: string) {
+  const { selection } = useDbView();
+  return {
+    selected: selection.isSelected(rowId),
+    anySelected: selection.all || selection.ids.size > 0,
+    onClickCapture: (e: MouseEvent<HTMLElement>) => {
+      if (!selection.enabled || !(e.metaKey || e.ctrlKey || e.shiftKey)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      selection.toggle(rowId, { range: e.shiftKey });
+    },
+  };
 }
 
 export function EmptyRows({ filtered }: { filtered: boolean }) {

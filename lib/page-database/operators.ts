@@ -9,6 +9,9 @@ import type {
 // (NOTION_STYLE M3 §3). The backend rejects anything else with
 // 400 invalid_filter, so the builder only ever offers these.
 
+/** Person filter value meaning "the current user" (contract §3); mutations use `{ $: "me" }` instead. */
+export const FILTER_ME = "@me";
+
 /** Pseudo-properties every database has, filterable/sortable like real ones. */
 export const PSEUDO_PROPERTIES = ["title", "createdAt", "updatedAt"] as const;
 export type PseudoProperty = (typeof PSEUDO_PROPERTIES)[number];

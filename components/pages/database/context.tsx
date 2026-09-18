@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import type {
   Database,
@@ -30,6 +30,25 @@ export interface DatabaseViewContextValue {
   /** persist a config change (editors) or keep it local (viewers) */
   setConfig: (change: Partial<DbViewConfig>) => void;
   reportError: (err: unknown) => void;
+  /** bulk selection (editors only — viewers get a no-op selection) */
+  selection: RowSelection;
+}
+
+export interface RowSelection {
+  enabled: boolean;
+  ids: ReadonlySet<string>;
+  /** "all N matching" — the action targets the current filter instead of ids */
+  all: boolean;
+  /** rows the active view has loaded, in display order, and the server's total */
+  loaded: { ids: string[]; total: number };
+  isSelected: (rowId: string) => boolean;
+  /** toggle one row; `range` extends from the last toggled row (shift-click) */
+  toggle: (rowId: string, opts?: { range?: boolean }) => void;
+  setIds: (ids: string[]) => void;
+  selectAllMatching: () => void;
+  clear: () => void;
+  /** views report what they loaded so shift-ranges and "select all" work */
+  registerRows: (ids: string[], total: number) => void;
 }
 
 const Ctx = createContext<DatabaseViewContextValue | null>(null);
@@ -73,4 +92,14 @@ export function useRowActions() {
     openRow: (rowId: string) => router.push(`/pages/${rowId}`),
     creating: create.isPending,
   };
+}
+
+/** Report a view's loaded rows (display order) to the selection, for shift-ranges and "select all". */
+export function useRegisterRows(rows: Array<{ id: string }>, total: number) {
+  const { selection } = useDbView();
+  const { registerRows } = selection;
+  const key = rows.map((r) => r.id).join(",");
+  useEffect(() => {
+    registerRows(key ? key.split(",") : [], total);
+  }, [key, total, registerRows]);
 }

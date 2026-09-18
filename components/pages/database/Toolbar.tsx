@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { GROUPABLE_TYPES, toggleVisible } from "@/lib/page-database/board";
 import { countConditions } from "@/lib/page-database/filter-tree";
+import { AutomationsButton } from "./automations/AutomationsDialog";
 import { FilterBuilder } from "./filters/FilterBuilder";
 import { SortEditor } from "./filters/SortEditor";
 import { PROPERTY_TYPE_META, VIEW_TYPE_META } from "./properties/icons";
@@ -163,6 +164,8 @@ export function Toolbar({
       >
         <ViewSettings database={database} view={view} config={config} setConfig={setConfig} />
       </Popover>
+
+      {editable && <AutomationsButton database={database} />}
 
       {editable && (
         <Button size="sm" className="h-7 text-xs" disabled={creating} onClick={onNew}>

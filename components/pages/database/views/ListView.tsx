@@ -5,20 +5,22 @@ import { useDatabaseRows } from "@/hooks/api";
 import { isEmptyValue } from "@/lib/page-database/format";
 import { CellValue } from "../cells/CellValue";
 import { RowIcon } from "../cells/chips";
-import { useDbView, useRowActions } from "../context";
-import { EmptyRows, LoadMore, RowMenu } from "./shared";
+import { useDbView, useRegisterRows, useRowActions } from "../context";
+import { SelectableCard } from "./SelectableCard";
+import { EmptyRows, LoadMore } from "./shared";
 
 /** One line per row: title on the left, visible property values trailing on the right. */
 export function ListView() {
   const { database, config, editable, visible, queryBase } = useDbView();
   const actions = useRowActions();
   const rows = useDatabaseRows(database.id, { ...queryBase, limit: 100 });
+  useRegisterRows(rows.items, rows.total);
 
   return (
     <div className="flex flex-col">
       <ul className="divide-y divide-border/40">
         {rows.items.map((row) => (
-          <li key={row.id} className="group/row flex items-center gap-3 px-1 py-1.5 hover:bg-muted/30">
+          <SelectableCard key={row.id} row={row} as="li" className="flex items-center gap-3 rounded-sm px-1 py-1.5 pr-14 hover:bg-muted/30">
             <button
               type="button"
               onClick={() => actions.openRow(row.id)}
@@ -36,8 +38,7 @@ export function ListView() {
                   </span>
                 ))}
             </div>
-            <RowMenu row={row} editable={editable} className="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100" />
-          </li>
+          </SelectableCard>
         ))}
       </ul>
       {!rows.isLoading && rows.items.length === 0 && <EmptyRows filtered={Boolean(queryBase.search || config.filter)} />}

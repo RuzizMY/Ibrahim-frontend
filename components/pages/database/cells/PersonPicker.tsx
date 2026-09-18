@@ -2,11 +2,13 @@
 
 import { useMemo } from "react";
 import { useAuthStore } from "@/lib/auth-store";
+import { FILTER_ME } from "@/lib/page-database/operators";
 import { useWorkspaceMembers } from "../useWorkspaceMembers";
 import { Initials, PersonChip } from "./chips";
 import { PickerList } from "./PickerList";
 
-export const ME = "@me";
+/** Re-exported for existing imports; the constant lives in lib so non-UI code can use it. */
+export const ME = FILTER_ME;
 
 /** Workspace members picker. `allowMe` adds the "Me" entry filters use (value `"@me"`). */
 export function PersonPicker({
