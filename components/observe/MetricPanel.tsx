@@ -107,6 +107,9 @@ function PanelTooltip({
   );
 }
 
+/** Beyond this many event lines, labels would overprint — show dots with hover instead. */
+const MAX_LABELLED_MARKERS = 4;
+
 export function MetricPanel({
   panel,
   mapping,
@@ -154,24 +157,53 @@ export function MetricPanel({
     if (times.length === 0) return null;
     const counts = new Map<string, number>();
     for (const r of rows) counts.set(r.time, (counts.get(r.time) ?? 0) + 1);
-    return markers.flatMap((m) => {
+
+    // snap every event to its nearest bucket, then draw ONE line per bucket: ten
+    // status flips inside a bucket are one place on the axis, not ten stacked labels
+    const groups = new Map<string, string[]>();
+    for (const m of markers) {
       const at = Date.parse(m.at);
-      if (!Number.isFinite(at) || at < times[0]! || at > times[times.length - 1]!) return [];
+      if (!Number.isFinite(at) || at < times[0]! || at > times[times.length - 1]!) continue;
       let idx = 0;
       for (let i = 1; i < times.length; i += 1) {
         if (Math.abs(times[i]! - at) < Math.abs(times[idx]! - at)) idx = i;
       }
       const x = rows[idx]?.time;
-      if (!x || counts.get(x) !== 1) return [];
-      return [
+      if (!x || counts.get(x) !== 1) continue;
+      groups.set(x, [...(groups.get(x) ?? []), m.label]);
+    }
+    if (groups.size === 0) return null;
+
+    // text only while it can fit — beyond that each line keeps a dot whose hover
+    // lists what happened there, so nothing is lost and nothing overprints
+    const withText = groups.size <= MAX_LABELLED_MARKERS;
+    return [...groups.entries()].map(([x, labels]) => {
+      const text = labels.length === 1 ? labels[0]! : `${labels.length} events`;
+      const hover = labels.join("\n");
+      return (
         <ReferenceLine
-          key={`ev-${m.id}`}
+          key={`ev-${x}`}
           x={x}
           stroke="var(--muted-foreground)"
           strokeDasharray="2 4"
-          label={{ value: m.label, position: "insideTopLeft", fontSize: 9, fill: "var(--muted-foreground)" }}
-        />,
-      ];
+          strokeOpacity={0.6}
+          label={(props: { viewBox?: { x?: number; y?: number } }) => {
+            const vx = props.viewBox?.x ?? 0;
+            const vy = props.viewBox?.y ?? 0;
+            return (
+              <g style={{ pointerEvents: "auto", cursor: "default" }}>
+                <title>{hover}</title>
+                <circle cx={vx} cy={vy + 3} r={3} fill="var(--muted-foreground)" />
+                {withText ? (
+                  <text x={vx + 6} y={vy + 6} fontSize={9} fill="var(--muted-foreground)">
+                    {text}
+                  </text>
+                ) : null}
+              </g>
+            );
+          }}
+        />
+      );
     });
   })();
 

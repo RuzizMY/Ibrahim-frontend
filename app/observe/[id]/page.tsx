@@ -698,7 +698,7 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
             return (
               <>
                 {/* ── Topbar ── */}
-                <div className="sticky top-0 z-10 border-b border-border bg-card/95 backdrop-blur px-6 py-4 shrink-0">
+                <div className="sticky top-0 z-10 border-b border-border bg-transparent backdrop-blur px-6 py-4 shrink-0">
                   <div className="flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3 min-w-0">
                       <Link href="/observe">

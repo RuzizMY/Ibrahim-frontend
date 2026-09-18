@@ -39,14 +39,14 @@ export default function LogsPage() {
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
       ) : configured || everReceived ? (
-        <>
-          <div className="min-h-0 flex-1 overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col p-4">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-border/60">
             <LogsExplorer
               initialFilters={initialFilters}
               onFiltersChange={(filters) => window.history.replaceState(null, "", logsHrefForFilters(filters))}
             />
           </div>
-        </>
+        </div>
       ) : (
         <AddDataEmptyState />
       )}
