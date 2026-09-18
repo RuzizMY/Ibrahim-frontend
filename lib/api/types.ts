@@ -33,7 +33,8 @@ export type ConnectorType =
   | "telegram"
   | "whatsapp"
   | "teams"
-  | "pagerduty";
+  | "pagerduty"
+  | "apache_fineract";
 
 export type SourceStatus = "connected" | "error" | "unknown";
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { Siren as PagerDutyGlyph } from "lucide-react";
+import { Landmark as FineractGlyph, Siren as PagerDutyGlyph } from "lucide-react";
 import { useEffect, useState } from "react";
 import { InfrastructurePanel } from "@/components/deployments/InfrastructurePanel";
 import { Input } from "@/components/ui/input";
@@ -320,6 +320,16 @@ const CONNECTORS: ConnectorMeta[] = [
     accentDim: "rgba(62,207,142,0.12)",
     icon: <SupabaseIcon color="#3ECF8E" />,
   },
+  // CORE_BANKING.md — REST target the apache-fineract app's stream worker delivers to
+  {
+    id: "apache_fineract",
+    name: "Apache Fineract",
+    tagline: "Core banking REST API",
+    category: "data",
+    accent: "#2E7D9A",
+    accentDim: "rgba(46,125,154,0.12)",
+    icon: <FineractGlyph className="h-5 w-5" style={{ color: "#2E7D9A" }} />,
+  },
   {
     id: "telegram",
     name: "Telegram",
@@ -410,6 +420,8 @@ function primaryFilled(type: ConnectorType, vals: FormValues): boolean {
     case "whatsapp": return !!(vals.accessToken && vals.phoneNumberId);
     case "teams": return !!vals.webhookUrl;
     case "pagerduty": return !!vals.routingKey;
+    case "apache_fineract":
+      return !!vals.baseUrl && (vals.authMode === "basic" ? !!(vals.username && vals.password) : !!vals.accessToken);
   }
 }
 
@@ -1027,6 +1039,55 @@ function TeamsForm({ values, onChange }: { values: FormValues; onChange: (k: str
   );
 }
 
+function FineractForm({ values, onChange }: { values: FormValues; onChange: (k: string, v: string) => void }) {
+  const basic = (values.authMode || "basic") === "basic";
+  return (
+    <div className="space-y-4">
+      <Field label="Base URL" full>
+        <Input value={values.baseUrl} onChange={(e) => onChange("baseUrl", e.target.value)} placeholder="https://fineract.internal:8443" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+      </Field>
+      <FieldRow>
+        <Field label="Tenant ID">
+          <Input value={values.tenantId} onChange={(e) => onChange("tenantId", e.target.value)} placeholder="default" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+        </Field>
+        <Field label="API Base Path">
+          <Input value={values.apiBasePath} onChange={(e) => onChange("apiBasePath", e.target.value)} placeholder="/fineract-provider/api/v1" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+        </Field>
+      </FieldRow>
+      <Field label="Auth Mode">
+        <Select value={values.authMode || "basic"} onValueChange={(v) => onChange("authMode", v ?? "basic")}>
+          <SelectTrigger className="bg-muted/40 border-border/60 focus:ring-[var(--conn-accent)]/20">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="basic">Basic (username / password)</SelectItem>
+            <SelectItem value="bearer">Bearer token</SelectItem>
+            <SelectItem value="oauth2">OAuth 2.0 access token</SelectItem>
+          </SelectContent>
+        </Select>
+      </Field>
+      {basic ? (
+        <FieldRow>
+          <Field label="Username">
+            <Input value={values.username} onChange={(e) => onChange("username", e.target.value)} placeholder="mifos" className="bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          </Field>
+          <Field label="Password">
+            <SecretInput id="fineract-pass" value={values.password} onChange={(v) => onChange("password", v)} />
+          </Field>
+        </FieldRow>
+      ) : (
+        <Field label="Access Token" full>
+          <SecretInput id="fineract-token" value={values.accessToken} onChange={(v) => onChange("accessToken", v)} />
+        </Field>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Used by the Apache Fineract app to deliver queued <code>stream_events</code>. Private or loopback
+        hosts need an egress allowlist entry. Delivery errors show up on each event&apos;s <code>error</code> column.
+      </p>
+    </div>
+  );
+}
+
 function ConnectorForm({ type, values, onChange }: { type: ConnectorType; values: FormValues; onChange: (k: string, v: string) => void }) {
   switch (type) {
     case "elasticsearch": return <ElasticsearchForm values={values} onChange={onChange} />;
@@ -1045,6 +1106,7 @@ function ConnectorForm({ type, values, onChange }: { type: ConnectorType; values
     case "slack": return <SlackForm values={values} onChange={onChange} />;
     case "whatsapp": return <WhatsAppForm values={values} onChange={onChange} />;
     case "teams": return <TeamsForm values={values} onChange={onChange} />;
+    case "apache_fineract": return <FineractForm values={values} onChange={onChange} />;
   }
 }
 
@@ -1078,6 +1140,8 @@ function SourceEditor({
   const [sending, setSending] = useState(false);
 
   const isNotification = meta.category === "notification";
+  // The backend has no probe driver for Fineract yet, so a test would always fail.
+  const canTest = type !== "apache_fineract";
 
   // Delivers for real through the saved credentials (notification channels only).
   const handleSendTest = async () => {
@@ -1269,6 +1333,7 @@ function SourceEditor({
 
       {/* Actions */}
       <div className="mt-8 pt-6 border-t border-border/60 flex items-center gap-3 flex-wrap">
+        {canTest && (
         <Button
           variant="outline"
           onClick={handleTest}
@@ -1292,6 +1357,7 @@ function SourceEditor({
             ? "Test Failed"
             : "Test Connection"}
         </Button>
+        )}
 
         <Button
           onClick={handleSave}

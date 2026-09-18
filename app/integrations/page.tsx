@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import {
   Database,
   Github,
   KeyRound,
+  Landmark,
   LayoutGrid,
   Loader2,
   Mail,
@@ -47,7 +49,7 @@ import { thirdPartyApps, type ThirdPartyApp } from "@/lib/integrations";
 // ─── Icon maps ──────────────────────────────────────────────────────────────
 
 const CATEGORY_ICON: Record<string, React.ElementType> = {
-  finance: CreditCard,
+  finance: Landmark,
   crm: MessageSquare,
   commerce: Package,
   support: MessageCircle,
@@ -104,8 +106,8 @@ export default function ApplicationsPage() {
         <div className="flex flex-col gap-2">
           <h1 className="text-3xl font-bold tracking-tight">Marketplace</h1>
           <p className="text-muted-foreground">
-            Install ready-made apps with their full database schema, or connect third-party services.
-            For software you deploy yourself, see My Apps.
+            Install open-source integrations such as Apache Fineract core banking, or connect
+            third-party services. For software you deploy yourself, see My Apps.
           </p>
         </div>
         <div className="relative w-64">
@@ -497,6 +499,9 @@ function InstallDialog({
   const sourcesQuery = useDataSources();
   const install = useInstallApp();
   const sqlSources = (sourcesQuery.data?.items ?? []).filter((s) => SQL_TYPES.has(s.type));
+  // apache-fineract installs a staging schema; delivery needs a separate API connector.
+  const needsFineract = app.id === "apache-fineract";
+  const fineractConnectors = (sourcesQuery.data?.items ?? []).filter((s) => s.type === "apache_fineract");
 
   const [targetId, setTargetId] = useState<string>("");
   const [schemaName, setSchemaName] = useState(app.id.replace(/-/g, "_"));
@@ -587,6 +592,31 @@ function InstallDialog({
               <EndpointList endpoints={app.endpoints ?? []} />
             </div>
           </div>
+        )}
+
+        {needsFineract && !sourcesQuery.isLoading && (
+          <p
+            className={cn(
+              "text-xs",
+              fineractConnectors.length === 0 ? "text-amber-500" : "text-muted-foreground",
+            )}
+          >
+            {fineractConnectors.length === 0 ? (
+              <>
+                This installs the staging schema only. Queued events will fail until you add an Apache
+                Fineract connector in{" "}
+                <Link href="/settings?tab=sources" className="underline underline-offset-2">
+                  Settings → Data Sources
+                </Link>
+                .
+              </>
+            ) : (
+              <>
+                Events deliver to <span className="text-foreground">{fineractConnectors[0].name}</span>
+                {fineractConnectors.length > 1 && " (first connector) unless a mapping's transform sets connectorId"}.
+              </>
+            )}
+          </p>
         )}
 
         {sqlSources.length === 0 && !sourcesQuery.isLoading && (

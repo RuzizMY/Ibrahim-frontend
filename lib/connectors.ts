@@ -33,6 +33,7 @@ export const SECRET_KEYS: Record<ConnectorType, readonly string[]> = {
   whatsapp: ["accessToken", "phoneNumberId", "appSecret"],
   teams: ["webhookUrl", "securityToken"],
   pagerduty: ["routingKey"],
+  apache_fineract: ["username", "password", "clientId", "clientSecret", "accessToken"],
 };
 
 const FORM_TYPES = new Set<ConnectorType>(Object.keys(DEFAULT_FORMS) as ConnectorType[]);

@@ -19,7 +19,8 @@ export type ConnectorType =
   | "slack"
   | "whatsapp"
   | "teams"
-  | "pagerduty";
+  | "pagerduty"
+  | "apache_fineract";
 
 /** Integrations are grouped by what they do, not by vendor. */
 export type ConnectorCategory = "data" | "notification";
@@ -107,6 +108,17 @@ export const DEFAULT_FORMS: Record<ConnectorType, FormValues> = {
   teams: { webhookUrl: "", securityToken: "" },
   // DATADOG_IMPLT_2 O4 — Events API v2: an alert triggers, a resolve resolves, keyed by alert id
   pagerduty: { routingKey: "" },
+  // CORE_BANKING.md — REST target for the apache-fineract app's stream worker.
+  // Basic auth uses username/password; bearer/oauth2 use accessToken.
+  apache_fineract: {
+    baseUrl: "",
+    tenantId: "default",
+    apiBasePath: "/fineract-provider/api/v1",
+    authMode: "basic",
+    username: "",
+    password: "",
+    accessToken: "",
+  },
 };
 
 /** Which tab a connector lives under in /settings. */
@@ -128,6 +140,7 @@ export const CONNECTOR_CATEGORY: Record<ConnectorType, ConnectorCategory> = {
   whatsapp: "notification",
   teams: "notification",
   pagerduty: "notification",
+  apache_fineract: "data",
 };
 
 export const seedDataSources: DataSourceEntry[] = [
