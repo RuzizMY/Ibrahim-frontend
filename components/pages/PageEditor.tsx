@@ -21,6 +21,10 @@ import { knownBlockTypes, knownInlineTypes, schema } from "@/lib/blocknote/schem
 import { CommitPickerDialog, type PickedCommit } from "@/components/apps/CommitPicker";
 import { usePageEditor } from "@/hooks/api/usePageEditor";
 import { usePageStream } from "@/hooks/api/usePageStream";
+import { useCreateDatabase } from "@/hooks/api/usePageDatabases";
+import { PageBlockProvider } from "./blocks/context";
+import { LinkedPagePicker, type PickedPage } from "./blocks/LinkedPagePicker";
+import { getPageSlashMenuItems, insertPageBlock } from "./blocks/slashItems";
 import { ConflictBanner } from "./ConflictBanner";
 import { PresenceBar } from "./PresenceBar";
 import { SaveIndicator } from "./SaveIndicator";
@@ -66,6 +70,8 @@ export default function PageEditor({ pageId, initialRows, initialVersion, editab
 
   const [remoteEdit, setRemoteEdit] = useState(false);
   const [commitPicker, setCommitPicker] = useState(false);
+  const [pagePicker, setPagePicker] = useState(false);
+  const createDatabase = useCreateDatabase();
 
   /**
    * The chip stores a snapshot rather than an id: a page must render with no
@@ -97,6 +103,34 @@ export default function PageEditor({ pageId, initialRows, initialVersion, editab
     },
     [editor],
   );
+
+  /** The label is a fallback — the card renders the linked page's live title. */
+  const insertLinkedPage = useCallback(
+    (p: PickedPage) => {
+      insertPageBlock(editor, {
+        type: "linkedPage",
+        props: { pageId: p.id },
+        content: [{ type: "text", text: p.title, styles: {} }],
+      });
+    },
+    [editor],
+  );
+
+  /** The database is a real page under this one; the block only points at it. */
+  const insertInlineDatabase = useCallback(async () => {
+    try {
+      const db = await createDatabase.mutateAsync({
+        parentId: pageId,
+        inline: true,
+        title: "Untitled database",
+      });
+      insertPageBlock(editor, { type: "database", props: { databaseId: db.id } });
+    } catch {
+      // the mutation's error state is enough; nothing was inserted
+    }
+  }, [createDatabase, editor, pageId]);
+
+  const blockContext = useMemo(() => ({ pageId, editable }), [pageId, editable]);
 
   const applyServerRows = useCallback(
     (rows: BlockRow[]) => {
@@ -177,37 +211,49 @@ export default function PageEditor({ pageId, initialRows, initialVersion, editab
           mounting a controller beside it would render two menus. The controller
           calls closeMenu() then clearQuery() before the item runs, so the "/" and
           whatever was typed after it are already gone by the time we insert. */}
-      <BlockNoteView
-        editor={editor}
-        theme={bnTheme}
-        editable={editable}
-        slashMenu={false}
-        onBlur={() => {
-          if (editable) void save.flush();
-        }}
-      >
-        <SuggestionMenuController
-          triggerCharacter="/"
-          getItems={async (query) =>
-            filterSuggestionItems(
-              [
-                ...getDefaultReactSlashMenuItems(editor),
-                {
-                  title: "Commit",
-                  subtext: "Reference a commit from an application's repository",
-                  aliases: ["commit", "sha", "git", "repo"],
-                  group: "References",
-                  icon: <GitCommitHorizontal size={18} />,
-                  onItemClick: () => setCommitPicker(true),
-                },
-              ],
-              query,
-            )
-          }
-        />
-      </BlockNoteView>
+      <PageBlockProvider value={blockContext}>
+        <BlockNoteView
+          editor={editor}
+          theme={bnTheme}
+          editable={editable}
+          slashMenu={false}
+          onBlur={() => {
+            if (editable) void save.flush();
+          }}
+        >
+          <SuggestionMenuController
+            triggerCharacter="/"
+            getItems={async (query) =>
+              filterSuggestionItems(
+                [
+                  ...getDefaultReactSlashMenuItems(editor),
+                  {
+                    title: "Commit",
+                    subtext: "Reference a commit from an application's repository",
+                    aliases: ["commit", "sha", "git", "repo"],
+                    group: "References",
+                    icon: <GitCommitHorizontal size={18} />,
+                    onItemClick: () => setCommitPicker(true),
+                  },
+                  ...getPageSlashMenuItems(editor, {
+                    onLinkPage: () => setPagePicker(true),
+                    onInlineDatabase: () => void insertInlineDatabase(),
+                  }),
+                ],
+                query,
+              )
+            }
+          />
+        </BlockNoteView>
+      </PageBlockProvider>
 
       <CommitPickerDialog open={commitPicker} onOpenChange={setCommitPicker} onPick={insertCommit} />
+      <LinkedPagePicker
+        open={pagePicker}
+        onOpenChange={setPagePicker}
+        onPick={insertLinkedPage}
+        excludeId={pageId}
+      />
     </div>
   );
 }

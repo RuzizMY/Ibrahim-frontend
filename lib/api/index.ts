@@ -32,6 +32,8 @@ import { applications } from "./endpoints/applications";
 import { infra } from "./endpoints/infra";
 import { k8s } from "./endpoints/k8s";
 import { pages } from "./endpoints/pages";
+import { pageDatabases } from "./endpoints/page-databases";
+import { pageTemplates } from "./endpoints/page-templates";
 import { remediation } from "./endpoints/remediation";
 import { shedding } from "./endpoints/shedding";
 import { cloudAccounts } from "./endpoints/cloud-accounts";
@@ -75,6 +77,8 @@ export const api = {
   cloudAccounts,
   cloudflare,
   pages,
+  pageDatabases,
+  pageTemplates,
   health,
   telemetry,
   assistant,
@@ -114,6 +118,8 @@ export * from "./endpoints/infra";
 export * from "./endpoints/k8s";
 export * from "./endpoints/shedding";
 export * from "./endpoints/pages";
+export * from "./endpoints/page-databases";
+export * from "./endpoints/page-templates";
 export * from "./endpoints/cloud-accounts";
 export * from "./endpoints/cloudflare";
 export * from "./endpoints/health";

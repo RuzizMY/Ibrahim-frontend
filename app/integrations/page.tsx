@@ -24,6 +24,7 @@ import {
   Package,
   Phone,
   Plug,
+  Rocket,
   Search,
   Send,
   Table2,
@@ -44,6 +45,7 @@ import {
 } from "@/hooks/api/useApps";
 import { useDataSources } from "@/hooks/api/useDataSources";
 import type { CatalogApp, AppInstall, AppEndpoint } from "@/lib/api/endpoints/apps";
+import { FineractServerDialog } from "@/components/integrations/FineractServerDialog";
 import { thirdPartyApps, type ThirdPartyApp } from "@/lib/integrations";
 
 // ─── Icon maps ──────────────────────────────────────────────────────────────
@@ -80,6 +82,7 @@ export default function ApplicationsPage() {
   const [tab, setTab] = useState("store");
   const [connected, setConnected] = useState<Record<string, boolean>>({});
   const [installApp, setInstallApp] = useState<CatalogApp | null>(null);
+  const [fineractServerOpen, setFineractServerOpen] = useState(false);
   const [connectApp, setConnectApp] = useState<ThirdPartyApp | null>(null);
 
   const catalog = useAppCatalog();
@@ -183,13 +186,27 @@ export default function ApplicationsPage() {
                         </span>
                         <span>v{app.version}</span>
                       </div>
-                      <Button
-                        variant={installedFlag ? "outline" : "default"}
-                        size="sm"
-                        onClick={() => setInstallApp(app)}
-                      >
-                        {installedFlag ? "View & Reinstall" : "View & Install"}
-                      </Button>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          variant={installedFlag ? "outline" : "default"}
+                          size="sm"
+                          className="flex-1"
+                          onClick={() => setInstallApp(app)}
+                        >
+                          {installedFlag ? "View & Reinstall" : "View & Install"}
+                        </Button>
+                        {(app.installOptions ?? []).some((o) => o.kind === "fleet_agent") && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="flex-1"
+                            onClick={() => setFineractServerOpen(true)}
+                          >
+                            <Rocket className="h-3.5 w-3.5 mr-1.5" />
+                            Deploy server
+                          </Button>
+                        )}
+                      </div>
                     </CardContent>
                   </Card>
                 );
@@ -286,6 +303,8 @@ export default function ApplicationsPage() {
       </Tabs>
 
       {/* Install / schema dialog */}
+      {fineractServerOpen && <FineractServerDialog onClose={() => setFineractServerOpen(false)} />}
+
       {installApp && (
         <InstallDialog
           app={installApp}
@@ -533,7 +552,7 @@ function InstallDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-3xl">
+      <DialogContent className="sm:max-w-3xl grid-cols-[minmax(0,1fr)] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {app.name}
@@ -543,7 +562,7 @@ function InstallDialog({
 
         <p className="text-sm text-muted-foreground">{app.description}</p>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <span className="text-xs text-muted-foreground">Target data source (SQL)</span>
             <Select value={targetId} onValueChange={(v) => setTargetId(v ?? "")}>

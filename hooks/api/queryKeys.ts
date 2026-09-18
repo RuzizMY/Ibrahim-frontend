@@ -269,6 +269,18 @@ export const queryKeys = {
   pageAttachments: (id: string, args?: object) => wsKey("pages", id, "attachments", args),
   pagePresence: (id: string) => wsKey("pages", id, "presence"),
   pageSearch: (q: string, args?: object) => wsKey("pages", "search", q, args),
+  // NOTION_STYLE M1/M3 — the template gallery (built-ins + workspace templates)
+  pageTemplates: (args?: object) => wsKey("page-templates", args),
+  pageTemplate: (id: string, version?: number) => wsKey("page-templates", id, version ?? "latest"),
+  pageTemplateVersions: (id: string) => wsKey("page-templates", id, "versions"),
+
+  // Page databases (NOTION_STYLE M3). Everything for one database hangs off
+  // pageDatabase(id), so a single prefix invalidation covers schema, rows and
+  // row details.
+  pageDatabaseLookup: (pageId: string) => wsKey("page-databases", "lookup", pageId),
+  pageDatabase: (id: string) => wsKey("page-databases", id),
+  pageDatabaseQuery: (id: string, args?: object) => wsKey("page-databases", id, "query", args),
+  pageDatabaseRow: (id: string, rowId: string) => wsKey("page-databases", id, "rows", rowId),
 
   apiTokens: () => wsKey("api-tokens"),
 

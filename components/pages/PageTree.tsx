@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Copy,
   FileText,
+  LayoutTemplate,
   MoreHorizontal,
   Plus,
   Trash2,
@@ -30,6 +31,7 @@ import {
   usePageTree,
 } from "@/hooks/api/usePages";
 import { usePageTreeStream } from "@/hooks/api/usePageStream";
+import { TemplateGalleryDialog } from "./templates/TemplateGalleryDialog";
 
 /** Where a drop lands relative to the hovered row. */
 type DropZone = "before" | "into" | "after";
@@ -40,6 +42,9 @@ interface DragState {
   zone: DropZone | null;
 }
 
+/** Open the template gallery; `parentId` null builds at the top level. */
+type OpenGallery = (parentId: string | null) => void;
+
 export function PageTree() {
   const { data, isLoading } = usePageTree();
   const createPage = useCreatePage();
@@ -47,6 +52,9 @@ export function PageTree() {
   usePageTreeStream();
 
   const [drag, setDrag] = useState<DragState | null>(null);
+  // undefined = closed; one dialog for the whole tree
+  const [galleryParent, setGalleryParent] = useState<string | null | undefined>(undefined);
+  const openGallery: OpenGallery = (parentId) => setGalleryParent(parentId);
 
   const items = data?.items ?? [];
 
@@ -56,18 +64,30 @@ export function PageTree() {
         <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Pages
         </span>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-5 w-5 rounded-md p-0 text-muted-foreground hover:text-foreground"
-          aria-label="New page"
-          onClick={async () => {
-            const page = await createPage.mutateAsync({});
-            router.push(`/pages/${page.id}`);
-          }}
-        >
-          <Plus className="h-3.5 w-3.5" />
-        </Button>
+        <div className="flex items-center gap-0.5">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-5 w-5 rounded-md p-0 text-muted-foreground hover:text-foreground"
+            aria-label="New page from template"
+            title="New from template"
+            onClick={() => openGallery(null)}
+          >
+            <LayoutTemplate className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-5 w-5 rounded-md p-0 text-muted-foreground hover:text-foreground"
+            aria-label="New page"
+            onClick={async () => {
+              const page = await createPage.mutateAsync({});
+              router.push(`/pages/${page.id}`);
+            }}
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </Button>
+        </div>
       </div>
 
       {isLoading && <p className="px-2 py-1 text-xs text-muted-foreground">Loading…</p>}
@@ -77,13 +97,30 @@ export function PageTree() {
       )}
 
       {items.map((node) => (
-        <PageTreeNode key={node.id} node={node} depth={0} drag={drag} setDrag={setDrag} />
+        <PageTreeNode
+          key={node.id}
+          node={node}
+          depth={0}
+          drag={drag}
+          setDrag={setDrag}
+          openGallery={openGallery}
+        />
       ))}
 
       {data?.truncated && (
         <p className="px-2 py-1 text-xs text-muted-foreground">
           Showing the first 2000 pages — use search to find the rest.
         </p>
+      )}
+
+      {galleryParent !== undefined && (
+        <TemplateGalleryDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setGalleryParent(undefined);
+          }}
+          parentId={galleryParent}
+        />
       )}
     </div>
   );
@@ -94,11 +131,13 @@ function PageTreeNode({
   depth,
   drag,
   setDrag,
+  openGallery,
 }: {
   node: PageNode;
   depth: number;
   drag: DragState | null;
   setDrag: (drag: DragState | null) => void;
+  openGallery: OpenGallery;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -229,6 +268,16 @@ function PageTreeNode({
             </DropdownMenuItem>
             <DropdownMenuItem
               className="cursor-pointer text-xs"
+              onClick={() => {
+                if (!expanded) toggleExpandedPage(node.id);
+                openGallery(node.id);
+              }}
+            >
+              <LayoutTemplate className="h-3.5 w-3.5" />
+              Add from template
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className="cursor-pointer text-xs"
               onClick={() => duplicate.mutate({ id: node.id, includeChildren: true })}
             >
               <Copy className="h-3.5 w-3.5" />
@@ -250,7 +299,14 @@ function PageTreeNode({
 
       {expanded &&
         node.children.map((child) => (
-          <PageTreeNode key={child.id} node={child} depth={depth + 1} drag={drag} setDrag={setDrag} />
+          <PageTreeNode
+            key={child.id}
+            node={child}
+            depth={depth + 1}
+            drag={drag}
+            setDrag={setDrag}
+            openGallery={openGallery}
+          />
         ))}
     </div>
   );

@@ -4,6 +4,17 @@ import {
   defaultInlineContentSpecs,
   defaultStyleSpecs,
 } from "@blocknote/core";
+import { CalloutBlock } from "@/components/pages/blocks/CalloutBlock";
+import { DatabaseBlock } from "@/components/pages/blocks/DatabaseBlock";
+import { DecisionBlock } from "@/components/pages/blocks/DecisionBlock";
+import { LinkedPageBlock } from "@/components/pages/blocks/LinkedPageBlock";
+import { MetricBlock } from "@/components/pages/blocks/MetricBlock";
+import {
+  CalendarViewBlock,
+  KanbanViewBlock,
+  TableViewBlock,
+  TimelineViewBlock,
+} from "@/components/pages/blocks/views/ViewBlocks";
 import { CommitRefInline } from "./CommitRefInline";
 
 /**
@@ -28,7 +39,22 @@ import { CommitRefInline } from "./CommitRefInline";
  * of to paragraphs instead of throwing.
  */
 export const schema = BlockNoteSchema.create({
-  blockSpecs: { ...defaultBlockSpecs },
+  blockSpecs: {
+    ...defaultBlockSpecs,
+    // NOTION_STYLE blocks — every type the backend's template fixtures write
+    // must be registered here, or `buildTree` downgrades it to a paragraph and
+    // the next autosave persists the loss. Their props are declared exhaustively
+    // for the same reason: BlockNote drops undeclared props on load.
+    callout: CalloutBlock(),
+    linkedPage: LinkedPageBlock(),
+    metric: MetricBlock(),
+    decision: DecisionBlock(),
+    tableView: TableViewBlock(),
+    kanbanView: KanbanViewBlock(),
+    calendarView: CalendarViewBlock(),
+    timelineView: TimelineViewBlock(),
+    database: DatabaseBlock(),
+  },
   inlineContentSpecs: { ...defaultInlineContentSpecs, commitRef: CommitRefInline },
   styleSpecs: { ...defaultStyleSpecs },
 });

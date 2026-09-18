@@ -5,9 +5,11 @@ import dynamic from "next/dynamic";
 import { FileQuestion } from "lucide-react";
 import { PageCover } from "@/components/pages/PageCover";
 import { PageHeader } from "@/components/pages/PageHeader";
+import DatabaseView from "@/components/pages/database/DatabaseView";
+import RowPropertiesPanel from "@/components/pages/database/RowPropertiesPanel";
 import { useAuthStore } from "@/lib/auth-store";
 import type { PageCover as PageCoverValue } from "@/lib/api";
-import { usePage, usePageBlocks, useUpdatePage } from "@/hooks/api";
+import { useDatabase, useDatabaseLookup, usePage, usePageBlocks, useUpdatePage } from "@/hooks/api";
 
 // BlockNote needs `window`, and ssr:false also sidesteps the whole class of
 // React-19/Next-15 hydration issues with third-party editors.
@@ -22,6 +24,10 @@ export default function PageDetailRoute({ params }: { params: Promise<{ pageId: 
   const { data: page, isLoading, error } = usePage(pageId);
   const { data: blocks, isLoading: blocksLoading } = usePageBlocks(pageId);
   const update = useUpdatePage();
+  // Is this page a database host, or a row of one? Neither → plain page.
+  const { data: lookup } = useDatabaseLookup(pageId);
+  const hostedId = lookup?.database?.id;
+  const { data: hosted } = useDatabase(hostedId);
 
   const role = useAuthStore((s) => s.workspaces.find((w) => w.id === s.activeWorkspaceId)?.role);
   const editable = role === "editor" || role === "admin" || role === "owner";
@@ -47,6 +53,9 @@ export default function PageDetailRoute({ params }: { params: Promise<{ pageId: 
     );
   }
 
+  const embedsHosted = Boolean(
+    hostedId && blocks?.items.some((b) => b.type === "database" && b.props.databaseId === hostedId),
+  );
   const setCover = (cover: PageCoverValue | null) => update.mutate({ id: pageId, body: { cover } });
 
   return (
@@ -59,6 +68,20 @@ export default function PageDetailRoute({ params }: { params: Promise<{ pageId: 
           whole viewport rather than a centred reading column */}
       <div className="w-full px-12 pt-6">
         <PageHeader page={page} editable={editable} onCoverChange={setCover} />
+
+        {lookup?.row && (
+          <div className="mt-4">
+            <RowPropertiesPanel databaseId={lookup.row.databaseId} rowId={pageId} editable={editable} />
+          </div>
+        )}
+
+        {/* an inline database renders through its `database` block; the host
+            page shows it full-page unless that block already sits in its body */}
+        {hostedId && hosted && !(hosted.inline && embedsHosted) && (
+          <div className="mt-6">
+            <DatabaseView databaseId={hostedId} editable={editable} />
+          </div>
+        )}
 
         <div className="mt-6">
           <PageEditor

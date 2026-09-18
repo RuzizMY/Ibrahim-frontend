@@ -3,12 +3,22 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Copy, History, MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import {
+  BookmarkPlus,
+  ChevronRight,
+  Copy,
+  History,
+  LayoutTemplate,
+  MoreHorizontal,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useLayoutStore } from "@/lib/store";
@@ -21,6 +31,8 @@ import {
 } from "@/hooks/api/usePages";
 import { IconPicker } from "./IconPicker";
 import { PageCover } from "./PageCover";
+import { SaveAsTemplateDialog } from "./templates/SaveAsTemplateDialog";
+import { TemplateGalleryDialog } from "./templates/TemplateGalleryDialog";
 import { VersionHistoryPanel } from "./VersionHistoryPanel";
 
 const TITLE_DEBOUNCE_MS = 600;
@@ -42,6 +54,8 @@ export function PageHeader({
   const { setRightPanel } = useLayoutStore();
 
   const [title, setTitle] = useState(page.title);
+  const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Adopt a title changed elsewhere (another tab, a restore) unless the user is
@@ -134,6 +148,10 @@ export function PageHeader({
                   <Plus className="h-3.5 w-3.5" />
                   Add subpage
                 </DropdownMenuItem>
+                <DropdownMenuItem className="cursor-pointer" onClick={() => setGalleryOpen(true)}>
+                  <LayoutTemplate className="h-3.5 w-3.5" />
+                  Add subpage from template
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   className="cursor-pointer"
                   onClick={async () => {
@@ -144,6 +162,11 @@ export function PageHeader({
                   <Copy className="h-3.5 w-3.5" />
                   Duplicate
                 </DropdownMenuItem>
+                <DropdownMenuItem className="cursor-pointer" onClick={() => setSaveTemplateOpen(true)}>
+                  <BookmarkPlus className="h-3.5 w-3.5" />
+                  Save as template
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem
                   className="cursor-pointer text-destructive"
                   onClick={async () => {
@@ -160,6 +183,13 @@ export function PageHeader({
           )}
         </div>
       </div>
+
+      {/* mounted only while open: the save form seeds from the page as it is
+          now, and the gallery does not fetch the catalogue on every page view */}
+      {saveTemplateOpen && (
+        <SaveAsTemplateDialog page={page} open onOpenChange={setSaveTemplateOpen} />
+      )}
+      {galleryOpen && <TemplateGalleryDialog open onOpenChange={setGalleryOpen} parentId={page.id} />}
 
       {/* the "Add cover" affordance; the rendered cover itself sits full-bleed
           above this header, in the route */}

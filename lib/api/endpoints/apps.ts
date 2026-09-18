@@ -1,6 +1,7 @@
 // App marketplace: catalog, DDL preview, install / list / upgrade / uninstall.
 import { get, post, request } from "../client";
 import type { ListQuery, Page } from "../types";
+import type { Source } from "./data-sources";
 
 export interface AppEndpointParam {
   name: string;
@@ -18,6 +19,13 @@ export interface AppEndpoint {
   params: AppEndpointParam[];
 }
 
+export interface AppInstallOption {
+  kind: "fleet_agent" | "docker_compose" | "helm" | "source" | "managed_external";
+  label: string;
+  url?: string;
+  notes?: string;
+}
+
 export interface CatalogApp {
   id: string;
   name: string;
@@ -26,6 +34,47 @@ export interface CatalogApp {
   version: string;
   tables: unknown[];
   endpoints?: AppEndpoint[]; // absent on older catalog payloads
+  installOptions?: AppInstallOption[];
+}
+
+// ─── Apache Fineract server (CORE_BANKING.md) ───────────────────────────────
+// Installs the Fineract server itself — separate from the staging-schema install.
+
+export interface FineractStackOptions {
+  dbEngine: "mariadb" | "postgresql";
+  port: number;
+  imageTag: string;
+  timezone?: string;
+}
+
+export interface FineractManualBundle {
+  installDir: string;
+  files: { path: string; content: string; mode: string }[];
+  commands: string[];
+  apiBasePath: string;
+  defaultCredentials: { username: string; password: string };
+  requirements: string[];
+}
+
+export interface FineractDeployInput extends FineractStackOptions {
+  nodeId: string;
+  publicHost?: string;
+  connectorName?: string;
+  approvedBy?: string;
+}
+
+export interface FineractDeployResult {
+  commandId: string;
+  baseUrl: string;
+  dataSource: Source;
+  warnings: string[];
+}
+
+export interface FineractHealth {
+  ready: boolean;
+  /** UP | starting | blocked (egress allow-list) | http_<code> | unconfigured */
+  status: string;
+  error: string | null;
 }
 
 export interface AppInstall {
@@ -68,5 +117,11 @@ export const apps = {
         additions: unknown[];
         applied?: unknown;
       }>(`/apps/installs/${id}/upgrade`),
+  },
+  fineract: {
+    manual: (query: FineractStackOptions) =>
+      get<FineractManualBundle>("/apps/fineract/manual", { query: { ...query } }),
+    deploy: (body: FineractDeployInput) => post<FineractDeployResult>("/apps/fineract/deploy", { body }),
+    health: (dataSourceId: string) => get<FineractHealth>("/apps/fineract/health", { query: { dataSourceId } }),
   },
 };

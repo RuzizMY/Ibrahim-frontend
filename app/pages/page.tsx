@@ -3,15 +3,17 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { FileText, Plus, Search } from "lucide-react";
+import { FileText, LayoutTemplate, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageSearchDialog } from "@/components/pages/PageSearchDialog";
+import { TemplateGalleryDialog } from "@/components/pages/templates/TemplateGalleryDialog";
 import { useCreatePage, usePages } from "@/hooks/api";
 
 export default function PagesIndex() {
   const router = useRouter();
   const [searchOpen, setSearchOpen] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
   const { data, isLoading } = usePages({ limit: 30 });
   const createPage = useCreatePage();
 
@@ -46,6 +48,10 @@ export default function PagesIndex() {
               ⌘K
             </kbd>
           </Button>
+          <Button variant="outline" onClick={() => setGalleryOpen(true)}>
+            <LayoutTemplate className="mr-2 h-4 w-4" />
+            New from template
+          </Button>
           <Button
             disabled={createPage.isPending}
             onClick={async () => {
@@ -74,6 +80,10 @@ export default function PagesIndex() {
               <p className="text-sm text-muted-foreground">
                 Create one to start writing. Type “/” in the editor for blocks.
               </p>
+              <Button variant="outline" size="sm" className="mt-2" onClick={() => setGalleryOpen(true)}>
+                <LayoutTemplate className="mr-2 h-4 w-4" />
+                Start from a template
+              </Button>
             </div>
           )}
 
@@ -106,6 +116,7 @@ export default function PagesIndex() {
       </Card>
 
       <PageSearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
+      {galleryOpen && <TemplateGalleryDialog open onOpenChange={setGalleryOpen} />}
     </div>
   );
 }

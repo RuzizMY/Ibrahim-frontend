@@ -4,10 +4,15 @@
 // Cloud spend lives at /cost; Kubernetes lives at /kubernetes.
 
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   AlertTriangle,
+  Box,
   CheckCircle2,
+  Clock,
+  Cpu,
+  HardDrive,
+  MemoryStick,
   Copy,
   Loader2,
   Plus,
@@ -35,14 +40,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
@@ -52,7 +49,7 @@ import { AddDataWizard } from "@/components/telemetry/AddDataWizard";
 import { FleetTokens } from "@/components/telemetry/FleetTokens";
 import { api, isApiError } from "@/lib/api";
 import { API_BASE } from "@/lib/api/config";
-import type { CreateNodeInput } from "@/lib/api/endpoints/infra";
+import type { CreateNodeInput, InfraNode } from "@/lib/api/endpoints/infra";
 import { useCreateInfraNode, useInfraNodes } from "@/hooks/api/useInfra";
 import { relativeTime, statusColor } from "@/lib/infra-format";
 
@@ -93,7 +90,6 @@ export default function InfrastructurePage() {
 // ---------------------------------------------------------------------------
 
 function NodesTab() {
-  const router = useRouter();
   const nodesQuery = useInfraNodes();
   const [enrollOpen, setEnrollOpen] = useState(false);
   const [addDataOpen, setAddDataOpen] = useState(false);
@@ -185,108 +181,22 @@ function NodesTab() {
         </Select>
       </div>
 
-      <Card>
-        <CardContent className="p-0">
-          <QueryState
-            isLoading={nodesQuery.isLoading}
-            isError={nodesQuery.isError}
-            error={nodesQuery.error}
-            isEmpty={items.length === 0}
-            emptyIcon={Server}
-            emptyTitle="No nodes yet"
-            emptyText="Enroll a node to start collecting metrics and running workloads."
-            onRetry={() => nodesQuery.refetch()}
-          >
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Roles</TableHead>
-                  <TableHead>Agent</TableHead>
-                  <TableHead className="text-right">Containers</TableHead>
-                  <TableHead>Capacity</TableHead>
-                  <TableHead>Enrolled</TableHead>
-                  <TableHead>Last seen</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((node) => (
-                  <TableRow
-                    key={node.id}
-                    className="cursor-pointer"
-                    onClick={() => router.push(`/infrastructure/nodes/${node.id}`)}
-                  >
-                    <TableCell className="font-medium">{node.name}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className={statusColor(node.status)}>
-                        {node.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1">
-                        {node.roleTags.length === 0 ? (
-                          <span className="text-muted-foreground">—</span>
-                        ) : (
-                          node.roleTags.map((tag) => (
-                            <Badge key={tag} variant="outline" className="text-xs">
-                              {tag}
-                            </Badge>
-                          ))
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {node.agentVersion ?? "—"}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {node.runningContainerCount}
-                      {node.containerCount > node.runningContainerCount && (
-                        <span className="text-muted-foreground"> / {node.containerCount}</span>
-                      )}
-                    </TableCell>
-                    {/* the size of the machine, so "which host has room" is answerable
-                        across the fleet without opening each one. Null until the host
-                        heartbeats with an agent that reports it. */}
-                    <TableCell className="text-muted-foreground tabular-nums">
-                      {node.host?.cpuCores || node.host?.memTotalMb
-                        ? [
-                            node.host.cpuCores ? `${node.host.cpuCores} vCPU` : null,
-                            node.host.memTotalMb
-                              ? `${Math.round(node.host.memTotalMb / 1024)} GB`
-                              : null,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")
-                        : "—"}
-                    </TableCell>
-                    <TableCell>
-                      {node.enrolled ? (
-                        <Badge
-                          variant="outline"
-                          className="border-emerald-500 text-emerald-500"
-                        >
-                          yes
-                        </Badge>
-                      ) : (
-                        <Badge
-                          variant="outline"
-                          className="border-amber-500 text-amber-500"
-                        >
-                          pending
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {relativeTime(node.lastSeenAt)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </QueryState>
-        </CardContent>
-      </Card>
+      <QueryState
+        isLoading={nodesQuery.isLoading}
+        isError={nodesQuery.isError}
+        error={nodesQuery.error}
+        isEmpty={items.length === 0}
+        emptyIcon={Server}
+        emptyTitle="No nodes yet"
+        emptyText="Enroll a node to start collecting metrics and running workloads."
+        onRetry={() => nodesQuery.refetch()}
+      >
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          {items.map((node) => (
+            <NodeCard key={node.id} node={node} />
+          ))}
+        </div>
+      </QueryState>
 
       <EnrollNodeDialog open={enrollOpen} onOpenChange={setEnrollOpen} />
       {/* Renders nothing until this workspace has minted one. A token baked into an
@@ -296,6 +206,158 @@ function NodesTab() {
 
       <AddDataWizard open={addDataOpen} onOpenChange={setAddDataOpen} />
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Node card
+// ---------------------------------------------------------------------------
+
+function statusDot(status: string): string {
+  const s = status.toLowerCase();
+  if (s === "online") return "bg-emerald-500";
+  if (s.includes("offline") || s.includes("error") || s.includes("fail")) return "bg-destructive";
+  return "bg-amber-500";
+}
+
+function NodeCard({ node }: { node: InfraNode }) {
+  const host = node.host;
+  const online = node.status.toLowerCase() === "online";
+  // Load per core is the one number that says "oversubscribed" rather than "busy";
+  // it reads against the core count, never against 100. Absent = not reported.
+  const loadPerCore =
+    host?.loadAvg?.length && host.cpuCores ? host.loadAvg[0] / host.cpuCores : null;
+  const loadPct = loadPerCore == null ? 0 : Math.min(100, loadPerCore * 100);
+  const loadTone =
+    loadPerCore == null
+      ? "bg-muted-foreground/40"
+      : loadPerCore >= 1
+        ? "bg-destructive"
+        : loadPerCore >= 0.7
+          ? "bg-amber-500"
+          : "bg-emerald-500";
+
+  const specs: { key: string; icon: typeof Cpu; label: string }[] = [];
+  if (host?.cpuCores) specs.push({ key: "cpu", icon: Cpu, label: `${host.cpuCores} vCPU` });
+  if (host?.memTotalMb)
+    specs.push({ key: "mem", icon: MemoryStick, label: `${Math.round(host.memTotalMb / 1024)} GB RAM` });
+  if (host?.diskTotalGb) specs.push({ key: "disk", icon: HardDrive, label: `${Math.round(host.diskTotalGb)} GB disk` });
+
+  const platform = [host?.os, host?.arch].filter(Boolean).join(" · ");
+  const cloud = node.cloud
+    ? [node.cloud.provider, node.cloud.region, node.cloud.instanceType].filter(Boolean).join(" · ")
+    : null;
+
+  return (
+    <Link href={`/infrastructure/nodes/${node.id}`} className="group block focus-visible:outline-none">
+      <Card className="h-full transition-colors group-hover:border-primary/50 group-hover:bg-muted/30 group-focus-visible:ring-2 group-focus-visible:ring-ring">
+        <CardContent className="flex h-full flex-col gap-4 p-5">
+          {/* header */}
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Server className="h-5 w-5" />
+                <span
+                  className={`absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-card ${statusDot(node.status)}`}
+                >
+                  {online && (
+                    <span className="absolute inset-0 animate-ping rounded-full bg-emerald-500/60" />
+                  )}
+                </span>
+              </div>
+              <div className="min-w-0">
+                <div className="truncate font-semibold">{node.name}</div>
+                <div className="truncate text-xs text-muted-foreground">
+                  {platform || cloud || "platform not reported"}
+                </div>
+              </div>
+            </div>
+            <Badge variant="outline" className={statusColor(node.status)}>
+              {node.status}
+            </Badge>
+          </div>
+
+          {/* machine size */}
+          <div className="flex flex-wrap gap-2">
+            {specs.length === 0 ? (
+              <span className="text-xs text-muted-foreground">Capacity not reported yet</span>
+            ) : (
+              specs.map(({ key, icon: Icon, label }) => (
+                <span
+                  key={key}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-muted/60 px-2 py-1 text-xs tabular-nums"
+                >
+                  <Icon className="h-3.5 w-3.5 text-muted-foreground" />
+                  {label}
+                </span>
+              ))
+            )}
+          </div>
+
+          {/* load per core */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-muted-foreground">Load per core</span>
+              <span className="tabular-nums">
+                {loadPerCore == null ? "—" : loadPerCore.toFixed(2)}
+              </span>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+              <div className={`h-full rounded-full ${loadTone}`} style={{ width: `${loadPct}%` }} />
+            </div>
+          </div>
+
+          {/* stats */}
+          <div className="grid grid-cols-3 gap-2 rounded-md border border-border/60 bg-muted/20 p-2 text-center">
+            <div>
+              <div className="text-sm font-semibold tabular-nums">
+                {node.runningContainerCount}
+                {node.containerCount > node.runningContainerCount && (
+                  <span className="font-normal text-muted-foreground">/{node.containerCount}</span>
+                )}
+              </div>
+              <div className="flex items-center justify-center gap-1 text-[11px] text-muted-foreground">
+                <Box className="h-3 w-3" /> containers
+              </div>
+            </div>
+            <div>
+              <div className="truncate text-sm font-semibold">{node.agentVersion ?? "—"}</div>
+              <div className="text-[11px] text-muted-foreground">agent</div>
+            </div>
+            <div>
+              <div className="truncate text-sm font-semibold">{relativeTime(node.lastSeenAt)}</div>
+              <div className="flex items-center justify-center gap-1 text-[11px] text-muted-foreground">
+                <Clock className="h-3 w-3" /> last seen
+              </div>
+            </div>
+          </div>
+
+          {/* footer */}
+          <div className="mt-auto flex items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap gap-1">
+              {node.roleTags.length === 0 ? (
+                <span className="text-xs text-muted-foreground">No role tags</span>
+              ) : (
+                node.roleTags.map((tag) => (
+                  <Badge key={tag} variant="outline" className="text-xs">
+                    {tag}
+                  </Badge>
+                ))
+              )}
+            </div>
+            {node.enrolled ? (
+              <Badge variant="outline" className="shrink-0 border-emerald-500 text-emerald-500">
+                enrolled
+              </Badge>
+            ) : (
+              <Badge variant="outline" className="shrink-0 border-amber-500 text-amber-500">
+                pending
+              </Badge>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </Link>
   );
 }
 
