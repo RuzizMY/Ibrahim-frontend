@@ -11,6 +11,7 @@
 
 import { useMemo } from "react";
 import { AlertTriangle, Boxes, Cpu, Gauge, HardDrive, MemoryStick } from "lucide-react";
+import { dialGradient, SegmentedDial } from "@/components/viz/SegmentedDial";
 
 import { QueryState } from "@/components/api/QueryState";
 import { Badge } from "@/components/ui/badge";
@@ -447,24 +448,9 @@ function latestValue(points: unknown[] | undefined): number | null {
 // speedometer
 // ---------------------------------------------------------------------------
 
-const GAUGE_TICKS = 48;
-// 270° of dial, open at the bottom: 0° is twelve o'clock, clockwise positive
-const GAUGE_START = -135;
-const GAUGE_SWEEP = 270;
-
-/**
- * Green → amber → red along the dial. Each segment keeps the colour of its POSITION,
- * so the scale reads even where it is unlit; the hue runs 142 → 0 in HSL, which passes
- * through amber near 75% — the point where the verdict starts calling a host tight.
- */
-function gaugeColour(position: number): string {
-  const t = Math.max(0, Math.min(1, position));
-  return `hsl(${Math.round(142 * (1 - t))} 72% 48%)`;
-}
-
 /**
  * A segmented dial for one 0–100 figure. Lit segments run green to red by position
- * (`gaugeColour`), unlit ones keep a faint trace of theirs. No value lights nothing and reads "—" — an empty
+ * (`dialGradient`), unlit ones keep a faint trace of theirs. No value lights nothing and reads "—" — an empty
  * dial is "not reported", never 0%.
  */
 function CapacityGauge({
@@ -485,42 +471,21 @@ function CapacityGauge({
   freeLabel?: string;
 }) {
   const clamped = value == null ? null : Math.max(0, Math.min(100, value));
-  const lit = clamped == null ? 0 : Math.round((clamped / 100) * GAUGE_TICKS);
-  const needle = clamped == null ? null : gaugeColour(clamped / 100);
+  const needle = clamped == null ? null : dialGradient(clamped / 100);
 
   return (
     <div className="flex flex-col items-center rounded-xl border border-border/60 bg-card px-4 pt-4 pb-3">
-      <div className="relative aspect-square w-full max-w-[220px]">
-        <svg viewBox="0 0 200 200" className="h-full w-full" role="img" aria-label={`${label} ${pct(value, 1)}`}>
-          {Array.from({ length: GAUGE_TICKS }, (_, i) => {
-            const angle = ((GAUGE_START + (GAUGE_SWEEP * i) / (GAUGE_TICKS - 1)) * Math.PI) / 180;
-            const sin = Math.sin(angle);
-            const cos = Math.cos(angle);
-            const on = i < lit;
-            const colour = gaugeColour(i / (GAUGE_TICKS - 1));
-            return (
-              <line
-                key={i}
-                x1={100 + 68 * sin}
-                y1={100 - 68 * cos}
-                x2={100 + 92 * sin}
-                y2={100 - 92 * cos}
-                strokeWidth={5.5}
-                strokeLinecap="round"
-                stroke={colour}
-                strokeOpacity={on ? 1 : 0.15}
-              />
-            );
-          })}
-        </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
-          <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-full bg-muted">
-            <Icon className="h-4 w-4 text-muted-foreground" />
-          </div>
-          <span className="text-xs text-muted-foreground">{label}</span>
-          <span className="font-mono text-lg font-semibold leading-none">{pct(value, 1)}</span>
+      <SegmentedDial
+        fraction={clamped == null ? null : clamped / 100}
+        label={`${label} ${pct(value, 1)}`}
+        className="aspect-square w-full max-w-[220px]"
+      >
+        <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-full bg-muted">
+          <Icon className="h-4 w-4 text-muted-foreground" />
         </div>
-      </div>
+        <span className="text-xs text-muted-foreground">{label}</span>
+        <span className="font-mono text-lg font-semibold leading-none">{pct(value, 1)}</span>
+      </SegmentedDial>
 
       <div className="-mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs">
         <span className="flex items-center gap-1.5">

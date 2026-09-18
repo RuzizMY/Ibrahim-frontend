@@ -14,8 +14,6 @@ import {
   CartesianGrid,
   Line,
   LineChart,
-  RadialBar,
-  RadialBarChart,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -24,6 +22,7 @@ import {
 } from "recharts";
 import { ChevronDown, ChevronUp, GripVertical, Pencil, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SegmentedDial } from "@/components/viz/SegmentedDial";
 import type {
   MetricKey,
   MetricMapping,
@@ -221,37 +220,29 @@ export function MetricPanel({
         const max =
           panel.max ??
           (unit === "percent" ? 100 : Math.max(stats.max ?? 0, last ?? 0) || 1);
-        // no sample yet → empty dial rather than a needle pinned at the floor
-        const pct =
-          last == null ? 0 : Math.max(0, Math.min(100, ((last - min) / (max - min || 1)) * 100));
-        const tone =
-          (last != null ? thresholdColor(last, panel.thresholds) : null) ??
-          chartSeries[0]?.color ??
-          "primary";
+        const span = max - min || 1;
+        // no sample yet → an unlit dial rather than a needle pinned at the floor
+        const fraction = last == null ? null : (last - min) / span;
+        const base = chartSeries[0]?.color ?? "primary";
+        // each tick takes the threshold band it sits in, so the dial reads
+        // green → amber → red at the panel's own bands; no thresholds, one colour
+        const colourAt = (position: number) =>
+          PANEL_COLOR_HEX[thresholdColor(min + position * span, panel.thresholds) ?? base];
+        const tone = (last != null ? thresholdColor(last, panel.thresholds) : null) ?? base;
         return (
-          <div className="h-full relative">
-            <ResponsiveContainer width="100%" height="100%">
-              <RadialBarChart
-                data={[{ name: panel.title, value: pct, fill: PANEL_COLOR_HEX[tone] }]}
-                innerRadius="68%"
-                outerRadius="100%"
-                startAngle={210}
-                endAngle={-30}
-              >
-                <RadialBar
-                  dataKey="value"
-                  cornerRadius={6}
-                  background={{ fill: "var(--muted)" }}
-                  isAnimationActive={false}
-                />
-              </RadialBarChart>
-            </ResponsiveContainer>
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-              <span className={cn("text-2xl font-bold tabular-nums", PANEL_COLOR_TEXT[tone])}>
-                {formatMetricValue(last, unit)}
-              </span>
-            </div>
-          </div>
+          <SegmentedDial
+            fraction={fraction}
+            colourAt={colourAt}
+            label={`${panel.title} ${formatMetricValue(last, unit)}`}
+            className="mx-auto h-full max-w-full aspect-square"
+          >
+            <span className={cn("text-2xl font-bold tabular-nums leading-none", PANEL_COLOR_TEXT[tone])}>
+              {formatMetricValue(last, unit)}
+            </span>
+            <span className="text-[10px] text-muted-foreground tabular-nums">
+              {formatMetricValue(min, unit)} – {formatMetricValue(max, unit)}
+            </span>
+          </SegmentedDial>
         );
       }
 
