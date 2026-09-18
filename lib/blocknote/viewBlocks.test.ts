@@ -133,6 +133,15 @@ const fixtureRows: BlockRow[] = [
     position: "a8",
   },
   { id: "b10", parentId: null, type: "database", props: { databaseId: "7f1d2c9e-0000-4000-8000-000000000003" }, content: [], position: "a9" },
+  // a template page pinned to one view ("My tasks") — viewId must survive the round trip
+  {
+    id: "b10v",
+    parentId: null,
+    type: "database",
+    props: { databaseId: "7f1d2c9e-0000-4000-8000-000000000003", viewId: "7f1d2c9e-0000-4000-8000-000000000009" },
+    content: [],
+    position: "a9V",
+  },
   buttonRow,
 ];
 

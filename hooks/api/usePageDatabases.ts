@@ -116,6 +116,23 @@ export function useCreateDatabase() {
   });
 }
 
+/**
+ * Legacy view block → real database. The server bumps every rewritten page's
+ * version and sends it a `page.restored` frame, so open editors (this one
+ * included) reload their document on their own; here we only refresh caches.
+ */
+export function useConvertToDatabase() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (pageId: string) => api.pageDatabases.convert(pageId),
+    onSuccess: (res) => {
+      qc.setQueryData(queryKeys.pageDatabase(res.databaseId), res.database);
+      qc.invalidateQueries({ queryKey: queryKeys.pageDatabaseLookup(res.pageId) });
+      qc.invalidateQueries({ queryKey: PAGES_PREFIX });
+    },
+  });
+}
+
 export function useUpdateDatabase(databaseId: string) {
   const qc = useQueryClient();
   return useMutation({

@@ -19,12 +19,15 @@ export const DatabaseBlock = createReactBlockSpec(
     content: "none",
     propSchema: {
       databaseId: { default: "" },
+      // optional: pins the block to one view (templates' "My tasks" / "Backlog" pages);
+      // no default, so loading a block without it never reads as an edit
+      viewId: { default: undefined, type: "string" },
     },
   },
   {
     render: function DatabaseBlockView({ block }) {
       const { editable } = usePageBlockContext();
-      const { databaseId } = block.props;
+      const { databaseId, viewId } = block.props;
       if (!databaseId) {
         return (
           <div className="flex w-full items-center gap-2 rounded-lg border border-dashed border-border/60 px-3 py-4 text-sm text-muted-foreground">
@@ -36,7 +39,7 @@ export const DatabaseBlock = createReactBlockSpec(
       return (
         // the database UI has its own inputs and drag handles; keep ProseMirror out of it
         <div contentEditable={false} className="w-full min-w-0">
-          <DatabaseView databaseId={databaseId} inline editable={editable} />
+          <DatabaseView databaseId={databaseId} initialViewId={viewId || undefined} inline editable={editable} />
         </div>
       );
     },

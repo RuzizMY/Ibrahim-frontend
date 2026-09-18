@@ -50,17 +50,20 @@ export default function DatabaseView({
   databaseId,
   inline = false,
   editable,
+  initialViewId,
 }: {
   databaseId: string;
   inline?: boolean;
   editable: boolean;
+  /** open on this view first (a `database` block pinned to one view) */
+  initialViewId?: string;
 }) {
   const { data: database, isLoading, error } = useDatabase(databaseId);
   useDatabaseStream(databaseId, database?.pageId);
   const updateView = useUpdateView(databaseId);
   const createRow = useCreateRow(databaseId);
 
-  const [activeViewId, setActiveViewId] = useState<string | null>(null);
+  const [activeViewId, setActiveViewId] = useState<string | null>(initialViewId ?? null);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   // viewers' visibility/width/layout tweaks — never saved
   const [local, setLocal] = useState<Record<string, Partial<DbViewConfig>>>({});

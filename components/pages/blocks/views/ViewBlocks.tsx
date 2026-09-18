@@ -3,9 +3,10 @@
 import { useMemo, type ComponentType } from "react";
 import { useRouter } from "next/navigation";
 import { createReactBlockSpec } from "@blocknote/react";
-import { CalendarDays, GanttChart, KanbanSquare, Loader2, Plus, Table2, type LucideIcon } from "lucide-react";
+import { CalendarDays, Database, GanttChart, KanbanSquare, Loader2, Plus, Table2, type LucideIcon } from "lucide-react";
 import { readViewConfig, type ViewRow } from "@/lib/blocknote/viewModel";
 import { useCreatePage, useUpdatePage } from "@/hooks/api/usePages";
+import { useConvertToDatabase } from "@/hooks/api/usePageDatabases";
 import { usePageBlockContext } from "../context";
 import { CalendarView } from "./CalendarView";
 import { KanbanView } from "./KanbanView";
@@ -71,6 +72,7 @@ function ViewFrame({
   const { sourceId, rows, schema, isLoading, error, truncated } = useViewRows(config, pageId);
   const createPage = useCreatePage();
   const updatePage = useUpdatePage();
+  const convert = useConvertToDatabase();
   const { icon: Icon, label, body: Body } = KINDS[kind];
 
   const onOpen = (id: string) => router.push(`/pages/${id}`);
@@ -102,6 +104,25 @@ function ViewFrame({
         <span contentEditable={false} className="shrink-0 text-xs text-muted-foreground">
           {isLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : `${rows.length}${truncated ? "+" : ""}`}
         </span>
+        {/* these views are read-only snapshots of child pages' raw properties;
+            typed cells, quick actions and automations need a real database */}
+        {editable && sourceId && (
+          <button
+            type="button"
+            contentEditable={false}
+            disabled={convert.isPending}
+            title="Turn these pages into a database with typed properties (assignee, due date, …), quick actions and automations"
+            onClick={() => {
+              if (window.confirm("Convert these pages into a database? Every view reading them becomes a database view.")) {
+                convert.mutate(sourceId);
+              }
+            }}
+            className="flex shrink-0 items-center gap-1 rounded-md border border-border/60 px-2 py-0.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+          >
+            {convert.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Database className="h-3.5 w-3.5" />}
+            Convert to database
+          </button>
+        )}
         {editable && sourceId && (
           <button
             type="button"
@@ -115,6 +136,12 @@ function ViewFrame({
           </button>
         )}
       </div>
+
+      {convert.error && (
+        <p contentEditable={false} className="text-xs text-destructive">
+          Could not convert: {convert.error.message}
+        </p>
+      )}
 
       {/* the body is UI, not document: keep ProseMirror's selection out of it */}
       <div contentEditable={false} className="rounded-lg border border-border/60 bg-card/40 p-1">

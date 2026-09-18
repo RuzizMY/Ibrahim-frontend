@@ -288,6 +288,17 @@ export interface PatchDbRowInput {
   properties?: Record<string, unknown>;
 }
 
+export interface ConvertToDatabaseResult {
+  databaseId: string;
+  pageId: string;
+  rows: number;
+  properties: number;
+  views: Array<{ id: string; name: string; type: DbViewType }>;
+  /** pages whose legacy view blocks were rewritten (they get a `page.restored` frame) */
+  rewrittenPages: Array<{ id: string; version: number }>;
+  database: Database;
+}
+
 // ── actions & automations (contract §4) ─────────────────────────────────────
 
 /** Resolved server-side: `me` = acting user, `creator` = row creator, `today`±offsetDays (in `timezone`), `now`. */
@@ -360,6 +371,8 @@ export const pageDatabases = {
   lookup: (pageId: string) => get<DatabaseLookup>("/page-databases/lookup", { query: { pageId } }),
 
   create: (body: CreateDatabaseInput) => post<Database>("/page-databases", { body }),
+  /** Upgrade a page read by legacy (M1) view blocks into a real database, in place. */
+  convert: (pageId: string) => post<ConvertToDatabaseResult>("/page-databases/convert", { body: { pageId } }),
   get: (id: string) => get<Database>(`/page-databases/${id}`),
   update: (id: string, body: { inline?: boolean }) => patch<Database>(`/page-databases/${id}`, { body }),
 
