@@ -493,7 +493,7 @@ function RecordDialog({
           )}
 
           {breaksAcme && (
-            <label className="flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/8 px-3 py-2.5 cursor-pointer">
+            <label className="flex items-start gap-2.5 rounded-lg border border-warn/30 bg-warn/8 px-3 py-2.5 cursor-pointer">
               <input
                 type="checkbox"
                 checked={ackAcme}
@@ -501,7 +501,7 @@ function RecordDialog({
                 className="mt-0.5"
               />
               <span className="min-w-0">
-                <span className="block text-sm text-amber-500">
+                <span className="block text-sm text-warn">
                   This will stop the certificate renewing
                 </span>
                 <span className="block text-[11px] text-muted-foreground">

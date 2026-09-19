@@ -291,7 +291,7 @@ function ReleaseRow({
               revoked
             </Badge>
           ) : (
-            <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+            <Badge variant="outline" className="border-ok text-ok">
               <CheckCircle2 className="mr-1 h-3 w-3" />
               available
             </Badge>
@@ -299,7 +299,7 @@ function ReleaseRow({
           {release.testSummary && <TestSummaryBadge summary={release.testSummary} />}
           {release.scanSummary && <ScanSummaryBadge summary={release.scanSummary} />}
           {release.signature && (
-            <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+            <Badge variant="outline" className="border-ok text-ok">
               <ShieldCheck className="mr-1 h-3 w-3" />
               signed
             </Badge>

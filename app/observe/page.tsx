@@ -107,14 +107,14 @@ function toServiceDef(s: MonitoredService): ServiceDef {
 // ─── Status helpers ───────────────────────────────────────────────────────────
 
 const STATUS_COLOR: Record<ServiceStatus, string> = {
-  healthy: "border-emerald-500 text-emerald-500",
-  degraded: "border-amber-500 text-amber-500",
+  healthy: "border-ok text-ok",
+  degraded: "border-warn text-warn",
   critical: "border-destructive text-destructive",
 };
 
 const STATUS_DOT: Record<ServiceStatus, string> = {
-  healthy: "bg-emerald-500",
-  degraded: "bg-amber-500",
+  healthy: "bg-ok",
+  degraded: "bg-warn",
   critical: "bg-destructive",
 };
 
@@ -207,28 +207,28 @@ export default function ObservePage() {
         </Card>
 
         <Card
-          className="cursor-pointer hover:border-emerald-500/40 transition-colors"
+          className="cursor-pointer hover:border-ok/40 transition-colors"
           onClick={() => setStatusFilter(statusFilter === "healthy" ? "all" : "healthy")}
         >
           <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
             <CardTitle className="text-sm font-medium text-muted-foreground">Healthy</CardTitle>
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+            <CheckCircle2 className="h-4 w-4 text-ok" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-emerald-500">{counts.healthy}</div>
+            <div className="text-3xl font-bold text-ok">{counts.healthy}</div>
           </CardContent>
         </Card>
 
         <Card
-          className="cursor-pointer hover:border-amber-500/40 transition-colors"
+          className="cursor-pointer hover:border-warn/40 transition-colors"
           onClick={() => setStatusFilter(statusFilter === "degraded" ? "all" : "degraded")}
         >
           <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
             <CardTitle className="text-sm font-medium text-muted-foreground">Degraded</CardTitle>
-            <AlertTriangle className="h-4 w-4 text-amber-500" />
+            <AlertTriangle className="h-4 w-4 text-warn" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-amber-500">{counts.degraded}</div>
+            <div className="text-3xl font-bold text-warn">{counts.degraded}</div>
           </CardContent>
         </Card>
 
@@ -374,7 +374,7 @@ export default function ObservePage() {
                         <span
                           className={cn(
                             "text-xs font-medium tabular-nums",
-                            svc.metricCount === 0 && "text-amber-500",
+                            svc.metricCount === 0 && "text-warn",
                           )}
                         >
                           {svc.metricCount}
@@ -393,7 +393,7 @@ export default function ObservePage() {
                         <span
                           className={cn(
                             "text-xs font-medium",
-                            svc.scrapeFailing ? "text-destructive" : "text-emerald-500",
+                            svc.scrapeFailing ? "text-destructive" : "text-ok",
                           )}
                         >
                           {svc.scrapeFailing ? "failing" : "ok"}

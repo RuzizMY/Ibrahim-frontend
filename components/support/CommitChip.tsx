@@ -25,8 +25,8 @@ export interface CommitSnapshot {
 
 /** Same colour vocabulary as a build's status badge, at chip scale. */
 const DOT: Record<string, string> = {
-  ready: "bg-emerald-500",
-  building: "bg-amber-500",
+  ready: "bg-ok",
+  building: "bg-warn",
   error: "bg-destructive",
   queued: "bg-muted-foreground",
   canceled: "bg-muted-foreground",

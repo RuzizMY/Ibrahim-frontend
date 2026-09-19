@@ -9,8 +9,8 @@ const STATUSES = ["proposed", "accepted", "rejected"] as const;
 type DecisionStatus = (typeof STATUSES)[number];
 
 const PILL: Record<DecisionStatus, string> = {
-  proposed: "border-amber-500/60 text-amber-500",
-  accepted: "border-emerald-500/60 text-emerald-500",
+  proposed: "border-warn/60 text-warn",
+  accepted: "border-ok/60 text-ok",
   rejected: "border-destructive/60 text-destructive",
 };
 

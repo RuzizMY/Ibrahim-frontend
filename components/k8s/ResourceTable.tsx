@@ -58,7 +58,7 @@ const COLUMNS: Record<string, Column[]> = {
       label: "Restarts",
       render: (r) => {
         const n = num(r, "restarts");
-        return <span className={cn("tabular-nums", n > 0 && "text-amber-500")}>{n}</span>;
+        return <span className={cn("tabular-nums", n > 0 && "text-warn")}>{n}</span>;
       },
     },
     { key: "node", label: "Node", render: (r) => <span className="font-mono text-xs">{text(r, "nodeName")}</span> },

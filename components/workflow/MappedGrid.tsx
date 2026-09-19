@@ -16,11 +16,11 @@ import { formatDuration } from "./run-format";
 import type { TaskRunStatus, WorkflowTaskRun } from "@/lib/api/endpoints/workflows";
 
 const SQUARE: Record<TaskRunStatus, string> = {
-  success: "bg-emerald-500/80 hover:bg-emerald-400",
+  success: "bg-ok/80 hover:bg-ok",
   error: "bg-destructive/80 hover:bg-destructive",
   upstream_failed: "bg-destructive/40 hover:bg-destructive/60",
   running: "bg-sky-500/80 animate-pulse",
-  scheduled: "bg-amber-500/60",
+  scheduled: "bg-warn/60",
   pending: "bg-muted-foreground/30",
   skipped: "bg-muted-foreground/20",
   canceled: "bg-muted-foreground/40",
@@ -69,7 +69,7 @@ export function MappedGrid({
       >
         {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
         <span className="font-mono text-xs">
-          <span className="text-emerald-500">
+          <span className="text-ok">
             {summary.success}/{summary.total} ✓
           </span>
           {summary.failed > 0 && <span className="text-destructive"> · {summary.failed} ✗</span>}

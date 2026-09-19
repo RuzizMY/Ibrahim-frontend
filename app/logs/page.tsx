@@ -15,9 +15,11 @@ import { AddDataEmptyState } from "@/components/telemetry/AddDataWizard";
 import { logsHrefForFilters, readLogsFilters } from "@/components/telemetry/LogScopeBar";
 import { LogsExplorer } from "@/components/telemetry/LogsExplorer";
 import { useTelemetryArrival, useTelemetryCollectors } from "@/hooks/api/useTelemetry";
+import { useAuthStore } from "@/lib/auth-store";
 
 export default function LogsPage() {
   const collectors = useTelemetryCollectors();
+  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
   // `?service=&node=&source=` — read once, not through `useSearchParams`, which would force
   // the page behind a Suspense boundary. They open as ordinary facet selections in the
   // explorer's "Filter by" panel (Service / Node / Source …), the same filter model as
@@ -36,11 +38,26 @@ export default function LogsPage() {
     <div className="flex h-full flex-col overflow-hidden">
       {resolving ? (
         <div className="flex h-full items-center justify-center">
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+          <Loader2 className="size-5 animate-spin text-fg-subtle" />
         </div>
       ) : configured || everReceived ? (
         <div className="flex min-h-0 flex-1 flex-col p-4">
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-border/60">
+          {/* the explorer in window chrome — workspace / telemetry / logs */}
+          <div className="surface-highlight flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card">
+            <div className="flex h-9 shrink-0 items-center gap-3 border-b border-border px-4 font-mono text-xs">
+              <span className="flex shrink-0 gap-1.5" aria-hidden>
+                <span className="size-2.5 rounded-full bg-elev-3" />
+                <span className="size-2.5 rounded-full bg-elev-3" />
+                <span className="size-2.5 rounded-full bg-elev-3" />
+              </span>
+              <span className="truncate text-fg-subtle">
+                {workspace?.slug ?? "workspace"}
+                <span className="px-1.5 text-fg-subtle/60">/</span>
+                telemetry
+                <span className="px-1.5 text-fg-subtle/60">/</span>
+                <span className="text-muted-foreground">logs</span>
+              </span>
+            </div>
             <LogsExplorer
               initialFilters={initialFilters}
               onFiltersChange={(filters) => window.history.replaceState(null, "", logsHrefForFilters(filters))}

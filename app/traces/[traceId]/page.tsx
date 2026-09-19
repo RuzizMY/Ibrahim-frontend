@@ -169,7 +169,7 @@ export default function TraceDetailPage() {
             </Card>
 
             {trace.data.spans.some((s) => s.orphan) && (
-              <p className="flex items-center gap-1.5 text-xs text-amber-500">
+              <p className="flex items-center gap-1.5 text-xs text-warn">
                 <AlertTriangle className="h-3.5 w-3.5" />
                 Some spans arrived without their parent and are shown under the root. A partial trace is
                 normal while a request is still in flight.

@@ -4,7 +4,6 @@ import { useEffect, useRef } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, Filter, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import {
   FILTER_OPS,
@@ -64,22 +63,22 @@ export function FilterBar({
   const noChips = applied.length === 0 && appliedSorts.length === 0;
 
   return (
-    <div className={cn("flex items-center gap-2 px-3 h-10 border-b border-border/40 bg-card/60 shrink-0", className)}>
+    <div className={cn("flex items-center gap-2 px-3 h-10 border-b border-border bg-card shrink-0", className)}>
       <div className="relative shrink-0" ref={rootRef}>
         <Button
           variant="outline"
           size="sm"
-          className="h-7 px-2 text-xs gap-1.5 border-border/50"
+          className="h-7 px-2 text-xs gap-1.5 border-border"
           onClick={(e) => {
             e.stopPropagation();
             if (open) setOpen(false);
             else openPanel();
           }}
         >
-          <Filter className="h-3.5 w-3.5" />
+          <Filter className="size-3.5 text-fg-subtle" />
           Filter &amp; sort
           {activeCount > 0 && (
-            <span className="ml-0.5 rounded-full bg-primary/15 text-primary px-1.5 text-[10px] tabular-nums">
+            <span className="ml-0.5 rounded bg-elev-3 text-foreground px-1.5 font-mono text-[11px] tabular-nums">
               {activeCount}
             </span>
           )}
@@ -87,24 +86,24 @@ export function FilterBar({
 
         {open && (
           <div
-            className="absolute left-0 top-full mt-1 z-40 w-[560px] bg-card border border-border/60 rounded-md shadow-2xl p-3"
+            className="absolute left-0 top-full mt-1 z-40 w-[560px] bg-card border border-border rounded-md shadow-2xl p-3"
             onClick={(e) => e.stopPropagation()}
           >
             {/* ── Filters ── */}
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Filters</span>
+              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-fg-subtle">Filters</span>
               <Button variant="ghost" size="sm" className="h-6 px-1.5 text-xs gap-1" onClick={addFilter}>
                 <Plus className="h-3 w-3" /> Add
               </Button>
             </div>
             {filters.length === 0 ? (
-              <p className="text-xs text-muted-foreground px-1 pb-2">No filters on this view.</p>
+              <p className="text-xs text-fg-subtle px-1 pb-2">No filters on this view.</p>
             ) : (
               <div className="space-y-2">
                 {filters.map((f) => (
                   <div key={f.id} className="flex items-center gap-1.5">
                     <select
-                      className="h-7 text-xs bg-background border border-input rounded-md px-1.5 font-mono w-[38%]"
+                      className="h-7 text-xs text-foreground bg-elev-2 border border-input rounded-md px-1.5 font-mono w-[38%]"
                       value={f.column}
                       onChange={(e) => patchFilter(f.id, { column: e.target.value })}
                     >
@@ -114,7 +113,7 @@ export function FilterBar({
                       ))}
                     </select>
                     <select
-                      className="h-7 text-xs bg-background border border-input rounded-md px-1.5 w-[32%]"
+                      className="h-7 text-xs text-foreground bg-elev-2 border border-input rounded-md px-1.5 w-[32%]"
                       value={f.op}
                       onChange={(e) => patchFilter(f.id, { op: e.target.value as FilterOp })}
                     >
@@ -124,7 +123,7 @@ export function FilterBar({
                     </select>
                     {f.op === "is" ? (
                       <select
-                        className="h-7 text-xs bg-background border border-input rounded-md px-1.5 flex-1 font-mono"
+                        className="h-7 text-xs text-foreground bg-elev-2 border border-input rounded-md px-1.5 flex-1 font-mono"
                         value={f.value || "NULL"}
                         onChange={(e) => patchFilter(f.id, { value: e.target.value })}
                       >
@@ -140,7 +139,7 @@ export function FilterBar({
                       />
                     )}
                     <button
-                      className="text-muted-foreground/50 hover:text-red-400 shrink-0 px-0.5"
+                      className="text-fg-subtle hover:text-error shrink-0 px-0.5 transition-colors"
                       onClick={() => removeFilter(f.id)}
                     >
                       <X className="h-3.5 w-3.5" />
@@ -151,20 +150,20 @@ export function FilterBar({
             )}
 
             {/* ── Sort ── */}
-            <div className="flex items-center justify-between mt-3 mb-2 pt-2 border-t border-border/40">
-              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Sort</span>
+            <div className="flex items-center justify-between mt-3 mb-2 pt-2 border-t border-border">
+              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-fg-subtle">Sort</span>
               <Button variant="ghost" size="sm" className="h-6 px-1.5 text-xs gap-1" onClick={addSort}>
                 <Plus className="h-3 w-3" /> Add
               </Button>
             </div>
             {sorts.length === 0 ? (
-              <p className="text-xs text-muted-foreground px-1 pb-2">No sort on this view.</p>
+              <p className="text-xs text-fg-subtle px-1 pb-2">No sort on this view.</p>
             ) : (
               <div className="space-y-2">
                 {sorts.map((s) => (
                   <div key={s.id} className="flex items-center gap-1.5">
                     <select
-                      className="h-7 text-xs bg-background border border-input rounded-md px-1.5 font-mono w-[38%]"
+                      className="h-7 text-xs text-foreground bg-elev-2 border border-input rounded-md px-1.5 font-mono w-[38%]"
                       value={s.column}
                       onChange={(e) => patchSort(s.id, { column: e.target.value })}
                     >
@@ -174,7 +173,7 @@ export function FilterBar({
                       ))}
                     </select>
                     <select
-                      className="h-7 text-xs bg-background border border-input rounded-md px-1.5 flex-1"
+                      className="h-7 text-xs text-foreground bg-elev-2 border border-input rounded-md px-1.5 flex-1"
                       value={s.dir}
                       onChange={(e) => patchSort(s.id, { dir: e.target.value as SortDir })}
                     >
@@ -182,7 +181,7 @@ export function FilterBar({
                       <option value="desc">descending</option>
                     </select>
                     <button
-                      className="text-muted-foreground/50 hover:text-red-400 shrink-0 px-0.5"
+                      className="text-fg-subtle hover:text-error shrink-0 px-0.5 transition-colors"
                       onClick={() => removeSort(s.id)}
                     >
                       <X className="h-3.5 w-3.5" />
@@ -192,7 +191,7 @@ export function FilterBar({
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-1.5 mt-3 pt-2 border-t border-border/40">
+            <div className="flex items-center justify-end gap-1.5 mt-3 pt-2 border-t border-border">
               <Button
                 variant="ghost" size="sm" className="h-7 px-2 text-xs"
                 onClick={clear}
@@ -211,44 +210,42 @@ export function FilterBar({
       {/* Active chips */}
       <div className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {noChips ? (
-          <span className="text-xs text-muted-foreground/60">{emptyText}</span>
+          <span className="text-xs text-fg-subtle">{emptyText}</span>
         ) : (
           <>
             {applied.map((f) => (
-              <Badge
+              <span
                 key={f.id}
-                variant="outline"
-                className="h-6 px-2 gap-1 border-border/50 font-mono text-[11px] shrink-0"
+                className="inline-flex items-center h-6 px-2 gap-1 rounded-md border border-border bg-elev-2 font-mono text-[11px] shrink-0"
               >
-                <span className="text-primary">{f.column}</span>
-                <span className="text-muted-foreground">{OP_LABEL[f.op]}</span>
-                <span className="truncate max-w-[140px]">{f.op === "is" ? (f.value || "NULL") : f.value}</span>
+                <span className="text-fg-subtle">{f.column}</span>
+                <span className="text-fg-subtle/80">{OP_LABEL[f.op]}</span>
+                <span className="truncate max-w-[140px] text-foreground">{f.op === "is" ? (f.value || "NULL") : f.value}</span>
                 <button
-                  className="text-muted-foreground/50 hover:text-red-400 ml-0.5"
+                  className="text-fg-subtle hover:text-error ml-0.5 transition-colors"
                   onClick={(e) => { e.stopPropagation(); removeFilter(f.id); }}
                 >
-                  <X className="h-3 w-3" />
+                  <X className="size-3" />
                 </button>
-              </Badge>
+              </span>
             ))}
             {appliedSorts.map((s) => (
-              <Badge
+              <span
                 key={s.id}
-                variant="outline"
-                className="h-6 px-2 gap-1 border-border/50 font-mono text-[11px] shrink-0"
+                className="inline-flex items-center h-6 px-2 gap-1 rounded-md border border-border bg-elev-2 font-mono text-[11px] shrink-0"
               >
-                <ArrowUpDown className="h-3 w-3 text-muted-foreground" />
-                <span className="text-primary">{s.column}</span>
+                <ArrowUpDown className="size-3 text-fg-subtle" />
+                <span className="text-foreground">{s.column}</span>
                 {s.dir === "desc"
-                  ? <ArrowDown className="h-3 w-3 text-muted-foreground" />
-                  : <ArrowUp className="h-3 w-3 text-muted-foreground" />}
+                  ? <ArrowDown className="size-3 text-fg-subtle" />
+                  : <ArrowUp className="size-3 text-fg-subtle" />}
                 <button
-                  className="text-muted-foreground/50 hover:text-red-400 ml-0.5"
+                  className="text-fg-subtle hover:text-error ml-0.5 transition-colors"
                   onClick={(e) => { e.stopPropagation(); removeSort(s.id); }}
                 >
-                  <X className="h-3 w-3" />
+                  <X className="size-3" />
                 </button>
-              </Badge>
+              </span>
             ))}
           </>
         )}

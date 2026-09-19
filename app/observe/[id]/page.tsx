@@ -169,22 +169,22 @@ function normalizeStatus(s: string | undefined): ServiceStatus {
 function eventTone(level: string): string {
   if (["critical", "error", "down", "failed", "fail"].some((k) => level.includes(k)))
     return "border-destructive text-destructive";
-  if (["warn", "degrad"].some((k) => level.includes(k))) return "border-amber-500 text-amber-500";
-  return "border-emerald-500 text-emerald-500";
+  if (["warn", "degrad"].some((k) => level.includes(k))) return "border-warn text-warn";
+  return "border-ok text-ok";
 }
 
 const STATUS_CONFIG = {
   healthy: {
     label: "Healthy",
     icon: CheckCircle2,
-    badge: "border-emerald-500 text-emerald-500",
-    dot: "bg-emerald-500",
+    badge: "border-ok text-ok",
+    dot: "bg-ok",
   },
   degraded: {
     label: "Degraded",
     icon: AlertTriangle,
-    badge: "border-amber-500 text-amber-500",
-    dot: "bg-amber-500 animate-pulse",
+    badge: "border-warn text-warn",
+    dot: "bg-warn animate-pulse",
   },
   critical: {
     label: "Critical",
@@ -263,7 +263,7 @@ function StatCard({
         <div className={cn("text-2xl font-bold tabular-nums", color)}>{value}</div>
         {sub && (
           <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
-            {trend === "up" && <TrendingUp className="h-3 w-3 text-emerald-500" />}
+            {trend === "up" && <TrendingUp className="h-3 w-3 text-ok" />}
             {trend === "down" && <TrendingDown className="h-3 w-3 text-destructive" />}
             {sub}
           </p>
@@ -945,9 +945,9 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                       icon={Activity}
                       color={
                         uptime >= service.slo.uptimePct
-                          ? "text-emerald-500"
+                          ? "text-ok"
                           : uptime >= 99
-                            ? "text-amber-500"
+                            ? "text-warn"
                             : "text-destructive"
                       }
                     />
@@ -961,8 +961,8 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                         errorRate > service.slo.errorRatePct
                           ? "text-destructive"
                           : errorRate > 0
-                            ? "text-amber-500"
-                            : "text-emerald-500"
+                            ? "text-warn"
+                            : "text-ok"
                       }
                     />
                     <StatCard
@@ -1161,7 +1161,7 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                           Metric Mapping
                         </div>
                         {Object.keys(mapping).length === 0 ? (
-                          <p className="text-xs text-amber-500">
+                          <p className="text-xs text-warn">
                             No metrics mapped — this service records nothing on each scrape.
                           </p>
                         ) : (

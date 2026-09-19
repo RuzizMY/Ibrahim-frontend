@@ -16,15 +16,14 @@ import ReactFlow, {
   type Node,
 } from "reactflow";
 import "reactflow/dist/style.css";
-import { AlertTriangle, Loader2, Play, Plus, Save, Trash2 } from "lucide-react";
+import { AlertTriangle, Loader2, Lock, Play, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "@/components/api/toast";
 
-import { Badge } from "@/components/ui/badge";
+import { EmptyState, Meta, Panel, StatusDot, StatusPill, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import {
   useCreateServicePriority,
   useDeleteServicePriority,
@@ -45,11 +44,11 @@ import {
   type SheddingSettingsInput,
 } from "@/lib/api/endpoints/shedding";
 
-const TIER_COLOR: Record<ServiceTier, string> = {
-  critical: "border-destructive text-destructive",
-  high: "border-amber-500 text-amber-500",
-  medium: "border-primary text-primary",
-  low: "border-border text-muted-foreground",
+const TIER_STATUS: Record<ServiceTier, Status> = {
+  critical: "error",
+  high: "warn",
+  medium: "info",
+  low: "neutral",
 };
 
 /** Column per tier, least important on the left — the order the controller walks. */
@@ -91,18 +90,21 @@ export function ServicePriorityEditor({ nodeId }: { nodeId: string }) {
           label: (
             <div className="space-y-1 text-left">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-medium">{entry.service}</span>
+                <StatusDot status={TIER_STATUS[entry.tier]} />
+                <span className="truncate font-mono text-xs text-foreground">{entry.service}</span>
                 {entry.shed && (
-                  <Badge variant="outline" className="border-amber-500 px-1 py-0 text-[10px] text-amber-500">
+                  <StatusPill status="warn" className="ml-auto">
                     shed
-                  </Badge>
+                  </StatusPill>
                 )}
               </div>
-              <div className="text-[10px] text-muted-foreground">
+              <div className="font-mono text-[11px] text-fg-subtle">
                 {entry.tier} · {entry.kind}
               </div>
               {entry.blockedReason && (
-                <div className="text-[10px] leading-tight text-muted-foreground">🔒 blocked</div>
+                <div className="flex items-center gap-1 font-mono text-[11px] leading-tight text-fg-subtle">
+                  <Lock className="h-3 w-3" /> blocked
+                </div>
               )}
             </div>
           ),
@@ -112,9 +114,9 @@ export function ServicePriorityEditor({ nodeId }: { nodeId: string }) {
           borderRadius: 8,
           fontSize: 12,
           padding: 8,
-          background: "var(--card)",
+          background: "var(--elev-2)",
           color: "var(--foreground)",
-          border: `1px solid ${entry.shed ? "var(--color-amber-500, #f59e0b)" : "var(--border)"}`,
+          border: `1px solid ${entry.shed ? "var(--warn)" : "var(--border)"}`,
           opacity: entry.shed ? 0.6 : 1,
         },
       };
@@ -175,36 +177,31 @@ export function ServicePriorityEditor({ nodeId }: { nodeId: string }) {
   }
 
   const live = settings?.enabled && !settings.dryRun;
+  const events = eventsQuery.data?.items ?? [];
+  const blocked = (plan?.order ?? []).filter((e) => e.blockedReason && !e.shed);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* status ------------------------------------------------------------- */}
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge
-          variant="outline"
-          className={
-            live
-              ? "border-amber-500 text-amber-500"
-              : settings?.enabled
-                ? "border-primary text-primary"
-                : "border-border text-muted-foreground"
-          }
-        >
+      <div className="flex flex-wrap items-center gap-3">
+        <StatusPill status={live ? "warn" : settings?.enabled ? "info" : "neutral"}>
           {live ? "live — will stop services" : settings?.enabled ? "shadow mode" : "disabled"}
-        </Badge>
-        {stateQuery.data?.lastValue != null && (
-          <span className="text-xs text-muted-foreground">
-            {settings?.metric} {stateQuery.data.lastValue.toFixed(1)}%
-          </span>
-        )}
-        {plan?.nextShed && (
-          <span className="text-xs text-muted-foreground">
-            next shed: <span className="text-foreground">{plan.nextShed.service}</span>
-          </span>
-        )}
-        {plan && !plan.nextShed && (
-          <span className="text-xs text-muted-foreground">nothing is currently sheddable</span>
-        )}
+        </StatusPill>
+        <Meta
+          parts={[
+            stateQuery.data?.lastValue != null && (
+              <span className="tabular-nums">
+                {settings?.metric} {stateQuery.data.lastValue.toFixed(1)}%
+              </span>
+            ),
+            plan?.nextShed && (
+              <span>
+                next shed: <span className="text-foreground">{plan.nextShed.service}</span>
+              </span>
+            ),
+            plan && !plan.nextShed && "nothing is currently sheddable",
+          ]}
+        />
         <Button size="sm" variant="outline" className="ml-auto" onClick={runTick} disabled={evaluate.isPending}>
           {evaluate.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
           Evaluate now
@@ -212,15 +209,14 @@ export function ServicePriorityEditor({ nodeId }: { nodeId: string }) {
       </div>
 
       {/* graph --------------------------------------------------------------- */}
-      <div className="h-[280px] rounded-lg border border-border/60 bg-muted/20">
+      <div className="h-[280px] overflow-hidden rounded-lg border border-border bg-elev-2">
         {nodes.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-1 text-center">
-            <AlertTriangle className="h-5 w-5 text-muted-foreground" />
-            <p className="text-sm font-medium">No priority rows</p>
-            <p className="text-xs text-muted-foreground">
-              Shedding does nothing until services are tiered — add one below.
-            </p>
-          </div>
+          <EmptyState
+            className="h-full py-0"
+            icon={<AlertTriangle />}
+            title="No priority rows"
+            description="Shedding does nothing until services are tiered — add one below."
+          />
         ) : (
           <ReactFlow nodes={nodes} edges={edges} fitView proOptions={{ hideAttribution: true }}>
             <Background gap={16} className="text-border" />
@@ -230,70 +226,80 @@ export function ServicePriorityEditor({ nodeId }: { nodeId: string }) {
       </div>
 
       {/* blocked reasons: the arrow says there is an edge, not why it matters -- */}
-      {plan?.order.some((e) => e.blockedReason && !e.shed) && (
-        <div className="space-y-1 rounded-lg border border-border/60 bg-muted/30 p-3 text-xs">
-          {plan.order
-            .filter((e) => e.blockedReason && !e.shed)
-            .map((e) => (
+      {blocked.length > 0 && (
+        <div className="flex items-start gap-2 rounded-md border border-border bg-warn/12 p-3 text-xs">
+          <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" />
+          <div className="space-y-1">
+            {blocked.map((e) => (
               <div key={e.service} className="text-muted-foreground">
-                <span className="text-foreground">{e.service}</span> is not sheddable — {e.blockedReason}
+                <span className="font-mono text-foreground">{e.service}</span> is not sheddable — {e.blockedReason}
               </div>
             ))}
+          </div>
         </div>
       )}
 
       {/* services ------------------------------------------------------------ */}
-      <div className="space-y-2">
-        <Label className="text-xs">Services</Label>
-        <div className="space-y-1">
-          {(plan?.order ?? []).map((entry) => (
-            <div
-              key={entry.service}
-              className="flex items-center gap-2 rounded-md border border-border/60 px-2 py-1.5 text-xs"
-            >
-              <Badge variant="outline" className={`${TIER_COLOR[entry.tier]} px-1.5 py-0 text-[10px]`}>
-                {entry.tier}
-              </Badge>
-              <span className="font-medium">{entry.service}</span>
-              <span className="text-muted-foreground">{entry.kind}</span>
-              {entry.dependsOn.length > 0 && (
-                <span className="text-muted-foreground">needs {entry.dependsOn.join(", ")}</span>
-              )}
-              <Button
-                size="icon"
-                variant="ghost"
-                className="ml-auto h-6 w-6"
-                onClick={async () => {
-                  const match = servicesQuery.data?.items.find((s) => s.service === entry.service);
-                  if (!match) return;
-                  try {
-                    await deleteService.mutateAsync(match.id);
-                    toast.success("Service removed");
-                  } catch (err) {
-                    toast.error(isApiError(err) ? err.message : "Failed to remove service");
-                  }
-                }}
+      <Panel
+        title="Services"
+        meta={<span className="tabular-nums">{plan?.order.length ?? 0} tiered · shed order</span>}
+      >
+        {(plan?.order ?? []).length > 0 && (
+          <ul className="-mx-1 mb-3 divide-y divide-border">
+            {(plan?.order ?? []).map((entry) => (
+              <li
+                key={entry.service}
+                className="flex h-9 items-center gap-3 rounded-md px-2 text-xs transition-colors hover:bg-elev-3"
               >
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          ))}
-        </div>
+                <StatusDot status={entry.shed ? "warn" : TIER_STATUS[entry.tier]} />
+                <span className="truncate font-mono text-foreground">{entry.service}</span>
+                <span className="hidden whitespace-nowrap font-mono text-[11px] text-fg-subtle sm:inline">
+                  {entry.kind}
+                </span>
+                {entry.dependsOn.length > 0 && (
+                  <span className="hidden truncate font-mono text-[11px] text-fg-subtle sm:inline">
+                    needs {entry.dependsOn.join(", ")}
+                  </span>
+                )}
+                <StatusPill status={TIER_STATUS[entry.tier]} className="ml-auto w-[74px] justify-center">
+                  {entry.tier}
+                </StatusPill>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-6 w-6 text-fg-subtle hover:text-error"
+                  onClick={async () => {
+                    const match = servicesQuery.data?.items.find((s) => s.service === entry.service);
+                    if (!match) return;
+                    try {
+                      await deleteService.mutateAsync(match.id);
+                      toast.success("Service removed");
+                    } catch (err) {
+                      toast.error(isApiError(err) ? err.message : "Failed to remove service");
+                    }
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
 
         <div className="flex flex-wrap items-end gap-2">
-          <div className="min-w-40 flex-1">
-            <Label className="text-xs">Service</Label>
+          <div className="min-w-40 flex-1 space-y-1">
+            <Label className="text-[11px] text-fg-subtle">Service</Label>
             <Input
               value={newService}
               onChange={(e) => setNewService(e.target.value)}
               placeholder="nginx / container / pm2 process"
-              className="h-8"
+              className="h-8 font-mono text-xs"
             />
           </div>
-          <div>
-            <Label className="text-xs">Tier</Label>
+          <div className="space-y-1">
+            <Label className="text-[11px] text-fg-subtle">Tier</Label>
             <Select value={newTier} onValueChange={(v) => setNewTier((v ?? "low") as ServiceTier)}>
-              <SelectTrigger className="h-8 w-28">
+              <SelectTrigger className="h-8 w-28 font-mono text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -305,10 +311,10 @@ export function ServicePriorityEditor({ nodeId }: { nodeId: string }) {
               </SelectContent>
             </Select>
           </div>
-          <div>
-            <Label className="text-xs">Kind</Label>
+          <div className="space-y-1">
+            <Label className="text-[11px] text-fg-subtle">Kind</Label>
             <Select value={newKind} onValueChange={(v) => setNewKind((v ?? "systemd") as ServiceKind)}>
-              <SelectTrigger className="h-8 w-28">
+              <SelectTrigger className="h-8 w-28 font-mono text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -320,13 +326,13 @@ export function ServicePriorityEditor({ nodeId }: { nodeId: string }) {
               </SelectContent>
             </Select>
           </div>
-          <div>
-            <Label className="text-xs">Depends on</Label>
+          <div className="space-y-1">
+            <Label className="text-[11px] text-fg-subtle">Depends on</Label>
             <Select
               value={newDeps[0] ?? ""}
               onValueChange={(v) => setNewDeps(v ? [v] : [])}
             >
-              <SelectTrigger className="h-8 w-36">
+              <SelectTrigger className="h-8 w-36 font-mono text-xs">
                 <SelectValue placeholder="none" />
               </SelectTrigger>
               <SelectContent>
@@ -343,140 +349,144 @@ export function ServicePriorityEditor({ nodeId }: { nodeId: string }) {
             Add
           </Button>
         </div>
-      </div>
-
-      <Separator />
+      </Panel>
 
       {/* thresholds ---------------------------------------------------------- */}
-      <div className="space-y-3">
-        <Label className="text-xs">Controller</Label>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <NumberField
-            label="Shed above %"
-            value={Number(value("shedThreshold") ?? 85)}
-            onChange={(v) => setDraft((d) => ({ ...d, shedThreshold: v }))}
-          />
-          <NumberField
-            label="Restore below %"
-            value={Number(value("restoreThreshold") ?? 65)}
-            onChange={(v) => setDraft((d) => ({ ...d, restoreThreshold: v }))}
-          />
-          <div>
-            <Label className="text-xs">Metric</Label>
-            <Select
-              value={String(value("metric") ?? "memory")}
-              onValueChange={(v) => setDraft((d) => ({ ...d, metric: (v ?? "memory") as "cpu" | "memory" | "disk" }))}
-            >
-              <SelectTrigger className="h-8">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {["memory", "cpu", "disk"].map((m) => (
-                  <SelectItem key={m} value={m}>
-                    {m}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+      <Panel
+        title="Controller"
+        meta={
+          <span className="tabular-nums">
+            shed &gt;{Number(value("shedThreshold") ?? 85)}% · restore &lt;{Number(value("restoreThreshold") ?? 65)}%
+          </span>
+        }
+      >
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <NumberField
+              label="Shed above %"
+              value={Number(value("shedThreshold") ?? 85)}
+              onChange={(v) => setDraft((d) => ({ ...d, shedThreshold: v }))}
+            />
+            <NumberField
+              label="Restore below %"
+              value={Number(value("restoreThreshold") ?? 65)}
+              onChange={(v) => setDraft((d) => ({ ...d, restoreThreshold: v }))}
+            />
+            <div className="space-y-1">
+              <Label className="text-[11px] text-fg-subtle">Metric</Label>
+              <Select
+                value={String(value("metric") ?? "memory")}
+                onValueChange={(v) => setDraft((d) => ({ ...d, metric: (v ?? "memory") as "cpu" | "memory" | "disk" }))}
+              >
+                <SelectTrigger className="h-8 font-mono text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {["memory", "cpu", "disk"].map((m) => (
+                    <SelectItem key={m} value={m}>
+                      {m}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <NumberField
+              label="Sustain (s)"
+              value={Number(value("sustainSeconds") ?? 300)}
+              onChange={(v) => setDraft((d) => ({ ...d, sustainSeconds: v }))}
+            />
+            <NumberField
+              label="Settle (s)"
+              value={Number(value("settleSeconds") ?? 600)}
+              onChange={(v) => setDraft((d) => ({ ...d, settleSeconds: v }))}
+            />
+            <NumberField
+              label="Min dwell (s)"
+              value={Number(value("minDwellSeconds") ?? 120)}
+              onChange={(v) => setDraft((d) => ({ ...d, minDwellSeconds: v }))}
+            />
           </div>
-          <NumberField
-            label="Sustain (s)"
-            value={Number(value("sustainSeconds") ?? 300)}
-            onChange={(v) => setDraft((d) => ({ ...d, sustainSeconds: v }))}
-          />
-          <NumberField
-            label="Settle (s)"
-            value={Number(value("settleSeconds") ?? 600)}
-            onChange={(v) => setDraft((d) => ({ ...d, settleSeconds: v }))}
-          />
-          <NumberField
-            label="Min dwell (s)"
-            value={Number(value("minDwellSeconds") ?? 120)}
-            onChange={(v) => setDraft((d) => ({ ...d, minDwellSeconds: v }))}
-          />
+
+          <p className="text-[11px] text-fg-subtle">
+            Restore threshold sits below the shed threshold on purpose — a single number flaps a service on
+            and off around the boundary.
+          </p>
+
+          <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+            <Button size="sm" onClick={() => saveSettings(draft)} disabled={updateSettings.isPending}>
+              {updateSettings.isPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="h-3.5 w-3.5" />
+              )}
+              Save
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => saveSettings({ enabled: !settings?.enabled })}
+              disabled={updateSettings.isPending}
+            >
+              {settings?.enabled ? "Disable controller" : "Enable controller"}
+            </Button>
+            {/* leaving shadow mode is the moment this can stop a service — it costs a
+                second confirmation, the same way a remediation policy going live does */}
+            <Button
+              size="sm"
+              variant={settings?.dryRun ? "outline" : "ghost"}
+              disabled={updateSettings.isPending}
+              onClick={() => {
+                if (
+                  settings?.dryRun &&
+                  !window.confirm(
+                    "Leave shadow mode? The controller will start stopping services on this host when it is under pressure.",
+                  )
+                ) {
+                  return;
+                }
+                void saveSettings({ dryRun: !settings?.dryRun });
+              }}
+            >
+              {settings?.dryRun ? "Go live" : "Back to shadow mode"}
+            </Button>
+          </div>
         </div>
-
-        <p className="text-xs text-muted-foreground">
-          Restore threshold sits below the shed threshold on purpose — a single number flaps a service on
-          and off around the boundary.
-        </p>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" onClick={() => saveSettings(draft)} disabled={updateSettings.isPending}>
-            {updateSettings.isPending ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Save className="h-3.5 w-3.5" />
-            )}
-            Save
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => saveSettings({ enabled: !settings?.enabled })}
-            disabled={updateSettings.isPending}
-          >
-            {settings?.enabled ? "Disable controller" : "Enable controller"}
-          </Button>
-          {/* leaving shadow mode is the moment this can stop a service — it costs a
-              second confirmation, the same way a remediation policy going live does */}
-          <Button
-            size="sm"
-            variant={settings?.dryRun ? "outline" : "ghost"}
-            disabled={updateSettings.isPending}
-            onClick={() => {
-              if (
-                settings?.dryRun &&
-                !window.confirm(
-                  "Leave shadow mode? The controller will start stopping services on this host when it is under pressure.",
-                )
-              ) {
-                return;
-              }
-              void saveSettings({ dryRun: !settings?.dryRun });
-            }}
-          >
-            {settings?.dryRun ? "Go live" : "Back to shadow mode"}
-          </Button>
-        </div>
-      </div>
-
-      <Separator />
+      </Panel>
 
       {/* event log ------------------------------------------------------------ */}
-      <div className="space-y-2">
-        <Label className="text-xs">Recent actions</Label>
-        {(eventsQuery.data?.items ?? []).length === 0 ? (
-          <p className="text-xs text-muted-foreground">The controller has not acted on this node yet.</p>
+      <Panel title="Recent actions" meta={<span className="tabular-nums">last {events.length}</span>}>
+        {events.length === 0 ? (
+          <p className="text-xs text-fg-subtle">The controller has not acted on this node yet.</p>
         ) : (
-          <div className="space-y-1">
-            {(eventsQuery.data?.items ?? []).map((event) => (
-              <div key={event.id} className="rounded-md border border-border/60 px-2 py-1.5 text-xs">
-                <div className="flex items-center gap-2">
-                  <Badge
-                    variant="outline"
-                    className={
-                      event.action === "shed"
-                        ? "border-amber-500 px-1.5 py-0 text-[10px] text-amber-500"
-                        : event.action === "restore"
-                          ? "border-emerald-500 px-1.5 py-0 text-[10px] text-emerald-500"
-                          : "border-border px-1.5 py-0 text-[10px] text-muted-foreground"
-                    }
-                  >
-                    {event.action}
-                  </Badge>
-                  {event.service && <span className="font-medium">{event.service}</span>}
-                  {event.dryRun && <span className="text-muted-foreground">(shadow)</span>}
-                  <span className="ml-auto text-muted-foreground">
-                    {new Date(event.createdAt).toLocaleTimeString()}
-                  </span>
+          <ul className="-mx-1">
+            {events.map((event) => (
+              <li
+                key={event.id}
+                className="flex min-h-[52px] items-center gap-3 rounded-md border-b border-border px-2.5 py-1.5 text-[13px] transition-colors last:border-b-0 hover:bg-elev-3"
+              >
+                <StatusPill
+                  status={event.action === "shed" ? "warn" : event.action === "restore" ? "ok" : "neutral"}
+                  className="w-[74px] justify-center"
+                >
+                  {event.action}
+                </StatusPill>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-foreground">
+                    {event.service && <span className="font-mono">{event.service}</span>}
+                    {event.dryRun && <span className="ml-2 font-mono text-[11px] text-fg-subtle">(shadow)</span>}
+                  </p>
+                  <p className="truncate text-[11px] text-fg-subtle" title={event.reason}>
+                    {event.reason}
+                  </p>
                 </div>
-                <p className="mt-0.5 text-muted-foreground">{event.reason}</p>
-              </div>
+                <span className="shrink-0 font-mono text-[11px] tabular-nums text-fg-subtle">
+                  {new Date(event.createdAt).toLocaleTimeString()}
+                </span>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
-      </div>
+      </Panel>
     </div>
   );
 }
@@ -491,11 +501,11 @@ function NumberField({
   onChange: (value: number) => void;
 }) {
   return (
-    <div>
-      <Label className="text-xs">{label}</Label>
+    <div className="space-y-1">
+      <Label className="text-[11px] text-fg-subtle">{label}</Label>
       <Input
         type="number"
-        className="h-8"
+        className="h-8 font-mono text-xs tabular-nums"
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
       />

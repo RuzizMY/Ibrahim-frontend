@@ -60,13 +60,13 @@ import { AlertRuleSheet } from "./AlertRuleSheet";
 
 const severityTone: Record<Severity, string> = {
   critical: "border-destructive text-destructive",
-  warning: "border-amber-500 text-amber-500",
+  warning: "border-warn text-warn",
   info: "border-primary text-primary",
 };
 
 const stateTone: Record<string, string> = {
-  ok: "border-emerald-500 text-emerald-500",
-  pending: "border-amber-500 text-amber-500",
+  ok: "border-ok text-ok",
+  pending: "border-warn text-warn",
   firing: "border-destructive text-destructive",
 };
 
@@ -418,7 +418,7 @@ export function ServiceAlerts({ service }: { service: MonitoredService }) {
                         {rule.channels.some((c) => c.template) && " · custom message"}
                       </span>
                     ) : (
-                      <span className="flex items-center gap-1 text-amber-500">
+                      <span className="flex items-center gap-1 text-warn">
                         <BellOff className="h-3 w-3" />
                         no integration
                       </span>

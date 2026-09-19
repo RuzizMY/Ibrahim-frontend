@@ -50,8 +50,8 @@ const ALL_SCOPES: TokenScope[] = [
 function tokenStatus(t: ApiToken): { label: string; className: string } {
   if (t.revokedAt) return { label: "revoked", className: "border-destructive text-destructive" };
   if (t.expiresAt && new Date(t.expiresAt).getTime() < Date.now())
-    return { label: "expired", className: "border-amber-500 text-amber-500" };
-  return { label: "active", className: "border-emerald-500 text-emerald-500" };
+    return { label: "expired", className: "border-warn text-warn" };
+  return { label: "active", className: "border-ok text-ok" };
 }
 
 function CreateTokenForm({ onCreated }: { onCreated: (plaintext: string) => void }) {
@@ -147,8 +147,8 @@ function PlaintextBanner({ token, onDismiss }: { token: string; onDismiss: () =>
     setTimeout(() => setCopied(false), 2000);
   };
   return (
-    <div className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-4 space-y-2">
-      <div className="flex items-center gap-2 text-amber-500">
+    <div className="rounded-xl border border-warn/40 bg-warn/5 p-4 space-y-2">
+      <div className="flex items-center gap-2 text-warn">
         <TriangleAlert className="h-4 w-4" />
         <p className="text-sm font-medium">Copy this token now — it won't be shown again.</p>
       </div>
@@ -157,7 +157,7 @@ function PlaintextBanner({ token, onDismiss }: { token: string; onDismiss: () =>
           {token}
         </code>
         <Button variant="outline" size="sm" onClick={copy}>
-          {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+          {copied ? <Check className="h-3.5 w-3.5 text-ok" /> : <Copy className="h-3.5 w-3.5" />}
           {copied ? "Copied" : "Copy"}
         </Button>
         <Button variant="ghost" size="sm" onClick={onDismiss}>

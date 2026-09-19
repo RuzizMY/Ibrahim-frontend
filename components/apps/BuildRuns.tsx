@@ -84,8 +84,8 @@ export function formatDuration(ms: number | null | undefined): string {
 
 export function RunStatusBadge({ status }: { status: PipelineRunStatus }) {
   const map: Record<PipelineRunStatus, { label: string; cls: string; icon: React.ElementType }> = {
-    ready: { label: "Ready", cls: "border-emerald-500 text-emerald-500", icon: CheckCircle2 },
-    building: { label: "Building", cls: "border-amber-500 text-amber-500", icon: Loader2 },
+    ready: { label: "Ready", cls: "border-ok text-ok", icon: CheckCircle2 },
+    building: { label: "Building", cls: "border-warn text-warn", icon: Loader2 },
     error: { label: "Error", cls: "border-destructive text-destructive", icon: XCircle },
     queued: { label: "Queued", cls: "border-border text-muted-foreground", icon: Clock },
     canceled: { label: "Canceled", cls: "border-border text-muted-foreground", icon: Ban },
@@ -294,7 +294,7 @@ export function RunDetailPanel({ run }: { run: PipelineRun }) {
               <ScanSummaryBadge summary={release.scanSummary} />
               {/* PLAN_11 R2 §42 — signed is a property of the release, not of the log */}
               {release.signature && (
-                <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+                <Badge variant="outline" className="border-ok text-ok">
                   <ShieldCheck className="mr-1 h-3 w-3" />
                   signed
                 </Badge>

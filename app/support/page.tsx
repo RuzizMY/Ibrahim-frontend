@@ -38,7 +38,7 @@ function StatCard({
     tone === "destructive" && value > 0
       ? "text-destructive"
       : tone === "warning" && value > 0
-        ? "text-amber-500"
+        ? "text-warn"
         : "text-foreground";
   return (
     <Link href={href}>

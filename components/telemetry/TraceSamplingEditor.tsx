@@ -69,7 +69,7 @@ export function TraceSamplingEditor({ nodeId, data }: { nodeId: string; data: No
           Trace sampling
         </h3>
         {active ? (
-          <Badge variant="outline" className="border-amber-500 text-amber-500">
+          <Badge variant="outline" className="border-warn text-warn">
             keeping {current.percent}% + errors{current.slowMs ? " + slow" : ""}
           </Badge>
         ) : (

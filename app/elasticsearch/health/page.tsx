@@ -21,8 +21,8 @@ function toStatus(value: unknown): "green" | "yellow" | "red" | "unknown" {
 }
 
 const STATUS_STYLES: Record<string, { text: string; color: string }> = {
-  green: { text: "Green", color: "text-emerald-500" },
-  yellow: { text: "Yellow", color: "text-amber-500" },
+  green: { text: "Green", color: "text-ok" },
+  yellow: { text: "Yellow", color: "text-warn" },
   red: { text: "Red", color: "text-destructive" },
   unknown: { text: "Unknown", color: "text-muted-foreground" },
 };
@@ -49,9 +49,9 @@ export default function ClusterHealthPage() {
   const statusStyle = STATUS_STYLES[status] ?? STATUS_STYLES.unknown;
 
   const shardData = [
-    { name: "Started", value: activeShards, color: "var(--emerald-500)" },
+    { name: "Started", value: activeShards, color: "var(--ok)" },
     { name: "Unassigned", value: unassignedShards, color: "var(--destructive)" },
-    { name: "Relocating", value: relocatingShards, color: "var(--amber-500)" },
+    { name: "Relocating", value: relocatingShards, color: "var(--warn)" },
     { name: "Initializing", value: initializingShards, color: "var(--blue-500)" },
   ].filter((entry) => entry.value > 0);
 

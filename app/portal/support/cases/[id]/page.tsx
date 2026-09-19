@@ -105,7 +105,7 @@ function CaseDetail({ id }: { id: string }) {
       )}
 
       {c.status === "resolved" && (
-        <Card className="border-emerald-500/30 bg-emerald-500/5">
+        <Card className="border-ok/30 bg-ok/5">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">Is this resolved?</CardTitle>
           </CardHeader>
@@ -221,7 +221,7 @@ function CaseDetail({ id }: { id: string }) {
             {c.tasks.map((task) => (
               <div key={task.id} className="flex items-center gap-2 py-1 text-sm">
                 {task.done ? (
-                  <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                  <CheckCircle2 className="h-4 w-4 text-ok" />
                 ) : (
                   <Circle className="h-4 w-4 text-muted-foreground" />
                 )}

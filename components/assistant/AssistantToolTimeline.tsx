@@ -74,6 +74,6 @@ function Block({ label, value }: { label: string; value: unknown }) {
 
 function StatusIcon({ status }: { status: string }) {
   if (status === "failed") return <AlertTriangle className="h-3 w-3 text-destructive" />;
-  if (status === "succeeded") return <Check className="h-3 w-3 text-emerald-500" />;
+  if (status === "succeeded") return <Check className="h-3 w-3 text-ok" />;
   return <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />;
 }

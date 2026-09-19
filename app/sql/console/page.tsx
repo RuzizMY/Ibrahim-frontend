@@ -195,7 +195,7 @@ function RowDrawer({
   return (
     <div className="flex flex-col h-full">
       {!editable && (
-        <div className="mx-4 mt-4 flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-[11px] text-amber-500">
+        <div className="mx-4 mt-4 flex items-start gap-2 rounded-md border border-warn/30 bg-warn/10 p-2 text-[11px] text-warn">
           <Lock className="h-3.5 w-3.5 mt-0.5 shrink-0" />
           <span>Read-only — editing needs a single-table SELECT (no joins).</span>
         </div>
@@ -607,10 +607,10 @@ export default function SqlConsolePage() {
               variant="outline"
               className={
                 activeSource.status === "connected"
-                  ? "border-emerald-500 text-emerald-500"
+                  ? "border-ok text-ok"
                   : activeSource.status === "error"
                     ? "border-destructive text-destructive"
-                    : "border-amber-500 text-amber-500"
+                    : "border-warn text-warn"
               }
             >
               {activeSource.status}
@@ -742,7 +742,7 @@ export default function SqlConsolePage() {
                   {activeScript ? (
                     <>
                       {activeScript.name}
-                      {dirty && <span className="ml-1 text-amber-500">• unsaved</span>}
+                      {dirty && <span className="ml-1 text-warn">• unsaved</span>}
                     </>
                   ) : (
                     "Untitled"

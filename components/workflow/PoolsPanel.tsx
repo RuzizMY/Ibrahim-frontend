@@ -131,7 +131,7 @@ export function PoolsPanel() {
                             <div
                               className={cn(
                                 "h-full rounded-full transition-all",
-                                pct >= 100 ? "bg-amber-500" : "bg-emerald-500",
+                                pct >= 100 ? "bg-warn" : "bg-ok",
                               )}
                               style={{ width: `${pct}%` }}
                             />

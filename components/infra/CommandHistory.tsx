@@ -6,7 +6,7 @@
 import { Fragment, useState } from "react";
 import { ChevronDown, ChevronRight, Terminal } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
+import { StatusPill, type Status } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import {
   Table,
@@ -19,16 +19,17 @@ import {
 import { useMembers } from "@/hooks/api/useWorkspaces";
 import { useNodeCommandStream, useNodeCommands } from "@/hooks/api/useInfra";
 import { useAuthStore } from "@/lib/auth-store";
+import { cn } from "@/lib/utils";
 import type { CommandStatus, NodeCommand } from "@/lib/api/endpoints/infra";
 
-const STATUS_CLASS: Record<CommandStatus, string> = {
-  pending: "border-muted-foreground text-muted-foreground",
-  dispatched: "border-primary text-primary",
-  ok: "border-emerald-500 text-emerald-500",
-  failed: "border-destructive text-destructive",
-  rejected: "border-destructive text-destructive",
-  timeout: "border-amber-500 text-amber-500",
-  cancelled: "border-muted-foreground text-muted-foreground",
+const STATUS_TONE: Record<CommandStatus, Status> = {
+  pending: "neutral",
+  dispatched: "info",
+  ok: "ok",
+  failed: "error",
+  rejected: "error",
+  timeout: "warn",
+  cancelled: "neutral",
 };
 
 function when(iso: string | null): string {
@@ -72,11 +73,11 @@ export function CommandHistory({ nodeId }: { nodeId: string }) {
         <TableHeader>
           <TableRow>
             <TableHead className="w-8" />
-            <TableHead>Action</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Actor</TableHead>
-            <TableHead>Issued</TableHead>
-            <TableHead className="text-right">Duration</TableHead>
+            <TableHead>action</TableHead>
+            <TableHead>status</TableHead>
+            <TableHead>actor</TableHead>
+            <TableHead>issued</TableHead>
+            <TableHead className="text-right">duration</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -85,31 +86,33 @@ export function CommandHistory({ nodeId }: { nodeId: string }) {
             return (
               <Fragment key={command.id}>
                 <TableRow
-                  className="cursor-pointer"
+                  className={cn("cursor-pointer hover:bg-elev-3", open && "bg-elev-3")}
                   onClick={() => setExpanded(open ? null : command.id)}
                 >
-                  <TableCell className="text-muted-foreground">
+                  <TableCell className="text-fg-subtle">
                     {open ? (
-                      <ChevronDown className="h-4 w-4" />
+                      <ChevronDown className="size-3.5" />
                     ) : (
-                      <ChevronRight className="h-4 w-4" />
+                      <ChevronRight className="size-3.5" />
                     )}
                   </TableCell>
-                  <TableCell className="font-mono text-xs">{command.action}</TableCell>
+                  <TableCell className="font-mono text-xs text-foreground">{command.action}</TableCell>
                   <TableCell>
-                    <Badge variant="outline" className={STATUS_CLASS[command.status]}>
+                    <StatusPill status={STATUS_TONE[command.status]} className="w-[74px] justify-center">
                       {command.status}
-                    </Badge>
+                    </StatusPill>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">{actorLabel(command)}</TableCell>
-                  <TableCell className="text-muted-foreground">{when(command.issuedAt)}</TableCell>
-                  <TableCell className="text-right tabular-nums text-muted-foreground">
+                  <TableCell className="text-xs text-muted-foreground">{actorLabel(command)}</TableCell>
+                  <TableCell className="font-mono text-[11px] tabular-nums text-fg-subtle">
+                    {when(command.issuedAt)}
+                  </TableCell>
+                  <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">
                     {command.result?.durationMs != null ? `${command.result.durationMs}ms` : "—"}
                   </TableCell>
                 </TableRow>
                 {open && (
-                  <TableRow>
-                    <TableCell colSpan={6} className="bg-muted/30">
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={6} className="bg-elev-2 whitespace-normal">
                       <div className="space-y-3 py-2 text-xs">
                         <div className="grid gap-2 sm:grid-cols-2">
                           <Field label="Command id" value={command.id} mono />
@@ -117,17 +120,27 @@ export function CommandHistory({ nodeId }: { nodeId: string }) {
                             label="Approved by"
                             value={command.approvedBy ?? "— (not a dual-control action)"}
                           />
-                          <Field label="Dispatched" value={when(command.dispatchedAt)} />
-                          <Field label="Settled" value={when(command.settledAt)} />
+                          <Field label="Dispatched" value={when(command.dispatchedAt)} mono />
+                          <Field label="Settled" value={when(command.settledAt)} mono />
                           <Field
                             label="Exit code"
                             value={command.result?.exitCode != null ? String(command.result.exitCode) : "—"}
+                            mono
+                            tone={
+                              command.result?.exitCode == null
+                                ? undefined
+                                : command.result.exitCode === 0
+                                  ? "text-ok"
+                                  : "text-error"
+                            }
                           />
-                          <Field label="Agent" value={command.result?.agentVersion ?? "—"} />
+                          <Field label="Agent" value={command.result?.agentVersion ?? "—"} mono />
                         </div>
                         <Block label="Params" body={JSON.stringify(command.params, null, 2)} />
                         {command.result?.stdout && <Block label="stdout" body={command.result.stdout} />}
-                        {command.result?.stderr && <Block label="stderr" body={command.result.stderr} />}
+                        {command.result?.stderr && (
+                          <Block label="stderr" body={command.result.stderr} className="text-error" />
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -141,20 +154,35 @@ export function CommandHistory({ nodeId }: { nodeId: string }) {
   );
 }
 
-function Field({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+function Field({
+  label,
+  value,
+  mono,
+  tone,
+}: {
+  label: string;
+  value: string;
+  mono?: boolean;
+  tone?: string;
+}) {
   return (
-    <div>
-      <div className="text-muted-foreground">{label}</div>
-      <div className={mono ? "font-mono break-all" : ""}>{value}</div>
+    <div className="min-w-0">
+      <div className="text-[11px] text-fg-subtle">{label}</div>
+      <div className={cn("text-foreground", mono && "font-mono break-all tabular-nums", tone)}>{value}</div>
     </div>
   );
 }
 
-function Block({ label, body }: { label: string; body: string }) {
+function Block({ label, body, className }: { label: string; body: string; className?: string }) {
   return (
     <div className="space-y-1">
-      <div className="text-muted-foreground">{label}</div>
-      <pre className="max-h-48 overflow-auto rounded-md border border-border/60 bg-background p-2 font-mono">
+      <div className="font-mono text-[11px] text-fg-subtle">{label}</div>
+      <pre
+        className={cn(
+          "max-h-48 overflow-auto rounded-md border border-border bg-card p-3 font-mono text-[11px] leading-5 whitespace-pre-wrap break-all text-muted-foreground",
+          className,
+        )}
+      >
         {body}
       </pre>
     </div>

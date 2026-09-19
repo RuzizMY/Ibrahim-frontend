@@ -10,15 +10,15 @@ import { useEffect, useState } from "react";
 import { Loader2, Save, ShieldAlert } from "lucide-react";
 import { toast } from "@/components/api/toast";
 
-import { Badge } from "@/components/ui/badge";
+import { Panel, Pill, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
 import { useNodePolicy, useUpdateNodePolicy } from "@/hooks/api/useInfra";
 import { isApiError } from "@/lib/api";
 import {
   COMMAND_ACTIONS,
+  DESTRUCTIVE_ACTIONS,
   DUAL_CONTROL_ACTIONS,
   type CommandAction,
 } from "@/lib/api/endpoints/infra";
@@ -69,7 +69,7 @@ export function NodePolicyEditor({ nodeId }: { nodeId: string }) {
 
   if (policyQuery.isLoading) {
     return (
-      <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
+      <div className="flex items-center gap-2 p-4 text-[13px] text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" /> Loading policy…
       </div>
     );
@@ -78,126 +78,147 @@ export function NodePolicyEditor({ nodeId }: { nodeId: string }) {
   const droppedDualControl = DUAL_CONTROL_ACTIONS.filter(
     (a) => actions.includes(a) && !approval.includes(a),
   );
+  const enabledCount = COMMAND_ACTIONS.filter((a) => READ_ONLY.includes(a) || actions.includes(a)).length;
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-center gap-2 text-sm">
-        <span className="text-muted-foreground">Policy source:</span>
+    <div className="space-y-4">
+      <div className="flex items-center gap-2 text-xs">
+        <span className="text-fg-subtle">Policy source</span>
         {policy?.explicit ? (
-          <Badge variant="outline" className="border-primary text-primary">
-            explicit
-          </Badge>
+          <StatusPill status="ok">explicit</StatusPill>
         ) : (
-          <Badge variant="outline" className="border-amber-500 text-amber-500">
-            defaults (read-only)
-          </Badge>
+          <StatusPill status="warn">defaults (read-only)</StatusPill>
         )}
       </div>
 
-      <div className="space-y-2">
-        <Label>Allowed actions</Label>
-        <div className="flex flex-wrap gap-2">
+      <Panel
+        title="Allowed actions"
+        meta={
+          <span className="tabular-nums">
+            {enabledCount}/{COMMAND_ACTIONS.length} allowed · {approval.length} dual control
+          </span>
+        }
+      >
+        <div className="flex items-center gap-3 border-b border-border px-2 pb-2 font-mono text-[11px] text-fg-subtle">
+          <span>action</span>
+          <span className="ml-auto w-14 text-center">allow</span>
+          <span className="w-20 text-center">2nd approver</span>
+        </div>
+        <ul className="divide-y divide-border">
           {COMMAND_ACTIONS.map((action) => {
             const locked = READ_ONLY.includes(action);
             const on = locked || actions.includes(action);
+            const needsApproval = approval.includes(action);
+            const dual = DUAL_CONTROL_ACTIONS.includes(action);
+            const dangerous = !dual && DESTRUCTIVE_ACTIONS.includes(action);
             return (
-              <button
+              <li
                 key={action}
-                type="button"
-                disabled={locked}
-                onClick={() => setActions((prev) => toggle(prev, action))}
-                className={[
-                  "rounded-md border px-2 py-1 font-mono text-xs transition-colors",
-                  on
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-border/60 text-muted-foreground hover:border-border",
-                  locked ? "cursor-not-allowed opacity-70" : "",
-                ].join(" ")}
-                title={locked ? "Read-only action — always available" : undefined}
+                className="flex min-h-9 items-center gap-3 rounded-md px-2 py-1.5 text-xs transition-colors hover:bg-elev-3"
               >
-                {action}
-              </button>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={on ? "font-mono text-foreground" : "font-mono text-muted-foreground"}>
+                      {action}
+                    </span>
+                    {dual && <StatusPill status="error">dual control</StatusPill>}
+                    {dangerous && <StatusPill status="warn">dangerous</StatusPill>}
+                  </div>
+                  {locked && (
+                    <p className="text-[11px] text-fg-subtle">Read-only action — always available</p>
+                  )}
+                </div>
+                <span className="flex w-14 justify-center">
+                  <input
+                    type="checkbox"
+                    aria-label={`Allow ${action}`}
+                    className="size-3.5 accent-primary disabled:cursor-not-allowed disabled:opacity-70"
+                    checked={on}
+                    disabled={locked}
+                    title={locked ? "Read-only action — always available" : undefined}
+                    onChange={() => setActions((prev) => toggle(prev, action))}
+                  />
+                </span>
+                <span className="flex w-20 justify-center">
+                  <input
+                    type="checkbox"
+                    aria-label={`Require a second approver for ${action}`}
+                    className="size-3.5 accent-primary"
+                    checked={needsApproval}
+                    onChange={() => setApproval((prev) => toggle(prev, action))}
+                  />
+                </span>
+              </li>
             );
           })}
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Read-only actions ({READ_ONLY.join(", ")}) are always available and cannot be revoked.
+        </ul>
+        <p className="mt-2 text-[11px] text-fg-subtle">
+          Read-only actions (<span className="font-mono">{READ_ONLY.join(", ")}</span>) are always available and
+          cannot be revoked. &ldquo;2nd approver&rdquo; requires a second approver before the action runs.
         </p>
-      </div>
-
-      <Separator />
-
-      <div className="grid gap-5 lg:grid-cols-2">
-        <div className="space-y-2">
-          <Label htmlFor="allowed-services">Allowed services</Label>
-          <Input
-            id="allowed-services"
-            placeholder="nginx, postgresql, redis"
-            value={services}
-            onChange={(e) => setServices(e.target.value)}
-          />
-          <p className="text-xs text-muted-foreground">
-            Comma-separated systemd units. Required before any *-service action will run;{" "}
-            <span className="font-mono">*</span> opts the node into every service.
-          </p>
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="allowed-paths">Allowed paths</Label>
-          <textarea
-            id="allowed-paths"
-            rows={3}
-            className="w-full rounded-md border border-border/60 bg-background p-2 font-mono text-xs"
-            placeholder={"/srv/app\n/var/log/myapp"}
-            value={paths}
-            onChange={(e) => setPaths(e.target.value)}
-          />
-          <p className="text-xs text-muted-foreground">
-            One absolute prefix per line. A prefix matches itself and anything under it —{" "}
-            <span className="font-mono">/srv/app</span> does not allow{" "}
-            <span className="font-mono">/srv/apples</span>.
-          </p>
-        </div>
-      </div>
-
-      <Separator />
-
-      <div className="space-y-2">
-        <Label>Requires a second approver</Label>
-        <div className="flex flex-wrap gap-2">
-          {COMMAND_ACTIONS.map((action) => {
-            const on = approval.includes(action);
-            return (
-              <button
-                key={action}
-                type="button"
-                onClick={() => setApproval((prev) => toggle(prev, action))}
-                className={[
-                  "rounded-md border px-2 py-1 font-mono text-xs transition-colors",
-                  on
-                    ? "border-destructive bg-destructive/10 text-destructive"
-                    : "border-border/60 text-muted-foreground hover:border-border",
-                ].join(" ")}
-              >
-                {action}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      </Panel>
 
       {droppedDualControl.length > 0 && (
-        <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+        <div className="flex items-start gap-2 rounded-md border border-border bg-warn/12 p-3 text-[13px]">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
           <span className="text-muted-foreground">
-            <span className="font-medium text-destructive">
-              {droppedDualControl.join(", ")}
-            </span>{" "}
+            <span className="font-mono text-foreground">{droppedDualControl.join(", ")}</span>{" "}
             {droppedDualControl.length === 1 ? "is" : "are"} enabled without dual control. These are
             remote-code-execution actions — a single operator will be able to run them unreviewed.
           </span>
         </div>
       )}
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel
+          title={<Label htmlFor="allowed-services" className="text-xs">Allowed services</Label>}
+          meta={<span className="tabular-nums">{parseList(services).length} units</span>}
+        >
+          <div className="space-y-2">
+            <Input
+              id="allowed-services"
+              className="font-mono text-xs"
+              placeholder="nginx, postgresql, redis"
+              value={services}
+              onChange={(e) => setServices(e.target.value)}
+            />
+            <p className="text-[11px] text-fg-subtle">
+              Comma-separated systemd units. Required before any *-service action will run;{" "}
+              <span className="font-mono">*</span> opts the node into every service.
+            </p>
+            {parseList(services).length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {parseList(services).map((s) => (
+                  <Pill key={s} className="font-mono text-[11px]">
+                    {s}
+                  </Pill>
+                ))}
+              </div>
+            )}
+          </div>
+        </Panel>
+
+        <Panel
+          title={<Label htmlFor="allowed-paths" className="text-xs">Allowed paths</Label>}
+          meta={<span className="tabular-nums">{parseList(paths).length} prefixes</span>}
+        >
+          <div className="space-y-2">
+            <textarea
+              id="allowed-paths"
+              rows={3}
+              className="w-full rounded-md border border-border bg-background p-2 font-mono text-xs text-foreground placeholder:text-fg-subtle"
+              placeholder={"/srv/app\n/var/log/myapp"}
+              value={paths}
+              onChange={(e) => setPaths(e.target.value)}
+            />
+            <p className="text-[11px] text-fg-subtle">
+              One absolute prefix per line. A prefix matches itself and anything under it —{" "}
+              <span className="font-mono">/srv/app</span> does not allow{" "}
+              <span className="font-mono">/srv/apples</span>.
+            </p>
+          </div>
+        </Panel>
+      </div>
 
       <div className="flex justify-end">
         <Button onClick={() => void save()} disabled={update.isPending}>

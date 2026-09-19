@@ -117,9 +117,9 @@ const CATALOG: CatalogEntry[] = [
 const CATALOG_BY_KIND = Object.fromEntries(CATALOG.map((c) => [c.kind, c])) as Record<WfKind, CatalogEntry>;
 
 const CATEGORY_STYLE: Record<Category, { border: string; icon: string; badge: string }> = {
-  trigger: { border: "border-emerald-500/50", icon: "text-emerald-400", badge: "Trigger" },
+  trigger: { border: "border-ok/50", icon: "text-ok", badge: "Trigger" },
   action:  { border: "border-sky-500/50",     icon: "text-sky-400",     badge: "Action" },
-  logic:   { border: "border-amber-500/50",   icon: "text-amber-400",   badge: "Logic" },
+  logic:   { border: "border-warn/50",   icon: "text-warn",   badge: "Logic" },
 };
 
 
@@ -172,8 +172,8 @@ function configSummary(data: WfNodeData): string {
 // ─── Custom node ──────────────────────────────────────────────────────────
 
 const STATUS_ICON: Record<Exclude<NodeStatus, "idle">, React.ReactNode> = {
-  running: <Loader2 className="h-3.5 w-3.5 text-amber-500 animate-spin" />,
-  success: <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />,
+  running: <Loader2 className="h-3.5 w-3.5 text-warn animate-spin" />,
+  success: <CheckCircle2 className="h-3.5 w-3.5 text-ok" />,
   error: <XCircle className="h-3.5 w-3.5 text-destructive" />,
 };
 
@@ -189,8 +189,8 @@ function WfNode({ data, selected }: NodeProps<WfNodeData>) {
         "rounded-lg border-2 bg-card px-3 py-2.5 w-56 shadow-sm transition-colors",
         style.border,
         selected && "border-primary",
-        data.status === "running" && "border-amber-500",
-        data.status === "success" && "border-emerald-500",
+        data.status === "running" && "border-warn",
+        data.status === "success" && "border-ok",
         data.status === "error" && "border-destructive"
       )}
     >
@@ -208,9 +208,9 @@ function WfNode({ data, selected }: NodeProps<WfNodeData>) {
 
       {isCondition ? (
         <>
-          <Handle id="true" type="source" position={Position.Right} style={{ top: "35%" }} className="!h-2.5 !w-2.5 !bg-emerald-500 !border-background" />
+          <Handle id="true" type="source" position={Position.Right} style={{ top: "35%" }} className="!h-2.5 !w-2.5 !bg-ok !border-background" />
           <Handle id="false" type="source" position={Position.Right} style={{ top: "75%" }} className="!h-2.5 !w-2.5 !bg-destructive !border-background" />
-          <div className="absolute -right-9 top-[24%] text-[9px] font-mono text-emerald-500">true</div>
+          <div className="absolute -right-9 top-[24%] text-[9px] font-mono text-ok">true</div>
           <div className="absolute -right-10 top-[64%] text-[9px] font-mono text-destructive">false</div>
         </>
       ) : (

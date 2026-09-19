@@ -39,7 +39,7 @@ const ROLE_RANK: Record<Role, number> = { viewer: 1, editor: 2, admin: 3, owner:
 
 const ROLE_BADGE: Record<Role, string> = {
   owner: "border-primary text-primary",
-  admin: "border-emerald-500 text-emerald-500",
+  admin: "border-ok text-ok",
   editor: "border-sky-500 text-sky-500",
   viewer: "border-border text-muted-foreground",
 };
@@ -85,7 +85,7 @@ function PasswordField({
         <Wand2 className="h-4 w-4" />
       </Button>
       <Button type="button" variant="outline" size="icon" onClick={copy} disabled={!value} title="Copy">
-        {copied ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />}
+        {copied ? <Check className="h-4 w-4 text-ok" /> : <Copy className="h-4 w-4" />}
       </Button>
     </div>
   );
@@ -183,7 +183,7 @@ function InviteForm({ workspaceId, actorRole }: { workspaceId: string; actorRole
       </div>
 
       {creating && (
-        <div className="space-y-4 rounded-lg border border-amber-500/40 bg-amber-500/5 p-4">
+        <div className="space-y-4 rounded-lg border border-warn/40 bg-warn/5 p-4">
           <p className="text-xs text-muted-foreground">
             No account uses <span className="font-medium text-foreground">{email.trim()}</span> yet. Create one with
             a starting password and give it to them privately. The account only joins this workspace.

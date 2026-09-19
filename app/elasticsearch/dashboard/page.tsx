@@ -92,8 +92,8 @@ interface ChartPoint {
 }
 
 const HEALTH_STYLES: Record<string, { text: string; color: string }> = {
-  green: { text: "Green", color: "text-emerald-500" },
-  yellow: { text: "Yellow", color: "text-amber-500" },
+  green: { text: "Green", color: "text-ok" },
+  yellow: { text: "Yellow", color: "text-warn" },
   red: { text: "Red", color: "text-destructive" },
   unknown: { text: "Unknown", color: "text-muted-foreground" },
 };
@@ -391,12 +391,12 @@ export default function DashboardPage() {
                         translog {primarySettings.translogDurability ?? "request"}
                       </Badge>
                       {primarySettings.blocksWrite && (
-                        <Badge variant="outline" className="border-amber-500 text-amber-500">
+                        <Badge variant="outline" className="border-warn text-warn">
                           writes blocked
                         </Badge>
                       )}
                       {primarySettings.blocksReadOnly && (
-                        <Badge variant="outline" className="border-amber-500 text-amber-500">
+                        <Badge variant="outline" className="border-warn text-warn">
                           read-only
                         </Badge>
                       )}

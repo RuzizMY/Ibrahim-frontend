@@ -39,7 +39,7 @@ export function StaticAssetsCard({ projectId }: { projectId: string }) {
             {baseUrl || "—"}
           </code>
           <Button variant="outline" size="sm" disabled={!baseUrl} onClick={copy}>
-            {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+            {copied ? <Check className="h-3.5 w-3.5 text-ok" /> : <Copy className="h-3.5 w-3.5" />}
             {copied ? "Copied" : "Copy"}
           </Button>
         </div>
@@ -68,7 +68,7 @@ export function StaticAssetsCard({ projectId }: { projectId: string }) {
               className="flex items-center gap-2 rounded-lg border border-border/60 px-2 py-1.5 text-xs"
             >
               {i === 0 ? (
-                <Badge variant="outline" className="border-emerald-500 text-[10px] text-emerald-500">
+                <Badge variant="outline" className="border-ok text-[10px] text-ok">
                   current
                 </Badge>
               ) : (

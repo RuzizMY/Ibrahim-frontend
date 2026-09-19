@@ -62,7 +62,7 @@ export default function FeatureStorePage() {
         </Card>
         <Card>
           <CardContent className="flex items-center gap-3 p-4">
-            <Database className="h-5 w-5 text-emerald-500" />
+            <Database className="h-5 w-5 text-ok" />
             <div>
               <p className="text-2xl font-bold">
                 {countLabel(workflowDatasets.length, workflowDatasetsQuery.isLoading)}
@@ -73,7 +73,7 @@ export default function FeatureStorePage() {
         </Card>
         <Card>
           <CardContent className="flex items-center gap-3 p-4">
-            <Clock className="h-5 w-5 text-amber-500" />
+            <Clock className="h-5 w-5 text-warn" />
             <div>
               <p className="text-2xl font-bold">v1</p>
               <p className="text-xs text-muted-foreground">Metadata-only slice</p>

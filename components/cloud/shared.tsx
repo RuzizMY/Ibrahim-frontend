@@ -35,7 +35,7 @@ export const CLOUD_PROVIDERS: CloudProviderSpec[] = [
   {
     key: "aws",
     label: "AWS",
-    badge: "border-amber-500/50 text-amber-400 bg-amber-500/10",
+    badge: "border-warn/50 text-warn bg-warn/10",
     config: [{ key: "region", label: "Default Region", placeholder: "us-east-1" }],
     secrets: [
       { key: "accessKeyId", label: "Access Key ID", placeholder: "AKIA…" },
@@ -85,9 +85,9 @@ export const CLOUD_PROVIDERS: CloudProviderSpec[] = [
 ];
 
 export const CLOUD_STATUS_DOT: Record<string, string> = {
-  connected: "bg-emerald-500",
+  connected: "bg-ok",
   error: "bg-destructive",
-  unknown: "bg-amber-500",
+  unknown: "bg-warn",
 };
 
 
@@ -152,7 +152,7 @@ export function AccountPicker({
                 : "border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/50",
             )}
           >
-            <span className={cn("h-1.5 w-1.5 rounded-full", CLOUD_STATUS_DOT[a.status] ?? "bg-amber-500")} />
+            <span className={cn("h-1.5 w-1.5 rounded-full", CLOUD_STATUS_DOT[a.status] ?? "bg-warn")} />
             <span className="truncate max-w-[120px]">{a.name}</span>
             <Badge className={cn("text-[9px] border px-1 py-0", spec?.badge)}>{spec?.label ?? a.provider}</Badge>
           </button>

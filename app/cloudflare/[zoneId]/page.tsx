@@ -109,7 +109,7 @@ export default function CloudflareZonePage({ params }: { params: Promise<{ zoneI
                 {zone && <ZoneStatusBadge zone={zone} />}
                 {zone && <PlanBadge plan={zone.plan} />}
                 {zone && zone.developmentMode > 0 && (
-                  <Badge variant="outline" className="border-amber-500 text-amber-500">
+                  <Badge variant="outline" className="border-warn text-warn">
                     development mode
                   </Badge>
                 )}
@@ -199,7 +199,7 @@ export default function CloudflareZonePage({ params }: { params: Promise<{ zoneI
                     </dl>
 
                     {zone.status !== "active" && (
-                      <div className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/8 px-3 py-2.5 text-xs text-amber-500">
+                      <div className="mt-4 rounded-lg border border-warn/30 bg-warn/8 px-3 py-2.5 text-xs text-warn">
                         {zone.status === "pending"
                           ? "Cloudflare is waiting for the domain's name servers to point at it. Until then, nothing here takes effect."
                           : `This zone is ${zone.status}. Settings here may not apply to live traffic.`}

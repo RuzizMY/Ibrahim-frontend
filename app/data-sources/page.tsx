@@ -31,18 +31,18 @@ import { isApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const TYPE_ICON: Partial<Record<ConnectorType, { icon: React.ElementType; color: string }>> = {
-  elasticsearch: { icon: Database, color: "text-amber-500" },
+  elasticsearch: { icon: Database, color: "text-warn" },
   postgresql: { icon: Server, color: "text-blue-500" },
   mysql: { icon: Server, color: "text-orange-500" },
-  mongodb: { icon: Database, color: "text-emerald-500" },
+  mongodb: { icon: Database, color: "text-ok" },
   bearer: { icon: Globe, color: "text-violet-500" },
   telegram: { icon: Bell, color: "text-sky-500" },
 };
 
 const STATUS_STYLE: Record<SourceStatus, string> = {
-  connected: "border-emerald-500 text-emerald-500",
+  connected: "border-ok text-ok",
   error: "border-destructive text-destructive",
-  unknown: "border-amber-500 text-amber-500",
+  unknown: "border-warn text-warn",
 };
 
 /** Human-readable endpoint pulled from the source config. */
@@ -134,7 +134,7 @@ function SourceCard({ source }: { source: Source }) {
             {test.isPending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : testResult === "ok" ? (
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+              <CheckCircle2 className="h-3.5 w-3.5 text-ok" />
             ) : testResult === "fail" ? (
               <XCircle className="h-3.5 w-3.5 text-destructive" />
             ) : (

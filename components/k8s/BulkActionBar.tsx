@@ -174,7 +174,7 @@ export function BulkResultList({ result, onDismiss }: { result: BulkResult; onDi
           : rows.map((r) => (
               <div key={r.clusterId} className="flex items-start gap-2 px-4 py-2 text-sm">
                 {r.ok ? (
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ok" />
                 ) : (
                   <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
                 )}
@@ -292,7 +292,7 @@ function BulkOperationDialog({
                 onChange={(e) => setReplicas(Math.max(0, Number(e.target.value) || 0))}
               />
               {replicas === 0 && (
-                <p className="text-xs text-amber-500">
+                <p className="text-xs text-warn">
                   Scaling to zero takes this workload offline in every selected cluster.
                 </p>
               )}

@@ -61,15 +61,15 @@ import {
 } from "lucide-react";
 
 const STATUS_BADGE: Record<string, string> = {
-  ready: "border-emerald-500 text-emerald-500",
-  active: "border-emerald-500 text-emerald-500",
-  deploying: "border-amber-500 text-amber-500",
-  pending: "border-amber-500 text-amber-500",
+  ready: "border-ok text-ok",
+  active: "border-ok text-ok",
+  deploying: "border-warn text-warn",
+  pending: "border-warn text-warn",
   error: "border-destructive text-destructive",
   failed: "border-destructive text-destructive",
 };
 
-const statusClass = (status: string) => STATUS_BADGE[status] ?? "border-amber-500 text-amber-500";
+const statusClass = (status: string) => STATUS_BADGE[status] ?? "border-warn text-warn";
 
 const SOURCE_ICON = {
   upload: UploadCloud,
@@ -179,7 +179,7 @@ export default function ModelsPage() {
                       </Badge>
                     )}
                     {model.apiEnabled && (
-                      <Badge variant="outline" className="text-[10px] border-emerald-500 text-emerald-500">
+                      <Badge variant="outline" className="text-[10px] border-ok text-ok">
                         API live
                       </Badge>
                     )}
@@ -215,7 +215,7 @@ export default function ModelsPage() {
                       size="icon"
                       className={
                         model.apiEnabled
-                          ? "h-8 w-8 text-emerald-500"
+                          ? "h-8 w-8 text-ok"
                           : "h-8 w-8 text-muted-foreground"
                       }
                       title={model.apiEnabled ? "Disable API" : "Enable API"}
@@ -267,7 +267,7 @@ function ModelApiPanel({ model }: { model: Model }) {
       <div className="space-y-1.5">
         <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Endpoint</div>
         <div className="flex items-center gap-2">
-          <Badge variant="outline" className="border-emerald-500 text-emerald-500 font-mono text-[10px]">
+          <Badge variant="outline" className="border-ok text-ok font-mono text-[10px]">
             POST
           </Badge>
           <span className="font-mono text-xs break-all">{endpointPath(model.slug)}</span>
@@ -276,7 +276,7 @@ function ModelApiPanel({ model }: { model: Model }) {
           Authenticated with <span className="font-mono">Authorization: Bearer &lt;key&gt;</span>.
         </p>
         {!model.apiEnabled && (
-          <p className="text-xs text-amber-500">API is disabled — enable it to serve predictions.</p>
+          <p className="text-xs text-warn">API is disabled — enable it to serve predictions.</p>
         )}
       </div>
 
@@ -440,7 +440,7 @@ function RegistryPanel({ registry }: { registry: ModelRegistryMetadata }) {
               <Row label="Policy" value={DEPLOY_POLICY_LABEL[governance.deploymentPolicy]} />
             )}
             {governance.approvalRequired && (
-              <p className="text-[10px] text-amber-500">
+              <p className="text-[10px] text-warn">
                 Promotion to production requires an approval.
               </p>
             )}
@@ -508,10 +508,10 @@ function ProviderHealth({ model }: { model: Model }) {
           <p
             className={
               probe.status === "ok"
-                ? "text-[10px] text-emerald-500"
+                ? "text-[10px] text-ok"
                 : probe.status === "error"
                   ? "text-[10px] text-destructive"
-                  : "text-[10px] text-amber-500"
+                  : "text-[10px] text-warn"
             }
           >
             {probe.status === "ok"
@@ -632,7 +632,7 @@ function TryItPanel({ model }: { model: Model }) {
       <div className="space-y-1.5">
         <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Try it</div>
         {binary && (
-          <p className="text-[10px] text-amber-500">
+          <p className="text-[10px] text-warn">
             This model takes binary inputs — the JSON runner only supports base64/JSON fields.
           </p>
         )}

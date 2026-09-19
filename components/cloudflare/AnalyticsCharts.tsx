@@ -59,13 +59,13 @@ function bucketTone(dimension: CfAnalyticsDimension, key: string): string {
   if (dimension === "status") {
     const code = Number(key);
     if (code >= 500) return "text-destructive";
-    if (code >= 400) return "text-amber-500";
+    if (code >= 400) return "text-warn";
     if (code >= 300) return "text-muted-foreground";
-    return "text-emerald-500";
+    return "text-ok";
   }
   if (dimension === "cache") {
-    if (["hit", "stale", "updating", "revalidated"].includes(key.toLowerCase())) return "text-emerald-500";
-    if (key.toLowerCase() === "miss") return "text-amber-500";
+    if (["hit", "stale", "updating", "revalidated"].includes(key.toLowerCase())) return "text-ok";
+    if (key.toLowerCase() === "miss") return "text-warn";
     return "text-muted-foreground";
   }
   return "text-foreground";
@@ -90,7 +90,7 @@ function WindowNotices({ data }: { data: CfZoneAnalytics }) {
   if (data.clamped) {
     notices.push({
       icon: AlertTriangle,
-      tone: "text-amber-500 border-amber-500/30 bg-amber-500/8",
+      tone: "text-warn border-warn/30 bg-warn/8",
       text: `${data.clamped.plan} keeps ${data.clamped.retentionDays} days of analytics, so ${data.clamped.requested} is not available — showing ${data.clamped.granted}.`,
     });
   }

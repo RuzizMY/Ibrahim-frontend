@@ -77,7 +77,7 @@ function ParamTable({
                     {p.name}
                     {p.required && <span className="ml-1 text-destructive">*</span>}
                     {p.deprecated && (
-                      <Badge variant="outline" className="ml-2 border-amber-500 text-amber-500">
+                      <Badge variant="outline" className="ml-2 border-warn text-warn">
                         deprecated
                       </Badge>
                     )}
@@ -144,7 +144,7 @@ export function EndpointDetail({
           </Badge>
           <code className="font-mono text-lg text-foreground">{endpoint.path}</code>
           {endpoint.deprecated && (
-            <Badge variant="outline" className="border-amber-500 text-amber-500">
+            <Badge variant="outline" className="border-warn text-warn">
               deprecated
             </Badge>
           )}

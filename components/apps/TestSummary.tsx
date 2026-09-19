@@ -30,7 +30,7 @@ export function TestSummaryBadge({ summary }: { summary: TestSummary }) {
   return (
     <Badge
       variant="outline"
-      className={cn(failed ? "border-destructive text-destructive" : "border-emerald-500 text-emerald-500")}
+      className={cn(failed ? "border-destructive text-destructive" : "border-ok text-ok")}
     >
       {failed ? <XCircle className="mr-1 h-3 w-3" /> : <CheckCircle2 className="mr-1 h-3 w-3" />}
       {failed ? `${summary.failed} of ${summary.total} failed` : `${summary.passed} passed`}
@@ -91,7 +91,7 @@ export function TestResultsPanel({
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap gap-6">
-          <Count label="Passed" value={summary.passed} tone="text-emerald-500" />
+          <Count label="Passed" value={summary.passed} tone="text-ok" />
           <Count
             label="Failed"
             value={summary.failed}
@@ -100,7 +100,7 @@ export function TestResultsPanel({
           <Count
             label="Skipped"
             value={summary.skipped}
-            tone={summary.skipped > 0 ? "text-amber-500" : "text-muted-foreground"}
+            tone={summary.skipped > 0 ? "text-warn" : "text-muted-foreground"}
           />
         </div>
 

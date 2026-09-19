@@ -50,8 +50,8 @@ type FirewallAction = FirewallRule["action"];
 
 const ACTION_CONFIG: Record<FirewallAction, { label: string; cls: string }> = {
   block: { label: "Block", cls: "border-destructive text-destructive" },
-  allow: { label: "Allow", cls: "border-emerald-500 text-emerald-500" },
-  challenge: { label: "Challenge", cls: "border-amber-500 text-amber-500" },
+  allow: { label: "Allow", cls: "border-ok text-ok" },
+  challenge: { label: "Challenge", cls: "border-warn text-warn" },
 };
 
 const MATCH_LABELS: Record<MatchType, string> = {
@@ -116,8 +116,8 @@ export function FirewallPanel() {
       <div className="grid gap-4 sm:grid-cols-3">
         {[
           { label: "Requests blocked", value: totalHits.toLocaleString(), icon: Ban, cls: "text-destructive" },
-          { label: "Active rules", value: String(activeCount), icon: CheckCircle2, cls: "text-emerald-500" },
-          { label: "Total rules", value: String(rules.length), icon: Shield, cls: "text-amber-500" },
+          { label: "Active rules", value: String(activeCount), icon: CheckCircle2, cls: "text-ok" },
+          { label: "Total rules", value: String(rules.length), icon: Shield, cls: "text-warn" },
         ].map((s) => (
           <Card key={s.label}>
             <CardContent className="flex items-center gap-3 p-4">
@@ -178,7 +178,7 @@ export function FirewallPanel() {
                     <button
                       className={cn(
                         "relative inline-flex h-5 w-9 items-center rounded-full transition-colors",
-                        rule.active ? "bg-emerald-500" : "bg-muted-foreground/30",
+                        rule.active ? "bg-ok" : "bg-muted-foreground/30",
                       )}
                       onClick={() =>
                         updateM.mutate(

@@ -104,7 +104,7 @@ export function FailureCard({
             {CAUSE_LABEL[failure.cause] ?? failure.cause.replace(/_/g, " ")}
           </Badge>
           {failure.confidence === 0 && (
-            <span className="inline-flex items-center gap-1 text-xs text-amber-500">
+            <span className="inline-flex items-center gap-1 text-xs text-warn">
               <TriangleAlert className="h-3.5 w-3.5" />
               not recognised
             </span>
@@ -130,12 +130,12 @@ export function FailureCard({
         )}
 
         {resolved && (
-          <div className="flex items-start gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-3 text-xs text-emerald-500">
+          <div className="flex items-start gap-2 rounded-lg border border-ok/40 bg-ok/5 p-3 text-xs text-ok">
             <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>
               {failure.resolvedBy?.result ?? "Fix applied."}{" "}
               {failure.resolvedAt && (
-                <span className="text-emerald-500/70">({new Date(failure.resolvedAt).toLocaleString()})</span>
+                <span className="text-ok/70">({new Date(failure.resolvedAt).toLocaleString()})</span>
               )}
             </span>
           </div>
@@ -164,7 +164,7 @@ export function FailureCard({
 
             {isProduction && environment && (
               <div className="space-y-1.5">
-                <Label htmlFor={`fix-confirm-${failure.id}`} className="text-xs text-amber-500">
+                <Label htmlFor={`fix-confirm-${failure.id}`} className="text-xs text-warn">
                   This changes {environment.name}. Type “{environment.name}” to confirm.
                 </Label>
                 <Input

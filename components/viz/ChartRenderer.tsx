@@ -43,6 +43,7 @@ import type {
   VizPanelConfig,
 } from "@/lib/viz-types";
 import { AlertCircle } from "lucide-react";
+import { chartGrid, chartTooltip } from "@/lib/chart-theme";
 
 // Slot order is the CVD-safety mechanism (see globals.css) — assigned by the
 // metric's position in the dataset, so a filtered view never repaints survivors.
@@ -58,19 +59,15 @@ const CHART_VARS = [
 ];
 
 const TOOLTIP_STYLE = {
-  contentStyle: {
-    backgroundColor: "var(--card)",
-    borderColor: "var(--border)",
-    borderRadius: "8px",
-    fontSize: "12px",
-  },
-  itemStyle: { color: "var(--foreground)" },
-  labelStyle: { color: "var(--muted-foreground)" },
+  contentStyle: chartTooltip.contentStyle,
+  itemStyle: chartTooltip.itemStyle,
+  labelStyle: chartTooltip.labelStyle,
 } as const;
 
 const AXIS_PROPS = {
-  stroke: "var(--muted-foreground)",
+  stroke: "var(--fg-subtle)",
   fontSize: 11,
+  fontFamily: "var(--font-jetbrains), ui-monospace, monospace",
   tickLine: false,
   axisLine: false,
 } as const;
@@ -347,7 +344,7 @@ function chartChrome(config: VizPanelConfig, xKey: string, normalized: boolean) 
   return {
     grid:
       config.grid?.show === false ? null : (
-        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+        <CartesianGrid {...chartGrid} />
       ),
     xAxis: axis.hideX ? null : (
       <XAxis
@@ -366,7 +363,7 @@ function chartChrome(config: VizPanelConfig, xKey: string, normalized: boolean) 
     ),
     tooltip:
       config.tooltip?.show === false ? null : (
-        <Tooltip {...TOOLTIP_STYLE} cursor={{ fill: "var(--muted)", opacity: 0.4 }} />
+        <Tooltip {...TOOLTIP_STYLE} cursor={chartTooltip.cursor} />
       ),
     showLabels: config.labels?.show === true,
   };
@@ -640,7 +637,7 @@ function ScatterBody({
   return (
     <ResponsiveContainer width="100%" height="100%">
       <ScatterChart margin={{ top: 10, right: 10, bottom: 5, left: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+        <CartesianGrid stroke="var(--grid-line)" />
         <XAxis type="number" dataKey="x" name={fieldLabel(dataset, xMetric)} {...AXIS_PROPS} />
         <YAxis type="number" dataKey="y" name={fieldLabel(dataset, yMetric)} {...AXIS_PROPS} />
         {zMetric && <ZAxis type="number" dataKey="z" range={[60, 400]} name={fieldLabel(dataset, zMetric)} />}
@@ -672,7 +669,7 @@ function RadarBody({
   return (
     <ResponsiveContainer width="100%" height="100%">
       <RadarChart data={rows} outerRadius="75%">
-        <PolarGrid stroke="var(--border)" />
+        <PolarGrid stroke="var(--grid-line)" />
         <PolarAngleAxis dataKey={xKey} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} />
         <PolarRadiusAxis tick={{ fill: "var(--muted-foreground)", fontSize: 10 }} stroke="var(--border)" />
         <Tooltip {...TOOLTIP_STYLE} />

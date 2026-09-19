@@ -81,7 +81,7 @@ export function VersionHistory({
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold">v{v.version}</span>
                   {v.version === workflow.version && (
-                    <Badge variant="outline" className="border-emerald-500 text-emerald-500 text-[9px]">
+                    <Badge variant="outline" className="border-ok text-ok text-[9px]">
                       current
                     </Badge>
                   )}
@@ -144,7 +144,7 @@ export function VersionHistory({
                       <div
                         key={i}
                         className={cn(
-                          line.startsWith("+") && "text-emerald-400",
+                          line.startsWith("+") && "text-ok",
                           line.startsWith("-") && "text-destructive",
                           line === "…" && "text-muted-foreground",
                         )}

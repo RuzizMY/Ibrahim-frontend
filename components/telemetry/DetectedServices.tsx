@@ -43,9 +43,9 @@ function SignalChip({ label, icon: Icon, at }: { label: string; icon: typeof Scr
       className={cn(
         "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px]",
         fresh
-          ? "border-emerald-500/50 text-emerald-500"
+          ? "border-ok/50 text-ok"
           : seen
-            ? "border-amber-500/40 text-amber-500"
+            ? "border-warn/40 text-warn"
             : "border-border/60 text-muted-foreground/50",
       )}
     >

@@ -49,28 +49,30 @@ export interface XTermViewProps {
 
 // Concrete colours: the canvas renderer cannot resolve CSS variables, so the
 // palette lives here and mirrors the app's dark theme.
+// Mock-frame palette (STYLING_WEB.md §2): card surface, muted text, teal
+// cursor, and the ANSI colours mapped onto the five status tones.
 const THEME = {
-  background: "#09090b",
-  foreground: "#e4e4e7",
-  cursor: "#34d399",
-  cursorAccent: "#09090b",
-  selectionBackground: "#3f3f46",
-  black: "#18181b",
-  red: "#f87171",
-  green: "#4ade80",
-  yellow: "#fbbf24",
-  blue: "#60a5fa",
-  magenta: "#c084fc",
-  cyan: "#22d3ee",
-  white: "#d4d4d8",
-  brightBlack: "#52525b",
-  brightRed: "#fca5a5",
-  brightGreen: "#86efac",
-  brightYellow: "#fcd34d",
-  brightBlue: "#93c5fd",
-  brightMagenta: "#d8b4fe",
-  brightCyan: "#67e8f9",
-  brightWhite: "#fafafa",
+  background: "#0D0F12",
+  foreground: "#A1A7B3",
+  cursor: "#2DD4BF",
+  cursorAccent: "#0D0F12",
+  selectionBackground: "#2DD4BF40",
+  black: "#1B1F26",
+  red: "#FB7185",
+  green: "#22C55E",
+  yellow: "#F59E0B",
+  blue: "#60A5FA",
+  magenta: "#A78BFA",
+  cyan: "#2DD4BF",
+  white: "#A1A7B3",
+  brightBlack: "#818894",
+  brightRed: "#FDA4AF",
+  brightGreen: "#4ADE80",
+  brightYellow: "#FBBF24",
+  brightBlue: "#93C5FD",
+  brightMagenta: "#C4B5FD",
+  brightCyan: "#5EEAD4",
+  brightWhite: "#F4F5F7",
 } as const;
 
 export const XTermView = forwardRef<XTermHandle, XTermViewProps>(function XTermView(

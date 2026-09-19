@@ -172,7 +172,7 @@ export function CachePanel({ accountId, zoneId }: { accountId: string; zoneId: s
             <span className="text-sm">
               {dirty.length} unsaved change{dirty.length === 1 ? "" : "s"}
               {risky.length > 0 && (
-                <span className="ml-2 text-amber-500">
+                <span className="ml-2 text-warn">
                   · {risky.length} weakens security
                 </span>
               )}
@@ -198,7 +198,7 @@ export function CachePanel({ accountId, zoneId }: { accountId: string; zoneId: s
       <Dialog open={!!confirmInsecure} onOpenChange={(open) => !open && setConfirmInsecure(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-amber-500">
+            <DialogTitle className="flex items-center gap-2 text-warn">
               <AlertTriangle className="h-4 w-4" />
               This weakens the site&apos;s security
             </DialogTitle>
@@ -209,7 +209,7 @@ export function CachePanel({ accountId, zoneId }: { accountId: string; zoneId: s
           </DialogHeader>
           <ul className="space-y-2 text-sm">
             {confirmInsecure?.map((write) => (
-              <li key={write.id} className="rounded-lg border border-amber-500/30 bg-amber-500/8 px-3 py-2">
+              <li key={write.id} className="rounded-lg border border-warn/30 bg-warn/8 px-3 py-2">
                 <span className="font-medium">{items.find((i) => i.id === write.id)?.label}</span>
                 <span className="text-muted-foreground"> → {String(write.value)}</span>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">{downgradeReason(write)}</p>
@@ -275,7 +275,7 @@ function SettingRow({
             </Badge>
           )}
           {setting.id === "development_mode" && setting.timeRemaining ? (
-            <Badge variant="outline" className="border-amber-500 text-amber-500">
+            <Badge variant="outline" className="border-warn text-warn">
               {Math.round(setting.timeRemaining / 60)} min left
             </Badge>
           ) : null}

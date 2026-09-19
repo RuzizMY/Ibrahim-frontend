@@ -103,7 +103,7 @@ export function CloudAccountsPanel() {
                     <span
                       className={cn(
                         "h-1.5 w-1.5 rounded-full",
-                        CLOUD_STATUS_DOT[acc.status] ?? "bg-amber-500",
+                        CLOUD_STATUS_DOT[acc.status] ?? "bg-warn",
                       )}
                     />
                     {isActive && <ChevronRight className="h-3 w-3 text-primary" />}

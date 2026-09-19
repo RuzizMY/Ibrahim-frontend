@@ -9,7 +9,6 @@
 
 import { useMemo, useState } from "react";
 import { Layers, Loader2, Search, Wand2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,6 +21,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { Pill, StatusDot, StatusPill } from "@/components/ops";
 import { isApiError } from "@/lib/api";
 import { toast } from "@/components/api/toast";
 import {
@@ -47,9 +47,12 @@ import {
   baseDraftFromRule,
   baseDraftValid,
   baseRuleBody,
+  RuleSectionHeader,
   fieldCls,
   lblCls,
-  severityTone,
+  ruleStateStatus,
+  sectionCls,
+  severityStatus,
   useChannelSources,
   type BaseRuleDraft,
 } from "@/components/alerts/rule-shared";
@@ -71,13 +74,6 @@ function draftFromRule(rule: AlertRule | null): Draft {
     warningThreshold: "",
   };
 }
-
-const stateTone: Record<string, string> = {
-  ok: "border-emerald-500/60 text-emerald-500",
-  warning: "border-amber-500/60 text-amber-500",
-  pending: "border-amber-500/60 text-amber-500",
-  firing: "border-destructive/60 text-destructive",
-};
 
 export function CompositeAlertRuleSheet({
   open,
@@ -193,7 +189,7 @@ export function CompositeAlertRuleSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-2xl data-[side=right]:sm:max-w-2xl">
-        <SheetHeader className="border-b border-border/60 px-6 py-4 pr-12">
+        <SheetHeader className="border-b border-border px-6 py-4 pr-12">
           <SheetTitle>{rule ? "Edit composite rule" : "New composite rule"}</SheetTitle>
           <SheetDescription>
             Fires when all — or any — of the rules you pick are firing. It watches their state, so it reacts as
@@ -201,15 +197,20 @@ export function CompositeAlertRuleSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="flex-1 overflow-y-auto px-6 py-4 grid gap-5 content-start">
-          <RuleIdentityFields draft={draft} onChange={set} namePlaceholder="Checkout down and payments failing" />
+        <div className="grid flex-1 content-start gap-3 overflow-y-auto px-6 py-4">
+          <div className={sectionCls}>
+            <RuleSectionHeader
+              title="Rule"
+              meta={<StatusPill status={severityStatus[draft.severity]}>{draft.severity}</StatusPill>}
+            />
+            <RuleIdentityFields draft={draft} onChange={set} namePlaceholder="Checkout down and payments failing" />
+          </div>
 
-          <div className="space-y-3 rounded-lg border border-border/60 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <Label className={lblCls}>Condition</Label>
-                <p className="truncate text-[11px] font-mono text-muted-foreground/70">{summary}</p>
-              </div>
+          <div className={sectionCls}>
+            <RuleSectionHeader
+              title="Condition"
+              meta="composite"
+              actions={
               <Button
                 type="button"
                 variant="outline"
@@ -219,37 +220,54 @@ export function CompositeAlertRuleSheet({
                 disabled={previewRule.isPending || draft.ruleIds.length < 2}
               >
                 {previewRule.isPending ? (
-                  <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                  <Loader2 className="mr-1 size-3 animate-spin" />
                 ) : (
-                  <Wand2 className="mr-1 h-3 w-3" />
+                  <Wand2 className="mr-1 size-3" />
                 )}
                 Evaluate now
               </Button>
-            </div>
+              }
+            />
+            <p className="truncate rounded-md border border-border bg-elev-2 px-2.5 py-1.5 font-mono text-xs text-muted-foreground">
+              {summary}
+            </p>
 
             <div className={fieldCls}>
               <Label className={lblCls}>Fire when</Label>
-              <div className="flex gap-1">
-                <Button size="sm" variant={draft.op === "and" ? "default" : "outline"} onClick={() => set({ op: "and" })}>
-                  All of them are firing
-                </Button>
-                <Button size="sm" variant={draft.op === "or" ? "default" : "outline"} onClick={() => set({ op: "or" })}>
-                  Any of them is firing
-                </Button>
+              <div className="inline-flex gap-1 rounded-md border border-border bg-card p-0.5">
+                {(
+                  [
+                    ["and", "All of them are firing"],
+                    ["or", "Any of them is firing"],
+                  ] as const
+                ).map(([op, label]) => (
+                  <button
+                    key={op}
+                    type="button"
+                    aria-pressed={draft.op === op}
+                    onClick={() => set({ op })}
+                    className={cn(
+                      "rounded px-2.5 py-1 text-xs transition-colors duration-200",
+                      draft.op === op ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
             </div>
 
             <div className={fieldCls}>
               <Label className={lblCls}>Rules ({draft.ruleIds.length} picked)</Label>
               <div className="relative">
-                <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
                 <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search rules" className="h-8 pl-8 text-xs" />
               </div>
-              <div className="max-h-64 space-y-1 overflow-y-auto rounded-md border border-border/60 p-1">
+              <div className="max-h-64 overflow-y-auto rounded-md border border-border bg-card p-1">
                 {rulesQuery.isLoading ? (
-                  <p className="px-2 py-4 text-center text-xs text-muted-foreground">Loading rules…</p>
+                  <p className="px-2 py-4 text-center text-xs text-fg-subtle">Loading rules…</p>
                 ) : candidates.length === 0 ? (
-                  <p className="px-2 py-4 text-center text-xs text-muted-foreground">
+                  <p className="px-2 py-4 text-center text-xs text-fg-subtle">
                     No other rules yet — a composite combines rules that already exist.
                   </p>
                 ) : (
@@ -257,25 +275,37 @@ export function CompositeAlertRuleSheet({
                     <label
                       key={r.id}
                       className={cn(
-                        "flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs hover:bg-muted/50",
-                        draft.ruleIds.includes(r.id) && "bg-primary/10",
+                        "flex h-9 cursor-pointer items-center gap-3 rounded-md px-2 text-xs transition-colors duration-200 hover:bg-elev-3",
+                        draft.ruleIds.includes(r.id) && "bg-elev-3",
                       )}
                     >
                       <input
                         type="checkbox"
-                        className="accent-primary"
+                        className="size-3.5 shrink-0 accent-primary"
                         checked={draft.ruleIds.includes(r.id)}
                         onChange={() => toggle(r.id)}
                       />
-                      <span className="flex-1 truncate">{r.name}</span>
+                      <StatusDot status={ruleStateStatus(r.state?.status ?? "ok")} />
+                      <span
+                        className={cn(
+                          "min-w-0 truncate font-mono",
+                          draft.ruleIds.includes(r.id) ? "text-foreground" : "text-muted-foreground",
+                        )}
+                      >
+                        {r.name}
+                      </span>
+                      <span className="hidden shrink-0 font-mono text-[11px] text-fg-subtle sm:inline">
+                        {r.condition?.query?.kind ?? "metric"}
+                      </span>
                       {!r.enabled && (
-                        <Badge variant="secondary" className="text-[10px]">
-                          paused — never counts
-                        </Badge>
+                        <Pill className="shrink-0 py-0 font-mono text-[11px]">paused — never counts</Pill>
                       )}
-                      <Badge variant="outline" className={cn("text-[10px]", stateTone[r.state?.status] ?? "")}>
+                      <StatusPill
+                        status={ruleStateStatus(r.state?.status ?? "ok")}
+                        className="ml-auto w-[74px] justify-center"
+                      >
                         {r.state?.status ?? "ok"}
-                      </Badge>
+                      </StatusPill>
                     </label>
                   ))
                 )}
@@ -310,23 +340,19 @@ export function CompositeAlertRuleSheet({
             autoResolveLabel="Auto-resolve when the combination stops holding"
           />
 
-          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-            <Layers className="h-3 w-3" />
+          <div className="flex items-center gap-2 text-[11px] text-fg-subtle">
+            <Layers className="size-3.5 text-fg-subtle" />
             Tagged
-            <Badge variant="outline" className="h-5 border-border/60 text-[10px]">
-              composite={draft.op}
-            </Badge>
-            <Badge variant="outline" className={cn("h-5 text-[10px]", severityTone[draft.severity])}>
-              {draft.severity}
-            </Badge>
+            <Pill className="font-mono text-[11px]">composite={draft.op}</Pill>
+            <StatusPill status={severityStatus[draft.severity]}>{draft.severity}</StatusPill>
           </div>
         </div>
 
-        <SheetFooter className="flex-row justify-end gap-2 border-t border-border/60 px-6 py-4">
+        <SheetFooter className="flex-row justify-end gap-2 border-t border-border px-6 py-4">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button onClick={save} disabled={!canSave}>
+          <Button className="cta" onClick={save} disabled={!canSave}>
             {busy ? "Saving…" : rule ? "Save rule" : "Create rule"}
           </Button>
         </SheetFooter>

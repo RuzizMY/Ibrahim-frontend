@@ -64,11 +64,11 @@ const KIND_ICON: Record<TaskKind, React.ElementType> = {
 };
 
 const KIND_STYLE: Record<TaskKind, { border: string; icon: string }> = {
-  dataset_read: { border: "border-emerald-500/50", icon: "text-emerald-400" },
-  validation: { border: "border-amber-500/50", icon: "text-amber-400" },
+  dataset_read: { border: "border-ok/50", icon: "text-ok" },
+  validation: { border: "border-warn/50", icon: "text-warn" },
   dataset_write: { border: "border-teal-500/50", icon: "text-teal-400" },
-  query: { border: "border-emerald-500/50", icon: "text-emerald-400" },
-  "saved-search": { border: "border-emerald-500/50", icon: "text-emerald-400" },
+  query: { border: "border-ok/50", icon: "text-ok" },
+  "saved-search": { border: "border-ok/50", icon: "text-ok" },
   script: { border: "border-sky-500/50", icon: "text-sky-400" },
   sql_transform: { border: "border-violet-500/50", icon: "text-violet-400" },
   spark: { border: "border-orange-500/50", icon: "text-orange-400" },
@@ -77,7 +77,7 @@ const KIND_STYLE: Record<TaskKind, { border: string; icon: string }> = {
   // a sensor is behaving correctly, and should not look like a stuck task
   sensor: { border: "border-indigo-500/50", icon: "text-indigo-400" },
   subworkflow: { border: "border-fuchsia-500/50", icon: "text-fuchsia-400" },
-  action: { border: "border-amber-500/50", icon: "text-amber-400" },
+  action: { border: "border-warn/50", icon: "text-warn" },
   // a model call costs money and can answer differently twice — it should not
   // look like the deterministic tasks around it
   model: { border: "border-purple-500/50", icon: "text-purple-400" },
@@ -111,7 +111,7 @@ function DagNode({ data, selected }: NodeProps<DagNodeData>) {
       </div>
       <div className="mt-1.5 text-[10px] font-mono text-muted-foreground truncate">{taskSummary(task)}</div>
       {task.when && (
-        <div className="mt-1 text-[10px] font-mono text-amber-500 truncate">when {task.when}</div>
+        <div className="mt-1 text-[10px] font-mono text-warn truncate">when {task.when}</div>
       )}
       {/* W4/W5 — how many times it runs, what throttles it, and where it lands */}
       {(task.mapOver || task.pool || (task.executor && task.executor.kind !== "inline")) && (

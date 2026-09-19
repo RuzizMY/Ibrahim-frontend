@@ -23,7 +23,7 @@ export function DiscoverTabBar({
   onClose: (id: string) => void;
 }) {
   return (
-    <div className="flex items-stretch border-b border-border bg-card shrink-0 overflow-x-auto">
+    <div className="flex items-center gap-1 px-2 h-9 border-b border-border bg-card shrink-0 overflow-x-auto">
       {tabs.map((t) => {
         const active = t.id === activeId;
         return (
@@ -41,13 +41,13 @@ export function DiscoverTabBar({
               }
             }}
             className={cn(
-              "group flex items-center gap-1.5 h-9 pl-3 pr-2 text-xs cursor-pointer select-none whitespace-nowrap border-r border-border/60 border-b-2 transition-colors",
+              "group flex items-center gap-1.5 h-7 pl-2 pr-1 rounded-md text-xs cursor-pointer select-none whitespace-nowrap transition-colors duration-200",
               active
-                ? "border-b-primary bg-background text-foreground"
-                : "border-b-transparent text-muted-foreground hover:bg-muted/50",
+                ? "bg-elev-3 text-foreground"
+                : "text-fg-subtle hover:text-foreground",
             )}
           >
-            <Icon className={cn("h-3.5 w-3.5 shrink-0", active ? "text-primary" : "opacity-60")} />
+            <Icon className={cn("size-3.5 shrink-0", active ? "text-primary" : "text-fg-subtle")} />
             <span className="font-mono max-w-[220px] truncate">{t.index}</span>
             <button
               aria-label={`Close ${t.index}`}
@@ -56,11 +56,11 @@ export function DiscoverTabBar({
                 onClose(t.id);
               }}
               className={cn(
-                "shrink-0 rounded p-0.5 text-muted-foreground hover:text-destructive hover:bg-muted",
+                "shrink-0 rounded p-0.5 text-fg-subtle hover:text-error hover:bg-elev-2",
                 active ? "opacity-70" : "opacity-0 group-hover:opacity-100",
               )}
             >
-              <X className="h-3 w-3" />
+              <X className="size-3" />
             </button>
           </div>
         );

@@ -2,6 +2,8 @@
 // here rather than in either file so the two can never disagree about what
 // "online" is coloured or how a metric point is shaped.
 
+import type { Status } from "@/components/ops/status";
+
 export interface ChartPoint {
   /** epoch ms — kept so a chart can space points by time, not by array index */
   ts: number;
@@ -26,15 +28,24 @@ export function relativeTime(iso: string | null | undefined): string {
   return `${day}d ago`;
 }
 
+/** A node's reported status → frame status tone. Upgrading is a deploy in flight. */
+export function nodeStatus(status: string): Status {
+  const s = status.toLowerCase();
+  if (s === "online" || s === "ready" || s === "healthy") return "ok";
+  if (s === "upgrading") return "deploy";
+  if (s.includes("offline") || s.includes("error") || s.includes("fail")) return "error";
+  return "warn";
+}
+
 export function statusColor(status: string): string {
   const s = status.toLowerCase();
   if (s.includes("error") || s.includes("fail") || s.includes("offline")) {
     return "border-destructive text-destructive";
   }
   if (s === "online" || s === "ready" || s === "healthy") {
-    return "border-emerald-500 text-emerald-500";
+    return "border-ok text-ok";
   }
-  return "border-amber-500 text-amber-500";
+  return "border-warn text-warn";
 }
 
 /** Epoch seconds, epoch ms or an ISO string → epoch ms. NaN when unparseable. */

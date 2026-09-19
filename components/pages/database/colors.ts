@@ -9,11 +9,11 @@ export const OPTION_PILL: Record<DbOptionColor, string> = {
   brown: "bg-amber-900/15 text-amber-900 dark:bg-amber-700/25 dark:text-amber-200",
   orange: "bg-orange-500/20 text-orange-700 dark:text-orange-300",
   yellow: "bg-yellow-500/20 text-yellow-800 dark:text-yellow-200",
-  green: "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300",
+  green: "bg-ok/20 text-emerald-700 dark:text-emerald-300",
   blue: "bg-sky-500/20 text-sky-700 dark:text-sky-300",
   purple: "bg-violet-500/20 text-violet-700 dark:text-violet-300",
   pink: "bg-pink-500/20 text-pink-700 dark:text-pink-300",
-  red: "bg-red-500/20 text-red-700 dark:text-red-300",
+  red: "bg-error/20 text-red-700 dark:text-red-300",
 };
 
 /** Solid swatches for the color chooser and calendar/timeline bars. */
@@ -23,11 +23,11 @@ export const OPTION_DOT: Record<DbOptionColor, string> = {
   brown: "bg-amber-800",
   orange: "bg-orange-500",
   yellow: "bg-yellow-500",
-  green: "bg-emerald-500",
+  green: "bg-ok",
   blue: "bg-sky-500",
   purple: "bg-violet-500",
   pink: "bg-pink-500",
-  red: "bg-red-500",
+  red: "bg-error",
 };
 
 const CYCLE: DbOptionColor[] = ["blue", "green", "orange", "purple", "pink", "yellow", "red", "brown", "gray"];

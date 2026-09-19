@@ -76,7 +76,7 @@ export function AssistantHealthPanel() {
 
       {/* zeros from an unreachable event store are absence, not a healthy assistant */}
       {data && !data.available && (
-        <p className="flex items-start gap-2 rounded-md border border-amber-500/60 bg-amber-500/10 p-2 text-[11px] text-amber-500">
+        <p className="flex items-start gap-2 rounded-md border border-warn/60 bg-warn/10 p-2 text-[11px] text-warn">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           The event store could not be read, so these numbers are missing rather than zero.
         </p>
@@ -163,8 +163,8 @@ export function AssistantHealthPanel() {
                 key={entry.mode}
                 variant="outline"
                 className={cn(
-                  entry.mode === "vector" && "border-emerald-500 text-emerald-500",
-                  entry.mode === "lexical" && "border-amber-500 text-amber-500",
+                  entry.mode === "vector" && "border-ok text-ok",
+                  entry.mode === "lexical" && "border-warn text-warn",
                   entry.mode === "off" && "border-border/60 text-muted-foreground",
                 )}
               >
@@ -196,7 +196,7 @@ function Tile({
         className={cn(
           "text-sm font-medium",
           tone === "bad" && "text-destructive",
-          tone === "good" && "text-emerald-500",
+          tone === "good" && "text-ok",
         )}
       >
         {value}

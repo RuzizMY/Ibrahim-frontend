@@ -183,9 +183,9 @@ export function DirectOtlpSetup() {
       <div className="flex items-center gap-3 rounded-md border border-border/60 p-3">
         {receiving ? (
           <>
-            <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+            <CheckCircle2 className="h-5 w-5 text-ok" />
             <div className="text-sm">
-              <p className="font-medium text-emerald-500">Receiving telemetry</p>
+              <p className="font-medium text-ok">Receiving telemetry</p>
               <p className="text-xs text-muted-foreground">
                 Open <span className="font-mono">/traces</span> to see the waterfall, or{" "}
                 <span className="font-mono">/observe</span> → Detected to promote the service.
@@ -195,7 +195,7 @@ export function DirectOtlpSetup() {
         ) : (
           <>
             <Radio
-              className={`h-5 w-5 ${token ? "animate-pulse text-amber-500" : "text-muted-foreground"}`}
+              className={`h-5 w-5 ${token ? "animate-pulse text-warn" : "text-muted-foreground"}`}
             />
             <div className="text-sm">
               <p className="font-medium">

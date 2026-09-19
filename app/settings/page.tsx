@@ -1226,7 +1226,7 @@ function SourceEditor({
         </div>
         <div className="ml-auto">
           {source && source.status === "connected" && (
-            <Badge variant="outline" className="gap-1.5 border-emerald-500/40 text-emerald-500 bg-emerald-500/5">
+            <Badge variant="outline" className="gap-1.5 border-ok/40 text-ok bg-ok/5">
               <Wifi className="h-3 w-3" />
               Connected
             </Badge>
@@ -1238,7 +1238,7 @@ function SourceEditor({
             </Badge>
           )}
           {source && source.status === "unknown" && (
-            <Badge variant="outline" className="gap-1.5 border-amber-500/40 text-amber-500 bg-amber-500/5">
+            <Badge variant="outline" className="gap-1.5 border-warn/40 text-warn bg-warn/5">
               <AlertCircle className="h-3 w-3" />
               Untested
             </Badge>
@@ -1343,7 +1343,7 @@ function SourceEditor({
           {test === "testing" ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : test === "success" ? (
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+            <CheckCircle2 className="h-4 w-4 text-ok" />
           ) : test === "error" ? (
             <XCircle className="h-4 w-4 text-destructive" />
           ) : (
@@ -1391,7 +1391,7 @@ function SourceEditor({
 
       {/* Test status feedback */}
       {test === "success" && (
-        <div className="mt-4 flex items-center gap-2.5 text-sm text-emerald-500 bg-emerald-500/8 border border-emerald-500/20 rounded-lg px-4 py-3">
+        <div className="mt-4 flex items-center gap-2.5 text-sm text-ok bg-ok/8 border border-ok/20 rounded-lg px-4 py-3">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{testMsg ?? "Connection established successfully. Your credentials are valid."}</span>
         </div>
@@ -1614,7 +1614,7 @@ function ConnectionsPanel({ category }: { category: ConnectorCategory }) {
                     className={cn(
                       "h-1.5 w-1.5 rounded-full",
                       ds.status === "connected"
-                        ? "bg-emerald-500 shadow-[0_0_4px_1px_rgba(16,185,129,0.6)]"
+                        ? "bg-ok shadow-[0_0_4px_1px_rgba(16,185,129,0.6)]"
                         : "bg-destructive"
                     )}
                   />

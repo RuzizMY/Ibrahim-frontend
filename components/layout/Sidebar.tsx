@@ -1051,9 +1051,9 @@ export function Sidebar() {
                                     onClick={() => toggleFolder(folder.id)}
                                   >
                                     {isOpen ? (
-                                      <FolderOpen className="h-3.5 w-3.5 shrink-0 text-amber-400/70" />
+                                      <FolderOpen className="h-3.5 w-3.5 shrink-0 text-warn/70" />
                                     ) : (
-                                      <Folder className="h-3.5 w-3.5 shrink-0 text-amber-400/70" />
+                                      <Folder className="h-3.5 w-3.5 shrink-0 text-warn/70" />
                                     )}
                                     <span className="truncate">{folder.name}</span>
                                     {isOpen ? (
@@ -1447,7 +1447,7 @@ function RequestRow({
         <DatabaseZap className="h-3 w-3 shrink-0 text-sky-400/70" />
       )}
       {req.endpoint?.deployment.status === "deployed" && (
-        <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
+        <div className="h-1.5 w-1.5 rounded-full bg-ok shrink-0" />
       )}
     </div>
   );
@@ -1458,9 +1458,9 @@ function RequestRow({
 type RouterType = ReturnType<typeof useRouter>;
 
 function statusDotClass(status: string): string {
-  if (status === "connected") return "bg-emerald-500";
+  if (status === "connected") return "bg-ok";
   if (status === "error") return "bg-destructive";
-  return "bg-amber-500";
+  return "bg-warn";
 }
 
 function EsSourceNode({

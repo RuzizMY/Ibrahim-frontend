@@ -210,7 +210,7 @@ export function AssistantKnowledgePanel() {
             </p>
           )}
           {data?.lastRun?.error && (
-            <p className="flex items-start gap-2 text-[11px] text-amber-500">
+            <p className="flex items-start gap-2 text-[11px] text-warn">
               <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
               {data.lastRun.error}
             </p>
@@ -317,7 +317,7 @@ export function AssistantKnowledgePanel() {
                     ? ` · ${source.config.root ?? ""}`
                     : ` · ${source.config.bucket ?? ""}/${source.config.prefix ?? ""}`}
                 </p>
-                {source.lastError && <p className="truncate text-[11px] text-amber-500">{source.lastError}</p>}
+                {source.lastError && <p className="truncate text-[11px] text-warn">{source.lastError}</p>}
               </div>
               <Button
                 variant="ghost"
@@ -362,7 +362,7 @@ export function AssistantKnowledgePanel() {
         {search.data && (
           <div className="space-y-1.5">
             {search.data.degraded && (
-              <p className="text-[11px] text-amber-500">Degraded: {search.data.reason ?? "keyword matching only"}</p>
+              <p className="text-[11px] text-warn">Degraded: {search.data.reason ?? "keyword matching only"}</p>
             )}
             {search.data.chunks.length === 0 && (
               <p className="text-[11px] text-muted-foreground">
@@ -532,7 +532,7 @@ export function AssistantKnowledgePanel() {
                     variant="ghost"
                     size="sm"
                     className={`h-6 shrink-0 px-2 text-[11px] ${
-                      isPortal ? "text-emerald-500" : "text-muted-foreground opacity-0 group-hover:opacity-100"
+                      isPortal ? "text-ok" : "text-muted-foreground opacity-0 group-hover:opacity-100"
                     }`}
                     title={
                       isPortal
@@ -600,9 +600,9 @@ function RetrievalBadge({ mode }: { mode: "vector" | "lexical" | "hybrid" | "off
     <Badge
       variant="outline"
       className={cn(
-        mode === "hybrid" && "border-emerald-500 text-emerald-500",
-        mode === "vector" && "border-emerald-500 text-emerald-500",
-        mode === "lexical" && "border-amber-500 text-amber-500",
+        mode === "hybrid" && "border-ok text-ok",
+        mode === "vector" && "border-ok text-ok",
+        mode === "lexical" && "border-warn text-warn",
         mode === "off" && "border-border/60 text-muted-foreground",
       )}
     >

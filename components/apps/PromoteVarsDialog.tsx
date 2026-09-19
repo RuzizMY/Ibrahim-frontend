@@ -30,8 +30,8 @@ import type { AppEnvironment, VarDiffEntry, VarDiffKind } from "@/lib/api/endpoi
 import { cn } from "@/lib/utils";
 
 const KIND_META: Record<VarDiffKind, { label: string; className: string; icon: typeof Plus }> = {
-  added: { label: "new", className: "border-emerald-500 text-emerald-500", icon: Plus },
-  changed: { label: "changed", className: "border-amber-500 text-amber-500", icon: Pencil },
+  added: { label: "new", className: "border-ok text-ok", icon: Plus },
+  changed: { label: "changed", className: "border-warn text-warn", icon: Pencil },
   removed: { label: "only here", className: "border-muted-foreground text-muted-foreground", icon: Minus },
   unchanged: { label: "same", className: "border-border text-muted-foreground", icon: ArrowRight },
 };

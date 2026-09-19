@@ -202,7 +202,7 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
                   <Button
                     variant="outline"
                     size="sm"
-                    className={cn(intent.autoscale && "border-emerald-500 text-emerald-500")}
+                    className={cn(intent.autoscale && "border-ok text-ok")}
                     onClick={() => setIntent({ ...intent, autoscale: !intent.autoscale })}
                   >
                     {intent.autoscale ? "on" : "off"}
@@ -316,7 +316,7 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
                       <Button
                         variant="outline"
                         size="xs"
-                        className={cn(drain && "border-emerald-500 text-emerald-500")}
+                        className={cn(drain && "border-ok text-ok")}
                         onClick={() =>
                           setDrain(drain ? null : { gracePeriodSeconds: 30, preStopSleepSeconds: 5 })
                         }

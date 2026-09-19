@@ -148,7 +148,7 @@ export default function DatasetsPage() {
         </Card>
         <Card>
           <CardContent className="flex items-center gap-3 p-4">
-            <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+            <CheckCircle2 className="h-5 w-5 text-ok" />
             <div>
               <p className="text-2xl font-bold">0</p>
               <p className="text-xs text-muted-foreground">Quality reports</p>
@@ -157,7 +157,7 @@ export default function DatasetsPage() {
         </Card>
         <Card>
           <CardContent className="flex items-center gap-3 p-4">
-            <GitFork className="h-5 w-5 text-amber-500" />
+            <GitFork className="h-5 w-5 text-warn" />
             <div>
               <p className="text-2xl font-bold">{datasets.length}</p>
               <p className="text-xs text-muted-foreground">Source lineage links</p>

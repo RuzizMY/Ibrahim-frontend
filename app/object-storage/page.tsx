@@ -76,14 +76,14 @@ function costText(bucket: StorageBucket): { title: string; detail: string; tone:
     return {
       title: "AWS transfer can bill",
       detail: "Reads outside the bucket's AWS region can add request, retrieval, and egress cost.",
-      tone: "border-amber-500/30 bg-amber-500/8 text-amber-600",
+      tone: "border-warn/30 bg-warn/8 text-amber-600",
     };
   }
   if (bucket.costModel === "r2-no-egress") {
     return {
       title: "No R2 egress fee",
       detail: "Storage and operations still count, but internet egress is not metered by R2.",
-      tone: "border-emerald-500/30 bg-emerald-500/8 text-emerald-600",
+      tone: "border-ok/30 bg-ok/8 text-emerald-600",
     };
   }
   return {
@@ -98,9 +98,9 @@ function StatusBadge({ status }: { status: StorageBucket["status"] }) {
     <Badge
       variant="outline"
       className={cn(
-        status === "connected" && "border-emerald-500 text-emerald-600",
+        status === "connected" && "border-ok text-emerald-600",
         status === "error" && "border-destructive text-destructive",
-        status === "unknown" && "border-amber-500 text-amber-600",
+        status === "unknown" && "border-warn text-amber-600",
       )}
     >
       {status}
@@ -337,7 +337,7 @@ export default function ObjectStoragePage() {
         </Card>
         <Card>
           <CardContent className="flex items-center gap-3 p-4">
-            <HardDrive className="h-5 w-5 text-emerald-500" />
+            <HardDrive className="h-5 w-5 text-ok" />
             <div>
               <p className="text-2xl font-bold">{formatBytes(totalBytes)}</p>
               <p className="text-xs text-muted-foreground">Stored data</p>
@@ -347,7 +347,7 @@ export default function ObjectStoragePage() {
       </div>
 
       {isDemo && (
-        <div className="rounded-md border border-amber-500/30 bg-amber-500/8 px-3 py-2 text-xs text-amber-600">
+        <div className="rounded-md border border-warn/30 bg-warn/8 px-3 py-2 text-xs text-amber-600">
           No S3, R2 or MinIO connector is configured yet. Showing sample buckets so the workflow is visible.
         </div>
       )}

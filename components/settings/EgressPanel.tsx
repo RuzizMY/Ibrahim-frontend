@@ -73,8 +73,8 @@ export function EgressPanel() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2.5">
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+            <div className="flex items-start gap-2 rounded-md border border-warn/30 bg-warn/5 px-3 py-2.5">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
               <p className="text-[11px] text-muted-foreground">
                 An entry applies to the whole workspace, not to you: any member can then have the server fetch that
                 host. It only reaches what the SERVER can reach — the API server&apos;s{" "}

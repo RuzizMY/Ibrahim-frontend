@@ -15,12 +15,12 @@ const COPY: Record<SaveState, { label: string; icon: React.ReactNode; className:
   offline: {
     label: "Offline — retrying",
     icon: <CloudOff className="h-3.5 w-3.5" />,
-    className: "text-amber-500",
+    className: "text-warn",
   },
   conflict: {
     label: "Someone else is editing",
     icon: <TriangleAlert className="h-3.5 w-3.5" />,
-    className: "text-amber-500",
+    className: "text-warn",
   },
   error: {
     label: "Could not save",

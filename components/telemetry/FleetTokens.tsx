@@ -75,7 +75,7 @@ export function FleetTokens() {
                 <div className="flex items-center gap-2">
                   <span className="truncate text-sm font-medium">{token.name}</span>
                   {token.active ? (
-                    <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+                    <Badge variant="outline" className="border-ok text-ok">
                       active
                     </Badge>
                   ) : (

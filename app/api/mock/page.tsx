@@ -298,7 +298,7 @@ export default function MockServerPage() {
               <div className="flex items-center gap-2 shrink-0 pt-1">
                 <label className="flex items-center gap-1.5 text-xs cursor-pointer select-none">
                   <input type="checkbox" checked={route.enabled} onChange={(e) => patch({ enabled: e.target.checked })} className="h-3.5 w-3.5 rounded accent-primary cursor-pointer" />
-                  <span className={route.enabled ? "text-emerald-500" : "text-muted-foreground"}>{route.enabled ? "enabled" : "disabled"}</span>
+                  <span className={route.enabled ? "text-ok" : "text-muted-foreground"}>{route.enabled ? "enabled" : "disabled"}</span>
                 </label>
                 <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => { if (server) deleteRoute(server.id, route.id); }}>
                   <Trash2 className="h-4 w-4" />
@@ -461,7 +461,7 @@ function JsonValidity({ body }: { body: string }) {
   try { JSON.parse(body); } catch { ok = false; }
   if (!body.trim()) return null;
   return ok ? (
-    <p className="text-xs text-emerald-500 flex items-center gap-1.5"><Check className="h-3 w-3" /> Valid JSON</p>
+    <p className="text-xs text-ok flex items-center gap-1.5"><Check className="h-3 w-3" /> Valid JSON</p>
   ) : (
     <p className="text-xs text-destructive">Invalid JSON — will be served as-is.</p>
   );
@@ -540,7 +540,7 @@ function Preview({ route }: { route: MockRoute }) {
       {open && (
         <CardContent className="space-y-2">
           <div className="flex items-center gap-2 text-xs flex-wrap">
-            <Badge variant="outline" className="h-5 font-mono tabular-nums border-emerald-500/40 text-emerald-400">{route.status}</Badge>
+            <Badge variant="outline" className="h-5 font-mono tabular-nums border-ok/40 text-ok">{route.status}</Badge>
             <span className="font-mono text-muted-foreground">{routeContentType(route)}</span>
             {route.delayMs > 0 && <span className="text-muted-foreground/60">· {route.delayMs}ms delay</span>}
           </div>

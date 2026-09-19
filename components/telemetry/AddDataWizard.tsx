@@ -53,7 +53,7 @@ import {
 import { toast } from "@/components/api/toast";
 import { CopyBlock } from "@/components/telemetry/CopyBlock";
 import { DirectOtlpSetup } from "@/components/telemetry/DirectOtlpSetup";
-import { Badge } from "@/components/ui/badge";
+import { Eyebrow, Pill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -428,7 +428,7 @@ function EnrollForm({
       )}
 
       {mode === "fleet" && (!maxHosts.trim() || !expiresDays.trim()) && (
-        <p className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground">
+        <p className="rounded-md border border-warn/30 bg-warn/5 p-3 text-xs text-muted-foreground">
           Leaving a bound empty is allowed and creates a token with no cap or no expiry. A
           fleet token lives inside an image or a chart values file, so it outlives the person
           who created it — revoke it from Infrastructure when the rollout is done.
@@ -436,7 +436,7 @@ function EnrollForm({
       )}
 
       {path === "kubernetes" && mode === "one" && (
-        <p className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground">
+        <p className="rounded-md border border-warn/30 bg-warn/5 p-3 text-xs text-muted-foreground">
           A join token is consumed by the first agent that uses it, so a DaemonSet across{" "}
           <span className="text-foreground">N</span> nodes needs N of them. Pick{" "}
           <span className="text-foreground">Fleet of hosts</span> above unless this cluster has
@@ -668,17 +668,17 @@ function Stage({
   return (
     <div className="flex items-start gap-3 rounded-md border border-border/60 p-3">
       {done ? (
-        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-500" />
+        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-ok" />
       ) : (
         <Radio
           className={cn(
             "mt-0.5 h-5 w-5 shrink-0",
-            active ? "animate-pulse text-amber-500" : "text-muted-foreground",
+            active ? "animate-pulse text-warn" : "text-muted-foreground",
           )}
         />
       )}
       <div className="space-y-0.5">
-        <p className={cn("text-sm font-medium", done && "text-emerald-500")}>{title}</p>
+        <p className={cn("text-sm font-medium", done && "text-ok")}>{title}</p>
         <p className="text-xs text-muted-foreground">{detail}</p>
       </div>
     </div>
@@ -689,21 +689,23 @@ function Stage({
 export function AddDataEmptyState() {
   const [open, setOpen] = useState(false);
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
-      <Radio className="h-10 w-10 text-muted-foreground" />
-      <div className="space-y-1">
-        <h2 className="text-lg font-semibold">No telemetry yet</h2>
-        <p className="max-w-lg text-sm text-muted-foreground">
-          This workspace has no collectors. Install one on a Linux host, a Docker host or a
-          Kubernetes cluster — or point an application&apos;s OpenTelemetry exporter straight
-          here — and its logs become searchable on this page.
-        </p>
-      </div>
-      <div className="flex items-center gap-2">
-        <Button onClick={() => setOpen(true)}>Add data</Button>
-        <Badge variant="outline" className="border-border/60 text-muted-foreground">
-          under five minutes
-        </Badge>
+    <div className="relative flex h-full flex-col items-center justify-center overflow-hidden p-6 text-center">
+      <div aria-hidden className="grid-backdrop pointer-events-none absolute inset-0" />
+      <div className="relative flex flex-col items-center gap-4">
+        <Radio className="size-6 text-fg-subtle" />
+        <div className="flex flex-col items-center gap-2">
+          <Eyebrow>Telemetry</Eyebrow>
+          <h2 className="text-2xl font-semibold tracking-tight text-foreground">No telemetry yet</h2>
+          <p className="max-w-lg text-[13px] text-muted-foreground">
+            This workspace has no collectors. Install one on a Linux host, a Docker host or a
+            Kubernetes cluster — or point an application&apos;s OpenTelemetry exporter straight
+            here — and its logs become searchable on this page.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button className="cta" onClick={() => setOpen(true)}>Add data</Button>
+          <Pill className="font-mono text-[11px] text-fg-subtle">under five minutes</Pill>
+        </div>
       </div>
       <AddDataWizard open={open} onOpenChange={setOpen} />
     </div>

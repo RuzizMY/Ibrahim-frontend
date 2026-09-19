@@ -34,11 +34,11 @@ function RunStatusBadge({ status }: { status: string | undefined }) {
   }
   const cls =
     status === "success"
-      ? "border-emerald-500 text-emerald-500"
+      ? "border-ok text-ok"
       : status === "error"
         ? "border-destructive text-destructive"
         : status === "running"
-          ? "border-amber-500 text-amber-500"
+          ? "border-warn text-warn"
           : "border-border text-muted-foreground";
   return (
     <Badge variant="outline" className={cls}>

@@ -58,7 +58,7 @@ export default function ExperimentsPage() {
         </Card>
         <Card>
           <CardContent className="flex items-center gap-3 p-4">
-            <Activity className="h-5 w-5 text-emerald-500" />
+            <Activity className="h-5 w-5 text-ok" />
             <div>
               <p className="text-2xl font-bold">{runsQuery.isLoading ? "..." : runs.length}</p>
               <p className="text-xs text-muted-foreground">Recent runs</p>
@@ -67,7 +67,7 @@ export default function ExperimentsPage() {
         </Card>
         <Card>
           <CardContent className="flex items-center gap-3 p-4">
-            <BarChart3 className="h-5 w-5 text-amber-500" />
+            <BarChart3 className="h-5 w-5 text-warn" />
             <div>
               <p className="text-2xl font-bold">API</p>
               <p className="text-xs text-muted-foreground">Comparison pending</p>

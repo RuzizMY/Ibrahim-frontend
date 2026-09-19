@@ -139,7 +139,7 @@ export function SimpleLogView({ logs }: { logs: AppLogs }) {
 export function LiveBadge({ live }: { live: boolean }) {
   if (!live) return null;
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs text-amber-500">
+    <span className="inline-flex items-center gap-1.5 text-xs text-warn">
       <Radio className="h-3.5 w-3.5 animate-pulse" />
       streaming
     </span>

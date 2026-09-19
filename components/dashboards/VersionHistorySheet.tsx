@@ -39,7 +39,7 @@ import { isApiError } from "@/lib/api";
 import type { DashboardDiff } from "@/lib/api/endpoints/dashboards";
 
 const STATUS_STYLE: Record<string, string> = {
-  published: "border-emerald-500 text-emerald-500",
+  published: "border-ok text-ok",
   archived: "border-border/60 text-muted-foreground",
   draft: "border-border/60 text-muted-foreground",
 };
@@ -176,7 +176,7 @@ export function VersionHistorySheet({
                 </Button>
               ) : (
                 <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+                  <Badge variant="outline" className="border-ok text-ok">
                     v{publishedVersion} is live
                   </Badge>
                   <Button

@@ -72,7 +72,7 @@ export function canarySteps(events: AppDeployEvent[]): CanaryStep[] {
 function OutcomeBadge({ outcome }: { outcome: CanaryStep["analysis"] extends null ? never : "pass" | "fail" | "inconclusive" }) {
   if (outcome === "pass") {
     return (
-      <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+      <Badge variant="outline" className="border-ok text-ok">
         <Activity className="mr-1 h-3 w-3" />
         healthy
       </Badge>
@@ -87,7 +87,7 @@ function OutcomeBadge({ outcome }: { outcome: CanaryStep["analysis"] extends nul
     );
   }
   return (
-    <Badge variant="outline" className="border-amber-500 text-amber-500">
+    <Badge variant="outline" className="border-warn text-warn">
       <ShieldQuestion className="mr-1 h-3 w-3" />
       inconclusive
     </Badge>
@@ -138,7 +138,7 @@ export function CanaryStrip({ events, className }: { events: AppDeployEvent[]; c
                 <span className="text-muted-foreground">of traffic</span>
               ) : (
                 // never claim a share of requests the cluster is not splitting
-                <span className="text-amber-500">approximate — {step.detail || "by instance count"}</span>
+                <span className="text-warn">approximate — {step.detail || "by instance count"}</span>
               )}
               {step.analysis && <OutcomeBadge outcome={step.analysis.outcome} />}
               {step.analysis && (

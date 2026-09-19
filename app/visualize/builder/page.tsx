@@ -634,7 +634,7 @@ LIMIT 100;`);
                       <span
                         className={cn(
                           "h-1.5 w-1.5 rounded-full shrink-0",
-                          source.status === "connected" ? "bg-emerald-500" : "bg-destructive",
+                          source.status === "connected" ? "bg-ok" : "bg-destructive",
                         )}
                       />
                       {source.statusMessage ?? source.status}

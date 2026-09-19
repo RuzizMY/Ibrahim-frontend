@@ -1338,7 +1338,7 @@ function SensorConfig({
         />
       </div>
       {run.timeoutSeconds < run.pokeSeconds && (
-        <p className="text-[11px] text-amber-500">
+        <p className="text-[11px] text-warn">
           The budget is shorter than one poke — this sensor would only ever check once.
         </p>
       )}
@@ -1682,7 +1682,7 @@ function PlacementConfig({ task, onPatch }: { task: TaskSpec; onPatch: (patch: P
         }}
       />
       {capability && !capability.available && (
-        <p className="text-[11px] text-amber-500">{capability.reason ?? "Not available in this workspace yet."}</p>
+        <p className="text-[11px] text-warn">{capability.reason ?? "Not available in this workspace yet."}</p>
       )}
 
       {task.executor?.kind === "node" && (
@@ -1712,7 +1712,7 @@ function PlacementConfig({ task, onPatch }: { task: TaskSpec; onPatch: (patch: P
               setExecutor({ ...task.executor, kind: "node", cwd: v.trim() || undefined } as ExecutorRef)
             }
           />
-          <p className="text-[11px] text-amber-500">
+          <p className="text-[11px] text-warn">
             Running on a host issues `run-script`, so the workflow needs a second admin&apos;s approval before
             it can run — and editing this script revokes it.
           </p>
@@ -2031,7 +2031,7 @@ function ScriptHostPicker({
         </p>
       )}
       {executor && (
-        <p className="text-[11px] text-amber-500">
+        <p className="text-[11px] text-warn">
           Running on a host issues `run-script`: a second admin must approve this workflow before it runs,
           and changing the host, path, arguments or prologue revokes that approval.
         </p>
@@ -2112,7 +2112,7 @@ function ScriptConfig({
             <ScriptHostPicker executor={node} onExecutor={onExecutor} />
           )}
           {executorKind === "inline" && (
-            <p className="text-[11px] text-amber-500">
+            <p className="text-[11px] text-warn">
               This task still runs inline, where that path does not exist. Pick a host above — or docker or a
               Kubernetes Job under &ldquo;Runs on&rdquo; below.
             </p>
@@ -2268,7 +2268,7 @@ function SqlTransformConfig({
               setMaterialize({ ...materialize, mode: (v as "replace" | "append") ?? "replace" })
             }
           />
-          <p className="text-[11px] text-amber-500">
+          <p className="text-[11px] text-warn">
             Writing back to a data source needs the admin role — saving this workflow as an editor is
             rejected.
           </p>
@@ -2421,7 +2421,7 @@ function ActionConfig({
             onChange={(v) => onAction({ ...action, action: v as typeof action.action })}
           />
           {DUAL_CONTROL_ACTIONS.includes(action.action) && (
-            <p className="text-[11px] text-amber-500">
+            <p className="text-[11px] text-warn">
               Dual control: this command needs a per-node opt-in and a second approver, so the run
               queues it and waits rather than executing.
             </p>
@@ -2532,7 +2532,7 @@ function ActionConfig({
             </p>
           )}
           {(action.op === "ai_triage" || action.op === "ai_summarize") && (
-            <p className="text-[11px] text-amber-500">
+            <p className="text-[11px] text-warn">
               Deprecated — the same analysis, without a model choice. Switch this task to the
               &quot;support_ai&quot; action type.
             </p>

@@ -85,9 +85,9 @@ const ACTION_HELP: Record<string, string> = {
 
 const ACTION_TONE: Record<string, string> = {
   block: "text-destructive",
-  challenge: "text-amber-500",
-  js_challenge: "text-amber-500",
-  managed_challenge: "text-amber-500",
+  challenge: "text-warn",
+  js_challenge: "text-warn",
+  managed_challenge: "text-warn",
   log: "text-muted-foreground",
   skip: "text-muted-foreground",
   execute: "text-foreground",
@@ -480,13 +480,13 @@ function RuleEditor({
 
           <div className="max-h-72 space-y-3 overflow-y-auto text-xs">
             {diff.added.length > 0 && (
-              <DiffGroup title="Added" tone="text-emerald-500" rules={diff.added} />
+              <DiffGroup title="Added" tone="text-ok" rules={diff.added} />
             )}
             {diff.removed.length > 0 && (
               <DiffGroup title="Removed" tone="text-destructive" rules={diff.removed} />
             )}
             {diff.changed.length > 0 && (
-              <DiffGroup title="Changed" tone="text-amber-500" rules={diff.changed} />
+              <DiffGroup title="Changed" tone="text-warn" rules={diff.changed} />
             )}
             {diff.reordered && (
               <p className="text-muted-foreground">
@@ -657,10 +657,10 @@ function ManagedRulesets({
 
 const MODE_TONE: Record<string, string> = {
   block: "border-destructive text-destructive",
-  challenge: "border-amber-500 text-amber-500",
-  js_challenge: "border-amber-500 text-amber-500",
-  managed_challenge: "border-amber-500 text-amber-500",
-  whitelist: "border-emerald-500 text-emerald-500",
+  challenge: "border-warn text-warn",
+  js_challenge: "border-warn text-warn",
+  managed_challenge: "border-warn text-warn",
+  whitelist: "border-ok text-ok",
 };
 
 const TARGET_PLACEHOLDER: Record<CfAccessTarget, string> = {

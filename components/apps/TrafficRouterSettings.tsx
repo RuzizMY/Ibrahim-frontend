@@ -304,7 +304,7 @@ export function TrafficRouterSettings({
                 variant="outline"
                 size="sm"
                 disabled={busy}
-                className={cn("w-full justify-start", router.autoRollback && "border-emerald-500 text-emerald-500")}
+                className={cn("w-full justify-start", router.autoRollback && "border-ok text-ok")}
                 onClick={() => setRouter({ autoRollback: !router.autoRollback })}
               >
                 <ShieldCheck className="h-3.5 w-3.5" />

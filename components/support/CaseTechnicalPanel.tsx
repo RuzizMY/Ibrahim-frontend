@@ -73,9 +73,9 @@ const KIND_LABEL: Record<string, string> = {
 function ConfidenceBadge({ confidence }: { confidence: CorrelationCandidate["confidence"] }) {
   const cls =
     confidence === "high"
-      ? "border-emerald-500 text-emerald-500"
+      ? "border-ok text-ok"
       : confidence === "medium"
-        ? "border-amber-500 text-amber-500"
+        ? "border-warn text-warn"
         : "border-border/60 text-muted-foreground";
   return (
     <Badge variant="outline" className={cls}>
@@ -179,8 +179,8 @@ export function CaseTechnicalPanel({ caseId }: { caseId: string }) {
             </div>
 
             {report && report.subject.serviceNames.length === 0 && !report.identifiers.traceIds.length && (
-              <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+              <div className="flex items-start gap-2 rounded-lg border border-warn/30 bg-warn/5 p-3 text-xs">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
                 <span className="text-muted-foreground">
                   This case names no application or service and its evidence carries no trace id, so only
                   workspace-wide deployment and alert windows could be searched. Setting the application on

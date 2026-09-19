@@ -89,7 +89,7 @@ function Stat({
         <Icon className="h-3.5 w-3.5" />
         {label}
       </div>
-      <p className={cn("mt-1 text-xl font-semibold tabular-nums", tone === "warning" && "text-amber-500")}>
+      <p className={cn("mt-1 text-xl font-semibold tabular-nums", tone === "warning" && "text-warn")}>
         {value}
       </p>
       <p className="text-xs text-muted-foreground">{detail}</p>

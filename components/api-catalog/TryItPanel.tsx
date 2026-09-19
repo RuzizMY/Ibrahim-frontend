@@ -389,7 +389,7 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
           </p>
         )}
         {missingPath.length > 0 && (
-          <div className="flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-400">
+          <div className="flex items-center gap-2 rounded-md border border-warn/30 bg-warn/5 px-3 py-2 text-[11px] text-warn">
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
             <span>
               {missingPath.length === 1 ? "Path parameter" : "Path parameters"}{" "}
@@ -526,8 +526,8 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
                     className={cn(
                       "flex shrink-0 items-center gap-2 border-t px-3 py-1.5 font-mono text-[11px]",
                       bodyJsonError
-                        ? "border-rose-500/25 bg-rose-500/10 text-rose-300"
-                        : "border-emerald-500/20 bg-emerald-500/10 text-emerald-400",
+                        ? "border-error/25 bg-error/10 text-rose-300"
+                        : "border-ok/20 bg-ok/10 text-ok",
                     )}
                   >
                     {bodyJsonError ? (
@@ -591,7 +591,7 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
                     title={sentVia === "browser" ? "Sent from this browser" : "Sent through the server proxy"}
                   >
                     {sentVia === "browser" ? (
-                      <MonitorSmartphone className="h-3 w-3 text-amber-400/70" />
+                      <MonitorSmartphone className="h-3 w-3 text-warn/70" />
                     ) : (
                       <Server className="h-3 w-3" />
                     )}

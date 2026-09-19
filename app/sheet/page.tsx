@@ -138,7 +138,7 @@ function SheetWorkspace() {
             </span>
           )}
           {truncated && (
-            <Badge variant="outline" className="border-amber-500 text-amber-500 shrink-0">
+            <Badge variant="outline" className="border-warn text-warn shrink-0">
               first {MAX_SHEET_ROWS.toLocaleString()} rows
             </Badge>
           )}

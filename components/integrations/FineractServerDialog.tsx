@@ -64,7 +64,7 @@ function CopyBlock({ text, className }: { text: string; className?: string }) {
         onClick={copy}
         title="Copy"
       >
-        {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+        {copied ? <Check className="h-3.5 w-3.5 text-ok" /> : <Copy className="h-3.5 w-3.5" />}
       </Button>
     </div>
   );
@@ -186,7 +186,7 @@ function FleetDeploy({ opts, setOpts }: { opts: FineractStackOptions; setOpts: (
           }
         />
         {h?.status === "blocked" && (
-          <p className="text-xs text-amber-500 pl-6">
+          <p className="text-xs text-warn pl-6">
             {result.baseUrl} is a private address. Add it under{" "}
             <Link href="/settings?tab=egress" className="underline underline-offset-2">
               Settings → Server Egress
@@ -198,7 +198,7 @@ function FleetDeploy({ opts, setOpts }: { opts: FineractStackOptions; setOpts: (
           <p className="text-xs text-muted-foreground pl-6 break-all">Last probe: {h.error}</p>
         )}
         {result.warnings.length > 0 && (
-          <ul className="space-y-1 rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-600 dark:text-amber-400">
+          <ul className="space-y-1 rounded-md border border-warn/30 bg-warn/5 p-3 text-xs text-amber-600 dark:text-warn">
             {result.warnings.map((w) => (
               <li key={w} className="flex gap-2">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
@@ -247,7 +247,7 @@ function FleetDeploy({ opts, setOpts }: { opts: FineractStackOptions; setOpts: (
       <StackOptions value={opts} onChange={setOpts} disabled={deploy.isPending} />
 
       {nodesQuery.isSuccess && nodes.length === 0 && (
-        <p className="text-xs text-amber-500">
+        <p className="text-xs text-warn">
           No enrolled, online server. Onboard one under{" "}
           <Link href="/infrastructure" className="underline underline-offset-2">
             Fleet Agents
@@ -257,7 +257,7 @@ function FleetDeploy({ opts, setOpts }: { opts: FineractStackOptions; setOpts: (
       )}
 
       {node && policy && !scriptAllowed && (
-        <p className="text-xs text-amber-500">
+        <p className="text-xs text-warn">
           {node.name}&apos;s command policy does not allow <code>run-script</code>. Allow it in the node&apos;s
           policy (Admin), or use the Manual tab.
         </p>
@@ -270,7 +270,7 @@ function FleetDeploy({ opts, setOpts }: { opts: FineractStackOptions; setOpts: (
             <span className="text-xs font-semibold text-destructive">Dual control — run-script needs a second admin</span>
           </div>
           {approvers.length === 0 ? (
-            <p className="text-xs text-amber-500">No other admin in this workspace — add one, or use the Manual tab.</p>
+            <p className="text-xs text-warn">No other admin in this workspace — add one, or use the Manual tab.</p>
           ) : (
             <Select value={approvedBy} onValueChange={(v) => setApprovedBy(v ?? "")}>
               <SelectTrigger className="h-8 text-xs w-full">
@@ -320,7 +320,7 @@ function Step({ label, done, failed, pending }: { label: string; done?: boolean;
       {failed ? (
         <XCircle className="h-4 w-4 shrink-0 text-destructive mt-0.5" />
       ) : done ? (
-        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500 mt-0.5" />
+        <CheckCircle2 className="h-4 w-4 shrink-0 text-ok mt-0.5" />
       ) : pending ? (
         <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground mt-0.5" />
       ) : (

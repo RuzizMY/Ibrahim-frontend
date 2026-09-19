@@ -37,8 +37,8 @@ const KIND_ICON: Record<AppKind, LucideIcon> = {
 
 /** Status is a rollup over deployments + runs — four states, no shades. */
 const STATUS_META: Record<AppStatus, { dot: string; label: string; text: string }> = {
-  healthy: { dot: "bg-emerald-500", label: "Running", text: "text-emerald-500" },
-  deploying: { dot: "bg-amber-500 animate-pulse", label: "Deploying", text: "text-amber-500" },
+  healthy: { dot: "bg-ok", label: "Running", text: "text-ok" },
+  deploying: { dot: "bg-warn animate-pulse", label: "Deploying", text: "text-warn" },
   failed: { dot: "bg-destructive", label: "Failed", text: "text-destructive" },
   never_deployed: { dot: "bg-muted-foreground/40", label: "Not deployed", text: "text-muted-foreground" },
 };

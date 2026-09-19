@@ -160,7 +160,7 @@ export function HostEdgePanel({
               <CardContent className="space-y-2 text-xs">
                 {dnsQuery.isLoading && <p className="text-muted-foreground">Reading DNS…</p>}
                 {!dnsQuery.isLoading && !record && (
-                  <p className="text-amber-500">
+                  <p className="text-warn">
                     No record in {zoneName} names {host}. The probe may be reaching this host through
                     a CNAME elsewhere, or through a record this token cannot read.
                   </p>
@@ -215,7 +215,7 @@ export function HostEdgePanel({
                       }
                       tone={
                         pack.daysToExpiry !== null && pack.daysToExpiry <= 14
-                          ? "text-amber-500"
+                          ? "text-warn"
                           : undefined
                       }
                     />

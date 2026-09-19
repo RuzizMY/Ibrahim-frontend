@@ -158,12 +158,12 @@ const CATEGORY_ICONS: Record<string, React.ElementType> = {
 
 const CATEGORY_COLORS: Record<string, string> = {
   compute: "text-sky-400",
-  storage: "text-amber-400",
-  database: "text-emerald-400",
+  storage: "text-warn",
+  database: "text-ok",
   networking: "text-blue-400",
   messaging: "text-purple-400",
   devops: "text-orange-400",
-  security: "text-red-400",
+  security: "text-error",
   monitoring: "text-green-400",
   integration: "text-yellow-400",
   payments: "text-pink-400",
@@ -173,12 +173,12 @@ const CATEGORY_COLORS: Record<string, string> = {
 
 const CATEGORY_BG: Record<string, string> = {
   compute: "bg-sky-500/10",
-  storage: "bg-amber-500/10",
-  database: "bg-emerald-500/10",
+  storage: "bg-warn/10",
+  database: "bg-ok/10",
   networking: "bg-blue-500/10",
   messaging: "bg-purple-500/10",
   devops: "bg-orange-500/10",
-  security: "bg-red-500/10",
+  security: "bg-error/10",
   monitoring: "bg-green-500/10",
   integration: "bg-yellow-500/10",
   payments: "bg-pink-500/10",
@@ -215,16 +215,16 @@ function ServerDetail({ index, cpu, mem }: { index: number; cpu: number; mem: nu
           <div className="text-sm font-semibold">app-server-{index + 1}</div>
           <div className="text-xs text-muted-foreground">Ubuntu 22.04 LTS · t3.medium</div>
         </div>
-        <StatusIcon className={cn("h-4 w-4", cpu > 70 ? "text-amber-500" : "text-emerald-500")} />
+        <StatusIcon className={cn("h-4 w-4", cpu > 70 ? "text-warn" : "text-ok")} />
       </div>
       <div className="space-y-3">
         <div>
           <div className="flex justify-between text-xs mb-1">
             <span className="flex items-center gap-1 text-muted-foreground"><Cpu className="h-3 w-3" />CPU</span>
-            <span className={cpu > 70 ? "text-amber-400" : "text-foreground"}>{cpu}%</span>
+            <span className={cpu > 70 ? "text-warn" : "text-foreground"}>{cpu}%</span>
           </div>
           <div className="h-2 rounded-full bg-muted overflow-hidden">
-            <div className={cn("h-full rounded-full", cpu > 70 ? "bg-amber-500" : "bg-primary")} style={{ width: `${cpu}%` }} />
+            <div className={cn("h-full rounded-full", cpu > 70 ? "bg-warn" : "bg-primary")} style={{ width: `${cpu}%` }} />
           </div>
           <MiniChart data={CPU_HISTORY} color="hsl(var(--primary))" />
         </div>
@@ -234,7 +234,7 @@ function ServerDetail({ index, cpu, mem }: { index: number; cpu: number; mem: nu
             <span className="text-foreground">{mem}%</span>
           </div>
           <div className="h-2 rounded-full bg-muted overflow-hidden">
-            <div className="h-full rounded-full bg-amber-500" style={{ width: `${mem}%` }} />
+            <div className="h-full rounded-full bg-warn" style={{ width: `${mem}%` }} />
           </div>
           <MiniChart data={MEM_HISTORY} color="#f59e0b" />
         </div>
@@ -261,7 +261,7 @@ function ServerDetail({ index, cpu, mem }: { index: number; cpu: number; mem: nu
           {RUNNING_SERVICES.map((svc) => (
             <div key={svc.name} className="flex items-center justify-between text-xs py-1 border-b border-border/50 last:border-0">
               <div className="flex items-center gap-2">
-                <div className={cn("h-1.5 w-1.5 rounded-full", svc.status === "active" ? "bg-emerald-500" : svc.status === "degraded" ? "bg-amber-500 animate-pulse" : "bg-destructive")} />
+                <div className={cn("h-1.5 w-1.5 rounded-full", svc.status === "active" ? "bg-ok" : svc.status === "degraded" ? "bg-warn animate-pulse" : "bg-destructive")} />
                 <span className="font-mono">{svc.name}</span>
               </div>
               <div className="text-muted-foreground">{svc.port ? `:${svc.port}` : `PID ${svc.pid}`}</div>
@@ -341,10 +341,10 @@ function ServiceDetail({ service }: { service: ExtraService }) {
       </div>
       <div className="grid grid-cols-2 gap-2">
         {[
-          { label: "Status", value: "Active", color: "text-emerald-400" },
+          { label: "Status", value: "Active", color: "text-ok" },
           { label: "Provider", value: providerLabel },
           { label: "Category", value: service.category.charAt(0).toUpperCase() + service.category.slice(1) },
-          { label: "Health", value: "Healthy", color: "text-emerald-400" },
+          { label: "Health", value: "Healthy", color: "text-ok" },
         ].map((m) => (
           <div key={m.label} className="bg-muted/50 rounded p-2">
             <div className="text-[10px] text-muted-foreground">{m.label}</div>
@@ -549,7 +549,7 @@ function AddServiceModal({
                             className={cn(
                               "flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-xs transition-colors",
                               isAdded
-                                ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-400"
+                                ? "border-ok/30 bg-ok/5 text-ok"
                                 : "border-border/60 bg-muted/20 hover:bg-muted/40 text-foreground"
                             )}
                           >
@@ -558,7 +558,7 @@ function AddServiceModal({
                               <span className="truncate">{svcName}</span>
                             </div>
                             {isAdded ? (
-                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-ok" />
                             ) : (
                               <button
                                 onClick={() =>
@@ -612,8 +612,8 @@ const NODE_ICONS: Record<string, React.ElementType> = {
 };
 
 const STATUS_DOT: Record<NodeStatus, string> = {
-  healthy: "bg-emerald-500",
-  degraded: "bg-amber-500 animate-pulse",
+  healthy: "bg-ok",
+  degraded: "bg-warn animate-pulse",
   critical: "bg-destructive animate-pulse",
 };
 
@@ -653,14 +653,14 @@ function InfraNodeComponent({ data, selected }: NodeProps<InfraNodeData>) {
           <div className="flex items-center gap-1.5">
             <span className="text-[9px] text-muted-foreground w-6">CPU</span>
             <div className="flex-1 h-1.5 rounded-full bg-muted/80 overflow-hidden">
-              <div className={cn("h-full rounded-full", data.cpu > 70 ? "bg-amber-500" : "bg-primary")} style={{ width: `${data.cpu}%` }} />
+              <div className={cn("h-full rounded-full", data.cpu > 70 ? "bg-warn" : "bg-primary")} style={{ width: `${data.cpu}%` }} />
             </div>
             <span className="text-[9px] text-muted-foreground w-5 text-right">{data.cpu}%</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="text-[9px] text-muted-foreground w-6">MEM</span>
             <div className="flex-1 h-1.5 rounded-full bg-muted/80 overflow-hidden">
-              <div className="h-full rounded-full bg-amber-500" style={{ width: `${data.mem}%` }} />
+              <div className="h-full rounded-full bg-warn" style={{ width: `${data.mem}%` }} />
             </div>
             <span className="text-[9px] text-muted-foreground w-5 text-right">{data.mem}%</span>
           </div>
@@ -682,14 +682,14 @@ type CloudNodeData = { label: string; resType: string; status: string; subtitle?
 const CLOUD_NODE_META: Record<string, { icon: React.ElementType; color: string; bg: string }> = {
   vpc: { icon: Network, color: "text-blue-400", bg: "bg-blue-500/10" },
   subnet: { icon: Boxes, color: "text-sky-400", bg: "bg-sky-500/10" },
-  ec2: { icon: Server, color: "text-emerald-400", bg: "bg-emerald-500/10" },
-  nat_gateway: { icon: Waypoints, color: "text-amber-400", bg: "bg-amber-500/10" },
+  ec2: { icon: Server, color: "text-ok", bg: "bg-ok/10" },
+  nat_gateway: { icon: Waypoints, color: "text-warn", bg: "bg-warn/10" },
   elbv2: { icon: GitFork, color: "text-purple-400", bg: "bg-purple-500/10" },
   elbv2_listener: { icon: Activity, color: "text-cyan-400", bg: "bg-cyan-500/10" },
   elbv2_rule: { icon: GitFork, color: "text-fuchsia-400", bg: "bg-fuchsia-500/10" },
   elbv2_target_group: { icon: Target, color: "text-teal-400", bg: "bg-teal-500/10" },
   // DigitalOcean
-  droplet: { icon: Server, color: "text-emerald-400", bg: "bg-emerald-500/10" },
+  droplet: { icon: Server, color: "text-ok", bg: "bg-ok/10" },
   database: { icon: Database, color: "text-green-400", bg: "bg-green-500/10" },
   load_balancer: { icon: GitFork, color: "text-purple-400", bg: "bg-purple-500/10" },
   kubernetes: { icon: Boxes, color: "text-sky-400", bg: "bg-sky-500/10" },
@@ -723,8 +723,8 @@ const VPC_TYPE_FILTERS: Record<string, VpcTypeFilter[]> = {
 type ShowFn = (key: string) => boolean;
 
 const HEALTH_DOT: Record<string, string> = {
-  healthy: "bg-emerald-500",
-  degraded: "bg-amber-500 animate-pulse",
+  healthy: "bg-ok",
+  degraded: "bg-warn animate-pulse",
   unhealthy: "bg-destructive animate-pulse",
 };
 
@@ -734,7 +734,7 @@ function CloudInfraNodeComponent({ data, selected }: NodeProps<CloudNodeData>) {
   const ok = OK_STATUS.has(data.status);
   // Rule nodes carry a rolled-up target-group health status. Fall back to the
   // running/available check for everything else.
-  const dotClass = HEALTH_DOT[data.status] ?? (ok ? "bg-emerald-500" : "bg-amber-500");
+  const dotClass = HEALTH_DOT[data.status] ?? (ok ? "bg-ok" : "bg-warn");
   return (
     <div
       className={cn(
@@ -927,10 +927,10 @@ function ruleResource(
 type TgTarget = { target: string; state: string };
 
 const TG_STATE_BADGE: Record<string, string> = {
-  healthy: "border-emerald-500/50 text-emerald-400",
+  healthy: "border-ok/50 text-ok",
   unhealthy: "border-destructive/50 text-destructive",
-  draining: "border-amber-500/50 text-amber-400",
-  initial: "border-amber-500/50 text-amber-400",
+  draining: "border-warn/50 text-warn",
+  initial: "border-warn/50 text-warn",
   unused: "border-border text-muted-foreground",
   unavailable: "border-border text-muted-foreground",
 };
@@ -1513,7 +1513,7 @@ function CloudNodeDetail({ accountId, provider, resource }: { accountId: string;
           {tunnels.map((t, i) => (
             <div key={i} className="flex items-center justify-between rounded-md border border-border/60 bg-muted/20 px-2 py-1 text-[11px]">
               <span className="font-mono">{String(t.outsideIp ?? "—")}</span>
-              <Badge variant="outline" className={cn("text-[9px]", t.status === "UP" ? "border-emerald-500/50 text-emerald-400" : "border-destructive/50 text-destructive")}>
+              <Badge variant="outline" className={cn("text-[9px]", t.status === "UP" ? "border-ok/50 text-ok" : "border-destructive/50 text-destructive")}>
                 {String(t.status ?? "?")}
               </Badge>
             </div>
@@ -1606,7 +1606,7 @@ function ServiceMapNodeComponent({ data, selected }: NodeProps<ServiceNodeData>)
       <div
         className={cn(
           "absolute -top-1.5 -right-1.5 h-3 w-3 rounded-full border-2 border-card",
-          errorRate > 0.05 ? "bg-destructive" : errorRate > 0 ? "bg-amber-500" : "bg-emerald-500",
+          errorRate > 0.05 ? "bg-destructive" : errorRate > 0 ? "bg-warn" : "bg-ok",
         )}
       />
       <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
@@ -1982,22 +1982,22 @@ export function TopologyCanvas() {
           setRightPanel("Internet / Client", <GenericDetail title="Internet Traffic" subtitle="Inbound user requests globally" metrics={[{ label: "Req/s", value: "1,240" }, { label: "Unique IPs", value: "8,402" }, { label: "Avg Latency", value: "87ms" }, { label: "TLS Version", value: "TLS 1.3" }, { label: "Top Region", value: "US-EAST" }, { label: "Error Rate", value: "0.4%" }]} />);
           break;
         case "cdn":
-          setRightPanel(d.subtitle ?? "CDN", <GenericDetail title={d.subtitle ?? "CDN"} subtitle="Content delivery network edge" metrics={[{ label: "Cache Hit Rate", value: "94.2%", color: "text-emerald-400" }, { label: "Bandwidth", value: "2.4 TB/mo" }, { label: "Edge Locations", value: "45" }, { label: "Req/s (peak)", value: "3,800" }, { label: "Avg TTL", value: "86400s" }, { label: "Origin Shield", value: "ON", color: "text-emerald-400" }]} />);
+          setRightPanel(d.subtitle ?? "CDN", <GenericDetail title={d.subtitle ?? "CDN"} subtitle="Content delivery network edge" metrics={[{ label: "Cache Hit Rate", value: "94.2%", color: "text-ok" }, { label: "Bandwidth", value: "2.4 TB/mo" }, { label: "Edge Locations", value: "45" }, { label: "Req/s (peak)", value: "3,800" }, { label: "Avg TTL", value: "86400s" }, { label: "Origin Shield", value: "ON", color: "text-ok" }]} />);
           break;
         case "reverseProxy":
-          setRightPanel("Reverse Proxy", <GenericDetail title="Nginx / Traefik" subtitle="Terminates TLS, routes to upstream" metrics={[{ label: "Connections", value: "1,842" }, { label: "Req/s", value: "920" }, { label: "Worker CPU", value: "18%" }, { label: "TLS Off-load", value: "YES", color: "text-emerald-400" }, { label: "Rate Limit", value: "500 r/s" }, { label: "Upstream OK", value: "100%", color: "text-emerald-400" }]} />);
+          setRightPanel("Reverse Proxy", <GenericDetail title="Nginx / Traefik" subtitle="Terminates TLS, routes to upstream" metrics={[{ label: "Connections", value: "1,842" }, { label: "Req/s", value: "920" }, { label: "Worker CPU", value: "18%" }, { label: "TLS Off-load", value: "YES", color: "text-ok" }, { label: "Rate Limit", value: "500 r/s" }, { label: "Upstream OK", value: "100%", color: "text-ok" }]} />);
           break;
         case "apiGateway":
-          setRightPanel("API Gateway", <GenericDetail title={d.subtitle ?? "API Gateway"} subtitle="Auth, routing, rate limiting" metrics={[{ label: "Routes", value: "48" }, { label: "Auth Methods", value: "JWT, API Key" }, { label: "Rate Limit", value: "1000/min" }, { label: "Req/s", value: "840" }, { label: "4xx Rate", value: "1.2%" }, { label: "5xx Rate", value: "0.1%", color: "text-emerald-400" }]} />);
+          setRightPanel("API Gateway", <GenericDetail title={d.subtitle ?? "API Gateway"} subtitle="Auth, routing, rate limiting" metrics={[{ label: "Routes", value: "48" }, { label: "Auth Methods", value: "JWT, API Key" }, { label: "Rate Limit", value: "1000/min" }, { label: "Req/s", value: "840" }, { label: "4xx Rate", value: "1.2%" }, { label: "5xx Rate", value: "0.1%", color: "text-ok" }]} />);
           break;
         case "loadBalancer":
-          setRightPanel(d.label, <GenericDetail title={d.subtitle ?? "Load Balancer"} subtitle={ws.lbType === "application" ? "HTTP/HTTPS routing, path-based rules" : "TCP/UDP layer-4, ultra-low latency"} metrics={[{ label: "Type", value: ws.lbType === "application" ? "Application (L7)" : "Network (L4)" }, { label: "Algorithm", value: ws.lbType === "application" ? "Round Robin" : "Flow Hash" }, { label: "Active Conns", value: "3,210" }, { label: "Healthy Upstreams", value: `${ws.serverCount}/${ws.serverCount}`, color: "text-emerald-400" }, { label: "Req/s", value: "880" }, { label: "Health Check", value: "PASS", color: "text-emerald-400" }]} />);
+          setRightPanel(d.label, <GenericDetail title={d.subtitle ?? "Load Balancer"} subtitle={ws.lbType === "application" ? "HTTP/HTTPS routing, path-based rules" : "TCP/UDP layer-4, ultra-low latency"} metrics={[{ label: "Type", value: ws.lbType === "application" ? "Application (L7)" : "Network (L4)" }, { label: "Algorithm", value: ws.lbType === "application" ? "Round Robin" : "Flow Hash" }, { label: "Active Conns", value: "3,210" }, { label: "Healthy Upstreams", value: `${ws.serverCount}/${ws.serverCount}`, color: "text-ok" }, { label: "Req/s", value: "880" }, { label: "Health Check", value: "PASS", color: "text-ok" }]} />);
           break;
         case "database":
-          setRightPanel(d.subtitle ?? "Database", <GenericDetail title={d.subtitle ?? "Database"} subtitle="Primary + replica PostgreSQL" metrics={[{ label: "Connections", value: "42 / 100" }, { label: "Queries/s", value: "284" }, { label: "Slow Queries", value: "3", color: "text-amber-400" }, { label: "Storage Used", value: "18.4 GB" }, { label: "Replication Lag", value: "12ms" }, { label: "Cache Hit %", value: "98.7%", color: "text-emerald-400" }]} />);
+          setRightPanel(d.subtitle ?? "Database", <GenericDetail title={d.subtitle ?? "Database"} subtitle="Primary + replica PostgreSQL" metrics={[{ label: "Connections", value: "42 / 100" }, { label: "Queries/s", value: "284" }, { label: "Slow Queries", value: "3", color: "text-warn" }, { label: "Storage Used", value: "18.4 GB" }, { label: "Replication Lag", value: "12ms" }, { label: "Cache Hit %", value: "98.7%", color: "text-ok" }]} />);
           break;
         case "cache":
-          setRightPanel(d.subtitle ?? "Cache", <GenericDetail title={d.subtitle ?? "Cache / Redis"} subtitle="In-memory key-value store" metrics={[{ label: "Hit Rate", value: "97.3%", color: "text-emerald-400" }, { label: "Memory Used", value: "412 MB" }, { label: "Total Keys", value: "84,210" }, { label: "Evicted Keys", value: "0", color: "text-emerald-400" }, { label: "Cmds/s", value: "1,840" }, { label: "Connections", value: "18" }]} />);
+          setRightPanel(d.subtitle ?? "Cache", <GenericDetail title={d.subtitle ?? "Cache / Redis"} subtitle="In-memory key-value store" metrics={[{ label: "Hit Rate", value: "97.3%", color: "text-ok" }, { label: "Memory Used", value: "412 MB" }, { label: "Total Keys", value: "84,210" }, { label: "Evicted Keys", value: "0", color: "text-ok" }, { label: "Cmds/s", value: "1,840" }, { label: "Connections", value: "18" }]} />);
           break;
       }
     },
@@ -2084,7 +2084,7 @@ export function TopologyCanvas() {
         {/* Designer is a drawing surface — its node figures are illustrative,
             not measurements. Live VPC is the mode backed by real inventory. */}
         {!inVpc && !inServices && (
-          <Badge variant="outline" className="shrink-0 border-amber-500/50 text-amber-400 text-[10px] px-1.5">
+          <Badge variant="outline" className="shrink-0 border-warn/50 text-warn text-[10px] px-1.5">
             Reference design · figures illustrative
           </Badge>
         )}
@@ -2211,7 +2211,7 @@ export function TopologyCanvas() {
         {inVpc && (
           <div className="flex items-center gap-2 flex-wrap">
             {vpcCapableAccounts.length === 0 ? (
-              <span className="text-[11px] text-amber-400 flex items-center gap-1">
+              <span className="text-[11px] text-warn flex items-center gap-1">
                 <AlertTriangle className="h-3 w-3" /> Connect an AWS or DigitalOcean account to view VPC topology
               </span>
             ) : (
@@ -2275,9 +2275,9 @@ export function TopologyCanvas() {
                 cloudAccountsQuery.isLoading
                   ? "bg-muted-foreground animate-pulse"
                   : connectedCount > 0
-                    ? "bg-emerald-500"
+                    ? "bg-ok"
                     : hasAccounts
-                      ? "bg-amber-500"
+                      ? "bg-warn"
                       : "bg-muted-foreground/50",
               )}
             />

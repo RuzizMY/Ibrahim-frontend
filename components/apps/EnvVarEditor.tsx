@@ -180,8 +180,8 @@ export function EnvVarEditor({
   return (
     <div className="space-y-4">
       {pendingRestart && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3">
-          <div className="flex items-center gap-2 text-xs text-amber-500">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warn/40 bg-warn/5 p-3">
+          <div className="flex items-center gap-2 text-xs text-warn">
             <AlertCircle className="h-3.5 w-3.5" />
             Saved, but not running yet — {environment.name} still uses the values from its last deploy.
           </div>
@@ -216,7 +216,7 @@ export function EnvVarEditor({
               <Button
                 variant={draft.isSecret ? "outline" : "ghost"}
                 size="xs"
-                className={cn(draft.isSecret && "border-amber-500 text-amber-500")}
+                className={cn(draft.isSecret && "border-warn text-warn")}
                 onClick={() => update(index, { isSecret: !draft.isSecret })}
                 title={draft.isSecret ? "Stored in the vault" : "Stored in plain text"}
               >

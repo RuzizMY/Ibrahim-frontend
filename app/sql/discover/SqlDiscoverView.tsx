@@ -367,10 +367,10 @@ function SQLHighlight({ sql }: { sql: string }) {
   const pattern = /('(?:[^']|'')*')|("(?:[^"])*")|(\b(?:INSERT|INTO|VALUES|UPDATE|SET|WHERE|DELETE|FROM|AND|OR|NOT|NULL)\b)|(\b\d+(?:\.\d+)?\b)|([\s\S])/g;
   let m: RegExpExecArray | null;
   while ((m = pattern.exec(sql)) !== null) {
-    if      (m[1]) tokens.push({ text: m[1], cls: "text-emerald-400" });
+    if      (m[1]) tokens.push({ text: m[1], cls: "text-ok" });
     else if (m[2]) tokens.push({ text: m[2], cls: "text-violet-400" });
     else if (m[3]) tokens.push({ text: m[3], cls: "text-blue-400 font-semibold" });
-    else if (m[4]) tokens.push({ text: m[4], cls: "text-amber-400" });
+    else if (m[4]) tokens.push({ text: m[4], cls: "text-warn" });
     else           tokens.push({ text: m[5], cls: "" });
   }
   return <>{tokens.map((t, i) => <span key={i} className={t.cls}>{t.text}</span>)}</>;
@@ -409,24 +409,24 @@ function StructureTab({ table, onDropColumn }: { table: TableDef; onDropColumn: 
                 <td className="px-3 py-2 text-muted-foreground text-center tabular-nums">{i + 1}</td>
                 <td className="px-3 py-2 font-mono font-medium">
                   <div className="flex items-center gap-1.5">
-                    {col.isPrimaryKey && <KeyRound className="h-3 w-3 text-amber-400 shrink-0" />}
+                    {col.isPrimaryKey && <KeyRound className="h-3 w-3 text-warn shrink-0" />}
                     {col.isForeignKey && !col.isPrimaryKey && <Link2 className="h-3 w-3 text-blue-400 shrink-0" />}
                     {col.name}
                   </div>
                 </td>
                 <td className="px-3 py-2 font-mono text-muted-foreground">{col.type}</td>
                 <td className="px-3 py-2">
-                  {col.nullable ? <span className="text-muted-foreground/50">YES</span> : <span className="text-red-400">NO</span>}
+                  {col.nullable ? <span className="text-muted-foreground/50">YES</span> : <span className="text-error">NO</span>}
                 </td>
                 <td className="px-3 py-2 font-mono text-muted-foreground">
                   {col.defaultValue ?? <span className="italic opacity-30">NULL</span>}
                 </td>
                 <td className="px-3 py-2">
                   <div className="flex gap-1 flex-wrap">
-                    {col.isPrimaryKey && <Badge variant="outline" className="text-[10px] border-amber-500/50 text-amber-400 h-4 px-1">PK</Badge>}
+                    {col.isPrimaryKey && <Badge variant="outline" className="text-[10px] border-warn/50 text-warn h-4 px-1">PK</Badge>}
                     {col.isForeignKey  && <Badge variant="outline" className="text-[10px] border-blue-500/50 text-blue-400 h-4 px-1">FK</Badge>}
                     {col.isUnique && !col.isPrimaryKey && <Badge variant="outline" className="text-[10px] border-violet-500/50 text-violet-400 h-4 px-1">UQ</Badge>}
-                    {!col.nullable     && <Badge variant="outline" className="text-[10px] border-red-500/30 text-red-400/60 h-4 px-1">NN</Badge>}
+                    {!col.nullable     && <Badge variant="outline" className="text-[10px] border-error/30 text-error/60 h-4 px-1">NN</Badge>}
                   </div>
                 </td>
                 <td className="px-3 py-2 font-mono text-muted-foreground/60 text-[11px]">
@@ -434,7 +434,7 @@ function StructureTab({ table, onDropColumn }: { table: TableDef; onDropColumn: 
                 </td>
                 <td className="px-2 py-2">
                   <button
-                    className="text-muted-foreground/20 hover:text-red-400 transition-colors"
+                    className="text-muted-foreground/20 hover:text-error transition-colors"
                     onClick={() => onDropColumn(col.name)}
                   >
                     <X className="h-3.5 w-3.5" />
@@ -494,11 +494,11 @@ function EditRowPanel({ row, columns, onSave, onClose }: {
           {columns.map((col) => (
             <div key={col.name}>
               <label className="text-xs text-muted-foreground flex items-center gap-1.5 mb-1">
-                {col.isPrimaryKey && <KeyRound className="h-3 w-3 text-amber-400" />}
+                {col.isPrimaryKey && <KeyRound className="h-3 w-3 text-warn" />}
                 {col.isForeignKey && !col.isPrimaryKey && <Link2 className="h-3 w-3 text-blue-400" />}
                 <span className="font-mono">{col.name}</span>
                 <span className="text-muted-foreground/40 text-[10px]">{col.type}</span>
-                {!col.nullable && <span className="text-red-400 text-[10px] font-bold">NN</span>}
+                {!col.nullable && <span className="text-error text-[10px] font-bold">NN</span>}
               </label>
               <Input
                 className="h-8 text-xs font-mono"
@@ -1005,11 +1005,11 @@ export function SqlDiscoverView({
     key: col.name,
     header: (
       <div className="flex items-center gap-1.5">
-        {col.isPrimaryKey && <KeyRound className="h-3 w-3 text-amber-400 shrink-0" />}
+        {col.isPrimaryKey && <KeyRound className="h-3 w-3 text-warn shrink-0" />}
         {col.isForeignKey && !col.isPrimaryKey && <Link2 className="h-3 w-3 text-blue-400 shrink-0" />}
         <span className="font-mono">{col.name}</span>
         <span className="text-muted-foreground/40 font-normal text-[10px]">{col.type}</span>
-        {!col.nullable && <span className="text-red-400/60 font-bold text-[9px]">NN</span>}
+        {!col.nullable && <span className="text-error/60 font-bold text-[9px]">NN</span>}
       </div>
     ),
     onHeaderContextMenu: (e) => {
@@ -1023,7 +1023,7 @@ export function SqlDiscoverView({
       setColEditorData({ ...col });
       setColEditor({ colName: col.name, x: rect.left, y: rect.bottom + 2 });
     },
-    cellClassName: (row) => (isDirtyCell(row._rowId, col.name) ? "bg-amber-500/15" : undefined),
+    cellClassName: (row) => (isDirtyCell(row._rowId, col.name) ? "bg-warn/15" : undefined),
     onCellDoubleClick: (row, _i, e) => {
       e.stopPropagation();
       if (isDeleted(row._rowId)) return;
@@ -1106,7 +1106,7 @@ export function SqlDiscoverView({
             </Button>
             <Button
               variant="ghost" size="sm"
-              className="h-7 px-2 text-xs gap-1 text-emerald-500 hover:text-emerald-400 hover:bg-emerald-500/10"
+              className="h-7 px-2 text-xs gap-1 text-ok hover:text-ok hover:bg-ok/10"
               onClick={applyChanges}
               disabled={totalDirty === 0 || applying}
             >
@@ -1240,9 +1240,9 @@ export function SqlDiscoverView({
                   {totalDirty > 0 && (
                     <div className="shrink-0 border-t border-border/40 bg-card px-4 h-10 flex items-center gap-3 text-xs">
                       <div className="flex items-center gap-3 flex-1">
-                        {insertCount > 0 && <span className="text-emerald-400">+{insertCount} added</span>}
-                        {updateCount > 0 && <span className="text-amber-400">~{updateCount} modified</span>}
-                        {deleteCount > 0 && <span className="text-red-400">-{deleteCount} deleted</span>}
+                        {insertCount > 0 && <span className="text-ok">+{insertCount} added</span>}
+                        {updateCount > 0 && <span className="text-warn">~{updateCount} modified</span>}
+                        {deleteCount > 0 && <span className="text-error">-{deleteCount} deleted</span>}
                       </div>
                       <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5 border-border/50" onClick={() => setPreviewOpen(true)}>
                         <Eye className="h-3.5 w-3.5" /> Preview SQL
@@ -1287,7 +1287,7 @@ export function SqlDiscoverView({
               <button className="w-full text-left px-3 py-1.5 hover:bg-muted flex items-center gap-2" onClick={() => { editRowInPanel(ctxMenu.rowId!); setCtxMenu(null); }}>
                 <Edit className="h-3.5 w-3.5 text-muted-foreground" /> Edit Row
               </button>
-              <button className="w-full text-left px-3 py-1.5 hover:bg-muted flex items-center gap-2 text-red-400" onClick={() => { deleteRow(ctxMenu.rowId!); setCtxMenu(null); }}>
+              <button className="w-full text-left px-3 py-1.5 hover:bg-muted flex items-center gap-2 text-error" onClick={() => { deleteRow(ctxMenu.rowId!); setCtxMenu(null); }}>
                 <Trash2 className="h-3.5 w-3.5" /> Delete Row
               </button>
               <div className="my-1 border-t border-border/40" />
@@ -1301,7 +1301,7 @@ export function SqlDiscoverView({
           )}
           {ctxMenu.type === "table" && ctxMenu.tableName && (
             <button
-              className="w-full text-left px-3 py-1.5 hover:bg-muted flex items-center gap-2 text-red-400"
+              className="w-full text-left px-3 py-1.5 hover:bg-muted flex items-center gap-2 text-error"
               onClick={() => { setDropTarget({ name: ctxMenu.tableName!, schema: ctxMenu.tableSchema ?? activeTable?.schema ?? "public" }); setCtxMenu(null); }}
             >
               <Trash2 className="h-3.5 w-3.5" /> Drop Table
@@ -1411,8 +1411,8 @@ export function SqlDiscoverView({
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center" onClick={() => { setDropTarget(null); setDropConfirm(""); }}>
           <div className="bg-card border border-border/60 rounded-md shadow-2xl w-[480px] p-6" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-2 mb-3">
-              <AlertTriangle className="h-5 w-5 text-red-400 shrink-0" />
-              <h2 className="font-semibold text-sm text-red-400">Drop Table — Irreversible</h2>
+              <AlertTriangle className="h-5 w-5 text-error shrink-0" />
+              <h2 className="font-semibold text-sm text-error">Drop Table — Irreversible</h2>
             </div>
             <p className="text-xs text-muted-foreground mb-3">The following SQL will be executed:</p>
             <div className="bg-black/50 border border-border/40 rounded px-3 py-2 font-mono text-xs text-red-300 mb-4">

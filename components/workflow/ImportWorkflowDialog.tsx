@@ -166,7 +166,7 @@ export function ImportWorkflowDialog({
                   {result.stats.edges} dependenc{result.stats.edges === 1 ? "y" : "ies"}
                 </Badge>
                 {result.stats.stubs > 0 && (
-                  <Badge variant="outline" className="border-amber-500 text-amber-500 text-[10px]">
+                  <Badge variant="outline" className="border-warn text-warn text-[10px]">
                     {result.stats.stubs} stub{result.stats.stubs === 1 ? "" : "s"} to fill in
                   </Badge>
                 )}
@@ -174,7 +174,7 @@ export function ImportWorkflowDialog({
               {result.warnings.length > 0 && (
                 <div className="space-y-1 max-h-40 overflow-y-auto">
                   {result.warnings.map((w) => (
-                    <p key={w} className="flex items-start gap-1.5 text-[11px] text-amber-500">
+                    <p key={w} className="flex items-start gap-1.5 text-[11px] text-warn">
                       <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
                       {w}
                     </p>

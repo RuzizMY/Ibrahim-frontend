@@ -20,11 +20,9 @@ import {
 } from "lucide-react";
 import { toast } from "@/components/api/toast";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
+import { Frame, Panel, ProgressBar, StatusPill, statusTone } from "@/components/ops";
 import {
   useDeleteNodeFile,
   useDownloadNodeFile,
@@ -89,12 +87,48 @@ export function FileBrowser({ nodeId }: { nodeId: string }) {
 
   const storageOff = transfers.data && transfers.data.storageConfigured === false;
 
+  const crumbs = path.split("/").filter(Boolean);
+
   return (
-    <div className="space-y-4">
+    <Frame
+      crumbs={crumbs.length > 0 ? ["/", ...crumbs] : ["/"]}
+      right={
+        <>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-7 text-muted-foreground hover:text-foreground"
+            onClick={() => void listing.refetch()}
+          >
+            <RefreshCw className={`size-3.5 ${listing.isFetching ? "animate-spin" : ""}`} />
+          </Button>
+          {/* the Button primitive has no asChild, so the label styles itself */}
+          <label className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-border px-2.5 font-sans text-xs text-foreground transition-colors hover:bg-elev-2">
+            <input
+              type="file"
+              className="hidden"
+              disabled={upload.isPending}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void onUpload(file);
+                e.target.value = "";
+              }}
+            />
+            {upload.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
+            Upload
+          </label>
+        </>
+      }
+    >
       {/* path bar ------------------------------------------------------------ */}
       <div className="flex items-center gap-2">
-        <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => go(parentOf(path))}>
-          <ArrowUp className="h-4 w-4" />
+        <Button
+          size="icon"
+          variant="ghost"
+          className="size-8 text-muted-foreground hover:text-foreground"
+          onClick={() => go(parentOf(path))}
+        >
+          <ArrowUp className="size-4" />
         </Button>
         <Input
           value={pending}
@@ -103,185 +137,172 @@ export function FileBrowser({ nodeId }: { nodeId: string }) {
             if (e.key === "Enter") go(pending);
           }}
           placeholder="/srv/app"
-          className="h-8 font-mono text-xs"
+          className="h-8 bg-elev-2 font-mono text-xs"
         />
         <Button size="sm" variant="outline" onClick={() => go(pending)}>
           Open
         </Button>
-        <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => void listing.refetch()}>
-          <RefreshCw className={`h-4 w-4 ${listing.isFetching ? "animate-spin" : ""}`} />
-        </Button>
-        {/* the Button primitive has no asChild, so the label styles itself */}
-        <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border px-3 text-xs hover:bg-muted/50">
-          <input
-            type="file"
-            className="hidden"
-            disabled={upload.isPending}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void onUpload(file);
-              e.target.value = "";
-            }}
-          />
-          {upload.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
-          Upload
-        </label>
       </div>
 
       {progress && (
-        <p className="text-xs text-muted-foreground">
-          uploading part {progress.completed} of {progress.total} — a failed part resumes, the finished ones
-          are not re-sent
-        </p>
+        <div className="space-y-1.5">
+          <ProgressBar
+            label="upload"
+            pct={progress.total > 0 ? (progress.completed / progress.total) * 100 : 0}
+          />
+          <p className="font-mono text-[11px] tabular-nums text-fg-subtle">
+            uploading part {progress.completed} of {progress.total} — a failed part resumes, the finished ones
+            are not re-sent
+          </p>
+        </div>
       )}
       {storageOff && (
-        <p className="text-xs text-amber-500">
+        <p className="rounded-md bg-warn/12 px-2.5 py-1.5 text-xs text-warn">
           Object storage is not configured — browse, read, and small writes work; large transfers do not.
         </p>
       )}
 
       {/* listing -------------------------------------------------------------- */}
       {listing.isLoading ? (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" /> asking the host…
+        <div className="flex items-center gap-2 font-mono text-[11px] text-fg-subtle">
+          <Loader2 className="size-3.5 animate-spin" /> asking the host…
         </div>
       ) : listing.isError ? (
-        <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
+        <div className="rounded-lg bg-error/12 p-3 text-xs text-error">
           {isApiError(listing.error) ? listing.error.message : "Failed to list the directory"}
         </div>
       ) : (
-        <div className="space-y-1">
+        <div className="overflow-hidden rounded-lg border border-border bg-elev-2">
           {(listing.data?.items ?? []).length === 0 && (
-            <p className="text-xs text-muted-foreground">Empty directory.</p>
+            <p className="px-3 py-3 text-xs text-muted-foreground">Empty directory.</p>
           )}
-          {(listing.data?.items ?? []).map((entry) => (
-            <div
-              key={entry.name}
-              className="flex items-center gap-2 rounded-md border border-border/60 px-2 py-1.5 text-xs"
-            >
-              {entry.type === "dir" ? (
-                <Folder className="h-3.5 w-3.5 text-primary" />
-              ) : (
-                <FileIcon className="h-3.5 w-3.5 text-muted-foreground" />
-              )}
-              <button
-                className="font-mono hover:underline"
-                onClick={() =>
-                  entry.type === "dir" ? go(joinPath(path, entry.name)) : setPreview(joinPath(path, entry.name))
-                }
+          <ul className="divide-y divide-border">
+            {(listing.data?.items ?? []).map((entry) => (
+              <li
+                key={entry.name}
+                className="group flex h-9 items-center gap-3 px-3 text-xs transition-colors hover:bg-elev-3"
               >
-                {entry.name}
-              </button>
-              <span className="text-muted-foreground">{entry.size != null ? `${entry.size} B` : ""}</span>
-              {entry.mode && <span className="text-muted-foreground">{entry.mode}</span>}
-              {entry.type !== "dir" && (
-                <div className="ml-auto flex items-center gap-1">
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-6 w-6"
-                    onClick={() => void onDownload(joinPath(path, entry.name))}
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-6 w-6"
-                    onClick={async () => {
-                      const target = joinPath(path, entry.name);
-                      // deleting a file on a production host is not an undo-able action
-                      if (!window.confirm(`Delete ${target} on this host? This cannot be undone.`)) return;
-                      try {
-                        await removeFile.mutateAsync(target);
-                        toast.success("Deleted");
-                        void listing.refetch();
-                      } catch (err) {
-                        toast.error(isApiError(err) ? err.message : "Delete failed");
-                      }
-                    }}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
+                {entry.type === "dir" ? (
+                  <Folder className="size-3.5 shrink-0 text-primary" />
+                ) : (
+                  <FileIcon className="size-3.5 shrink-0 text-fg-subtle" />
+                )}
+                <button
+                  className="min-w-0 truncate text-left font-mono text-foreground hover:underline"
+                  onClick={() =>
+                    entry.type === "dir" ? go(joinPath(path, entry.name)) : setPreview(joinPath(path, entry.name))
+                  }
+                >
+                  {entry.name}
+                </button>
+                <span className="ml-auto shrink-0 text-right font-mono text-[11px] tabular-nums text-fg-subtle">
+                  {entry.size != null ? `${entry.size} B` : ""}
+                </span>
+                {entry.mode && (
+                  <span className="hidden w-20 shrink-0 text-right font-mono text-[11px] tabular-nums text-fg-subtle sm:inline">
+                    {entry.mode}
+                  </span>
+                )}
+                <div className="flex w-14 shrink-0 items-center justify-end gap-0.5">
+                  {entry.type !== "dir" && (
+                    <>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="size-6 text-fg-subtle hover:text-foreground"
+                        onClick={() => void onDownload(joinPath(path, entry.name))}
+                      >
+                        <Download className="size-3.5" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="size-6 text-fg-subtle hover:text-error"
+                        onClick={async () => {
+                          const target = joinPath(path, entry.name);
+                          // deleting a file on a production host is not an undo-able action
+                          if (!window.confirm(`Delete ${target} on this host? This cannot be undone.`)) return;
+                          try {
+                            await removeFile.mutateAsync(target);
+                            toast.success("Deleted");
+                            void listing.refetch();
+                          } catch (err) {
+                            toast.error(isApiError(err) ? err.message : "Delete failed");
+                          }
+                        }}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    </>
+                  )}
                 </div>
-              )}
-            </div>
-          ))}
+              </li>
+            ))}
+          </ul>
           {listing.data?.truncated && (
-            <p className="text-xs text-amber-500">Listing truncated by the agent — narrow the path.</p>
+            <p className="border-t border-border px-3 py-2 font-mono text-[11px] text-warn">
+              Listing truncated by the agent — narrow the path.
+            </p>
           )}
         </div>
       )}
 
       {/* preview -------------------------------------------------------------- */}
       {preview && (
-        <>
-          <Separator />
+        <Panel
+          title={<span className="font-mono">{preview}</span>}
+          meta={
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground"
+              onClick={() => setPreview(null)}
+            >
+              Close
+            </Button>
+          }
+        >
           <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <Label className="font-mono text-xs">{preview}</Label>
-              <Button size="sm" variant="ghost" className="ml-auto h-7" onClick={() => setPreview(null)}>
-                Close
-              </Button>
-            </div>
             {content.isLoading ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
+              <Loader2 className="size-3.5 animate-spin text-fg-subtle" />
             ) : content.isError ? (
-              <p className="text-xs text-destructive">
+              <p className="text-xs text-error">
                 {isApiError(content.error) ? content.error.message : "Failed to read the file"}
               </p>
             ) : (
               <>
-                {content.data?.truncated && (
-                  <Badge variant="outline" className="border-amber-500 text-amber-500">
-                    {content.data.truncated}
-                  </Badge>
-                )}
-                <pre className="max-h-64 overflow-auto rounded-lg border border-border/60 bg-muted/30 p-3 font-mono text-[11px]">
+                {content.data?.truncated && <StatusPill status="warn">{content.data.truncated}</StatusPill>}
+                <pre className="max-h-64 overflow-auto rounded-md border border-border bg-background p-3 font-mono text-[11px] leading-5 text-muted-foreground">
                   {content.data?.content ?? ""}
                 </pre>
               </>
             )}
           </div>
-        </>
+        </Panel>
       )}
 
       {/* transfer log ----------------------------------------------------------- */}
       {(transfers.data?.items ?? []).length > 0 && (
-        <>
-          <Separator />
-          <div className="space-y-1">
-            <Label className="text-xs">Transfers</Label>
+        <Panel title="Transfers" meta={(transfers.data?.items ?? []).length}>
+          <ul className="-mx-1 divide-y divide-border">
             {(transfers.data?.items ?? []).map((transfer) => (
-              <div
-                key={transfer.id}
-                className="flex items-center gap-2 rounded-md border border-border/60 px-2 py-1.5 text-xs"
-              >
-                <Badge
-                  variant="outline"
-                  className={
-                    transfer.status === "completed"
-                      ? "border-emerald-500 px-1.5 py-0 text-[10px] text-emerald-500"
-                      : transfer.status === "failed"
-                        ? "border-destructive px-1.5 py-0 text-[10px] text-destructive"
-                        : "border-border px-1.5 py-0 text-[10px] text-muted-foreground"
-                  }
-                >
+              <li key={transfer.id} className="flex min-h-9 items-center gap-3 px-1 py-1.5 text-xs">
+                <StatusPill status={statusTone(transfer.status)} className="w-[84px] justify-center">
                   {transfer.status}
-                </Badge>
-                <span className="font-mono">{transfer.path}</span>
-                <span className="text-muted-foreground">{transfer.direction}</span>
+                </StatusPill>
+                <span className="min-w-0 truncate font-mono text-foreground">{transfer.path}</span>
+                <span className="hidden font-mono text-[11px] text-fg-subtle sm:inline">{transfer.direction}</span>
                 {transfer.partCount != null && (
-                  <span className="text-muted-foreground">
+                  <span className="ml-auto shrink-0 font-mono text-[11px] tabular-nums text-fg-subtle">
                     {transfer.completedParts.length}/{transfer.partCount} parts
                   </span>
                 )}
-                {transfer.error && <span className="text-destructive">{transfer.error}</span>}
-              </div>
+                {transfer.error && <span className="truncate text-error">{transfer.error}</span>}
+              </li>
             ))}
-          </div>
-        </>
+          </ul>
+        </Panel>
       )}
-    </div>
+    </Frame>
   );
 }

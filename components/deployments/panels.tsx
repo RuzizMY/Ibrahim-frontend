@@ -115,18 +115,18 @@ const SCOPES = ["workspace", "project", "service"] as const;
 type SecretScope = (typeof SCOPES)[number];
 
 const STATUS_BADGE: Record<DeploymentStatus, string> = {
-  pending: "border-amber-500 text-amber-500",
-  in_progress: "border-amber-500 text-amber-500",
-  healthy: "border-emerald-500 text-emerald-500",
+  pending: "border-warn text-warn",
+  in_progress: "border-warn text-warn",
+  healthy: "border-ok text-ok",
   unhealthy: "border-destructive text-destructive",
-  rolled_back: "border-amber-500 text-amber-500",
+  rolled_back: "border-warn text-warn",
   failed: "border-destructive text-destructive",
 };
 
 const ENV_BADGE: Record<Environment, string> = {
   dev: "border-border/60 text-muted-foreground",
-  staging: "border-amber-500 text-amber-500",
-  production: "border-emerald-500 text-emerald-500",
+  staging: "border-warn text-warn",
+  production: "border-ok text-ok",
 };
 
 const ENVIRONMENTS: Environment[] = ["dev", "staging", "production"];
@@ -299,7 +299,7 @@ function AgentNodeField({ value, onChange }: { value: string; onChange: (v: stri
   }
   if (nodes.length === 0) {
     return (
-      <p className="text-xs text-amber-500">
+      <p className="text-xs text-warn">
         No node has an agent enrolled yet. Install one from Fleet Agents → Add data, then come back.
       </p>
     );
@@ -442,8 +442,8 @@ function LogsDialog({
               variant="outline"
               className={
                 connected
-                  ? "border-emerald-500 text-emerald-500"
-                  : "border-amber-500 text-amber-500"
+                  ? "border-ok text-ok"
+                  : "border-warn text-warn"
               }
             >
               {connected ? "live" : "connecting"}
@@ -766,7 +766,7 @@ function DeployConfigDialog({
             </p>
           )}
           {scriptChanged && (
-            <p className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5 text-xs text-muted-foreground">
+            <p className="rounded-lg border border-warn/30 bg-warn/5 p-2.5 text-xs text-muted-foreground">
               Changing the script revokes any approval pinned to its hash — it has to be approved again before
               the next deploy.
             </p>
@@ -900,7 +900,7 @@ export function ServicesTab({ onDeployed }: { onDeployed?: () => void }) {
                       variant="outline"
                       className={
                         s.autoRollback
-                          ? "border-emerald-500 text-emerald-500"
+                          ? "border-ok text-ok"
                           : "border-border/60 text-muted-foreground"
                       }
                     >
@@ -1199,7 +1199,7 @@ function EnvVarsDialog({
                     {v.isSecret ? "••••••••" : (v.value ?? "")}
                   </span>
                   {v.isSecret && (
-                    <Badge variant="outline" className="border-amber-500 text-amber-500">
+                    <Badge variant="outline" className="border-warn text-warn">
                       <Lock className="h-3 w-3" />
                       secret
                     </Badge>
@@ -1328,15 +1328,15 @@ function AgentScriptApproval({
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="text-muted-foreground">Deploy script</span>
         {approval === null ? (
-          <Badge variant="outline" className="border-amber-500 text-amber-500">
+          <Badge variant="outline" className="border-warn text-warn">
             not approved
           </Badge>
         ) : stale ? (
-          <Badge variant="outline" className="border-amber-500 text-amber-500">
+          <Badge variant="outline" className="border-warn text-warn">
             changed since approval
           </Badge>
         ) : (
-          <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+          <Badge variant="outline" className="border-ok text-ok">
             approved
           </Badge>
         )}
@@ -1479,7 +1479,7 @@ export function TargetsTab() {
                       <span className="flex items-center gap-2">
                         {t.name}
                         {t.isDefault && (
-                          <Badge variant="outline" className="border-emerald-500 text-[10px] text-emerald-500">
+                          <Badge variant="outline" className="border-ok text-[10px] text-ok">
                             default
                           </Badge>
                         )}
@@ -1938,7 +1938,7 @@ function SecretGroupCard({ group, onDelete }: { group: SecretGroup; onDelete: ()
           <div className="divide-y divide-border/60 rounded-md border border-border/60">
             {group.keys.map((k) => (
               <div key={k.key} className="flex items-center gap-2 px-3 py-1.5 text-sm">
-                <Lock className="h-3 w-3 text-amber-500" />
+                <Lock className="h-3 w-3 text-warn" />
                 <span className="flex-1 truncate font-mono text-xs">{k.key}</span>
                 <Button
                   variant="ghost"

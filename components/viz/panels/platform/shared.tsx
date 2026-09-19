@@ -23,8 +23,8 @@ export const C = {
 
 export const TONE_TEXT: Record<Tone, string> = {
   default: "",
-  good: "text-emerald-500",
-  warn: "text-amber-500",
+  good: "text-ok",
+  warn: "text-warn",
   bad: "text-destructive",
 };
 
@@ -188,9 +188,9 @@ export function PanelRows({
               row.tone === "bad"
                 ? "bg-destructive"
                 : row.tone === "warn"
-                  ? "bg-amber-500"
+                  ? "bg-warn"
                   : row.tone === "good"
-                    ? "bg-emerald-500"
+                    ? "bg-ok"
                     : "bg-muted-foreground"
             }`}
           />

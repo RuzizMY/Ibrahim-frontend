@@ -235,7 +235,7 @@ export function MetricsEditor({
             JSON response.
           </p>
         ) : (
-          <p className="text-[11px] text-amber-500 py-2">
+          <p className="text-[11px] text-warn py-2">
             No metrics yet — a service with an empty mapping records nothing on each scrape.
           </p>
         ))}
@@ -312,7 +312,7 @@ export function MetricsEditor({
       </div>
 
       {atLimit && (
-        <p className="text-[11px] text-amber-500">
+        <p className="text-[11px] text-warn">
           Limit of {MAX_METRICS_PER_SERVICE} metrics per service reached.
         </p>
       )}

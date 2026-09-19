@@ -119,7 +119,7 @@ export function CodeBlock({ code, lang }: { code: string; lang?: string }) {
           onClick={copy}
           className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
         >
-          {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+          {copied ? <Check className="h-3 w-3 text-ok" /> : <Copy className="h-3 w-3" />}
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
@@ -149,7 +149,7 @@ function CopyPromptButton({ prompt }: { prompt: string }) {
       onClick={copy}
       className="flex shrink-0 items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/20"
     >
-      {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Sparkles className="h-3.5 w-3.5" />}
+      {copied ? <Check className="h-3.5 w-3.5 text-ok" /> : <Sparkles className="h-3.5 w-3.5" />}
       {copied ? "Prompt copied" : "Copy AI prompt"}
     </button>
   );
@@ -205,8 +205,8 @@ export function CodeTabs({ tabs }: { tabs: CodeTab[] }) {
 
 const CALLOUT = {
   note: { icon: Info, className: "border-primary/40 bg-primary/5", iconClass: "text-primary" },
-  tip: { icon: Lightbulb, className: "border-emerald-500/40 bg-emerald-500/5", iconClass: "text-emerald-500" },
-  warning: { icon: TriangleAlert, className: "border-amber-500/40 bg-amber-500/5", iconClass: "text-amber-500" },
+  tip: { icon: Lightbulb, className: "border-ok/40 bg-ok/5", iconClass: "text-ok" },
+  warning: { icon: TriangleAlert, className: "border-warn/40 bg-warn/5", iconClass: "text-warn" },
 } as const;
 
 export function Callout({

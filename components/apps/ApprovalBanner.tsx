@@ -48,12 +48,12 @@ export function ApprovalBanner({
     );
 
   return (
-    <Card className="border-amber-500/50 bg-amber-500/5">
+    <Card className="border-warn/50 bg-warn/5">
       <CardContent className="space-y-3 p-4">
         {pending.map((approval) => (
           <div key={approval.id} className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-start gap-2">
-              <ShieldCheck className="mt-0.5 h-4 w-4 text-amber-500" />
+              <ShieldCheck className="mt-0.5 h-4 w-4 text-warn" />
               <div>
                 <p className="text-sm">
                   A release to <span className="font-medium">{nameOf(approval.environmentId)}</span> is waiting for

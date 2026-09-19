@@ -136,9 +136,9 @@ async function measureLatency(signal: AbortSignal) {
 }
 
 function qualityClass(mbps: number): string {
-  if (mbps >= 25) return "text-emerald-500";
-  if (mbps >= 5) return "text-emerald-500";
-  if (mbps >= 1.5) return "text-amber-500";
+  if (mbps >= 25) return "text-ok";
+  if (mbps >= 5) return "text-ok";
+  if (mbps >= 1.5) return "text-warn";
   return "text-destructive";
 }
 
@@ -313,7 +313,7 @@ export function NetworkStatus() {
   const failures = history.filter((e) => !e.ok).length;
 
   const Icon = !online ? WifiOff : medium === "ethernet" ? Cable : Wifi;
-  const iconClass = online ? "text-emerald-500" : "text-destructive";
+  const iconClass = online ? "text-ok" : "text-destructive";
 
   return (
     <DropdownMenu>
@@ -346,7 +346,7 @@ export function NetworkStatus() {
             className={cn(
               "rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wider",
               online
-                ? "border-emerald-500/40 text-emerald-500"
+                ? "border-ok/40 text-ok"
                 : "border-destructive/40 text-destructive",
             )}
           >
@@ -406,7 +406,7 @@ export function NetworkStatus() {
                     title={`${formatClock(entry.at)} · ${entry.ok ? "online" : "offline"}`}
                     className={cn(
                       "h-4 flex-1 rounded-[2px]",
-                      entry.ok ? "bg-emerald-500/70" : "bg-destructive/80",
+                      entry.ok ? "bg-ok/70" : "bg-destructive/80",
                     )}
                   />
                 ))}
@@ -424,7 +424,7 @@ export function NetworkStatus() {
                           {Math.round(entry.latencyMs)} ms
                         </span>
                       )}
-                      <span className={entry.ok ? "text-emerald-500" : "text-destructive"}>
+                      <span className={entry.ok ? "text-ok" : "text-destructive"}>
                         {entry.ok ? "online" : "offline"}
                       </span>
                     </span>

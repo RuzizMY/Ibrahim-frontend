@@ -25,7 +25,7 @@ import { timeAgo } from "./shared";
 
 const CONSOLE_COLOR: Record<string, string> = {
   error: "text-destructive",
-  warn: "text-amber-500",
+  warn: "text-warn",
   info: "text-sky-500",
   log: "text-muted-foreground",
 };
@@ -243,10 +243,10 @@ function EvidenceEntry({ evidence }: { evidence: SupportCaseEvidence }) {
                         r.status >= 500
                           ? "text-destructive"
                           : r.status >= 400
-                            ? "text-amber-500"
+                            ? "text-warn"
                             : r.status === 0
                               ? "text-destructive"
-                              : "text-emerald-500"
+                              : "text-ok"
                       }
                     >
                       {r.status || "ERR"}

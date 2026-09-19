@@ -569,7 +569,7 @@ export default function ApiRequestPage() {
               difference between a helpful default and a mysterious one. */}
           {sendMode === "auto" && targetIsLocal && (
             <div className="flex items-center gap-2 px-4 py-1.5 border-b border-border/50 bg-muted/10 text-[11px] text-muted-foreground shrink-0">
-              <Wand2 className="h-3.5 w-3.5 shrink-0 text-amber-400/70" />
+              <Wand2 className="h-3.5 w-3.5 shrink-0 text-warn/70" />
               <span className="min-w-0 truncate">
                 <span className="font-mono text-foreground/70">{targetHost}</span> is on your machine, so this goes
                 from your browser — the server cannot reach it. The target must return{" "}
@@ -581,7 +581,7 @@ export default function ApiRequestPage() {
           {/* The server is about to refuse this, and the reason is not the user's
               fault — say so before the send rather than after the 403. */}
           {targetIsLocal && sendMode === "server" && (
-            <div className="flex items-center gap-2 px-4 py-1.5 border-b border-amber-500/25 bg-amber-500/10 text-[11px] text-amber-300 shrink-0">
+            <div className="flex items-center gap-2 px-4 py-1.5 border-b border-warn/25 bg-warn/10 text-[11px] text-amber-300 shrink-0">
               <AlertCircle className="h-3.5 w-3.5 shrink-0" />
               <span className="min-w-0 truncate">
                 <span className="font-mono">{targetHost}</span> is on your machine — the server cannot reach it, and
@@ -589,7 +589,7 @@ export default function ApiRequestPage() {
               </span>
               <button
                 onClick={() => changeSendMode("auto")}
-                className="ml-auto shrink-0 rounded border border-amber-500/40 px-2 py-0.5 font-medium hover:bg-amber-500/15"
+                className="ml-auto shrink-0 rounded border border-warn/40 px-2 py-0.5 font-medium hover:bg-warn/15"
               >
                 Let it choose
               </button>
@@ -598,7 +598,7 @@ export default function ApiRequestPage() {
 
           {sendMode === "browser" && (
             <div className="flex items-center gap-2 px-4 py-1.5 border-b border-border/50 bg-muted/10 text-[11px] text-muted-foreground shrink-0">
-              <MonitorSmartphone className="h-3.5 w-3.5 shrink-0 text-amber-400/70" />
+              <MonitorSmartphone className="h-3.5 w-3.5 shrink-0 text-warn/70" />
               <span className="min-w-0 truncate">
                 Sent from this browser, so the target must return{" "}
                 <code className="font-mono">Access-Control-Allow-Origin</code>. Cookies are not sent.
@@ -714,8 +714,8 @@ export default function ApiRequestPage() {
                       className={cn(
                         "flex items-center gap-2 px-4 py-1.5 border-t text-[11px] font-mono shrink-0",
                         bodyJsonError
-                          ? "border-rose-500/25 bg-rose-500/10 text-rose-300"
-                          : "border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
+                          ? "border-error/25 bg-error/10 text-rose-300"
+                          : "border-ok/20 bg-ok/10 text-ok"
                       )}
                     >
                       {bodyJsonError ? (
@@ -723,7 +723,7 @@ export default function ApiRequestPage() {
                           <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                           <span className="truncate">{bodyJsonError.message}</span>
                           {bodyJsonError.line > 0 && (
-                            <span className="ml-auto shrink-0 text-rose-400/70">
+                            <span className="ml-auto shrink-0 text-error/70">
                               Ln {bodyJsonError.line}, Col {bodyJsonError.col}
                             </span>
                           )}
@@ -801,7 +801,7 @@ export default function ApiRequestPage() {
                       title={sentVia === "browser" ? "Sent from this browser" : "Sent through the server proxy"}
                     >
                       {sentVia === "browser" ? (
-                        <MonitorSmartphone className="h-3 w-3 text-amber-400/70" />
+                        <MonitorSmartphone className="h-3 w-3 text-warn/70" />
                       ) : (
                         <Server className="h-3 w-3" />
                       )}

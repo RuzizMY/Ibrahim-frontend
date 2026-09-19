@@ -328,7 +328,7 @@ export default function ClusterDetailPage() {
           </div>
 
           {latest && latest.nodeVersions.length > 1 && (
-            <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-500">
+            <div className="rounded-lg border border-warn/40 bg-warn/10 p-3 text-sm text-warn">
               Kubelet version skew across nodes: {latest.nodeVersions.join(", ")}
             </div>
           )}
@@ -368,7 +368,7 @@ export default function ClusterDetailPage() {
                           <TableCell className="tabular-nums">{ns.deployments}</TableCell>
                           <TableCell className="tabular-nums">{ns.pods}</TableCell>
                           <TableCell className="tabular-nums">
-                            <span className={ns.unhealthy > 0 ? "text-amber-500" : "text-muted-foreground"}>
+                            <span className={ns.unhealthy > 0 ? "text-warn" : "text-muted-foreground"}>
                               {ns.unhealthy}
                             </span>
                           </TableCell>

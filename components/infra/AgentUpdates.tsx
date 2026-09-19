@@ -69,8 +69,8 @@ const errMessage = (err: unknown, fallback: string) => (isApiError(err) ? err.me
 
 const ROLLOUT_BADGE: Record<AgentRolloutStatus, string> = {
   running: "border-primary text-primary",
-  paused: "border-amber-500 text-amber-500",
-  completed: "border-emerald-500 text-emerald-500",
+  paused: "border-warn text-warn",
+  completed: "border-ok text-ok",
   failed: "border-destructive text-destructive",
   cancelled: "border-border text-muted-foreground",
 };
@@ -78,10 +78,10 @@ const ROLLOUT_BADGE: Record<AgentRolloutStatus, string> = {
 const NODE_BADGE: Record<AgentRolloutNodeStatus, string> = {
   pending: "border-border text-muted-foreground",
   upgrading: "border-primary text-primary",
-  applied: "border-emerald-500 text-emerald-500",
+  applied: "border-ok text-ok",
   failed: "border-destructive text-destructive",
   rolled_back: "border-destructive text-destructive",
-  skipped: "border-amber-500 text-amber-500",
+  skipped: "border-warn text-warn",
 };
 
 export function AgentUpdates() {
@@ -160,7 +160,7 @@ export function AgentUpdates() {
                     </TableCell>
                     <TableCell>
                       {release.verified ? (
-                        <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+                        <Badge variant="outline" className="border-ok text-ok">
                           verified
                         </Badge>
                       ) : (
@@ -280,7 +280,7 @@ function VersionDistribution({ fleet, latest }: { fleet: FleetUpgradeNode[]; lat
             <span className="w-32 shrink-0 font-mono text-xs">{version}</span>
             <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
               <div
-                className={version === latest ? "h-full bg-emerald-500" : "h-full bg-primary/60"}
+                className={version === latest ? "h-full bg-ok" : "h-full bg-primary/60"}
                 style={{ width: `${(count / fleet.length) * 100}%` }}
               />
             </div>
@@ -288,7 +288,7 @@ function VersionDistribution({ fleet, latest }: { fleet: FleetUpgradeNode[]; lat
               {count}
             </span>
             {version === latest && (
-              <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+              <Badge variant="outline" className="border-ok text-ok">
                 latest
               </Badge>
             )}
@@ -338,7 +338,7 @@ function RolloutCard({ id, onClose }: { id: string; onClose?: () => void }) {
             {relativeTime(rollout.createdAt)}
           </CardDescription>
           {rollout.statusReason && (
-            <p className="flex items-center gap-1.5 text-sm text-amber-500">
+            <p className="flex items-center gap-1.5 text-sm text-warn">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               {rollout.statusReason}
             </p>
@@ -396,7 +396,7 @@ function RolloutCard({ id, onClose }: { id: string; onClose?: () => void }) {
                   <>
                     <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
                       <div
-                        className="h-full bg-emerald-500"
+                        className="h-full bg-ok"
                         style={{ width: `${(stage.applied / stage.total) * 100}%` }}
                       />
                     </div>
@@ -756,7 +756,7 @@ function FleetTable({ fleet }: { fleet: FleetUpgradeNode[] }) {
                   {n.reason ? (
                     <span className="text-muted-foreground">{n.reason}</span>
                   ) : (
-                    <span className="flex items-center gap-1 text-emerald-500">
+                    <span className="flex items-center gap-1 text-ok">
                       <CheckCircle2 className="h-3.5 w-3.5" /> yes
                     </span>
                   )}
@@ -772,7 +772,7 @@ function FleetTable({ fleet }: { fleet: FleetUpgradeNode[] }) {
 
 function Notice({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-500">
+    <div className="flex items-start gap-2 rounded-lg border border-warn/40 bg-warn/10 p-3 text-sm text-warn">
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
       <div>{children}</div>
     </div>

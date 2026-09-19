@@ -39,9 +39,9 @@ export const STAGE_LABEL: Record<ModelStage, string> = {
 /** Production is the one stage that should read as "live" at a glance. */
 export const stageClass = (stage: ModelStage): string =>
   stage === "production"
-    ? "border-emerald-500 text-emerald-500"
+    ? "border-ok text-ok"
     : stage === "staging"
-      ? "border-amber-500 text-amber-500"
+      ? "border-warn text-warn"
       : stage === "archived"
         ? "text-muted-foreground"
         : "";

@@ -132,11 +132,11 @@ function FreshnessNotice({ fleet }: { fleet: FleetSummary }) {
   const skew = fleet.versionSkew;
   if (stale.length === 0 && skew.length === 0) return null;
   return (
-    <Card className="border-amber-500/40">
+    <Card className="border-warn/40">
       <CardContent className="space-y-2 p-4 text-sm">
         {stale.length > 0 && (
           <div className="flex items-start gap-2">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
             <p>
               <span className="font-medium">{stale.length} cluster{stale.length === 1 ? "" : "s"} not probed recently</span>{" "}
               <span className="text-muted-foreground">
@@ -148,7 +148,7 @@ function FreshnessNotice({ fleet }: { fleet: FleetSummary }) {
         )}
         {skew.length > 0 && (
           <div className="flex items-start gap-2">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
             <p>
               <span className="font-medium">Kubelet version skew</span>{" "}
               <span className="text-muted-foreground">

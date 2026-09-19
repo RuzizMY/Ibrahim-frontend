@@ -68,7 +68,7 @@ function DurationSparkline({ history, currentRunId }: { history: TaskHistoryEntr
                   : e.status === "error"
                     ? "bg-destructive/70"
                     : slow
-                      ? "bg-amber-500/80"
+                      ? "bg-warn/80"
                       : "bg-muted-foreground/40",
               )}
             />

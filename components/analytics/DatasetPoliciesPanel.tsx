@@ -217,10 +217,10 @@ export function DatasetPoliciesPanel({ datasetId }: { datasetId: string }) {
   return (
     <div className="space-y-6">
       {effective.data?.restricted && (
-        <Card className="border-amber-500/40">
+        <Card className="border-warn/40">
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base">
-              <EyeOff className="h-4 w-4 text-amber-500" />
+              <EyeOff className="h-4 w-4 text-warn" />
               You are seeing a restricted view
             </CardTitle>
             <CardDescription>
@@ -303,7 +303,7 @@ export function DatasetPoliciesPanel({ datasetId }: { datasetId: string }) {
                     </TableCell>
                     <TableCell className="text-sm">
                       {policy.maskSensitive && (
-                        <Badge variant="outline" className="mr-1.5 border-amber-500 text-amber-500">
+                        <Badge variant="outline" className="mr-1.5 border-warn text-warn">
                           all sensitive
                         </Badge>
                       )}
@@ -613,7 +613,7 @@ export function DatasetPoliciesPanel({ datasetId }: { datasetId: string }) {
                       }`}
                     >
                       {field.label}
-                      {field.sensitive && <span className="ml-1 text-amber-500">•</span>}
+                      {field.sensitive && <span className="ml-1 text-warn">•</span>}
                     </button>
                   );
                 })}
@@ -622,11 +622,11 @@ export function DatasetPoliciesPanel({ datasetId }: { datasetId: string }) {
                 type="button"
                 onClick={() => setMaskSensitive((v) => !v)}
                 className={`flex w-full items-center gap-2 rounded-md border px-3 py-2 text-left text-sm transition-colors ${
-                  maskSensitive ? "border-amber-500 bg-amber-500/10" : "border-border/60 hover:border-border"
+                  maskSensitive ? "border-warn bg-warn/10" : "border-border/60 hover:border-border"
                 }`}
               >
                 {maskSensitive ? (
-                  <EyeOff className="h-4 w-4 text-amber-500" />
+                  <EyeOff className="h-4 w-4 text-warn" />
                 ) : (
                   <Eye className="h-4 w-4 text-muted-foreground" />
                 )}

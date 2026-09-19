@@ -93,10 +93,10 @@ export function ResultGrid<T>({
   };
 
   const table = (
-    <table className="w-full text-xs border-collapse" style={{ minWidth: "max-content" }}>
+    <table className="w-full font-mono text-xs tabular-nums border-collapse" style={{ minWidth: "max-content" }}>
       <thead className="sticky top-0 z-10">
-        <tr className="bg-card border-b border-border/50">
-          <th className={cn(gutter, "border-r border-border/40 bg-muted/30 sticky left-0 z-10 text-center px-2 py-1.5")}>
+        <tr className="bg-elev-2 border-b border-border text-[11px] text-fg-subtle">
+          <th className={cn(gutter, "border-r border-border bg-elev-2 sticky left-0 z-10 text-center px-2 py-1.5")}>
             {selectable && (
               <input
                 type="checkbox"
@@ -111,8 +111,8 @@ export function ResultGrid<T>({
             <th
               key={col.key}
               className={cn(
-                "border-r border-border/40 bg-muted/20 text-left font-medium whitespace-nowrap px-2 py-1.5 select-none",
-                (col.onHeaderClick || col.onHeaderContextMenu) && "cursor-pointer hover:bg-muted/40",
+                "border-r border-border bg-elev-2 text-left font-normal whitespace-nowrap px-2 py-1.5 select-none",
+                (col.onHeaderClick || col.onHeaderContextMenu) && "cursor-pointer transition-colors hover:bg-elev-3 hover:text-foreground",
                 col.headerClassName,
               )}
               onClick={col.onHeaderClick}
@@ -131,15 +131,21 @@ export function ResultGrid<T>({
             <tr
               key={id}
               className={cn(
-                "group border-b border-border/25",
-                sel || expandedId === id ? "bg-primary/10" : "hover:bg-muted/20",
+                "group border-b border-border transition-colors",
+                sel || expandedId === id ? "bg-elev-3 text-foreground" : "hover:bg-elev-3",
                 rowClassName?.(row, i),
               )}
               style={rowStyle?.(row, i)}
               onClick={onRowClick ? (e) => onRowClick(row, i, e) : undefined}
               onContextMenu={onRowContextMenu ? (e) => onRowContextMenu(row, i, e) : undefined}
             >
-              <td className={cn(gutter, "border-r border-border/40 bg-muted/10 sticky left-0 px-2 h-8")}>
+              <td
+                className={cn(
+                  gutter,
+                  "border-r border-border sticky left-0 px-2 h-8 transition-colors",
+                  sel || expandedId === id ? "bg-elev-3" : "bg-card group-hover:bg-elev-3",
+                )}
+              >
                 <div className="flex items-center gap-1 justify-center">
                   {selectable && (
                     <input
@@ -151,7 +157,7 @@ export function ResultGrid<T>({
                       onClick={(e) => e.stopPropagation()}
                     />
                   )}
-                  <span className="text-[10px] text-muted-foreground/40 tabular-nums w-5 text-right">
+                  <span className="text-[11px] text-fg-subtle/60 tabular-nums w-5 text-right">
                     {startIndex + i + 1}
                   </span>
                   {onExpand && (
@@ -160,11 +166,11 @@ export function ResultGrid<T>({
                       title="Expand this row"
                       className={cn(
                         "shrink-0 transition-colors",
-                        expandedId === id ? "text-primary" : "text-muted-foreground/40 hover:text-primary",
+                        expandedId === id ? "text-primary" : "text-fg-subtle hover:text-foreground",
                       )}
                       onClick={(e) => { e.stopPropagation(); onExpand(row, i); }}
                     >
-                      <PanelRightOpen className="h-3.5 w-3.5" />
+                      <PanelRightOpen className="size-3.5" />
                     </button>
                   )}
                   {rowActions?.(row, i)}
@@ -174,7 +180,7 @@ export function ResultGrid<T>({
                 <td
                   key={col.key}
                   className={cn(
-                    "border-r border-border/25 px-2 h-8 max-w-[240px] overflow-hidden whitespace-nowrap",
+                    "border-r border-border px-2 h-8 max-w-[240px] overflow-hidden whitespace-nowrap",
                     typeof col.cellClassName === "function" ? col.cellClassName(row, i) : col.cellClassName,
                   )}
                   onDoubleClick={col.onCellDoubleClick ? (e) => col.onCellDoubleClick!(row, i, e) : undefined}

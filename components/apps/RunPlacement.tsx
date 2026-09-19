@@ -122,7 +122,7 @@ export function RunPlacement({
                   {!ok && target && (
                     // said out loud rather than hidden: "why can't I pick that"
                     // is the question a disabled control always raises
-                    <p className="mt-1.5 text-xs text-amber-500">A {target.type} target cannot run this.</p>
+                    <p className="mt-1.5 text-xs text-warn">A {target.type} target cannot run this.</p>
                   )}
                 </button>
               );
@@ -278,7 +278,7 @@ function ScriptRuntimeFields({
           your environment variables.
         </p>
         {recipe === "custom" && !value.config.deployScript?.trim() && (
-          <p className="mt-1.5 flex items-center gap-1.5 text-xs text-amber-500">
+          <p className="mt-1.5 flex items-center gap-1.5 text-xs text-warn">
             <TriangleAlert className="h-3.5 w-3.5" />
             A deploy needs a script here, or it will fail with nothing to run.
           </p>

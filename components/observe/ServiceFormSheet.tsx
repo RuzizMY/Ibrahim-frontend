@@ -465,7 +465,7 @@ export function ServiceFormSheet({
             </Select>
             <p className="text-[11px] text-muted-foreground/70 leading-relaxed">{driver.hint}</p>
             {isEdit && service?.scrape?.type !== form.driver && (
-              <p className="text-[11px] text-amber-500">
+              <p className="text-[11px] text-warn">
                 Changing the source type clears this service&apos;s metrics and panels — they are
                 written against the old driver&apos;s expressions.
               </p>
@@ -590,7 +590,7 @@ export function ServiceFormSheet({
                     </SelectContent>
                   </Select>
                   {!sources.isLoading && (sources.data?.items ?? []).length === 0 && (
-                    <p className="text-[11px] text-amber-500">
+                    <p className="text-[11px] text-warn">
                       No Elasticsearch data sources yet — add one under Data Sources first.
                     </p>
                   )}
@@ -693,7 +693,7 @@ export function ServiceFormSheet({
             optional={!metricsRequired}
           />
           {mappedCount === 0 && metricsRequired && (
-            <p className="text-[11px] text-amber-500 -mt-2">
+            <p className="text-[11px] text-warn -mt-2">
               Map at least one metric — an unmapped service records nothing.
             </p>
           )}

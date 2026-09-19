@@ -21,11 +21,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Play, Square } from "lucide-react";
 import { toast } from "@/components/api/toast";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { XTermView, type XTermHandle } from "@/components/terminal/XTermView";
+import { Frame, LiveIndicator, StatusPill } from "@/components/ops";
 import { useOpenNodeTerminal } from "@/hooks/api/useInfra";
 import { isApiError } from "@/lib/api";
 import type { TerminalOpenInput } from "@/lib/api/endpoints/infra";
@@ -99,13 +99,37 @@ export function NodeTerminal({ nodeId }: { nodeId: string }) {
     ws.send(JSON.stringify(frame));
   }, []);
 
+  const connState = connected
+    ? { status: "ok" as const, label: "connected" }
+    : open.isPending
+      ? { status: "warn" as const, label: "connecting" }
+      : activeMode
+        ? { status: "error" as const, label: "closed" }
+        : null;
+
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <div>
-          <Label className="text-xs">Transport</Label>
+    <Frame
+      crumbs={["node", "terminal", activeMode === "ssh" ? "ssh bridge" : activeMode === "agent" ? "agent pty" : mode]}
+      right={
+        <>
+          {activeMode && (
+            <StatusPill status={activeMode === "agent" ? "ok" : "warn"}>
+              {activeMode === "agent" ? "agent pty" : "ssh bridge"}
+            </StatusPill>
+          )}
+          {connState ? (
+            <LiveIndicator status={connState.status} label={connState.label} />
+          ) : (
+            <span className="font-mono text-[11px] text-fg-subtle">idle</span>
+          )}
+        </>
+      }
+    >
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="space-y-1">
+          <Label className="text-[11px] font-normal text-fg-subtle">Transport</Label>
           <Select value={mode} onValueChange={(v) => setMode((v ?? "auto") as Mode)} disabled={connected}>
-            <SelectTrigger className="h-8 w-40">
+            <SelectTrigger className="h-8 w-40 bg-elev-2 font-mono text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -115,7 +139,7 @@ export function NodeTerminal({ nodeId }: { nodeId: string }) {
             </SelectContent>
           </Select>
         </div>
-        <label className="flex items-center gap-1.5 pt-4 text-xs text-muted-foreground">
+        <label className="flex h-8 items-center gap-1.5 text-xs text-muted-foreground">
           <input
             type="checkbox"
             checked={record}
@@ -124,23 +148,15 @@ export function NodeTerminal({ nodeId }: { nodeId: string }) {
           />
           record transcript
         </label>
-        {activeMode && (
-          <Badge
-            variant="outline"
-            className={`mt-4 ${activeMode === "agent" ? "border-emerald-500 text-emerald-500" : "border-amber-500 text-amber-500"}`}
-          >
-            {activeMode === "agent" ? "agent pty" : "ssh bridge"}
-          </Badge>
-        )}
-        <div className="ml-auto pt-4">
+        <div className="ml-auto">
           {connected ? (
             <Button size="sm" variant="outline" onClick={disconnect}>
-              <Square className="h-3.5 w-3.5" />
+              <Square className="size-3.5" />
               Disconnect
             </Button>
           ) : (
             <Button size="sm" onClick={() => void connect()} disabled={open.isPending}>
-              {open.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
+              {open.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
               Connect
             </Button>
           )}
@@ -157,13 +173,13 @@ export function NodeTerminal({ nodeId }: { nodeId: string }) {
           if (!connected) return;
           send({ type: "resize", cols, rows });
         }}
-        className="h-96 overflow-hidden rounded-lg border border-border/60 bg-[#09090b] p-2"
+        className="h-96 overflow-hidden rounded-lg border border-border bg-card p-2"
       />
-      <p className="text-xs text-muted-foreground">
+      <p className="text-[11px] text-fg-subtle">
         Click the terminal to type. Full-screen programs (vim, htop, less) render normally.
         Resizing the window reflows the running program on the ssh bridge; on the agent pty the
         new size applies from the next program unless the host agent has a real pty available.
       </p>
-    </div>
+    </Frame>
   );
 }

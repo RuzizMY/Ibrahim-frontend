@@ -66,7 +66,7 @@ function ToastItem({ toast, dismiss }: { toast: Toast; dismiss: (id: number) => 
         toast.tone === "error" ? "border-destructive/40" : "border-border",
       )}
     >
-      <Icon className={cn("h-4 w-4 shrink-0", toast.tone === "error" ? "text-destructive" : "text-emerald-500")} />
+      <Icon className={cn("h-4 w-4 shrink-0", toast.tone === "error" ? "text-destructive" : "text-ok")} />
       <span className="flex-1">{toast.message}</span>
       {toast.undo && (
         <button

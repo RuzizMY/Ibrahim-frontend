@@ -192,8 +192,8 @@ export default function SupportSettingsPage() {
                 />
                 {(Number(value("closedCaseRetentionDays") ?? 0) > 0 ||
                   Number(value("evidenceRetentionDays") ?? 0) > 0) && (
-                  <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                  <div className="flex items-start gap-2 rounded-lg border border-warn/30 bg-warn/5 p-3 text-xs">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
                     <span className="text-muted-foreground">
                       Deletion is permanent and runs on a schedule, not only on save. Anything already
                       past the window goes on the next sweep.
@@ -257,8 +257,8 @@ export default function SupportSettingsPage() {
                   </>
                 )}
                 {!assistant.isLoading && assistant.data?.enabled === false && (
-                  <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                  <div className="flex items-start gap-2 rounded-lg border border-warn/30 bg-warn/5 p-3 text-xs">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
                     <span className="text-muted-foreground">
                       The assistant is switched off for this workspace, so no support analysis runs
                       whichever model is picked here.{" "}
@@ -300,8 +300,8 @@ export default function SupportSettingsPage() {
                 </div>
 
                 {unverified.length > 0 ? (
-                  <div className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
-                    <p className="text-xs font-medium text-amber-500">
+                  <div className="space-y-2 rounded-lg border border-warn/30 bg-warn/5 p-3">
+                    <p className="text-xs font-medium text-warn">
                       {unverified.length} channel{unverified.length === 1 ? "" : "s"} would be refused
                     </p>
                     <ul className="space-y-1">
@@ -318,7 +318,7 @@ export default function SupportSettingsPage() {
                     </Link>
                   </div>
                 ) : (
-                  <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+                  <Badge variant="outline" className="border-ok text-ok">
                     every channel can be verified
                   </Badge>
                 )}

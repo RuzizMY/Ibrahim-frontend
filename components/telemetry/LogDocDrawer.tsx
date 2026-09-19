@@ -8,9 +8,9 @@
 // map. **View Trace** is the whole reason the correlation fields exist.
 
 import Link from "next/link";
-import { Boxes, Container, GitBranch, Layers, Server, Tag } from "lucide-react";
+import { Boxes, Container, Filter, GitBranch, Layers, Server, Tag } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
+import { StatusPill, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { JsonViewer } from "@/components/ui/json-viewer";
 import { Separator } from "@/components/ui/separator";
@@ -26,12 +26,28 @@ export function severityClass(severity: unknown): string {
     case "ERROR":
       return "border-destructive text-destructive";
     case "WARN":
-      return "border-amber-500 text-amber-500";
+      return "border-warn text-warn";
     case "DEBUG":
     case "TRACE":
       return "border-border/60 text-muted-foreground";
     default:
-      return "border-emerald-500 text-emerald-500";
+      return "border-ok text-ok";
+  }
+}
+
+/** Severity → a StatusPill tone for the drawer header (the frame look's chip). */
+function severityTone(severity: unknown): Status {
+  switch (String(severity)) {
+    case "FATAL":
+    case "ERROR":
+      return "error";
+    case "WARN":
+      return "warn";
+    case "DEBUG":
+    case "TRACE":
+      return "neutral";
+    default:
+      return "info";
   }
 }
 
@@ -93,18 +109,20 @@ export function LogDocDrawer({
     <div className="flex h-full flex-col p-4">
       <div className="shrink-0 space-y-3">
         <div className="flex items-center gap-2">
-          <Badge variant="outline" className={severityClass(source.severity)}>
+          <StatusPill status={severityTone(source.severity)}>
             {str(source.severity) || "INFO"}
-          </Badge>
-          <span className="font-mono text-xs text-muted-foreground">{str(source["@timestamp"])}</span>
+          </StatusPill>
+          <span className="truncate font-mono text-[11px] tabular-nums text-fg-subtle">
+            {str(source["@timestamp"])}
+          </span>
           {source.late === true && (
-            <Badge variant="outline" className="border-amber-500 text-amber-500" title="Timestamp was far from ingest time">
+            <StatusPill status="warn" title="Timestamp was far from ingest time">
               late
-            </Badge>
+            </StatusPill>
           )}
         </div>
 
-        <p className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-md border border-border/60 bg-muted/50 p-2 font-mono text-xs">
+        <p className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-md bg-elev-2 p-3 font-mono text-xs leading-5 text-foreground">
           {str(source.body)}
         </p>
 
@@ -118,9 +136,9 @@ export function LogDocDrawer({
                 type="button"
                 onClick={() => filterFor(chip.field, value)}
                 title={onAddFilter ? `Filter by ${chip.field}` : chip.field}
-                className="inline-flex items-center gap-1 rounded-md border border-border/60 bg-muted/40 px-2 py-0.5 font-mono text-[11px] hover:border-primary hover:text-primary"
+                className="inline-flex items-center gap-1 rounded-md border border-border bg-elev-2 px-2 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:bg-elev-3 hover:text-foreground"
               >
-                <Icon className="h-3 w-3 text-muted-foreground" />
+                <Icon className="size-3 text-fg-subtle" />
                 {value}
               </button>
             );
@@ -134,14 +152,14 @@ export function LogDocDrawer({
               type="button"
               onClick={() => filterFor("appId", appId)}
               title={onAddFilter ? "Filter by appId" : "appId"}
-              className="inline-flex min-w-0 items-center gap-1 rounded-md border border-border/60 bg-muted/40 px-2 py-0.5 text-[11px] hover:border-primary hover:text-primary"
+              className="inline-flex min-w-0 items-center gap-1 rounded-md border border-border bg-elev-2 px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-elev-3 hover:text-foreground"
             >
-              <Layers className="h-3 w-3 shrink-0 text-muted-foreground" />
+              <Layers className="size-3 shrink-0 text-fg-subtle" />
               <span className="truncate">{app?.name ?? appId}</span>
             </button>
             <Link
               href={`/apps/${appId}/logs?mode=runtime`}
-              className="shrink-0 text-[11px] text-muted-foreground underline hover:text-foreground"
+              className="shrink-0 text-[11px] text-fg-subtle underline underline-offset-2 transition-colors hover:text-foreground"
             >
               Open app
             </Link>
@@ -152,7 +170,7 @@ export function LogDocDrawer({
         {traceId && (
           <Link href={`/traces/${traceId}`} className="block">
             <Button variant="default" size="sm" className="w-full">
-              <GitBranch className="mr-1.5 h-3.5 w-3.5" />
+              <GitBranch className="size-3.5" />
               View Trace
             </Button>
           </Link>
@@ -178,7 +196,7 @@ export function LogDocDrawer({
           />
           {Object.keys(attributes).length > 0 && (
             <>
-              <p className="mb-1 mt-4 text-[11px] uppercase tracking-wide text-muted-foreground">
+              <p className="mb-1.5 mt-4 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-fg-subtle">
                 Attributes
               </p>
               <FieldTable
@@ -205,24 +223,35 @@ function FieldTable({
   onFilter?: (field: string, value: unknown) => void;
 }) {
   if (entries.length === 0) {
-    return <p className="text-xs text-muted-foreground">Nothing here.</p>;
+    return <p className="text-[13px] text-muted-foreground">Nothing here.</p>;
   }
   return (
-    <div className="divide-y divide-border/60 rounded-md border border-border/60">
+    <div className="divide-y divide-border overflow-hidden rounded-md border border-border bg-elev-2">
       {entries.map(([field, value]) => (
-        <div key={field} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-2 px-2 py-1.5">
-          <span className="truncate font-mono text-[11px] text-muted-foreground" title={field}>
+        <div
+          key={field}
+          className={`group grid items-center gap-2 px-2 py-1.5 transition-colors hover:bg-elev-3 ${
+            onFilter ? "grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto]" : "grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"
+          }`}
+        >
+          <span className="truncate font-mono text-[11px] text-fg-subtle" title={field}>
             {field}
           </span>
-          <button
-            type="button"
-            disabled={!onFilter}
-            onClick={() => onFilter?.(field, value)}
-            title={onFilter ? `Filter by ${field}` : undefined}
-            className="truncate text-left font-mono text-[11px] enabled:hover:text-primary"
-          >
+          <span className="truncate font-mono text-xs text-foreground" title={str(value)}>
             {str(value)}
-          </button>
+          </span>
+          {onFilter ? (
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              onClick={() => onFilter(field, value)}
+              title={`Filter by ${field}`}
+              aria-label={`Filter by ${field}`}
+              className="text-fg-subtle opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 hover:text-foreground"
+            >
+              <Filter className="size-3" />
+            </Button>
+          ) : null}
         </div>
       ))}
     </div>

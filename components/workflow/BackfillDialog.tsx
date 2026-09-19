@@ -193,12 +193,12 @@ export function BackfillDialog({
                   {plan.totalRuns} run{plan.totalRuns === 1 ? "" : "s"}
                 </Badge>
                 {plan.alreadyCovered > 0 && (
-                  <Badge variant="outline" className="border-emerald-500 text-emerald-500 text-[10px]">
+                  <Badge variant="outline" className="border-ok text-ok text-[10px]">
                     {plan.alreadyCovered} already covered
                   </Badge>
                 )}
                 {plan.truncated && (
-                  <Badge variant="outline" className="border-amber-500 text-amber-500 text-[10px]">
+                  <Badge variant="outline" className="border-warn text-warn text-[10px]">
                     capped — narrow the window
                   </Badge>
                 )}
@@ -268,7 +268,7 @@ function BackfillRow({ workflowId, backfill }: { workflowId: string; backfill: W
               backfill.status === "running"
                 ? "border-sky-500 text-sky-500 text-[10px]"
                 : backfill.status === "done"
-                  ? "border-emerald-500 text-emerald-500 text-[10px]"
+                  ? "border-ok text-ok text-[10px]"
                   : "border-border text-muted-foreground text-[10px]"
             }
           >
@@ -297,7 +297,7 @@ function BackfillRow({ workflowId, backfill }: { workflowId: string; backfill: W
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
         <div
-          className="h-full bg-emerald-500 transition-all"
+          className="h-full bg-ok transition-all"
           style={{ width: `${Math.round(((p?.success ?? 0) / total) * 100)}%` }}
         />
       </div>

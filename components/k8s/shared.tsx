@@ -70,8 +70,8 @@ export function statusTone(status: string): "good" | "warn" | "bad" | "muted" {
 }
 
 const TONE_CLASS: Record<ReturnType<typeof statusTone>, string> = {
-  good: "border-emerald-500 text-emerald-500",
-  warn: "border-amber-500 text-amber-500",
+  good: "border-ok text-ok",
+  warn: "border-warn text-warn",
   bad: "border-destructive text-destructive",
   muted: "border-border/60 text-muted-foreground",
 };
@@ -115,7 +115,7 @@ export function relTime(iso: string | null | undefined): string {
 
 /** `2/3` style ratio text with a tone — the shape every workload table needs. */
 export function ReadyRatio({ ready, want }: { ready: number; want: number }) {
-  const tone = want === 0 ? "text-muted-foreground" : ready >= want ? "text-emerald-500" : "text-amber-500";
+  const tone = want === 0 ? "text-muted-foreground" : ready >= want ? "text-ok" : "text-warn";
   return (
     <span className={cn("tabular-nums", tone)}>
       {ready}/{want}

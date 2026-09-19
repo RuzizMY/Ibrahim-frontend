@@ -33,8 +33,8 @@ export const PANEL_COLOR_HEX: Record<PanelColor, string> = {
 /** Text classes for the same accents — used by stat panels and legends. */
 export const PANEL_COLOR_TEXT: Record<PanelColor, string> = {
   primary: "text-primary",
-  emerald: "text-emerald-500",
-  amber: "text-amber-500",
+  emerald: "text-ok",
+  amber: "text-warn",
   red: "text-destructive",
   violet: "text-violet-400",
   sky: "text-sky-400",

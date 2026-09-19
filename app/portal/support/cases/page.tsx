@@ -149,7 +149,7 @@ function Cases() {
                 <PortalStatusBadge status={row.status} />
               </div>
               {row.awaitingYou && (
-                <p className="mt-2 text-xs text-amber-500">We are waiting on your reply.</p>
+                <p className="mt-2 text-xs text-warn">We are waiting on your reply.</p>
               )}
             </div>
           </Link>

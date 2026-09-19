@@ -48,9 +48,9 @@ export const PROBE_STATE_META: Record<
   ProbeState,
   { label: string; cls: string; icon: typeof Check }
 > = {
-  ok: { label: "Allowed", cls: "border-emerald-500 text-emerald-500", icon: Check },
+  ok: { label: "Allowed", cls: "border-ok text-ok", icon: Check },
   denied: { label: "Not permitted", cls: "border-destructive text-destructive", icon: Ban },
-  error: { label: "Failed", cls: "border-amber-500 text-amber-500", icon: AlertCircle },
+  error: { label: "Failed", cls: "border-warn text-warn", icon: AlertCircle },
   unknown: { label: "Not checked", cls: "border-border/60 text-muted-foreground", icon: HelpCircle },
 };
 
@@ -102,7 +102,7 @@ export function CapabilityRow({ probe }: { probe: CapabilityProbe }) {
           </p>
         )}
         {probe.state === "error" && probe.message && (
-          <p className="text-[11px] text-amber-500/90 mt-0.5 line-clamp-2">{probe.message}</p>
+          <p className="text-[11px] text-warn/90 mt-0.5 line-clamp-2">{probe.message}</p>
         )}
       </div>
       <ProbeBadge state={probe.state} />
@@ -115,16 +115,16 @@ export function CapabilityRow({ probe }: { probe: CapabilityProbe }) {
 export function ZoneStatusBadge({ zone }: { zone: CfZone }) {
   if (zone.paused) {
     return (
-      <Badge variant="outline" className="border-amber-500 text-amber-500">
+      <Badge variant="outline" className="border-warn text-warn">
         paused
       </Badge>
     );
   }
   const cls =
     zone.status === "active"
-      ? "border-emerald-500 text-emerald-500"
+      ? "border-ok text-ok"
       : zone.status === "pending" || zone.status === "initializing"
-        ? "border-amber-500 text-amber-500"
+        ? "border-warn text-warn"
         : "border-destructive text-destructive";
   return (
     <Badge variant="outline" className={cls}>

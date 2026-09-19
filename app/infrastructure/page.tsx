@@ -7,9 +7,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
-  Box,
   CheckCircle2,
-  Clock,
   Cpu,
   HardDrive,
   MemoryStick,
@@ -17,14 +15,13 @@ import {
   Loader2,
   Plus,
   RefreshCw,
+  Search,
   Server,
   ShieldCheck,
   TerminalSquare,
 } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -42,6 +39,17 @@ import {
 } from "@/components/ui/select";
 
 import { QueryState } from "@/components/api/QueryState";
+import {
+  Eyebrow,
+  FilterChips,
+  GlowCard,
+  KpiRow,
+  KpiTile,
+  Meta,
+  Pill,
+  StatusDot,
+  StatusPill,
+} from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { AgentUpdates } from "@/components/infra/AgentUpdates";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -51,7 +59,8 @@ import { api, isApiError } from "@/lib/api";
 import { API_BASE } from "@/lib/api/config";
 import type { CreateNodeInput, InfraNode } from "@/lib/api/endpoints/infra";
 import { useCreateInfraNode, useInfraNodes } from "@/hooks/api/useInfra";
-import { relativeTime, statusColor } from "@/lib/infra-format";
+import { nodeStatus, relativeTime } from "@/lib/infra-format";
+import { cn } from "@/lib/utils";
 
 // ---------------------------------------------------------------------------
 // Page
@@ -59,12 +68,12 @@ import { relativeTime, statusColor } from "@/lib/infra-format";
 
 export default function InfrastructurePage() {
   return (
-    <div className="p-6 space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-3xl font-bold tracking-tight">Fleet Agents</h1>
-        <p className="text-muted-foreground">
-          Hosts running the Ibrahim agent. Kubernetes workloads live under Clusters;
-          spend lives under Cost.
+    <div className="space-y-3 p-6">
+      <div className="pb-3">
+        <Eyebrow>infrastructure · agents</Eyebrow>
+        <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Fleet Agents</h1>
+        <p className="mt-1 text-[13px] text-muted-foreground">
+          Hosts running the Ibrahim agent. Kubernetes workloads live under Clusters; spend lives under Cost.
         </p>
       </div>
 
@@ -97,7 +106,7 @@ function NodesTab() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [roleFilter, setRoleFilter] = useState("all");
 
-  const all = nodesQuery.data?.items ?? [];
+  const all = useMemo(() => nodesQuery.data?.items ?? [], [nodesQuery.data]);
 
   const roleOptions = useMemo(
     () => Array.from(new Set(all.flatMap((n) => n.roleTags))).sort(),
@@ -114,89 +123,157 @@ function NodesTab() {
     });
   }, [all, search, statusFilter, roleFilter]);
 
+  /** Fleet rollup for the KPI row — over every node, not the filtered view. */
+  const stats = useMemo(() => {
+    const by = (st: string) => all.filter((n) => n.status === st).length;
+    const running = all.reduce((n, x) => n + x.runningContainerCount, 0);
+    const total = all.reduce((n, x) => n + x.containerCount, 0);
+    const loads = all
+      .map((n) => (n.host?.loadAvg?.length && n.host.cpuCores ? n.host.loadAvg[0] / n.host.cpuCores : null))
+      .filter((v): v is number => v != null);
+    return {
+      online: by("online"),
+      degraded: by("degraded"),
+      upgrading: by("upgrading"),
+      offline: by("offline"),
+      running,
+      total,
+      hottest: loads.length ? Math.max(...loads) : null,
+      reporting: loads.length,
+    };
+  }, [all]);
+
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-semibold">Nodes</h2>
-          <p className="text-sm text-muted-foreground">
-            {items.length === all.length
-              ? `${all.length} node${all.length === 1 ? "" : "s"} enrolled in this workspace.`
-              : `${items.length} of ${all.length} nodes shown.`}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => nodesQuery.refetch()}
-            aria-label="Refresh nodes"
-          >
-            <RefreshCw className="h-4 w-4" />
-          </Button>
-          {/* PLAN_7 T6: the guided path — pick Linux / Docker / Kubernetes / Direct
-              OTLP and end on a live "receiving" indicator. "Enroll node" stays for the
-              registry case: recording a host with its cloud metadata, no install yet. */}
-          <Button variant="outline" onClick={() => setEnrollOpen(true)}>
-            Enroll node
-          </Button>
-          <Button onClick={() => setAddDataOpen(true)}>
-            <Plus className="h-4 w-4" />
-            Add data
-          </Button>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          placeholder="Filter by name…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="w-56"
+    <div className="space-y-3">
+      <KpiRow>
+        <KpiTile
+          label="Online"
+          status={all.length === 0 ? "neutral" : stats.online === all.length ? "ok" : "warn"}
+          value={nodesQuery.isLoading ? "…" : stats.online}
+          unit={`/ ${all.length}`}
+          hint={`${stats.degraded} degraded · ${stats.upgrading} upgrading`}
         />
-        <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? "all")}>
-          <SelectTrigger className="w-36">
-            <SelectValue placeholder="Status" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All statuses</SelectItem>
-            <SelectItem value="online">online</SelectItem>
-            <SelectItem value="degraded">degraded</SelectItem>
-            <SelectItem value="upgrading">upgrading</SelectItem>
-            <SelectItem value="offline">offline</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={roleFilter} onValueChange={(v) => setRoleFilter(v ?? "all")}>
-          <SelectTrigger className="w-40">
-            <SelectValue placeholder="Role tag" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All roles</SelectItem>
-            {roleOptions.map((tag) => (
-              <SelectItem key={tag} value={tag}>
-                {tag}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+        <KpiTile
+          label="Offline"
+          status={stats.offline > 0 ? "error" : "ok"}
+          value={nodesQuery.isLoading ? "…" : stats.offline}
+          hint={stats.offline > 0 ? "not heartbeating" : "every node reporting"}
+        />
+        <KpiTile
+          label="Containers running"
+          status="neutral"
+          value={stats.running}
+          unit={stats.total > stats.running ? `/ ${stats.total}` : undefined}
+          hint="across the fleet"
+        />
+        <KpiTile
+          label="Hottest load / core"
+          status={
+            stats.hottest == null ? "neutral" : stats.hottest >= 1 ? "error" : stats.hottest >= 0.7 ? "warn" : "ok"
+          }
+          value={stats.hottest == null ? "—" : stats.hottest.toFixed(2)}
+          hint={`${stats.reporting} of ${all.length} reporting load`}
+        />
+      </KpiRow>
 
-      <QueryState
-        isLoading={nodesQuery.isLoading}
-        isError={nodesQuery.isError}
-        error={nodesQuery.error}
-        isEmpty={items.length === 0}
-        emptyIcon={Server}
-        emptyTitle="No nodes yet"
-        emptyText="Enroll a node to start collecting metrics and running workloads."
-        onRetry={() => nodesQuery.refetch()}
-      >
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-          {items.map((node) => (
-            <NodeCard key={node.id} node={node} />
-          ))}
+      <div className="surface-highlight overflow-hidden rounded-lg border border-border bg-card">
+        {/* toolbar — title + count left, actions right */}
+        <div className="flex flex-wrap items-center justify-between gap-3 px-3 pt-3 sm:px-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex items-center gap-2 text-[13px] font-medium text-foreground">
+              <Server className="size-4 text-fg-subtle" /> Nodes
+            </span>
+            <Meta
+              parts={[
+                items.length === all.length ? `${all.length} enrolled` : `${items.length} of ${all.length} shown`,
+              ]}
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => nodesQuery.refetch()}
+              aria-label="Refresh nodes"
+            >
+              <RefreshCw className={cn("size-3.5", nodesQuery.isFetching && "animate-spin")} />
+            </Button>
+            {/* PLAN_7 T6: the guided path — pick Linux / Docker / Kubernetes / Direct
+                OTLP and end on a live "receiving" indicator. "Enroll node" stays for the
+                registry case: recording a host with its cloud metadata, no install yet. */}
+            <Button variant="outline" size="sm" onClick={() => setEnrollOpen(true)}>
+              Enroll node
+            </Button>
+            {/* The one brand CTA on this screen — teal via `cta`. */}
+            <Button size="sm" className="cta" onClick={() => setAddDataOpen(true)}>
+              <Plus className="size-3.5" />
+              Add data
+            </Button>
+          </div>
         </div>
-      </QueryState>
+
+        <FilterChips
+          className="mt-3 flex-wrap"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={[
+            { value: "all", label: "All", count: all.length },
+            { value: "online", label: "Online", count: stats.online },
+            { value: "degraded", label: "Degraded", count: stats.degraded },
+            { value: "upgrading", label: "Upgrading", count: stats.upgrading },
+            { value: "offline", label: "Offline", count: stats.offline },
+          ]}
+          right={
+            <>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
+                <Input
+                  placeholder="Filter by name…"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="h-7 w-48 pl-7 text-xs"
+                />
+              </div>
+              <Select value={roleFilter} onValueChange={(v) => setRoleFilter(v ?? "all")}>
+                <SelectTrigger size="sm" className="h-7 w-36 text-xs">
+                  <SelectValue placeholder="Role tag" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All roles</SelectItem>
+                  {roleOptions.map((tag) => (
+                    <SelectItem key={tag} value={tag}>
+                      {tag}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </>
+          }
+        />
+
+        <div className="p-3 sm:p-4">
+          <QueryState
+            isLoading={nodesQuery.isLoading}
+            isError={nodesQuery.isError}
+            error={nodesQuery.error}
+            isEmpty={items.length === 0}
+            emptyIcon={Server}
+            emptyTitle={all.length === 0 ? "No nodes yet" : "No node matches"}
+            emptyText={
+              all.length === 0
+                ? "Enroll a node to start collecting metrics and running workloads."
+                : "Clear a filter to see more of the fleet."
+            }
+            onRetry={() => nodesQuery.refetch()}
+          >
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+              {items.map((node) => (
+                <NodeCard key={node.id} node={node} />
+              ))}
+            </div>
+          </QueryState>
+        </div>
+      </div>
 
       <EnrollNodeDialog open={enrollOpen} onOpenChange={setEnrollOpen} />
       {/* Renders nothing until this workspace has minted one. A token baked into an
@@ -213,35 +290,24 @@ function NodesTab() {
 // Node card
 // ---------------------------------------------------------------------------
 
-function statusDot(status: string): string {
-  const s = status.toLowerCase();
-  if (s === "online") return "bg-emerald-500";
-  if (s.includes("offline") || s.includes("error") || s.includes("fail")) return "bg-destructive";
-  return "bg-amber-500";
-}
-
 function NodeCard({ node }: { node: InfraNode }) {
   const host = node.host;
-  const online = node.status.toLowerCase() === "online";
+  const st = nodeStatus(node.status);
   // Load per core is the one number that says "oversubscribed" rather than "busy";
   // it reads against the core count, never against 100. Absent = not reported.
   const loadPerCore =
     host?.loadAvg?.length && host.cpuCores ? host.loadAvg[0] / host.cpuCores : null;
   const loadPct = loadPerCore == null ? 0 : Math.min(100, loadPerCore * 100);
   const loadTone =
-    loadPerCore == null
-      ? "bg-muted-foreground/40"
-      : loadPerCore >= 1
-        ? "bg-destructive"
-        : loadPerCore >= 0.7
-          ? "bg-amber-500"
-          : "bg-emerald-500";
+    loadPerCore == null ? "bg-fg-subtle/40" : loadPerCore >= 1 ? "bg-error" : loadPerCore >= 0.7 ? "bg-warn" : "bg-ok";
+  const loadText =
+    loadPerCore == null ? "text-fg-subtle" : loadPerCore >= 1 ? "text-error" : loadPerCore >= 0.7 ? "text-warn" : "text-muted-foreground";
 
   const specs: { key: string; icon: typeof Cpu; label: string }[] = [];
   if (host?.cpuCores) specs.push({ key: "cpu", icon: Cpu, label: `${host.cpuCores} vCPU` });
   if (host?.memTotalMb)
-    specs.push({ key: "mem", icon: MemoryStick, label: `${Math.round(host.memTotalMb / 1024)} GB RAM` });
-  if (host?.diskTotalGb) specs.push({ key: "disk", icon: HardDrive, label: `${Math.round(host.diskTotalGb)} GB disk` });
+    specs.push({ key: "mem", icon: MemoryStick, label: `${Math.round(host.memTotalMb / 1024)} GB` });
+  if (host?.diskTotalGb) specs.push({ key: "disk", icon: HardDrive, label: `${Math.round(host.diskTotalGb)} GB` });
 
   const platform = [host?.os, host?.arch].filter(Boolean).join(" · ");
   const cloud = node.cloud
@@ -249,114 +315,94 @@ function NodeCard({ node }: { node: InfraNode }) {
     : null;
 
   return (
-    <Link href={`/infrastructure/nodes/${node.id}`} className="group block focus-visible:outline-none">
-      <Card className="h-full transition-colors group-hover:border-primary/50 group-hover:bg-muted/30 group-focus-visible:ring-2 group-focus-visible:ring-ring">
-        <CardContent className="flex h-full flex-col gap-4 p-5">
-          {/* header */}
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Server className="h-5 w-5" />
-                <span
-                  className={`absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-card ${statusDot(node.status)}`}
-                >
-                  {online && (
-                    <span className="absolute inset-0 animate-ping rounded-full bg-emerald-500/60" />
-                  )}
-                </span>
-              </div>
-              <div className="min-w-0">
-                <div className="truncate font-semibold">{node.name}</div>
-                <div className="truncate text-xs text-muted-foreground">
-                  {platform || cloud || "platform not reported"}
-                </div>
-              </div>
+    <Link
+      href={`/infrastructure/nodes/${node.id}`}
+      className="group block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+    >
+      <GlowCard className="flex h-full flex-col gap-3.5 p-4">
+        {/* header — dot, mono name, platform, state chip */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <StatusDot status={st} pulse={st === "ok" || st === "deploy"} />
+              <span className="truncate font-mono text-[13px] text-foreground">{node.name}</span>
             </div>
-            <Badge variant="outline" className={statusColor(node.status)}>
-              {node.status}
-            </Badge>
+            <p className="mt-1 truncate pl-3.5 font-mono text-[11px] text-fg-subtle">
+              {platform || cloud || "platform not reported"}
+            </p>
           </div>
+          <StatusPill status={st} className="w-[74px] justify-center">
+            {node.status}
+          </StatusPill>
+        </div>
 
-          {/* machine size */}
-          <div className="flex flex-wrap gap-2">
-            {specs.length === 0 ? (
-              <span className="text-xs text-muted-foreground">Capacity not reported yet</span>
+        {/* machine size */}
+        <div className="flex flex-wrap gap-1.5">
+          {specs.length === 0 ? (
+            <span className="font-mono text-[11px] text-fg-subtle">capacity not reported yet</span>
+          ) : (
+            specs.map(({ key, icon: Icon, label }) => (
+              <Pill key={key} className="gap-1.5 px-2 font-mono text-[11px] tabular-nums">
+                <Icon className="size-3 text-fg-subtle" />
+                {label}
+              </Pill>
+            ))
+          )}
+        </div>
+
+        {/* load per core */}
+        <div>
+          <div className="flex items-center justify-between font-mono text-[11px]">
+            <span className="text-fg-subtle">load / core</span>
+            <span className={cn("tabular-nums", loadText)}>
+              {loadPerCore == null ? "—" : loadPerCore.toFixed(2)}
+            </span>
+          </div>
+          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-elev-3">
+            <div
+              className={cn("h-full rounded-full transition-[width] duration-700 ease-out-expo", loadTone)}
+              style={{ width: `${loadPct}%` }}
+            />
+          </div>
+        </div>
+
+        {/* stats — nested elev-2 panel */}
+        <div className="grid grid-cols-3 divide-x divide-border rounded-md border border-border bg-elev-2 py-2 text-center">
+          <div className="min-w-0 px-1">
+            <div className="truncate font-mono text-xs tabular-nums text-foreground">
+              {node.runningContainerCount}
+              {node.containerCount > node.runningContainerCount && (
+                <span className="text-fg-subtle">/{node.containerCount}</span>
+              )}
+            </div>
+            <div className="mt-0.5 text-[11px] text-fg-subtle">containers</div>
+          </div>
+          <div className="min-w-0 px-1">
+            <div className="truncate font-mono text-xs text-foreground">{node.agentVersion ?? "—"}</div>
+            <div className="mt-0.5 text-[11px] text-fg-subtle">agent</div>
+          </div>
+          <div className="min-w-0 px-1">
+            <div className="truncate font-mono text-xs text-foreground">{relativeTime(node.lastSeenAt)}</div>
+            <div className="mt-0.5 text-[11px] text-fg-subtle">last seen</div>
+          </div>
+        </div>
+
+        {/* footer — role tags, enrollment */}
+        <div className="mt-auto flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap gap-1">
+            {node.roleTags.length === 0 ? (
+              <span className="font-mono text-[11px] text-fg-subtle">no role tags</span>
             ) : (
-              specs.map(({ key, icon: Icon, label }) => (
-                <span
-                  key={key}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-muted/60 px-2 py-1 text-xs tabular-nums"
-                >
-                  <Icon className="h-3.5 w-3.5 text-muted-foreground" />
-                  {label}
-                </span>
+              node.roleTags.map((tag) => (
+                <Pill key={tag} className="px-2 py-0 font-mono text-[11px]">
+                  {tag}
+                </Pill>
               ))
             )}
           </div>
-
-          {/* load per core */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-muted-foreground">Load per core</span>
-              <span className="tabular-nums">
-                {loadPerCore == null ? "—" : loadPerCore.toFixed(2)}
-              </span>
-            </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-              <div className={`h-full rounded-full ${loadTone}`} style={{ width: `${loadPct}%` }} />
-            </div>
-          </div>
-
-          {/* stats */}
-          <div className="grid grid-cols-3 gap-2 rounded-md border border-border/60 bg-muted/20 p-2 text-center">
-            <div>
-              <div className="text-sm font-semibold tabular-nums">
-                {node.runningContainerCount}
-                {node.containerCount > node.runningContainerCount && (
-                  <span className="font-normal text-muted-foreground">/{node.containerCount}</span>
-                )}
-              </div>
-              <div className="flex items-center justify-center gap-1 text-[11px] text-muted-foreground">
-                <Box className="h-3 w-3" /> containers
-              </div>
-            </div>
-            <div>
-              <div className="truncate text-sm font-semibold">{node.agentVersion ?? "—"}</div>
-              <div className="text-[11px] text-muted-foreground">agent</div>
-            </div>
-            <div>
-              <div className="truncate text-sm font-semibold">{relativeTime(node.lastSeenAt)}</div>
-              <div className="flex items-center justify-center gap-1 text-[11px] text-muted-foreground">
-                <Clock className="h-3 w-3" /> last seen
-              </div>
-            </div>
-          </div>
-
-          {/* footer */}
-          <div className="mt-auto flex items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-wrap gap-1">
-              {node.roleTags.length === 0 ? (
-                <span className="text-xs text-muted-foreground">No role tags</span>
-              ) : (
-                node.roleTags.map((tag) => (
-                  <Badge key={tag} variant="outline" className="text-xs">
-                    {tag}
-                  </Badge>
-                ))
-              )}
-            </div>
-            {node.enrolled ? (
-              <Badge variant="outline" className="shrink-0 border-emerald-500 text-emerald-500">
-                enrolled
-              </Badge>
-            ) : (
-              <Badge variant="outline" className="shrink-0 border-amber-500 text-amber-500">
-                pending
-              </Badge>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+          <StatusPill status={node.enrolled ? "ok" : "warn"}>{node.enrolled ? "enrolled" : "pending"}</StatusPill>
+        </div>
+      </GlowCard>
     </Link>
   );
 }
@@ -500,11 +546,11 @@ function EnrollNodeDialog({
             </p>
 
             <div className="space-y-1.5">
-              <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-fg-subtle">
                 Join token
               </div>
               <div className="flex items-start gap-2">
-                <pre className="flex-1 overflow-x-auto rounded-md border border-border bg-muted/50 p-3 font-mono text-xs">
+                <pre className="flex-1 overflow-x-auto rounded-md border border-border bg-elev-2 p-3 font-mono text-xs text-muted-foreground">
                   {joinToken}
                 </pre>
                 <Button variant="outline" size="icon" onClick={() => copy(joinToken, "Join token")}>
@@ -514,7 +560,7 @@ function EnrollNodeDialog({
             </div>
 
             <div className="space-y-1.5">
-              <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-fg-subtle">
                 <TerminalSquare className="h-3.5 w-3.5" /> Run on the server
               </div>
               <p className="text-xs text-muted-foreground">
@@ -524,7 +570,7 @@ function EnrollNodeDialog({
                 registers a systemd service, so metrics, services and the docker socket are readable.
               </p>
               <div className="flex items-start gap-2">
-                <pre className="flex-1 overflow-x-auto rounded-md border border-border bg-muted/50 p-3 font-mono text-xs whitespace-pre">
+                <pre className="flex-1 overflow-x-auto rounded-md border border-border bg-elev-2 p-3 font-mono text-xs text-muted-foreground whitespace-pre">
                   {agentCommand}
                 </pre>
                 <Button variant="outline" size="icon" onClick={() => copy(agentCommand.replace(/ \\\n/g, " "), "Command")}>
@@ -536,20 +582,20 @@ function EnrollNodeDialog({
                 token for a long-lived agent token, and stores both in{" "}
                 <span className="font-mono">/etc/ibrahim/agent.json</span> (0600). It then
                 connects over WSS (HTTP-poll fallback) and starts streaming metrics —
-                the node flips to <span className="text-emerald-500">online</span> here
+                the node flips to <span className="text-ok">online</span> here
                 within its report interval. Only outbound HTTPS/WSS is needed; no inbound ports.
               </p>
             </div>
 
             {/* ── Opt-in capabilities / policy ── */}
             <div className="space-y-1.5">
-              <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-fg-subtle">
                 <ShieldCheck className="h-3.5 w-3.5" /> Optional capabilities (deny by default)
               </div>
-              <div className="rounded-md border border-border bg-muted/30 divide-y divide-border/60">
+              <div className="divide-y divide-border rounded-md border border-border bg-elev-2">
                 {AGENT_CAPABILITIES.map((c) => (
                   <div key={c.flag} className="px-3 py-2 text-xs flex flex-col gap-0.5">
-                    <span className="font-mono text-foreground">{c.flag}</span>
+                    <span className="font-mono text-primary">{c.flag}</span>
                     <span className="text-muted-foreground">{c.what}</span>
                   </div>
                 ))}
@@ -652,8 +698,8 @@ function EnrollNodeDialog({
             </div>
 
             {!osSupported && (
-              <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />
+              <div className="flex items-start gap-2 rounded-md border border-border bg-warn/12 p-3 text-xs text-muted-foreground">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-warn" />
                 <div>
                   The agent currently runs on <span className="text-foreground font-medium">Linux only</span> —
                   it reads host metrics from <span className="font-mono">/proc</span> and container
@@ -663,9 +709,9 @@ function EnrollNodeDialog({
             )}
 
             {/* ── What is supported / what will happen ── */}
-            <div className="rounded-md border border-border bg-muted/30 p-3 space-y-2 text-xs text-muted-foreground">
+            <div className="space-y-2 rounded-md border border-border bg-elev-2 p-3 text-xs text-muted-foreground">
               <div className="font-semibold text-foreground flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> What the agent supports
+                <CheckCircle2 className="h-3.5 w-3.5 text-ok" /> What the agent supports
               </div>
               <ul className="list-disc pl-4 space-y-0.5">
                 <li>Any Linux distro with <span className="font-mono">/proc</span> — VM, bare metal or Docker host, on any provider; one static binary, no runtime to install</li>
@@ -678,7 +724,7 @@ function EnrollNodeDialog({
                 <li>The node is registered in this workspace and a one-time join token is generated</li>
                 <li>You run the single-file agent on the server with that token (exact command shown next)</li>
                 <li>The agent creates its keypair, exchanges the token for a long-lived credential, and connects</li>
-                <li>Metrics stream in and the node shows <span className="text-emerald-500">online</span>; manage it from its detail page</li>
+                <li>Metrics stream in and the node shows <span className="text-ok">online</span>; manage it from its detail page</li>
               </ol>
             </div>
 

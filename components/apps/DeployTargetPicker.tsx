@@ -165,9 +165,9 @@ function NoTargets({ onCreated }: { onCreated: (targetId: string) => void }) {
   };
 
   return (
-    <div className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-xs">
+    <div className="space-y-2 rounded-lg border border-warn/40 bg-warn/5 p-3 text-xs">
       <div className="flex items-start gap-2">
-        <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
+        <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" />
         <span className="text-muted-foreground">
           This workspace has nowhere to deploy yet.
           {node

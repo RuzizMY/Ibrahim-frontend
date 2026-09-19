@@ -688,11 +688,11 @@ export default function NewModelPage() {
                   </>
                 ) : uploadFile ? (
                   <>
-                    <UploadCloud className="h-8 w-8 text-emerald-500 mb-2" />
+                    <UploadCloud className="h-8 w-8 text-ok mb-2" />
                     <p className="text-sm font-medium font-mono">{uploadFile.name}</p>
                     <p className="text-xs text-muted-foreground mt-1">
                       {formatBytes(uploadFile.size)}
-                      {uploadRef && <span className="text-emerald-500"> · uploaded</span>}
+                      {uploadRef && <span className="text-ok"> · uploaded</span>}
                     </p>
                   </>
                 ) : (
@@ -757,7 +757,7 @@ export default function NewModelPage() {
                   {meta && (
                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                       {meta.selfHosted && (
-                        <Badge variant="outline" className="border-emerald-500 text-emerald-500 text-[10px]">
+                        <Badge variant="outline" className="border-ok text-ok text-[10px]">
                           <Server className="h-2.5 w-2.5" />
                           self-hosted
                         </Badge>
@@ -878,8 +878,8 @@ export default function NewModelPage() {
                       <div className="flex items-center gap-2 text-xs">
                         {probe.status === "ok" ? (
                           <>
-                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                            <span className="text-emerald-500 font-medium">Connected</span>
+                            <CheckCircle2 className="h-3.5 w-3.5 text-ok" />
+                            <span className="text-ok font-medium">Connected</span>
                             <span className="text-muted-foreground">
                               {probe.models.length} model(s) · {probe.latencyMs} ms
                             </span>
@@ -890,14 +890,14 @@ export default function NewModelPage() {
                               className={
                                 probe.status === "error"
                                   ? "h-3.5 w-3.5 text-destructive"
-                                  : "h-3.5 w-3.5 text-amber-500"
+                                  : "h-3.5 w-3.5 text-warn"
                               }
                             />
                             <span
                               className={
                                 probe.status === "error"
                                   ? "text-destructive font-medium"
-                                  : "text-amber-500 font-medium"
+                                  : "text-warn font-medium"
                               }
                             >
                               {probe.status === "error" ? "Failed" : "Not verifiable"}
@@ -908,7 +908,7 @@ export default function NewModelPage() {
                       </div>
                       <p className="text-[10px] text-muted-foreground font-mono">{probe.baseUrl}</p>
                       {probe.modelIdFound === false && (
-                        <p className="text-[10px] text-amber-500">
+                        <p className="text-[10px] text-warn">
                           `{providerModelId}` is not in the endpoint&apos;s model list — it may still work if the
                           endpoint pulls on demand (Ollama) or routes aliases.
                         </p>
@@ -1041,7 +1041,7 @@ export default function NewModelPage() {
               variant="outline"
               className={
                 approvalRequired
-                  ? "h-8 w-full justify-start border-amber-500 text-amber-500"
+                  ? "h-8 w-full justify-start border-warn text-warn"
                   : "h-8 w-full justify-start text-muted-foreground"
               }
               onClick={() => setApprovalRequired((v) => !v)}
@@ -1102,12 +1102,12 @@ export default function NewModelPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center gap-2">
-            <Badge variant="outline" className="border-emerald-500 text-emerald-500 font-mono text-[10px]">
+            <Badge variant="outline" className="border-ok text-ok font-mono text-[10px]">
               POST
             </Badge>
             <span className="font-mono text-xs">{endpointPath(slug)}</span>
             {hasBinaryInput(inputs) && (
-              <Badge variant="outline" className="border-amber-500 text-amber-500 text-[10px]">
+              <Badge variant="outline" className="border-warn text-warn text-[10px]">
                 multipart/form-data
               </Badge>
             )}
@@ -1226,7 +1226,7 @@ function SchemaCard({
                 size="sm"
                 className={
                   field.required
-                    ? "h-8 text-[10px] border-emerald-500 text-emerald-500"
+                    ? "h-8 text-[10px] border-ok text-ok"
                     : "h-8 text-[10px] text-muted-foreground"
                 }
                 onClick={() => updateField(field.id, { required: !field.required })}

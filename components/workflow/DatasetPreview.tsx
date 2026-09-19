@@ -100,7 +100,7 @@ export function DatasetPreview({ dataRef }: { dataRef: DataRef }) {
               {dataRef.format}
             </Badge>
             {dataRef.truncated && (
-              <Badge variant="outline" className="border-amber-500 text-amber-500 text-[10px]">
+              <Badge variant="outline" className="border-warn text-warn text-[10px]">
                 partial — hit the row cap
               </Badge>
             )}

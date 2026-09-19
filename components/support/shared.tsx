@@ -61,25 +61,25 @@ const STATUS_BADGE: Record<CaseStatus, string> = {
   new: "border-primary text-primary",
   triaged: "border-sky-500 text-sky-500",
   assigned: "border-sky-500 text-sky-500",
-  investigating: "border-amber-500 text-amber-500",
-  waiting_customer: "border-amber-500 text-amber-500",
-  waiting_engineering: "border-amber-500 text-amber-500",
-  waiting_approval: "border-amber-500 text-amber-500",
-  resolved: "border-emerald-500 text-emerald-500",
+  investigating: "border-warn text-warn",
+  waiting_customer: "border-warn text-warn",
+  waiting_engineering: "border-warn text-warn",
+  waiting_approval: "border-warn text-warn",
+  resolved: "border-ok text-ok",
   closed: "border-border/60 text-muted-foreground",
   cancelled: "border-border/60 text-muted-foreground",
 };
 
 const PRIORITY_BADGE: Record<CasePriority, string> = {
   P1: "border-destructive text-destructive",
-  P2: "border-amber-500 text-amber-500",
+  P2: "border-warn text-warn",
   P3: "border-primary text-primary",
   P4: "border-border/60 text-muted-foreground",
 };
 
 const SEVERITY_BADGE: Record<CaseSeverity, string> = {
   critical: "border-destructive text-destructive",
-  high: "border-amber-500 text-amber-500",
+  high: "border-warn text-warn",
   medium: "border-primary text-primary",
   low: "border-border/60 text-muted-foreground",
 };
@@ -96,10 +96,10 @@ export const TYPE_LABEL: Record<CaseType, string> = {
 
 const SLA_BADGE: Record<SlaClockState, string> = {
   none: "border-border/60 text-muted-foreground",
-  ok: "border-emerald-500 text-emerald-500",
-  at_risk: "border-amber-500 text-amber-500",
+  ok: "border-ok text-ok",
+  at_risk: "border-warn text-warn",
   breached: "border-destructive text-destructive",
-  met: "border-emerald-500 text-emerald-500",
+  met: "border-ok text-ok",
 };
 
 const SLA_LABEL: Record<SlaClockState, string> = {
@@ -168,7 +168,7 @@ const CHANNEL_BADGE: Record<string, string> = {
   email: "border-sky-500 text-sky-500",
   telegram: "border-sky-500 text-sky-500",
   slack: "border-purple-500 text-purple-500",
-  whatsapp: "border-emerald-500 text-emerald-500",
+  whatsapp: "border-ok text-ok",
   teams: "border-indigo-500 text-indigo-500",
   browser_sdk: "border-primary text-primary",
   web_chat: "border-primary text-primary",

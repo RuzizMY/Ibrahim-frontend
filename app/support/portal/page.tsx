@@ -142,7 +142,7 @@ export default function SupportPortalSettingsPage() {
                       </SelectContent>
                     </Select>
                     {emailChannels.length === 0 && (
-                      <p className="text-xs text-amber-500">
+                      <p className="text-xs text-warn">
                         No email channel yet —{" "}
                         <Link href="/support/channels" className="underline">
                           connect one
@@ -293,7 +293,7 @@ export default function SupportPortalSettingsPage() {
                     variant="outline"
                     className={
                       settings.enabled
-                        ? "border-emerald-500 text-emerald-500"
+                        ? "border-ok text-ok"
                         : "border-border/60 text-muted-foreground"
                     }
                   >

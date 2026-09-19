@@ -21,6 +21,8 @@ import { isApiError } from "@/lib/api";
 import { useSavedSearches, useCreateSavedSearch, useDeleteSavedSearch } from "@/hooks/api";
 import { toast } from "@/components/api/toast";
 import { QueryState } from "@/components/api/QueryState";
+import { PanelHeader, Meta } from "@/components/ops";
+import { chartGrid, chartAxis, chartTooltip, chartBar, barFill } from "@/lib/chart-theme";
 import { useLayoutStore } from "@/lib/store";
 import { useDiscoverTabs } from "@/lib/discover-tabs";
 import { FilterBar } from "@/components/query/FilterBar";
@@ -107,34 +109,34 @@ const DocDetails = ({
     <div className="p-4 flex flex-col h-full">
       <div className="grid grid-cols-3 gap-2 mb-6 shrink-0">
         <Button variant="default" size="sm" className="w-full text-xs" onClick={onQuery}>
-          <Search className="mr-1.5 h-3.5 w-3.5" />
+          <Search className="mr-1.5 size-3.5" />
           Query
         </Button>
         <Button variant="secondary" size="sm" className="w-full text-xs" onClick={onVisualize}>
-          <BarChart2 className="mr-1.5 h-3.5 w-3.5" />
+          <BarChart2 className="mr-1.5 size-3.5" />
           Visualize
         </Button>
         <Button variant="outline" size="sm" className="w-full text-xs" onClick={onDetails}>
-          <Code className="mr-1.5 h-3.5 w-3.5" />
+          <Code className="mr-1.5 size-3.5" />
           Details
         </Button>
       </div>
 
       <div className="space-y-4 flex-1 overflow-y-auto">
         <div>
-          <div className="text-xs text-muted-foreground mb-1 uppercase tracking-wider font-semibold">Index</div>
-          <div className="text-sm font-mono bg-muted/50 p-1.5 rounded border border-border break-all">
+          <div className="mb-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-fg-subtle">Index</div>
+          <div className="rounded-md border border-border bg-elev-2 px-2 py-1.5 font-mono text-xs text-foreground break-all">
             {doc.index || "—"}
           </div>
         </div>
         <div>
-          <div className="text-xs text-muted-foreground mb-1 uppercase tracking-wider font-semibold">ID</div>
-          <div className="text-sm font-mono bg-muted/50 p-1.5 rounded border border-border break-all">
+          <div className="mb-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-fg-subtle">ID</div>
+          <div className="rounded-md border border-border bg-elev-2 px-2 py-1.5 font-mono text-xs text-foreground break-all">
             {doc.id}
           </div>
         </div>
         <div>
-          <div className="text-xs text-muted-foreground mb-2 uppercase tracking-wider font-semibold">Source</div>
+          <div className="mb-2 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-fg-subtle">Source</div>
           <JsonViewer data={doc.source} />
         </div>
         <div className="pt-4 flex gap-2">
@@ -568,19 +570,19 @@ export function DiscoverView({
                 key: timeField,
                 header: <span className="font-mono">{timeField}</span>,
                 headerClassName: "w-[180px]",
-                cellClassName: "font-mono whitespace-nowrap align-top",
+                cellClassName: "font-mono tabular-nums text-fg-subtle whitespace-nowrap align-top",
                 render: (doc: DiscoverDoc) => renderTime(doc.source[timeField]),
               }]
             : []),
           {
             key: "__document",
             header: <span>Document</span>,
-            cellClassName: "font-mono align-top max-w-none whitespace-normal py-1.5",
+            cellClassName: "font-mono text-muted-foreground align-top max-w-none whitespace-normal py-1.5",
             render: (doc: DiscoverDoc) => (
               <div className="flex flex-wrap gap-x-4 gap-y-0.5">
                 {Object.entries(doc.source).map(([k, v]) => (
                   <span key={k} className="truncate max-w-[320px]">
-                    <span className="text-muted-foreground">{k}:</span> {fmtValue(v)}
+                    <span className="text-fg-subtle">{k}:</span> <span className="text-foreground">{fmtValue(v)}</span>
                   </span>
                 ))}
               </div>
@@ -595,47 +597,47 @@ export function DiscoverView({
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); toggleColumn(col); }}
-                className="text-muted-foreground hover:text-destructive"
+                className="text-fg-subtle transition-colors hover:text-error"
               >
-                <X className="h-3 w-3" />
+                <X className="size-3" />
               </button>
             </span>
           ),
-          cellClassName: "font-mono align-top max-w-[400px] truncate",
+          cellClassName: "font-mono tabular-nums align-top max-w-[400px] truncate",
           render: (doc: DiscoverDoc) => {
             const v = getByPath(doc.source, col);
             if (col === timeField) return renderTime(v);
-            return fmtValue(v) ? fmtValue(v) : <span className="text-muted-foreground">—</span>;
+            return fmtValue(v) ? fmtValue(v) : <span className="text-fg-subtle">—</span>;
           },
         }));
 
   return (
     <div className="flex h-full overflow-hidden bg-background">
       {/* Left Panel: Facets + Fields */}
-      <div className="w-64 border-r border-border bg-card flex flex-col shrink-0 min-h-0 overflow-hidden">
+      <div className="w-64 border-r border-border bg-elev-2 flex flex-col shrink-0 min-h-0 overflow-hidden">
         {/* Value facets — only for drivers that expose them (platform telemetry).
             Click = toggle the value in that field's `in` filter; several values on
             one field combine as OR, fields combine as AND. The selections appear
             in the FilterBar as chips, so they can also be removed there. */}
         {driver.facets && (
           <div className="flex max-h-[45%] shrink-0 flex-col border-b border-border">
-            <div className="p-3 border-b border-border font-medium text-sm flex items-center justify-between bg-muted/20 shrink-0">
+            <div className="flex h-9 shrink-0 items-center justify-between border-b border-border px-3 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-fg-subtle">
               Filter by
               {facetsActive ? (
                 <button
                   onClick={clearFacets}
-                  className="text-xs font-normal text-muted-foreground hover:text-foreground"
+                  className="font-sans text-xs font-normal normal-case tracking-normal text-fg-subtle transition-colors hover:text-foreground"
                 >
                   Clear
                 </button>
               ) : (
-                <Filter className="h-3 w-3 text-muted-foreground" />
+                <Filter className="size-3.5 text-fg-subtle" />
               )}
             </div>
             <ScrollArea className="flex-1 min-h-0">
               <div className="p-2 space-y-3">
                 {facetsQuery.isLoading && (
-                  <div className="px-2 py-4 text-center text-xs text-muted-foreground">
+                  <div className="px-2 py-4 text-center text-xs text-fg-subtle">
                     Loading facets…
                   </div>
                 )}
@@ -647,7 +649,7 @@ export function DiscoverView({
                     <div key={field}>
                       <div
                         title={field}
-                        className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground truncate"
+                        className="px-2 pb-1 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-fg-subtle truncate"
                       >
                         {driver.facetTitles?.[field] ?? field}
                       </div>
@@ -660,7 +662,7 @@ export function DiscoverView({
                               <div
                                 key={value}
                                 title="Documents without this field"
-                                className="flex items-center justify-between px-2 py-1 rounded-md text-xs text-muted-foreground/60"
+                                className="flex items-center justify-between px-2 py-1 rounded-md text-xs text-fg-subtle/70"
                               >
                                 <span className="truncate italic">(not set)</span>
                                 <span className="shrink-0 font-mono tabular-nums">{count}</span>
@@ -673,15 +675,15 @@ export function DiscoverView({
                               key={value}
                               onClick={() => toggleFacetValue(field, value)}
                               title={`${valueLabel(value) === value ? "" : `${value} · `}${active ? "Remove from filter" : "Filter to this value"}`}
-                              className={`flex items-center justify-between gap-2 px-2 py-1 rounded-md cursor-pointer text-xs ${
+                              className={`flex items-center justify-between gap-2 px-2 py-1 rounded-md cursor-pointer text-xs transition-colors ${
                                 active
-                                  ? "bg-primary/10 text-primary font-medium"
-                                  : "hover:bg-muted text-foreground"
+                                  ? "bg-elev-3 text-foreground font-medium"
+                                  : "text-muted-foreground hover:bg-elev-3 hover:text-foreground"
                               }`}
                             >
                               <span className="truncate font-mono">{valueLabel(value)}</span>
-                              <span className="shrink-0 font-mono tabular-nums text-muted-foreground">
-                                {active ? <X className="h-3 w-3" /> : count}
+                              <span className="shrink-0 font-mono text-[11px] tabular-nums text-fg-subtle">
+                                {active ? <X className="size-3" /> : count}
                               </span>
                             </div>
                           );
@@ -695,10 +697,10 @@ export function DiscoverView({
                               key={value}
                               onClick={() => toggleFacetValue(field, value)}
                               title="Remove from filter"
-                              className="flex items-center justify-between gap-2 px-2 py-1 rounded-md cursor-pointer text-xs bg-primary/10 text-primary font-medium"
+                              className="flex items-center justify-between gap-2 px-2 py-1 rounded-md cursor-pointer text-xs bg-elev-3 text-foreground font-medium transition-colors"
                             >
                               <span className="truncate font-mono">{valueLabel(value)}</span>
-                              <X className="h-3 w-3 shrink-0" />
+                              <X className="size-3 shrink-0 text-fg-subtle" />
                             </div>
                           ))}
                       </div>
@@ -710,23 +712,23 @@ export function DiscoverView({
           </div>
         )}
 
-        <div className="p-3 border-b border-border font-medium text-sm flex items-center justify-between bg-muted/20 shrink-0">
+        <div className="flex h-9 shrink-0 items-center justify-between border-b border-border px-3 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-fg-subtle">
           Available Fields
           {selectedColumns.length > 0 ? (
             <button
               onClick={() => setSelectedColumns([])}
-              className="text-xs font-normal text-muted-foreground hover:text-foreground"
+              className="font-sans text-xs font-normal normal-case tracking-normal text-fg-subtle transition-colors hover:text-foreground"
             >
-              Clear ({selectedColumns.length})
+              Clear (<span className="font-mono tabular-nums">{selectedColumns.length}</span>)
             </button>
           ) : (
-            <Filter className="h-3 w-3 text-muted-foreground" />
+            <Filter className="size-3.5 text-fg-subtle" />
           )}
         </div>
         <ScrollArea className="flex-1 min-h-0">
-          <div className="p-2 space-y-1">
+          <div className="p-2 space-y-0.5">
             {availableFields.length === 0 ? (
-              <div className="px-2 py-6 text-center text-xs text-muted-foreground">
+              <div className="px-2 py-6 text-center text-xs text-fg-subtle">
                 {fieldsQuery.isLoading ? "Loading fields…" : "No fields found"}
               </div>
             ) : (
@@ -737,15 +739,15 @@ export function DiscoverView({
                     key={field}
                     onClick={() => toggleColumn(field)}
                     title={active ? "Remove column" : "Add as column"}
-                    className={`flex items-center justify-between px-2 py-1.5 rounded-md cursor-pointer group ${
-                      active ? "bg-primary/10 text-primary" : "hover:bg-muted"
+                    className={`flex items-center justify-between px-2 py-1.5 rounded-md cursor-pointer group transition-colors ${
+                      active ? "bg-elev-3 text-foreground" : "text-muted-foreground hover:bg-elev-3 hover:text-foreground"
                     }`}
                   >
                     <span className="text-xs font-mono truncate">{field}</span>
                     {active ? (
-                      <X className="h-3 w-3 shrink-0" />
+                      <X className="size-3 shrink-0 text-fg-subtle" />
                     ) : (
-                      <Plus className="h-3 w-3 opacity-0 group-hover:opacity-100 text-muted-foreground shrink-0" />
+                      <Plus className="size-3 opacity-0 group-hover:opacity-100 text-fg-subtle shrink-0" />
                     )}
                   </div>
                 );
@@ -759,18 +761,18 @@ export function DiscoverView({
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Toolbar */}
         <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-card shrink-0">
-          <div className="flex items-center gap-2 text-sm">
-            <Database className="h-4 w-4 text-muted-foreground" />
-            <span className="font-medium">{driver.sourceLabel}</span>
-            <span className="text-muted-foreground">/</span>
-            <span className="text-muted-foreground">{driver.indexLabel}</span>
+          <div className="flex min-w-0 items-center gap-2 font-mono text-xs">
+            <Database className="size-4 shrink-0 text-fg-subtle" />
+            <span className="truncate text-foreground">{driver.sourceLabel}</span>
+            <span className="text-fg-subtle/60">/</span>
+            <span className="truncate text-muted-foreground">{driver.indexLabel}</span>
           </div>
           <div className="flex items-center gap-2">
             <DropdownMenu>
-              <DropdownMenuTrigger className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-background px-3 text-sm font-medium cursor-pointer select-none transition-colors hover:bg-muted outline-none focus-visible:ring-1 focus-visible:ring-ring">
-                <Calendar className="mr-2 h-3.5 w-3.5" />
+              <DropdownMenuTrigger className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-elev-2 px-3 text-xs font-medium text-foreground cursor-pointer select-none transition-colors hover:bg-elev-3 outline-none focus-visible:ring-1 focus-visible:ring-ring">
+                <Calendar className="mr-2 size-3.5 text-fg-subtle" />
                 {rangeLabel}
-                <ChevronDown className="ml-2 h-3.5 w-3.5" />
+                <ChevronDown className="ml-2 size-3.5 text-fg-subtle" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
                 <DropdownMenuLabel>Time range</DropdownMenuLabel>
@@ -785,15 +787,15 @@ export function DiscoverView({
                   </DropdownMenuItem>
                 ))}
                 {!timeField && (
-                  <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                  <div className="px-2 py-1.5 text-xs text-fg-subtle">
                     No time field in this index — range ignored.
                   </div>
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
             {driver.renderToolbar?.({ query: discoverQuery })}
-            <Button variant="outline" size="icon" className="h-8 w-8" onClick={refresh}>
-              <RefreshCw className={`h-3.5 w-3.5 ${searchQuery.isFetching ? "animate-spin" : ""}`} />
+            <Button variant="ghost" size="icon-sm" onClick={refresh} title="Refresh">
+              <RefreshCw className={`size-3.5 text-fg-subtle ${searchQuery.isFetching ? "animate-spin" : ""}`} />
             </Button>
           </div>
         </div>
@@ -802,7 +804,7 @@ export function DiscoverView({
         <div className="bg-card border-b border-border p-4 flex flex-col gap-3 shrink-0">
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-fg-subtle" />
               <Input
                 className="pl-9 font-mono text-sm h-10"
                 placeholder={driver.searchPlaceholder}
@@ -814,16 +816,16 @@ export function DiscoverView({
             {/* Saved searches menu — only for stores backed by a data-source row */}
             {savedSearchSource && (
             <DropdownMenu>
-              <DropdownMenuTrigger className="inline-flex items-center justify-center h-10 shrink-0 px-4 rounded-md border border-border bg-background text-sm font-medium cursor-pointer select-none transition-colors hover:bg-muted outline-none focus-visible:ring-1 focus-visible:ring-ring">
+              <DropdownMenuTrigger className="inline-flex items-center justify-center h-10 shrink-0 px-4 rounded-md border border-border bg-elev-2 text-sm font-medium text-foreground cursor-pointer select-none transition-colors hover:bg-elev-3 outline-none focus-visible:ring-1 focus-visible:ring-ring">
                 Saved
-                <ChevronDown className="ml-2 h-4 w-4" />
+                <ChevronDown className="ml-2 size-4 text-fg-subtle" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-64">
                 <DropdownMenuLabel>Saved searches</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {savedSearches.length === 0 ? (
-                  <div className="px-2 py-6 flex flex-col items-center gap-2 text-center text-muted-foreground">
-                    <Inbox className="h-5 w-5" />
+                  <div className="px-2 py-6 flex flex-col items-center gap-2 text-center text-fg-subtle">
+                    <Inbox className="size-5" />
                     <span className="text-xs">No saved searches yet</span>
                   </div>
                 ) : (
@@ -839,9 +841,9 @@ export function DiscoverView({
                           e.stopPropagation();
                           handleDeleteSavedSearch(s.id, s.name);
                         }}
-                        className="shrink-0 text-muted-foreground hover:text-destructive"
+                        className="shrink-0 text-fg-subtle transition-colors hover:text-error"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="size-3.5" />
                       </button>
                     </DropdownMenuItem>
                   ))
@@ -852,12 +854,12 @@ export function DiscoverView({
 
             {savedSearchSource && (
               <Button variant="outline" className="h-10 shrink-0" onClick={handleSave} disabled={createSavedSearch.isPending}>
-                <Save className="mr-2 h-4 w-4" />
+                <Save className="mr-2 size-4" />
                 Save
               </Button>
             )}
             <Button className="h-10 shrink-0" onClick={refresh}>
-              <Play className="mr-2 h-4 w-4" />
+              <Play className="mr-2 size-4" />
               Run
             </Button>
           </div>
@@ -869,29 +871,29 @@ export function DiscoverView({
 
         {/* Content Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
-          <div className={`px-4 py-2 border-b border-border bg-muted/10 shrink-0 ${tableExpanded ? "hidden" : ""}`}>
-            <TabsList className="h-8 bg-transparent p-0">
-              <TabsTrigger value="table" className="h-8 data-[state=active]:bg-background data-[state=active]:shadow-sm rounded-md px-3 text-xs">
-                <LayoutList className="mr-2 h-3.5 w-3.5" />
+          <div className={`px-4 py-2 border-b border-border bg-card shrink-0 ${tableExpanded ? "hidden" : ""}`}>
+            <TabsList>
+              <TabsTrigger value="table" className="px-3 text-xs">
+                <LayoutList className="size-3.5" />
                 Table View
               </TabsTrigger>
-              <TabsTrigger value="json" className="h-8 data-[state=active]:bg-background data-[state=active]:shadow-sm rounded-md px-3 text-xs">
-                <Code className="mr-2 h-3.5 w-3.5" />
+              <TabsTrigger value="json" className="px-3 text-xs">
+                <Code className="size-3.5" />
                 JSON View
               </TabsTrigger>
-              <TabsTrigger value="visualization" className="h-8 data-[state=active]:bg-background data-[state=active]:shadow-sm rounded-md px-3 text-xs">
-                <BarChart2 className="mr-2 h-3.5 w-3.5" />
+              <TabsTrigger value="visualization" className="px-3 text-xs">
+                <BarChart2 className="size-3.5" />
                 Visualization
               </TabsTrigger>
               {driver.renderHealth && (
-                <TabsTrigger value="health" className="h-8 data-[state=active]:bg-background data-[state=active]:shadow-sm rounded-md px-3 text-xs">
-                  <Activity className="mr-2 h-3.5 w-3.5" />
+                <TabsTrigger value="health" className="px-3 text-xs">
+                  <Activity className="size-3.5" />
                   Health
                 </TabsTrigger>
               )}
               {driver.renderConsole && (
-                <TabsTrigger value="console" className="h-8 data-[state=active]:bg-background data-[state=active]:shadow-sm rounded-md px-3 text-xs">
-                  <Terminal className="mr-2 h-3.5 w-3.5" />
+                <TabsTrigger value="console" className="px-3 text-xs">
+                  <Terminal className="size-3.5" />
                   Console
                 </TabsTrigger>
               )}
@@ -900,35 +902,42 @@ export function DiscoverView({
 
           <TabsContent value="table" className="flex-1 flex flex-col min-h-0 m-0 data-[state=active]:flex">
             {/* Visualization (Mini Chart) — dropped in expanded mode */}
-            <div className={`h-32 border-b border-border bg-card p-4 shrink-0 ${tableExpanded ? "hidden" : ""}`}>
-              {visible && (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartData} margin={{ top: 0, right: 0, bottom: 0, left: -20 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                    <XAxis dataKey="time" stroke="var(--muted-foreground)" fontSize={10} tickLine={false} axisLine={false} />
-                    <YAxis stroke="var(--muted-foreground)" fontSize={10} tickLine={false} axisLine={false} />
-                    <Tooltip
-                      contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }}
-                      itemStyle={{ color: 'var(--foreground)' }}
-                      cursor={{ fill: 'var(--muted)' }}
-                    />
-                    <Bar dataKey="hits" fill="var(--primary)" radius={[2, 2, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              )}
+            <div className={`h-32 border-b border-border bg-card px-4 pt-2.5 pb-2 shrink-0 flex flex-col gap-1.5 ${tableExpanded ? "hidden" : ""}`}>
+              <PanelHeader
+                title="Hits over time"
+                meta={<Meta parts={[`${total.toLocaleString()} hits`, timeField ? histogramInterval : "no time field"]} />}
+              />
+              <div className="flex-1 min-h-0">
+                {visible && (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={chartData} margin={{ top: 0, right: 0, bottom: 0, left: -20 }} barCategoryGap={1.5}>
+                      <CartesianGrid {...chartGrid} />
+                      <XAxis dataKey="time" {...chartAxis} />
+                      <YAxis {...chartAxis} />
+                      <Tooltip
+                        contentStyle={chartTooltip.contentStyle}
+                        labelStyle={chartTooltip.labelStyle}
+                        itemStyle={chartTooltip.itemStyle}
+                        cursor={chartTooltip.cursor}
+                      />
+                      <Bar dataKey="hits" fill={barFill(false)} {...chartBar} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
+              </div>
             </div>
 
             {/* Data Table */}
             <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-background">
               <DiscoverToolbar className="text-xs text-muted-foreground">
                 <ToolbarCount>{total} hits</ToolbarCount>
-                <span className="hidden sm:inline">{timeField ? `Sorted by ${timeField} desc` : "Unsorted (no time field)"}</span>
+                <span className="hidden font-mono text-[11px] text-fg-subtle sm:inline">{timeField ? `Sorted by ${timeField} desc` : "Unsorted (no time field)"}</span>
                 <ToolbarSpacer />
                 <div className="flex items-center gap-2 shrink-0">
                   <ResultExportButtons getResult={buildExportSet} disabled={rows.length === 0} compact />
                   <ToolbarDivider />
                   <select
-                    className="h-7 bg-background border border-border/50 rounded-md px-1.5 text-foreground font-mono"
+                    className="h-7 rounded-md border border-border bg-elev-2 px-1.5 font-mono text-[11px] text-foreground transition-colors hover:bg-elev-3"
                     value={pageSize}
                     disabled={searchQuery.isFetching}
                     onChange={(e) => setPageSize(Number(e.target.value))}
@@ -936,32 +945,32 @@ export function DiscoverView({
                   >
                     {PAGE_SIZES.map((n) => <option key={n} value={n}>{n} / page</option>)}
                   </select>
-                  <span className="font-mono tabular-nums px-1">
+                  <span className="px-1 font-mono text-[11px] tabular-nums text-muted-foreground">
                     {docs.length === 0 ? "0" : `${pageOffset + 1}–${pageOffset + docs.length}`}
                     {total > 0 && ` of ${total}`}
                   </span>
                   <Button
-                    variant="ghost" size="icon" className="h-7 w-7"
+                    variant="ghost" size="icon-sm"
                     disabled={searchQuery.isFetching || pageOffset === 0}
                     onClick={() => setPageOffset(Math.max(0, pageOffset - pageSize))}
                     title="Previous page"
                   >
-                    <ChevronLeft className="h-3.5 w-3.5" />
+                    <ChevronLeft className="size-3.5 text-fg-subtle" />
                   </Button>
                   <Button
-                    variant="ghost" size="icon" className="h-7 w-7"
+                    variant="ghost" size="icon-sm"
                     disabled={searchQuery.isFetching || !hasMore}
                     onClick={() => setPageOffset(pageOffset + pageSize)}
                     title="Next page"
                   >
-                    <ChevronRight className="h-3.5 w-3.5" />
+                    <ChevronRight className="size-3.5 text-fg-subtle" />
                   </Button>
                   <Button
-                    variant="ghost" size="icon" className="h-7 w-7"
+                    variant="ghost" size="icon-sm"
                     onClick={() => setTableExpanded((v) => !v)}
                     title={tableExpanded ? "Exit full table (Esc)" : "Expand table"}
                   >
-                    {tableExpanded ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+                    {tableExpanded ? <Minimize2 className="size-3.5 text-fg-subtle" /> : <Maximize2 className="size-3.5 text-fg-subtle" />}
                   </Button>
                 </div>
               </DiscoverToolbar>
@@ -993,7 +1002,7 @@ export function DiscoverView({
 
           <TabsContent value="json" className="flex-1 overflow-hidden m-0 data-[state=active]:flex">
             <ScrollArea className="h-full w-full p-4">
-              <div className="bg-card border border-border rounded-md p-4">
+              <div className="rounded-lg border border-border bg-elev-2 p-4 font-mono text-xs">
                 <QueryState
                   isLoading={searchState.isLoading}
                   isError={searchState.isError}
@@ -1010,8 +1019,12 @@ export function DiscoverView({
           </TabsContent>
 
           <TabsContent value="visualization" className="flex-1 overflow-hidden m-0 data-[state=active]:flex flex-col p-4">
-            <div className="bg-card border border-border rounded-md p-4 flex-1 flex flex-col">
-              <h3 className="text-sm font-medium mb-4">Log Volume Over Time</h3>
+            <div className="surface-highlight rounded-lg border border-border bg-card p-4 flex-1 flex flex-col">
+              <PanelHeader
+                title="Log Volume Over Time"
+                className="mb-4 text-[13px]"
+                meta={<Meta parts={[`${total.toLocaleString()} hits`, timeField ? histogramInterval : "no time field", rangeLabel.toLowerCase()]} />}
+              />
               <div className="flex-1 min-h-0">
                 <QueryState
                   isLoading={histogramQuery.isLoading}
@@ -1026,16 +1039,17 @@ export function DiscoverView({
                 >
                   {visible ? (
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={chartData} margin={{ top: 20, right: 30, bottom: 20, left: 0 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                        <XAxis dataKey="time" stroke="var(--muted-foreground)" fontSize={12} tickLine={false} axisLine={false} />
-                        <YAxis stroke="var(--muted-foreground)" fontSize={12} tickLine={false} axisLine={false} />
+                      <BarChart data={chartData} margin={{ top: 20, right: 30, bottom: 20, left: 0 }} barCategoryGap={3}>
+                        <CartesianGrid {...chartGrid} />
+                        <XAxis dataKey="time" {...chartAxis} />
+                        <YAxis {...chartAxis} />
                         <Tooltip
-                          contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px' }}
-                          itemStyle={{ color: 'var(--foreground)' }}
-                          cursor={{ fill: 'var(--muted)' }}
+                          contentStyle={chartTooltip.contentStyle}
+                          labelStyle={chartTooltip.labelStyle}
+                          itemStyle={chartTooltip.itemStyle}
+                          cursor={chartTooltip.cursor}
                         />
-                        <Bar dataKey="hits" fill="var(--primary)" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="hits" fill={barFill(false)} {...chartBar} />
                       </BarChart>
                     </ResponsiveContainer>
                   ) : null}

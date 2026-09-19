@@ -154,15 +154,15 @@ export default function WorkflowRunPage({ params }: { params: Promise<{ runId: s
                       {run.trigger}
                     </Badge>
                     {active && (
-                      <span className="text-xs text-amber-500 flex items-center gap-1">
-                        <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
+                      <span className="text-xs text-warn flex items-center gap-1">
+                        <span className="h-1.5 w-1.5 rounded-full bg-warn animate-pulse" />
                         live
                       </span>
                     )}
                     {/* W6 — late is a separate fact from failed: a run can be
                         successful and still have missed the window it was for */}
                     {run.slaBreached && (
-                      <Badge variant="outline" className="border-amber-500 text-amber-500">
+                      <Badge variant="outline" className="border-warn text-warn">
                         <Timer className="mr-1 h-3 w-3" />
                         SLA missed
                       </Badge>

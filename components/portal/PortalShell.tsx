@@ -200,9 +200,9 @@ export const PORTAL_STATUS_LABEL: Record<string, string> = {
 export function PortalStatusBadge({ status }: { status: string }) {
   const cls =
     status === "resolved" || status === "closed"
-      ? "border-emerald-500 text-emerald-500"
+      ? "border-ok text-ok"
       : status === "waiting_on_you"
-        ? "border-amber-500 text-amber-500"
+        ? "border-warn text-warn"
         : "border-border/60 text-muted-foreground";
   return (
     <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs ${cls}`}>

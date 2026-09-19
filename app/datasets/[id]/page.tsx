@@ -489,7 +489,7 @@ export default function DatasetDetailPage() {
                 <Card>
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-base">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                      <CheckCircle2 className="h-4 w-4 text-ok" />
                       Quality
                     </CardTitle>
                   </CardHeader>

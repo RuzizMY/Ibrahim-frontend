@@ -18,9 +18,9 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Activity, BarChart3, Layers, Boxes, FileText, Loader2, Plus, Search, Waypoints } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Pill, StatusPill, statusTone } from "@/components/ops";
 import { AlertRuleSheet } from "@/components/observe/AlertRuleSheet";
 import {
   TelemetryAlertRuleSheet,
@@ -151,7 +151,7 @@ export function AlertRuleSheetHost({
             </DialogDescription>
           </DialogHeader>
           {!serviceQuery.isError && (
-            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+            <Loader2 className="size-4 animate-spin text-fg-subtle" />
           )}
         </DialogContent>
       </Dialog>
@@ -175,6 +175,7 @@ function Row({
   subtitle,
   icon: Icon,
   badge,
+  badgeIsStatus,
   disabled,
   hint,
   onClick,
@@ -183,6 +184,8 @@ function Row({
   subtitle: string;
   icon: typeof Activity;
   badge?: string;
+  /** the badge is a state word (an application's status) — render it as a status chip */
+  badgeIsStatus?: boolean;
   disabled?: boolean;
   hint?: string;
   onClick: () => void;
@@ -194,23 +197,37 @@ function Row({
       onClick={onClick}
       title={disabled ? hint : undefined}
       className={cn(
-        "flex w-full items-center gap-3 rounded-lg border border-border/60 px-3 py-2 text-left transition-colors",
-        disabled ? "cursor-not-allowed opacity-50" : "hover:border-border hover:bg-muted/50",
+        "flex min-h-[52px] w-full items-center gap-3 rounded-md px-2.5 py-2 text-left transition-colors duration-200",
+        disabled ? "cursor-not-allowed opacity-50" : "hover:bg-elev-3",
       )}
     >
-      <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+      <Icon className="size-3.5 shrink-0 text-fg-subtle" />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{title}</p>
-        <p className="truncate text-xs text-muted-foreground">{disabled ? hint : subtitle}</p>
+        <p className="truncate text-[13px] text-foreground">{title}</p>
+        <p className="truncate text-[11px] text-fg-subtle">{disabled ? hint : subtitle}</p>
       </div>
-      {badge && (
-        <Badge variant="outline" className="shrink-0 border-border/60 text-[10px]">
-          {badge}
-        </Badge>
-      )}
+      {badge &&
+        (badgeIsStatus ? (
+          <StatusPill status={statusTone(badge)} className="w-[74px] justify-center">
+            {badge}
+          </StatusPill>
+        ) : (
+          <Pill className="shrink-0 py-0 font-mono text-[11px]">{badge}</Pill>
+        ))}
     </button>
   );
 }
+
+type TargetKind = "services" | "apps" | "logs" | "traces" | "analytics" | "composite";
+
+const TARGET_KINDS: { value: TargetKind; label: string; description: string; icon: typeof Activity }[] = [
+  { value: "services", label: "Services", description: "Metrics a monitored service collects", icon: Activity },
+  { value: "apps", label: "Applications", description: "The service an application is bound to", icon: Boxes },
+  { value: "logs", label: "Logs", description: "Lines a log search matches", icon: FileText },
+  { value: "traces", label: "Traces", description: "Failures, latency or volume of spans", icon: Waypoints },
+  { value: "analytics", label: "Business metric", description: "A metric from a dataset", icon: BarChart3 },
+  { value: "composite", label: "Other rules", description: "Combine rules that already exist", icon: Layers },
+];
 
 /** Pick what the rule watches: a monitored service, or an application's. */
 function TargetPicker({
@@ -222,7 +239,7 @@ function TargetPicker({
   onOpenChange: (open: boolean) => void;
   onPick: (target: AlertTarget) => void;
 }) {
-  const [tab, setTab] = useState<"services" | "apps" | "logs" | "traces" | "analytics" | "composite">("services");
+  const [tab, setTab] = useState<TargetKind>("services");
   const [q, setQ] = useState("");
 
   const servicesQuery = useServices({ limit: 100 });
@@ -306,51 +323,32 @@ function TargetPicker({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-wrap items-center gap-1">
-          <Button
-            variant={tab === "services" ? "default" : "ghost"}
-            size="sm"
-            onClick={() => setTab("services")}
-          >
-            <Activity className="mr-1 h-3.5 w-3.5" />
-            Services
-          </Button>
-          <Button variant={tab === "apps" ? "default" : "ghost"} size="sm" onClick={() => setTab("apps")}>
-            <Boxes className="mr-1 h-3.5 w-3.5" />
-            Applications
-          </Button>
-          <Button variant={tab === "logs" ? "default" : "ghost"} size="sm" onClick={() => setTab("logs")}>
-            <FileText className="mr-1 h-3.5 w-3.5" />
-            Logs
-          </Button>
-          <Button
-            variant={tab === "traces" ? "default" : "ghost"}
-            size="sm"
-            onClick={() => setTab("traces")}
-          >
-            <Waypoints className="mr-1 h-3.5 w-3.5" />
-            Traces
-          </Button>
-          <Button
-            variant={tab === "analytics" ? "default" : "ghost"}
-            size="sm"
-            onClick={() => setTab("analytics")}
-          >
-            <BarChart3 className="mr-1 h-3.5 w-3.5" />
-            Business metric
-          </Button>
-          <Button
-            variant={tab === "composite" ? "default" : "ghost"}
-            size="sm"
-            onClick={() => setTab("composite")}
-          >
-            <Layers className="mr-1 h-3.5 w-3.5" />
-            Other rules
-          </Button>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {TARGET_KINDS.map((k) => {
+            const active = tab === k.value;
+            return (
+              <button
+                key={k.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setTab(k.value)}
+                className={cn(
+                  "rounded-lg border p-3 text-left transition-colors duration-200",
+                  active
+                    ? "border-border-strong bg-elev-3"
+                    : "border-border bg-card hover:border-border-strong",
+                )}
+              >
+                <k.icon className={cn("size-4", active ? "text-foreground" : "text-fg-subtle")} />
+                <p className="mt-2 text-[13px] text-foreground">{k.label}</p>
+                <p className="mt-0.5 text-[11px] leading-4 text-fg-subtle">{k.description}</p>
+              </button>
+            );
+          })}
         </div>
 
         <div className={tab === "composite" ? "hidden" : "relative"}>
-          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -359,16 +357,16 @@ function TargetPicker({
           />
         </div>
 
-        <div className="max-h-80 space-y-1.5 overflow-y-auto pr-1">
+        <div className="max-h-80 space-y-0.5 overflow-y-auto rounded-lg border border-border bg-elev-2 p-1">
           {loading && (
-            <div className="flex items-center gap-2 px-1 py-6 text-xs text-muted-foreground">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            <div className="flex items-center gap-2 px-2 py-6 font-mono text-[11px] text-fg-subtle">
+              <Loader2 className="size-3.5 animate-spin" />
               Loading…
             </div>
           )}
 
           {!loading && empty && (
-            <p className="px-1 py-6 text-center text-xs text-muted-foreground">
+            <p className="px-2 py-6 text-center text-xs text-fg-subtle">
               {tab === "services"
                 ? "No monitored services yet — add one under Observe."
                 : "No applications yet — create one under My Apps."}
@@ -400,6 +398,7 @@ function TargetPicker({
                 title={a.name}
                 subtitle={a.repo?.repo ?? a.slug}
                 badge={a.status}
+                badgeIsStatus
                 disabled={!a.serviceId}
                 hint="No monitoring yet — deploy it with a domain, or send it telemetry, to alert on it"
                 onClick={() =>
@@ -483,7 +482,7 @@ function TargetPicker({
                 />
               ))}
               {traceServices.length === 0 && (
-                <p className="px-1 py-4 text-center text-xs text-muted-foreground">
+                <p className="px-2 py-4 text-center text-xs text-fg-subtle">
                   No services have reported spans yet — a rule can still be built unscoped.
                 </p>
               )}
@@ -511,7 +510,7 @@ function TargetPicker({
                 />
               ))}
               {datasets.length === 0 && (
-                <p className="px-1 py-4 text-center text-xs text-muted-foreground">
+                <p className="px-2 py-4 text-center text-xs text-fg-subtle">
                   No datasets yet — create one, then give it metrics on its Fields tab.
                 </p>
               )}
@@ -575,7 +574,7 @@ export function NewAlertRuleButton({
         title={blocked ? "This application is not monitored yet — deploy it or send telemetry first" : undefined}
         onClick={start}
       >
-        <Plus className="mr-1 h-3.5 w-3.5" />
+        <Plus className="mr-1 size-3.5" />
         {label}
       </Button>
 

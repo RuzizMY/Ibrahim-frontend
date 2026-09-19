@@ -83,7 +83,7 @@ export default function PolicyDetailPage() {
                       shadow
                     </Badge>
                   ) : (
-                    <Badge variant="outline" className="border-amber-500 text-amber-500">
+                    <Badge variant="outline" className="border-warn text-warn">
                       live
                     </Badge>
                   )}

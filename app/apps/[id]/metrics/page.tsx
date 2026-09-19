@@ -166,7 +166,7 @@ export default function ApplicationMetricsPage({ params }: { params: Promise<{ i
               // the app IS an observe service — SLO, panels, alert rules and the
               // service map all work over it, so say so and link to the depth
               <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-muted/30 p-3 text-xs text-muted-foreground">
-                <Activity className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                <Activity className="h-3.5 w-3.5 shrink-0 text-ok" />
                 <span>Monitored as a service — SLO, alert rules and panels are already running against it.</span>
                 <Link
                   href={`/observe/${metrics.monitoredServiceId}`}
@@ -177,7 +177,7 @@ export default function ApplicationMetricsPage({ params }: { params: Promise<{ i
               </div>
             ) : (
               <div className="flex items-start gap-2 rounded-lg border border-border/60 bg-muted/30 p-3 text-xs text-muted-foreground">
-                <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
+                <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" />
                 <span>
                   Response time and failed checks start as soon as there is something to measure: a live domain gets
                   a health check, and an app that ships logs or traces is monitored from its own telemetry instead.
@@ -234,7 +234,7 @@ function Tile({
   return (
     <Card>
       <CardContent className="flex items-center gap-3 p-4">
-        <Icon className={tone === "warning" ? "h-4 w-4 text-amber-500" : "h-4 w-4 text-muted-foreground"} />
+        <Icon className={tone === "warning" ? "h-4 w-4 text-warn" : "h-4 w-4 text-muted-foreground"} />
         <div>
           <p className="text-xs text-muted-foreground">{label}</p>
           <p className="text-lg font-semibold tabular-nums">{value}</p>

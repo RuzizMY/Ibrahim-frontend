@@ -274,7 +274,7 @@ export function VisualWorkflowEditor({
           {issues.length > 0 && (
             <Badge
               variant="outline"
-              className="border-amber-500 text-amber-500 text-[10px] shrink-0"
+              className="border-warn text-warn text-[10px] shrink-0"
               title={issues.join("\n")}
             >
               <AlertTriangle className="mr-1 h-3 w-3" />
@@ -369,7 +369,7 @@ export function VisualWorkflowEditor({
       )}
 
       {issues.length > 0 && (
-        <div className="border-b border-amber-500/40 bg-amber-500/5 px-4 py-2 text-xs text-amber-500 shrink-0">
+        <div className="border-b border-warn/40 bg-warn/5 px-4 py-2 text-xs text-warn shrink-0">
           {issues.slice(0, 3).join(" · ")}
           {issues.length > 3 && ` · +${issues.length - 3} more`}
         </div>

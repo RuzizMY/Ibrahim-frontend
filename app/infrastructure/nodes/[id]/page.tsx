@@ -6,22 +6,24 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ChevronLeft, Loader2, Trash2 } from "lucide-react";
+import { Loader2, Trash2 } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { NodeDetail } from "@/components/infra/NodeDetail";
-import { Badge } from "@/components/ui/badge";
+import { Meta, Pill, StatusDot, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { useDeleteInfraNode, useInfraNode } from "@/hooks/api/useInfra";
 import { isApiError } from "@/lib/api";
-import { relativeTime, statusColor } from "@/lib/infra-format";
+import { nodeStatus, relativeTime } from "@/lib/infra-format";
+import { useAuthStore } from "@/lib/auth-store";
 
 export default function NodeDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const nodeQuery = useInfraNode(params.id);
   const deleteNode = useDeleteInfraNode();
+  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
 
   const node = nodeQuery.data;
 
@@ -38,14 +40,17 @@ export default function NodeDetailPage() {
   }
 
   return (
-    <div className="p-6 space-y-6">
-      <Link
-        href="/infrastructure"
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ChevronLeft className="h-4 w-4" />
-        Infrastructure
-      </Link>
+    <div className="space-y-3 p-6">
+      {/* breadcrumb — workspace / fleet / node, in the frame's mono voice */}
+      <nav className="flex items-center font-mono text-xs text-fg-subtle" aria-label="Breadcrumb">
+        <span>{workspace?.slug ?? "workspace"}</span>
+        <span className="px-1.5 text-fg-subtle/60">/</span>
+        <Link href="/infrastructure" className="transition-colors hover:text-foreground">
+          fleet
+        </Link>
+        <span className="px-1.5 text-fg-subtle/60">/</span>
+        <span className="truncate text-muted-foreground">{node?.name ?? "…"}</span>
+      </nav>
 
       <QueryState
         isLoading={nodeQuery.isLoading}
@@ -55,35 +60,39 @@ export default function NodeDetailPage() {
       >
         {node && (
           <>
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-2xl font-bold tracking-tight">{node.name}</h1>
-                  <Badge variant="outline" className={statusColor(node.status)}>
-                    {node.status}
-                  </Badge>
+            <div className="flex flex-wrap items-start justify-between gap-4 pb-3">
+              <div className="min-w-0 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <StatusDot
+                    status={nodeStatus(node.status)}
+                    pulse={nodeStatus(node.status) === "ok"}
+                    className="size-2"
+                  />
+                  <h1 className="truncate font-mono text-2xl font-semibold tracking-tight">{node.name}</h1>
+                  <StatusPill status={nodeStatus(node.status)}>{node.status}</StatusPill>
                   {node.roleTags.map((tag) => (
-                    <Badge key={tag} variant="outline" className="text-xs">
+                    <Pill key={tag} className="px-2 py-0 font-mono text-[11px]">
                       {tag}
-                    </Badge>
+                    </Pill>
                   ))}
                 </div>
-                <p className="text-sm text-muted-foreground">
-                  Agent {node.agentVersion ?? "unknown"} · last seen{" "}
-                  {relativeTime(node.lastSeenAt)}
-                </p>
+                <Meta
+                  className="block pl-[18px]"
+                  parts={[`agent ${node.agentVersion ?? "unknown"}`, `last seen ${relativeTime(node.lastSeenAt)}`]}
+                />
               </div>
 
               <Button
-                variant="outline"
-                className="border-destructive text-destructive hover:text-destructive"
+                variant="ghost"
+                size="sm"
+                className="text-error hover:bg-error/12 hover:text-error"
                 onClick={() => void handleDelete()}
                 disabled={deleteNode.isPending}
               >
                 {deleteNode.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="size-3.5 animate-spin" />
                 ) : (
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="size-3.5" />
                 )}
                 Delete node
               </Button>

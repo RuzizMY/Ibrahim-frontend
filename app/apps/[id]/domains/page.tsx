@@ -55,14 +55,14 @@ import type { AcmeState, AppDomain, DomainProvider, DomainStatus } from "@/lib/a
 import { cn } from "@/lib/utils";
 
 const STATUS_META: Record<DomainStatus, { label: string; className: string }> = {
-  active: { label: "live", className: "border-emerald-500 text-emerald-500" },
-  pending: { label: "waiting for DNS", className: "border-amber-500 text-amber-500" },
+  active: { label: "live", className: "border-ok text-ok" },
+  pending: { label: "waiting for DNS", className: "border-warn text-warn" },
   error: { label: "not resolving", className: "border-destructive text-destructive" },
 };
 
 const SSL_META: Record<AcmeState, { label: string; className: string }> = {
-  issued: { label: "SSL active", className: "border-emerald-500 text-emerald-500" },
-  pending: { label: "SSL issuing", className: "border-amber-500 text-amber-500" },
+  issued: { label: "SSL active", className: "border-ok text-ok" },
+  pending: { label: "SSL issuing", className: "border-warn text-warn" },
   failed: { label: "SSL failed", className: "border-destructive text-destructive" },
   none: { label: "SSL not started", className: "border-border text-muted-foreground" },
   unsupported: { label: "SSL not available", className: "border-border text-muted-foreground" },
@@ -235,7 +235,7 @@ function AddDomainCard({
         </div>
 
         {provider === "cloudflare" && cloudflareAccounts.length === 0 && !accounts.isLoading && (
-          <p className="text-xs text-amber-500">
+          <p className="text-xs text-warn">
             No Cloudflare account is connected.{" "}
             <Link href="/settings" className="underline">
               Connect one
@@ -344,7 +344,7 @@ function DomainRow({ appId, domain }: { appId: string; domain: AppDomain }) {
           <span className="text-muted-foreground">→</span>
           <span className="text-foreground">{domain.record.value}</span>
           <Button variant="ghost" size="icon" onClick={() => copyValue(domain.record!.value)}>
-            {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+            {copied ? <Check className="h-3.5 w-3.5 text-ok" /> : <Copy className="h-3.5 w-3.5" />}
           </Button>
         </div>
       )}
@@ -360,7 +360,7 @@ function DomainRow({ appId, domain }: { appId: string; domain: AppDomain }) {
       </div>
 
       {domain.lastError && (
-        <p className={cn("flex items-start gap-1.5 text-xs", domain.status === "active" ? "text-muted-foreground" : "text-amber-500")}>
+        <p className={cn("flex items-start gap-1.5 text-xs", domain.status === "active" ? "text-muted-foreground" : "text-warn")}>
           <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           {domain.lastError}
         </p>

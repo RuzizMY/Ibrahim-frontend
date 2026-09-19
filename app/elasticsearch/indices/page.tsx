@@ -141,9 +141,9 @@ export default function IndicesPage() {
                             variant="outline"
                             className={
                               idx.health === "green"
-                                ? "border-emerald-500 text-emerald-500"
+                                ? "border-ok text-ok"
                                 : idx.health === "yellow"
-                                ? "border-amber-500 text-amber-500"
+                                ? "border-warn text-warn"
                                 : "border-destructive text-destructive"
                             }
                           >

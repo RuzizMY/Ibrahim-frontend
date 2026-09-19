@@ -355,7 +355,7 @@ function MockGallery() {
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
           <h2 className="text-xl font-semibold tracking-tight">Mock data</h2>
-          <Badge variant="outline" className="border-amber-500 text-amber-500 text-xs">
+          <Badge variant="outline" className="border-warn text-warn text-xs">
             sample
           </Badge>
         </div>

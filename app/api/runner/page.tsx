@@ -487,7 +487,7 @@ export default function ApiRunnerPage() {
                 </div>
 
                 {concurrency > 1 && request.postResponse && request.postResponse.length > 0 && (
-                  <p className="text-[11px] text-amber-400">
+                  <p className="text-[11px] text-warn">
                     Post-response variable extraction is skipped when concurrency &gt; 1 (writes would race).
                   </p>
                 )}
@@ -529,7 +529,7 @@ export default function ApiRunnerPage() {
                       placeholder={'[{"userId": "1", "name": "Alice"}, {"userId": "2", "name": "Bob"}]'}
                       className="font-mono text-xs min-h-28"
                     />
-                    {dataError && <p className="text-[11px] text-rose-400">{dataError}</p>}
+                    {dataError && <p className="text-[11px] text-error">{dataError}</p>}
                     <div className="flex justify-end">
                       <Button size="sm" className="h-7 text-xs" onClick={applyDataset}>Generate iterations</Button>
                     </div>
@@ -548,8 +548,8 @@ export default function ApiRunnerPage() {
                   </div>
                   {done.length > 0 && (
                     <div className="flex items-center gap-3 text-xs">
-                      <span className="flex items-center gap-1.5 text-emerald-400"><Check className="h-3.5 w-3.5" />{passCount}</span>
-                      {failCount > 0 && <span className="flex items-center gap-1.5 text-rose-400"><X className="h-3.5 w-3.5" />{failCount}</span>}
+                      <span className="flex items-center gap-1.5 text-ok"><Check className="h-3.5 w-3.5" />{passCount}</span>
+                      {failCount > 0 && <span className="flex items-center gap-1.5 text-error"><X className="h-3.5 w-3.5" />{failCount}</span>}
                       <span className="text-muted-foreground tabular-nums">avg {avgMs}ms</span>
                       <span className="text-muted-foreground tabular-nums">p95 {percentile(times, 95)}ms</span>
                     </div>
@@ -725,14 +725,14 @@ function ResultCell({ result }: { result?: IterResult }) {
   }
   if (result.status === "fail") {
     return (
-      <span className="flex items-center gap-1.5 shrink-0 text-rose-400 w-20 justify-end" title={result.error}>
+      <span className="flex items-center gap-1.5 shrink-0 text-error w-20 justify-end" title={result.error}>
         <X className="h-3.5 w-3.5" />
         <span className="tabular-nums">{result.code ?? "ERR"}</span>
       </span>
     );
   }
   return (
-    <span className="flex items-center gap-2 shrink-0 text-emerald-400">
+    <span className="flex items-center gap-2 shrink-0 text-ok">
       <span className="tabular-nums">{result.code}</span>
       <span className="text-muted-foreground/60 tabular-nums w-12 text-right">{result.ms}ms</span>
     </span>

@@ -174,7 +174,7 @@ export function ClusterShell({
         )}
 
         {connected && (
-          <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+          <Badge variant="outline" className="border-ok text-ok">
             {mode === "exec" ? "pod exec" : "interpreter"}
           </Badge>
         )}

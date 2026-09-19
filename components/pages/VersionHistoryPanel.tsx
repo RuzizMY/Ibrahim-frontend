@@ -10,7 +10,7 @@ import type { PageVersionSummary } from "@/lib/api";
 const KIND_STYLE: Record<PageVersionSummary["kind"], string> = {
   auto: "border-border text-muted-foreground",
   manual: "border-primary text-primary",
-  restore: "border-amber-500 text-amber-500",
+  restore: "border-warn text-warn",
 };
 
 function relativeTime(iso: string): string {

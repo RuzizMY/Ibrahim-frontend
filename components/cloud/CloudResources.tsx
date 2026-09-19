@@ -34,8 +34,8 @@ import { AccountPicker, MiniChart, NoCloudAccounts } from "@/components/cloud/sh
 
 export const RES_META: Record<string, { icon: React.ElementType; color: string; bg: string }> = {
   compute: { icon: Server, color: "text-sky-400", bg: "bg-sky-500/10" },
-  database: { icon: Database, color: "text-emerald-400", bg: "bg-emerald-500/10" },
-  storage: { icon: HardDrive, color: "text-amber-400", bg: "bg-amber-500/10" },
+  database: { icon: Database, color: "text-ok", bg: "bg-ok/10" },
+  storage: { icon: HardDrive, color: "text-warn", bg: "bg-warn/10" },
   loadbalancer: { icon: GitFork, color: "text-blue-400", bg: "bg-blue-500/10" },
   network: { icon: Network, color: "text-blue-400", bg: "bg-blue-500/10" },
   cdn: { icon: Globe, color: "text-purple-400", bg: "bg-purple-500/10" },
@@ -205,7 +205,7 @@ export function ResourceItem({ accountId, provider, resource, bg }: { accountId:
             <div className="text-[10px] text-muted-foreground">{resource.region ?? "—"}</div>
           </div>
         </div>
-        <Badge variant="outline" className={cn("text-[9px] shrink-0", ok ? "border-emerald-500/50 text-emerald-400" : "border-border text-muted-foreground")}>
+        <Badge variant="outline" className={cn("text-[9px] shrink-0", ok ? "border-ok/50 text-ok" : "border-border text-muted-foreground")}>
           {resource.status}
         </Badge>
       </button>
@@ -244,8 +244,8 @@ export function AccountResourcesView({ account }: { account: CloudAccount }) {
   if (res.isError || !res.data) {
     const msg = res.error instanceof Error ? res.error.message : "Failed to load resources";
     return (
-      <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 space-y-1.5">
-        <div className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold">
+      <div className="rounded-lg border border-warn/30 bg-warn/5 p-3 space-y-1.5">
+        <div className="flex items-center gap-1.5 text-xs text-warn font-semibold">
           <AlertTriangle className="h-3.5 w-3.5" /> Resources unavailable
         </div>
         <div className="text-[11px] text-muted-foreground leading-relaxed">{msg}</div>

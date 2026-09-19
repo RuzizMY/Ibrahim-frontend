@@ -345,7 +345,7 @@ function EnvironmentSettings({
             <span className="text-xs text-muted-foreground">Unsaved changes</span>
           )}
           {routerIncomplete && (
-            <span className="text-xs text-amber-500">
+            <span className="text-xs text-warn">
               Finish the AWS load balancer fields before saving.
             </span>
           )}
@@ -388,7 +388,7 @@ function Placement({
         disabled={busy}
       />
       {!value.targetId && (
-        <p className="text-xs text-amber-500">
+        <p className="text-xs text-warn">
           {environment.name} has no deploy target. Deploying will fail with
           &ldquo;target_required&rdquo; until one is picked.
         </p>
@@ -427,10 +427,10 @@ function Toggle({
         variant="outline"
         size="sm"
         disabled={disabled}
-        className={cn(value && "border-emerald-500 text-emerald-500")}
+        className={cn(value && "border-ok text-ok")}
         onClick={() => onChange(!value)}
       >
-        <Badge variant="outline" className={cn("border-none px-0", value ? "text-emerald-500" : "text-muted-foreground")}>
+        <Badge variant="outline" className={cn("border-none px-0", value ? "text-ok" : "text-muted-foreground")}>
           {value ? "on" : "off"}
         </Badge>
       </Button>

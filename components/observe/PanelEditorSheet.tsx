@@ -255,7 +255,7 @@ export function PanelEditorSheet({
               </div>
             ))}
             {metricKeys.length === 0 && (
-              <p className="text-[11px] text-amber-500">
+              <p className="text-[11px] text-warn">
                 This service maps no metrics yet — add one under Metrics first.
               </p>
             )}

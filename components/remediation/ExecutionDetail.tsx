@@ -34,7 +34,7 @@ function StepRow({ step }: { step: StepRecord }) {
         </span>
         <Badge variant="outline">{step.type}</Badge>
         {step.branch === "escalation" && (
-          <Badge variant="outline" className="border-amber-500 text-amber-500">
+          <Badge variant="outline" className="border-warn text-warn">
             escalation
           </Badge>
         )}

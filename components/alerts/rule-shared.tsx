@@ -26,6 +26,7 @@ import {
 import { AlertTriangle, CheckCircle2, ChevronDown, History, Plus, Trash2 } from "lucide-react";
 import { useAlertRuleTransitions } from "@/hooks/api/useAlerts";
 import { cn } from "@/lib/utils";
+import { Pill, StatusDot, StatusPill, type Status } from "@/components/ops";
 import { useDataSources } from "@/hooks/api/useDataSources";
 import {
   ALERT_OPERATORS,
@@ -50,14 +51,77 @@ export const FOR_DURATIONS = ["0s", "1m", "2m", "5m", "10m", "15m"];
 export const EVERY_DURATIONS = ["30s", "1m", "2m", "5m", "10m", "15m", "1h"];
 export const SEVERITIES: Severity[] = ["critical", "warning", "info"];
 
-export const severityTone: Record<Severity, string> = {
-  critical: "border-destructive text-destructive",
-  warning: "border-amber-500 text-amber-500",
-  info: "border-primary text-primary",
+/** Severity as a state tone: critical → error, warning → warn, info → info. */
+export const severityStatus: Record<Severity, Status> = {
+  critical: "error",
+  warning: "warn",
+  info: "info",
 };
 
+/** Tinted chip classes — still usable on an outline `Badge` by callers that have one. */
+export const severityTone: Record<Severity, string> = {
+  critical: "border-transparent bg-error/12 text-error",
+  warning: "border-transparent bg-warn/12 text-warn",
+  info: "border-transparent bg-info/12 text-info",
+};
+
+/** Rule state (ok · warning · pending · firing) as a state tone. */
+export function ruleStateStatus(state: string | null | undefined): Status {
+  switch (state) {
+    case "ok":
+      return "ok";
+    case "warning":
+      return "warn";
+    case "pending":
+      return "info";
+    case "firing":
+      return "error";
+    default:
+      return "neutral";
+  }
+}
+
 export const fieldCls = "space-y-1.5";
-export const lblCls = "text-xs font-semibold text-muted-foreground";
+export const lblCls = "text-[11px] font-normal text-fg-subtle";
+/** Help / hint line under a field. */
+export const helpCls = "text-[11px] text-fg-subtle";
+/** Mono uppercase group heading inside a form section. */
+export const eyebrowCls = "font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-fg-subtle";
+/** Nested form section surface. */
+export const sectionCls = "space-y-3 rounded-lg border border-border bg-elev-2 p-3.5";
+
+/** Section header: 13px title left, optional mono meta / actions right. */
+export function RuleSectionHeader({
+  title,
+  help,
+  meta,
+  actions,
+  icon,
+}: {
+  title: ReactNode;
+  help?: ReactNode;
+  meta?: ReactNode;
+  actions?: ReactNode;
+  icon?: ReactNode;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <p className="flex items-center gap-2 text-[13px] font-medium text-foreground">
+          {icon && <span className="shrink-0 text-fg-subtle [&_svg]:size-4">{icon}</span>}
+          {title}
+        </p>
+        {help && <p className={cn(helpCls, "mt-0.5")}>{help}</p>}
+      </div>
+      {(meta != null || actions) && (
+        <div className="flex shrink-0 items-center gap-2">
+          {meta != null && <span className="font-mono text-[11px] text-fg-subtle">{meta}</span>}
+          {actions}
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** The half of a rule draft every editor shares. */
 export interface BaseRuleDraft {
@@ -195,6 +259,7 @@ export function RuleIdentityFields({
         <div className={cn(fieldCls, "col-span-2")}>
           <Label className={lblCls}>Rule name</Label>
           <Input
+            className="text-[13px]"
             value={draft.name}
             placeholder={namePlaceholder}
             onChange={(e) => onChange({ name: e.target.value })}
@@ -212,7 +277,10 @@ export function RuleIdentityFields({
             <SelectContent>
               {SEVERITIES.map((s) => (
                 <SelectItem key={s} value={s}>
-                  {s}
+                  <span className="inline-flex items-center gap-2">
+                    <StatusDot status={severityStatus[s]} />
+                    {s}
+                  </span>
                 </SelectItem>
               ))}
             </SelectContent>
@@ -223,6 +291,7 @@ export function RuleIdentityFields({
       <div className={fieldCls}>
         <Label className={lblCls}>Description (optional)</Label>
         <Input
+          className="text-[13px]"
           value={draft.description}
           placeholder="What this rule watches and what to do about it"
           onChange={(e) => onChange({ description: e.target.value })}
@@ -255,7 +324,7 @@ export function RuleThresholdFields({
           value={draft.operator}
           onValueChange={(v) => onChange({ operator: (v as AlertOperator) ?? ">" })}
         >
-          <SelectTrigger>
+          <SelectTrigger className="font-mono text-xs">
             <SelectValue placeholder="Operator" />
           </SelectTrigger>
           <SelectContent>
@@ -270,38 +339,39 @@ export function RuleThresholdFields({
       <div className={fieldCls}>
         <Label className={lblCls}>Threshold</Label>
         <Input
+          className="font-mono text-xs"
           value={draft.threshold}
           inputMode="decimal"
           placeholder="100"
           onChange={(e) => onChange({ threshold: e.target.value })}
         />
-        {unit && <p className="text-[11px] text-muted-foreground/70">{unit}</p>}
+        {unit && <p className={helpCls}>{unit}</p>}
       </div>
       {allowWarning && (
         <div className={cn(fieldCls, "col-span-full")}>
-          <label className="flex items-center gap-2 text-xs">
+          <label className="flex items-center gap-2 text-xs text-foreground">
             <input
               type="checkbox"
-              className="accent-primary"
+              className="size-3.5 accent-primary"
               checked={draft.warningEnabled}
               onChange={(e) => onChange({ warningEnabled: e.target.checked })}
             />
             Warn earlier
-            <span className="text-[11px] text-muted-foreground/70">
+            <span className="text-[11px] text-fg-subtle">
               — one heads-up through the same integrations; no alert is raised
             </span>
           </label>
           {draft.warningEnabled && (
             <div className="flex items-center gap-2 pl-6">
-              <span className="text-xs text-muted-foreground">at {draft.operator}</span>
+              <span className="font-mono text-xs text-muted-foreground">at {draft.operator}</span>
               <Input
-                className="h-8 w-32 text-xs"
+                className="h-8 w-32 font-mono text-xs"
                 value={draft.warningThreshold}
                 inputMode="decimal"
                 placeholder="80"
                 onChange={(e) => onChange({ warningThreshold: e.target.value })}
               />
-              {problem && <span className="text-[11px] text-amber-500">{problem}</span>}
+              {problem && <span className="text-[11px] text-warn">{problem}</span>}
             </div>
           )}
         </div>
@@ -326,7 +396,7 @@ export function RuleTimingFields({
           value={draft.forDuration}
           onValueChange={(v) => onChange({ forDuration: v ?? "0s" })}
         >
-          <SelectTrigger>
+          <SelectTrigger className="font-mono text-xs">
             <SelectValue placeholder="For" />
           </SelectTrigger>
           <SelectContent>
@@ -344,7 +414,7 @@ export function RuleTimingFields({
           value={draft.evaluateEvery}
           onValueChange={(v) => onChange({ evaluateEvery: v ?? "1m" })}
         >
-          <SelectTrigger>
+          <SelectTrigger className="font-mono text-xs">
             <SelectValue placeholder="Every" />
           </SelectTrigger>
           <SelectContent>
@@ -370,35 +440,35 @@ export function RulePreviewCard({
   channelLabel: string | null;
 }) {
   return (
-    <div
-      className={cn(
-        "rounded-md border px-3 py-2 text-xs space-y-1",
-        preview.error
-          ? "border-destructive/40 bg-destructive/5"
-          : preview.wouldFire
-            ? "border-amber-500/40 bg-amber-500/5"
-            : "border-emerald-500/40 bg-emerald-500/5",
-      )}
-    >
+    <div className="space-y-2 rounded-md border border-border bg-elev-2 px-3 py-2.5 text-xs">
       {preview.error ? (
-        <p className="text-destructive">Could not evaluate: {preview.error}</p>
+        <p className="flex items-center gap-2 text-muted-foreground">
+          <StatusPill status="error">error</StatusPill>
+          <span className="min-w-0 break-words">Could not evaluate: {preview.error}</span>
+        </p>
       ) : (
-        <p className={preview.wouldFire ? "text-amber-500" : "text-emerald-500"}>
+        <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
           {preview.wouldFire ? (
-            <AlertTriangle className="h-3 w-3 inline mr-1" />
+            <AlertTriangle className="size-3.5 shrink-0 text-warn" />
           ) : (
-            <CheckCircle2 className="h-3 w-3 inline mr-1" />
+            <CheckCircle2 className="size-3.5 shrink-0 text-ok" />
           )}
-          Current value <span className="font-mono">{preview.value}</span> —{" "}
-          {preview.wouldFire ? "would fire now" : "below the threshold"}
+          <span>
+            Current value{" "}
+            <span className="font-mono tabular-nums text-foreground">{preview.value}</span> —{" "}
+            {preview.wouldFire ? "would fire now" : "below the threshold"}
+          </span>
+          <StatusPill status={preview.wouldFire ? "warn" : "ok"} className="ml-auto">
+            {preview.wouldFire ? "would fire" : "ok"}
+          </StatusPill>
         </p>
       )}
-      <div className="pt-1">
-        <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+      <div className="border-t border-border pt-2">
+        <div className={eyebrowCls}>
           Message {channelLabel ? `· ${channelLabel}` : "· default"}
           {preview.sampled && " (sample values)"}
         </div>
-        <pre className="mt-1 whitespace-pre-wrap break-words font-mono text-[11px] text-foreground/90">
+        <pre className="mt-1.5 whitespace-pre-wrap break-words font-mono text-[11px] leading-5 text-muted-foreground">
           {preview.message}
         </pre>
       </div>
@@ -445,20 +515,17 @@ export function RuleNotifyEditor({
   }
 
   return (
-    <div className="space-y-3 rounded-lg border border-border/60 p-3">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <Label className={lblCls}>Notify</Label>
-          <p className="text-[11px] text-muted-foreground/70">
-            Every integration listed gets the message when this rule fires and again when it
-            resolves.
-          </p>
-        </div>
+    <div className={sectionCls}>
+      <RuleSectionHeader
+        title="Notify"
+        help="Every integration listed gets the message when this rule fires and again when it resolves."
+        meta={<span className="tabular-nums">{draft.channels.length} / 20</span>}
+        actions={
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className="h-7 text-xs shrink-0"
+          className="h-7 shrink-0 text-xs"
           disabled={channelSources.items.length === 0 || draft.channels.length >= 20}
           onClick={() =>
             onChange({
@@ -475,29 +542,40 @@ export function RuleNotifyEditor({
             })
           }
         >
-          <Plus className="h-3 w-3 mr-1" />
+          <Plus className="mr-1 size-3" />
           Add integration
         </Button>
-      </div>
+        }
+      />
 
       {channelSources.items.length === 0 && (
-        <p className="text-[11px] text-amber-500">
+        <p className="text-[11px] text-warn">
           No notification connectors configured — add a Telegram, Slack, email or webhook connector
           under Integrations first.
         </p>
       )}
 
       {draft.channels.length === 0 && channelSources.items.length > 0 && (
-        <p className="text-[11px] text-muted-foreground/70">
+        <p className={helpCls}>
           No integration yet — the rule will still fire and show up in Alerts, but nothing gets sent.
         </p>
+      )}
+
+      {draft.channels.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {draft.channels.map((c, i) => (
+            <Pill key={i} className="font-mono text-[11px]">
+              {c.sourceId ? channelSources.name(c.sourceId) : "unset"}
+            </Pill>
+          ))}
+        </div>
       )}
 
       {draft.channels.map((channel, i) => {
         const template = channel.template ?? "";
         const unknown = template ? unknownVars(template) : [];
         return (
-          <div key={i} className="space-y-2 rounded-md border border-border/60 bg-muted/20 p-2.5">
+          <div key={i} className="space-y-2 rounded-md border border-border bg-card p-2.5">
             <div className="flex items-center gap-2">
               <Select
                 value={channel.sourceId || null}
@@ -521,12 +599,12 @@ export function RuleNotifyEditor({
                 className="h-8 w-8 shrink-0"
                 onClick={() => onChange({ channels: draft.channels.filter((_, j) => j !== i) })}
               >
-                <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />
+                <Trash2 className="size-3.5 text-fg-subtle" />
               </Button>
             </div>
 
             <div className="flex items-center justify-between gap-2">
-              <Label className={lblCls}>Message</Label>
+              <span className={eyebrowCls}>Message</span>
               <div className="flex items-center gap-1">
                 <Select
                   // stays empty: picking a preset writes the template rather
@@ -561,7 +639,7 @@ export function RuleNotifyEditor({
                   Parameters
                   <ChevronDown
                     className={cn(
-                      "h-3 w-3 ml-1 transition-transform",
+                      "ml-1 size-3 text-fg-subtle transition-transform",
                       showVars && activeChannel === i && "rotate-180",
                     )}
                   />
@@ -585,7 +663,7 @@ export function RuleNotifyEditor({
               }}
               value={template}
               rows={3}
-              className="font-mono text-[11px]"
+              className="bg-elev-2 font-mono text-xs"
               placeholder={
                 "Leave empty for the default message, or write your own with {{value}}, {{rule.name}}, …"
               }
@@ -594,17 +672,17 @@ export function RuleNotifyEditor({
             />
 
             {unknown.length > 0 && (
-              <p className="text-[11px] text-amber-500">
+              <p className="text-[11px] text-warn">
                 Unknown parameter{unknown.length > 1 ? "s" : ""}: {unknown.join(", ")} — these render
                 as empty text.
               </p>
             )}
 
             {showVars && activeChannel === i && (
-              <div className="rounded-md border border-border/60 bg-background p-2 space-y-2 max-h-64 overflow-y-auto">
+              <div className="max-h-64 space-y-2 overflow-y-auto rounded-md border border-border bg-elev-2 p-2">
                 {ALERT_TEMPLATE_VARS.map((group) => (
                   <div key={group.label}>
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                    <div className={cn(eyebrowCls, "mb-1 px-1.5")}>
                       {group.label}
                     </div>
                     <div className="space-y-0.5">
@@ -612,15 +690,15 @@ export function RuleNotifyEditor({
                         <button
                           key={v.path}
                           type="button"
-                          className="w-full text-left grid grid-cols-[10rem_1fr_auto] items-center gap-2 rounded px-1.5 py-1 hover:bg-muted/60"
+                          className="grid w-full grid-cols-[10rem_1fr_auto] items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-elev-3"
                           onClick={() => insertVar(i, v.path)}
                           title={`Insert {{${v.path}}}`}
                         >
-                          <code className="text-[11px] font-mono text-primary">{`{{${v.path}}}`}</code>
-                          <span className="text-[11px] text-muted-foreground truncate">
+                          <code className="font-mono text-[11px] text-foreground">{`{{${v.path}}}`}</code>
+                          <span className="truncate text-[11px] text-muted-foreground">
                             {v.description}
                           </span>
-                          <span className="text-[10px] text-muted-foreground/60 font-mono truncate max-w-[8rem]">
+                          <span className="max-w-[8rem] truncate font-mono text-[11px] text-fg-subtle">
                             {v.sample}
                           </span>
                         </button>
@@ -658,34 +736,34 @@ export function RuleBehaviourEditor({
     });
 
   return (
-    <div className="space-y-3 rounded-lg border border-border/60 p-3">
-      <Label className={lblCls}>Behaviour</Label>
+    <div className={sectionCls}>
+      <RuleSectionHeader title="Behaviour" />
 
-      <label className="flex items-start gap-2 text-xs">
+      <label className="flex items-start gap-2 text-xs text-foreground">
         <input
           type="checkbox"
-          className="mt-0.5 accent-primary"
+          className="mt-0.5 size-3.5 accent-primary"
           checked={draft.autoResolve}
           onChange={(e) => onChange({ autoResolve: e.target.checked })}
         />
         <span>
           {autoResolveLabel}
-          <span className="block text-[11px] text-muted-foreground/70">
+          <span className="mt-0.5 block text-[11px] text-fg-subtle">
             Off means someone has to resolve the alert by hand.
           </span>
         </span>
       </label>
 
-      <label className="flex items-start gap-2 text-xs">
+      <label className="flex items-start gap-2 text-xs text-foreground">
         <input
           type="checkbox"
-          className="mt-0.5 accent-primary"
+          className="mt-0.5 size-3.5 accent-primary"
           checked={draft.enabled}
           onChange={(e) => onChange({ enabled: e.target.checked })}
         />
         <span>
           Rule is active
-          <span className="block text-[11px] text-muted-foreground/70">
+          <span className="mt-0.5 block text-[11px] text-fg-subtle">
             A paused rule keeps its config but is never evaluated.
           </span>
         </span>
@@ -693,48 +771,48 @@ export function RuleBehaviourEditor({
 
       {extra}
 
-      <label className="flex items-start gap-2 text-xs">
+      <label className="flex items-start gap-2 text-xs text-foreground">
         <input
           type="checkbox"
-          className="mt-0.5 accent-primary"
+          className="mt-0.5 size-3.5 accent-primary"
           checked={draft.openIncident}
           onChange={(e) => onChange({ openIncident: e.target.checked })}
         />
         <span>
           Open an incident when this fires
-          <span className="block text-[11px] text-muted-foreground/70">
+          <span className="mt-0.5 block text-[11px] text-fg-subtle">
             A support case of type incident, linked to the alert. Firing again while it is open adds
             to the same case instead of opening another.
           </span>
         </span>
       </label>
 
-      <label className="flex items-start gap-2 text-xs">
+      <label className="flex items-start gap-2 text-xs text-foreground">
         <input
           type="checkbox"
-          className="mt-0.5 accent-primary"
+          className="mt-0.5 size-3.5 accent-primary"
           checked={draft.escalationEnabled}
           onChange={(e) => onChange({ escalationEnabled: e.target.checked })}
         />
         <span>
           Escalate if nobody acknowledges
-          <span className="block text-[11px] text-muted-foreground/70">
+          <span className="mt-0.5 block text-[11px] text-fg-subtle">
             Sends once more, to different integrations, after a delay.
           </span>
         </span>
       </label>
 
       {draft.escalationEnabled && (
-        <div className="space-y-2 pl-6">
+        <div className="space-y-2 border-l border-border pl-5 ml-1.5">
           <div className="flex items-center gap-2">
             <Label className={lblCls}>After</Label>
             <Input
-              className="h-8 w-20 text-xs"
+              className="h-8 w-20 font-mono text-xs"
               value={draft.escalationAfterMinutes}
               inputMode="numeric"
               onChange={(e) => onChange({ escalationAfterMinutes: e.target.value })}
             />
-            <span className="text-xs text-muted-foreground">minutes</span>
+            <span className="text-xs text-fg-subtle">minutes</span>
             <Button
               type="button"
               variant="outline"
@@ -750,7 +828,7 @@ export function RuleBehaviourEditor({
                 })
               }
             >
-              <Plus className="h-3 w-3 mr-1" />
+              <Plus className="mr-1 size-3" />
               Add
             </Button>
           </div>
@@ -780,12 +858,12 @@ export function RuleBehaviourEditor({
                   onChange({ escalationChannels: draft.escalationChannels.filter((_, j) => j !== i) })
                 }
               >
-                <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />
+                <Trash2 className="size-3.5 text-fg-subtle" />
               </Button>
             </div>
           ))}
           {draft.escalationChannels.length === 0 && (
-            <p className="text-[11px] text-amber-500">
+            <p className="text-[11px] text-warn">
               Pick at least one integration to escalate to.
             </p>
           )}
@@ -796,13 +874,6 @@ export function RuleBehaviourEditor({
 }
 
 // ─── O4 — transitions ────────────────────────────────────────────────────────
-
-const statusTone: Record<string, string> = {
-  ok: "border-emerald-500/60 text-emerald-500",
-  warning: "border-amber-500/60 text-amber-500",
-  pending: "border-amber-500/60 text-amber-500",
-  firing: "border-destructive/60 text-destructive",
-};
 
 function when(iso: string): string {
   const d = new Date(iso);
@@ -818,28 +889,33 @@ export function RuleTransitionsStrip({ ruleId }: { ruleId: string }) {
   const q = useAlertRuleTransitions(ruleId, 20);
   const items = q.data?.items ?? [];
   return (
-    <div className="space-y-2 rounded-lg border border-border/60 p-3">
-      <Label className={cn(lblCls, "flex items-center gap-1.5")}>
-        <History className="h-3.5 w-3.5" />
-        Recent state changes
-      </Label>
+    <div className={sectionCls}>
+      <RuleSectionHeader
+        title="Recent state changes"
+        icon={<History />}
+        meta={items.length > 0 ? <span className="tabular-nums">{items.length}</span> : undefined}
+      />
       {q.isLoading ? (
-        <p className="text-[11px] text-muted-foreground">Loading…</p>
+        <p className={helpCls}>Loading…</p>
       ) : items.length === 0 ? (
-        <p className="text-[11px] text-muted-foreground">
+        <p className={helpCls}>
           No changes yet — this rule has stayed in one state since it was saved.
         </p>
       ) : (
-        <ol className="space-y-1">
+        <ol className="-mx-1 divide-y divide-border">
           {items.map((t) => (
-            <li key={t.id} className="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span className={cn("rounded border px-1.5 py-0.5 font-mono", statusTone[t.from])}>{t.from}</span>
-              <span className="text-muted-foreground">→</span>
-              <span className={cn("rounded border px-1.5 py-0.5 font-mono", statusTone[t.to])}>{t.to}</span>
-              <span className="text-muted-foreground tabular-nums">
+            <li key={t.id} className="flex min-h-9 flex-wrap items-center gap-2 px-1 py-1 text-xs">
+              <StatusPill status={ruleStateStatus(t.from)} className="w-[74px] justify-center">
+                {t.from}
+              </StatusPill>
+              <span className="text-fg-subtle">→</span>
+              <StatusPill status={ruleStateStatus(t.to)} className="w-[74px] justify-center">
+                {t.to}
+              </StatusPill>
+              <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
                 {t.value === null ? "resolved by hand" : `value ${t.value}${t.threshold !== null ? ` · threshold ${t.threshold}` : ""}`}
               </span>
-              <span className="ml-auto text-muted-foreground">{when(t.at)}</span>
+              <span className="ml-auto font-mono text-[11px] text-fg-subtle">{when(t.at)}</span>
             </li>
           ))}
         </ol>

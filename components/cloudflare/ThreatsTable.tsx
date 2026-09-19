@@ -43,13 +43,13 @@ interface ThreatFilters {
 const ACTION_TONE: Record<string, string> = {
   block: "text-destructive",
   drop: "text-destructive",
-  challenge: "text-amber-500",
-  "managed challenge": "text-amber-500",
-  managed_challenge: "text-amber-500",
-  jschallenge: "text-amber-500",
-  js_challenge: "text-amber-500",
+  challenge: "text-warn",
+  "managed challenge": "text-warn",
+  managed_challenge: "text-warn",
+  jschallenge: "text-warn",
+  js_challenge: "text-warn",
   skip: "text-muted-foreground",
-  allow: "text-emerald-500",
+  allow: "text-ok",
   log: "text-muted-foreground",
 };
 
@@ -144,7 +144,7 @@ export function ThreatsTable({
         {data && (
           <div className="space-y-6">
             {data.clamped && (
-              <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/8 px-3 py-2 text-xs text-amber-500">
+              <div className="flex items-start gap-2 rounded-lg border border-warn/30 bg-warn/8 px-3 py-2 text-xs text-warn">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>
                   {data.clamped.plan} keeps {data.clamped.retentionDays} days of firewall events, so{" "}
@@ -167,7 +167,7 @@ export function ThreatsTable({
             {data.total === 0 ? (
               <Card>
                 <CardContent className="flex flex-col items-center gap-2 py-14 text-center">
-                  <ShieldCheck className="h-7 w-7 text-emerald-500" />
+                  <ShieldCheck className="h-7 w-7 text-ok" />
                   <p className="text-sm font-medium">Nothing was challenged or blocked</p>
                   <p className="max-w-sm text-xs text-muted-foreground">
                     Either {host ?? "this zone"} saw no hostile traffic in the window, or no firewall

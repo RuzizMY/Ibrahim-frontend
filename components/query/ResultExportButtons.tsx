@@ -38,7 +38,7 @@ export function ResultExportButtons({
       <Button
         variant="ghost"
         size="sm"
-        className={`${h} px-2 text-xs gap-1 shrink-0`}
+        className={`${h} px-2 text-xs gap-1 shrink-0 text-muted-foreground hover:text-foreground`}
         disabled={disabled}
         onClick={() => {
           const set = resolve();
@@ -46,13 +46,13 @@ export function ResultExportButtons({
         }}
         title="Download these rows as CSV (opens in Excel)"
       >
-        <Download className="h-3.5 w-3.5" />
+        <Download className="size-3.5 text-fg-subtle" />
         CSV
       </Button>
       <Button
         variant="ghost"
         size="sm"
-        className={`${h} px-2 text-xs gap-1 shrink-0`}
+        className={`${h} px-2 text-xs gap-1 shrink-0 text-muted-foreground hover:text-foreground`}
         disabled={disabled}
         onClick={() => {
           const set = resolve();
@@ -65,7 +65,7 @@ export function ResultExportButtons({
         }}
         title="Open these rows in a spreadsheet with formulas"
       >
-        <Grid3x3 className="h-3.5 w-3.5" />
+        <Grid3x3 className="size-3.5 text-fg-subtle" />
         Sheet
       </Button>
     </div>

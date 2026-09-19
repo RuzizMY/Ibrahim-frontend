@@ -70,7 +70,7 @@ function ContainerRow({ container }: { container: PodContainerSummary }) {
       </div>
       <p className="font-mono text-xs text-muted-foreground break-all">{container.image ?? "—"}</p>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-        <span className={cn(container.restartCount > 0 && "text-amber-500")}>
+        <span className={cn(container.restartCount > 0 && "text-warn")}>
           restarts {container.restartCount}
         </span>
         {container.exitCode !== null && <span className={cn(bad && "text-destructive")}>exit {container.exitCode}</span>}

@@ -132,11 +132,11 @@ const seedWorkflows = (): WorkflowDef[] => [
 const ACTION_META: Record<ActionType, { label: string; icon: React.ElementType; color: string }> = {
   sql: { label: "SQL Query", icon: Database, color: "text-sky-400" },
   webhook: { label: "Webhook / API", icon: Globe, color: "text-violet-400" },
-  workflow: { label: "Trigger Workflow", icon: Workflow, color: "text-emerald-400" },
+  workflow: { label: "Trigger Workflow", icon: Workflow, color: "text-ok" },
 };
 
 const KIND_META: Record<StateKind, { label: string; icon: React.ElementType; ring: string }> = {
-  initial: { label: "Initial", icon: CircleDot, ring: "border-emerald-500/60" },
+  initial: { label: "Initial", icon: CircleDot, ring: "border-ok/60" },
   normal: { label: "Intermediate", icon: Circle, ring: "border-border" },
   final: { label: "Final", icon: CircleCheck, ring: "border-primary/60" },
 };
@@ -301,7 +301,7 @@ function StateNode({ data, selected }: NodeProps<StateData>) {
         "rounded-lg border-2 bg-card px-4 py-3 min-w-[150px] shadow-sm transition-colors",
         meta.ring,
         selected && "border-primary",
-        data.active && "border-amber-500 shadow-[0_0_18px_-2px] shadow-amber-500/40"
+        data.active && "border-warn shadow-[0_0_18px_-2px] shadow-warn/40"
       )}
     >
       <Handle type="target" position={Position.Left} className="!h-2.5 !w-2.5 !bg-muted-foreground !border-background" />
@@ -309,8 +309,8 @@ function StateNode({ data, selected }: NodeProps<StateData>) {
         <Icon
           className={cn(
             "h-4 w-4 shrink-0",
-            data.kind === "initial" ? "text-emerald-500" : data.kind === "final" ? "text-primary" : "text-muted-foreground",
-            data.active && "text-amber-500"
+            data.kind === "initial" ? "text-ok" : data.kind === "final" ? "text-primary" : "text-muted-foreground",
+            data.active && "text-warn"
           )}
         />
         <span className="text-sm font-semibold">{data.label}</span>
@@ -318,7 +318,7 @@ function StateNode({ data, selected }: NodeProps<StateData>) {
       <div className="mt-1 text-[10px] uppercase tracking-wider text-muted-foreground">{meta.label} state</div>
       {data.triggers?.length > 0 && (
         <div className="mt-2 flex items-center gap-1.5 border-t border-border/60 pt-1.5">
-          <Zap className="h-3 w-3 text-amber-500 shrink-0" />
+          <Zap className="h-3 w-3 text-warn shrink-0" />
           {data.triggers.map((t) => {
             const am = ACTION_META[t.type];
             const AIcon = am.icon;
@@ -716,7 +716,7 @@ export default function StateMachinesPage() {
                       variant="outline"
                       className={cn(
                         "h-4 px-1 text-[9px]",
-                        m.status === "active" ? "border-emerald-500 text-emerald-500" : "border-amber-500 text-amber-500"
+                        m.status === "active" ? "border-ok text-ok" : "border-warn text-warn"
                       )}
                     >
                       {m.status}
@@ -852,7 +852,7 @@ export default function StateMachinesPage() {
           {simulating && (
             <div className="absolute bottom-4 left-4 w-[26rem] max-h-[26rem] rounded-lg border border-border bg-card/95 backdrop-blur p-3 space-y-2 flex flex-col">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground shrink-0">
-                <Zap className="h-3.5 w-3.5 text-amber-500" />
+                <Zap className="h-3.5 w-3.5 text-warn" />
                 Instances — run &amp; drive the machine
               </div>
 
@@ -907,7 +907,7 @@ export default function StateMachinesPage() {
                             className={cn(
                               "h-4 px-1 text-[9px]",
                               inst.status === "running"
-                                ? "border-emerald-500 text-emerald-500"
+                                ? "border-ok text-ok"
                                 : inst.status === "failed"
                                   ? "border-destructive text-destructive"
                                   : "border-border text-muted-foreground"
@@ -942,7 +942,7 @@ export default function StateMachinesPage() {
                       onClick={() => fireTransition(e)}
                       disabled={sendEventM.isPending}
                     >
-                      <Zap className="mr-1.5 h-3 w-3 text-amber-500" />
+                      <Zap className="mr-1.5 h-3 w-3 text-warn" />
                       {e.data?.event}
                     </Button>
                   ))}

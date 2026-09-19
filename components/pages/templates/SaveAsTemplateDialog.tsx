@@ -91,7 +91,7 @@ export function SaveAsTemplateDialog({
 
         {savedName ? (
           <div className="flex flex-col items-center gap-2 py-6 text-center">
-            <Check className="h-8 w-8 text-emerald-500" />
+            <Check className="h-8 w-8 text-ok" />
             <p className="text-sm font-medium">Saved “{savedName}”</p>
             <p className="text-sm text-muted-foreground">Find it under “New from template” on the Pages screen.</p>
             <Button variant="outline" className="mt-2" onClick={() => close(false)}>

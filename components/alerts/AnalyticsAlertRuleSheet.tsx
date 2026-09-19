@@ -20,7 +20,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Bell, Loader2, Wand2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -39,7 +38,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { toast } from "@/components/api/toast";
-import { cn } from "@/lib/utils";
+import { Pill, StatusPill } from "@/components/ops";
 import { isApiError } from "@/lib/api";
 import { useCreateAlertRule, usePreviewAlertRule, useUpdateAlertRule } from "@/hooks/api/useAlerts";
 import { useSemanticFields } from "@/hooks/api/useAnalytics";
@@ -61,9 +60,12 @@ import {
   baseDraftFromRule,
   baseDraftValid,
   baseRuleBody,
+  RuleSectionHeader,
   fieldCls,
+  helpCls,
   lblCls,
-  severityTone,
+  sectionCls,
+  severityStatus,
   useChannelSources,
   type BaseRuleDraft,
 } from "@/components/alerts/rule-shared";
@@ -279,7 +281,7 @@ export function AnalyticsAlertRuleSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-2xl data-[side=right]:sm:max-w-2xl">
-        <SheetHeader className="border-b border-border/60 px-6 py-4 pr-12">
+        <SheetHeader className="border-b border-border px-6 py-4 pr-12">
           <SheetTitle>{rule ? "Edit alert rule" : "New analytics alert"}</SheetTitle>
           <SheetDescription>
             Watches one metric from a dataset&apos;s semantic layer. It asks the same question a chart does,
@@ -287,17 +289,20 @@ export function AnalyticsAlertRuleSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="grid flex-1 content-start gap-5 overflow-y-auto px-6 py-4">
-          <RuleIdentityFields draft={draft} onChange={set} namePlaceholder="Revenue dropped" />
+        <div className="grid flex-1 content-start gap-3 overflow-y-auto px-6 py-4">
+          <div className={sectionCls}>
+            <RuleSectionHeader
+              title="Rule"
+              meta={<StatusPill status={severityStatus[draft.severity]}>{draft.severity}</StatusPill>}
+            />
+            <RuleIdentityFields draft={draft} onChange={set} namePlaceholder="Revenue dropped" />
+          </div>
 
-          <div className="space-y-3 rounded-lg border border-border/60 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <Label className={lblCls}>Condition</Label>
-                <p className="truncate font-mono text-[11px] text-muted-foreground/70">
-                  {conditionSummary}
-                </p>
-              </div>
+          <div className={sectionCls}>
+            <RuleSectionHeader
+              title="Condition"
+              meta="analytics"
+              actions={
               <Button
                 type="button"
                 variant="outline"
@@ -307,13 +312,17 @@ export function AnalyticsAlertRuleSheet({
                 disabled={previewRule.isPending || !thresholdValid || !conditionValid}
               >
                 {previewRule.isPending ? (
-                  <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                  <Loader2 className="mr-1 size-3 animate-spin" />
                 ) : (
-                  <Wand2 className="mr-1 h-3 w-3" />
+                  <Wand2 className="mr-1 size-3" />
                 )}
                 Evaluate now
               </Button>
-            </div>
+              }
+            />
+            <p className="truncate rounded-md border border-border bg-elev-2 px-2.5 py-1.5 font-mono text-xs text-muted-foreground">
+              {conditionSummary}
+            </p>
 
             <div className="grid grid-cols-2 gap-3">
               <div className={fieldCls}>
@@ -322,7 +331,7 @@ export function AnalyticsAlertRuleSheet({
                   value={draft.datasetId}
                   onValueChange={(v) => set({ datasetId: v ?? "", metric: "", timeField: "" })}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="text-xs">
                     <SelectValue placeholder="Pick a dataset" />
                   </SelectTrigger>
                   <SelectContent>
@@ -337,7 +346,7 @@ export function AnalyticsAlertRuleSheet({
               <div className={fieldCls}>
                 <Label className={lblCls}>Metric</Label>
                 <Select value={draft.metric} onValueChange={(v) => set({ metric: v ?? "" })}>
-                  <SelectTrigger>
+                  <SelectTrigger className="text-xs">
                     <SelectValue placeholder={draft.datasetId ? "Pick a metric" : "Pick a dataset first"} />
                   </SelectTrigger>
                   <SelectContent>
@@ -348,7 +357,7 @@ export function AnalyticsAlertRuleSheet({
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-[11px] text-muted-foreground/70">
+                <p className={helpCls}>
                   Fields a policy hides from you are not listed — and would be refused if they were.
                 </p>
               </div>
@@ -358,7 +367,7 @@ export function AnalyticsAlertRuleSheet({
               <div className={fieldCls}>
                 <Label className={lblCls}>Aggregate as</Label>
                 <Select value={draft.agg} onValueChange={(v) => set({ agg: (v as Agg) ?? "" })}>
-                  <SelectTrigger>
+                  <SelectTrigger className="font-mono text-xs">
                     <SelectValue placeholder="the field's own aggregation" />
                   </SelectTrigger>
                   <SelectContent>
@@ -376,7 +385,7 @@ export function AnalyticsAlertRuleSheet({
                   value={draft.compare}
                   onValueChange={(v) => set({ compare: (v as Compare) ?? "none" })}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -394,7 +403,7 @@ export function AnalyticsAlertRuleSheet({
               <div className={fieldCls}>
                 <Label className={lblCls}>Date field</Label>
                 <Select value={draft.timeField} onValueChange={(v) => set({ timeField: v ?? "" })}>
-                  <SelectTrigger>
+                  <SelectTrigger className="text-xs">
                     <SelectValue placeholder={dateFields.length ? "Pick a date field" : "none available"} />
                   </SelectTrigger>
                   <SelectContent>
@@ -406,7 +415,7 @@ export function AnalyticsAlertRuleSheet({
                   </SelectContent>
                 </Select>
                 {windowNeedsField && (
-                  <p className="text-[11px] text-amber-500">
+                  <p className="text-[11px] text-warn">
                     A window needs a date field to measure it on, or it would quietly mean &quot;all
                     time&quot;.
                   </p>
@@ -415,7 +424,7 @@ export function AnalyticsAlertRuleSheet({
               <div className={fieldCls}>
                 <Label className={lblCls}>Window</Label>
                 <Select value={draft.window} onValueChange={(v) => set({ window: v ?? "" })}>
-                  <SelectTrigger>
+                  <SelectTrigger className="font-mono text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -427,14 +436,14 @@ export function AnalyticsAlertRuleSheet({
                   </SelectContent>
                 </Select>
                 {compareNeedsWindow && (
-                  <p className="text-[11px] text-amber-500">
+                  <p className="text-[11px] text-warn">
                     Comparing against the previous period needs a window to compare.
                   </p>
                 )}
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3 border-t border-border pt-3">
               <RuleThresholdFields allowWarning
                 draft={draft}
                 onChange={set}
@@ -472,23 +481,19 @@ export function AnalyticsAlertRuleSheet({
             autoResolveLabel="Auto-resolve when the metric comes back over the threshold"
           />
 
-          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-            <Bell className="h-3 w-3" />
+          <div className="flex items-center gap-2 text-[11px] text-fg-subtle">
+            <Bell className="size-3.5 text-fg-subtle" />
             Tagged
-            <Badge variant="outline" className="h-5 border-border/60 text-[10px]">
-              analytics=dataset
-            </Badge>
-            <Badge variant="outline" className={cn("h-5 text-[10px]", severityTone[draft.severity])}>
-              {draft.severity}
-            </Badge>
+            <Pill className="font-mono text-[11px]">analytics=dataset</Pill>
+            <StatusPill status={severityStatus[draft.severity]}>{draft.severity}</StatusPill>
           </div>
         </div>
 
-        <SheetFooter className="flex-row justify-end gap-2 border-t border-border/60 px-6 py-4">
+        <SheetFooter className="flex-row justify-end gap-2 border-t border-border px-6 py-4">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button onClick={save} disabled={!canSave}>
+          <Button className="cta" onClick={save} disabled={!canSave}>
             {busy ? "Saving…" : rule ? "Save rule" : "Create rule"}
           </Button>
         </SheetFooter>

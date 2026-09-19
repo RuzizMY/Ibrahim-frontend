@@ -5,9 +5,25 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: var(--font-sans);
-    --font-sans: var(--font-sans);
-    --font-ui: var(--font-ui);
+    --font-heading: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    --font-ui: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
+    /* Mock-frame surfaces + status tones (STYLING_WEB.md §2) */
+    --color-elev-2: var(--elev-2);
+    --color-elev-3: var(--elev-3);
+    --color-border-strong: var(--border-strong);
+    --color-fg-subtle: var(--fg-subtle);
+    --color-grid-line: var(--grid-line);
+    --color-ok: var(--ok);
+    --color-info: var(--info);
+    --color-warn: var(--warn);
+    --color-error: var(--error);
+    --color-deploy: var(--deploy);
+    --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+    --animate-pulse-dot: pulse-dot 2s ease-in-out infinite;
+    --animate-log-in: log-in 400ms ease-out;
+    --animate-feed-in: feed-in 500ms ease-out;
     --color-chrome: var(--chrome);
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
@@ -59,8 +75,8 @@
     --card-foreground: oklch(0.17 0.02 264);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.55 0.19 264);
-    --primary-foreground: oklch(0.99 0 0);
+    --primary: #0D9488;
+    --primary-foreground: #FFFFFF;
     --secondary: oklch(0.97 0.005 264);
     --secondary-foreground: oklch(0.205 0 0);
     --muted: oklch(0.965 0.006 264);
@@ -70,7 +86,18 @@
     --destructive: oklch(0.577 0.245 27.325);
     --border: oklch(0.9 0.012 264);
     --input: oklch(0.9 0.012 264);
-    --ring: oklch(0.55 0.19 264);
+    --ring: #0D9488;
+    /* Mock-frame extras — light */
+    --elev-2: #F4F5F7;
+    --elev-3: #ECEEF1;
+    --border-strong: oklch(0.85 0.012 264);
+    --fg-subtle: #6B7280;
+    --grid-line: rgb(0 0 0 / 0.04);
+    --ok: #16A34A;
+    --info: #2563EB;
+    --warn: #D97706;
+    --error: #E11D48;
+    --deploy: #7C3AED;
     /* Categorical palette — fixed slot order is the CVD-safety mechanism, do not reorder */
     --chart-1: #2a78d6;
     --chart-2: #1baf7a;
@@ -92,33 +119,35 @@
     --chrome-yellow: oklch(0.82 0.15 92);
     --sidebar: var(--chrome);
     --sidebar-foreground: oklch(0.97 0.005 264);
-    --sidebar-primary: oklch(0.72 0.16 264);
-    --sidebar-primary-foreground: oklch(0.18 0.03 264);
+    --sidebar-primary: #2DD4BF;
+    --sidebar-primary-foreground: #04201C;
     --sidebar-accent: oklch(0.37 0.05 264);
     --sidebar-accent-foreground: oklch(0.98 0.005 264);
     --sidebar-border: oklch(1 0 0 / 12%);
-    --sidebar-ring: oklch(0.72 0.16 264);
+    --sidebar-ring: #2DD4BF;
 }
 
 .dark {
-    --background: oklch(0.17 0.012 264);
-    --foreground: oklch(0.97 0.005 264);
-    --card: oklch(0.215 0.015 264);
-    --card-foreground: oklch(0.97 0.005 264);
-    --popover: oklch(0.215 0.015 264);
-    --popover-foreground: oklch(0.97 0.005 264);
-    --primary: oklch(0.68 0.17 264);
-    --primary-foreground: oklch(0.16 0.02 264);
-    --secondary: oklch(0.28 0.02 264);
-    --secondary-foreground: oklch(0.97 0.005 264);
-    --muted: oklch(0.28 0.02 264);
-    --muted-foreground: oklch(0.72 0.02 264);
-    --accent: oklch(0.31 0.04 264);
-    --accent-foreground: oklch(0.97 0.005 264);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 12%);
-    --input: oklch(1 0 0 / 16%);
-    --ring: oklch(0.68 0.17 264);
+    /* "Mock frame" control room — STYLING_WEB.md §2. Depth is surface steps
+       (background → card → elev-2 → elev-3) plus an 8% hairline, not shadows. */
+    --background: #07080A;
+    --foreground: #F4F5F7;
+    --card: #0D0F12;
+    --card-foreground: #F4F5F7;
+    --popover: #0D0F12;
+    --popover-foreground: #F4F5F7;
+    --primary: #2DD4BF;
+    --primary-foreground: #04201C;
+    --secondary: #14171C;
+    --secondary-foreground: #F4F5F7;
+    --muted: #14171C;
+    --muted-foreground: #A1A7B3;
+    --accent: #1B1F26;            /* shadcn "accent" = hover surface, not brand */
+    --accent-foreground: #F4F5F7;
+    --destructive: #FB7185;
+    --border: rgb(255 255 255 / 0.08);
+    --input: rgb(255 255 255 / 0.14);
+    --ring: #2DD4BF;
     /* Same hues re-stepped for dark surface — validated as a set, do not reorder */
     --chart-1: #3987e5;
     --chart-2: #199e70;
@@ -128,19 +157,31 @@
     --chart-6: #e66767;
     --chart-7: #d55181;
     --chart-8: #d95926;
-    /* Same triad, re-stepped: a wash that reads on white disappears on slate. */
-    --canvas-a: 20%;
-    --canvas-b: 14%;
-    --canvas-c: 11%;
-    --chrome: oklch(0.205 0.024 264);
-    --sidebar: var(--chrome);
-    --sidebar-foreground: oklch(0.97 0.005 264);
-    --sidebar-primary: oklch(0.7 0.17 264);
-    --sidebar-primary-foreground: oklch(0.16 0.02 264);
-    --sidebar-accent: oklch(0.31 0.045 264);
-    --sidebar-accent-foreground: oklch(0.98 0.005 264);
-    --sidebar-border: oklch(1 0 0 / 12%);
-    --sidebar-ring: oklch(0.7 0.17 264);
+    /* The coloured wash fights the flat black look; dark uses one teal glow
+       instead (see .app-canvas below). */
+    --canvas-a: 0%;
+    --canvas-b: 0%;
+    --canvas-c: 0%;
+    --chrome: #0D0F12;
+    --sidebar: #0D0F12;
+    --sidebar-foreground: #A1A7B3;
+    --sidebar-primary: #2DD4BF;
+    --sidebar-primary-foreground: #04201C;
+    --sidebar-accent: #1B1F26;
+    --sidebar-accent-foreground: #F4F5F7;
+    --sidebar-border: rgb(255 255 255 / 0.08);
+    --sidebar-ring: #2DD4BF;
+    /* Mock-frame extras */
+    --elev-2: #14171C;
+    --elev-3: #1B1F26;
+    --border-strong: rgb(255 255 255 / 0.14);
+    --fg-subtle: #818894;
+    --grid-line: rgb(255 255 255 / 0.04);
+    --ok: #22C55E;
+    --info: #60A5FA;
+    --warn: #F59E0B;
+    --error: #FB7185;
+    --deploy: #A78BFA;
 }
 
 @layer components {
@@ -171,6 +212,15 @@
       );
     background-attachment: fixed;
   }
+  /* Dark: flat black with a single faint teal glow at the top — the triad
+     wash is too loud for the control-room look (STYLING_WEB.md §8). */
+  .dark .app-canvas {
+    background-image: radial-gradient(
+      60% 40% at 50% -12%,
+      rgb(45 212 191 / 0.07),
+      transparent 70%
+    );
+  }
 
   /* ── The rail ──────────────────────────────────────────────────────────────
      Glass, not paint. It borrows the canvas underneath through a blur instead
@@ -181,7 +231,7 @@
      and slightly tightened tracking that keep a dense nav from reading as prose.
      Scoped to the chrome, so page content keeps the reading face. */
   .app-type {
-    font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
     font-feature-settings: "cv05" 1, "cv11" 1, "ss03" 1;
     letter-spacing: -0.008em;
     -webkit-font-smoothing: antialiased;
@@ -358,8 +408,89 @@
     }
   body {
     @apply bg-background text-foreground;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "cv05" 1, "cv11" 1, "ss03" 1;
     }
   html {
     @apply font-sans;
     }
+  html.dark { color-scheme: dark; }
+  h1, h2, h3, h4 { text-wrap: balance; }
+  ::selection { @apply bg-primary/30 text-foreground; }
+}
+
+/* ── Mock-frame layer (STYLING_WEB.md) ───────────────────────────────────────
+   components/ui/ is shadcn-owned and not edited, so the frame look is applied
+   to its primitives by their data-slot here. Everything else is utilities. */
+@layer components {
+  /* The one "shadow" allowed: a 1px highlight along a raised surface's top. */
+  .surface-highlight { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06); }
+  :root:not(.dark) .surface-highlight { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7); }
+
+  /* Grid backdrop — empty states, onboarding, login. */
+  .grid-backdrop {
+    background-image:
+      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, black 30%, transparent 100%);
+  }
+
+  /* Scrolling list fade, top and bottom. */
+  .edge-fade {
+    mask-image: linear-gradient(to bottom, transparent, black 15%, black 85%, transparent);
+  }
+}
+
+/* ── shadcn primitives, by data-slot ─────────────────────────────────────────
+   Deliberately UNLAYERED: Tailwind's utilities layer outranks every rule in
+   @layer components regardless of specificity, so an override there never
+   lands. Unlayered rules outrank all layers — which is also why each one only
+   touches properties a call site essentially never sets itself. */
+
+/* Cards: add the top highlight through the inset-shadow slot, so it composes
+   with the card's ring instead of replacing it (a per-use ring colour survives). */
+.dark [data-slot="card"] { --tw-inset-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06); }
+
+/* Tables: 11px subtle header on elev-2, elev-3 hover, tabular figures. */
+.dark [data-slot="table-head"] { font-size: 11px; font-weight: 400; color: var(--fg-subtle); }
+.dark [data-slot="table-header"] { background-color: var(--elev-2); }
+.dark [data-slot="table-row"]:hover { background-color: var(--elev-3); }
+.dark [data-slot="table-cell"] { font-variant-numeric: tabular-nums; }
+
+/* Buttons: primary is WHITE; teal is reserved for the one brand CTA per
+   screen. Opt a default button into teal with the `cta` class. */
+.dark [data-slot="button"].bg-primary:not(.cta) {
+  background-color: var(--foreground);
+  color: var(--background);
+}
+.dark [data-slot="button"].bg-primary:not(.cta):hover { background-color: rgb(244 245 247 / 0.9); }
+
+/* Tabs (default variant) read as filter chips: a hairline card track, the
+   active tab on elev-3 with no border or shadow. */
+.dark [data-slot="tabs-list"][data-variant="default"] {
+  background-color: var(--card);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 0 0 1px var(--border);
+}
+.dark [data-slot="tabs-list"][data-variant="default"] [data-slot="tabs-trigger"][data-active] {
+  background-color: var(--elev-3);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.8); }
+}
+@keyframes log-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes feed-in { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

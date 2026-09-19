@@ -75,19 +75,19 @@ export function resolveSendMode(mode: SendMode, resolvedUrl: string): ResolvedSe
 
 /** Status 0 is our own "never got an answer" — it reads as a failure, not a 2xx. */
 export function statusColor(status: number) {
-  if (status < 100) return "text-rose-400 bg-rose-500/10 border-rose-500/25";
-  if (status >= 500) return "text-rose-400 bg-rose-500/10 border-rose-500/25";
-  if (status >= 400) return "text-amber-400 bg-amber-500/10 border-amber-500/25";
+  if (status < 100) return "text-error bg-error/10 border-error/25";
+  if (status >= 500) return "text-error bg-error/10 border-error/25";
+  if (status >= 400) return "text-warn bg-warn/10 border-warn/25";
   if (status >= 300) return "text-sky-400 bg-sky-500/10 border-sky-500/25";
-  return "text-emerald-400 bg-emerald-500/10 border-emerald-500/25";
+  return "text-ok bg-ok/10 border-ok/25";
 }
 
 export function statusDot(status: number) {
-  if (status < 100) return "bg-rose-400";
-  if (status >= 500) return "bg-rose-400";
-  if (status >= 400) return "bg-amber-400";
+  if (status < 100) return "bg-error";
+  if (status >= 500) return "bg-error";
+  if (status >= 400) return "bg-warn";
   if (status >= 300) return "bg-sky-400";
-  return "bg-emerald-400";
+  return "bg-ok";
 }
 
 export const STATUS_TEXT: Record<number, string> = {

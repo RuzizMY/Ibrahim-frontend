@@ -2,9 +2,19 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
+import {
+  Eyebrow,
+  FilterChips,
+  KpiRow,
+  KpiTile,
+  LiveIndicator,
+  Meta,
+  Pill,
+  StatusDot,
+  StatusPill,
+  type Status,
+} from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,9 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   CheckCircle2,
-  AlertCircle,
   Bell,
-  Clock,
   BellOff,
   Pause,
   Pencil,
@@ -48,6 +56,7 @@ import {
 } from "@/components/alerts/AlertRuleLauncher";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/lib/auth-store";
+import { cn } from "@/lib/utils";
 
 function relTime(iso: string | null): string {
   if (!iso) return "—";
@@ -110,18 +119,17 @@ function ruleTelemetryKind(rule: AlertRule): "logs" | "traces" | null {
   return kind === "logs" || kind === "traces" ? kind : null;
 }
 
-const severityClass: Record<string, string> = {
-  critical: "border-destructive text-destructive",
-  warning: "border-amber-500 text-amber-500",
-  info: "border-primary text-primary",
+/** Severity, rule state and alert status → frame status tone (STYLING_WEB.md §2.2). */
+const SEVERITY: Record<string, Status> = { critical: "error", warning: "warn", info: "info" };
+const RULE_STATE: Record<string, Status> = { ok: "ok", warning: "warn", pending: "info", firing: "error" };
+const ALERT_STATUS: Record<string, Status> = {
+  active: "error",
+  acknowledged: "warn",
+  silenced: "neutral",
+  resolved: "ok",
 };
 
-const stateClass: Record<string, string> = {
-  ok: "border-emerald-500 text-emerald-500",
-  warning: "border-amber-500 text-amber-500",
-  pending: "border-amber-500 text-amber-500",
-  firing: "border-destructive text-destructive",
-};
+type AlertFilter = "open" | "active" | "acknowledged" | "resolved" | "all";
 
 export default function AlertsPage() {
   const alertsQuery = useAlerts();
@@ -138,6 +146,9 @@ export default function AlertsPage() {
   /** rule being edited, with the target its editor needs */
   const [editing, setEditing] = useState<{ target: AlertTarget; rule: AlertRule } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<AlertRule | null>(null);
+  const [alertFilter, setAlertFilter] = useState<AlertFilter>("open");
+  /** the SSE stream is up — the header's live dot says so rather than implying it */
+  const [streamLive, setStreamLive] = useState(false);
 
   const alerts = useMemo(() => alertsQuery.data?.items ?? [], [alertsQuery.data]);
   const rules = useMemo(() => rulesQuery.data?.items ?? [], [rulesQuery.data]);
@@ -162,14 +173,19 @@ export default function AlertsPage() {
     })
       .then((h) => {
         if (closed) h.close();
-        else handle = h;
+        else {
+          handle = h;
+          setStreamLive(true);
+        }
       })
       .catch(() => {
         /* stream unavailable — fall back to manual refresh */
+        setStreamLive(false);
       });
     return () => {
       closed = true;
       handle?.close();
+      setStreamLive(false);
     };
   }, [activeWorkspaceId, qc]);
 
@@ -239,43 +255,213 @@ export default function AlertsPage() {
     setEditing({ target: { serviceId }, rule });
   };
 
+  const count = (st: string) => alerts.filter((a) => a.status === st).length;
+  const counts = {
+    active: count("active"),
+    acknowledged: count("acknowledged"),
+    resolved: count("resolved"),
+  };
+  const criticalActive = alerts.filter((a) => a.status === "active" && a.severity === "critical").length;
+  const rulesFiring = rules.filter((r) => r.state?.status === "firing").length;
+  const rulesPaused = rules.filter((r) => !r.enabled).length;
+  const visibleAlerts =
+    alertFilter === "all"
+      ? alerts
+      : alertFilter === "open"
+        ? alerts.filter((a) => a.status !== "resolved")
+        : alerts.filter((a) => a.status === alertFilter);
+
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-3xl font-bold tracking-tight">Alerts</h1>
-          <p className="text-muted-foreground">Monitor and manage system alerts.</p>
+    <div className="space-y-3 p-6">
+      <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
+        <div className="min-w-0">
+          <Eyebrow>reliability · alerts</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Alerts</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            What is firing now, and the rules that decide it.
+          </p>
         </div>
-        <NewAlertRuleButton onSaved={() => rulesQuery.refetch()} />
+        <div className="flex items-center gap-3">
+          {streamLive ? (
+            <LiveIndicator />
+          ) : (
+            <span className="font-mono text-[11px] text-fg-subtle">manual refresh</span>
+          )}
+          {/* the one brand CTA on this screen */}
+          <NewAlertRuleButton className="cta" onSaved={() => rulesQuery.refetch()} />
+        </div>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Alert Rules</CardTitle>
-          <CardDescription>
-            What each rule watches, and whether it is evaluating right now.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+      <KpiRow>
+        <KpiTile
+          label="Firing now"
+          status={counts.active > 0 ? "error" : "ok"}
+          value={alertsQuery.isLoading ? "…" : counts.active}
+          hint={criticalActive > 0 ? `${criticalActive} critical` : "no critical alerts"}
+        />
+        <KpiTile
+          label="Acknowledged"
+          status={counts.acknowledged > 0 ? "warn" : "neutral"}
+          value={alertsQuery.isLoading ? "…" : counts.acknowledged}
+          hint="someone is on it"
+        />
+        <KpiTile
+          label="Rules firing"
+          status={rulesFiring > 0 ? "error" : rules.length > 0 ? "ok" : "neutral"}
+          value={rulesQuery.isLoading ? "…" : rulesFiring}
+          unit={`/ ${rules.length}`}
+          hint={`${rules.length - rulesPaused} evaluating`}
+        />
+        <KpiTile
+          label="Paused rules"
+          status={rulesPaused > 0 ? "warn" : "neutral"}
+          value={rulesQuery.isLoading ? "…" : rulesPaused}
+          hint={rulesPaused > 0 ? "not evaluating" : "every rule is live"}
+        />
+      </KpiRow>
+
+      {/* Alerts first — an operator opens this page to see what is firing. */}
+      <div className="surface-highlight overflow-hidden rounded-lg border border-border bg-card">
+        <div className="flex items-center justify-between gap-3 px-3 pt-3 text-[13px] sm:px-4">
+          <span className="flex items-center gap-2 font-medium text-foreground">
+            <Siren className="size-4 text-fg-subtle" /> Recent alerts
+          </span>
+          <span className="font-mono text-[11px] text-fg-subtle">newest first</span>
+        </div>
+        <FilterChips<AlertFilter>
+          className="mt-2 flex-wrap"
+          value={alertFilter}
+          onChange={setAlertFilter}
+          options={[
+            { value: "open", label: "Open", count: counts.active + counts.acknowledged },
+            { value: "active", label: "Firing", count: counts.active },
+            { value: "acknowledged", label: "Acknowledged", count: counts.acknowledged },
+            { value: "resolved", label: "Resolved", count: counts.resolved },
+            { value: "all", label: "All", count: alerts.length },
+          ]}
+        />
+        <div className="px-1.5 py-1.5 sm:px-2.5">
           <QueryState
-            isLoading={rulesQuery.isLoading}
-            isError={rulesQuery.isError}
-            error={rulesQuery.error}
-            isEmpty={rules.length === 0}
-            emptyIcon={Bell}
-            emptyTitle="No alert rules"
-            emptyText="Create one over a service, an application, a log search or collected traces."
-            onRetry={() => rulesQuery.refetch()}
+            isLoading={alertsQuery.isLoading}
+            isError={alertsQuery.isError}
+            error={alertsQuery.error}
+            isEmpty={visibleAlerts.length === 0}
+            emptyIcon={CheckCircle2}
+            emptyTitle={alerts.length === 0 ? "No alerts" : "Nothing here"}
+            emptyText={
+              alerts.length === 0
+                ? "No alerts have fired. All systems nominal."
+                : "No alert matches this filter."
+            }
+            onRetry={() => alertsQuery.refetch()}
           >
+            <ul>
+              {visibleAlerts.map((alert) => {
+                const rule = ruleMap.get(alert.ruleId);
+                const isActive = alert.status === "active";
+                const isAcknowledged = alert.status === "acknowledged";
+                const busy = ack.isPending || resolve.isPending || silence.isPending;
+                return (
+                  <li
+                    key={alert.id}
+                    className="flex min-h-[52px] animate-feed-in flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border px-2.5 py-2 text-[13px] last:border-b-0"
+                  >
+                    <StatusPill
+                      status={ALERT_STATUS[alert.status] ?? "neutral"}
+                      className="w-[92px] shrink-0 justify-center"
+                    >
+                      {alert.status === "active" ? "firing" : alert.status}
+                    </StatusPill>
+                    <div className="min-w-0 flex-1">
+                      <p className="flex items-center gap-2 truncate text-foreground">
+                        <StatusDot status={SEVERITY[alert.severity] ?? "neutral"} />
+                        <span className="truncate">{rule?.name ?? alert.ruleId}</span>
+                      </p>
+                      <Meta
+                        className="block truncate"
+                        parts={[alert.severity, conditionLabel(rule?.condition)]}
+                      />
+                    </div>
+                    <span className="shrink-0 font-mono text-[11px] tabular-nums text-fg-subtle">
+                      {relTime(alert.triggeredAt)}
+                    </span>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {/* PLAN_9 N7 — triage this alert: the drawer reads the alert
+                          and its rule before it says anything about the cause */}
+                      <ExplainWithAssistant
+                        iconOnly
+                        variant="ghost"
+                        label="Explain this alert"
+                        scope={{ kind: "alert", id: alert.id, label: rule?.name ?? "Alert" }}
+                        seed="Why is this alert firing?"
+                      />
+                      {isActive && (
+                        <Button
+                          variant="outline"
+                          size="xs"
+                          disabled={busy}
+                          onClick={() => handleAcknowledge(alert)}
+                        >
+                          Acknowledge
+                        </Button>
+                      )}
+                      {(isActive || isAcknowledged) && (
+                        <>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            title="Silence 1h"
+                            disabled={busy}
+                            onClick={() => handleSilence(alert)}
+                          >
+                            <BellOff className="size-3.5" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="xs"
+                            disabled={busy}
+                            onClick={() => handleResolve(alert)}
+                          >
+                            Resolve
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </QueryState>
+        </div>
+      </div>
+
+      <div className="surface-highlight overflow-hidden rounded-lg border border-border bg-card">
+        <div className="flex items-center justify-between gap-3 px-3 py-3 text-[13px] sm:px-4">
+          <span className="flex items-center gap-2 font-medium text-foreground">
+            <Bell className="size-4 text-fg-subtle" /> Alert rules
+          </span>
+          <Meta parts={[`${rules.length} rules`, rulesPaused > 0 ? `${rulesPaused} paused` : null]} />
+        </div>
+        <QueryState
+          isLoading={rulesQuery.isLoading}
+          isError={rulesQuery.isError}
+          error={rulesQuery.error}
+          isEmpty={rules.length === 0}
+          emptyIcon={Bell}
+          emptyTitle="No alert rules"
+          emptyText="Create one over a service, an application, a log search or collected traces."
+          onRetry={() => rulesQuery.refetch()}
+        >
+          <div className="border-t border-border">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Rule</TableHead>
-                  <TableHead>Attached to</TableHead>
-                  <TableHead>Condition</TableHead>
-                  <TableHead>Severity</TableHead>
-                  <TableHead>State</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead className="pl-4">rule</TableHead>
+                  <TableHead>attached to</TableHead>
+                  <TableHead>condition</TableHead>
+                  <TableHead>severity</TableHead>
+                  <TableHead>state</TableHead>
+                  <TableHead className="pr-4 text-right">actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -290,97 +476,81 @@ export default function AlertsPage() {
                     (ruleIsComposite(rule) ? "other rules" : "") ||
                     (serviceId ? "service" : "—");
                   const busy = updateRule.isPending || deleteRule.isPending;
+                  const state = rule.state?.status;
                   return (
-                    <TableRow key={rule.id}>
-                      <TableCell className="font-medium">
+                    <TableRow key={rule.id} className={cn(!rule.enabled && "opacity-60")}>
+                      <TableCell className="pl-4">
                         <div className="flex items-center gap-2">
-                          {rule.name}
-                          {!rule.enabled && (
-                            <Badge variant="secondary" className="text-[10px]">
-                              paused
-                            </Badge>
-                          )}
+                          <StatusDot status={rule.enabled ? (RULE_STATE[state] ?? "neutral") : "neutral"} />
+                          <span className="text-[13px] text-foreground">{rule.name}</span>
+                          {!rule.enabled && <StatusPill status="neutral">paused</StatusPill>}
                           {rule.state?.incidentCaseId && (
                             <Link
                               href={`/support/cases/${rule.state.incidentCaseId}`}
                               title="The open incident this rule's firings are added to"
                             >
-                              <Badge variant="outline" className="gap-1 border-destructive/60 text-[10px] text-destructive">
-                                <Siren className="h-3 w-3" />
+                              <StatusPill status="error" className="gap-1">
+                                <Siren className="size-3" />
                                 incident
-                              </Badge>
+                              </StatusPill>
                             </Link>
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="text-muted-foreground">
+                      <TableCell>
                         <div className="flex items-center gap-2">
-                          {target}
+                          <span className="font-mono text-xs text-muted-foreground">{target}</span>
                           {rule.labels?.appId && (
-                            <Badge variant="outline" className="border-border/60 text-[10px]">
-                              app
-                            </Badge>
+                            <Pill className="px-2 py-0 font-mono text-[11px]">app</Pill>
                           )}
                           {telemetry && (
-                            <Badge variant="outline" className="border-border/60 text-[10px]">
-                              {telemetry}
-                            </Badge>
+                            <Pill className="px-2 py-0 font-mono text-[11px]">{telemetry}</Pill>
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="font-mono text-xs">
+                      <TableCell className="max-w-[28rem] truncate font-mono text-[11px] text-fg-subtle">
                         {conditionLabel(rule.condition)}
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          variant="outline"
-                          className={severityClass[rule.severity] ?? "border-border text-foreground"}
-                        >
-                          {rule.severity}
-                        </Badge>
+                        <StatusPill status={SEVERITY[rule.severity] ?? "neutral"}>{rule.severity}</StatusPill>
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          variant="outline"
-                          className={
-                            stateClass[rule.state?.status] ?? "border-border text-muted-foreground"
-                          }
+                        <StatusPill
+                          status={RULE_STATE[state] ?? "neutral"}
+                          className="w-[74px] justify-center"
                         >
-                          {rule.state?.status ?? "unknown"}
-                        </Badge>
+                          {state ?? "unknown"}
+                        </StatusPill>
                       </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1">
+                      <TableCell className="pr-4 text-right">
+                        <div className="flex items-center justify-end gap-0.5">
                           <Button
                             variant="ghost"
-                            size="icon"
+                            size="icon-sm"
                             title={rule.enabled ? "Pause" : "Resume"}
                             disabled={busy}
                             onClick={() => handleToggle(rule)}
                           >
-                            {rule.enabled ? (
-                              <Pause className="h-4 w-4" />
-                            ) : (
-                              <Play className="h-4 w-4" />
-                            )}
+                            {rule.enabled ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
                           </Button>
                           <Button
                             variant="ghost"
-                            size="icon"
+                            size="icon-sm"
                             title="Edit"
                             disabled={busy || (!serviceId && !telemetry && !ruleIsComposite(rule))}
                             onClick={() => startEdit(rule)}
                           >
-                            <Pencil className="h-4 w-4" />
+                            <Pencil className="size-3.5" />
                           </Button>
                           <Button
                             variant="ghost"
-                            size="icon"
+                            size="icon-sm"
                             title="Delete"
                             disabled={busy}
+                            className="hover:bg-error/12 hover:text-error"
                             onClick={() => setPendingDelete(rule)}
                           >
-                            <Trash2 className="h-4 w-4 text-destructive" />
+                            <Trash2 className="size-3.5" />
                           </Button>
                         </div>
                       </TableCell>
@@ -389,139 +559,9 @@ export default function AlertsPage() {
                 })}
               </TableBody>
             </Table>
-          </QueryState>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent Alerts</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <QueryState
-            isLoading={alertsQuery.isLoading}
-            isError={alertsQuery.isError}
-            error={alertsQuery.error}
-            isEmpty={alerts.length === 0}
-            emptyIcon={CheckCircle2}
-            emptyTitle="No alerts"
-            emptyText="No alerts have fired. All systems nominal."
-            onRetry={() => alertsQuery.refetch()}
-          >
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Alert Name</TableHead>
-                  <TableHead>Condition</TableHead>
-                  <TableHead>Severity</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Triggered</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {alerts.map((alert) => {
-                  const rule = ruleMap.get(alert.ruleId);
-                  const isActive = alert.status === "active";
-                  const isAcknowledged = alert.status === "acknowledged";
-                  const busy = ack.isPending || resolve.isPending || silence.isPending;
-                  return (
-                    <TableRow key={alert.id}>
-                      <TableCell className="font-medium">
-                        <div className="flex items-center gap-2">
-                          {alert.status !== "resolved" ? (
-                            <AlertCircle
-                              className={`h-4 w-4 ${
-                                alert.severity === "critical" ? "text-destructive" : "text-amber-500"
-                              }`}
-                            />
-                          ) : (
-                            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                          )}
-                          {rule?.name ?? alert.ruleId}
-                        </div>
-                      </TableCell>
-                      <TableCell className="font-mono text-xs">
-                        {conditionLabel(rule?.condition)}
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant="outline"
-                          className={severityClass[alert.severity] ?? "border-border text-foreground"}
-                        >
-                          {alert.severity}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={isActive ? "default" : "secondary"}
-                          className={
-                            isActive
-                              ? "bg-destructive/10 text-destructive hover:bg-destructive/20 shadow-none"
-                              : ""
-                          }
-                        >
-                          {alert.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        <span className="flex items-center gap-1">
-                          <Clock className="h-3 w-3" />
-                          {relTime(alert.triggeredAt)}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          {/* PLAN_9 N7 — triage this alert: the drawer reads the alert
-                              and its rule before it says anything about the cause */}
-                          <ExplainWithAssistant
-                            iconOnly
-                            variant="ghost"
-                            label="Explain this alert"
-                            scope={{ kind: "alert", id: alert.id, label: rule?.name ?? "Alert" }}
-                            seed="Why is this alert firing?"
-                          />
-                          {isActive && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              disabled={busy}
-                              onClick={() => handleAcknowledge(alert)}
-                            >
-                              Acknowledge
-                            </Button>
-                          )}
-                          {(isActive || isAcknowledged) && (
-                            <>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                title="Silence 1h"
-                                disabled={busy}
-                                onClick={() => handleSilence(alert)}
-                              >
-                                <BellOff className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                disabled={busy}
-                                onClick={() => handleResolve(alert)}
-                              >
-                                Resolve
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </QueryState>
-        </CardContent>
-      </Card>
+          </div>
+        </QueryState>
+      </div>
 
       <AlertRuleSheetHost
         target={editing?.target ?? null}

@@ -324,7 +324,7 @@ export function FilterEditor({
 
         <DialogFooter>
           {incomplete.length > 0 && (
-            <span className="mr-auto text-[11px] text-amber-500">
+            <span className="mr-auto text-[11px] text-warn">
               {incomplete.length} filter{incomplete.length > 1 ? "s" : ""} still needs a dataset and a field
             </span>
           )}

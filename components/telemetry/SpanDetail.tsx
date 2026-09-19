@@ -41,7 +41,7 @@ export function SpanDetail({ span }: { span: TraceSpan }) {
               error
             </Badge>
           ) : span.status === "ok" ? (
-            <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+            <Badge variant="outline" className="border-ok text-ok">
               ok
             </Badge>
           ) : null}
@@ -66,7 +66,7 @@ export function SpanDetail({ span }: { span: TraceSpan }) {
         </Detail>
         {span.orphan && (
           <Detail label="Note">
-            <span className="text-amber-500">Parent span not received — shown under the root</span>
+            <span className="text-warn">Parent span not received — shown under the root</span>
           </Detail>
         )}
       </div>

@@ -259,8 +259,8 @@ export function CaseAiPanel({ caseRow }: { caseRow: SupportCase }) {
               <span className="text-[10px] text-muted-foreground">{timeAgo(ai.summary.at)}</span>
             </div>
             <p className="text-xs">{ai.summary.summary}</p>
-            <LabeledList label="Facts" tone="text-emerald-500" items={ai.summary.facts} />
-            <LabeledList label="Inferences" tone="text-amber-500" items={ai.summary.inferences} />
+            <LabeledList label="Facts" tone="text-ok" items={ai.summary.facts} />
+            <LabeledList label="Inferences" tone="text-warn" items={ai.summary.inferences} />
             <LabeledList label="Recommendations" tone="text-primary" items={ai.summary.recommendations} />
           </div>
         )}
@@ -283,7 +283,7 @@ export function CaseAiPanel({ caseRow }: { caseRow: SupportCase }) {
                       {entry.key} · {entry.title}
                     </a>
                     <p className="text-[11px] text-muted-foreground">
-                      <span className={entry.relation === "duplicate" ? "text-amber-500" : "text-primary"}>
+                      <span className={entry.relation === "duplicate" ? "text-warn" : "text-primary"}>
                         {entry.relation}
                       </span>{" "}
                       · {Math.round(entry.confidence * 100)}%{entry.reasons[0] ? ` · ${entry.reasons[0]}` : ""}
@@ -361,7 +361,7 @@ export function CaseAiPanel({ caseRow }: { caseRow: SupportCase }) {
               </p>
             )}
             {savedKnowledge ? (
-              <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+              <Badge variant="outline" className="border-ok text-ok">
                 published{portalVisible ? " · visible to customers" : ""}
               </Badge>
             ) : (

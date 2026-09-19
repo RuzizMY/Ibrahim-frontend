@@ -195,7 +195,7 @@ export default function ApiEnvironmentsPage() {
                       onChange={(e) => renameEnvironment(env.id, e.target.value)}
                       className="h-7 text-xs font-medium w-48"
                     />
-                    {activeEnvId === env.id && <Badge variant="outline" className="border-emerald-500 text-emerald-500 text-[10px] h-5">active</Badge>}
+                    {activeEnvId === env.id && <Badge variant="outline" className="border-ok text-ok text-[10px] h-5">active</Badge>}
                   </div>
                   <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground hover:text-destructive gap-1.5" onClick={() => deleteEnvironment(env.id)}>
                     <Trash2 className="h-3.5 w-3.5" />

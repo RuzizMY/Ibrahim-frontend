@@ -18,8 +18,8 @@ import { GitCommitHorizontal } from "lucide-react";
  */
 
 const DOT: Record<string, string> = {
-  ready: "bg-emerald-500",
-  building: "bg-amber-500",
+  ready: "bg-ok",
+  building: "bg-warn",
   error: "bg-destructive",
   queued: "bg-muted-foreground",
   canceled: "bg-muted-foreground",

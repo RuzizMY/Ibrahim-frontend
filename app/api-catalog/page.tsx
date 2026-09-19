@@ -93,7 +93,7 @@ export default function ApiCatalogPage() {
                   )}
                   <div className="flex flex-wrap items-center gap-1.5">
                     {api.observeServiceId ? (
-                      <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+                      <Badge variant="outline" className="border-ok text-ok">
                         <Radio className="mr-1 h-3 w-3" />
                         metrics linked
                       </Badge>
@@ -113,7 +113,7 @@ export default function ApiCatalogPage() {
                     ))}
                   </div>
                   {!api.currentVersionId && (
-                    <p className="text-xs text-amber-500">No specification imported yet.</p>
+                    <p className="text-xs text-warn">No specification imported yet.</p>
                   )}
                 </div>
                 <div className="flex items-center gap-2">

@@ -40,12 +40,12 @@ import type { PipelineJobView, PipelineStepView } from "@/lib/api/endpoints/appl
 import { cn } from "@/lib/utils";
 
 const STATUS_STYLE: Record<string, { border: string; text: string; icon: typeof CheckCircle2 }> = {
-  ready: { border: "border-emerald-500/60", text: "text-emerald-500", icon: CheckCircle2 },
-  success: { border: "border-emerald-500/60", text: "text-emerald-500", icon: CheckCircle2 },
+  ready: { border: "border-ok/60", text: "text-ok", icon: CheckCircle2 },
+  success: { border: "border-ok/60", text: "text-ok", icon: CheckCircle2 },
   error: { border: "border-destructive/60", text: "text-destructive", icon: XCircle },
   failed: { border: "border-destructive/60", text: "text-destructive", icon: XCircle },
-  running: { border: "border-amber-500/60", text: "text-amber-500", icon: Clock },
-  building: { border: "border-amber-500/60", text: "text-amber-500", icon: Clock },
+  running: { border: "border-warn/60", text: "text-warn", icon: Clock },
+  building: { border: "border-warn/60", text: "text-warn", icon: Clock },
   skipped: { border: "border-border", text: "text-muted-foreground", icon: CircleDashed },
 };
 
@@ -88,7 +88,7 @@ function StepNode({ data }: NodeProps<StepNodeData>) {
         <p
           className={cn(
             "mt-1 text-[10px]",
-            data.step.tests.failed > 0 ? "text-destructive" : "text-emerald-500",
+            data.step.tests.failed > 0 ? "text-destructive" : "text-ok",
           )}
         >
           {data.step.tests.failed > 0
@@ -101,7 +101,7 @@ function StepNode({ data }: NodeProps<StepNodeData>) {
         <p
           className={cn(
             "mt-1 text-[10px]",
-            data.step.checks.failed > 0 ? "text-destructive" : "text-emerald-500",
+            data.step.checks.failed > 0 ? "text-destructive" : "text-ok",
           )}
         >
           {data.step.checks.passed}/{data.step.checks.total} checks passed
@@ -111,14 +111,14 @@ function StepNode({ data }: NodeProps<StepNodeData>) {
       {/* PLAN_11 R1 §43 — the number people actually want when they are hunting
           flakiness: not "it passed", but "it passed on the third try" */}
       {(data.step.attempts ?? 1) > 1 && (
-        <p className="mt-1 text-[10px] text-amber-500">
+        <p className="mt-1 text-[10px] text-warn">
           {data.step.status === "success"
             ? `passed on retry ${data.step.attempts! - 1}`
             : `failed after ${data.step.attempts} attempts`}
         </p>
       )}
       {data.step.tolerated && (
-        <p className="mt-1 text-[10px] text-amber-500">failed — allowed to continue</p>
+        <p className="mt-1 text-[10px] text-warn">failed — allowed to continue</p>
       )}
 
       {/* PLAN_11 R2 §12 — a scan's verdict on its own card. "Nothing found" is
@@ -130,8 +130,8 @@ function StepNode({ data }: NodeProps<StepNodeData>) {
             data.step.scan.critical > 0 || data.step.scan.high > 0
               ? "text-destructive"
               : data.step.scan.medium > 0
-                ? "text-amber-500"
-                : "text-emerald-500",
+                ? "text-warn"
+                : "text-ok",
           )}
         >
           {data.step.scan.critical + data.step.scan.high + data.step.scan.medium + data.step.scan.low === 0
@@ -173,7 +173,7 @@ function StepNode({ data }: NodeProps<StepNodeData>) {
           </Badge>
         )}
         {data.step.continueOnError && (
-          <Badge variant="outline" className="border-amber-500/60 text-[10px] text-amber-500">
+          <Badge variant="outline" className="border-warn/60 text-[10px] text-warn">
             <AlertTriangle className="mr-1 h-2.5 w-2.5" />
             may fail
           </Badge>
@@ -189,16 +189,16 @@ function StepNode({ data }: NodeProps<StepNodeData>) {
 
 function ApprovalNode({ data }: NodeProps<ApprovalNodeData>) {
   return (
-    <div className="w-56 rounded-lg border border-amber-500/60 bg-amber-500/5 p-3 shadow-sm">
-      <Handle type="target" position={Position.Top} className="!h-2 !w-2 !bg-amber-500" />
+    <div className="w-56 rounded-lg border border-warn/60 bg-warn/5 p-3 shadow-sm">
+      <Handle type="target" position={Position.Top} className="!h-2 !w-2 !bg-warn" />
       <div className="flex items-center gap-2">
-        <ShieldCheck className="h-3.5 w-3.5 text-amber-500" />
-        <p className="text-xs font-medium text-amber-500">Approval</p>
+        <ShieldCheck className="h-3.5 w-3.5 text-warn" />
+        <p className="text-xs font-medium text-warn">Approval</p>
       </div>
       <p className="mt-1 text-[10px] text-muted-foreground">
         A person approves before {data.environmentName} is released.
       </p>
-      <Handle type="source" position={Position.Bottom} className="!h-2 !w-2 !bg-amber-500" />
+      <Handle type="source" position={Position.Bottom} className="!h-2 !w-2 !bg-warn" />
     </div>
   );
 }

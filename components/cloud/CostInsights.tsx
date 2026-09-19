@@ -65,11 +65,11 @@ function UtilizationBar({ pct, label, detail }: { pct: number; label: string; de
     <div className="space-y-1">
       <div className="flex items-center justify-between text-[11px]">
         <span className="font-medium">{label}</span>
-        <span className={cn("tabular-nums", poor ? "text-amber-500" : "text-emerald-500")}>{pct.toFixed(1)}%</span>
+        <span className={cn("tabular-nums", poor ? "text-warn" : "text-ok")}>{pct.toFixed(1)}%</span>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-muted">
         <div
-          className={cn("h-full rounded-full", poor ? "bg-amber-500" : "bg-emerald-500")}
+          className={cn("h-full rounded-full", poor ? "bg-warn" : "bg-ok")}
           style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
         />
       </div>
@@ -145,7 +145,7 @@ export function CostExtrasPanel({
             {data.credits.map((c, i) => (
               <div key={`${c.service}-${i}`} className="flex items-center justify-between text-[11px]">
                 <span className="truncate">{c.service}</span>
-                <span className={cn("tabular-nums", c.cost < 0 ? "text-emerald-500" : "")}>
+                <span className={cn("tabular-nums", c.cost < 0 ? "text-ok" : "")}>
                   {fmtMoney(c.cost, c.currency)}
                 </span>
               </div>
@@ -188,7 +188,7 @@ export function CostExtrasPanel({
               <div key={a.id} className="space-y-0.5">
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="truncate font-medium">{a.service}</span>
-                  <span className="tabular-nums text-amber-500">
+                  <span className="tabular-nums text-warn">
                     +{fmtMoney(a.totalImpact, currency)}
                     {a.impactPct != null ? ` (+${a.impactPct.toFixed(0)}%)` : ""}
                   </span>
@@ -241,7 +241,7 @@ export function CostSignalsPanel({ accountId, period }: { accountId: string; per
   return (
     <Section icon={Server} title={`Worth a look (${signals.length})`}>
       {priced.length > 0 && (
-        <div className="rounded-md bg-emerald-500/10 px-2 py-1.5 text-[11px] text-emerald-400">
+        <div className="rounded-md bg-ok/10 px-2 py-1.5 text-[11px] text-ok">
           {fmtMoney(pricedTotal, priced[0]!.currency ?? "USD")}/month across {priced.length} resource
           {priced.length === 1 ? "" : "s"} — priced by the provider, not by us.
         </div>
@@ -263,7 +263,7 @@ export function CostSignalsPanel({ accountId, period }: { accountId: string; per
             </div>
             <span className="shrink-0 text-[10px] tabular-nums">
               {s.estimatedMonthlySaving != null ? (
-                <span className="text-emerald-500">{fmtMoney(s.estimatedMonthlySaving, s.currency ?? "USD")}/mo</span>
+                <span className="text-ok">{fmtMoney(s.estimatedMonthlySaving, s.currency ?? "USD")}/mo</span>
               ) : (
                 <span className="text-muted-foreground">not priced</span>
               )}
@@ -279,7 +279,7 @@ export function CostSignalsPanel({ accountId, period }: { accountId: string; per
 
 const SEVERITY_STYLE: Record<string, string> = {
   high: "border-destructive/40 text-destructive",
-  medium: "border-amber-500/40 text-amber-500",
+  medium: "border-warn/40 text-warn",
   low: "border-border/60 text-muted-foreground",
 };
 
@@ -289,7 +289,7 @@ function AnalysisBody({ analysis }: { analysis: CostAnalysis }) {
       <p className="text-xs leading-relaxed text-foreground">{analysis.summary}</p>
 
       {analysis.pricedMonthlySaving && (
-        <div className="rounded-md bg-emerald-500/10 px-2.5 py-2 text-[11px] text-emerald-400">
+        <div className="rounded-md bg-ok/10 px-2.5 py-2 text-[11px] text-ok">
           {fmtMoney(analysis.pricedMonthlySaving.amount, analysis.pricedMonthlySaving.currency)}/month is priced by
           the provider across {analysis.pricedMonthlySaving.from} resource
           {analysis.pricedMonthlySaving.from === 1 ? "" : "s"}. Everything else below is deliberately unpriced.
@@ -330,7 +330,7 @@ function AnalysisBody({ analysis }: { analysis: CostAnalysis }) {
               <div className="flex flex-wrap items-center gap-1 text-[9px] uppercase tracking-wide text-muted-foreground">
                 {/* FACT vs INFERENCE is the whole contract with the reader:
                     a correlation must never be shown as a cause. */}
-                <span className={cn("rounded border px-1", f.label === "FACT" ? "border-emerald-500/40 text-emerald-500" : "border-border/60")}>
+                <span className={cn("rounded border px-1", f.label === "FACT" ? "border-ok/40 text-ok" : "border-border/60")}>
                   {f.label}
                 </span>
                 {f.service && <span className="rounded border border-border/60 px-1">{f.service}</span>}
@@ -360,7 +360,7 @@ function AnalysisBody({ analysis }: { analysis: CostAnalysis }) {
                 <span className="text-[11px] font-medium">{r.title}</span>
                 <span className="shrink-0 text-[10px] tabular-nums">
                   {r.estimatedMonthlySaving != null ? (
-                    <span className="text-emerald-500">
+                    <span className="text-ok">
                       {fmtMoney(r.estimatedMonthlySaving, r.currency ?? "USD")}/mo
                     </span>
                   ) : (
@@ -380,7 +380,7 @@ function AnalysisBody({ analysis }: { analysis: CostAnalysis }) {
                 <span className="rounded border border-border/60 px-1">{r.effort} effort</span>
                 {r.resourceId && <span className="rounded border border-border/60 px-1">{r.resourceId}</span>}
               </div>
-              {r.risk && <div className="text-[10px] text-amber-500/90">Risk: {r.risk}</div>}
+              {r.risk && <div className="text-[10px] text-warn/90">Risk: {r.risk}</div>}
             </div>
           ))}
         </div>
@@ -389,8 +389,8 @@ function AnalysisBody({ analysis }: { analysis: CostAnalysis }) {
       {/* The validator's own report. Hiding what it dropped would make the
           guarantee unverifiable to the person acting on the rest. */}
       {analysis.warnings.length > 0 && (
-        <div className="space-y-1 rounded-md border border-amber-500/30 bg-amber-500/5 p-2">
-          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-amber-500">
+        <div className="space-y-1 rounded-md border border-warn/30 bg-warn/5 p-2">
+          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-warn">
             <Ban className="h-3 w-3" /> Dropped before you saw it
           </div>
           <ul className="space-y-0.5 text-[10px] leading-relaxed text-muted-foreground">
@@ -495,7 +495,7 @@ export function CostAnalysisPanel({
             inventory, then explains what is driving the cost and what to change.
           </div>
           <div className="flex items-start gap-1.5 text-[10px] leading-relaxed text-muted-foreground">
-            <Check className="mt-0.5 h-3 w-3 shrink-0 text-emerald-500" />
+            <Check className="mt-0.5 h-3 w-3 shrink-0 text-ok" />
             <span>
               Nothing here is applied for you, and no saving is quoted unless the provider priced it. Opening this tab
               costs nothing — the model only runs when you press the button.

@@ -49,7 +49,7 @@ export const toast = {
 const VARIANT_ICON = { error: AlertCircle, success: CheckCircle2, info: Info } as const;
 const VARIANT_ACCENT: Record<ToastVariant, string> = {
   error: "text-destructive",
-  success: "text-emerald-500",
+  success: "text-ok",
   info: "text-primary",
 };
 

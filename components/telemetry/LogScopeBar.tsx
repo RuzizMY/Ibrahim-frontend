@@ -12,7 +12,7 @@
 import { useMemo } from "react";
 import { FileText, Server } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { useInfraNodes } from "@/hooks/api/useInfra";
 import { useTelemetryCollectors } from "@/hooks/api/useTelemetry";
 import type { LogSourceKind, TelemetryFilter } from "@/lib/api/endpoints/telemetry";
@@ -89,6 +89,13 @@ export function useNodeNames(): (id: string) => string {
   }, [nodes.data]);
 }
 
+/** FilterChips look: active = elev-3 fill + fg, inactive = no fill, fg-subtle. */
+const chipClass = (active: boolean) =>
+  cn(
+    "shrink-0 whitespace-nowrap rounded-md px-2 py-1 text-xs transition-colors duration-200",
+    active ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
+  );
+
 function ToggleRow({
   icon: Icon,
   label,
@@ -106,32 +113,32 @@ function ToggleRow({
 }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="flex w-16 shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-        <Icon className="h-3.5 w-3.5" />
+      <span className="flex w-16 shrink-0 items-center gap-1.5 text-xs text-fg-subtle">
+        <Icon className="size-3.5" />
         {label}
       </span>
       {/* scrolls sideways (trackpad, shift+wheel) with the scrollbar hidden */}
       <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <Button
-          size="sm"
-          variant={value === null ? "default" : "outline"}
-          className="h-7 shrink-0 px-2.5 text-xs"
+        <button
+          type="button"
+          aria-pressed={value === null}
+          className={chipClass(value === null)}
           onClick={() => onChange(null)}
         >
           {allLabel}
-        </Button>
+        </button>
         {items.map((item) => (
-          <Button
+          <button
             key={item.id}
-            size="sm"
-            variant={value === item.id ? "default" : "outline"}
-            className="h-7 shrink-0 px-2.5 text-xs"
+            type="button"
+            aria-pressed={value === item.id}
+            className={cn(chipClass(value === item.id), "font-mono")}
             title={item.hint}
             // a second click on the active button goes back to "All"
             onClick={() => onChange(value === item.id ? null : item.id)}
           >
             {item.label}
-          </Button>
+          </button>
         ))}
       </div>
     </div>
@@ -197,7 +204,7 @@ export function LogScopeBar({
   if (lockNode ? !sources.length : !nodes.length) return null;
 
   return (
-    <div className="space-y-1.5 border-b border-border/60 px-4 py-2">
+    <div className="space-y-1.5 border-b border-border px-3 py-2">
       {!lockNode && (
         <ToggleRow
           icon={Server}

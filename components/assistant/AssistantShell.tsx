@@ -219,8 +219,8 @@ export function AssistantShell() {
                 variant="outline"
                 className={
                   activeModel.meta?.selfHosted
-                    ? "border-emerald-500 text-emerald-500"
-                    : "border-amber-500 text-amber-500"
+                    ? "border-ok text-ok"
+                    : "border-warn text-warn"
                 }
                 title={activeModel.model.source.kind === "provider" ? activeModel.model.source.modelId : ""}
               >

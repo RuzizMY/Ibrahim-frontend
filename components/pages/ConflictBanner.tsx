@@ -22,8 +22,8 @@ export function ConflictBanner({
   const blocking = variant === "conflict";
 
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
-      <span className="flex-1 text-amber-500">
+    <div className="flex items-center gap-3 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-sm">
+      <span className="flex-1 text-warn">
         {blocking
           ? "Autosave paused — this page changed while you were editing. Reload to continue."
           : "Someone else edited this page. Reload to see their changes."}

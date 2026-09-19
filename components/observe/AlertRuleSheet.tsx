@@ -134,7 +134,7 @@ function MetricGuideBody({
             "h-4 gap-0.5 px-1 text-[10px]",
             guide.direction === "info"
               ? "border-border/60 text-muted-foreground"
-              : "border-amber-500/50 text-amber-500",
+              : "border-warn/50 text-warn",
           )}
         >
           <DirIcon className="h-2.5 w-2.5" />
@@ -388,7 +388,7 @@ export function AlertRuleSheet({
 
         <div className="flex-1 overflow-y-auto px-6 py-4 grid gap-5 content-start">
           {metricKeys.length === 0 && (
-            <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-500">
+            <div className="rounded-lg border border-warn/40 bg-warn/5 px-3 py-2 text-xs text-warn">
               This service maps no metrics yet — map one before building a rule.
             </div>
           )}
@@ -497,7 +497,7 @@ export function AlertRuleSheet({
             {/* A threshold outside the metric's range is not a strict rule — it is
                 a rule with only one possible answer, and it never resolves. */}
             {rangeWarning && (
-              <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-500">
+              <div className="flex items-start gap-2 rounded-md border border-warn/40 bg-warn/5 px-3 py-2 text-[11px] text-warn">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>{rangeWarning}</span>
               </div>

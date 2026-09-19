@@ -84,7 +84,7 @@ export function TraceWaterfall({
               {/* a partial trace is normal — say so rather than drawing a fake parent */}
               {span.orphan && (
                 <AlertTriangle
-                  className="h-3 w-3 shrink-0 text-amber-500"
+                  className="h-3 w-3 shrink-0 text-warn"
                   aria-label="Parent span not received — reparented to the root"
                 />
               )}
@@ -112,7 +112,7 @@ export function TraceWaterfall({
       })}
 
       {trace.truncated && (
-        <p className="px-3 py-2 text-xs text-amber-500">
+        <p className="px-3 py-2 text-xs text-warn">
           This trace has more spans than the waterfall reads ({trace.spanCount} shown). The tail is not
           displayed.
         </p>

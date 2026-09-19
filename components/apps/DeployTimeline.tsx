@@ -31,12 +31,12 @@ import type {
 export const PHASE_META: Record<AppEventPhase, { label: string; icon: LucideIcon; tone: string }> = {
   pending: { label: "Waiting", icon: Clock, tone: "text-muted-foreground" },
   queued: { label: "Queued", icon: Clock, tone: "text-muted-foreground" },
-  building: { label: "Building", icon: Loader2, tone: "text-amber-500" },
-  testing: { label: "Testing", icon: Loader2, tone: "text-amber-500" },
-  packaging: { label: "Packaging", icon: Package, tone: "text-amber-500" },
-  deploying: { label: "Deploying", icon: Rocket, tone: "text-amber-500" },
-  health_check: { label: "Health check", icon: Stethoscope, tone: "text-amber-500" },
-  success: { label: "Live", icon: Check, tone: "text-emerald-500" },
+  building: { label: "Building", icon: Loader2, tone: "text-warn" },
+  testing: { label: "Testing", icon: Loader2, tone: "text-warn" },
+  packaging: { label: "Packaging", icon: Package, tone: "text-warn" },
+  deploying: { label: "Deploying", icon: Rocket, tone: "text-warn" },
+  health_check: { label: "Health check", icon: Stethoscope, tone: "text-warn" },
+  success: { label: "Live", icon: Check, tone: "text-ok" },
   failed: { label: "Failed", icon: X, tone: "text-destructive" },
   canceled: { label: "Canceled", icon: TriangleAlert, tone: "text-muted-foreground" },
   rolled_back: { label: "Rolled back", icon: Undo2, tone: "text-muted-foreground" },
@@ -89,13 +89,13 @@ function EventRow({ event, last }: { event: AppDeployEvent; last: boolean }) {
           failed
             ? "border-destructive"
             : running
-              ? "border-amber-500"
+              ? "border-warn"
               : event.status === "skipped"
                 ? "border-muted-foreground/40"
-                : "border-emerald-500"
+                : "border-ok"
         )}
       >
-        {running && <CircleDot className="h-2 w-2 animate-pulse text-amber-500" />}
+        {running && <CircleDot className="h-2 w-2 animate-pulse text-warn" />}
       </span>
 
       <div className="min-w-0 flex-1">

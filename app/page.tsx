@@ -28,11 +28,8 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   Legend,
   Line,
-  Pie,
-  PieChart,
   ReferenceLine,
   ResponsiveContainer,
   ComposedChart,
@@ -40,7 +37,6 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -48,9 +44,37 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { QueryState } from "@/components/api/QueryState";
+import {
+  EdgeFade,
+  Eyebrow,
+  FilterChips,
+  FocusRow,
+  Frame,
+  KpiTile,
+  LiveIndicator,
+  Meta,
+  Panel,
+  Pill,
+  StatusDot,
+  StatusMix,
+  StatusPill,
+  Widget,
+  type Status,
+} from "@/components/ops";
+import {
+  barFill,
+  chartAxis,
+  chartBar,
+  chartGrid,
+  chartLegend,
+  chartLine,
+  chartSeam,
+  chartTooltip,
+} from "@/lib/chart-theme";
+import { useAuthStore } from "@/lib/auth-store";
+import { cn } from "@/lib/utils";
 import { DashboardView } from "@/components/dashboards/DashboardView";
 import { FleetAgentMonitor } from "@/components/infra/FleetAgentMonitor";
 import {
@@ -86,23 +110,20 @@ const RESERVED_METRIC_KEYS = ["latency", "requests", "errors"];
 
 /** Status colours are reserved — never reused as a "series 4". */
 const C = {
-  ok: "var(--chart-2)",
-  fail: "var(--destructive)",
-  warn: "var(--chart-3)",
-  info: "var(--chart-1)",
-  muted: "var(--muted-foreground)",
+  ok: "var(--ok)",
+  fail: "var(--error)",
+  warn: "var(--warn)",
+  info: "var(--info)",
+  deploy: "var(--deploy)",
+  muted: "var(--fg-subtle)",
 } as const;
 
 const TOOLTIP = {
-  contentStyle: {
-    backgroundColor: "var(--card)",
-    borderColor: "var(--border)",
-    borderRadius: "8px",
-    fontSize: "12px",
-  },
-  itemStyle: { color: "var(--foreground)" },
-  labelStyle: { color: "var(--muted-foreground)" },
+  contentStyle: chartTooltip.contentStyle,
+  itemStyle: chartTooltip.itemStyle,
+  labelStyle: chartTooltip.labelStyle,
 } as const;
+
 
 // ── shaping helpers ─────────────────────────────────────────────────────────
 
@@ -217,7 +238,7 @@ function statusRank(status: string | undefined): number {
   return 2;
 }
 
-function statusTone(status: string | undefined): Tone {
+function toneOf(status: string | undefined): Tone {
   const rank = statusRank(status);
   return rank === 0 ? "bad" : rank === 1 ? "warn" : rank === 3 ? "good" : "default";
 }
@@ -250,11 +271,12 @@ function toErrorSeries(v: unknown): { time: string; errors: number }[] {
 
 type Tone = "default" | "good" | "warn" | "bad";
 
-const TONE_TEXT: Record<Tone, string> = {
-  default: "",
-  good: "text-emerald-500",
-  warn: "text-amber-500",
-  bad: "text-destructive",
+/** Page tone → frame status tone (STYLING_WEB.md §2.2). */
+const TONE_STATUS: Record<Tone, Status> = {
+  default: "neutral",
+  good: "ok",
+  warn: "warn",
+  bad: "error",
 };
 
 const TONE_STROKE: Record<Tone, string> = {
@@ -264,7 +286,10 @@ const TONE_STROKE: Record<Tone, string> = {
   bad: C.fail,
 };
 
-/** A headline number, its context line, and (optionally) its own shape over time. */
+/**
+ * A headline number: state dot + label, the value in fg (colour lives in the
+ * dot, never the number), a mono context line, and an optional sparkline.
+ */
 function Kpi({
   label,
   icon: Icon,
@@ -285,46 +310,42 @@ function Kpi({
   const id = `spark-${label.replace(/\W+/g, "-").toLowerCase()}`;
   const stroke = TONE_STROKE[tone];
   return (
-    <Card className="overflow-hidden">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          {label}
-        </CardTitle>
-        <Icon className={`h-4 w-4 ${tone === "default" ? "text-muted-foreground" : TONE_TEXT[tone]}`} />
-      </CardHeader>
-      <CardContent className="pb-3">
-        <div className={`text-2xl font-bold tabular-nums ${TONE_TEXT[tone]}`}>{value}</div>
-        <p className="mt-1 truncate text-xs text-muted-foreground">{hint}</p>
-        {spark && spark.length > 0 ? (
-          <div className="-mx-2 mt-3 h-10">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={spark} margin={{ top: 2, right: 4, bottom: 0, left: 4 }}>
-                <defs>
-                  <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={stroke} stopOpacity={0.35} />
-                    <stop offset="100%" stopColor={stroke} stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <Tooltip {...TOOLTIP} cursor={{ stroke: "var(--border)" }} />
-                <Area
-                  type="monotone"
-                  dataKey={sparkKey}
-                  stroke={stroke}
-                  strokeWidth={2}
-                  fill={`url(#${id})`}
-                  dot={false}
-                  isAnimationActive={false}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        ) : null}
-      </CardContent>
-    </Card>
+    <div className="surface-highlight flex flex-col rounded-lg border border-border bg-card p-3.5">
+      <div className="flex items-center gap-2 text-[11px] text-fg-subtle">
+        <StatusDot status={TONE_STATUS[tone]} />
+        <span className="truncate">{label}</span>
+        <Icon className="ml-auto size-3.5 shrink-0" />
+      </div>
+      <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">{value}</p>
+      <p className="mt-0.5 truncate font-mono text-[11px] text-fg-subtle">{hint}</p>
+      {spark && spark.length > 0 ? (
+        <div className="-mx-1 mt-auto h-8 pt-2">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={spark} margin={{ top: 2, right: 2, bottom: 0, left: 2 }}>
+              <defs>
+                <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={stroke} stopOpacity={0.28} />
+                  <stop offset="100%" stopColor={stroke} stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <Tooltip {...TOOLTIP} cursor={{ stroke: "var(--border-strong)" }} />
+              <Area
+                type="monotone"
+                dataKey={sparkKey}
+                stroke={stroke}
+                fill={`url(#${id})`}
+                isAnimationActive={false}
+                {...chartLine}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
-/** One SLO number against the target the service declared. */
+/** One SLO number against the target the service declared — a nested elev-2 tile. */
 function SloTile({
   label,
   value,
@@ -337,22 +358,51 @@ function SloTile({
   tone?: Tone;
 }) {
   return (
-    <div className="rounded-lg border border-border/60 bg-muted/30 p-3">
-      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className={`mt-1 text-xl font-bold tabular-nums ${TONE_TEXT[tone]}`}>{value}</p>
-      <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{target}</p>
-    </div>
+    <KpiTile
+      label={label}
+      value={value}
+      hint={target}
+      status={TONE_STATUS[tone]}
+      className="[&>p:first-of-type]:text-xl"
+    />
   );
 }
 
-function LegendDot({ color, children }: { color: string; children: React.ReactNode }) {
+/** A chart section: raised card, title-left / meta-right header. */
+function Section({
+  title,
+  meta,
+  icon,
+  className,
+  children,
+}: {
+  title: string;
+  meta?: React.ReactNode;
+  icon?: LucideIcon;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const Icon = icon;
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
+    <Widget
+      title={title}
+      meta={meta}
+      icon={Icon ? <Icon /> : undefined}
+      className={cn("bg-card backdrop-blur-none", className)}
+    >
       {children}
-    </span>
+    </Widget>
   );
 }
+
+/** The empty-plot line inside a chart panel. */
+function NoSeries({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex h-full items-center justify-center font-mono text-[11px] text-fg-subtle">{children}</div>
+  );
+}
+
+type ActivityFilter = "all" | "deploy" | "run" | "alert";
 
 // ── page ────────────────────────────────────────────────────────────────────
 
@@ -367,6 +417,8 @@ function DefaultOverview() {
   // it reads and over what window. Everything else is a fixed workspace rollup.
   const [focusId, setFocusId] = useState<string | null>(null);
   const [range, setRange] = useState<ObserveRange>("6h");
+  const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
+  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
 
   // Overview endpoint sets Cache-Control: max-age=15 — poll to match.
   const overview = useOverview();
@@ -427,11 +479,6 @@ function DefaultOverview() {
     (s) => s.status === "down" || s.status === "unhealthy" || s.status === "critical",
   ).length;
   const servicesDegraded = serviceItems.length - servicesHealthy - servicesDown;
-  const serviceDonut = [
-    { name: "Healthy", value: servicesHealthy, color: C.ok },
-    { name: "Degraded", value: Math.max(servicesDegraded, 0), color: C.warn },
-    { name: "Down", value: servicesDown, color: C.fail },
-  ].filter((s) => s.value > 0);
   const availability = serviceItems.length > 0 ? (servicesHealthy / serviceItems.length) * 100 : null;
 
   /** Worst status first, so the default focus is whatever needs looking at. */
@@ -636,25 +683,38 @@ function DefaultOverview() {
     tone: c.sla.resolution === "breached" || c.priority === "P1" ? "bad" : c.sla.resolution === "at_risk" ? "warn" : "default",
   })) satisfies { id: string; label: string; meta: string; tone?: Tone }[];
 
+  const visibleActivity = activityFilter === "all" ? activity : activity.filter((e) => e.kind === activityFilter);
+  const activityCounts = {
+    deploy: activity.filter((e) => e.kind === "deploy").length,
+    run: activity.filter((e) => e.kind === "run").length,
+    alert: activity.filter((e) => e.kind === "alert").length,
+  };
+
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-bold tracking-tight">Overview</h1>
-          <p className="text-muted-foreground">
-            Delivery, reliability and capacity across the workspace — last 7 days.
+    <div className="space-y-3 p-6">
+      {/* Page header — title, one muted line, live state on the right. */}
+      <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
+        <div className="min-w-0">
+          <Eyebrow>{workspace?.slug ?? "workspace"} · last 7 days</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Overview</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            Delivery, reliability and capacity across the workspace.
           </p>
         </div>
-        <div className="flex items-center gap-4">
-          <LegendDot color={clusterHealth === "green" || clusterHealth === "healthy" ? C.ok : C.muted}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Pill className="gap-2 font-mono text-[11px]">
+            <StatusDot status={clusterHealth === "green" || clusterHealth === "healthy" ? "ok" : "neutral"} />
             cluster {clusterHealth}
-          </LegendDot>
-          <LegendDot color={runningNow > 0 ? C.info : C.muted}>{runningNow} runs in flight</LegendDot>
+          </Pill>
+          <Pill className="gap-2 font-mono text-[11px]">
+            <StatusDot status={runningNow > 0 ? "deploy" : "neutral"} pulse={runningNow > 0} />
+            {runningNow} runs in flight
+          </Pill>
         </div>
       </div>
 
       {/* KPI row — the six numbers an operator opens this page for. */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
         <Kpi
           label="Active alerts"
           icon={ShieldAlert}
@@ -698,34 +758,29 @@ function DefaultOverview() {
           label="MTTR"
           icon={Timer}
           value={duration(mttrMs)}
-          hint="mean time to resolve an alert"
+          hint="mean time to resolve"
           tone={mttrMs === null ? "default" : mttrMs > 3 * 3600_000 ? "warn" : "good"}
         />
       </div>
 
       {/* Monitored services — the headline of this page. One service in focus,
-          picked from the dropdown in the card header; the rail is the fleet. */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 pb-3">
-            <div className="min-w-0">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Radio className={`h-4 w-4 ${TONE_TEXT[statusTone(focusService?.status)] || "text-muted-foreground"}`} />
-                {focusService ? focusService.name : "Service monitor"}
-              </CardTitle>
-              <CardDescription>
-                {focusService
-                  ? `${focusService.env} · ${focusService.status} · scraped ${relTime(focusService.lastScrapeAt)}`
-                  : "No monitored service yet."}
-              </CardDescription>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
+          framed as a window onto workspace / env / service; the rail is the fleet. */}
+      <div className="grid gap-3 lg:grid-cols-3">
+        <Frame
+          className="lg:col-span-2"
+          crumbs={[
+            workspace?.slug ?? "workspace",
+            focusService?.env ?? "services",
+            focusService?.name ?? "service monitor",
+          ]}
+          right={
+            <>
               <Select
                 value={focusService?.id ?? null}
                 onValueChange={(v) => setFocusId(v ?? null)}
                 disabled={serviceItems.length === 0}
               >
-                <SelectTrigger size="sm" className="w-[190px] text-xs">
+                <SelectTrigger size="sm" className="h-6 w-[170px] font-sans text-xs">
                   <SelectValue placeholder="Pick a service" />
                 </SelectTrigger>
                 <SelectContent>
@@ -737,7 +792,7 @@ function DefaultOverview() {
                 </SelectContent>
               </Select>
               <Select value={range} onValueChange={(v) => setRange((v as ObserveRange) ?? "6h")}>
-                <SelectTrigger size="sm" className="w-[80px] text-xs">
+                <SelectTrigger size="sm" className="h-6 w-[72px] font-mono text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -748,253 +803,232 @@ function DefaultOverview() {
                   ))}
                 </SelectContent>
               </Select>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <QueryState
-              isLoading={services.isLoading}
-              isError={services.isError}
-              error={services.error}
-              isEmpty={serviceItems.length === 0}
-              emptyIcon={Activity}
-              emptyTitle="No monitored services"
-              emptyText="Promote a detected service on /observe to start tracking its SLO."
-              onRetry={() => services.refetch()}
-            >
-              <>
-                {/* SLO reads, each against the target the service declared. */}
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                  <SloTile
-                    label="Uptime"
-                    value={focusUptime === null ? "—" : pct(focusUptime, 2)}
-                    target={slo ? `target ${pct(slo.uptimePct, 2)}` : "no target set"}
-                    tone={
-                      focusUptime === null || !slo
-                        ? "default"
-                        : focusUptime >= slo.uptimePct
-                          ? "good"
-                          : focusUptime >= slo.uptimePct - 1
-                            ? "warn"
-                            : "bad"
-                    }
+            </>
+          }
+        >
+          <QueryState
+            isLoading={services.isLoading}
+            isError={services.isError}
+            error={services.error}
+            isEmpty={serviceItems.length === 0}
+            emptyIcon={Activity}
+            emptyTitle="No monitored services"
+            emptyText="Promote a detected service on /observe to start tracking its SLO."
+            onRetry={() => services.refetch()}
+          >
+            <>
+              {focusService ? (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <StatusPill status={TONE_STATUS[toneOf(focusService.status)]}>{focusService.status}</StatusPill>
+                  <Meta
+                    parts={[
+                      `scraped ${relTime(focusService.lastScrapeAt)}`,
+                      focusMetrics.data?.step ? `${focusMetrics.data.step}s buckets` : null,
+                    ]}
                   />
-                  <SloTile
-                    label="Error rate"
-                    value={focusErrRate === null ? "—" : pct(focusErrRate, 2)}
-                    target={slo ? `budget ${pct(slo.errorRatePct, 2)}` : "no target set"}
-                    tone={
-                      focusErrRate === null || !slo
-                        ? "default"
-                        : focusErrRate <= slo.errorRatePct
-                          ? "good"
-                          : focusErrRate <= slo.errorRatePct * 2
-                            ? "warn"
-                            : "bad"
-                    }
-                  />
-                  <SloTile
-                    label="p95 latency"
-                    value={ms(focusP95)}
-                    target={slo ? `target ${ms(slo.p95LatencyMs)}` : "no target set"}
-                    tone={
-                      focusP95 === null || !slo
-                        ? "default"
-                        : focusP95 <= slo.p95LatencyMs
-                          ? "good"
-                          : focusP95 <= slo.p95LatencyMs * 1.5
-                            ? "warn"
-                            : "bad"
-                    }
-                  />
-                  <SloTile
-                    label="Throughput"
-                    value={focusRps === null ? "—" : `${focusRps.toFixed(focusRps < 10 ? 2 : 0)}/s`}
-                    target={`over the last ${range}`}
-                  />
+                  {focusService.lastScrapeError ? (
+                    <span className="truncate font-mono text-[11px] text-error">{focusService.lastScrapeError}</span>
+                  ) : null}
                 </div>
+              ) : null}
 
-                <QueryState
-                  isLoading={focusMetrics.isLoading}
-                  isError={focusMetrics.isError}
-                  error={focusMetrics.error}
-                  isEmpty={focusEmpty}
-                  emptyIcon={Activity}
-                  emptyTitle="No metrics in this window"
-                  emptyText="The service maps no series for this range, or has not been scraped yet."
-                  onRetry={() => focusMetrics.refetch()}
-                >
-                  <div className="grid gap-4 md:grid-cols-2">
-                    {/* Latency — percentiles share one axis, so they belong on one chart. */}
-                    <div>
-                      <p className="mb-1 text-xs font-medium text-muted-foreground">Latency (ms)</p>
-                      <div className="h-[190px] w-full">
-                        {latencyRows.length === 0 ? (
-                          <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
-                            no latency series mapped
-                          </div>
-                        ) : (
-                          <ResponsiveContainer width="100%" height="100%">
-                            <ComposedChart data={latencyRows} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
-                              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                              <XAxis dataKey="time" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} minTickGap={28} />
-                              <YAxis stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} width={38} />
-                              <Tooltip {...TOOLTIP} />
-                              <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 11, color: "var(--muted-foreground)" }} />
-                              {slo ? (
-                                <ReferenceLine
-                                  y={slo.p95LatencyMs}
-                                  stroke={C.fail}
-                                  strokeDasharray="4 4"
-                                  label={{ value: "p95 target", fill: "var(--muted-foreground)", fontSize: 10, position: "insideTopRight" }}
-                                />
-                              ) : null}
-                              <Line type="monotone" dataKey="p50" name="p50" stroke={C.info} strokeWidth={2} dot={false} connectNulls />
-                              <Line type="monotone" dataKey="p95" name="p95" stroke={C.warn} strokeWidth={2} dot={false} connectNulls />
-                              <Line type="monotone" dataKey="p99" name="p99" stroke="var(--chart-5)" strokeWidth={2} dot={false} connectNulls />
-                            </ComposedChart>
-                          </ResponsiveContainer>
-                        )}
-                      </div>
+              {/* SLO reads, each against the target the service declared. */}
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <SloTile
+                  label="Uptime"
+                  value={focusUptime === null ? "—" : pct(focusUptime, 2)}
+                  target={slo ? `target ${pct(slo.uptimePct, 2)}` : "no target set"}
+                  tone={
+                    focusUptime === null || !slo
+                      ? "default"
+                      : focusUptime >= slo.uptimePct
+                        ? "good"
+                        : focusUptime >= slo.uptimePct - 1
+                          ? "warn"
+                          : "bad"
+                  }
+                />
+                <SloTile
+                  label="Error rate"
+                  value={focusErrRate === null ? "—" : pct(focusErrRate, 2)}
+                  target={slo ? `budget ${pct(slo.errorRatePct, 2)}` : "no target set"}
+                  tone={
+                    focusErrRate === null || !slo
+                      ? "default"
+                      : focusErrRate <= slo.errorRatePct
+                        ? "good"
+                        : focusErrRate <= slo.errorRatePct * 2
+                          ? "warn"
+                          : "bad"
+                  }
+                />
+                <SloTile
+                  label="p95 latency"
+                  value={ms(focusP95)}
+                  target={slo ? `target ${ms(slo.p95LatencyMs)}` : "no target set"}
+                  tone={
+                    focusP95 === null || !slo
+                      ? "default"
+                      : focusP95 <= slo.p95LatencyMs
+                        ? "good"
+                        : focusP95 <= slo.p95LatencyMs * 1.5
+                          ? "warn"
+                          : "bad"
+                  }
+                />
+                <SloTile
+                  label="Throughput"
+                  value={focusRps === null ? "—" : `${focusRps.toFixed(focusRps < 10 ? 2 : 0)}/s`}
+                  target={`over the last ${range}`}
+                />
+              </div>
+
+              <QueryState
+                isLoading={focusMetrics.isLoading}
+                isError={focusMetrics.isError}
+                error={focusMetrics.error}
+                isEmpty={focusEmpty}
+                emptyIcon={Activity}
+                emptyTitle="No metrics in this window"
+                emptyText="The service maps no series for this range, or has not been scraped yet."
+                onRetry={() => focusMetrics.refetch()}
+              >
+                <div className="grid gap-3 md:grid-cols-2">
+                  {/* Latency — percentiles share one axis, so they belong on one chart. */}
+                  <Panel title="Latency" meta={`ms · ${range}`}>
+                    <div className="h-[180px] w-full">
+                      {latencyRows.length === 0 ? (
+                        <NoSeries>no latency series mapped</NoSeries>
+                      ) : (
+                        <ResponsiveContainer width="100%" height="100%">
+                          <ComposedChart data={latencyRows} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+                            <CartesianGrid {...chartGrid} />
+                            <XAxis dataKey="time" {...chartAxis} minTickGap={28} />
+                            <YAxis {...chartAxis} width={38} />
+                            <Tooltip {...TOOLTIP} cursor={chartTooltip.cursor} />
+                            <Legend {...chartLegend} />
+                            {slo ? (
+                              <ReferenceLine
+                                y={slo.p95LatencyMs}
+                                stroke={C.fail}
+                                strokeDasharray="3 3"
+                                label={{ value: "p95 target", fill: "var(--fg-subtle)", fontSize: 10, position: "insideTopRight" }}
+                              />
+                            ) : null}
+                            <Line type="monotone" dataKey="p50" name="p50" stroke="var(--primary)" connectNulls {...chartLine} />
+                            <Line type="monotone" dataKey="p95" name="p95" stroke={C.warn} connectNulls {...chartLine} />
+                            <Line type="monotone" dataKey="p99" name="p99" stroke={C.fail} connectNulls {...chartLine} />
+                          </ComposedChart>
+                        </ResponsiveContainer>
+                      )}
                     </div>
+                  </Panel>
 
-                    {/* Traffic — requests and errors are the same unit, so one axis is honest. */}
-                    <div>
-                      <p className="mb-1 text-xs font-medium text-muted-foreground">
-                        {trafficRows.length === 0 && fallbackKey ? fallbackKey : "Requests vs errors"}
-                      </p>
-                      <div className="h-[190px] w-full">
-                        {trafficRows.length === 0 && fallbackRows.length === 0 ? (
-                          <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
-                            no traffic series mapped
-                          </div>
-                        ) : trafficRows.length > 0 ? (
-                          <ResponsiveContainer width="100%" height="100%">
-                            <ComposedChart data={trafficRows} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
-                              <defs>
-                                <linearGradient id="reqGrad" x1="0" y1="0" x2="0" y2="1">
-                                  <stop offset="0%" stopColor={C.info} stopOpacity={0.3} />
-                                  <stop offset="100%" stopColor={C.info} stopOpacity={0} />
-                                </linearGradient>
-                              </defs>
-                              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                              <XAxis dataKey="time" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} minTickGap={28} />
-                              <YAxis stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} width={38} />
-                              <Tooltip {...TOOLTIP} />
-                              <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 11, color: "var(--muted-foreground)" }} />
-                              <Area type="monotone" dataKey="requests" name="Requests" stroke={C.info} strokeWidth={2} fill="url(#reqGrad)" dot={false} connectNulls />
-                              <Bar dataKey="errors" name="Errors" fill={C.fail} stroke="var(--card)" strokeWidth={2} radius={[3, 3, 0, 0]} />
-                            </ComposedChart>
-                          </ResponsiveContainer>
-                        ) : (
-                          <ResponsiveContainer width="100%" height="100%">
-                            <AreaChart data={fallbackRows} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
-                              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                              <XAxis dataKey="time" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} minTickGap={28} />
-                              <YAxis stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} width={38} />
-                              <Tooltip {...TOOLTIP} />
-                              <Area type="monotone" dataKey="value" name={fallbackKey ?? "value"} stroke={C.info} strokeWidth={2} fillOpacity={0.15} fill={C.info} dot={false} connectNulls />
-                            </AreaChart>
-                          </ResponsiveContainer>
-                        )}
-                      </div>
+                  {/* Traffic — requests and errors are the same unit, so one axis is honest. */}
+                  <Panel
+                    title={trafficRows.length === 0 && fallbackKey ? fallbackKey : "Requests vs errors"}
+                    meta={`count · ${range}`}
+                  >
+                    <div className="h-[180px] w-full">
+                      {trafficRows.length === 0 && fallbackRows.length === 0 ? (
+                        <NoSeries>no traffic series mapped</NoSeries>
+                      ) : trafficRows.length > 0 ? (
+                        <ResponsiveContainer width="100%" height="100%">
+                          <ComposedChart data={trafficRows} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+                            <defs>
+                              <linearGradient id="reqGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.28} />
+                                <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
+                              </linearGradient>
+                            </defs>
+                            <CartesianGrid {...chartGrid} />
+                            <XAxis dataKey="time" {...chartAxis} minTickGap={28} />
+                            <YAxis {...chartAxis} width={38} />
+                            <Tooltip {...TOOLTIP} cursor={chartTooltip.cursor} />
+                            <Legend {...chartLegend} />
+                            <Area type="monotone" dataKey="requests" name="Requests" stroke="var(--primary)" fill="url(#reqGrad)" connectNulls {...chartLine} />
+                            <Bar dataKey="errors" name="Errors" fill={C.fail} {...chartBar} />
+                          </ComposedChart>
+                        </ResponsiveContainer>
+                      ) : (
+                        <ResponsiveContainer width="100%" height="100%">
+                          <AreaChart data={fallbackRows} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+                            <CartesianGrid {...chartGrid} />
+                            <XAxis dataKey="time" {...chartAxis} minTickGap={28} />
+                            <YAxis {...chartAxis} width={38} />
+                            <Tooltip {...TOOLTIP} cursor={chartTooltip.cursor} />
+                            <Area type="monotone" dataKey="value" name={fallbackKey ?? "value"} stroke="var(--primary)" fillOpacity={0.14} fill="var(--primary)" connectNulls {...chartLine} />
+                          </AreaChart>
+                        </ResponsiveContainer>
+                      )}
                     </div>
-                  </div>
-                </QueryState>
+                  </Panel>
+                </div>
+              </QueryState>
 
-                {focusService ? (
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span className="truncate">
-                      {focusMetrics.data?.step ? `${focusMetrics.data.step}s buckets` : ""}
-                      {focusService.lastScrapeError ? ` · ${focusService.lastScrapeError}` : ""}
-                    </span>
-                    <Link href={`/observe/${focusService.id}`} className="shrink-0 text-primary hover:underline">
-                      Open service →
-                    </Link>
-                  </div>
-                ) : null}
-              </>
-            </QueryState>
-          </CardContent>
-        </Card>
+              {focusService ? (
+                <div className="flex justify-end">
+                  <Link
+                    href={`/observe/${focusService.id}`}
+                    className="inline-flex items-center gap-1 font-mono text-[11px] text-primary hover:underline"
+                  >
+                    open service →
+                  </Link>
+                </div>
+              ) : null}
+            </>
+          </QueryState>
+        </Frame>
 
         {/* The fleet beside the focus: mix by status, then every service, worst first. */}
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Service health</CardTitle>
-            <CardDescription>
-              {serviceItems.length > 0
-                ? `${servicesHealthy}/${serviceItems.length} healthy · pick one to inspect`
-                : "Monitored services by reported status."}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <QueryState
-              isLoading={services.isLoading}
-              isError={services.isError}
-              error={services.error}
-              isEmpty={serviceItems.length === 0}
-              emptyIcon={Activity}
-              emptyTitle="No monitored services"
-              emptyText="Promote a detected service to start tracking it."
-              onRetry={() => services.refetch()}
-            >
-              <>
-                <div className="h-[130px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Tooltip {...TOOLTIP} />
-                      <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 11, color: "var(--muted-foreground)" }} />
-                      <Pie
-                        data={serviceDonut}
-                        dataKey="value"
-                        nameKey="name"
-                        innerRadius={34}
-                        outerRadius={52}
-                        paddingAngle={2}
-                        stroke="var(--card)"
-                        strokeWidth={2}
-                      >
-                        {serviceDonut.map((s) => (
-                          <Cell key={s.name} fill={s.color} />
-                        ))}
-                      </Pie>
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-                <div className="max-h-[240px] space-y-1 overflow-y-auto pr-1">
+        <Section
+          title="Service health"
+          icon={Radio}
+          meta={serviceItems.length > 0 ? `${servicesHealthy}/${serviceItems.length} healthy` : undefined}
+        >
+          <QueryState
+            isLoading={services.isLoading}
+            isError={services.isError}
+            error={services.error}
+            isEmpty={serviceItems.length === 0}
+            emptyIcon={Activity}
+            emptyTitle="No monitored services"
+            emptyText="Promote a detected service to start tracking it."
+            onRetry={() => services.refetch()}
+          >
+            <>
+              {/* Status mix as one thin stacked bar — a bar, not a donut (§2.2). */}
+              <StatusMix
+                total={serviceItems.length}
+                segments={[
+                  { status: "ok", label: "healthy", value: servicesHealthy },
+                  { status: "warn", label: "degraded", value: Math.max(servicesDegraded, 0) },
+                  { status: "error", label: "down", value: servicesDown },
+                ]}
+              />
+
+              <EdgeFade className="mt-3 -mx-1">
+                <ul className="max-h-[300px] divide-y divide-border overflow-y-auto py-2">
                   {rankedServices.map((s) => {
-                    const tone = statusTone(s.status);
-                    const active = s.id === focusService?.id;
+                    const st = TONE_STATUS[toneOf(s.status)];
                     return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        onClick={() => setFocusId(s.id)}
-                        className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/60 ${
-                          active ? "bg-muted/70 ring-1 ring-primary/40" : ""
-                        }`}
-                      >
-                        <span className="flex min-w-0 items-center gap-2">
-                          <span
-                            className="h-2 w-2 shrink-0 rounded-full"
-                            style={{
-                              backgroundColor:
-                                tone === "bad" ? C.fail : tone === "warn" ? C.warn : tone === "good" ? C.ok : C.muted,
-                            }}
-                          />
-                          <span className="truncate text-sm">{s.name}</span>
-                        </span>
-                        <span className="shrink-0 text-[11px] uppercase tracking-wide text-muted-foreground">
-                          {s.env}
-                        </span>
-                      </button>
+                      <li key={s.id}>
+                        <FocusRow
+                          status={st}
+                          name={s.name}
+                          secondary={s.env}
+                          chip={s.status}
+                          active={s.id === focusService?.id}
+                          onSelect={() => setFocusId(s.id)}
+                        />
+                      </li>
                     );
                   })}
-                </div>
-              </>
-            </QueryState>
-          </CardContent>
-        </Card>
+                </ul>
+              </EdgeFade>
+            </>
+          </QueryState>
+        </Section>
       </div>
 
       {/* Fleet Agents — the host counterpart of the service row: one node in focus,
@@ -1002,194 +1036,182 @@ function DefaultOverview() {
       <FleetAgentMonitor />
 
       {/* Reliability — error rate over the window, alert volume by severity. */}
-      <div className="grid gap-4 lg:grid-cols-7">
-        <Card className="lg:col-span-4">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Error rate (24h)</CardTitle>
-            <CardDescription>System errors reported by the observability rollup.</CardDescription>
-          </CardHeader>
-          <CardContent className="pl-2">
-            <div className="h-[260px] w-full">
-              <QueryState
-                isLoading={overview.isLoading}
-                isError={overview.isError}
-                error={overview.error}
-                isEmpty={errorSeries.length === 0}
-                emptyIcon={Activity}
-                emptyTitle="No error data"
-                emptyText="No error-rate series available for this window."
-                onRetry={() => overview.refetch()}
-              >
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={errorSeries} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
-                    <defs>
-                      <linearGradient id="errGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={C.fail} stopOpacity={0.32} />
-                        <stop offset="100%" stopColor={C.fail} stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                    <XAxis dataKey="time" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} minTickGap={24} />
-                    <YAxis stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} width={36} />
-                    <Tooltip {...TOOLTIP} />
-                    <Area
-                      type="monotone"
-                      dataKey="errors"
-                      name="Errors"
-                      stroke={C.fail}
-                      strokeWidth={2}
-                      fill="url(#errGrad)"
-                      dot={false}
-                      activeDot={{ r: 4 }}
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </QueryState>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="grid gap-3 lg:grid-cols-7">
+        <Section title="Error rate" meta="errors · 24h" icon={Activity} className="lg:col-span-4">
+          <div className="h-[240px] w-full">
+            <QueryState
+              isLoading={overview.isLoading}
+              isError={overview.isError}
+              error={overview.error}
+              isEmpty={errorSeries.length === 0}
+              emptyIcon={Activity}
+              emptyTitle="No error data"
+              emptyText="No error-rate series available for this window."
+              onRetry={() => overview.refetch()}
+            >
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={errorSeries} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+                  <defs>
+                    <linearGradient id="errGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={C.fail} stopOpacity={0.28} />
+                      <stop offset="100%" stopColor={C.fail} stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid {...chartGrid} />
+                  <XAxis dataKey="time" {...chartAxis} minTickGap={24} />
+                  <YAxis {...chartAxis} width={36} />
+                  <Tooltip {...TOOLTIP} cursor={chartTooltip.cursor} />
+                  <Area type="monotone" dataKey="errors" name="Errors" stroke={C.fail} fill="url(#errGrad)" {...chartLine} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </QueryState>
+          </div>
+        </Section>
 
-        <Card className="lg:col-span-3">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Alert volume by severity</CardTitle>
-            <CardDescription>Alerts triggered per day over the last 7 days.</CardDescription>
-          </CardHeader>
-          <CardContent className="pl-2">
-            <div className="h-[260px] w-full">
-              <QueryState
-                isLoading={allAlerts.isLoading}
-                isError={allAlerts.isError}
-                error={allAlerts.error}
-                isEmpty={alertHistory.length === 0}
-                emptyIcon={CheckCircle2}
-                emptyTitle="No alerts triggered"
-                emptyText="Nothing has fired in this window."
-                onRetry={() => allAlerts.refetch()}
-              >
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={alertSeries} margin={{ top: 8, right: 16, bottom: 0, left: 0 }} barSize={18}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                    <XAxis dataKey="label" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} />
-                    <YAxis stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} width={28} allowDecimals={false} />
-                    <Tooltip {...TOOLTIP} cursor={{ fill: "var(--muted)", opacity: 0.3 }} />
-                    <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 11, color: "var(--muted-foreground)" }} />
-                    <Bar dataKey="critical" name="Critical" stackId="a" fill={C.fail} stroke="var(--card)" strokeWidth={2} />
-                    <Bar dataKey="warning" name="Warning" stackId="a" fill={C.warn} stroke="var(--card)" strokeWidth={2} />
-                    <Bar dataKey="info" name="Info" stackId="a" fill={C.info} stroke="var(--card)" strokeWidth={2} radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </QueryState>
-            </div>
-          </CardContent>
-        </Card>
+        <Section title="Alert volume" meta="by severity · 7d" icon={ShieldAlert} className="lg:col-span-3">
+          <div className="h-[240px] w-full">
+            <QueryState
+              isLoading={allAlerts.isLoading}
+              isError={allAlerts.isError}
+              error={allAlerts.error}
+              isEmpty={alertHistory.length === 0}
+              emptyIcon={CheckCircle2}
+              emptyTitle="No alerts triggered"
+              emptyText="Nothing has fired in this window."
+              onRetry={() => allAlerts.refetch()}
+            >
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={alertSeries} margin={{ top: 4, right: 4, bottom: 0, left: 0 }} barSize={14}>
+                  <CartesianGrid {...chartGrid} />
+                  <XAxis dataKey="label" {...chartAxis} />
+                  <YAxis {...chartAxis} width={28} allowDecimals={false} />
+                  <Tooltip {...TOOLTIP} cursor={chartTooltip.cursor} />
+                  <Legend {...chartLegend} />
+                  <Bar dataKey="critical" name="critical" stackId="a" fill={C.fail} {...chartSeam} />
+                  <Bar dataKey="warning" name="warning" stackId="a" fill={C.warn} {...chartSeam} />
+                  <Bar dataKey="info" name="info" stackId="a" fill={C.info} {...chartSeam} {...chartBar} />
+                </BarChart>
+              </ResponsiveContainer>
+            </QueryState>
+          </div>
+        </Section>
       </div>
 
       {/* Delivery — deploy outcomes and workflow throughput vs duration. */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Deployment outcomes</CardTitle>
-            <CardDescription>Deploys per day, split by how they ended.</CardDescription>
-          </CardHeader>
-          <CardContent className="pl-2">
-            <div className="h-[240px] w-full">
-              <QueryState
-                isLoading={deployments.isLoading}
-                isError={deployments.isError}
-                error={deployments.error}
-                isEmpty={deployItems.length === 0}
-                emptyIcon={Rocket}
-                emptyTitle="No deployments"
-                emptyText="Nothing has shipped in this window."
-                onRetry={() => deployments.refetch()}
-              >
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={deploySeries} margin={{ top: 8, right: 16, bottom: 0, left: 0 }} barSize={20}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                    <XAxis dataKey="label" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} />
-                    <YAxis stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} width={28} allowDecimals={false} />
-                    <Tooltip {...TOOLTIP} cursor={{ fill: "var(--muted)", opacity: 0.3 }} />
-                    <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 11, color: "var(--muted-foreground)" }} />
-                    <Bar dataKey="healthy" name="Healthy" stackId="d" fill={C.ok} stroke="var(--card)" strokeWidth={2} />
-                    <Bar dataKey="in_progress" name="In progress" stackId="d" fill={C.info} stroke="var(--card)" strokeWidth={2} />
-                    <Bar dataKey="failed" name="Failed / rolled back" stackId="d" fill={C.fail} stroke="var(--card)" strokeWidth={2} radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </QueryState>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Section title="Deployment outcomes" meta="per day · 7d" icon={Rocket}>
+          <div className="h-[220px] w-full">
+            <QueryState
+              isLoading={deployments.isLoading}
+              isError={deployments.isError}
+              error={deployments.error}
+              isEmpty={deployItems.length === 0}
+              emptyIcon={Rocket}
+              emptyTitle="No deployments"
+              emptyText="Nothing has shipped in this window."
+              onRetry={() => deployments.refetch()}
+            >
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={deploySeries} margin={{ top: 4, right: 4, bottom: 0, left: 0 }} barSize={16}>
+                  <CartesianGrid {...chartGrid} />
+                  <XAxis dataKey="label" {...chartAxis} />
+                  <YAxis {...chartAxis} width={28} allowDecimals={false} />
+                  <Tooltip {...TOOLTIP} cursor={chartTooltip.cursor} />
+                  <Legend {...chartLegend} />
+                  <Bar dataKey="healthy" name="healthy" stackId="d" fill={C.ok} {...chartSeam} />
+                  <Bar dataKey="in_progress" name="deploying" stackId="d" fill={C.deploy} {...chartSeam} />
+                  <Bar dataKey="failed" name="failed / rolled back" stackId="d" fill={C.fail} {...chartSeam} {...chartBar} />
+                </BarChart>
+              </ResponsiveContainer>
+            </QueryState>
+          </div>
+        </Section>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Workflow runs</CardTitle>
-            <CardDescription>Runs per day, with the median run duration in minutes.</CardDescription>
-          </CardHeader>
-          <CardContent className="pl-2">
-            <div className="h-[240px] w-full">
-              <QueryState
-                isLoading={runs.isLoading}
-                isError={runs.isError}
-                error={runs.error}
-                isEmpty={runItems.length === 0}
-                emptyIcon={WorkflowIcon}
-                emptyTitle="No workflow runs"
-                emptyText="No run has been recorded in this window."
-                onRetry={() => runs.refetch()}
-              >
-                <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart data={runDurationSeries} margin={{ top: 8, right: 16, bottom: 0, left: 0 }} barSize={20}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                    <XAxis dataKey="label" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} />
-                    <YAxis stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} width={28} allowDecimals={false} />
-                    <Tooltip {...TOOLTIP} cursor={{ fill: "var(--muted)", opacity: 0.3 }} />
-                    <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 11, color: "var(--muted-foreground)" }} />
-                    <Bar dataKey="success" name="Success" stackId="r" fill={C.ok} stroke="var(--card)" strokeWidth={2} />
-                    <Bar dataKey="other" name="Queued / skipped" stackId="r" fill={C.muted} stroke="var(--card)" strokeWidth={2} />
-                    <Bar dataKey="error" name="Error" stackId="r" fill={C.fail} stroke="var(--card)" strokeWidth={2} radius={[4, 4, 0, 0]} />
-                    <Line type="monotone" dataKey="p50Min" name="p50 duration (min)" stroke={C.warn} strokeWidth={2} dot={{ r: 3 }} />
-                  </ComposedChart>
-                </ResponsiveContainer>
-              </QueryState>
-            </div>
-          </CardContent>
-        </Card>
+        <Section title="Workflow runs" meta="per day · p50 min" icon={WorkflowIcon}>
+          <div className="h-[220px] w-full">
+            <QueryState
+              isLoading={runs.isLoading}
+              isError={runs.isError}
+              error={runs.error}
+              isEmpty={runItems.length === 0}
+              emptyIcon={WorkflowIcon}
+              emptyTitle="No workflow runs"
+              emptyText="No run has been recorded in this window."
+              onRetry={() => runs.refetch()}
+            >
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={runDurationSeries} margin={{ top: 4, right: 4, bottom: 0, left: 0 }} barSize={16}>
+                  <CartesianGrid {...chartGrid} />
+                  <XAxis dataKey="label" {...chartAxis} />
+                  <YAxis {...chartAxis} width={28} allowDecimals={false} />
+                  <Tooltip {...TOOLTIP} cursor={chartTooltip.cursor} />
+                  <Legend {...chartLegend} />
+                  <Bar dataKey="success" name="success" stackId="r" fill={C.ok} {...chartSeam} />
+                  <Bar dataKey="other" name="queued / skipped" stackId="r" fill={barFill(false)} {...chartSeam} />
+                  <Bar dataKey="error" name="error" stackId="r" fill={C.fail} {...chartSeam} {...chartBar} />
+                  <Line type="monotone" dataKey="p50Min" name="p50 (min)" stroke="var(--primary)" {...chartLine} />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </QueryState>
+          </div>
+        </Section>
       </div>
 
       {/* One merged stream — deploys, runs and alerts in the order they happened. */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base">Recent activity</CardTitle>
-          <CardDescription>Deployments, workflow runs and alerts, newest first.</CardDescription>
-        </CardHeader>
-        <CardContent>
+      <div className="surface-highlight overflow-hidden rounded-lg border border-border bg-card">
+        <div className="flex items-center justify-between gap-3 px-3 pt-3 text-[13px] sm:px-4">
+          <span className="flex items-center gap-2 font-medium text-foreground">
+            <Clock className="size-4 text-fg-subtle" /> Recent activity
+          </span>
+          <span className="font-mono text-[11px] text-fg-subtle">newest first</span>
+        </div>
+        <FilterChips<ActivityFilter>
+          className="mt-2"
+          value={activityFilter}
+          onChange={setActivityFilter}
+          options={[
+            { value: "all", label: "All", count: activity.length },
+            { value: "deploy", label: "Deploys", count: activityCounts.deploy },
+            { value: "run", label: "Runs", count: activityCounts.run },
+            { value: "alert", label: "Alerts", count: activityCounts.alert },
+          ]}
+          right={<LiveIndicator status={runningNow > 0 ? "deploy" : "ok"} />}
+        />
+        <div className="px-1.5 py-1.5 sm:px-2.5">
           <QueryState
             isLoading={deployments.isLoading && runs.isLoading && allAlerts.isLoading}
-            isEmpty={activity.length === 0}
+            isEmpty={visibleActivity.length === 0}
             emptyIcon={Clock}
             emptyTitle="Nothing has happened yet"
             emptyText="Deployments, runs and alerts will appear here as they occur."
           >
-            <div className="divide-y divide-border/60">
-              {activity.map((e) => {
+            <ul>
+              {visibleActivity.map((e) => {
                 const Icon = activityIcon[e.kind] ?? Gauge;
+                const [head, ...rest] = e.text.split(" · ");
                 return (
-                  <div key={e.id} className="flex items-center justify-between gap-4 py-2.5">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <Icon className={`h-4 w-4 shrink-0 ${TONE_TEXT[e.tone] || "text-muted-foreground"}`} />
-                      <span className="w-16 shrink-0 text-xs uppercase tracking-wide text-muted-foreground">
-                        {e.kind}
-                      </span>
-                      <span className="truncate text-sm">{e.text}</span>
+                  <li
+                    key={e.id}
+                    className="flex h-[52px] animate-feed-in items-center gap-3 border-b border-border px-2.5 text-[13px] last:border-b-0"
+                  >
+                    <StatusPill status={TONE_STATUS[e.tone]} className="w-[74px] shrink-0 justify-center">
+                      {e.kind}
+                    </StatusPill>
+                    <div className="min-w-0 flex-1">
+                      <p className="flex items-center gap-2 truncate text-foreground">
+                        <Icon className="size-3.5 shrink-0 text-fg-subtle" />
+                        <span className="truncate">{head}</span>
+                      </p>
+                      <Meta parts={rest} className="block truncate" />
                     </div>
-                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{relTime(e.at)}</span>
-                  </div>
+                    <span className="shrink-0 font-mono text-[11px] tabular-nums text-fg-subtle">{relTime(e.at)}</span>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           </QueryState>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }
@@ -1228,17 +1250,17 @@ export default function OverviewPage() {
 
   if (chosenId && chosenId !== unavailableId) {
     return (
-      <div className="space-y-4 p-6">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-3xl font-bold tracking-tight">Home</h1>
-            <p className="text-muted-foreground">
-              Your first page. Change it under Dashboards → Set as first page.
+      <div className="space-y-3 p-6">
+        <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold tracking-tight">Home</h1>
+            <p className="mt-1 text-[13px] text-muted-foreground">
+              Your first page. Change it under Dashboards <span className="text-fg-subtle">→</span> Set as first page.
             </p>
           </div>
           <Link href={`/dashboards?id=${chosenId}`}>
             <Button variant="outline" size="sm">
-              <LayoutDashboard className="mr-2 h-4 w-4" />
+              <LayoutDashboard className="size-3.5" />
               Open in Dashboards
             </Button>
           </Link>

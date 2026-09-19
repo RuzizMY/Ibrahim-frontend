@@ -65,7 +65,7 @@ function DeltaChip({ row, currency }: { row: CostGroupRow; currency: string }) {
   if (row.changePct == null) {
     // A line with no previous cost is NEW, which is a different fact from "flat".
     if (row.prevCost === 0) {
-      return <span className="text-[10px] font-medium text-amber-500">new</span>;
+      return <span className="text-[10px] font-medium text-warn">new</span>;
     }
     return <span className="text-[10px] text-muted-foreground">—</span>;
   }
@@ -77,7 +77,7 @@ function DeltaChip({ row, currency }: { row: CostGroupRow; currency: string }) {
       title={`was ${fmtMoney(row.prevCost ?? 0, currency)} in the previous window of equal length`}
       className={cn(
         "inline-flex items-center gap-0.5 text-[10px] font-medium tabular-nums",
-        up ? "text-amber-500" : down ? "text-emerald-500" : "text-muted-foreground",
+        up ? "text-warn" : down ? "text-ok" : "text-muted-foreground",
       )}
     >
       <Icon className="h-3 w-3" />
@@ -241,7 +241,7 @@ function DrillPanel({
           <Loader2 className="h-4 w-4 animate-spin" />
         </div>
       ) : query.isError || !query.data ? (
-        <div className="text-[11px] text-amber-400">
+        <div className="text-[11px] text-warn">
           {query.error instanceof Error ? query.error.message : "Could not read this breakdown"}
         </div>
       ) : query.data.items.length === 0 ? (

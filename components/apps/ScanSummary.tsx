@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 const SEVERITY_TONE: Record<ScanSeverity, string> = {
   critical: "text-destructive",
   high: "text-destructive",
-  medium: "text-amber-500",
+  medium: "text-warn",
   low: "text-muted-foreground",
 };
 
@@ -35,7 +35,7 @@ export function ScanSummaryBadge({ summary }: { summary: ScanRollUp | null }) {
   const worst = worstSeverity(summary);
   if (!worst) {
     return (
-      <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+      <Badge variant="outline" className="border-ok text-ok">
         <ShieldCheck className="mr-1 h-3 w-3" />
         no findings
       </Badge>
@@ -49,7 +49,7 @@ export function ScanSummaryBadge({ summary }: { summary: ScanRollUp | null }) {
         worst === "critical" || worst === "high"
           ? "border-destructive text-destructive"
           : worst === "medium"
-            ? "border-amber-500 text-amber-500"
+            ? "border-warn text-warn"
             : "border-border/60 text-muted-foreground",
       )}
     >
@@ -76,7 +76,7 @@ function FindingRow({ finding }: { finding: ScanFinding }) {
       <span className="font-mono">{finding.id}</span>
       <span className="min-w-0 flex-1 truncate text-muted-foreground">{where}</span>
       {finding.fixedVersion ? (
-        <span className="shrink-0 text-emerald-500">fixed in {finding.fixedVersion}</span>
+        <span className="shrink-0 text-ok">fixed in {finding.fixedVersion}</span>
       ) : (
         <span className="shrink-0 text-muted-foreground">no fix yet</span>
       )}
@@ -122,7 +122,7 @@ export function ScanResultsPanel({
       <div className="grid grid-cols-4 gap-3 rounded-lg border border-border/60 p-3">
         <Count label="Critical" value={summary.critical} tone="text-destructive" />
         <Count label="High" value={summary.high} tone="text-destructive" />
-        <Count label="Medium" value={summary.medium} tone="text-amber-500" />
+        <Count label="Medium" value={summary.medium} tone="text-warn" />
         <Count label="Low" value={summary.low} tone="text-muted-foreground" />
       </div>
 
@@ -139,7 +139,7 @@ export function ScanResultsPanel({
       </div>
 
       {findings.length === 0 ? (
-        <p className="flex items-center gap-1.5 text-xs text-emerald-500">
+        <p className="flex items-center gap-1.5 text-xs text-ok">
           <CheckCircle2 className="h-3.5 w-3.5" />
           Nothing found at the severities this build looked for.
         </p>

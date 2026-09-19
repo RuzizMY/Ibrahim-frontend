@@ -120,8 +120,8 @@ export function AccountCostView({ account }: { account: CloudAccount }) {
           const msg = cost.error instanceof Error ? cost.error.message : "Failed to load cost";
           const scopeHint = /billing_scope_missing/i.test(msg);
           return (
-            <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 space-y-1.5">
-              <div className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold">
+            <div className="rounded-lg border border-warn/30 bg-warn/5 p-3 space-y-1.5">
+              <div className="flex items-center gap-1.5 text-xs text-warn font-semibold">
                 <AlertTriangle className="h-3.5 w-3.5" /> Cost unavailable
               </div>
               <div className="text-[11px] text-muted-foreground leading-relaxed">

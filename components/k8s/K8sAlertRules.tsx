@@ -207,7 +207,7 @@ function RuleState({ rule }: { rule: AlertRule }) {
   }
   const status = rule.state?.status ?? "ok";
   const tone =
-    status === "firing" ? "border-destructive text-destructive" : status === "pending" ? "border-amber-500 text-amber-500" : "border-emerald-500 text-emerald-500";
+    status === "firing" ? "border-destructive text-destructive" : status === "pending" ? "border-warn text-warn" : "border-ok text-ok";
   return (
     <span className="flex items-center gap-2">
       <Badge variant="outline" className={`${tone} font-normal`}>

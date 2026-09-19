@@ -52,7 +52,7 @@ export function KpiPanel({ dataset, config, height, compact }: PanelRenderProps)
           <span
             className={cn(
               "flex items-center gap-0.5 text-xs font-medium",
-              good === null ? "text-muted-foreground" : good ? "text-emerald-500" : "text-destructive",
+              good === null ? "text-muted-foreground" : good ? "text-ok" : "text-destructive",
             )}
           >
             {delta > 0 ? <ArrowUp className="h-3 w-3" /> : delta < 0 ? <ArrowDown className="h-3 w-3" /> : <Minus className="h-3 w-3" />}

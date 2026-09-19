@@ -396,7 +396,7 @@ function HighlightedBody({ text, query, active }: { text: string; query: string;
       <mark
         key={`m${start}`}
         ref={isActive ? (el) => { activeRef.current = el; } : undefined}
-        className={cn("rounded-sm", isActive ? "bg-amber-400 text-black" : "bg-amber-400/30 text-foreground")}
+        className={cn("rounded-sm", isActive ? "bg-warn text-black" : "bg-warn/30 text-foreground")}
       >
         {text.slice(start, end)}
       </mark>
@@ -450,7 +450,7 @@ export function ResponseBody({
         onClick={handleCopy}
         className="absolute top-3 right-3 z-10 text-muted-foreground hover:text-foreground transition-colors"
       >
-        {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+        {copied ? <Check className="h-3.5 w-3.5 text-ok" /> : <Copy className="h-3.5 w-3.5" />}
       </button>
       <ScrollArea className="h-full">
         <pre className="p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all">
@@ -471,9 +471,9 @@ export function formatJson(value: unknown, depth: number): React.ReactNode {
   const childIndent = "  ".repeat(depth + 1);
 
   if (value === null) return <span className="text-muted-foreground">null</span>;
-  if (typeof value === "boolean") return <span className="text-amber-400">{String(value)}</span>;
+  if (typeof value === "boolean") return <span className="text-warn">{String(value)}</span>;
   if (typeof value === "number") return <span className="text-sky-400">{value}</span>;
-  if (typeof value === "string") return <span className="text-emerald-400">&quot;{value}&quot;</span>;
+  if (typeof value === "string") return <span className="text-ok">&quot;{value}&quot;</span>;
   if (Array.isArray(value)) {
     if (value.length === 0) return <span className="text-muted-foreground">{"[]"}</span>;
     return (
@@ -523,7 +523,7 @@ export function HighlightVars({ text, map }: { text: string; map: Record<string,
         if (!m) return <span key={i}>{p}</span>;
         const known = Object.prototype.hasOwnProperty.call(map, m[1]);
         return (
-          <span key={i} className={known ? "text-primary" : "text-rose-400"} title={known ? map[m[1]] : "unresolved variable"}>
+          <span key={i} className={known ? "text-primary" : "text-error"} title={known ? map[m[1]] : "unresolved variable"}>
             {p}
           </span>
         );
@@ -556,7 +556,7 @@ export function SendModeMenu({
         className={cn(
           "inline-flex h-9 shrink-0 cursor-pointer select-none items-center gap-1.5 rounded-md border px-2.5 text-xs outline-none transition-colors focus-visible:ring-1 focus-visible:ring-ring",
           effective === "browser"
-            ? "border-amber-500/40 bg-amber-500/10 text-amber-400"
+            ? "border-warn/40 bg-warn/10 text-warn"
             : "border-border bg-muted/30 text-muted-foreground hover:text-foreground",
           className,
         )}
@@ -576,7 +576,7 @@ export function SendModeMenu({
           <span className="flex items-center gap-1.5 text-xs font-medium">
             <Wand2 className="h-3.5 w-3.5" />
             Automatic
-            {mode === "auto" && <Check className="h-3 w-3 text-emerald-400" />}
+            {mode === "auto" && <Check className="h-3 w-3 text-ok" />}
           </span>
           <span className="text-[11px] text-muted-foreground">
             localhost and private addresses go from this browser, because nothing else can reach them.
@@ -587,7 +587,7 @@ export function SendModeMenu({
           <span className="flex items-center gap-1.5 text-xs font-medium">
             <Server className="h-3.5 w-3.5" />
             Always the server
-            {mode === "server" && <Check className="h-3 w-3 text-emerald-400" />}
+            {mode === "server" && <Check className="h-3 w-3 text-ok" />}
           </span>
           <span className="text-[11px] text-muted-foreground">
             No CORS — the proxy has no origin. Cannot reach your own machine or a private network.
@@ -597,7 +597,7 @@ export function SendModeMenu({
           <span className="flex items-center gap-1.5 text-xs font-medium">
             <MonitorSmartphone className="h-3.5 w-3.5" />
             Always this browser
-            {mode === "browser" && <Check className="h-3 w-3 text-emerald-400" />}
+            {mode === "browser" && <Check className="h-3 w-3 text-ok" />}
           </span>
           <span className="text-[11px] text-muted-foreground">
             Reaches localhost and your LAN. The target must allow this page with CORS headers.

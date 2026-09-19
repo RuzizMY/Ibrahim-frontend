@@ -89,7 +89,7 @@ function SignIn() {
     return (
       <Frame accent={config.brandColor}>
         <div className="flex items-center gap-2">
-          <MailCheck className="h-5 w-5 text-emerald-500" />
+          <MailCheck className="h-5 w-5 text-ok" />
           <h1 className="text-xl font-semibold tracking-tight">Check your inbox</h1>
         </div>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -111,7 +111,7 @@ function SignIn() {
       </p>
 
       {!config.signInAvailable && (
-        <p className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground">
+        <p className="mt-4 rounded-lg border border-warn/30 bg-warn/5 p-3 text-xs text-muted-foreground">
           Sign-in links are not configured for this portal yet. Contact your support team directly.
         </p>
       )}

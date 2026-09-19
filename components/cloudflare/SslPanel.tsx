@@ -33,17 +33,17 @@ const MODE_META: Record<string, { label: string; cls: string; note: string }> = 
   },
   full: {
     label: "Full",
-    cls: "border-amber-500 text-amber-500",
+    cls: "border-warn text-warn",
     note: "Encrypted to the origin, but the origin certificate is not validated.",
   },
   strict: {
     label: "Full (strict)",
-    cls: "border-emerald-500 text-emerald-500",
+    cls: "border-ok text-ok",
     note: "Encrypted and the origin certificate is validated.",
   },
   full_strict: {
     label: "Full (strict)",
-    cls: "border-emerald-500 text-emerald-500",
+    cls: "border-ok text-ok",
     note: "Encrypted and the origin certificate is validated.",
   },
 };
@@ -55,7 +55,7 @@ function expiryBadge(pack: CfCertificatePack) {
     days < 0
       ? "border-destructive text-destructive"
       : days <= 14
-        ? "border-amber-500 text-amber-500"
+        ? "border-warn text-warn"
         : "border-border/60 text-muted-foreground";
   return (
     <Badge variant="outline" className={cls}>
@@ -67,9 +67,9 @@ function expiryBadge(pack: CfCertificatePack) {
 function statusBadge(status: string) {
   const cls =
     status === "active"
-      ? "border-emerald-500 text-emerald-500"
+      ? "border-ok text-ok"
       : status.includes("pending")
-        ? "border-amber-500 text-amber-500"
+        ? "border-warn text-warn"
         : "border-destructive text-destructive";
   return (
     <Badge variant="outline" className={cls}>
@@ -151,8 +151,8 @@ export function SslPanel({ accountId, zoneId }: { accountId: string; zoneId: str
                         variant="outline"
                         className={cn(
                           Number(query.data.minTlsVersion) >= 1.2
-                            ? "border-emerald-500 text-emerald-500"
-                            : "border-amber-500 text-amber-500",
+                            ? "border-ok text-ok"
+                            : "border-warn text-warn",
                         )}
                       >
                         TLS {query.data.minTlsVersion}
@@ -168,9 +168,9 @@ export function SslPanel({ accountId, zoneId }: { accountId: string; zoneId: str
                     {query.data.alwaysUseHttps === null ? (
                       <Unreadable what="not readable with this token" />
                     ) : query.data.alwaysUseHttps ? (
-                      <span className="text-emerald-500">On</span>
+                      <span className="text-ok">On</span>
                     ) : (
-                      <span className="text-amber-500">Off — HTTP is not redirected</span>
+                      <span className="text-warn">Off — HTTP is not redirected</span>
                     )}
                   </dd>
                 </div>
@@ -182,9 +182,9 @@ export function SslPanel({ accountId, zoneId }: { accountId: string; zoneId: str
                     {query.data.universalSslEnabled === null ? (
                       <Unreadable what="not readable with this token" />
                     ) : query.data.universalSslEnabled ? (
-                      <span className="text-emerald-500">Enabled</span>
+                      <span className="text-ok">Enabled</span>
                     ) : (
-                      <span className="text-amber-500">Disabled</span>
+                      <span className="text-warn">Disabled</span>
                     )}
                   </dd>
                 </div>
@@ -241,7 +241,7 @@ export function SslPanel({ accountId, zoneId }: { accountId: string; zoneId: str
                     </div>
                     <div className="shrink-0 flex items-center gap-2">
                       {pack.daysToExpiry !== null && pack.daysToExpiry <= 14 && (
-                        <AlertTriangle className="h-4 w-4 text-amber-500" />
+                        <AlertTriangle className="h-4 w-4 text-warn" />
                       )}
                       {expiryBadge(pack)}
                     </div>

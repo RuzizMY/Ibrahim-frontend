@@ -94,18 +94,18 @@ function countMatches(v: JsonValue, q: string): number {
 // ─── Styling maps ────────────────────────────────────────────────────────────
 
 const TYPE_COLOR: Record<ValueType, string> = {
-  string: "text-emerald-400",
+  string: "text-ok",
   number: "text-blue-400",
-  boolean: "text-amber-400",
+  boolean: "text-warn",
   null: "text-zinc-500 italic",
   object: "text-zinc-300",
   array: "text-violet-400",
 };
 
 const TYPE_BADGE: Record<ValueType, string> = {
-  string: "border-emerald-500/40 text-emerald-500 bg-emerald-500/5",
+  string: "border-ok/40 text-ok bg-ok/5",
   number: "border-blue-500/40 text-blue-500 bg-blue-500/5",
-  boolean: "border-amber-500/40 text-amber-500 bg-amber-500/5",
+  boolean: "border-warn/40 text-warn bg-warn/5",
   null: "border-zinc-600/60 text-zinc-500 bg-zinc-500/5",
   object: "border-zinc-400/40 text-zinc-300 bg-zinc-400/5",
   array: "border-violet-500/40 text-violet-500 bg-violet-500/5",
@@ -296,7 +296,7 @@ const JsonCrackNode = memo(function JsonCrackNode({
         "rounded-xl border bg-card text-card-foreground overflow-hidden",
         "shadow-[0_2px_12px_rgba(0,0,0,0.4)]",
         highlighted
-          ? "border-amber-500/50 shadow-amber-900/20"
+          ? "border-warn/50 shadow-amber-900/20"
           : isRoot
           ? "border-primary/30"
           : "border-border/60"
@@ -356,7 +356,7 @@ const JsonCrackNode = memo(function JsonCrackNode({
           className={cn(
             "px-2.5 py-1.5 font-mono text-[11px] truncate",
             TYPE_COLOR[type],
-            valHit && "bg-amber-400/10"
+            valHit && "bg-warn/10"
           )}
         >
           {rawVal}
@@ -606,7 +606,7 @@ export default function JsonCrackPage() {
               </span>
               <Badge
                 variant="outline"
-                className="text-[9px] h-4 border-emerald-500/40 text-emerald-500 bg-emerald-500/5 ml-auto"
+                className="text-[9px] h-4 border-ok/40 text-ok bg-ok/5 ml-auto"
               >
                 valid
               </Badge>
@@ -625,7 +625,7 @@ export default function JsonCrackPage() {
             {parsed.data !== null && (
               <Badge
                 variant="outline"
-                className="text-[9px] h-4 border-emerald-500/40 text-emerald-500 bg-emerald-500/5"
+                className="text-[9px] h-4 border-ok/40 text-ok bg-ok/5"
               >
                 valid
               </Badge>
@@ -688,7 +688,7 @@ export default function JsonCrackPage() {
             title="Copy formatted JSON"
           >
             {copied ? (
-              <Check className="h-3.5 w-3.5 text-emerald-500" />
+              <Check className="h-3.5 w-3.5 text-ok" />
             ) : (
               <Copy className="h-3.5 w-3.5" />
             )}

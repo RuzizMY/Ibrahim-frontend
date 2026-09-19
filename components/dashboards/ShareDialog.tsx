@@ -326,8 +326,8 @@ export function ShareDialog({
             </div>
 
             {newKey && (
-              <div className="space-y-2 rounded-md border border-amber-500/50 bg-amber-500/5 p-3">
-                <p className="text-xs font-medium text-amber-500">
+              <div className="space-y-2 rounded-md border border-warn/50 bg-warn/5 p-3">
+                <p className="text-xs font-medium text-warn">
                   Copy this signing key now — it is not shown again.
                 </p>
                 <code className="block break-all rounded bg-muted px-2 py-1.5 text-[11px]">

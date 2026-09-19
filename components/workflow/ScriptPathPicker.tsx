@@ -163,7 +163,7 @@ export function ScriptPathPicker({
       )}
 
       {check.state === "found" && (
-        <p className="text-[11px] text-emerald-500">
+        <p className="text-[11px] text-ok">
           Found · {check.entry.type === "link" ? "symlink" : "file"}
           {check.entry.mode ? ` · ${check.entry.mode}` : ""}
           {check.entry.size !== null ? ` · ${formatSize(check.entry.size)}` : ""}
@@ -293,7 +293,7 @@ function BrowseDialog({
         </ScrollArea>
 
         {listing.data?.truncated && (
-          <p className="text-[11px] text-amber-500">
+          <p className="text-[11px] text-warn">
             This directory was truncated — type the path directly if what you want is not listed.
           </p>
         )}

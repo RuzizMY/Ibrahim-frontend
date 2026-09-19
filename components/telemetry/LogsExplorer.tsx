@@ -17,6 +17,7 @@ import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistan
 import { LogDocDrawer } from "@/components/telemetry/LogDocDrawer";
 import { useNodeNames } from "@/components/telemetry/LogScopeBar";
 import { AlertRuleSheetHost, type AlertTarget } from "@/components/alerts/AlertRuleLauncher";
+import { StatusDot } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { useLogTail } from "@/hooks/api/useTelemetry";
 import type { TelemetryFilter } from "@/lib/api/endpoints/telemetry";
@@ -64,7 +65,7 @@ export function LogsExplorer({
             <Button
               variant="outline"
               size="sm"
-              className="h-8"
+              className="h-7 text-xs"
               title="Create an alert rule that counts what this search matches"
               onClick={() =>
                 setAlertTarget({
@@ -77,7 +78,7 @@ export function LogsExplorer({
                 })
               }
             >
-              <BellPlus className="mr-1.5 h-3.5 w-3.5" />
+              <BellPlus className="size-3.5" />
               Alert on this search
             </Button>
             {/* PLAN_9 N7 — the log-scoped drawer. It reads the log store itself
@@ -87,16 +88,20 @@ export function LogsExplorer({
               scope={{ kind: "log", label: scopeLabel ? `Logs — ${scopeLabel}` : "Log search" }}
               seed="Summarize what these logs are saying"
               label="Ask"
-              className="h-8"
+              className="h-7 text-xs"
             />
             <Button
               variant={tailing ? "default" : "outline"}
               size="sm"
-              className="h-8"
+              className="h-7 text-xs"
               onClick={() => setTailing((v) => !v)}
               title="Stream new lines as they arrive (sampled)"
             >
-              <Radio className={`mr-1.5 h-3.5 w-3.5 ${tailing && tail.connected ? "animate-pulse" : ""}`} />
+              {tailing && tail.connected ? (
+                <StatusDot status="ok" pulse />
+              ) : (
+                <Radio className="size-3.5" />
+              )}
               {tailing ? (tail.connected ? "Live" : "Connecting…") : "Live tail"}
             </Button>
           </>

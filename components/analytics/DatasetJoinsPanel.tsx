@@ -53,7 +53,7 @@ function PlacementBadge({ where }: { where: "statement" | "broker" | null }) {
       <Database className="h-3 w-3" /> one statement
     </Badge>
   ) : (
-    <Badge variant="outline" className="gap-1 border-amber-500 text-[10px] text-amber-500">
+    <Badge variant="outline" className="gap-1 border-warn text-[10px] text-warn">
       <GitMerge className="h-3 w-3" /> analytics broker
     </Badge>
   );

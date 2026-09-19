@@ -47,7 +47,7 @@ export function ActionRequestCard({
     <div
       className={cn(
         "space-y-2 rounded-md border p-3",
-        pending ? "border-amber-500/60 bg-amber-500/5" : "border-border/60",
+        pending ? "border-warn/60 bg-warn/5" : "border-border/60",
       )}
     >
       <div className="flex items-start justify-between gap-2">
@@ -124,7 +124,7 @@ function StatusBadge({ request }: { request: AssistantActionRequest }) {
       <Badge
         variant="outline"
         className={
-          request.risk === "dangerous" ? "border-destructive text-destructive" : "border-amber-500 text-amber-500"
+          request.risk === "dangerous" ? "border-destructive text-destructive" : "border-warn text-warn"
         }
       >
         {request.risk === "dangerous" && <ShieldAlert className="mr-1 h-3 w-3" />}
@@ -134,7 +134,7 @@ function StatusBadge({ request }: { request: AssistantActionRequest }) {
   }
   const tone =
     request.status === "approved"
-      ? "border-emerald-500 text-emerald-500"
+      ? "border-ok text-ok"
       : request.status === "failed"
         ? "border-destructive text-destructive"
         : "border-border/60 text-muted-foreground";
@@ -149,7 +149,7 @@ function StatusBadge({ request }: { request: AssistantActionRequest }) {
 function Outcome({ request }: { request: AssistantActionRequest }) {
   if (request.status === "approved") {
     const summary = (request.result as { summary?: string } | null)?.summary;
-    return <p className="text-[11px] text-emerald-500">{summary ?? "Done."}</p>;
+    return <p className="text-[11px] text-ok">{summary ?? "Done."}</p>;
   }
   if (request.status === "failed") {
     return (

@@ -2,8 +2,8 @@
 // the run page cannot drift on what "error" or "3.2s" looks like.
 
 export const RUN_STATUS_STYLE: Record<string, string> = {
-  success: "border-emerald-500 text-emerald-500",
-  running: "border-amber-500 text-amber-500",
+  success: "border-ok text-ok",
+  running: "border-warn text-warn",
   queued: "border-sky-500 text-sky-500",
   error: "border-destructive text-destructive",
   upstream_failed: "border-destructive/60 text-destructive/80",
@@ -14,9 +14,9 @@ export const RUN_STATUS_STYLE: Record<string, string> = {
 
 /** Fill colour for the last-30-runs strip on the workflow list. */
 export const RUN_STRIP_FILL: Record<string, string> = {
-  success: "bg-emerald-500",
+  success: "bg-ok",
   error: "bg-destructive",
-  running: "bg-amber-500 animate-pulse",
+  running: "bg-warn animate-pulse",
   queued: "bg-sky-500",
   skipped: "bg-muted-foreground/40",
   canceled: "bg-muted-foreground/40",

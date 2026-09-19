@@ -163,11 +163,11 @@ function CompareView() {
                 </TableHeader>
                 <TableBody>
                   {ROWS.map((row) => (
-                    <TableRow key={row.field} className={differing.has(row.field) ? "bg-amber-500/5" : undefined}>
+                    <TableRow key={row.field} className={differing.has(row.field) ? "bg-warn/5" : undefined}>
                       <TableCell className="text-muted-foreground">
                         {row.label}
                         {differing.has(row.field) && (
-                          <Badge variant="outline" className="ml-2 border-amber-500 font-normal text-amber-500">
+                          <Badge variant="outline" className="ml-2 border-warn font-normal text-warn">
                             differs
                           </Badge>
                         )}
@@ -180,11 +180,11 @@ function CompareView() {
                     </TableRow>
                   ))}
                   {objectKinds.map((kind) => (
-                    <TableRow key={kind} className={differing.has(kind) ? "bg-amber-500/5" : undefined}>
+                    <TableRow key={kind} className={differing.has(kind) ? "bg-warn/5" : undefined}>
                       <TableCell className="text-muted-foreground">
                         {kind}
                         {differing.has(kind) && (
-                          <Badge variant="outline" className="ml-2 border-amber-500 font-normal text-amber-500">
+                          <Badge variant="outline" className="ml-2 border-warn font-normal text-warn">
                             differs
                           </Badge>
                         )}

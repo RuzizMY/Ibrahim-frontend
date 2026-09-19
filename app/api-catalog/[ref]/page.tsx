@@ -218,7 +218,7 @@ export default function ApiCatalogExplorerPage() {
                       </Badge>
                     )}
                     {api.observeServiceId ? (
-                      <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+                      <Badge variant="outline" className="border-ok text-ok">
                         <Radio className="mr-1 h-3 w-3" />
                         {overlay?.serviceName ?? "metrics linked"}
                       </Badge>
@@ -291,10 +291,10 @@ export default function ApiCatalogExplorerPage() {
               </div>
 
               {activeVersion && activeVersion.warnings.length > 0 && (
-                <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2.5">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                <div className="flex items-start gap-2 rounded-md border border-warn/40 bg-warn/5 px-3 py-2.5">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
                   <div className="space-y-0.5">
-                    <p className="text-xs font-medium text-amber-500">
+                    <p className="text-xs font-medium text-warn">
                       {activeVersion.warnings.length} parser warning
                       {activeVersion.warnings.length === 1 ? "" : "s"}
                     </p>
@@ -553,7 +553,7 @@ function EndpointRow({
         {endpoint.path}
       </span>
       {/* a filled dot means this operation is carrying real traffic right now */}
-      {measured && <span className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />}
+      {measured && <span className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-ok" />}
     </button>
   );
 }
@@ -697,7 +697,7 @@ function StatBox({
       <p
         className={cn(
           "mt-1 text-xl font-semibold tabular-nums text-foreground",
-          tone === "warn" && "text-amber-500",
+          tone === "warn" && "text-warn",
         )}
       >
         {value}

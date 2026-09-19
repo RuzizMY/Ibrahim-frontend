@@ -26,7 +26,6 @@ import {
   Plus,
 } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { JsonViewer } from "@/components/ui/json-viewer";
 import { Separator } from "@/components/ui/separator";
@@ -130,11 +129,11 @@ export function RecordDrawer({
             {meta.map((m) => (
               <span
                 key={m.label}
-                className="inline-flex max-w-full items-center gap-1 rounded-md border border-border/60 bg-muted/40 px-2 py-0.5 text-[11px]"
+                className="inline-flex h-6 max-w-full items-center gap-1 rounded-md border border-border bg-elev-2 px-2 text-[11px]"
                 title={`${m.label}: ${m.value}`}
               >
-                <span className="text-muted-foreground">{m.label}</span>
-                <span className={cn("truncate", m.mono !== false && "font-mono")}>{m.value}</span>
+                <span className="text-fg-subtle">{m.label}</span>
+                <span className={cn("truncate text-foreground", m.mono !== false && "font-mono")}>{m.value}</span>
               </span>
             ))}
           </div>
@@ -149,9 +148,9 @@ export function RecordDrawer({
             onClick={() => setIndex(bounded - 1)}
             title={`Previous ${noun}`}
           >
-            <ChevronLeft className="h-3.5 w-3.5" />
+            <ChevronLeft className="size-3.5" />
           </Button>
-          <span className="text-xs tabular-nums text-muted-foreground">
+          <span className="font-mono text-[11px] tabular-nums text-fg-subtle">
             {records.length === 0 ? "—" : `${bounded + 1} of ${records.length}`}
           </span>
           <Button
@@ -162,14 +161,14 @@ export function RecordDrawer({
             onClick={() => setIndex(bounded + 1)}
             title={`Next ${noun}`}
           >
-            <ChevronRight className="h-3.5 w-3.5" />
+            <ChevronRight className="size-3.5" />
           </Button>
 
           <div className="ml-auto flex items-center gap-2">
             <Button
               variant="ghost"
               size="sm"
-              className="h-7 px-2 text-xs"
+              className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
               onClick={() => setHideEmpty((v) => !v)}
               title="Hide fields that are null or empty"
             >
@@ -182,7 +181,7 @@ export function RecordDrawer({
                 className="h-7 gap-1.5 px-2 text-xs"
                 onClick={() => onEdit(bounded)}
               >
-                <Pencil className="h-3.5 w-3.5" />
+                <Pencil className="size-3.5 text-fg-subtle" />
                 Edit
               </Button>
             )}
@@ -190,25 +189,25 @@ export function RecordDrawer({
         </div>
       </div>
 
-      <Separator className="my-3 shrink-0" />
+      <Separator className="my-3 shrink-0 bg-border" />
 
       <Tabs defaultValue="fields" className="flex min-h-0 flex-1 flex-col">
-        <TabsList className="h-8 shrink-0 bg-transparent p-0">
-          <TabsTrigger value="fields" className="h-8 rounded-md px-3 text-xs">
+        <TabsList className="h-8 shrink-0 gap-1 bg-transparent p-0">
+          <TabsTrigger value="fields" className="h-7 rounded-md px-2 text-xs text-fg-subtle hover:text-foreground data-active:bg-elev-3 data-active:text-foreground dark:data-active:border-transparent dark:data-active:bg-elev-3">
             Fields
           </TabsTrigger>
-          <TabsTrigger value="json" className="h-8 rounded-md px-3 text-xs">
+          <TabsTrigger value="json" className="h-7 rounded-md px-2 text-xs text-fg-subtle hover:text-foreground data-active:bg-elev-3 data-active:text-foreground dark:data-active:border-transparent dark:data-active:bg-elev-3">
             JSON
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="fields" className="mt-3 min-h-0 flex-1 overflow-y-auto">
           {entries.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-fg-subtle">
               {hideEmpty ? "Every field on this record is empty." : "This record has no fields."}
             </p>
           ) : (
-            <div className="divide-y divide-border/60 rounded-md border border-border/60">
+            <div className="divide-y divide-border rounded-md border border-border">
               {entries.map(({ field, value }) => (
                 <FieldRow
                   key={field.name}
@@ -221,7 +220,7 @@ export function RecordDrawer({
           )}
         </TabsContent>
 
-        <TabsContent value="json" className="mt-3 min-h-0 flex-1 overflow-y-auto">
+        <TabsContent value="json" className="mt-3 min-h-0 flex-1 overflow-y-auto rounded-md border border-border bg-elev-2 p-2">
           <JsonViewer data={record} />
         </TabsContent>
       </Tabs>
@@ -251,22 +250,19 @@ function FieldRow({
   };
 
   return (
-    <div className="group grid grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] gap-2 px-2 py-1.5">
+    <div className="group grid grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] gap-2 px-2 py-1.5 transition-colors hover:bg-elev-3">
       <div className="flex min-w-0 items-start gap-1">
-        {field.isPrimaryKey && <KeyRound className="mt-0.5 h-3 w-3 shrink-0 text-amber-400" />}
+        {field.isPrimaryKey && <KeyRound className="mt-0.5 h-3 w-3 shrink-0 text-warn" />}
         {field.isForeignKey && !field.isPrimaryKey && (
-          <Link2 className="mt-0.5 h-3 w-3 shrink-0 text-blue-400" />
+          <Link2 className="mt-0.5 h-3 w-3 shrink-0 text-info" />
         )}
-        <span className="truncate font-mono text-[11px] text-muted-foreground" title={field.name}>
+        <span className="truncate font-mono text-[11px] text-fg-subtle" title={field.name}>
           {field.name}
         </span>
         {field.type && (
-          <Badge
-            variant="outline"
-            className="h-4 shrink-0 border-border/50 px-1 text-[9px] font-normal text-muted-foreground/60"
-          >
+          <span className="inline-flex h-4 shrink-0 items-center rounded border border-border bg-elev-2 px-1 font-mono text-[10px] text-fg-subtle">
             {field.type}
-          </Badge>
+          </span>
         )}
       </div>
 
@@ -276,9 +272,9 @@ function FieldRow({
             type="button"
             onClick={() => long && setExpanded((v) => !v)}
             className={cn(
-              "min-w-0 flex-1 text-left font-mono text-[11px] break-words",
+              "min-w-0 flex-1 text-left font-mono text-xs text-foreground break-words",
               !expanded && "line-clamp-3",
-              isEmpty(value) && "italic text-muted-foreground/40",
+              isEmpty(value) && "italic text-fg-subtle/70",
               long && "cursor-pointer hover:text-primary",
             )}
             title={long ? (expanded ? "Collapse" : "Expand") : undefined}
@@ -291,7 +287,7 @@ function FieldRow({
               <>
                 <button
                   type="button"
-                  className="rounded p-0.5 text-muted-foreground/60 hover:text-primary"
+                  className="rounded p-0.5 text-fg-subtle hover:text-foreground"
                   title={`Filter for ${field.name}`}
                   onClick={() => onFilter(field.name, value, "eq")}
                 >
@@ -299,7 +295,7 @@ function FieldRow({
                 </button>
                 <button
                   type="button"
-                  className="rounded p-0.5 text-muted-foreground/60 hover:text-destructive"
+                  className="rounded p-0.5 text-fg-subtle hover:text-error"
                   title={`Filter out ${field.name}`}
                   onClick={() => onFilter(field.name, value, "neq")}
                 >
@@ -309,11 +305,11 @@ function FieldRow({
             )}
             <button
               type="button"
-              className="rounded p-0.5 text-muted-foreground/60 hover:text-foreground"
+              className="rounded p-0.5 text-fg-subtle hover:text-foreground"
               title="Copy value"
               onClick={copy}
             >
-              {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+              {copied ? <Check className="h-3 w-3 text-ok" /> : <Copy className="h-3 w-3" />}
             </button>
           </div>
         </div>

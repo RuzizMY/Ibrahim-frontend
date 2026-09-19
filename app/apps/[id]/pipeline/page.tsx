@@ -351,7 +351,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                   </div>
                   <div className="flex items-center gap-2">
                     {view.approval?.required && (
-                      <Badge variant="outline" className="border-amber-500 text-amber-500">
+                      <Badge variant="outline" className="border-warn text-warn">
                         <ShieldCheck className="mr-1 h-3 w-3" />
                         approval required
                       </Badge>
@@ -785,7 +785,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
             </ul>
             {preview && <PipelineDiffList diff={preview.diff} />}
             {preview?.environment.requiresApproval && (
-              <p className="flex items-center gap-1.5 text-amber-500">
+              <p className="flex items-center gap-1.5 text-warn">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 Deploys to this environment will wait for a human approval.
               </p>

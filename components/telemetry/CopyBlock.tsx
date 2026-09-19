@@ -49,7 +49,7 @@ export function CopyBlock({
           {text}
         </pre>
         <Button variant="outline" size="icon" onClick={copy} title="Copy">
-          {copied ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />}
+          {copied ? <Check className="h-4 w-4 text-ok" /> : <Copy className="h-4 w-4" />}
         </Button>
       </div>
     </div>

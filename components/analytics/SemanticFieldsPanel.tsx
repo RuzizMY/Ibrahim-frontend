@@ -448,7 +448,7 @@ export function SemanticFieldsPanel({ datasetId }: { datasetId: string }) {
                           </Badge>
                         )}
                         {field.sensitive && (
-                          <Badge variant="outline" className="border-amber-500 text-[10px] text-amber-500">
+                          <Badge variant="outline" className="border-warn text-[10px] text-warn">
                             sensitive
                           </Badge>
                         )}

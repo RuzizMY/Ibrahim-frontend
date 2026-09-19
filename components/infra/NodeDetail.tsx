@@ -31,7 +31,7 @@ import { ServicePriorityEditor } from "@/components/infra/ServicePriorityEditor"
 import { CollectorStatus } from "@/components/telemetry/CollectorStatus";
 import { LogScopeBar, logScopeFor, logsHref } from "@/components/telemetry/LogScopeBar";
 import { LogsExplorer } from "@/components/telemetry/LogsExplorer";
-import { Badge } from "@/components/ui/badge";
+import { Frame, StatusDot, StatusPill, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -40,7 +40,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useNodeCredential, useNodeMetrics, useRotateNodeCert } from "@/hooks/api/useInfra";
 import { useResourceEvents } from "@/hooks/api/useTelemetry";
@@ -48,12 +47,13 @@ import { EVENT_KIND_LABEL, NODE_EVENT_KINDS, NODE_MARKER_EVENT_KINDS } from "@/l
 import { isApiError } from "@/lib/api";
 import type { InfraNode, InfraRange, NodeMetric } from "@/lib/api/endpoints/infra";
 import { useLayoutStore } from "@/lib/store";
+import { chartAxis, chartGrid, chartTooltip } from "@/lib/chart-theme";
 import {
   formatClock,
   formatStamp,
+  nodeStatus,
   normalizePoints,
   relativeTime,
-  statusColor,
 } from "@/lib/infra-format";
 
 const RANGES: InfraRange[] = ["15m", "1h", "6h", "24h", "7d"];
@@ -87,10 +87,10 @@ function NodeLogs({ node }: { node: InfraNode }) {
   const openInLogs = (
     <Link
       href={logsHref(selection)}
-      className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+      className="inline-flex items-center gap-1 font-mono text-[11px] text-fg-subtle transition-colors hover:text-foreground"
     >
-      Open in Logs
-      <ExternalLink className="h-3.5 w-3.5" />
+      open in logs
+      <ExternalLink className="size-3" />
     </Link>
   );
 
@@ -110,18 +110,23 @@ function NodeLogs({ node }: { node: InfraNode }) {
   );
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-end gap-3">
-        {openInLogs}
-        <Button variant="outline" size="sm" className="h-7" onClick={() => setExpanded(true)}>
-          <Maximize2 className="h-3.5 w-3.5" />
-          Full screen
-        </Button>
-      </div>
-      <div className="flex h-[70vh] flex-col overflow-hidden rounded-md border border-border/60">
+    <>
+    <Frame
+      crumbs={[node.name, "logs"]}
+      right={
+        <>
+          {openInLogs}
+          <Button variant="ghost" size="icon-xs" onClick={() => setExpanded(true)} aria-label="Full screen">
+            <Maximize2 className="size-3.5" />
+          </Button>
+        </>
+      }
+      bodyClassName="p-0 sm:p-0 space-y-0"
+    >
+      <div className="flex h-[70vh] flex-col overflow-hidden">
         {expanded ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
-            <Maximize2 className="h-5 w-5" />
+          <div className="flex h-full flex-col items-center justify-center gap-2 text-[13px] text-muted-foreground">
+            <Maximize2 className="size-5 text-fg-subtle" />
             Logs are open in full screen
             <Button variant="outline" size="sm" onClick={() => setExpanded(false)}>
               Exit full screen
@@ -131,6 +136,7 @@ function NodeLogs({ node }: { node: InfraNode }) {
           explorer
         )}
       </div>
+    </Frame>
 
       {expanded &&
         createPortal(
@@ -139,16 +145,24 @@ function NodeLogs({ node }: { node: InfraNode }) {
             aria-label={`Logs — ${node.name}`}
             className="fixed inset-0 z-30 flex flex-col bg-background animate-in fade-in duration-150"
           >
-            <div className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-2">
-              <div className="min-w-0">
-                <h2 className="truncate text-sm font-semibold">Logs — {node.name}</h2>
-                <p className="text-xs text-muted-foreground">Esc to exit full screen</p>
+            <div className="flex h-9 items-center justify-between gap-3 border-b border-border bg-card px-4 font-mono text-xs">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex shrink-0 gap-1.5" aria-hidden>
+                  <span className="size-2.5 rounded-full bg-elev-3" />
+                  <span className="size-2.5 rounded-full bg-elev-3" />
+                  <span className="size-2.5 rounded-full bg-elev-3" />
+                </span>
+                <h2 className="truncate font-normal text-fg-subtle">
+                  {node.name}
+                  <span className="px-1.5 text-fg-subtle/60">/</span>
+                  <span className="text-muted-foreground">logs</span>
+                </h2>
+                <span className="hidden text-[11px] text-fg-subtle/80 sm:inline">esc to exit</span>
               </div>
               <div className="flex shrink-0 items-center gap-3">
                 {openInLogs}
-                <Button variant="outline" size="sm" className="h-7" onClick={() => setExpanded(false)}>
-                  <Minimize2 className="h-3.5 w-3.5" />
-                  Exit full screen
+                <Button variant="ghost" size="icon-xs" onClick={() => setExpanded(false)} aria-label="Exit full screen">
+                  <Minimize2 className="size-3.5" />
                 </Button>
               </div>
             </div>
@@ -156,7 +170,7 @@ function NodeLogs({ node }: { node: InfraNode }) {
           </div>,
           document.body,
         )}
-    </div>
+    </>
   );
 }
 
@@ -174,10 +188,10 @@ const SERIES: Array<{
   colour: string;
   unit: "percent" | "kbps";
 }> = [
-  { key: "cpu", label: "CPU", colour: "var(--chart-1, #60a5fa)", unit: "percent" },
-  { key: "memory", label: "Memory", colour: "var(--chart-2, #34d399)", unit: "percent" },
-  { key: "disk", label: "Disk", colour: "var(--chart-3, #fbbf24)", unit: "percent" },
-  { key: "network", label: "Network", colour: "var(--chart-4, #c084fc)", unit: "kbps" },
+  { key: "cpu", label: "CPU", colour: "var(--chart-1)", unit: "percent" },
+  { key: "memory", label: "Memory", colour: "var(--chart-2)", unit: "percent" },
+  { key: "disk", label: "Disk", colour: "var(--chart-3)", unit: "percent" },
+  { key: "network", label: "Network", colour: "var(--primary)", unit: "kbps" },
 ];
 
 function formatValue(value: number, unit: "percent" | "kbps"): string {
@@ -201,47 +215,46 @@ export function NodeDetail({ node }: { node: InfraNode }) {
         <TabsTrigger value="agent">Agent</TabsTrigger>
       </TabsList>
 
-      <TabsContent value="overview" className="space-y-5 pt-4">
+      <TabsContent value="overview" className="space-y-3 pt-3">
         <NodeOverview node={node} />
       </TabsContent>
 
-      <TabsContent value="commands" className="space-y-6 pt-4">
+      <TabsContent value="commands" className="space-y-3 pt-3">
         <CommandConsole nodeId={node.id} nodeName={node.name} />
-        <Separator />
         <div className="space-y-2">
-          <h3 className="text-sm font-semibold">History</h3>
+          <h3 className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-fg-subtle">History</h3>
           <CommandHistory nodeId={node.id} />
         </div>
       </TabsContent>
 
-      <TabsContent value="files" className="pt-4">
+      <TabsContent value="files" className="pt-3">
         <FileBrowser nodeId={node.id} />
       </TabsContent>
 
-      <TabsContent value="terminal" className="pt-4">
+      <TabsContent value="terminal" className="pt-3">
         <NodeTerminal nodeId={node.id} />
       </TabsContent>
 
-      <TabsContent value="priority" className="pt-4">
+      <TabsContent value="priority" className="pt-3">
         <ServicePriorityEditor nodeId={node.id} />
       </TabsContent>
 
-      <TabsContent value="policy" className="pt-4">
+      <TabsContent value="policy" className="pt-3">
         <NodePolicyEditor nodeId={node.id} />
       </TabsContent>
 
-      <TabsContent value="collectors" className="pt-4">
+      <TabsContent value="collectors" className="pt-3">
         <CollectorStatus nodeId={node.id} />
       </TabsContent>
 
       {/* PLAN_7 T2 — the same explorer as /logs, pinned to this host. Distinct from
           the Commands tab's `logs` action, which streams one container or unit live
           and keeps nothing; these lines are the durable, searchable copy. */}
-      <TabsContent value="logs" className="pt-4">
+      <TabsContent value="logs" className="pt-3">
         <NodeLogs node={node} />
       </TabsContent>
 
-      <TabsContent value="agent" className="pt-4">
+      <TabsContent value="agent" className="pt-3">
         <AgentCredentialPanel node={node} />
       </TabsContent>
     </Tabs>
@@ -256,10 +269,16 @@ interface EventMarker {
 }
 
 const MARKER_STROKE: Record<string, string> = {
-  [NODE_EVENT_KINDS.reboot]: "var(--destructive)",
-  [NODE_EVENT_KINDS.disconnected]: "#f59e0b",
-  [NODE_EVENT_KINDS.collectorFailed]: "var(--destructive)",
+  [NODE_EVENT_KINDS.reboot]: "var(--error)",
+  [NODE_EVENT_KINDS.disconnected]: "var(--warn)",
+  [NODE_EVENT_KINDS.collectorFailed]: "var(--error)",
 };
+
+function markerStatus(kind: string): Status {
+  if (kind === NODE_EVENT_KINDS.reboot || kind === NODE_EVENT_KINDS.collectorFailed) return "error";
+  if (kind === NODE_EVENT_KINDS.disconnected) return "warn";
+  return "info";
+}
 
 function NodeOverview({ node }: { node: InfraNode }) {
   const [range, setRange] = useState<InfraRange>("1h");
@@ -282,11 +301,9 @@ function NodeOverview({ node }: { node: InfraNode }) {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
+      <div className="surface-highlight grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border bg-card p-3.5 sm:grid-cols-4 lg:grid-cols-7">
         <Detail label="Status">
-          <Badge variant="outline" className={statusColor(node.status)}>
-            {node.status}
-          </Badge>
+          <StatusPill status={nodeStatus(node.status)}>{node.status}</StatusPill>
         </Detail>
         <Detail label="Agent">{node.agentVersion ?? "—"}</Detail>
         <Detail label="Machine">
@@ -304,7 +321,7 @@ function NodeOverview({ node }: { node: InfraNode }) {
               of them is the wrong headline */}
           {node.runningContainerCount}
           {node.containerCount > node.runningContainerCount && (
-            <span className="text-muted-foreground"> of {node.containerCount}</span>
+            <span className="text-fg-subtle"> of {node.containerCount}</span>
           )}
         </Detail>
         <Detail label="Cloud">
@@ -316,25 +333,15 @@ function NodeOverview({ node }: { node: InfraNode }) {
         <Detail label="Last seen">{relativeTime(node.lastSeenAt)}</Detail>
       </div>
 
-      <Separator />
-
       {/* consumption against capacity, from the latest sample — above the charts so
           "can it take more" is answered before the four shapes over time */}
       <NodeWorkload node={node} />
 
-      <Separator />
-
-      <div className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-semibold">Metrics</h3>
-            <p className="text-xs text-muted-foreground">
-              All four series over the same window — read them across to tell one hot resource
-              from a host under general load.
-            </p>
-          </div>
+      <Frame
+        crumbs={[node.name, "metrics", range]}
+        right={
           <Select value={range} onValueChange={(v) => setRange((v ?? "1h") as InfraRange)}>
-            <SelectTrigger className="w-24">
+            <SelectTrigger size="sm" className="h-6 w-[72px] font-mono text-xs">
               <SelectValue placeholder="Range" />
             </SelectTrigger>
             <SelectContent>
@@ -345,35 +352,31 @@ function NodeOverview({ node }: { node: InfraNode }) {
               ))}
             </SelectContent>
           </Select>
-        </div>
+        }
+      >
+        <p className="text-[13px] text-muted-foreground">
+          All four series over the same window — read them across to tell one hot resource from a
+          host under general load.
+        </p>
 
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-3 xl:grid-cols-2">
           {SERIES.map((series) => (
             <MetricChart key={series.key} nodeId={node.id} range={range} series={series} markers={markers} />
           ))}
         </div>
 
         {markers.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span>Events in this window:</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-[11px] text-fg-subtle">events in window</span>
             {markers.map((m) => (
-              <Badge
-                key={m.id}
-                variant="outline"
-                className={
-                  m.kind === NODE_EVENT_KINDS.reboot || m.kind === NODE_EVENT_KINDS.collectorFailed
-                    ? "border-destructive text-destructive"
-                    : m.kind === NODE_EVENT_KINDS.disconnected
-                      ? "border-amber-500 text-amber-500"
-                      : undefined
-                }
-              >
-                {EVENT_KIND_LABEL[m.kind] ?? m.kind} · {formatStamp(m.ts)}
-              </Badge>
+              <StatusPill key={m.id} status={markerStatus(m.kind)} className="normal-case">
+                {EVENT_KIND_LABEL[m.kind] ?? m.kind}
+                <span className="ml-1.5 opacity-70">{formatStamp(m.ts)}</span>
+              </StatusPill>
             ))}
           </div>
         )}
-      </div>
+      </Frame>
     </>
   );
 }
@@ -411,19 +414,17 @@ function MetricChart({
   const domain: [number, number | "auto"] = series.unit === "percent" ? [0, 100] : [0, "auto"];
 
   return (
-    <div className="space-y-2 rounded-lg border border-border/60 p-3">
+    <div className="space-y-3 rounded-lg border border-border bg-elev-2 p-3.5">
       <div className="flex items-baseline justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span
-            className="h-2 w-2 rounded-full"
-            style={{ background: series.colour }}
-            aria-hidden
-          />
-          <h4 className="text-sm font-medium">{series.label}</h4>
+        <div className="flex items-center gap-2 text-xs">
+          <span className="size-1.5 rounded-full" style={{ background: series.colour }} aria-hidden />
+          <h4 className="font-medium text-foreground">{series.label}</h4>
         </div>
-        <div className="flex items-baseline gap-3 text-xs text-muted-foreground">
-          {peak > 0 && <span>peak {formatValue(peak, series.unit)}</span>}
-          <span className="font-mono text-sm text-foreground">
+        <div className="flex items-baseline gap-3 font-mono">
+          {peak > 0 && (
+            <span className="text-[11px] text-fg-subtle">peak {formatValue(peak, series.unit)}</span>
+          )}
+          <span className="text-sm font-semibold tabular-nums text-foreground">
             {latest ? formatValue(latest.value, series.unit) : "—"}
           </span>
         </div>
@@ -442,11 +443,11 @@ function MetricChart({
           <AreaChart data={points} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
             <defs>
               <linearGradient id={`fill-${series.key}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={series.colour} stopOpacity={0.35} />
+                <stop offset="0%" stopColor={series.colour} stopOpacity={0.28} />
                 <stop offset="100%" stopColor={series.colour} stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" className="stroke-border" vertical={false} />
+            <CartesianGrid {...chartGrid} />
             {/* a real time axis: buckets are spaced by timestamp, so a reporting gap
                 shows as a gap instead of being squeezed out by index spacing */}
             <XAxis
@@ -455,26 +456,20 @@ function MetricChart({
               scale="time"
               domain={["dataMin", "dataMax"]}
               tickFormatter={(v: number) => formatClock(v)}
-              tick={{ fontSize: 11 }}
-              stroke="currentColor"
-              className="text-muted-foreground"
+              {...chartAxis}
               minTickGap={32}
             />
             <YAxis
               domain={domain}
-              tick={{ fontSize: 11 }}
-              stroke="currentColor"
-              className="text-muted-foreground"
+              {...chartAxis}
               width={44}
               tickFormatter={(v: number) => (series.unit === "percent" ? `${v}%` : String(v))}
             />
             <Tooltip
-              contentStyle={{
-                background: "var(--card)",
-                border: "1px solid var(--border)",
-                borderRadius: 8,
-                fontSize: 12,
-              }}
+              contentStyle={chartTooltip.contentStyle}
+              labelStyle={chartTooltip.labelStyle}
+              itemStyle={chartTooltip.itemStyle}
+              cursor={chartTooltip.cursor}
               labelFormatter={(v) => formatStamp(Number(v))}
               formatter={(v) => [formatValue(Number(v), series.unit), series.label] as [string, string]}
             />
@@ -484,7 +479,7 @@ function MetricChart({
               <ReferenceLine
                 key={m.id}
                 x={m.ts}
-                stroke={MARKER_STROKE[m.kind] ?? "var(--muted-foreground)"}
+                stroke={MARKER_STROKE[m.kind] ?? "var(--fg-subtle)"}
                 strokeDasharray="3 3"
                 ifOverflow="discard"
               />
@@ -493,7 +488,7 @@ function MetricChart({
               type="monotone"
               dataKey="value"
               stroke={series.colour}
-              strokeWidth={2}
+              strokeWidth={1.5}
               fill={`url(#fill-${series.key})`}
               isAnimationActive={false}
               dot={false}
@@ -539,33 +534,22 @@ function AgentCredentialPanel({ node }: { node: InfraNode }) {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+    <div className="space-y-3">
+      <div className="surface-highlight grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border bg-card p-3.5 sm:grid-cols-3">
         <Detail label="Channel">
-          {connected ? (
-            <Badge variant="outline" className="border-emerald-500 text-emerald-500">
-              wss connected
-            </Badge>
-          ) : (
-            <Badge variant="outline" className="border-amber-500 text-amber-500">
-              poll fallback
-            </Badge>
-          )}
+          <span className="inline-flex items-center gap-2">
+            <StatusDot status={connected ? "ok" : "warn"} pulse={connected} />
+            <StatusPill status={connected ? "ok" : "warn"}>{connected ? "wss connected" : "poll fallback"}</StatusPill>
+          </span>
         </Detail>
         <Detail label="Agent version">{node.agentVersion ?? "—"}</Detail>
         <Detail label="Credential">
           {!credential ? (
-            <Badge variant="outline" className="border-amber-500 text-amber-500">
-              none
-            </Badge>
+            <StatusPill status="warn">none</StatusPill>
           ) : expired ? (
-            <Badge variant="outline" className="border-destructive text-destructive">
-              expired
-            </Badge>
+            <StatusPill status="error">expired</StatusPill>
           ) : (
-            <Badge variant="outline" className="border-emerald-500 text-emerald-500">
-              active
-            </Badge>
+            <StatusPill status="ok">active</StatusPill>
           )}
         </Detail>
         <Detail label="Issued">{relativeTime(credential?.issuedAt)}</Detail>
@@ -576,8 +560,8 @@ function AgentCredentialPanel({ node }: { node: InfraNode }) {
       </div>
 
       {!credential && (
-        <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+        <div className="flex items-start gap-2 rounded-md border border-border bg-warn/12 p-3 text-[13px]">
+          <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warn" />
           <span className="text-muted-foreground">
             This node enrolled without a client key, so it is on the HTTP poll path with token-only
             auth and up to {"15s"} command latency. Upgrade the agent to v2 to use the WSS channel.
@@ -586,14 +570,14 @@ function AgentCredentialPanel({ node }: { node: InfraNode }) {
       )}
 
       {issuedToken && (
-        <div className="space-y-2 rounded-md border border-border/60 p-3">
-          <p className="text-sm font-medium">New join token</p>
-          <p className="text-xs text-muted-foreground">
+        <div className="space-y-2 rounded-lg border border-border bg-elev-2 p-3.5">
+          <p className="text-xs font-medium text-foreground">New join token</p>
+          <p className="text-[11px] text-fg-subtle">
             Shown once. Re-enrol the agent with it — the previous credential and agent token are
             already revoked.
           </p>
           <div className="flex items-center gap-2">
-            <code className="flex-1 overflow-x-auto rounded bg-muted px-2 py-1 font-mono text-xs">
+            <code className="flex-1 overflow-x-auto rounded-md border border-border bg-card px-2 py-1.5 font-mono text-xs text-muted-foreground">
               {issuedToken}
             </code>
             <Button
@@ -611,23 +595,22 @@ function AgentCredentialPanel({ node }: { node: InfraNode }) {
         </div>
       )}
 
-      <Separator />
-
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">
+      <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+        <p className="text-[11px] text-fg-subtle">
           Routine rotation is agent-initiated before expiry. Use this only when the host is
           suspected compromised.
         </p>
         <Button
-          variant="outline"
-          className="border-destructive text-destructive hover:text-destructive"
+          variant="ghost"
+          size="sm"
+          className="text-error hover:bg-error/12 hover:text-error"
           onClick={() => void handleRotate()}
           disabled={rotate.isPending}
         >
           {rotate.isPending ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Loader2 className="size-3.5 animate-spin" />
           ) : (
-            <ShieldAlert className="h-4 w-4" />
+            <ShieldAlert className="size-3.5" />
           )}
           Revoke credential
         </Button>
@@ -636,11 +619,12 @@ function AgentCredentialPanel({ node }: { node: InfraNode }) {
   );
 }
 
+/** A label over a value: 11px subtle label, mono value — machine data reads as mono. */
 function Detail({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-1">
-      <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
-      <div className="text-foreground">{children}</div>
+    <div className="min-w-0 space-y-1">
+      <p className="text-[11px] text-fg-subtle">{label}</p>
+      <div className="truncate font-mono text-xs text-foreground">{children}</div>
     </div>
   );
 }

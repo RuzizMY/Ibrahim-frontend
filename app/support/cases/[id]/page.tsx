@@ -352,7 +352,7 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
                             key={m.id}
                             className={`rounded-lg border p-3 ${
                               m.direction === "internal"
-                                ? "border-amber-500/30 bg-amber-500/5"
+                                ? "border-warn/30 bg-warn/5"
                                 : m.direction === "inbound"
                                   ? "border-border/60 bg-muted/40"
                                   : "border-primary/30 bg-primary/5"
@@ -362,7 +362,7 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
                               <span className="flex items-center gap-2 text-xs font-medium">
                                 {m.authorName || m.authorType}
                                 {m.direction === "internal" && (
-                                  <span className="text-amber-500">internal note</span>
+                                  <span className="text-warn">internal note</span>
                                 )}
                                 {m.channel !== "manual" && <ChannelBadge channel={m.channel} />}
                               </span>
@@ -625,7 +625,7 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
                             className="shrink-0"
                           >
                             {t.status === "done" ? (
-                              <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                              <CheckCircle2 className="h-4 w-4 text-ok" />
                             ) : (
                               <Circle className="h-4 w-4 text-muted-foreground" />
                             )}

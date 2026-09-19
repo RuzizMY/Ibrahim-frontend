@@ -77,7 +77,7 @@ function CopyBlock({ text }: { text: string }) {
           setTimeout(() => setCopied(false), 1500);
         }}
       >
-        {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+        {copied ? <Check className="h-3.5 w-3.5 text-ok" /> : <Copy className="h-3.5 w-3.5" />}
       </Button>
     </div>
   );
@@ -179,7 +179,7 @@ function ChannelCard({
             {channel.signatureVerified === false && (
               <Badge
                 variant="outline"
-                className="border-amber-500 text-amber-500"
+                className="border-warn text-warn"
                 title={`Add ${channel.signingSecretKey} to this channel's connector so inbound deliveries can be verified`}
               >
                 <ShieldAlert className="mr-1 h-3 w-3" />
@@ -187,17 +187,17 @@ function ChannelCard({
               </Badge>
             )}
             {channel.signatureVerified === true && (
-              <Badge variant="outline" className="border-emerald-500 text-emerald-500" title="Inbound deliveries are signature-verified">
+              <Badge variant="outline" className="border-ok text-ok" title="Inbound deliveries are signature-verified">
                 <ShieldCheck className="mr-1 h-3 w-3" />
                 signed
               </Badge>
             )}
             {channel.enabled ? (
-              <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+              <Badge variant="outline" className="border-ok text-ok">
                 enabled
               </Badge>
             ) : (
-              <Badge variant="outline" className="border-amber-500 text-amber-500">
+              <Badge variant="outline" className="border-warn text-warn">
                 disabled
               </Badge>
             )}
@@ -416,7 +416,7 @@ export default function SupportChannelsPage() {
                     Settings; each channel gets its own inbound webhook URL.
                   </CardDescription>
                 </div>
-                <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+                <Badge variant="outline" className="border-ok text-ok">
                   available
                 </Badge>
               </div>
@@ -439,7 +439,7 @@ export default function SupportChannelsPage() {
                 redacted client-side and again on ingest.
               </CardDescription>
             </div>
-            <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+            <Badge variant="outline" className="border-ok text-ok">
               available
             </Badge>
           </div>
@@ -510,7 +510,7 @@ export default function SupportChannelsPage() {
                 Post diagnostic reports directly — for native apps, backends, or custom widgets.
               </CardDescription>
             </div>
-            <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+            <Badge variant="outline" className="border-ok text-ok">
               available
             </Badge>
           </div>

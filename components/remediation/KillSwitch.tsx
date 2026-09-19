@@ -103,7 +103,7 @@ export function KillSwitchPanel({ className }: { className?: string }) {
           {halted ? (
             <ShieldOff className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
           ) : (
-            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-500" />
+            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-ok" />
           )}
           <div className="space-y-1">
             <p
@@ -192,9 +192,9 @@ export function KillSwitchPanel({ className }: { className?: string }) {
 /** Shared label for a step/execution status chip. */
 export function StatusBadge({ status }: { status: string }) {
   const tone: Record<string, string> = {
-    succeeded: "border-emerald-500 text-emerald-500",
+    succeeded: "border-ok text-ok",
     running: "border-primary text-primary",
-    escalated: "border-amber-500 text-amber-500",
+    escalated: "border-warn text-warn",
     skipped: "border-border text-muted-foreground",
     failed: "border-destructive text-destructive",
   };

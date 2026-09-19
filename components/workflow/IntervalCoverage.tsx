@@ -23,7 +23,7 @@ const RANGES = [
 ];
 
 const CELL_STYLE: Record<IntervalCell["status"], string> = {
-  success: "bg-emerald-500/80 hover:bg-emerald-400",
+  success: "bg-ok/80 hover:bg-ok",
   error: "bg-destructive/80 hover:bg-destructive",
   running: "bg-sky-500/80 hover:bg-sky-400 animate-pulse",
   queued: "bg-sky-500/40 hover:bg-sky-400",
@@ -31,7 +31,7 @@ const CELL_STYLE: Record<IntervalCell["status"], string> = {
   canceled: "bg-muted-foreground/30 hover:bg-muted-foreground/50",
   // the whole point of the view: an interval nobody ran is not blank, it is RED
   // in a different way from a failure — nothing was even attempted
-  missing: "bg-amber-500/25 border border-dashed border-amber-500/60 hover:bg-amber-500/40",
+  missing: "bg-warn/25 border border-dashed border-warn/60 hover:bg-warn/40",
 };
 
 export function IntervalCoverage({ workflowId }: { workflowId: string }) {
@@ -52,7 +52,7 @@ export function IntervalCoverage({ workflowId }: { workflowId: string }) {
           <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />
           <span className="text-xs font-medium">Interval coverage</span>
           {q.data && q.data.missing > 0 && (
-            <Badge variant="outline" className="border-amber-500 text-amber-500 text-[10px]">
+            <Badge variant="outline" className="border-warn text-warn text-[10px]">
               {q.data.missing} never ran
             </Badge>
           )}

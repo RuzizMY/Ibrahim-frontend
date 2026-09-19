@@ -47,9 +47,9 @@ import type { DeploymentStatus } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 const STATUS_TONE: Record<DeploymentStatus, string> = {
-  healthy: "border-emerald-500 text-emerald-500",
-  in_progress: "border-amber-500 text-amber-500",
-  pending: "border-amber-500 text-amber-500",
+  healthy: "border-ok text-ok",
+  in_progress: "border-warn text-warn",
+  pending: "border-warn text-warn",
   unhealthy: "border-destructive text-destructive",
   failed: "border-destructive text-destructive",
   rolled_back: "border-muted-foreground text-muted-foreground",

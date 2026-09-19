@@ -206,7 +206,7 @@ export function AppDomainStrip({ domain }: { domain: AppDomain }) {
                 <span
                   className={cn(
                     pack.daysToExpiry !== null && pack.daysToExpiry <= 14
-                      ? "text-amber-500"
+                      ? "text-warn"
                       : "text-foreground",
                   )}
                 >

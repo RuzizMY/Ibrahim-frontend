@@ -368,7 +368,7 @@ export default function NewApplicationPage() {
               <span
                 className={cn(
                   "flex h-4 w-4 items-center justify-center rounded-full text-[10px]",
-                  i < step ? "bg-emerald-500/20 text-emerald-500" : "bg-muted"
+                  i < step ? "bg-ok/20 text-ok" : "bg-muted"
                 )}
               >
                 {i < step ? <Check className="h-2.5 w-2.5" /> : i + 1}
@@ -557,10 +557,10 @@ export default function NewApplicationPage() {
           )}
 
           {detection?.monorepo && (
-            <Card className="border-amber-500/40 bg-amber-500/5">
+            <Card className="border-warn/40 bg-warn/5">
               <CardContent className="space-y-3 p-4">
                 <div className="flex items-start gap-2 text-sm">
-                  <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                  <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
                   <span>{detection.monorepoNote}</span>
                 </div>
                 {(detection.monorepoPackages ?? []).length > 0 && (
@@ -674,7 +674,7 @@ export default function NewApplicationPage() {
                   autoSelectDefault
                 />
                 {!targetId && (
-                  <p className="mt-2 text-xs text-amber-500">
+                  <p className="mt-2 text-xs text-warn">
                     Without a target the application is created, but Deploy will refuse until one is set on the
                     Environment tab.
                   </p>
@@ -706,7 +706,7 @@ export default function NewApplicationPage() {
                   <div className="flex items-center gap-2 text-sm">
                     {t.title}
                     {!templateTouched && detection?.recommendedTemplate === t.id && (
-                      <Badge variant="outline" className="border-emerald-500 text-[10px] text-emerald-500">
+                      <Badge variant="outline" className="border-ok text-[10px] text-ok">
                         suggested
                       </Badge>
                     )}
@@ -741,7 +741,7 @@ export default function NewApplicationPage() {
                   {proposal.source === "model" ? (
                     <>
                       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
+                        <Sparkles className="h-3.5 w-3.5 text-ok" />
                         Proposed by {proposal.model?.name ?? "the workspace model"}, against the {proposal.template}{" "}
                         template.
                       </div>
@@ -757,7 +757,7 @@ export default function NewApplicationPage() {
                         </ul>
                       )}
                       {proposal.warnings.length > 0 && (
-                        <ul className="space-y-1 text-xs text-amber-500">
+                        <ul className="space-y-1 text-xs text-warn">
                           {proposal.warnings.map((warning) => (
                             <li key={warning} className="flex items-start gap-1.5">
                               <TriangleAlert className="mt-0.5 h-3 w-3 shrink-0" />
@@ -780,7 +780,7 @@ export default function NewApplicationPage() {
                     // the assistant being off, unconfigured or wrong is a normal
                     // outcome — the wizard finishes on the template and says so
                     <div className="flex items-start gap-2 text-xs text-muted-foreground">
-                      <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
+                      <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" />
                       <span>
                         Using the {proposal.template} template — the model was not available
                         {proposal.fallbackReason ? `: ${proposal.fallbackReason}` : "."}
@@ -830,7 +830,7 @@ export default function NewApplicationPage() {
               would otherwise go looking for a settings page to turn on */}
           <Card className="border-border/60 bg-muted/20">
             <CardContent className="flex items-start gap-2 p-4 text-xs text-muted-foreground">
-              <Activity className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
+              <Activity className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ok" />
               <span>
                 Logs, traces and metrics need no setup. Every deploy stamps this application&apos;s identity
                 onto the workload, so its output shows up under its own Logs tab and it is monitored as a
@@ -902,10 +902,10 @@ function DetectionCard({
   // detection ran and came back unsure — say so instead of filling boxes with guesses
   if (detection.needsReview) {
     return (
-      <Card className="border-amber-500/40 bg-amber-500/5">
+      <Card className="border-warn/40 bg-warn/5">
         <CardContent className="space-y-2 p-5">
           <div className="flex items-start gap-2 text-sm">
-            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
             <span>
               We couldn&apos;t work out how {repo} is built. Fill in the commands below and we will take it
               from there.
@@ -922,10 +922,10 @@ function DetectionCard({
   }
 
   return (
-    <Card className="border-emerald-500/30 bg-emerald-500/5">
+    <Card className="border-ok/30 bg-ok/5">
       <CardContent className="space-y-3 p-5">
         <div className="flex flex-wrap items-center gap-2">
-          <Sparkles className="h-4 w-4 text-emerald-500" />
+          <Sparkles className="h-4 w-4 text-ok" />
           <span className="text-sm">
             Detected <span className="font-medium">{detection.framework}</span>
           </span>
@@ -1015,7 +1015,7 @@ function Reveal({
   return (
     <div className="py-3 first:pt-0 last:pb-0">
       <div className="flex items-start justify-between gap-3">
-        <p className={cn("text-xs", warn ? "text-amber-500" : "text-muted-foreground")}>{summary}</p>
+        <p className={cn("text-xs", warn ? "text-warn" : "text-muted-foreground")}>{summary}</p>
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}

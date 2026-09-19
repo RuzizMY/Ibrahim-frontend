@@ -22,11 +22,11 @@ const FILL: Record<DbOptionColor, string> = {
   brown: "bg-amber-800/25 text-amber-900 hover:bg-amber-800/35 dark:text-amber-200",
   orange: "bg-orange-500/25 text-orange-800 hover:bg-orange-500/35 dark:text-orange-200",
   yellow: "bg-yellow-500/25 text-yellow-800 hover:bg-yellow-500/35 dark:text-yellow-100",
-  green: "bg-emerald-500/25 text-emerald-800 hover:bg-emerald-500/35 dark:text-emerald-200",
+  green: "bg-ok/25 text-emerald-800 hover:bg-ok/35 dark:text-emerald-200",
   blue: "bg-sky-500/25 text-sky-800 hover:bg-sky-500/35 dark:text-sky-200",
   purple: "bg-violet-500/25 text-violet-800 hover:bg-violet-500/35 dark:text-violet-200",
   pink: "bg-pink-500/25 text-pink-800 hover:bg-pink-500/35 dark:text-pink-200",
-  red: "bg-red-500/25 text-red-800 hover:bg-red-500/35 dark:text-red-200",
+  red: "bg-error/25 text-red-800 hover:bg-error/35 dark:text-red-200",
 };
 
 const STATUS_MS = 4000;
@@ -174,7 +174,7 @@ export const ButtonBlock = createReactBlockSpec(
               role="status"
               className={cn(
                 "flex items-center gap-1 text-xs",
-                status.ok ? "text-emerald-500" : "text-destructive",
+                status.ok ? "text-ok" : "text-destructive",
               )}
             >
               {status.ok ? <Check className="h-3.5 w-3.5" /> : <TriangleAlert className="h-3.5 w-3.5" />}

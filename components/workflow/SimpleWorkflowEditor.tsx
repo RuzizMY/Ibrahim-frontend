@@ -653,7 +653,7 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
                       </SelectContent>
                     </Select>
                     {DUAL_CONTROL_ACTIONS.includes(nodeCommand) && (
-                      <p className="text-xs text-amber-500">
+                      <p className="text-xs text-warn">
                         Dual control: needs a per-node opt-in and a second approver, so the run queues
                         this command and waits rather than executing it.
                       </p>

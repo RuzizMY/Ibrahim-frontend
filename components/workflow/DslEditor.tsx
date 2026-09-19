@@ -21,6 +21,7 @@ import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
 import { useGitSync, useSaveWorkflowSource, useWorkflowSource } from "@/hooks/api/useWorkflows";
 import type { Workflow } from "@/lib/api/endpoints/workflows";
+import { IBRAHIM_MONACO_THEME, defineIbrahimTheme } from "@/lib/monaco-theme";
 
 export function DslEditor({
   workflow,
@@ -87,7 +88,7 @@ export function DslEditor({
           </Badge>
           <span className="text-[11px] text-muted-foreground">{lineCount} lines</span>
           {readOnly && (
-            <Badge variant="outline" className="border-amber-500 text-amber-500 text-[10px]">
+            <Badge variant="outline" className="border-warn text-warn text-[10px]">
               <GitBranch className="mr-1 h-3 w-3" />
               {(workflow.gitSource?.repo ?? "repo")}@{workflow.gitSource?.ref ?? "main"}
             </Badge>
@@ -119,8 +120,8 @@ export function DslEditor({
       {/* The code pane reads the SAVED definition. Saying so beats silently
           showing a stale document while the canvas holds newer edits. */}
       {dirty && (
-        <div className="flex items-center justify-between gap-3 border-b border-amber-500/40 bg-amber-500/5 px-4 py-2 shrink-0">
-          <p className="text-xs text-amber-500">
+        <div className="flex items-center justify-between gap-3 border-b border-warn/40 bg-warn/5 px-4 py-2 shrink-0">
+          <p className="text-xs text-warn">
             The canvas has unsaved changes. This is the last saved definition.
           </p>
           <Button
@@ -146,9 +147,9 @@ export function DslEditor({
       )}
 
       {warnings.length > 0 && (
-        <div className="border-b border-amber-500/40 bg-amber-500/5 px-4 py-2 shrink-0">
+        <div className="border-b border-warn/40 bg-warn/5 px-4 py-2 shrink-0">
           {warnings.slice(0, 4).map((w) => (
-            <p key={w} className="text-[11px] text-amber-500 flex items-start gap-1.5">
+            <p key={w} className="text-[11px] text-warn flex items-start gap-1.5">
               <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
               {w}
             </p>
@@ -166,7 +167,8 @@ export function DslEditor({
           <Editor
             height="100%"
             defaultLanguage="yaml"
-            theme="vs-dark"
+            theme={IBRAHIM_MONACO_THEME}
+              beforeMount={defineIbrahimTheme}
             value={value}
             onChange={(next) => setDraft(next ?? "")}
             options={{

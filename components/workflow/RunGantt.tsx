@@ -13,8 +13,8 @@ import { formatDuration } from "./run-format";
 import type { TaskSpec, WorkflowTaskRun } from "@/lib/api/endpoints/workflows";
 
 const BAR_FILL: Record<string, string> = {
-  success: "bg-emerald-500/80",
-  running: "bg-amber-500/80 animate-pulse",
+  success: "bg-ok/80",
+  running: "bg-warn/80 animate-pulse",
   error: "bg-destructive/80",
   upstream_failed: "bg-destructive/30",
   skipped: "bg-muted-foreground/30",

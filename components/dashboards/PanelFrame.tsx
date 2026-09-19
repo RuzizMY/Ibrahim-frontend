@@ -466,7 +466,7 @@ export function PanelFrame({
           </div>
         )}
         {unreachable.length > 0 && (
-          <div className="mb-2 flex items-center gap-1.5 text-[11px] text-amber-500">
+          <div className="mb-2 flex items-center gap-1.5 text-[11px] text-warn">
             <FilterX className="h-3 w-3 shrink-0" />
             {unreachable.length} filter{unreachable.length > 1 ? "s" : ""} could not reach this panel
             {unreachable.some((s) => s.reason === "other_dataset") && " (different dataset)"}

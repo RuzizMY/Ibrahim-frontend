@@ -50,16 +50,16 @@ import type { DeploymentStatus } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 const STATUS_META: Record<AppStatus, { dot: string; label: string; text: string }> = {
-  healthy: { dot: "bg-emerald-500", label: "Running", text: "text-emerald-500" },
-  deploying: { dot: "bg-amber-500 animate-pulse", label: "Deploying", text: "text-amber-500" },
+  healthy: { dot: "bg-ok", label: "Running", text: "text-ok" },
+  deploying: { dot: "bg-warn animate-pulse", label: "Deploying", text: "text-warn" },
   failed: { dot: "bg-destructive", label: "Failed", text: "text-destructive" },
   never_deployed: { dot: "bg-muted-foreground/40", label: "Not deployed", text: "text-muted-foreground" },
 };
 
 const DEPLOY_BADGE: Record<DeploymentStatus, string> = {
-  healthy: "border-emerald-500 text-emerald-500",
-  in_progress: "border-amber-500 text-amber-500",
-  pending: "border-amber-500 text-amber-500",
+  healthy: "border-ok text-ok",
+  in_progress: "border-warn text-warn",
+  pending: "border-warn text-warn",
   unhealthy: "border-destructive text-destructive",
   failed: "border-destructive text-destructive",
   rolled_back: "border-muted-foreground text-muted-foreground",
@@ -186,10 +186,10 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
             </div>
 
             {needsTarget && deployEnvironment && (
-              <Card className="border-amber-500/40 bg-amber-500/5">
+              <Card className="border-warn/40 bg-warn/5">
                 <CardContent className="flex flex-wrap items-start justify-between gap-3 p-4">
                   <div className="flex items-start gap-2 text-xs">
-                    <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
+                    <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" />
                     <span className="text-muted-foreground">
                       <span className="text-foreground">{deployEnvironment.name} has nowhere to run.</span>{" "}
                       Pick the cluster, host or platform this deploys onto — a deploy target — and Deploy
@@ -342,14 +342,14 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                         {env.branchPattern}
                       </span>
                       {env.autoDeploy ? (
-                        <span className="text-emerald-500">auto-deploy</span>
+                        <span className="text-ok">auto-deploy</span>
                       ) : (
                         <span className="inline-flex items-center gap-1">
                           <CircleSlash className="h-3 w-3" />
                           manual
                         </span>
                       )}
-                      {env.requiresApproval && <span className="text-amber-500">needs approval</span>}
+                      {env.requiresApproval && <span className="text-warn">needs approval</span>}
                       <Button
                         variant="outline"
                         size="xs"

@@ -249,7 +249,7 @@ export default function RemediationPage() {
                           ) : (
                             <Badge
                               variant="outline"
-                              className="border-amber-500 text-amber-500"
+                              className="border-warn text-warn"
                             >
                               live
                             </Badge>
@@ -499,7 +499,7 @@ function MaintenanceWindows() {
                     {w.open ? (
                       <Badge
                         variant="outline"
-                        className="border-amber-500 text-amber-500"
+                        className="border-warn text-warn"
                       >
                         open now
                       </Badge>

@@ -1,6 +1,6 @@
 import type {Metadata, Viewport} from 'next';
 import './globals.css';
-import { Geist, Inter } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { AppLayout } from '@/components/layout/AppLayout';
 import { ThemeProvider } from '@/components/layout/ThemeProvider';
@@ -8,13 +8,11 @@ import { QueryProvider } from '@/components/providers/QueryProvider';
 import { AuthProvider } from '@/components/providers/AuthProvider';
 import { Toaster } from '@/components/api/toast';
 
-const geist = Geist({subsets:['latin'],variable:'--font-sans'});
-
-// The chrome (sidebar, topbar, tabs) wears Inter rather than the content face:
-// it is the interface-type standard every operations product a user already has
-// open is set in, its 13px rendering is what the rail is built on, and its
-// tighter caps make a dense nav read as one system instead of large prose.
-const inter = Inter({subsets:['latin'],variable:'--font-ui'});
+// Inter for UI and content, JetBrains Mono for machine data (IDs, numbers,
+// timestamps, paths, code) — STYLING_WEB.md §3. The theme maps them onto
+// font-sans / font-mono in globals.css.
+const inter = Inter({subsets:['latin'],variable:'--font-inter'});
+const mono = JetBrains_Mono({subsets:['latin'],variable:'--font-jetbrains'});
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3003';
 
@@ -62,13 +60,13 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#fbfbfd' },
-    { media: '(prefers-color-scheme: dark)', color: '#111318' },
+    { media: '(prefers-color-scheme: dark)', color: '#07080A' },
   ],
 };
 
 export default function RootLayout({children}: {children: React.ReactNode}) {
   return (
-    <html lang="en" className={cn("font-sans", geist.variable, inter.variable)} suppressHydrationWarning>
+    <html lang="en" className={cn("font-sans", inter.variable, mono.variable)} suppressHydrationWarning>
       <body suppressHydrationWarning>
         <ThemeProvider>
           <QueryProvider>

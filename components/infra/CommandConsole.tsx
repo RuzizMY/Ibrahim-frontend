@@ -12,7 +12,7 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, Loader2, ShieldAlert, Terminal } from "lucide-react";
 import { toast } from "@/components/api/toast";
 
-import { Badge } from "@/components/ui/badge";
+import { Frame, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -174,18 +174,18 @@ export function CommandConsole({ nodeId, nodeName }: { nodeId: string; nodeName:
 
   if (policyQuery.isLoading) {
     return (
-      <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" /> Loading node policy…
+      <div className="flex items-center gap-2 p-4 text-[13px] text-muted-foreground">
+        <Loader2 className="size-4 animate-spin text-fg-subtle" /> Loading node policy…
       </div>
     );
   }
 
   if (available.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-2 rounded-lg border border-border/60 p-8 text-center">
-        <ShieldAlert className="h-8 w-8 text-muted-foreground" />
-        <h3 className="text-sm font-semibold">No actions allowed on this node</h3>
-        <p className="max-w-sm text-sm text-muted-foreground">
+      <div className="flex flex-col items-center gap-2 rounded-lg border border-border bg-card p-8 text-center">
+        <ShieldAlert className="size-8 text-fg-subtle" />
+        <h3 className="text-[13px] font-medium text-foreground">No actions allowed on this node</h3>
+        <p className="max-w-sm text-[13px] text-muted-foreground">
           This node has no command allowlist. An admin must enable actions in the Policy tab before
           anything can be run here.
         </p>
@@ -194,18 +194,28 @@ export function CommandConsole({ nodeId, nodeName }: { nodeId: string; nodeName:
   }
 
   return (
-    <div className="space-y-4">
+    <Frame
+      crumbs={[nodeName, "commands", action || "new"]}
+      right={
+        <span className="text-[11px] text-fg-subtle tabular-nums">
+          {available.length} allowed
+        </span>
+      }
+      bodyClassName="space-y-4"
+    >
       {!policy?.explicit && (
-        <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+        <div className="flex items-start gap-2 rounded-md border border-border bg-warn/12 p-3 text-[13px]">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warn" />
           <span className="text-muted-foreground">
             No policy is set for this node, so only the read-only defaults are available.
           </span>
         </div>
       )}
 
-      <div className="space-y-2">
-        <Label htmlFor="command-action">Action</Label>
+      <div className="space-y-1.5">
+        <Label htmlFor="command-action" className="text-[11px] font-normal text-fg-subtle">
+          Action
+        </Label>
         <Select
           value={action}
           onValueChange={(v) => {
@@ -213,12 +223,12 @@ export function CommandConsole({ nodeId, nodeName }: { nodeId: string; nodeName:
             reset();
           }}
         >
-          <SelectTrigger id="command-action">
+          <SelectTrigger id="command-action" className="font-mono text-xs">
             <SelectValue placeholder="Select an action" />
           </SelectTrigger>
           <SelectContent>
             {available.map((a) => (
-              <SelectItem key={a} value={a}>
+              <SelectItem key={a} value={a} className="font-mono text-xs">
                 {a}
               </SelectItem>
             ))}
@@ -226,42 +236,55 @@ export function CommandConsole({ nodeId, nodeName }: { nodeId: string; nodeName:
         </Select>
       </div>
 
-      {fields.map((field) => (
-        <div key={field.name} className="space-y-2">
-          <Label htmlFor={`param-${field.name}`}>{field.label}</Label>
-          {field.kind === "textarea" ? (
-            <Textarea
-              id={`param-${field.name}`}
-              rows={6}
-              className="font-mono text-xs"
-              placeholder={field.placeholder}
-              value={values[field.name] ?? ""}
-              onChange={(e) => setValues({ ...values, [field.name]: e.target.value })}
-            />
-          ) : (
-            <Input
-              id={`param-${field.name}`}
-              type={field.kind === "number" ? "number" : "text"}
-              placeholder={field.placeholder}
-              value={values[field.name] ?? ""}
-              onChange={(e) => setValues({ ...values, [field.name]: e.target.value })}
-            />
-          )}
-          {field.hint && <p className="text-xs text-muted-foreground">{field.hint}</p>}
+      {fields.length > 0 && (
+        <div className="space-y-3 rounded-lg border border-border bg-elev-2 p-3.5">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-fg-subtle">
+            Params
+          </p>
+          {fields.map((field) => (
+            <div key={field.name} className="space-y-1.5">
+              <Label htmlFor={`param-${field.name}`} className="text-[11px] font-normal text-fg-subtle">
+                {field.label}
+              </Label>
+              {field.kind === "textarea" ? (
+                <Textarea
+                  id={`param-${field.name}`}
+                  rows={6}
+                  className="font-mono text-xs leading-5"
+                  placeholder={field.placeholder}
+                  value={values[field.name] ?? ""}
+                  onChange={(e) => setValues({ ...values, [field.name]: e.target.value })}
+                />
+              ) : (
+                <Input
+                  id={`param-${field.name}`}
+                  type={field.kind === "number" ? "number" : "text"}
+                  className="font-mono text-xs tabular-nums"
+                  placeholder={field.placeholder}
+                  value={values[field.name] ?? ""}
+                  onChange={(e) => setValues({ ...values, [field.name]: e.target.value })}
+                />
+              )}
+              {field.hint && <p className="text-[11px] text-fg-subtle">{field.hint}</p>}
+            </div>
+          ))}
         </div>
-      ))}
+      )}
 
       {needsApproval && (
-        <div className="space-y-2 rounded-md border border-destructive/40 bg-destructive/5 p-3">
-          <div className="flex items-center gap-2">
-            <ShieldAlert className="h-4 w-4 text-destructive" />
-            <span className="text-sm font-semibold text-destructive">Dual control required</span>
+        <div className="space-y-2 rounded-lg border border-border bg-elev-2 p-3.5">
+          <div className="flex items-center justify-between gap-3">
+            <span className="flex items-center gap-2 text-[13px] font-medium text-foreground">
+              <ShieldAlert className="size-4 text-error" />
+              Dual control required
+            </span>
+            <StatusPill status="error">required</StatusPill>
           </div>
           <p className="text-xs text-muted-foreground">
             A second admin must approve this action. They cannot be you.
           </p>
           {approvers.length === 0 ? (
-            <p className="text-xs text-amber-500">
+            <p className="text-xs text-warn">
               No other admin exists in this workspace — add one before running this action.
             </p>
           ) : (
@@ -281,24 +304,16 @@ export function CommandConsole({ nodeId, nodeName }: { nodeId: string; nodeName:
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
         <div className="flex items-center gap-2">
-          {isDestructive && action && (
-            <Badge variant="outline" className="border-destructive text-destructive">
-              destructive
-            </Badge>
-          )}
-          {needsApproval && (
-            <Badge variant="outline" className="border-amber-500 text-amber-500">
-              dual control
-            </Badge>
-          )}
+          {isDestructive && action && <StatusPill status="error">destructive</StatusPill>}
+          {needsApproval && <StatusPill status="warn">dual control</StatusPill>}
         </div>
-        <Button onClick={handleRun} disabled={!action || issue.isPending}>
+        <Button size="sm" onClick={handleRun} disabled={!action || issue.isPending}>
           {issue.isPending ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Loader2 className="size-3.5 animate-spin" />
           ) : (
-            <Terminal className="h-4 w-4" />
+            <Terminal className="size-3.5" />
           )}
           Run
         </Button>
@@ -307,22 +322,23 @@ export function CommandConsole({ nodeId, nodeName }: { nodeId: string; nodeName:
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-destructive">
-              <AlertTriangle className="h-5 w-5" />
-              Confirm {action}
+            <DialogTitle className="flex items-center gap-2 text-foreground">
+              <AlertTriangle className="size-4 text-error" />
+              Confirm <span className="font-mono">{action}</span>
             </DialogTitle>
           </DialogHeader>
-          <div className="space-y-3 text-sm">
+          <div className="space-y-3 text-[13px]">
             <p className="text-muted-foreground">
-              This runs as root on <span className="font-medium text-foreground">{nodeName}</span> and
+              This runs as root on <span className="font-mono text-foreground">{nodeName}</span> and
               can take the host or its services offline.
             </p>
-            <div className="space-y-2">
-              <Label htmlFor="typed-confirm">
+            <div className="space-y-1.5">
+              <Label htmlFor="typed-confirm" className="text-[11px] font-normal text-fg-subtle">
                 Type <span className="font-mono text-foreground">{nodeName}</span> to confirm
               </Label>
               <Input
                 id="typed-confirm"
+                className="font-mono text-xs"
                 value={typed}
                 onChange={(e) => setTyped(e.target.value)}
                 autoComplete="off"
@@ -334,16 +350,16 @@ export function CommandConsole({ nodeId, nodeName }: { nodeId: string; nodeName:
               Cancel
             </Button>
             <Button
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              className="bg-error text-background hover:bg-error/90"
               disabled={typed !== nodeName || issue.isPending}
               onClick={() => void submit()}
             >
-              {issue.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-              Run {action}
+              {issue.isPending && <Loader2 className="size-4 animate-spin" />}
+              Run <span className="font-mono">{action}</span>
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </Frame>
   );
 }

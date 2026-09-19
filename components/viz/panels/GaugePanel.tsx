@@ -12,8 +12,8 @@ import type { PanelRenderProps } from "@/components/viz/panel-types";
 import { PanelMessage, resolveMetric } from "./shared";
 
 const THRESHOLD_COLOR = {
-  ok: "var(--color-emerald-500, #10b981)",
-  warning: "var(--color-amber-500, #f59e0b)",
+  ok: "var(--color-ok)",
+  warning: "var(--color-warn)",
   critical: "var(--destructive)",
 } as const;
 

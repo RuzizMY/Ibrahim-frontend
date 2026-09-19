@@ -271,7 +271,7 @@ export function ConfigImportDialog({
                       <div className="flex items-center gap-2">
                         <span className="truncate font-mono text-xs">{row.key}</span>
                         {replaces && (
-                          <Badge variant="outline" className="border-amber-500 text-[10px] text-amber-500">
+                          <Badge variant="outline" className="border-warn text-[10px] text-warn">
                             replaces
                           </Badge>
                         )}
@@ -297,7 +297,7 @@ export function ConfigImportDialog({
                       variant={row.secret ? "outline" : "ghost"}
                       size="xs"
                       disabled={alwaysSecret}
-                      className={cn(row.secret && "border-amber-500 text-amber-500")}
+                      className={cn(row.secret && "border-warn text-warn")}
                       onClick={() => setRow(index, { secret: !row.secret })}
                       title={row.secret ? "Stored in the vault" : "Stored in plain text"}
                     >
@@ -309,8 +309,8 @@ export function ConfigImportDialog({
             </div>
 
             {result && result.warnings.length > 0 && (
-              <div className="space-y-1 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3">
-                <p className="flex items-center gap-2 text-xs text-amber-500">
+              <div className="space-y-1 rounded-lg border border-warn/40 bg-warn/5 p-3">
+                <p className="flex items-center gap-2 text-xs text-warn">
                   <AlertTriangle className="h-3.5 w-3.5" />
                   {result.warnings.length} line{result.warnings.length === 1 ? "" : "s"} could not be read as a
                   variable and {result.warnings.length === 1 ? "was" : "were"} left out

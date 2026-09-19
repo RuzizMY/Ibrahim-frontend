@@ -14,8 +14,7 @@ import { AlertTriangle, Boxes, Cpu, Gauge, HardDrive, MemoryStick } from "lucide
 import { dialGradient, SegmentedDial } from "@/components/viz/SegmentedDial";
 
 import { QueryState } from "@/components/api/QueryState";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
+import { Frame, StatusPill, type Status } from "@/components/ops";
 import {
   Table,
   TableBody,
@@ -76,16 +75,11 @@ function agentAtLeast(version: string | null, target: string): boolean {
   return true;
 }
 
-function containerStateClass(status: string, health?: string): string {
-  if (health === "unhealthy") return "border-destructive text-destructive";
-  if (status === "running") {
-    return health === "starting"
-      ? "border-amber-500 text-amber-500"
-      : "border-emerald-500 text-emerald-500";
-  }
-  if (status === "restarting") return "border-amber-500 text-amber-500";
-  if (status === "dead" || status === "exited") return "border-border text-muted-foreground";
-  return "border-border text-muted-foreground";
+function containerState(status: string, health?: string): Status {
+  if (health === "unhealthy") return "error";
+  if (status === "running") return health === "starting" ? "warn" : "ok";
+  if (status === "restarting") return "warn";
+  return "neutral";
 }
 
 // ---------------------------------------------------------------------------
@@ -94,11 +88,11 @@ function containerStateClass(status: string, health?: string): string {
 
 type Pressure = "comfortable" | "tight" | "saturated" | "unknown";
 
-const PRESSURE_CLASS: Record<Pressure, string> = {
-  comfortable: "border-emerald-500 text-emerald-500",
-  tight: "border-amber-500 text-amber-500",
-  saturated: "border-destructive text-destructive",
-  unknown: "border-border text-muted-foreground",
+const PRESSURE_STATUS: Record<Pressure, Status> = {
+  comfortable: "ok",
+  tight: "warn",
+  saturated: "error",
+  unknown: "neutral",
 };
 
 /**
@@ -205,7 +199,7 @@ export function NodeWorkload({ node }: { node: InfraNode }) {
   const pressure = assessPressure({ host, cpuPct: cpuNow, memPct: memNow });
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <Verdict
         pressure={pressure}
         host={host}
@@ -228,17 +222,19 @@ export function NodeWorkload({ node }: { node: InfraNode }) {
         />
       </div>
 
-      <Separator />
-
-      <section className="space-y-3">
-        <div>
-          <h3 className="text-sm font-semibold">Containers</h3>
-          <p className="text-xs text-muted-foreground">
+      <Frame
+        crumbs={[node.name, "containers"]}
+        right={
+          <span className="font-mono text-[11px] tabular-nums text-fg-subtle">
+            {running.length} running{containers.length > running.length ? ` · ${containers.length - running.length} stopped` : ""}
+          </span>
+        }
+      >
+        <p className="text-[11px] text-fg-subtle">
             Busiest first. CPU is a percentage of ONE core, so a container on a{" "}
             {host?.cpuCores ?? "multi"}-core host can read above 100 — the share column is what it
             costs the machine.
-          </p>
-        </div>
+        </p>
 
         <QueryState
           isLoading={query.isLoading}
@@ -252,20 +248,22 @@ export function NodeWorkload({ node }: { node: InfraNode }) {
         >
           <ContainerTable containers={containers} host={host} />
         </QueryState>
-      </section>
+      </Frame>
 
-      <Separator />
-
-      <section className="space-y-3">
-        <div>
-          <h3 className="text-sm font-semibold">Top processes</h3>
-          <p className="text-xs text-muted-foreground">
+      <Frame
+        crumbs={[node.name, "processes"]}
+        right={
+          processes && processes.length > 0 ? (
+            <span className="font-mono text-[11px] tabular-nums text-fg-subtle">top {processes.length}</span>
+          ) : undefined
+        }
+      >
+        <p className="text-[11px] text-fg-subtle">
             Everything the host is running, container or not — the answer for a machine that
             deploys with pm2 or systemd. CPU is measured over the last heartbeat, not averaged
             over the life of the process. Only the executable name is collected; a command line
             can carry credentials.
-          </p>
-        </div>
+        </p>
 
         <QueryState
           isLoading={query.isLoading}
@@ -283,7 +281,7 @@ export function NodeWorkload({ node }: { node: InfraNode }) {
         >
           <ProcessTable processes={processes ?? []} host={host} />
         </QueryState>
-      </section>
+      </Frame>
     </div>
   );
 }
@@ -304,25 +302,23 @@ function Verdict({
   agentVersion: string | null;
 }) {
   return (
-    <div className="space-y-2 rounded-lg border border-border/60 p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="outline" className={PRESSURE_CLASS[pressure.level]}>
-          {pressure.level}
-        </Badge>
-        <span className="text-sm font-medium">{pressure.headline}</span>
-        <span className="ml-auto text-xs text-muted-foreground">
+    <div className="surface-highlight space-y-2 rounded-lg border border-border bg-card p-3.5">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <StatusPill status={PRESSURE_STATUS[pressure.level]}>{pressure.level}</StatusPill>
+        <span className="text-[13px] font-medium text-foreground">{pressure.headline}</span>
+        <span className="ml-auto font-mono text-[11px] text-fg-subtle">
           reported {relativeTime(reportedAt)}
         </span>
       </div>
 
       {pressure.reasons.length > 0 && (
-        <p className="text-xs text-muted-foreground">{pressure.reasons.join(" · ")}.</p>
+        <p className="font-mono text-[11px] text-fg-subtle">{pressure.reasons.join(" · ")}</p>
       )}
 
       {/* a stopped agent keeps its last report forever; rendering it as current is a lie */}
       {stale && (
-        <p className="flex items-start gap-2 text-xs text-amber-500">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+        <p className="flex items-start gap-2 rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
           The agent stopped reporting. Everything below is the last snapshot it sent, not what
           is running now.
         </p>
@@ -330,7 +326,7 @@ function Verdict({
 
       {!host && (
         <p className="flex items-start gap-2 text-xs text-muted-foreground">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warn" />
           {agentVersion
             ? `Agent ${agentVersion} reports no core count or total memory, so a percentage here cannot be turned into headroom. Upgrade to 2.4.0 or later.`
             : "This node has never reported its capacity."}
@@ -352,13 +348,13 @@ function CapacityCard({
   detail: string;
 }) {
   return (
-    <div className="space-y-2 rounded-lg border border-border/60 p-3">
-      <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-muted-foreground">
-        <Icon className="h-3.5 w-3.5" />
+    <div className="flex flex-col rounded-lg border border-border bg-elev-2 p-3.5">
+      <div className="flex items-center gap-2 text-[11px] text-fg-subtle">
+        <Icon className="size-3.5" />
         {label}
       </div>
-      <p className="font-mono text-xl">{value}</p>
-      <p className="text-xs text-muted-foreground">{detail}</p>
+      <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">{value}</p>
+      <p className="mt-auto pt-1 font-mono text-[11px] text-fg-subtle">{detail}</p>
     </div>
   );
 }
@@ -474,36 +470,38 @@ function CapacityGauge({
   const needle = clamped == null ? null : dialGradient(clamped / 100);
 
   return (
-    <div className="flex flex-col items-center rounded-xl border border-border/60 bg-card px-4 pt-4 pb-3">
+    <div className="flex flex-col items-center rounded-lg border border-border bg-elev-2 px-3.5 pt-3.5 pb-3">
       <SegmentedDial
         fraction={clamped == null ? null : clamped / 100}
         label={`${label} ${pct(value, 1)}`}
         className="aspect-square w-full max-w-[220px]"
       >
-        <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-full bg-muted">
-          <Icon className="h-4 w-4 text-muted-foreground" />
+        <div className="mb-1 flex size-9 items-center justify-center rounded-full bg-elev-3">
+          <Icon className="size-4 text-fg-subtle" />
         </div>
-        <span className="text-xs text-muted-foreground">{label}</span>
-        <span className="font-mono text-lg font-semibold leading-none">{pct(value, 1)}</span>
+        <span className="text-[11px] text-fg-subtle">{label}</span>
+        <span className="text-lg font-semibold leading-none tracking-tight tabular-nums text-foreground">
+          {pct(value, 1)}
+        </span>
       </SegmentedDial>
 
-      <div className="-mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs">
+      <div className="-mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 font-mono text-[11px]">
         <span className="flex items-center gap-1.5">
           <span
-            className="h-2 w-2 rounded-full bg-muted-foreground/40"
+            className="size-1.5 rounded-full bg-fg-subtle/40"
             style={needle ? { background: needle } : undefined}
             aria-hidden
           />
-          <span className="text-muted-foreground">Used</span>
-          <span className="font-mono">{used ?? "—"}</span>
+          <span className="text-fg-subtle">used</span>
+          <span className="tabular-nums text-muted-foreground">{used ?? "—"}</span>
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-muted-foreground/25" aria-hidden />
-          <span className="text-muted-foreground">{freeLabel}</span>
-          <span className="font-mono">{free ?? "—"}</span>
+          <span className="size-1.5 rounded-full bg-elev-3" aria-hidden />
+          <span className="text-fg-subtle">{freeLabel.toLowerCase()}</span>
+          <span className="tabular-nums text-muted-foreground">{free ?? "—"}</span>
         </span>
       </div>
-      <p className="mt-2 w-full rounded-md bg-muted/50 px-2 py-1.5 text-center text-xs text-muted-foreground">
+      <p className="mt-2 w-full truncate rounded-md bg-elev-3 px-2 py-1.5 text-center font-mono text-[11px] text-fg-subtle">
         {detail}
       </p>
     </div>
@@ -514,10 +512,13 @@ function CapacityGauge({
 function Meter({ value, className }: { value: number; className?: string }) {
   const clamped = Math.max(0, Math.min(100, value));
   const tone =
-    clamped >= 90 ? "bg-destructive" : clamped >= 75 ? "bg-amber-500" : "bg-emerald-500";
+    clamped >= 90 ? "bg-error" : clamped >= 75 ? "bg-warn" : "bg-ok";
   return (
-    <div className={cn("h-1.5 w-full overflow-hidden rounded-full bg-muted", className)}>
-      <div className={cn("h-full rounded-full", tone)} style={{ width: `${clamped}%` }} />
+    <div className={cn("h-1.5 w-full overflow-hidden rounded-full bg-elev-3", className)}>
+      <div
+        className={cn("h-full rounded-full transition-[width] duration-700 ease-out-expo", tone)}
+        style={{ width: `${clamped}%` }}
+      />
     </div>
   );
 }
@@ -533,18 +534,18 @@ function ContainerTable({
   const totalMem = host?.memTotalMb ?? null;
 
   return (
-    <div className="overflow-x-auto rounded-md border border-border/60">
+    <div className="-mx-3 overflow-x-auto border-y border-border sm:-mx-4">
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Container</TableHead>
-            <TableHead>State</TableHead>
-            <TableHead className="text-right">CPU</TableHead>
-            <TableHead className="w-40">Share of host</TableHead>
-            <TableHead className="text-right">Memory</TableHead>
-            <TableHead className="w-40">Of its limit</TableHead>
-            <TableHead className="text-right">Restarts</TableHead>
-            <TableHead className="text-right">Up</TableHead>
+            <TableHead>container</TableHead>
+            <TableHead>state</TableHead>
+            <TableHead className="text-right">cpu</TableHead>
+            <TableHead className="w-40">share of host</TableHead>
+            <TableHead className="text-right">memory</TableHead>
+            <TableHead className="w-40">of its limit</TableHead>
+            <TableHead className="text-right">restarts</TableHead>
+            <TableHead className="text-right">up</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -557,37 +558,37 @@ function ContainerTable({
             return (
               <TableRow key={c.id}>
                 <TableCell className="max-w-[22rem]">
-                  <p className="truncate font-medium">{c.name || c.id}</p>
-                  <p className="truncate text-xs text-muted-foreground">{c.image}</p>
+                  <p className="truncate font-mono text-xs text-foreground">{c.name || c.id}</p>
+                  <p className="truncate font-mono text-[11px] text-fg-subtle">{c.image}</p>
                 </TableCell>
                 <TableCell>
-                  <Badge variant="outline" className={containerStateClass(c.status, c.health)}>
+                  <StatusPill status={containerState(c.status, c.health)}>
                     {c.health && c.health !== "healthy" ? `${c.status} · ${c.health}` : c.status}
-                  </Badge>
+                  </StatusPill>
                 </TableCell>
-                <TableCell className="text-right font-mono">{pct(c.cpuPct, 1)}</TableCell>
+                <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">{pct(c.cpuPct, 1)}</TableCell>
                 <TableCell>
                   {cpuShare == null ? (
-                    <span className="text-xs text-muted-foreground">—</span>
+                    <span className="font-mono text-[11px] text-fg-subtle">—</span>
                   ) : (
                     <div className="space-y-1">
                       <Meter value={cpuShare} />
-                      <span className="text-xs text-muted-foreground">{pct(cpuShare, 1)}</span>
+                      <span className="font-mono text-[11px] tabular-nums text-fg-subtle">{pct(cpuShare, 1)}</span>
                     </div>
                   )}
                 </TableCell>
-                <TableCell className="text-right font-mono">{mb(c.memMb)}</TableCell>
+                <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">{mb(c.memMb)}</TableCell>
                 <TableCell>
                   {limitShare == null ? (
                     // no cgroup limit means this container is bounded by the HOST, which
                     // is the one that can take the machine down — say so, do not blank it
-                    <span className="text-xs text-muted-foreground">
+                    <span className="font-mono text-[11px] text-fg-subtle">
                       no limit{memShare != null ? ` · ${pct(memShare, 1)} of host` : ""}
                     </span>
                   ) : (
                     <div className="space-y-1">
                       <Meter value={limitShare} />
-                      <span className="text-xs text-muted-foreground">
+                      <span className="font-mono text-[11px] tabular-nums text-fg-subtle">
                         {pct(limitShare, 0)} of {mb(c.memLimitMb)}
                       </span>
                     </div>
@@ -595,13 +596,13 @@ function ContainerTable({
                 </TableCell>
                 <TableCell
                   className={cn(
-                    "text-right font-mono",
-                    c.restarts > 0 ? "text-amber-500" : "text-muted-foreground",
+                    "text-right font-mono text-xs tabular-nums",
+                    c.restarts > 0 ? "text-warn" : "text-fg-subtle",
                   )}
                 >
                   {c.restarts}
                 </TableCell>
-                <TableCell className="text-right text-xs text-muted-foreground">
+                <TableCell className="text-right font-mono text-[11px] text-fg-subtle">
                   {uptime(c.startedAt)}
                 </TableCell>
               </TableRow>
@@ -616,16 +617,16 @@ function ContainerTable({
 function ProcessTable({ processes, host }: { processes: NodeProcess[]; host: NodeHost | null }) {
   const cores = host?.cpuCores ?? null;
   return (
-    <div className="overflow-x-auto rounded-md border border-border/60">
+    <div className="-mx-3 overflow-x-auto border-y border-border sm:-mx-4">
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Process</TableHead>
-            <TableHead className="text-right">PID</TableHead>
-            <TableHead className="text-right">CPU</TableHead>
-            <TableHead className="w-40">Share of host</TableHead>
-            <TableHead className="text-right">Memory</TableHead>
-            <TableHead className="w-40">Of host memory</TableHead>
+            <TableHead>process</TableHead>
+            <TableHead className="text-right">pid</TableHead>
+            <TableHead className="text-right">cpu</TableHead>
+            <TableHead className="w-40">share of host</TableHead>
+            <TableHead className="text-right">memory</TableHead>
+            <TableHead className="w-40">of host memory</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -633,26 +634,26 @@ function ProcessTable({ processes, host }: { processes: NodeProcess[]; host: Nod
             const cpuShare = cores ? p.cpuPct / cores : null;
             return (
               <TableRow key={p.pid}>
-                <TableCell className="font-medium">{p.name}</TableCell>
-                <TableCell className="text-right font-mono text-xs text-muted-foreground">
+                <TableCell className="font-mono text-xs text-foreground">{p.name}</TableCell>
+                <TableCell className="text-right font-mono text-[11px] tabular-nums text-fg-subtle">
                   {p.pid}
                 </TableCell>
-                <TableCell className="text-right font-mono">{pct(p.cpuPct, 1)}</TableCell>
+                <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">{pct(p.cpuPct, 1)}</TableCell>
                 <TableCell>
                   {cpuShare == null ? (
-                    <span className="text-xs text-muted-foreground">—</span>
+                    <span className="font-mono text-[11px] text-fg-subtle">—</span>
                   ) : (
                     <div className="space-y-1">
                       <Meter value={cpuShare} />
-                      <span className="text-xs text-muted-foreground">{pct(cpuShare, 1)}</span>
+                      <span className="font-mono text-[11px] tabular-nums text-fg-subtle">{pct(cpuShare, 1)}</span>
                     </div>
                   )}
                 </TableCell>
-                <TableCell className="text-right font-mono">{mb(p.memMb)}</TableCell>
+                <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">{mb(p.memMb)}</TableCell>
                 <TableCell>
                   <div className="space-y-1">
                     <Meter value={p.memPct} />
-                    <span className="text-xs text-muted-foreground">{pct(p.memPct, 1)}</span>
+                    <span className="font-mono text-[11px] tabular-nums text-fg-subtle">{pct(p.memPct, 1)}</span>
                   </div>
                 </TableCell>
               </TableRow>

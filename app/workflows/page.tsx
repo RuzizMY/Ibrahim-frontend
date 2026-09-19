@@ -226,7 +226,7 @@ export default function WorkflowsPage() {
             <div
               className={cn(
                 "text-3xl font-bold",
-                m && m.successRate < 0.9 ? "text-amber-500" : "text-emerald-500",
+                m && m.successRate < 0.9 ? "text-warn" : "text-ok",
               )}
             >
               {successRate}
@@ -284,7 +284,7 @@ export default function WorkflowsPage() {
                           variant={workflow.status === "active" ? "default" : "secondary"}
                           className={
                             workflow.status === "active"
-                              ? "bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 shadow-none"
+                              ? "bg-ok/10 text-ok hover:bg-ok/20 shadow-none"
                               : ""
                           }
                         >

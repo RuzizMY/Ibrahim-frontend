@@ -91,15 +91,15 @@ function parseIndex(item: unknown): IndexRow {
 }
 
 const HEALTH_CLASS: Record<string, string> = {
-  green: "border-emerald-500 text-emerald-500",
-  yellow: "border-amber-500 text-amber-500",
+  green: "border-ok text-ok",
+  yellow: "border-warn text-warn",
   red: "border-destructive text-destructive",
   unknown: "border-border text-muted-foreground",
 };
 
 const STATUS_COLOR: Record<string, string> = {
-  green: "text-emerald-500",
-  yellow: "text-amber-500",
+  green: "text-ok",
+  yellow: "text-warn",
   red: "text-destructive",
   unknown: "text-muted-foreground",
 };
@@ -210,10 +210,10 @@ export default function EsConnectionOverviewPage() {
               variant="outline"
               className={
                 source?.status === "connected"
-                  ? "border-emerald-500 text-emerald-500"
+                  ? "border-ok text-ok"
                   : source?.status === "error"
                   ? "border-destructive text-destructive"
-                  : "border-amber-500 text-amber-500"
+                  : "border-warn text-warn"
               }
             >
               {source?.status ?? "unknown"}

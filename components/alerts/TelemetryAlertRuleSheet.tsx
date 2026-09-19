@@ -15,7 +15,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import {
   Sheet,
   SheetContent,
@@ -32,7 +31,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Bell, Loader2, Plus, Trash2, Wand2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Pill, StatusPill } from "@/components/ops";
 import { isApiError } from "@/lib/api";
 import { toast } from "@/components/api/toast";
 import {
@@ -65,9 +64,13 @@ import {
   baseDraftFromRule,
   baseDraftValid,
   baseRuleBody,
+  RuleSectionHeader,
+  eyebrowCls,
   fieldCls,
+  helpCls,
   lblCls,
-  severityTone,
+  sectionCls,
+  severityStatus,
   useChannelSources,
   type BaseRuleDraft,
 } from "@/components/alerts/rule-shared";
@@ -350,7 +353,7 @@ export function TelemetryAlertRuleSheet({
         side="right"
         className="w-full gap-0 p-0 sm:max-w-2xl data-[side=right]:sm:max-w-2xl"
       >
-        <SheetHeader className="border-b border-border/60 px-6 py-4 pr-12">
+        <SheetHeader className="border-b border-border px-6 py-4 pr-12">
           <SheetTitle>
             {rule ? "Edit alert rule" : kind === "logs" ? "New log alert" : "New trace alert"}
           </SheetTitle>
@@ -362,40 +365,47 @@ export function TelemetryAlertRuleSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="flex-1 overflow-y-auto px-6 py-4 grid gap-5 content-start">
-          <RuleIdentityFields
-            draft={draft}
-            onChange={set}
-            namePlaceholder={
-              kind === "logs" ? "Errors in the payment service" : "Checkout latency regression"
-            }
-          />
+        <div className="grid flex-1 content-start gap-3 overflow-y-auto px-6 py-4">
+          <div className={sectionCls}>
+            <RuleSectionHeader
+              title="Rule"
+              meta={<StatusPill status={severityStatus[draft.severity]}>{draft.severity}</StatusPill>}
+            />
+            <RuleIdentityFields
+              draft={draft}
+              onChange={set}
+              namePlaceholder={
+                kind === "logs" ? "Errors in the payment service" : "Checkout latency regression"
+              }
+            />
+          </div>
 
           {/* ── Condition ── */}
-          <div className="space-y-3 rounded-lg border border-border/60 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <Label className={lblCls}>Condition</Label>
-                <p className="truncate text-[11px] text-muted-foreground/70 font-mono">
-                  {conditionSummary}
-                </p>
-              </div>
+          <div className={sectionCls}>
+            <RuleSectionHeader
+              title="Condition"
+              meta={kind}
+              actions={
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-7 text-xs shrink-0"
+                className="h-7 shrink-0 text-xs"
                 onClick={() => runPreview(activeChannel)}
                 disabled={previewRule.isPending || !thresholdValid || distinctNeedsField}
               >
                 {previewRule.isPending ? (
-                  <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                  <Loader2 className="mr-1 size-3 animate-spin" />
                 ) : (
-                  <Wand2 className="h-3 w-3 mr-1" />
+                  <Wand2 className="mr-1 size-3" />
                 )}
                 Evaluate now
               </Button>
-            </div>
+              }
+            />
+            <p className="truncate rounded-md border border-border bg-elev-2 px-2.5 py-1.5 font-mono text-xs text-muted-foreground">
+              {conditionSummary}
+            </p>
 
             {/* what is measured */}
             {kind === "logs" ? (
@@ -406,7 +416,7 @@ export function TelemetryAlertRuleSheet({
                     value={draft.agg}
                     onValueChange={(v) => set({ agg: (v as LogAlertAgg) ?? "count" })}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger className="text-xs">
                       <SelectValue placeholder="Count" />
                     </SelectTrigger>
                     <SelectContent>
@@ -417,18 +427,19 @@ export function TelemetryAlertRuleSheet({
                       ))}
                     </SelectContent>
                   </Select>
-                  <p className="text-[11px] text-muted-foreground/70">{AGG_HELP[draft.agg]}</p>
+                  <p className={helpCls}>{AGG_HELP[draft.agg]}</p>
                 </div>
                 {draft.agg === "distinct" && (
                   <div className={fieldCls}>
                     <Label className={lblCls}>Field</Label>
                     <Input
+                      className="font-mono text-xs"
                       value={draft.field}
                       list="telemetry-log-fields"
                       placeholder="host.name"
                       onChange={(e) => set({ field: e.target.value })}
                     />
-                    <p className="text-[11px] text-muted-foreground/70">
+                    <p className={helpCls}>
                       Approximate above ~40k values.
                     </p>
                   </div>
@@ -442,7 +453,7 @@ export function TelemetryAlertRuleSheet({
                     value={draft.check}
                     onValueChange={(v) => set({ check: (v as TraceAlertCheck) ?? "error-rate" })}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger className="text-xs">
                       <SelectValue placeholder="Measure" />
                     </SelectTrigger>
                     <SelectContent>
@@ -453,7 +464,7 @@ export function TelemetryAlertRuleSheet({
                       ))}
                     </SelectContent>
                   </Select>
-                  <p className="text-[11px] text-muted-foreground/70">
+                  <p className={helpCls}>
                     Measured over spans{draft.check === "trace-count" ? "" : " that matched"} —
                     a trace-level count is the one named for it.
                   </p>
@@ -464,7 +475,7 @@ export function TelemetryAlertRuleSheet({
                     value={draft.spanKind}
                     onValueChange={(v) => set({ spanKind: (v as TraceSpanKind | "any") ?? "any" })}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger className="font-mono text-xs">
                       <SelectValue placeholder="Any" />
                     </SelectTrigger>
                     <SelectContent>
@@ -476,8 +487,8 @@ export function TelemetryAlertRuleSheet({
                       ))}
                     </SelectContent>
                   </Select>
-                  <p className="text-[11px] text-muted-foreground/70">
-                    A client span is us calling someone else — pick <code>server</code> for &ldquo;we
+                  <p className={helpCls}>
+                    A client span is us calling someone else — pick <code className="font-mono text-muted-foreground">server</code> for &ldquo;we
                     are failing&rdquo;.
                   </p>
                 </div>
@@ -489,6 +500,7 @@ export function TelemetryAlertRuleSheet({
                 <div className={fieldCls}>
                   <Label className={lblCls}>Service</Label>
                   <Input
+                    className="font-mono text-xs"
                     value={draft.service}
                     list="telemetry-trace-services"
                     placeholder="every service"
@@ -498,6 +510,7 @@ export function TelemetryAlertRuleSheet({
                 <div className={fieldCls}>
                   <Label className={lblCls}>Operation</Label>
                   <Input
+                    className="font-mono text-xs"
                     value={draft.operation}
                     list="telemetry-trace-operations"
                     placeholder="every operation"
@@ -530,15 +543,15 @@ export function TelemetryAlertRuleSheet({
                 }
                 onChange={(e) => set({ q: e.target.value })}
               />
-              <p className="text-[11px] text-muted-foreground/70">
+              <p className={helpCls}>
                 Same query syntax as the explorer — bare words match the log body.
               </p>
             </div>
 
             {/* pinned filters */}
-            <div className="space-y-2">
+            <div className="space-y-2 border-t border-border pt-3">
               <div className="flex items-center justify-between gap-2">
-                <Label className={lblCls}>Filters</Label>
+                <span className={eyebrowCls}>Filters</span>
                 <Button
                   type="button"
                   variant="outline"
@@ -549,13 +562,13 @@ export function TelemetryAlertRuleSheet({
                     set({ filters: [...draft.filters, { field: "", op: "eq", value: "" }] })
                   }
                 >
-                  <Plus className="h-3 w-3 mr-1" />
+                  <Plus className="mr-1 size-3" />
                   Add filter
                 </Button>
               </div>
 
               {draft.filters.length === 0 && (
-                <p className="text-[11px] text-muted-foreground/70">
+                <p className={helpCls}>
                   No filters — the rule counts everything the search matches.
                 </p>
               )}
@@ -567,7 +580,7 @@ export function TelemetryAlertRuleSheet({
                     <Input
                       value={f.field}
                       list="telemetry-log-fields"
-                      className="h-8 flex-1 text-xs font-mono"
+                      className="h-8 flex-1 font-mono text-xs"
                       placeholder="service.name"
                       onChange={(e) => setFilter(i, { field: e.target.value })}
                     />
@@ -589,7 +602,7 @@ export function TelemetryAlertRuleSheet({
                     <Input
                       value={valueless ? "" : (f.value ?? "")}
                       disabled={valueless}
-                      className="h-8 flex-1 text-xs font-mono"
+                      className="h-8 flex-1 font-mono text-xs"
                       placeholder={f.op === "in" ? "a, b, c" : "value"}
                       onChange={(e) => setFilter(i, { value: e.target.value })}
                     />
@@ -600,7 +613,7 @@ export function TelemetryAlertRuleSheet({
                       className="h-8 w-8 shrink-0"
                       onClick={() => set({ filters: draft.filters.filter((_, j) => j !== i) })}
                     >
-                      <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />
+                      <Trash2 className="size-3.5 text-fg-subtle" />
                     </Button>
                   </div>
                 );
@@ -613,11 +626,11 @@ export function TelemetryAlertRuleSheet({
             </div>
 
             {/* window + comparison */}
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-3 gap-3 border-t border-border pt-3">
               <div className={fieldCls}>
                 <Label className={lblCls}>Over</Label>
                 <Select value={draft.window} onValueChange={(v) => set({ window: v ?? "5m" })}>
-                  <SelectTrigger>
+                  <SelectTrigger className="font-mono text-xs">
                     <SelectValue placeholder="Window" />
                   </SelectTrigger>
                   <SelectContent>
@@ -670,23 +683,19 @@ export function TelemetryAlertRuleSheet({
             }
           />
 
-          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-            <Bell className="h-3 w-3" />
+          <div className="flex items-center gap-2 text-[11px] text-fg-subtle">
+            <Bell className="size-3.5 text-fg-subtle" />
             Tagged
-            <Badge variant="outline" className="h-5 text-[10px] border-border/60">
-              telemetry={kind}
-            </Badge>
-            <Badge variant="outline" className={cn("h-5 text-[10px]", severityTone[draft.severity])}>
-              {draft.severity}
-            </Badge>
+            <Pill className="font-mono text-[11px]">telemetry={kind}</Pill>
+            <StatusPill status={severityStatus[draft.severity]}>{draft.severity}</StatusPill>
           </div>
         </div>
 
-        <SheetFooter className="flex-row justify-end gap-2 border-t border-border/60 px-6 py-4">
+        <SheetFooter className="flex-row justify-end gap-2 border-t border-border px-6 py-4">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button onClick={save} disabled={!canSave}>
+          <Button className="cta" onClick={save} disabled={!canSave}>
             {busy ? "Saving…" : rule ? "Save rule" : "Create rule"}
           </Button>
         </SheetFooter>

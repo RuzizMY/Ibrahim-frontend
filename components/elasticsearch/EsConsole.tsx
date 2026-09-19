@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { api, isApiError } from "@/lib/api";
 import { toast } from "@/components/api/toast";
+import { IBRAHIM_MONACO_THEME, defineIbrahimTheme } from "@/lib/monaco-theme";
 
 export const defaultConsoleQuery = `{
   "query": { "match_all": {} }
@@ -147,7 +148,8 @@ export function EsConsole({
             <Editor
               height="100%"
               defaultLanguage="json"
-              theme="vs-dark"
+              theme={IBRAHIM_MONACO_THEME}
+              beforeMount={defineIbrahimTheme}
               value={query}
               onChange={(val) => setQuery(val || "")}
               options={{
@@ -168,7 +170,7 @@ export function EsConsole({
             <div className="text-xs font-medium text-zinc-400">Response</div>
             {response !== null && hasTook(response) && (
               <div className="flex items-center gap-4 text-xs">
-                <span className="text-emerald-500">200 OK</span>
+                <span className="text-ok">200 OK</span>
                 <span className="text-zinc-400">{response.took}ms</span>
               </div>
             )}

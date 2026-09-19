@@ -16,12 +16,12 @@ import { useAppChanges } from "@/hooks/api/useApplications";
 import { cn } from "@/lib/utils";
 
 const STAGE_TONE: Record<string, string> = {
-  ready: "bg-emerald-500",
-  success: "bg-emerald-500",
+  ready: "bg-ok",
+  success: "bg-ok",
   error: "bg-destructive",
   failed: "bg-destructive",
-  running: "bg-amber-500 animate-pulse",
-  building: "bg-amber-500 animate-pulse",
+  running: "bg-warn animate-pulse",
+  building: "bg-warn animate-pulse",
   queued: "bg-muted-foreground/40",
   skipped: "bg-muted-foreground/30",
 };
@@ -100,7 +100,7 @@ export function LatestChanges({
                     )}
                   </div>
                   {change.deployed && (
-                    <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+                    <Badge variant="outline" className="border-ok text-ok">
                       shipped
                     </Badge>
                   )}

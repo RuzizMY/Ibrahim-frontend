@@ -64,7 +64,7 @@ export function SigningKeyPanel() {
               </CardDescription>
             </div>
             {configured && (
-              <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+              <Badge variant="outline" className="border-ok text-ok">
                 <ShieldCheck className="mr-1 h-3 w-3" />
                 key stored
               </Badge>

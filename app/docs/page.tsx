@@ -1002,7 +1002,7 @@ sudo ibrahim-agent status`}
                   />
                 </Step>
                 <Step title="Confirm it is online">
-                  <p>The host appears in <strong>Fleet Agents</strong> as <Badge variant="outline" className="border-emerald-500 text-emerald-500">online</Badge> and the wizard moves on to “telemetry arriving”.</p>
+                  <p>The host appears in <strong>Fleet Agents</strong> as <Badge variant="outline" className="border-ok text-ok">online</Badge> and the wizard moves on to “telemetry arriving”.</p>
                   <DocImage alt="Fleet Agents list with a new online node" file="fleet-online.png" />
                 </Step>
               </Steps>
@@ -1031,7 +1031,7 @@ sudo ibrahim-agent status`}
               />
               <Steps>
                 <Step title="Add a connection">Choose a type and fill in the form — host and database for Postgres, node URL and API key for Elasticsearch, a bot token for Telegram.</Step>
-                <Step title="Press Test">Ibrahim reaches the source with those credentials and marks it <Badge variant="outline" className="border-emerald-500 text-emerald-500">connected</Badge> or <Badge variant="outline" className="border-destructive text-destructive">error</Badge>.</Step>
+                <Step title="Press Test">Ibrahim reaches the source with those credentials and marks it <Badge variant="outline" className="border-ok text-ok">connected</Badge> or <Badge variant="outline" className="border-destructive text-destructive">error</Badge>.</Step>
                 <Step title="Use it everywhere">
                   The same connection powers the query consoles, datasets and dashboards, SQL-backed API endpoints, alert
                   channels, workflow tasks and support channels — you never enter the credentials twice.

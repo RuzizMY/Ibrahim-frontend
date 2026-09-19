@@ -796,7 +796,7 @@ export function PolicyForm({ policy }: { policy?: RemediationPolicy | null }) {
                 <p
                   className={cn(
                     "font-medium",
-                    overCap ? "text-amber-500" : "text-foreground",
+                    overCap ? "text-warn" : "text-foreground",
                   )}
                 >
                   Matches {matched.length} online node
@@ -915,8 +915,8 @@ export function PolicyForm({ policy }: { policy?: RemediationPolicy | null }) {
               execution log reads the way you expect.
             </p>
           ) : (
-            <div className="space-y-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-3">
-              <p className="flex items-center gap-2 text-xs font-medium text-amber-500">
+            <div className="space-y-2 rounded-md border border-warn/50 bg-warn/10 p-3">
+              <p className="flex items-center gap-2 text-xs font-medium text-warn">
                 <AlertTriangle className="h-3.5 w-3.5" />
                 This policy will run commands as root on{" "}
                 {Math.min(matched.length, maxNodes)} host

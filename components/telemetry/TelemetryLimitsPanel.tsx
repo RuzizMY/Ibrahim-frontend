@@ -110,7 +110,7 @@ function LimitSource({ limit }: { limit: ResolvedTelemetryLimit }) {
 function Meter({ used, limit }: { used: number; limit: number | null }) {
   if (limit === null) return <div className="h-1.5 rounded-full bg-muted" />;
   const pct = Math.min(100, (used / limit) * 100);
-  const tone = pct >= 100 ? "bg-destructive" : pct >= 80 ? "bg-amber-500" : "bg-primary";
+  const tone = pct >= 100 ? "bg-destructive" : pct >= 80 ? "bg-warn" : "bg-primary";
   return (
     <div className="h-1.5 overflow-hidden rounded-full bg-muted">
       <div className={`h-full ${tone}`} style={{ width: `${pct}%` }} />
@@ -136,11 +136,11 @@ function UsageCard() {
                 Ingest today
               </CardTitle>
               {data.enforced ? (
-                <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+                <Badge variant="outline" className="border-ok text-ok">
                   limits enforced
                 </Badge>
               ) : (
-                <Badge variant="outline" className="border-amber-500 text-amber-500">
+                <Badge variant="outline" className="border-warn text-warn">
                   counting only — nothing is refused
                 </Badge>
               )}
@@ -195,7 +195,7 @@ function UsageCard() {
               </p>
             )}
             {wouldToday > 0 && (
-              <p className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-500">
+              <p className="flex items-start gap-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 {formatCount(wouldToday)} batch{wouldToday === 1 ? " was" : "es were"} over a limit today (
                 {describeCounts(today.wouldRefuse)}) and admitted because enforcement is off. Once it is on, these get
@@ -230,7 +230,7 @@ function UsageCard() {
                             </td>
                           ))}
                           <td className="py-1.5 text-right tabular-nums">{formatBytes(day.bytes)}</td>
-                          <td className={`py-1.5 text-right tabular-nums ${over ? "text-amber-500" : "text-muted-foreground"}`}>
+                          <td className={`py-1.5 text-right tabular-nums ${over ? "text-warn" : "text-muted-foreground"}`}>
                             {formatCount(over)}
                           </td>
                         </tr>
@@ -305,13 +305,13 @@ function AppliedBadge({ configured, applied }: { configured: string | null; appl
   }
   if (applied.managed && applied.retention === configured) {
     return (
-      <Badge variant="outline" className="border-emerald-500 text-[10px] text-emerald-500">
+      <Badge variant="outline" className="border-ok text-[10px] text-ok">
         applied
       </Badge>
     );
   }
   return (
-    <Badge variant="outline" className="border-amber-500 text-[10px] text-amber-500">
+    <Badge variant="outline" className="border-warn text-[10px] text-warn">
       {applied.managed ? `cluster says ${formatRetention(applied.retention)}` : "not applied"}
     </Badge>
   );
@@ -337,7 +337,7 @@ function RetentionCard() {
           </CardHeader>
           <CardContent className="space-y-4">
             {!data.reachable && (
-              <p className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-500">
+              <p className="flex items-start gap-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 Elasticsearch is unreachable, so what is actually applied cannot be read right now.
               </p>
@@ -395,7 +395,7 @@ function RetentionCard() {
               </p>
             )}
             {data.logs.tierUnknown && (
-              <p className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-500">
+              <p className="flex items-start gap-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 This workspace is assigned the log tier &ldquo;{data.logs.tier}&rdquo;, which this deployment does not
                 define ({data.tiers.map((t) => t.tier).join(", ") || "no tiers"}). Its logs go to the default stream
@@ -452,7 +452,7 @@ function SamplingCard() {
                   every trace kept
                 </Badge>
               ) : (
-                <Badge variant="outline" className="border-amber-500 text-amber-500">
+                <Badge variant="outline" className="border-warn text-warn">
                   keeping {current}% + errors
                 </Badge>
               )}
@@ -563,7 +563,7 @@ function CardinalityCard() {
             </div>
 
             {data.exceeded && (
-              <p className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-500">
+              <p className="flex items-start gap-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 Past the soft limit. Nothing is dropped automatically — an estimate cannot tell which series is the
                 new one. Drop a label below that should not be a dimension.
@@ -624,7 +624,7 @@ function MetricRow({
           {metric.metric === "__overflow__" ? "(untracked metric names)" : metric.metric}
         </code>
         {suspects > 0 && (
-          <Badge variant="outline" className="border-amber-500 text-[10px] text-amber-500">
+          <Badge variant="outline" className="border-warn text-[10px] text-warn">
             {suspects} id-like label{suspects === 1 ? "" : "s"}
           </Badge>
         )}
@@ -659,7 +659,7 @@ function MetricRow({
                       ) : (
                         <>
                           {label.suspect && (
-                            <Badge variant="outline" className="border-amber-500 text-[10px] text-amber-500">
+                            <Badge variant="outline" className="border-warn text-[10px] text-warn">
                               {label.reason === "name" ? "id-shaped name" : "id-shaped values"}
                             </Badge>
                           )}

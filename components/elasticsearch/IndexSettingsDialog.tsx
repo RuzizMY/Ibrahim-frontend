@@ -319,7 +319,7 @@ export function IndexSettingsDialog({
             </div>
 
             {current.isDataStreamBacking && (
-              <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-500">
+              <div className="flex items-start gap-2 rounded-lg border border-warn/40 bg-warn/10 p-3 text-xs text-warn">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
                   This is a data-stream backing index. Per-index edits are lost at the next
@@ -750,7 +750,7 @@ function IndexActions({
       <div className="space-y-2">
         <div className="text-xs font-medium text-muted-foreground">Change shard count (admin)</div>
         {!writeBlocked && (
-          <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-500">
+          <div className="flex items-start gap-2 rounded-lg border border-warn/40 bg-warn/10 p-3 text-xs text-warn">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
               Split and shrink need writes blocked first — turn on &ldquo;Block writes&rdquo; in the

@@ -51,7 +51,7 @@ export default function TrainingJobsPage() {
         </Card>
         <Card>
           <CardContent className="flex items-center gap-3 p-4">
-            <Activity className="h-5 w-5 text-emerald-500" />
+            <Activity className="h-5 w-5 text-ok" />
             <div>
               <p className="text-2xl font-bold">{runsQuery.isLoading ? "..." : runs.length}</p>
               <p className="text-xs text-muted-foreground">Recent runs</p>
@@ -71,7 +71,7 @@ export default function TrainingJobsPage() {
         </Card>
         <Card>
           <CardContent className="flex items-center gap-3 p-4">
-            <BrainCircuit className="h-5 w-5 text-amber-500" />
+            <BrainCircuit className="h-5 w-5 text-warn" />
             <div>
               <p className="text-2xl font-bold">{modelsQuery.isLoading ? "..." : modelsWithTraining}</p>
               <p className="text-xs text-muted-foreground">Models with training lineage</p>

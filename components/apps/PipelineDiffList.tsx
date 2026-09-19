@@ -29,7 +29,7 @@ export function PipelineDiffList({
   return (
     <div className={cn("space-y-1 rounded-lg border border-border/60 bg-muted/30 p-3 text-xs", className)}>
       {diff.addedJobs.map((job) => (
-        <p key={`add-${job}`} className="text-emerald-500">
+        <p key={`add-${job}`} className="text-ok">
           + job {job}
         </p>
       ))}

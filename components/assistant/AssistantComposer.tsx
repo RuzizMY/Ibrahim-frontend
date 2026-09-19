@@ -46,7 +46,7 @@ export function AssistantComposer({
 
   return (
     <div className="space-y-2 border-t border-border/60 p-4">
-      {notice && <p className="text-[11px] text-amber-500">{notice}</p>}
+      {notice && <p className="text-[11px] text-warn">{notice}</p>}
       <div className="flex items-end gap-2">
         <Textarea
           ref={box}

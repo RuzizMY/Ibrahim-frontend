@@ -117,11 +117,11 @@ function MessageRow({ message }: { message: AssistantMessage }) {
       timestamp={message.createdAt}
       badge={
         message.finishReason === "length" ? (
-          <Badge variant="outline" className="border-amber-500 text-amber-500">
+          <Badge variant="outline" className="border-warn text-warn">
             truncated
           </Badge>
         ) : message.finishReason === "aborted" ? (
-          <Badge variant="outline" className="border-amber-500 text-amber-500">
+          <Badge variant="outline" className="border-warn text-warn">
             stopped
           </Badge>
         ) : null

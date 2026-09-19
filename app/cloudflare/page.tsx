@@ -232,7 +232,7 @@ export default function CloudflarePage() {
                           <div className="flex items-center gap-1.5">
                             <ZoneStatusBadge zone={zone} />
                             {zone.developmentMode > 0 && (
-                              <Badge variant="outline" className="border-amber-500 text-amber-500">
+                              <Badge variant="outline" className="border-warn text-warn">
                                 dev mode
                               </Badge>
                             )}

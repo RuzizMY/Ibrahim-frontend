@@ -159,7 +159,7 @@ export default function SupportSlaPage() {
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-medium">{policy.name}</span>
                         {policy.isDefault && (
-                          <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+                          <Badge variant="outline" className="border-ok text-ok">
                             default
                           </Badge>
                         )}

@@ -137,9 +137,9 @@ export function AssistantSettingsPanel() {
               variant="outline"
               className={
                 context.data.retrieval === "vector"
-                  ? "border-emerald-500 text-emerald-500"
+                  ? "border-ok text-ok"
                   : context.data.retrieval === "lexical"
-                    ? "border-amber-500 text-amber-500"
+                    ? "border-warn text-warn"
                     : "border-border/60 text-muted-foreground"
               }
             >
@@ -178,7 +178,7 @@ export function AssistantSettingsPanel() {
         </div>
         {/* a swap invalidates every stored vector — say so before the answers get worse */}
         {(context.data?.dimensions.length ?? 0) > 1 && (
-          <p className="flex items-start gap-2 rounded-md border border-amber-500/60 bg-amber-500/10 p-2 text-[11px] text-amber-500">
+          <p className="flex items-start gap-2 rounded-md border border-warn/60 bg-warn/10 p-2 text-[11px] text-warn">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             The index holds vectors of {context.data!.dimensions.join(" and ")} dimensions. Re-index so every
             document is searchable with the model you picked.
@@ -341,7 +341,7 @@ export function AssistantSettingsPanel() {
         </div>
       )}
       {saved && !dirty && (
-        <p className="flex items-center gap-2 text-[11px] text-emerald-500">
+        <p className="flex items-center gap-2 text-[11px] text-ok">
           <Check className="h-3.5 w-3.5" />
           Settings saved.
         </p>
@@ -381,7 +381,7 @@ function ModelRow({
       <div className="mt-1 flex flex-wrap items-center gap-1.5">
         <Badge
           variant="outline"
-          className={selfHosted ? "border-emerald-500 text-emerald-500" : "border-amber-500 text-amber-500"}
+          className={selfHosted ? "border-ok text-ok" : "border-warn text-warn"}
         >
           {selfHosted ? <ServerCog className="mr-1 h-3 w-3" /> : <Cloud className="mr-1 h-3 w-3" />}
           {meta?.label ?? (model.source.kind === "provider" ? model.source.provider : model.source.kind)}

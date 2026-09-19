@@ -356,8 +356,8 @@ export function NewDashboardDialog({
                   })}
                 </ul>
                 {generate.data.warnings.length > 0 && (
-                  <div className="space-y-1 rounded-md border border-amber-500/40 bg-amber-500/5 p-2">
-                    <div className="flex items-center gap-1.5 text-xs font-medium text-amber-500">
+                  <div className="space-y-1 rounded-md border border-warn/40 bg-warn/5 p-2">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-warn">
                       <AlertTriangle className="h-3.5 w-3.5" />
                       Adjusted before you saw it
                     </div>

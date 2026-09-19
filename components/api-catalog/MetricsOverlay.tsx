@@ -126,7 +126,7 @@ function StatTile({
         className={cn(
           "mt-1 text-xl font-semibold tabular-nums text-foreground",
           tone === "bad" && "text-destructive",
-          tone === "warn" && "text-amber-500",
+          tone === "warn" && "text-warn",
         )}
       >
         {value}
@@ -360,7 +360,7 @@ export function MetricsInline({ metrics }: { metrics: EndpointOverlayDetail["met
         {formatMs(metrics.latencyMs?.p95)}
       </span>
       <span
-        className={cn(metrics.errorRate != null && metrics.errorRate >= 1 && "text-amber-500")}
+        className={cn(metrics.errorRate != null && metrics.errorRate >= 1 && "text-warn")}
       >
         {formatPercent(metrics.errorRate, 1)} err
       </span>

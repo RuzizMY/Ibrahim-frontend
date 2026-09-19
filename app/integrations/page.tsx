@@ -69,8 +69,8 @@ const THIRD_PARTY_ICON: Record<string, React.ElementType> = {
 };
 
 const INSTALL_STATUS_BADGE: Record<AppInstall["status"], string> = {
-  installed: "border-emerald-500 text-emerald-500",
-  installing: "border-amber-500 text-amber-500",
+  installed: "border-ok text-ok",
+  installing: "border-warn text-warn",
   failed: "border-destructive text-destructive",
   removed: "border-border text-muted-foreground",
 };
@@ -167,7 +167,7 @@ export default function ApplicationsPage() {
                           </div>
                         </div>
                         {installedFlag && (
-                          <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+                          <Badge variant="outline" className="border-ok text-ok">
                             installed
                           </Badge>
                         )}
@@ -238,7 +238,7 @@ export default function ApplicationsPage() {
                         variant="outline"
                         className={
                           isConnected
-                            ? "border-emerald-500 text-emerald-500"
+                            ? "border-ok text-ok"
                             : "border-border text-muted-foreground"
                         }
                       >
@@ -332,9 +332,9 @@ export default function ApplicationsPage() {
 
 const METHOD_BADGE: Record<string, string> = {
   GET: "border-sky-500 text-sky-500",
-  POST: "border-emerald-500 text-emerald-500",
-  PUT: "border-amber-500 text-amber-500",
-  PATCH: "border-amber-500 text-amber-500",
+  POST: "border-ok text-ok",
+  PUT: "border-warn text-warn",
+  PATCH: "border-warn text-warn",
   DELETE: "border-destructive text-destructive",
 };
 
@@ -377,7 +377,7 @@ function EndpointList({
                 <span
                   className={cn(
                     "shrink-0 text-[10px]",
-                    ep.mode === "write" ? "text-amber-500" : "text-muted-foreground",
+                    ep.mode === "write" ? "text-warn" : "text-muted-foreground",
                   )}
                 >
                   {ep.mode}
@@ -617,7 +617,7 @@ function InstallDialog({
           <p
             className={cn(
               "text-xs",
-              fineractConnectors.length === 0 ? "text-amber-500" : "text-muted-foreground",
+              fineractConnectors.length === 0 ? "text-warn" : "text-muted-foreground",
             )}
           >
             {fineractConnectors.length === 0 ? (
@@ -639,7 +639,7 @@ function InstallDialog({
         )}
 
         {sqlSources.length === 0 && !sourcesQuery.isLoading && (
-          <p className="text-xs text-amber-500">
+          <p className="text-xs text-warn">
             No PostgreSQL or MySQL data source connected. Add one in Settings first.
           </p>
         )}

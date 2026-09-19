@@ -59,7 +59,7 @@ export function ConfirmEnvironmentDialog({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <TriangleAlert className="h-4 w-4 text-amber-500" />
+            <TriangleAlert className="h-4 w-4 text-warn" />
             {title}
           </DialogTitle>
           <DialogDescription>{description}</DialogDescription>

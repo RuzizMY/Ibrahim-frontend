@@ -44,7 +44,7 @@ export function CloudAccountRow({ account }: { account: CloudAccount }) {
   return (
     <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-2">
       <div className="flex items-center gap-2">
-        <div className={cn("h-2 w-2 rounded-full shrink-0", CLOUD_STATUS_DOT[account.status] ?? "bg-amber-500")} />
+        <div className={cn("h-2 w-2 rounded-full shrink-0", CLOUD_STATUS_DOT[account.status] ?? "bg-warn")} />
         <span className="text-xs font-semibold text-foreground truncate">{account.name}</span>
         <Badge className={cn("text-[10px] border shrink-0", spec?.badge)}>{spec?.label ?? account.provider}</Badge>
         <div className="ml-auto flex items-center gap-1">
@@ -97,8 +97,8 @@ export function CloudAccountRow({ account }: { account: CloudAccount }) {
 
       {/* Revealed plaintext */}
       {show && revealed && (
-        <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-2 space-y-1">
-          <div className="flex items-center gap-1 text-[10px] text-amber-400 font-semibold uppercase tracking-wider">
+        <div className="rounded-md border border-warn/30 bg-warn/5 p-2 space-y-1">
+          <div className="flex items-center gap-1 text-[10px] text-warn font-semibold uppercase tracking-wider">
             <ShieldCheck className="h-3 w-3" /> Revealed credentials
           </div>
           {Object.entries(revealed).map(([k, v]) => (

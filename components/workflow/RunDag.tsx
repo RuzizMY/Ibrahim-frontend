@@ -28,8 +28,8 @@ import { TASK_KIND_LABEL } from "./TaskInspector";
 import type { TaskRunStatus, TaskSpec, WorkflowTaskRun } from "@/lib/api/endpoints/workflows";
 
 export const TASK_STATUS_ICON: Record<string, React.ReactNode> = {
-  success: <CheckCircle2 className="h-4 w-4 text-emerald-500" />,
-  running: <Loader2 className="h-4 w-4 text-amber-500 animate-spin" />,
+  success: <CheckCircle2 className="h-4 w-4 text-ok" />,
+  running: <Loader2 className="h-4 w-4 text-warn animate-spin" />,
   error: <XCircle className="h-4 w-4 text-destructive" />,
   upstream_failed: <XCircle className="h-4 w-4 text-destructive/70" />,
   skipped: <MinusCircle className="h-4 w-4 text-muted-foreground" />,
@@ -39,8 +39,8 @@ export const TASK_STATUS_ICON: Record<string, React.ReactNode> = {
 };
 
 export const TASK_STATUS_BORDER: Record<string, string> = {
-  success: "border-emerald-500/70",
-  running: "border-amber-500",
+  success: "border-ok/70",
+  running: "border-warn",
   error: "border-destructive",
   upstream_failed: "border-destructive/50",
   skipped: "border-border",
@@ -51,7 +51,7 @@ export const TASK_STATUS_BORDER: Record<string, string> = {
 
 /** Edge colour tells you why a downstream task never started. */
 const EDGE_STROKE: Record<string, string> = {
-  success: "var(--color-emerald-500)",
+  success: "var(--color-ok)",
   error: "var(--color-destructive)",
   upstream_failed: "var(--color-destructive)",
 };
@@ -79,7 +79,7 @@ function RunNode({ data }: NodeProps<RunNodeData>) {
         {TASK_STATUS_ICON[status] ?? TASK_STATUS_ICON.pending}
         <span className="text-xs font-semibold truncate flex-1">{task.name}</span>
         {attempt && attempt.attempt > 1 && (
-          <span className="flex items-center gap-0.5 text-[10px] text-amber-500">
+          <span className="flex items-center gap-0.5 text-[10px] text-warn">
             <RotateCcw className="h-3 w-3" />
             {attempt.attempt}
           </span>

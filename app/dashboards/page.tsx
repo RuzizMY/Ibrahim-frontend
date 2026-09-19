@@ -258,7 +258,7 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
                     </Badge>
                   ))}
                   {dashboard.shared && (
-                    <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+                    <Badge variant="outline" className="border-ok text-ok">
                       shared
                     </Badge>
                   )}
@@ -388,7 +388,7 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
                       <History className="mr-2 h-4 w-4" />
                       History
                       {dashboard.publishedVersion !== null && (
-                        <Badge variant="outline" className="ml-2 border-emerald-500 text-[10px] text-emerald-500">
+                        <Badge variant="outline" className="ml-2 border-ok text-[10px] text-ok">
                           v{dashboard.publishedVersion} published
                         </Badge>
                       )}
@@ -617,7 +617,7 @@ function DashboardList({ onOpen }: { onOpen: (id: string) => void }) {
                     </Badge>
                   )}
                   {d.shared && (
-                    <Badge variant="outline" className="border-emerald-500 text-emerald-500">
+                    <Badge variant="outline" className="border-ok text-ok">
                       shared
                     </Badge>
                   )}

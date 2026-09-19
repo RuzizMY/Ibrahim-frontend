@@ -146,7 +146,7 @@ export function OperationDialog({
                 className="w-32"
               />
               {Number(replicas) === 0 && (
-                <p className="text-xs text-amber-500">Scaling to zero stops the workload entirely.</p>
+                <p className="text-xs text-warn">Scaling to zero stops the workload entirely.</p>
               )}
             </div>
           )}
