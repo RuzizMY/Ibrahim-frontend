@@ -87,7 +87,7 @@ export default function DatabaseView({
   const queryFilter = debouncedView === (view?.id ?? null) ? debouncedFilter : effectiveFilter;
 
   if (isLoading) {
-    return <div className="h-40 animate-pulse rounded-lg bg-muted/40" aria-busy="true" aria-label="Loading database" />;
+    return <div className="h-40 animate-pulse rounded-lg bg-elev-2" aria-busy="true" aria-label="Loading database" />;
   }
   if (error || !database || !view) {
     return (
@@ -162,14 +162,14 @@ export default function DatabaseView({
           {inline && (
             <NextLink
               href={`/pages/${database.pageId}`}
-              className="flex w-fit items-center gap-2 rounded-md px-1 text-lg font-semibold hover:bg-muted/60"
+              className="flex w-fit items-center gap-2 rounded-md px-1 text-lg font-semibold hover:bg-elev-3"
             >
               <RowIcon icon={database.icon} className="text-lg" />
               {database.title || "Untitled database"}
             </NextLink>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-1">
             <ViewTabs
               database={schema}
               views={views}
@@ -211,7 +211,7 @@ export default function DatabaseView({
           </div>
 
           {banner && (
-            <div role="alert" className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-xs text-destructive">
+            <div role="alert" className="flex items-center gap-2 rounded-md bg-error/12 px-3 py-1.5 text-xs text-error">
               <TriangleAlert className="h-3.5 w-3.5 shrink-0" />
               <span className="flex-1">{banner}</span>
               <button type="button" aria-label="Dismiss" onClick={() => setBanner(null)}>

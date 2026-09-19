@@ -71,11 +71,11 @@ export function TableView() {
     <div className="flex flex-col">
       <div
         className={cn(
-          "overflow-auto rounded-md border border-border/60",
+          "overflow-auto rounded-lg border border-border",
           inline ? "max-h-[28rem]" : "max-h-[calc(100vh-16rem)] min-h-40",
         )}
       >
-        <table className="table-fixed border-separate border-spacing-0 text-sm" style={{ width: totalWidth }}>
+        <table className="table-fixed border-separate border-spacing-0 text-[13px]" style={{ width: totalWidth }}>
           <colgroup>
             <col style={{ width: GUTTER }} />
             <col style={{ width: widthOf("title") }} />
@@ -84,9 +84,9 @@ export function TableView() {
             ))}
             {editable && <col style={{ width: 44 }} />}
           </colgroup>
-          <thead className="sticky top-0 z-10 bg-background">
+          <thead className="sticky top-0 z-10 bg-elev-2">
             <tr>
-              <th className="border-b border-border/60 pl-2 text-left" aria-label="Select rows">
+              <th className="border-b border-border pl-2 text-left" aria-label="Select rows">
                 {selection.enabled && (
                   <input
                     type="checkbox"
@@ -105,7 +105,7 @@ export function TableView() {
                 <PropertyHeader key={p.id} property={p} onResize={(e) => startResize(p.id, e)} />
               ))}
               {editable && (
-                <th className="border-b border-border/60 px-1 text-left">
+                <th className="border-b border-border px-1 text-left">
                   <AddPropertyButton
                     database={database}
                     onCreated={(id) => {
@@ -115,7 +115,7 @@ export function TableView() {
                       <button
                         type="button"
                         aria-label="Add a property"
-                        className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
+                        className="flex h-7 w-7 items-center justify-center rounded-md text-fg-subtle hover:bg-elev-3 hover:text-foreground"
                       >
                         <Plus className="h-4 w-4" />
                       </button>
@@ -133,7 +133,7 @@ export function TableView() {
                   <tr
                     aria-selected={selection.enabled ? selected : undefined}
                     className={cn(
-                      "group/row hover:bg-muted/30",
+                      "group/row transition-colors hover:bg-elev-3",
                       selected && "bg-primary/5 hover:bg-primary/10",
                       dropRow === row.id && dragRow !== row.id && "outline outline-1 -outline-offset-1 outline-primary/60",
                       dragRow === row.id && "opacity-50",
@@ -153,7 +153,7 @@ export function TableView() {
                       setDropRow(null);
                     }}
                   >
-                    <td className="border-b border-border/40">
+                    <td className="border-b border-border">
                       <div className="flex items-center gap-0.5 pr-1 pl-2">
                         <SelectCheckbox
                           rowId={row.id}
@@ -167,7 +167,7 @@ export function TableView() {
                               role="button"
                               aria-label="Drag to reorder"
                               tabIndex={-1}
-                              className="cursor-grab text-muted-foreground"
+                              className="cursor-grab text-fg-subtle"
                               onDragStart={(e) => {
                                 setDragRow(row.id);
                                 e.dataTransfer.effectAllowed = "move";
@@ -185,11 +185,11 @@ export function TableView() {
                         </div>
                       </div>
                     </td>
-                    <td className="border-b border-r border-border/40 p-0">
+                    <td className="border-b border-r border-border p-0">
                       <TitleCell row={row} editable={editable} />
                     </td>
                     {visible.map((p) => (
-                      <td key={p.id} className="h-9 border-b border-r border-border/40 p-0 align-middle">
+                      <td key={p.id} className="h-9 border-b border-r border-border p-0 align-middle">
                         <PropertyCell
                           databaseId={database.id}
                           property={p}
@@ -201,7 +201,7 @@ export function TableView() {
                         />
                       </td>
                     ))}
-                    {editable && <td className="border-b border-border/40" />}
+                    {editable && <td className="border-b border-border" />}
                   </tr>
                 </RowContextMenu>
               );
@@ -209,14 +209,14 @@ export function TableView() {
           </tbody>
         </table>
         {!rows.isLoading && rows.items.length === 0 && <EmptyRows filtered={filtered} />}
-        {rows.isLoading && <div className="m-2 h-24 animate-pulse rounded bg-muted/40" />}
+        {rows.isLoading && <div className="m-2 h-24 animate-pulse rounded bg-elev-2" />}
         <LoadMore hasMore={rows.hasMore} loading={rows.isLoadingMore} onLoad={() => void rows.loadMore()} />
       </div>
-      <div className="flex items-center justify-between px-1 py-1.5 text-xs text-muted-foreground">
+      <div className="flex items-center justify-between px-1 py-1.5 text-xs text-fg-subtle">
         {editable ? (
           <button
             type="button"
-            className="flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-muted hover:text-foreground disabled:opacity-60"
+            className="flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-elev-3 hover:text-foreground disabled:opacity-60"
             disabled={actions.creating}
             onClick={() => void actions.createRow()}
           >
@@ -225,7 +225,7 @@ export function TableView() {
         ) : (
           <span />
         )}
-        <span>{rows.total} {rows.total === 1 ? "row" : "rows"}</span>
+        <span className="text-[11px] tabular-nums">{rows.total} {rows.total === 1 ? "row" : "rows"}</span>
       </div>
     </div>
   );
@@ -241,7 +241,7 @@ function HeaderCell({
   onResize: (e: ReactPointerEvent) => void;
 }) {
   return (
-    <th className="relative border-b border-r border-border/60 px-2 py-1.5 text-left text-xs font-medium text-muted-foreground">
+    <th className="relative border-b border-r border-border px-2 py-1.5 text-left text-xs font-normal text-fg-subtle">
       <span className="flex items-center gap-1.5 truncate">
         <Icon className="h-3.5 w-3.5 shrink-0" />
         {label}
@@ -262,14 +262,14 @@ function PropertyHeader({ property, onResize }: { property: DbProperty; onResize
     </span>
   );
   return (
-    <th className="relative border-b border-r border-border/60 p-0 text-left text-xs font-medium text-muted-foreground">
+    <th className="relative border-b border-r border-border p-0 text-left text-xs font-normal text-fg-subtle">
       {editable ? (
         <Popover
           open={open}
           onOpenChange={setOpen}
           className="w-80"
           trigger={
-            <button type="button" className="flex w-full items-center px-2 py-1.5 text-left hover:bg-muted/60 hover:text-foreground">
+            <button type="button" className="flex w-full items-center px-2 py-1.5 text-left hover:bg-elev-3 hover:text-foreground">
               {label}
             </button>
           }

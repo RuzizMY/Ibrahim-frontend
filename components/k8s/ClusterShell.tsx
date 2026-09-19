@@ -15,7 +15,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Play, Square } from "lucide-react";
 
 import { toast } from "@/components/api/toast";
-import { Badge } from "@/components/ui/badge";
+import { LiveIndicator } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -104,7 +104,7 @@ export function ClusterShell({
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-40 space-y-1">
-          <Label className="text-xs text-muted-foreground">Session</Label>
+          <Label className="text-[11px] font-normal text-fg-subtle">Session</Label>
           <Select value={mode} onValueChange={(v) => setMode((v ?? "kubectl") as Mode)} disabled={connected}>
             <SelectTrigger size="sm">
               <SelectValue />
@@ -117,7 +117,7 @@ export function ClusterShell({
         </div>
 
         <div className="w-48 space-y-1">
-          <Label className="text-xs text-muted-foreground">Namespace</Label>
+          <Label className="text-[11px] font-normal text-fg-subtle">Namespace</Label>
           <Select value={namespace} onValueChange={(v) => setNamespace(v ?? "")} disabled={connected}>
             <SelectTrigger size="sm">
               <SelectValue placeholder={mode === "exec" ? "required" : "all namespaces"} />
@@ -136,58 +136,56 @@ export function ClusterShell({
         {mode === "exec" && (
           <>
             <div className="w-48 space-y-1">
-              <Label className="text-xs text-muted-foreground">Pod</Label>
-              <Input value={pod} onChange={(e) => setPod(e.target.value)} disabled={connected} className="h-8 font-mono text-xs" />
+              <Label className="text-[11px] font-normal text-fg-subtle">Pod</Label>
+              <Input value={pod} onChange={(e) => setPod(e.target.value)} disabled={connected} className="h-8 text-xs" />
             </div>
             <div className="w-40 space-y-1">
-              <Label className="text-xs text-muted-foreground">Container</Label>
+              <Label className="text-[11px] font-normal text-fg-subtle">Container</Label>
               <Input
                 value={container}
                 onChange={(e) => setContainer(e.target.value)}
                 placeholder="first"
                 disabled={connected}
-                className="h-8 font-mono text-xs"
+                className="h-8 text-xs"
               />
             </div>
           </>
         )}
 
         <label className="flex items-center gap-1.5 pb-1.5 text-xs text-muted-foreground">
-          <input type="checkbox" checked={record} onChange={(e) => setRecord(e.target.checked)} disabled={connected} />
+          <input type="checkbox" className="accent-primary" checked={record} onChange={(e) => setRecord(e.target.checked)} disabled={connected} />
           Record
         </label>
 
         {connected ? (
           <Button variant="outline" size="sm" onClick={disconnect}>
-            <Square className="mr-1.5 h-3.5 w-3.5" />
+            <Square className="mr-1.5 size-3.5" />
             Disconnect
           </Button>
         ) : (
           <Button size="sm" onClick={connect} disabled={open.isPending || (mode === "exec" && (!pod || !namespace))}>
             {open.isPending ? (
-              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="mr-1.5 size-3.5 animate-spin" />
             ) : (
-              <Play className="mr-1.5 h-3.5 w-3.5" />
+              <Play className="mr-1.5 size-3.5" />
             )}
             Connect
           </Button>
         )}
 
         {connected && (
-          <Badge variant="outline" className="border-ok text-ok">
-            {mode === "exec" ? "pod exec" : "interpreter"}
-          </Badge>
+          <LiveIndicator className="pb-2" label={mode === "exec" ? "pod exec" : "interpreter"} />
         )}
       </div>
 
       <XTermView
         ref={termRef}
         onData={sendStdin}
-        className="h-80 overflow-hidden rounded-lg border border-border/60 bg-[#09090b] p-2"
+        className="h-80 overflow-hidden rounded-lg border border-border bg-card p-2"
       />
-      <p className="text-xs text-muted-foreground">
+      <p className="text-[11px] text-fg-subtle">
         Connect, then click the terminal and type. The interpreter understands a fixed command
-        set — type <span className="font-semibold">help</span>.
+        set — type <code className="font-mono text-muted-foreground">help</code>.
       </p>
 
     </div>

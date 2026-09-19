@@ -12,7 +12,7 @@ import { Loader2, Plus, Trash2 } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
-import { Badge } from "@/components/ui/badge";
+import { Panel, Pill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,6 +37,8 @@ import { isApiError } from "@/lib/api";
 import { K8S_VERBS, type K8sVerb } from "@/lib/api/endpoints/k8s";
 import { useAuthStore } from "@/lib/auth-store";
 import { cn } from "@/lib/utils";
+
+import { FrameTable } from "./shared";
 
 export function AccessBindings({ clusterId }: { clusterId: string }) {
   const workspaceId = useAuthStore((s) => s.activeWorkspaceId);
@@ -76,11 +78,12 @@ export function AccessBindings({ clusterId }: { clusterId: string }) {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-lg border border-border/60 p-4 space-y-3">
+    <div className="space-y-3">
+      <Panel title="Grant a binding" className="space-y-3" icon={<Plus />}>
+        <div className="space-y-3">
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-64 space-y-1">
-            <Label className="text-xs text-muted-foreground">Member</Label>
+            <Label className="text-[11px] font-normal text-fg-subtle">Member</Label>
             <Select value={subjectId} onValueChange={(v) => setSubjectId(v ?? "")}>
               <SelectTrigger size="sm">
                 <SelectValue placeholder="Pick a member" />
@@ -96,55 +99,57 @@ export function AccessBindings({ clusterId }: { clusterId: string }) {
           </div>
 
           <div className="w-48 space-y-1">
-            <Label className="text-xs text-muted-foreground">Namespaces</Label>
+            <Label className="text-[11px] font-normal text-fg-subtle">Namespaces</Label>
             <Input
               value={namespacePattern}
               onChange={(e) => setNamespacePattern(e.target.value)}
               placeholder="team-*"
-              className="h-8 font-mono text-xs"
+              className="h-8 text-xs"
             />
           </div>
 
           <label className="flex items-center gap-1.5 pb-1.5 text-xs text-muted-foreground">
-            <input type="checkbox" checked={allClusters} onChange={(e) => setAllClusters(e.target.checked)} />
+            <input type="checkbox" className="accent-primary" checked={allClusters} onChange={(e) => setAllClusters(e.target.checked)} />
             Every cluster
           </label>
 
           <Button size="sm" onClick={submit} disabled={!subjectId || verbs.length === 0 || create.isPending}>
             {create.isPending ? (
-              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="mr-1.5 size-3.5 animate-spin" />
             ) : (
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              <Plus className="mr-1.5 size-3.5" />
             )}
             Grant
           </Button>
         </div>
 
         <div className="space-y-1">
-          <Label className="text-xs text-muted-foreground">Verbs</Label>
+          <Label className="text-[11px] font-normal text-fg-subtle">Verbs</Label>
           <div className="flex flex-wrap gap-1.5">
             {(["*", ...K8S_VERBS] as Array<K8sVerb | "*">).map((verb) => (
               <button
                 key={verb}
                 type="button"
                 onClick={() => toggleVerb(verb)}
+                aria-pressed={verbs.includes(verb)}
                 className={cn(
-                  "rounded-md border px-2 py-1 text-xs",
+                  "rounded-md px-2 py-1 text-xs transition-colors duration-200",
                   verbs.includes(verb)
-                    ? "border-primary bg-primary/15 text-primary"
-                    : "border-border/60 text-muted-foreground hover:bg-accent",
+                    ? "bg-elev-3 text-foreground"
+                    : "text-fg-subtle hover:text-foreground",
                 )}
               >
                 {verb === "*" ? "all verbs" : verb}
               </button>
             ))}
           </div>
-          <p className="text-xs text-muted-foreground">
-            A namespace pattern accepts one <span className="font-mono">*</span>. Cluster-scoped verbs (cordon, drain)
-            need <span className="font-mono">*</span>, since a node has no namespace.
+          <p className="text-[11px] text-fg-subtle">
+            A namespace pattern accepts one <code className="font-mono">*</code>. Cluster-scoped verbs (cordon, drain)
+            need <code className="font-mono">*</code>, since a node has no namespace.
           </p>
         </div>
-      </div>
+        </div>
+      </Panel>
 
       <QueryState
         isLoading={bindings.isLoading}
@@ -154,38 +159,39 @@ export function AccessBindings({ clusterId }: { clusterId: string }) {
         emptyTitle="No bindings"
         emptyText="Owners and admins can already act. Everyone else needs a binding here first."
       >
-        <div className="overflow-x-auto">
+        <FrameTable>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Subject</TableHead>
-                <TableHead>Scope</TableHead>
-                <TableHead>Namespaces</TableHead>
-                <TableHead>Verbs</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead className="pl-4">subject</TableHead>
+                <TableHead>scope</TableHead>
+                <TableHead>namespaces</TableHead>
+                <TableHead>verbs</TableHead>
+                <TableHead className="pr-4 text-right">actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {(bindings.data?.items ?? []).map((b) => (
                 <TableRow key={b.id}>
-                  <TableCell className="font-medium">{memberName(b.subjectId)}</TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell className="pl-4 text-xs text-foreground">{memberName(b.subjectId)}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">
                     {b.clusterId ? "this cluster" : "every cluster"}
                   </TableCell>
-                  <TableCell className="font-mono text-xs">{b.namespacePattern}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{b.namespacePattern}</TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1">
                       {b.verbs.map((v) => (
-                        <Badge key={v} variant="outline" className="border-border/60 font-normal">
+                        <Pill key={v} className="px-2 py-0 text-[11px]">
                           {v === "*" ? "all" : v}
-                        </Badge>
+                        </Pill>
                       ))}
                     </div>
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="pr-4 text-right">
                     <Button
                       variant="ghost"
-                      size="icon"
+                      size="icon-sm"
+                      className="hover:bg-error/12 hover:text-error"
                       onClick={async () => {
                         try {
                           await remove.mutateAsync(b.id);
@@ -195,14 +201,14 @@ export function AccessBindings({ clusterId }: { clusterId: string }) {
                       }}
                       title="Revoke"
                     >
-                      <Trash2 className="h-4 w-4 text-destructive" />
+                      <Trash2 className="size-3.5" />
                     </Button>
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
-        </div>
+        </FrameTable>
       </QueryState>
     </div>
   );

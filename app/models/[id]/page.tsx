@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -17,23 +17,33 @@ import {
   Layers,
   ShieldCheck,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  EmptyState,
+  Eyebrow,
+  FilterChips,
+  Frame,
+  KpiRow,
+  KpiTile,
+  Panel,
+  Pill,
+  ProgressBar,
+  StatusPill,
+  type Status,
+} from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/hooks/api/queryKeys";
+import { useAuthStore } from "@/lib/auth-store";
 import { useModel } from "@/hooks/api/useModels";
 import {
   DEPLOY_POLICY_LABEL,
   FRAMEWORK_LABEL,
+  stageTone,
   RISK_LABEL,
   SECURITY_LABEL,
   SOURCE_KIND_LABEL,
-  STAGE_LABEL,
   sourceSummary,
-  stageClass,
 } from "@/lib/models";
 import { modelLineageScore, modelNeedsApproval } from "@/lib/ml-lifecycle";
 
@@ -52,6 +62,57 @@ function kv(items: Array<[string, string | undefined | null]>) {
   return items.filter((item): item is [string, string] => Boolean(item[1]));
 }
 
+/** Production is the one stage that should read as "live" at a glance. */
+type DetailTab =
+  | "overview"
+  | "versions"
+  | "experiments"
+  | "metrics"
+  | "artifacts"
+  | "lineage"
+  | "deployments"
+  | "monitoring"
+  | "api"
+  | "access"
+  | "audit";
+
+const TABS: { value: DetailTab; label: string }[] = [
+  { value: "overview", label: "Overview" },
+  { value: "versions", label: "Versions" },
+  { value: "experiments", label: "Experiments" },
+  { value: "metrics", label: "Metrics" },
+  { value: "artifacts", label: "Artifacts" },
+  { value: "lineage", label: "Lineage" },
+  { value: "deployments", label: "Deployments" },
+  { value: "monitoring", label: "Monitoring" },
+  { value: "api", label: "API" },
+  { value: "access", label: "Access" },
+  { value: "audit", label: "Audit" },
+];
+
+/** Label-over-value tile inside a frame body. */
+function Field({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+  return (
+    <div className={`rounded-lg border border-border bg-elev-2 px-3.5 py-3 ${className ?? ""}`}>
+      <p className="text-[11px] text-fg-subtle">{label}</p>
+      <div className="mt-1 text-[13px] text-foreground">{children}</div>
+    </div>
+  );
+}
+
+/** Title + subtle description at the top of a tab body. */
+function TabHead({ title, description, icon }: { title: string; description?: string; icon?: ReactNode }) {
+  return (
+    <div>
+      <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        {icon && <span className="text-fg-subtle [&_svg]:size-4">{icon}</span>}
+        {title}
+      </p>
+      {description && <p className="mt-0.5 text-[13px] text-muted-foreground">{description}</p>}
+    </div>
+  );
+}
+
 export default function ModelDetailPage() {
   const params = useParams();
   const id = asId(params.id);
@@ -62,6 +123,8 @@ export default function ModelDetailPage() {
     queryFn: () => api.models.versions.list(id),
     enabled: !!id,
   });
+  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
+  const [tab, setTab] = useState<DetailTab>("overview");
 
   const lineage = model ? modelLineageScore(model) : { complete: 0, total: 5 };
   const metrics = useMemo(() => Object.entries(model?.registry?.metrics ?? {}), [model]);
@@ -79,128 +142,101 @@ export default function ModelDetailPage() {
         onRetry={() => modelQuery.refetch()}
       >
         {model && (
-          <>
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-3xl font-bold tracking-tight">{model.name}</h1>
-                  <Badge variant="outline" className={model.registry?.stage ? stageClass(model.registry.stage) : ""}>
-                    {model.registry?.stage ? STAGE_LABEL[model.registry.stage] : "Development"}
-                  </Badge>
+                <Eyebrow>ml · model</Eyebrow>
+                <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                  <h1 className="text-2xl font-semibold tracking-tight">{model.name}</h1>
+                  <StatusPill status={model.registry?.stage ? stageTone(model.registry.stage) : "neutral"}>
+                    {model.registry?.stage ?? "development"}
+                  </StatusPill>
                 </div>
-                <p className="mt-2 text-muted-foreground">
+                <p className="mt-1 text-[13px] text-muted-foreground">
                   {SOURCE_KIND_LABEL[model.source.kind]} · v{model.version} · {model.task ?? "general"}
                 </p>
               </div>
               <div className="flex gap-2">
                 <Link href="/apps?tab=activity">
-                  <Button variant="outline">
-                    <Layers className="mr-2 h-4 w-4" />
+                  <Button variant="outline" size="sm">
+                    <Layers className="size-3.5" />
                     Deployments
                   </Button>
                 </Link>
                 <Link href="/observe">
-                  <Button>
-                    <Activity className="mr-2 h-4 w-4" />
+                  <Button size="sm">
+                    <Activity className="size-3.5" />
                     Monitoring
                   </Button>
                 </Link>
               </div>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-4">
-              <Card>
-                <CardContent className="p-4">
-                  <p className="text-xs text-muted-foreground">Lineage</p>
-                  <p className="mt-1 text-2xl font-bold">
-                    {lineage.complete}/{lineage.total}
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-4">
-                  <p className="text-xs text-muted-foreground">Approval</p>
-                  <p className="mt-1 text-2xl font-bold">{modelNeedsApproval(model) ? "Required" : "Open"}</p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-4">
-                  <p className="text-xs text-muted-foreground">API</p>
-                  <p className="mt-1 text-2xl font-bold">{model.apiEnabled ? "Live" : "Off"}</p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-4">
-                  <p className="text-xs text-muted-foreground">Versions</p>
-                  <p className="mt-1 text-2xl font-bold">
-                    {versionsQuery.isLoading ? "..." : versionsQuery.data?.items.length ?? 0}
-                  </p>
-                </CardContent>
-              </Card>
-            </div>
+            <KpiRow>
+              <KpiTile
+                label="Lineage"
+                value={lineage.complete}
+                unit={`/ ${lineage.total}`}
+                status={lineage.complete === lineage.total ? "ok" : "neutral"}
+              />
+              <KpiTile
+                label="Approval"
+                value={modelNeedsApproval(model) ? "Required" : "Open"}
+                status={modelNeedsApproval(model) ? "warn" : "neutral"}
+              />
+              <KpiTile label="API" value={model.apiEnabled ? "Live" : "Off"} status={model.apiEnabled ? "ok" : "neutral"} />
+              <KpiTile
+                label="Versions"
+                value={versionsQuery.isLoading ? "…" : versionsQuery.data?.items.length ?? 0}
+              />
+            </KpiRow>
 
-            <Tabs defaultValue="overview" className="space-y-4">
-              <TabsList className="flex w-full flex-wrap justify-start">
-                <TabsTrigger value="overview">Overview</TabsTrigger>
-                <TabsTrigger value="versions">Versions</TabsTrigger>
-                <TabsTrigger value="experiments">Experiments</TabsTrigger>
-                <TabsTrigger value="metrics">Metrics</TabsTrigger>
-                <TabsTrigger value="artifacts">Artifacts</TabsTrigger>
-                <TabsTrigger value="lineage">Lineage</TabsTrigger>
-                <TabsTrigger value="deployments">Deployments</TabsTrigger>
-                <TabsTrigger value="monitoring">Monitoring</TabsTrigger>
-                <TabsTrigger value="api">API</TabsTrigger>
-                <TabsTrigger value="access">Access</TabsTrigger>
-                <TabsTrigger value="audit">Audit</TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="overview">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base">Registry Metadata</CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid gap-3 md:grid-cols-2">
-                    {kv([
-                      ["Framework", model.registry?.framework ? FRAMEWORK_LABEL[model.registry.framework] : undefined],
-                      ["Runtime", model.registry?.runtime],
-                      ["Container", model.registry?.containerImage],
-                      ["Risk", model.registry?.governance?.riskLevel ? RISK_LABEL[model.registry.governance.riskLevel] : undefined],
-                      [
-                        "Security",
-                        model.registry?.governance?.securityStatus
-                          ? SECURITY_LABEL[model.registry.governance.securityStatus]
-                          : undefined,
-                      ],
-                      [
-                        "Deployment policy",
-                        model.registry?.governance?.deploymentPolicy
-                          ? DEPLOY_POLICY_LABEL[model.registry.governance.deploymentPolicy]
-                          : undefined,
-                      ],
-                    ]).map(([label, value]) => (
-                      <div key={label} className="rounded-md border border-border p-3">
-                        <p className="text-xs text-muted-foreground">{label}</p>
-                        <p className="mt-1 text-sm font-medium">{value}</p>
-                      </div>
-                    ))}
-                    <div className="rounded-md border border-border p-3 md:col-span-2">
-                      <p className="text-xs text-muted-foreground">Source</p>
-                      <p className="mt-1 truncate font-mono text-sm">{sourceSummary(model.source)}</p>
+            <Frame
+              crumbs={[workspace?.slug ?? "workspace", "models", model.name, tab]}
+              bodyClassName="p-0 sm:p-0 space-y-0"
+            >
+              <FilterChips options={TABS} value={tab} onChange={setTab} className="flex-wrap" />
+              <div className="space-y-3 p-3 sm:p-4">
+                {tab === "overview" && (
+                  <>
+                    <TabHead title="Registry metadata" />
+                    <div className="grid gap-3 md:grid-cols-2">
+                      {kv([
+                        ["Framework", model.registry?.framework ? FRAMEWORK_LABEL[model.registry.framework] : undefined],
+                        ["Runtime", model.registry?.runtime],
+                        ["Container", model.registry?.containerImage],
+                        ["Risk", model.registry?.governance?.riskLevel ? RISK_LABEL[model.registry.governance.riskLevel] : undefined],
+                        [
+                          "Security",
+                          model.registry?.governance?.securityStatus
+                            ? SECURITY_LABEL[model.registry.governance.securityStatus]
+                            : undefined,
+                        ],
+                        [
+                          "Deployment policy",
+                          model.registry?.governance?.deploymentPolicy
+                            ? DEPLOY_POLICY_LABEL[model.registry.governance.deploymentPolicy]
+                            : undefined,
+                        ],
+                      ]).map(([label, value]) => (
+                        <Field key={label} label={label}>
+                          <span className="font-medium">{value}</span>
+                        </Field>
+                      ))}
+                      <Field label="Source" className="md:col-span-2">
+                        <p className="truncate text-xs text-muted-foreground">{sourceSummary(model.source)}</p>
+                      </Field>
                     </div>
-                  </CardContent>
-                </Card>
-              </TabsContent>
+                  </>
+                )}
 
-              <TabsContent value="versions">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <Archive className="h-4 w-4 text-primary" />
-                      Immutable Versions
-                    </CardTitle>
-                    <CardDescription>New versions are appended through the model version API.</CardDescription>
-                  </CardHeader>
-                  <CardContent>
+                {tab === "versions" && (
+                  <>
+                    <TabHead
+                      icon={<Archive />}
+                      title="Immutable versions"
+                      description="New versions are appended through the model version API."
+                    />
                     <QueryState
                       isLoading={versionsQuery.isLoading}
                       isError={versionsQuery.isError}
@@ -211,182 +247,143 @@ export default function ModelDetailPage() {
                       emptyText="This model is still represented by the registry head only."
                       onRetry={() => versionsQuery.refetch()}
                     >
-                      <div className="space-y-3">
+                      <ul className="-mx-1 divide-y divide-border">
                         {(versionsQuery.data?.items ?? []).map((version) => (
-                          <div key={version.id} className="rounded-md border border-border p-3">
-                            <div className="flex items-center justify-between gap-3">
-                              <p className="font-medium">v{version.version}</p>
-                              <Badge variant="outline">{fmtDate(version.createdAt)}</Badge>
-                            </div>
-                            <p className="mt-2 truncate font-mono text-xs text-muted-foreground">
+                          <li key={version.id} className="flex h-[52px] items-center gap-3 px-1">
+                            <StatusPill status="deploy" className="w-[74px] shrink-0 justify-center tabular-nums">
+                              v{version.version}
+                            </StatusPill>
+                            <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
                               {sourceSummary(version.source)}
                             </p>
-                          </div>
+                            <span className="shrink-0 tabular-nums text-[11px] text-fg-subtle">
+                              {fmtDate(version.createdAt)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </QueryState>
+                  </>
+                )}
+
+                {tab === "experiments" && (
+                  <>
+                    <TabHead title="Experiment link" />
+                    <Link href="/experiments">
+                      <Button variant="outline" size="sm">Open Experiments</Button>
+                    </Link>
+                  </>
+                )}
+
+                {tab === "metrics" && (
+                  <>
+                    <TabHead title="Evaluation metrics" />
+                    {metrics.length === 0 ? (
+                      <EmptyState icon={<Activity />} title="No evaluation metrics saved yet." />
+                    ) : (
+                      <div className="grid gap-3 md:grid-cols-3">
+                        {metrics.map(([key, value]) => (
+                          <KpiTile key={key} label={key} value={String(value)} />
                         ))}
                       </div>
-                    </QueryState>
-                  </CardContent>
-                </Card>
-              </TabsContent>
-
-              <TabsContent value="experiments">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base">Experiment Link</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <Link href="/experiments">
-                      <Button variant="outline">Open Experiments</Button>
-                    </Link>
-                  </CardContent>
-                </Card>
-              </TabsContent>
-
-              <TabsContent value="metrics">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base">Evaluation Metrics</CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid gap-3 md:grid-cols-3">
-                    {metrics.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">No evaluation metrics saved yet.</p>
-                    ) : (
-                      metrics.map(([key, value]) => (
-                        <div key={key} className="rounded-md border border-border p-3">
-                          <p className="text-xs text-muted-foreground">{key}</p>
-                          <p className="mt-1 text-lg font-semibold">{String(value)}</p>
-                        </div>
-                      ))
                     )}
-                  </CardContent>
-                </Card>
-              </TabsContent>
+                  </>
+                )}
 
-              <TabsContent value="artifacts">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <Code2 className="h-4 w-4 text-primary" />
-                      Artifacts
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <div className="rounded-md border border-border p-3">
-                      <p className="text-xs text-muted-foreground">Model source</p>
-                      <p className="mt-1 truncate font-mono text-sm">{sourceSummary(model.source)}</p>
-                    </div>
+                {tab === "artifacts" && (
+                  <>
+                    <TabHead icon={<Code2 />} title="Artifacts" />
+                    <Field label="Model source">
+                      <p className="truncate text-xs text-muted-foreground">{sourceSummary(model.source)}</p>
+                    </Field>
                     {model.registry?.dependencies?.length ? (
                       <div className="flex flex-wrap gap-1.5">
                         {model.registry.dependencies.map((dependency) => (
-                          <Badge key={dependency} variant="outline">
+                          <Pill key={dependency} className="px-2 text-[11px]">
                             {dependency}
-                          </Badge>
+                          </Pill>
                         ))}
                       </div>
                     ) : null}
-                  </CardContent>
-                </Card>
-              </TabsContent>
+                  </>
+                )}
 
-              <TabsContent value="lineage">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <GitFork className="h-4 w-4 text-primary" />
-                      Lineage
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid gap-3 md:grid-cols-5">
-                    {[
-                      ["Dataset", model.registry?.lineage?.datasetVersionId, Database],
-                      ["Feature", model.registry?.lineage?.featureSetId, Boxes],
-                      ["Experiment", model.registry?.lineage?.experimentRunId, BadgeCheck],
-                      ["Training", model.registry?.lineage?.trainingJobId, Activity],
-                      ["Workflow", model.registry?.lineage?.workflowRunId, GitFork],
-                    ].map(([label, value, Icon]) => {
-                      const LineageIcon = Icon as typeof Database;
-                      return (
-                        <div key={label as string} className="rounded-md border border-border p-3">
-                          <LineageIcon className="h-4 w-4 text-primary" />
-                          <p className="mt-3 text-sm font-medium">{label as string}</p>
-                          <p className="mt-1 truncate text-xs text-muted-foreground">{(value as string) || "Not linked"}</p>
-                        </div>
-                      );
-                    })}
-                  </CardContent>
-                </Card>
-              </TabsContent>
+                {tab === "lineage" && (
+                  <>
+                    <TabHead icon={<GitFork />} title="Lineage" />
+                    <ProgressBar
+                      label={`${lineage.complete}/${lineage.total} linked`}
+                      pct={lineage.total ? (lineage.complete / lineage.total) * 100 : 0}
+                    />
+                    <div className="grid gap-3 md:grid-cols-5">
+                      {[
+                        ["Dataset", model.registry?.lineage?.datasetVersionId, Database],
+                        ["Feature", model.registry?.lineage?.featureSetId, Boxes],
+                        ["Experiment", model.registry?.lineage?.experimentRunId, BadgeCheck],
+                        ["Training", model.registry?.lineage?.trainingJobId, Activity],
+                        ["Workflow", model.registry?.lineage?.workflowRunId, GitFork],
+                      ].map(([label, value, Icon]) => {
+                        const LineageIcon = Icon as typeof Database;
+                        return (
+                          <Panel key={label as string}>
+                            <LineageIcon className={`size-4 ${value ? "text-primary" : "text-fg-subtle"}`} />
+                            <p className="mt-3 text-xs font-medium text-foreground">{label as string}</p>
+                            <p className="mt-1 truncate text-[11px] text-fg-subtle">{(value as string) || "Not linked"}</p>
+                          </Panel>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
 
-              <TabsContent value="deployments">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base">Deployment Path</CardTitle>
-                    <CardDescription>Model serving reuses the existing deployment system.</CardDescription>
-                  </CardHeader>
-                  <CardContent>
+                {tab === "deployments" && (
+                  <>
+                    <TabHead title="Deployment path" description="Model serving reuses the existing deployment system." />
                     <Link href="/apps?tab=activity">
-                      <Button variant="outline">Open Deployments</Button>
+                      <Button variant="outline" size="sm">Open Deployments</Button>
                     </Link>
-                  </CardContent>
-                </Card>
-              </TabsContent>
+                  </>
+                )}
 
-              <TabsContent value="monitoring">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base">Monitoring</CardTitle>
-                    <CardDescription>Latency, throughput, errors and drift live in Observe.</CardDescription>
-                  </CardHeader>
-                  <CardContent>
+                {tab === "monitoring" && (
+                  <>
+                    <TabHead title="Monitoring" description="Latency, throughput, errors and drift live in Observe." />
                     <Link href="/observe">
-                      <Button variant="outline">Open Observe</Button>
+                      <Button variant="outline" size="sm">Open Observe</Button>
                     </Link>
-                  </CardContent>
-                </Card>
-              </TabsContent>
+                  </>
+                )}
 
-              <TabsContent value="api">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <Globe className="h-4 w-4 text-primary" />
-                      Prediction API
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="font-mono text-sm">POST /models/{model.slug}/predict</p>
-                  </CardContent>
-                </Card>
-              </TabsContent>
+                {tab === "api" && (
+                  <>
+                    <TabHead icon={<Globe />} title="Prediction API" />
+                    <div className="flex items-center gap-2 rounded-md border border-border bg-elev-2 px-2.5 py-1.5">
+                      <StatusPill status={model.apiEnabled ? "ok" : "neutral"}>POST</StatusPill>
+                      <span className="truncate text-xs text-muted-foreground">/models/{model.slug}/predict</span>
+                    </div>
+                  </>
+                )}
 
-              <TabsContent value="access">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <ShieldCheck className="h-4 w-4 text-primary" />
-                      Access
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="text-sm text-muted-foreground">
-                    Access is governed by workspace roles and the model&apos;s registry policy.
-                  </CardContent>
-                </Card>
-              </TabsContent>
+                {tab === "access" && (
+                  <>
+                    <TabHead icon={<ShieldCheck />} title="Access" />
+                    <p className="text-[13px] text-muted-foreground">
+                      Access is governed by workspace roles and the model&apos;s registry policy.
+                    </p>
+                  </>
+                )}
 
-              <TabsContent value="audit">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base">Audit</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-sm text-muted-foreground">
+                {tab === "audit" && (
+                  <>
+                    <TabHead title="Audit" />
+                    <p className="tabular-nums text-[13px] text-muted-foreground">
                       Created {fmtDate(model.createdAt)} · updated {fmtDate(model.updatedAt)}
                     </p>
-                  </CardContent>
-                </Card>
-              </TabsContent>
-            </Tabs>
-          </>
+                  </>
+                )}
+              </div>
+            </Frame>
+          </div>
         )}
       </QueryState>
     </div>

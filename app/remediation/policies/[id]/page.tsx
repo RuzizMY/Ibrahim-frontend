@@ -9,8 +9,8 @@ import { ChevronLeft, Loader2, Play, Trash2 } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
+import { Eyebrow, StatusPill } from "@/components/ops";
 import { PolicyForm } from "@/components/remediation/PolicyForm";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   useDeletePolicy,
@@ -55,12 +55,12 @@ export default function PolicyDetailPage() {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-3 p-6">
       <Link
         href="/remediation"
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        className="inline-flex items-center gap-1 text-xs text-fg-subtle transition-colors hover:text-foreground"
       >
-        <ChevronLeft className="h-4 w-4" />
+        <ChevronLeft className="size-3.5" />
         Remediation
       </Link>
 
@@ -72,43 +72,40 @@ export default function PolicyDetailPage() {
       >
         {policy && (
           <>
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-2xl font-bold tracking-tight">{policy.name}</h1>
+            <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
+              <div className="min-w-0">
+                <Eyebrow>automation · auto-fix · policy</Eyebrow>
+                <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                  <h1 className="text-2xl font-semibold tracking-tight">{policy.name}</h1>
                   {!policy.enabled ? (
-                    <Badge variant="outline">disabled</Badge>
+                    <StatusPill status="neutral">disabled</StatusPill>
                   ) : policy.dryRun ? (
-                    <Badge variant="outline" className="border-primary text-primary">
-                      shadow
-                    </Badge>
+                    <StatusPill status="info">shadow</StatusPill>
                   ) : (
-                    <Badge variant="outline" className="border-warn text-warn">
-                      live
-                    </Badge>
+                    <StatusPill status="warn">live</StatusPill>
                   )}
                 </div>
                 {policy.description && (
-                  <p className="max-w-2xl text-sm text-muted-foreground">{policy.description}</p>
+                  <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">{policy.description}</p>
                 )}
               </div>
 
               <div className="flex items-center gap-2">
                 <Button variant="outline" onClick={() => void run()} disabled={runPolicy.isPending}>
                   {runPolicy.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Loader2 className="size-4 animate-spin" />
                   ) : (
-                    <Play className="h-4 w-4" />
+                    <Play className="size-4" />
                   )}
                   Run now
                 </Button>
                 <Button
                   variant="outline"
-                  className="border-destructive text-destructive hover:text-destructive"
+                  className="hover:border-error/60 hover:bg-error/12 hover:text-error"
                   onClick={() => void remove()}
                   disabled={deletePolicy.isPending}
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="size-4" />
                   Delete
                 </Button>
               </div>

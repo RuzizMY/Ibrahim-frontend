@@ -140,22 +140,6 @@ export interface ApiCollection {
 
 // ─── Method helpers ────────────────────────────────────────────────────────
 
-export const METHOD_COLOR: Record<HttpMethod, string> = {
-  GET: "text-ok",
-  POST: "text-warn",
-  PUT: "text-sky-400",
-  PATCH: "text-violet-400",
-  DELETE: "text-error",
-};
-
-export const METHOD_BG: Record<HttpMethod, string> = {
-  GET: "bg-ok/10 text-ok border-ok/25",
-  POST: "bg-warn/10 text-warn border-warn/25",
-  PUT: "bg-sky-500/10 text-sky-400 border-sky-500/25",
-  PATCH: "bg-violet-500/10 text-violet-400 border-violet-500/25",
-  DELETE: "bg-error/10 text-error border-error/25",
-};
-
 export const METHOD_SHORT: Record<HttpMethod, string> = {
   GET: "GET",
   POST: "POST",

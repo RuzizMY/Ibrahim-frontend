@@ -101,7 +101,7 @@ export function LinkedPagePicker({
               onClick={() => pick(c)}
               className={cn(
                 "flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm",
-                i === active ? "bg-accent" : "hover:bg-accent/50",
+                i === active ? "bg-elev-3" : "hover:bg-elev-3",
               )}
             >
               <span className="shrink-0 text-base leading-none">

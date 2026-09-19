@@ -16,7 +16,8 @@
 // browser (for an API running on the reader's own machine).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Badge } from "@/components/ui/badge";
+import { StatusDot, StatusPill } from "@/components/ops";
+import { MethodChip, httpStatusTone } from "@/components/api/method";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -49,8 +50,6 @@ import {
   readSendMode,
   resolveAuthVars,
   resolveSendMode,
-  statusColor,
-  statusDot,
   toMockResponse,
   writeSendMode,
   type ResolvedSendMode,
@@ -59,7 +58,6 @@ import {
 import {
   curlSnippet,
   fetchSnippet,
-  methodClass,
   paramsIn,
   type RequestDraft,
 } from "@/lib/api-catalog";
@@ -321,18 +319,16 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
       {/* ---- target ---- */}
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline" className={cn("h-9 rounded-md px-3 font-mono font-bold", methodClass(endpoint.method))}>
-            {endpoint.method}
-          </Badge>
+          <MethodChip method={endpoint.method} className="h-9 w-20 rounded-md" />
 
           {servers.length > 0 && (
             <Select value={serverChoice} onValueChange={(v) => setServerChoice(v ?? servers[0] ?? CUSTOM)}>
-              <SelectTrigger className="h-9 w-64 font-mono text-xs">
+              <SelectTrigger className="h-9 w-64 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {servers.map((s) => (
-                  <SelectItem key={s} value={s} className="font-mono text-xs">
+                  <SelectItem key={s} value={s} className="text-xs">
                     {s}
                   </SelectItem>
                 ))}
@@ -348,15 +344,15 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
               value={customServer}
               onChange={(e) => setCustomServer(e.target.value)}
               placeholder="https://api.example.com or {{base_url}}"
-              className="h-9 w-72 font-mono text-xs"
+              className="h-9 w-72 text-xs"
               spellCheck={false}
             />
           )}
 
           <SendModeMenu mode={sendMode} effective={effectiveMode} onChange={changeSendMode} />
 
-          <Button size="sm" className="h-9 gap-1.5" onClick={() => handleSend()} disabled={isSending || !server}>
-            {isSending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+          <Button size="sm" className="h-9 min-w-[80px] gap-1.5" onClick={() => handleSend()} disabled={isSending || !server}>
+            {isSending ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
             Send
           </Button>
 
@@ -372,60 +368,60 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
                 : `${endpoint.method} can be sent here, but the request tool only stores GET, POST, PUT, PATCH and DELETE`
             }
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="size-3.5" />
             Add to collection
           </Button>
         </div>
 
         {/* The full URL, as it will actually leave — a template segment nobody filled
             in stays visible as {name} rather than being silently sent. */}
-        <p className="break-all rounded-md border border-border/60 bg-muted/20 px-3 py-2 font-mono text-xs text-muted-foreground">
+        <p className="break-all rounded-md border border-border bg-elev-2 px-3 py-2 text-xs text-foreground">
           {resolvedUrl || "Pick a server to send against."}
         </p>
 
         {!server && (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-fg-subtle">
             This revision declares no server, so there is nothing to send against — type one above.
           </p>
         )}
         {missingPath.length > 0 && (
-          <div className="flex items-center gap-2 rounded-md border border-warn/30 bg-warn/5 px-3 py-2 text-[11px] text-warn">
-            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+          <div className="flex items-center gap-2 rounded-md bg-warn/12 px-3 py-2 text-[11px] text-warn">
+            <AlertCircle className="size-3.5 shrink-0" />
             <span>
               {missingPath.length === 1 ? "Path parameter" : "Path parameters"}{" "}
-              <span className="font-mono">{missingPath.join(", ")}</span> still need a value.
+              <span>{missingPath.join(", ")}</span> still need a value.
             </span>
           </div>
         )}
       </div>
 
       {/* ---- request ---- */}
-      <div className="overflow-hidden rounded-md border border-border/60">
-        <Tabs value={tab} onValueChange={(v) => setTab(v ?? "params")}>
-          <div className="border-b border-border/60 bg-muted/10 px-3">
-            <TabsList className="h-9 gap-0 bg-transparent p-0">
+      <div className="overflow-hidden rounded-lg border border-border bg-card">
+        <Tabs value={tab} className="gap-0" onValueChange={(v) => setTab(v ?? "params")}>
+          <div className="border-b border-border px-3 py-2">
+            <TabsList className="group-data-horizontal/tabs:h-8">
               {pathParams.length > 0 && (
-                <TabsTrigger value="path" className="h-9 rounded-none border-b-2 border-transparent px-3 text-xs data-[state=active]:border-primary data-[state=active]:bg-transparent">
+                <TabsTrigger value="path" className="flex-none px-2.5 text-xs">
                   Path
-                  <Badge variant="secondary" className="ml-1.5 h-4 px-1 text-[9px]">{pathParams.length}</Badge>
+                  <span className="text-[11px] tabular-nums text-fg-subtle">{pathParams.length}</span>
                 </TabsTrigger>
               )}
-              <TabsTrigger value="params" className="h-9 rounded-none border-b-2 border-transparent px-3 text-xs data-[state=active]:border-primary data-[state=active]:bg-transparent">
+              <TabsTrigger value="params" className="flex-none px-2.5 text-xs">
                 Params
-                {activeQuery > 0 && <Badge variant="secondary" className="ml-1.5 h-4 px-1 text-[9px]">{activeQuery}</Badge>}
+                {activeQuery > 0 && <span className="text-[11px] tabular-nums text-fg-subtle">{activeQuery}</span>}
               </TabsTrigger>
-              <TabsTrigger value="headers" className="h-9 rounded-none border-b-2 border-transparent px-3 text-xs data-[state=active]:border-primary data-[state=active]:bg-transparent">
+              <TabsTrigger value="headers" className="flex-none px-2.5 text-xs">
                 Headers
-                {activeHeaders > 0 && <Badge variant="secondary" className="ml-1.5 h-4 px-1 text-[9px]">{activeHeaders}</Badge>}
+                {activeHeaders > 0 && <span className="text-[11px] tabular-nums text-fg-subtle">{activeHeaders}</span>}
               </TabsTrigger>
-              <TabsTrigger value="body" className="h-9 rounded-none border-b-2 border-transparent px-3 text-xs data-[state=active]:border-primary data-[state=active]:bg-transparent">
+              <TabsTrigger value="body" className="flex-none px-2.5 text-xs">
                 Body
               </TabsTrigger>
-              <TabsTrigger value="auth" className="h-9 rounded-none border-b-2 border-transparent px-3 text-xs data-[state=active]:border-primary data-[state=active]:bg-transparent">
+              <TabsTrigger value="auth" className="flex-none px-2.5 text-xs">
                 Auth
-                {auth.type !== "none" && <span className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-primary" />}
+                {auth.type !== "none" && <span className="ml-1.5 inline-block size-1.5 rounded-full bg-primary" />}
               </TabsTrigger>
-              <TabsTrigger value="code" className="h-9 rounded-none border-b-2 border-transparent px-3 text-xs data-[state=active]:border-primary data-[state=active]:bg-transparent">
+              <TabsTrigger value="code" className="flex-none px-2.5 text-xs">
                 Code
               </TabsTrigger>
             </TabsList>
@@ -437,15 +433,15 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
                 <div className="grid gap-3 p-3 sm:grid-cols-2">
                   {pathParams.map((p) => (
                     <div key={p.name} className="space-y-1.5">
-                      <Label className="font-mono text-xs">
+                      <Label className="text-xs text-foreground">
                         {p.name}
-                        {p.required && <span className="ml-1 text-destructive">*</span>}
+                        {p.required && <span className="ml-1 text-error">*</span>}
                       </Label>
                       <Input
                         value={pathValues[p.name] ?? ""}
                         onChange={(e) => setPathValues((prev) => ({ ...prev, [p.name]: e.target.value }))}
                         placeholder={p.description ?? "value"}
-                        className="h-8 font-mono text-xs"
+                        className="h-8 text-xs"
                         spellCheck={false}
                       />
                     </div>
@@ -478,29 +474,29 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
           </TabsContent>
 
           <TabsContent value="body" className="m-0 flex h-[26rem] shrink-0 grow-0 basis-auto flex-col">
-            <div className="flex shrink-0 items-center gap-3 border-b border-border/50 bg-muted/10 px-3 py-2">
-              <span className="text-xs text-muted-foreground">Body type:</span>
+            <div className="flex shrink-0 items-center gap-1.5 border-b border-border bg-elev-2 px-3 py-2">
+              <span className="mr-1 text-[11px] text-fg-subtle">Body type</span>
               {BODY_MODES.map(({ mode, label }) => (
                 <button
                   key={mode}
                   onClick={() => setBody((b) => ({ ...b, mode }))}
                   className={cn(
-                    "rounded px-2 py-0.5 text-xs transition-colors",
-                    body.mode === mode ? "bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:text-foreground",
+                    "rounded-md px-2 py-1 text-xs transition-colors duration-200",
+                    body.mode === mode ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
                   )}
                 >
                   {label}
                 </button>
               ))}
               {endpoint.requestBody[0] && (
-                <span className="ml-auto font-mono text-[11px] text-muted-foreground">
+                <span className="ml-auto text-[11px] text-fg-subtle">
                   {endpoint.requestBody[0].contentType}
                 </span>
               )}
             </div>
             {body.mode === "none" ? (
-              <div className="flex flex-1 flex-col items-center justify-center gap-2 text-xs text-muted-foreground/40">
-                <AlignLeft className="h-6 w-6" />
+              <div className="flex flex-1 flex-col items-center justify-center gap-2 text-xs text-fg-subtle">
+                <AlignLeft className="size-6" />
                 <span>
                   {endpoint.requestBody.length > 0
                     ? "Pick a body type to send the documented payload"
@@ -516,28 +512,26 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
                   onChange={(e) => setBody((b) => ({ ...b, content: e.target.value }))}
                   placeholder={body.mode === "json" ? '{\n  "key": "{{value}}"\n}' : ""}
                   className={cn(
-                    "field-sizing-fixed h-full min-h-0 flex-1 resize-none overflow-auto rounded-none border-0 bg-transparent p-4 font-mono text-xs leading-relaxed focus-visible:ring-0 focus-visible:ring-offset-0",
-                    bodyJsonError && "text-rose-300",
+                    "field-sizing-fixed h-full min-h-0 flex-1 resize-none overflow-auto rounded-none border-0 bg-transparent p-4 font-mono text-xs leading-5 text-muted-foreground focus-visible:ring-0 focus-visible:ring-offset-0",
+                    bodyJsonError && "text-error",
                   )}
                   spellCheck={false}
                 />
                 {body.mode === "json" && (bodyJsonError || bodyJsonValid) && (
                   <div
                     className={cn(
-                      "flex shrink-0 items-center gap-2 border-t px-3 py-1.5 font-mono text-[11px]",
-                      bodyJsonError
-                        ? "border-error/25 bg-error/10 text-rose-300"
-                        : "border-ok/20 bg-ok/10 text-ok",
+                      "flex shrink-0 items-center gap-2 border-t border-border px-3 py-1.5 text-[11px]",
+                      bodyJsonError ? "bg-error/12 text-error" : "bg-ok/12 text-ok",
                     )}
                   >
                     {bodyJsonError ? (
                       <>
-                        <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                        <AlertCircle className="size-3.5 shrink-0" />
                         <span className="truncate">{bodyJsonError.message}</span>
                       </>
                     ) : (
                       <>
-                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                        <CheckCircle2 className="size-3.5 shrink-0" />
                         <span>Valid JSON</span>
                       </>
                     )}
@@ -571,58 +565,58 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
       </div>
 
       {/* ---- response ---- */}
-      <div className="overflow-hidden rounded-md border border-border/60">
-        <div className="flex h-10 items-center gap-3 border-b border-border/60 bg-muted/10 px-3">
+      <div className="overflow-hidden rounded-lg border border-border bg-card">
+        <div className="flex h-10 items-center gap-3 border-b border-border bg-elev-2 px-3">
           {isSending ? (
-            <span className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            <span className="flex items-center gap-2 text-xs text-fg-subtle">
+              <Loader2 className="size-3.5 animate-spin" />
               Waiting for a response…
             </span>
           ) : response ? (
             <>
-              <span className={cn("h-2 w-2 rounded-full", statusDot(response.status))} />
-              <Badge variant="outline" className={cn("h-6 font-mono text-xs font-bold", statusColor(response.status))}>
+              <StatusDot status={httpStatusTone(response.status)} />
+              <StatusPill status={httpStatusTone(response.status)} className="tabular-nums">
                 {response.status > 0 ? `${response.status} ${response.statusText}` : response.statusText}
-              </Badge>
-              <span className="flex items-center gap-3 text-xs text-muted-foreground">
+              </StatusPill>
+              <span className="flex items-center gap-3 text-[11px] tabular-nums text-fg-subtle">
                 {sentVia && (
                   <span
                     className="flex items-center gap-1"
                     title={sentVia === "browser" ? "Sent from this browser" : "Sent through the server proxy"}
                   >
                     {sentVia === "browser" ? (
-                      <MonitorSmartphone className="h-3 w-3 text-warn/70" />
+                      <MonitorSmartphone className="size-3 text-warn" />
                     ) : (
-                      <Server className="h-3 w-3" />
+                      <Server className="size-3" />
                     )}
                     {sentVia}
                   </span>
                 )}
-                <span className="text-muted-foreground/30">|</span>
+                <span className="text-fg-subtle/60">·</span>
                 <span>
                   <span className="font-medium text-foreground">{response.time}</span> ms
                 </span>
-                <span className="text-muted-foreground/30">|</span>
+                <span className="text-fg-subtle/60">·</span>
                 <span className="font-medium text-foreground">{response.size}</span>
               </span>
             </>
           ) : (
-            <span className="text-xs text-muted-foreground/60">
+            <span className="text-xs text-fg-subtle">
               Send the request to see the real response beside what the specification promises.
             </span>
           )}
           <div className="flex-1" />
           {response && (
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <div className="flex items-center gap-1 text-xs text-fg-subtle">
               <button
                 onClick={() => setResBodyMode("pretty")}
-                className={cn("rounded px-2 py-0.5", resBodyMode === "pretty" ? "bg-muted text-foreground" : "hover:text-foreground")}
+                className={cn("rounded-md px-2 py-1 transition-colors duration-200", resBodyMode === "pretty" ? "bg-elev-3 text-foreground" : "hover:text-foreground")}
               >
                 Pretty
               </button>
               <button
                 onClick={() => setResBodyMode("raw")}
-                className={cn("rounded px-2 py-0.5", resBodyMode === "raw" ? "bg-muted text-foreground" : "hover:text-foreground")}
+                className={cn("rounded-md px-2 py-1 transition-colors duration-200", resBodyMode === "raw" ? "bg-elev-3 text-foreground" : "hover:text-foreground")}
               >
                 Raw
               </button>
@@ -635,27 +629,27 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
         )}
 
         {response ? (
-          <Tabs value={resTab} onValueChange={(v) => setResTab(v ?? "body")}>
-            <div className="border-b border-border/60 bg-muted/10 px-3">
-              <TabsList className="h-9 gap-0 bg-transparent p-0">
-                <TabsTrigger value="body" className="h-9 rounded-none border-b-2 border-transparent px-3 text-xs data-[state=active]:border-primary data-[state=active]:bg-transparent">
+          <Tabs value={resTab} onValueChange={(v) => setResTab(v ?? "body")} className="gap-0">
+            <div className="border-b border-border px-3 py-2">
+              <TabsList className="group-data-horizontal/tabs:h-8">
+                <TabsTrigger value="body" className="flex-none px-2.5 text-xs">
                   Body
                 </TabsTrigger>
-                <TabsTrigger value="headers" className="h-9 rounded-none border-b-2 border-transparent px-3 text-xs data-[state=active]:border-primary data-[state=active]:bg-transparent">
+                <TabsTrigger value="headers" className="flex-none px-2.5 text-xs">
                   Headers
-                  <Badge variant="secondary" className="ml-1.5 h-4 px-1 text-[9px]">{response.headers.length}</Badge>
+                  <span className="text-[11px] tabular-nums text-fg-subtle">{response.headers.length}</span>
                 </TabsTrigger>
               </TabsList>
             </div>
-            <TabsContent value="body" className="m-0 h-72 bg-zinc-950">
+            <TabsContent value="body" className="m-0 h-72 bg-elev-2">
               <ResponseBody body={response.body} mode={resBodyMode} />
             </TabsContent>
             <TabsContent value="headers" className="m-0 flex h-72 flex-col">
               {/* A cross-origin response hands the page the safelisted headers and
                   whatever Access-Control-Expose-Headers names — not the real set. */}
               {partialHeaders && (
-                <div className="flex shrink-0 items-center gap-2 border-b border-border/50 bg-muted/10 px-3 py-1.5 text-[11px] text-muted-foreground">
-                  <Info className="h-3.5 w-3.5 shrink-0" />
+                <div className="flex shrink-0 items-center gap-2 border-b border-border bg-info/12 px-3 py-1.5 text-[11px] text-info">
+                  <Info className="size-3.5 shrink-0" />
                   <span>
                     Cross-origin response — only safelisted headers are exposed. Send from the server to see all of
                     them.
@@ -663,11 +657,11 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
                 </div>
               )}
               <ScrollArea className="flex-1">
-                <div className="divide-y divide-border/30">
+                <div className="divide-y divide-border">
                   {response.headers.map((h, i) => (
-                    <div key={i} className="flex items-center gap-4 px-3 py-2 text-xs hover:bg-muted/30">
-                      <span className="w-56 shrink-0 truncate font-mono text-violet-300">{h.key}</span>
-                      <span className="font-mono text-foreground/70">{h.value}</span>
+                    <div key={i} className="flex items-center gap-4 px-3 py-2 text-xs transition-colors hover:bg-elev-3">
+                      <span className="w-56 shrink-0 truncate text-foreground">{h.key}</span>
+                      <span className="text-muted-foreground">{h.value}</span>
                     </div>
                   ))}
                 </div>
@@ -675,8 +669,8 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
             </TabsContent>
           </Tabs>
         ) : (
-          <div className="flex h-40 flex-col items-center justify-center gap-2 bg-zinc-950/40 text-xs text-muted-foreground/30">
-            <Send className="h-7 w-7 opacity-20" />
+          <div className="flex h-40 flex-col items-center justify-center gap-2 bg-elev-2 text-xs text-fg-subtle">
+            <Send className="size-6" />
             <span>The response will appear here</span>
           </div>
         )}
@@ -715,11 +709,11 @@ function Snippet({ label, text }: { label: string; text: string }) {
             }
           }}
         >
-          {copied ? <Check className="mr-1 h-3 w-3" /> : <Copy className="mr-1 h-3 w-3" />}
+          {copied ? <Check className="size-3 text-ok" /> : <Copy className="size-3" />}
           {copied ? "Copied" : "Copy"}
         </Button>
       </div>
-      <pre className="overflow-x-auto rounded-md border border-border/60 bg-muted/30 p-3 font-mono text-xs text-muted-foreground">
+      <pre className="overflow-x-auto rounded-md border border-border bg-elev-2 p-3 font-mono text-xs leading-5 text-muted-foreground">
         {text}
       </pre>
     </div>

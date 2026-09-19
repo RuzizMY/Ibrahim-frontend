@@ -8,9 +8,8 @@
 
 import { GitCommit, Rocket, ScrollText } from "lucide-react";
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Meta, Pill, StatusPill, Widget, statusBgClass, statusTone } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { useAppChanges } from "@/hooks/api/useApplications";
 import { cn } from "@/lib/utils";
@@ -18,12 +17,12 @@ import { cn } from "@/lib/utils";
 const STAGE_TONE: Record<string, string> = {
   ready: "bg-ok",
   success: "bg-ok",
-  error: "bg-destructive",
-  failed: "bg-destructive",
-  running: "bg-warn animate-pulse",
-  building: "bg-warn animate-pulse",
-  queued: "bg-muted-foreground/40",
-  skipped: "bg-muted-foreground/30",
+  error: "bg-error",
+  failed: "bg-error",
+  running: "bg-deploy animate-pulse-dot",
+  building: "bg-deploy animate-pulse-dot",
+  queued: "bg-fg-subtle/40",
+  skipped: "bg-fg-subtle/30",
 };
 
 const relative = (iso: string | null): string => {
@@ -52,12 +51,10 @@ export function LatestChanges({
   const items = query.data?.items ?? [];
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-sm">Latest changes</CardTitle>
-        <CardDescription>Commits on this environment&apos;s branch, and how far each one got</CardDescription>
-      </CardHeader>
-      <CardContent>
+    <Widget title="Latest changes" icon={<GitCommit />} meta={items.length > 0 ? `${items.length} commits` : undefined}>
+      <p className="-mt-2 mb-2 text-[11px] text-fg-subtle">
+        Commits on this environment&apos;s branch, and how far each one got
+      </p>
         <QueryState
           isLoading={query.isLoading}
           isError={query.isError}
@@ -68,19 +65,18 @@ export function LatestChanges({
           emptyText="Push to the branch this environment deploys and it shows up here."
           className="py-8"
         >
-          <div className="space-y-2">
+          <ul className="-mx-1">
             {items.map((change) => (
-              <div
+              <li
                 key={change.sha}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 p-3"
+                className="flex min-h-[52px] flex-wrap items-center justify-between gap-3 border-b border-border px-1 py-2 last:border-b-0"
               >
-                <div className="min-w-0 space-y-1">
-                  <p className="truncate text-sm">{change.message.split("\n")[0]}</p>
-                  <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <span className="font-mono">{change.shortSha}</span>
-                    <span>{change.author}</span>
-                    {change.at && <span>{relative(change.at)}</span>}
-                  </p>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] text-foreground">{change.message.split("\n")[0]}</p>
+                  <Meta
+                    className="block truncate"
+                    parts={[change.shortSha, change.author, change.at ? relative(change.at) : null]}
+                  />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
@@ -90,38 +86,35 @@ export function LatestChanges({
                       <span
                         key={stage.name}
                         title={`${stage.name}: ${stage.status}`}
-                        className={cn("h-2 w-2 rounded-full", STAGE_TONE[stage.status] ?? "bg-muted-foreground/40")}
+                        className={cn("size-1.5 rounded-full", STAGE_TONE[stage.status] ?? statusBgClass(statusTone(stage.status)))}
                       />
                     ))}
                     {!change.run && (
-                      <Badge variant="outline" className="text-[10px] text-muted-foreground">
-                        not built
-                      </Badge>
+                      <Pill className="px-2 py-0 text-[11px]">not built</Pill>
                     )}
                   </div>
                   {change.deployed && (
-                    <Badge variant="outline" className="border-ok text-ok">
+                    <StatusPill status="ok" className="w-[74px] justify-center">
                       shipped
-                    </Badge>
+                    </StatusPill>
                   )}
                   {change.run && (
                     <Button variant="ghost" size="xs" render={<Link href={`/apps/${appId}/logs?runId=${change.run.id}`} />}>
-                      <ScrollText className="h-3.5 w-3.5" />
+                      <ScrollText className="size-3.5" />
                       Logs
                     </Button>
                   )}
                   {onDeploy && (
                     <Button variant="outline" size="xs" disabled={deploying} onClick={() => onDeploy(change.sha)}>
-                      <Rocket className="h-3.5 w-3.5" />
+                      <Rocket className="size-3.5" />
                       Deploy this
                     </Button>
                   )}
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </QueryState>
-      </CardContent>
-    </Card>
+    </Widget>
   );
 }

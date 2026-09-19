@@ -8,22 +8,23 @@
 
 import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Pill, StatusDot, StatusPill } from "@/components/ops";
 import { useTaskInstances } from "@/hooks/api/useWorkflows";
 import { cn } from "@/lib/utils";
 import { formatDuration } from "./run-format";
+import { statusWord, taskTone } from "./RunDag";
 import type { TaskRunStatus, WorkflowTaskRun } from "@/lib/api/endpoints/workflows";
 
 const SQUARE: Record<TaskRunStatus, string> = {
-  success: "bg-ok/80 hover:bg-ok",
-  error: "bg-destructive/80 hover:bg-destructive",
-  upstream_failed: "bg-destructive/40 hover:bg-destructive/60",
-  running: "bg-sky-500/80 animate-pulse",
-  scheduled: "bg-warn/60",
-  pending: "bg-muted-foreground/30",
-  skipped: "bg-muted-foreground/20",
-  canceled: "bg-muted-foreground/40",
+  success: "bg-ok/70 hover:bg-ok",
+  error: "bg-error/70 hover:bg-error",
+  upstream_failed: "bg-error/35 hover:bg-error/60",
+  running: "bg-deploy/70 animate-pulse",
+  scheduled: "bg-info/50 hover:bg-info/70",
+  pending: "bg-elev-3 hover:bg-fg-subtle/40",
+  skipped: "bg-fg-subtle/25 hover:bg-fg-subtle/40",
+  canceled: "bg-warn/40 hover:bg-warn/60",
 };
 
 /** Latest attempt per index — a task that failed twice then succeeded is one success. */
@@ -56,7 +57,7 @@ export function MappedGrid({
   const summary = q.data?.summary;
   const instances = latestPerIndex(q.data?.items ?? []);
 
-  if (q.isLoading) return <p className="text-xs text-muted-foreground">Loading instances…</p>;
+  if (q.isLoading) return <p className="text-xs text-fg-subtle">Loading instances…</p>;
   if (!summary || summary.total === 0) {
     return <p className="text-xs text-muted-foreground">This task produced no mapped instances.</p>;
   }
@@ -64,18 +65,33 @@ export function MappedGrid({
   return (
     <div className="space-y-2">
       <button
-        className="flex w-full items-center gap-2 rounded-md border border-border px-2 py-1.5 text-left hover:bg-muted"
+        className="flex w-full items-center gap-2 rounded-md border border-border bg-elev-2 px-2.5 py-1.5 text-left transition-colors duration-200 hover:bg-elev-3"
         onClick={() => setOpen(!open)}
       >
-        {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-        <span className="font-mono text-xs">
-          <span className="text-ok">
+        {open ? (
+          <ChevronDown className="size-3.5 text-fg-subtle" />
+        ) : (
+          <ChevronRight className="size-3.5 text-fg-subtle" />
+        )}
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums text-xs">
+          <span className="inline-flex items-center gap-1.5 text-ok">
+            <StatusDot status="ok" />
             {summary.success}/{summary.total} ✓
           </span>
-          {summary.failed > 0 && <span className="text-destructive"> · {summary.failed} ✗</span>}
-          {summary.running > 0 && <span className="text-sky-400"> · {summary.running} running</span>}
-          {summary.skipped > 0 && <span className="text-muted-foreground"> · {summary.skipped} skipped</span>}
-          {summary.canceled > 0 && <span className="text-muted-foreground"> · {summary.canceled} canceled</span>}
+          {summary.failed > 0 && (
+            <span className="inline-flex items-center gap-1.5 text-error">
+              <StatusDot status="error" />
+              {summary.failed} ✗
+            </span>
+          )}
+          {summary.running > 0 && (
+            <span className="inline-flex items-center gap-1.5 text-deploy">
+              <StatusDot status="deploy" pulse />
+              {summary.running} running
+            </span>
+          )}
+          {summary.skipped > 0 && <span className="text-fg-subtle">{summary.skipped} skipped</span>}
+          {summary.canceled > 0 && <span className="text-fg-subtle">{summary.canceled} canceled</span>}
         </span>
       </button>
 
@@ -90,33 +106,29 @@ export function MappedGrid({
                 }`}
                 onClick={() => setSelected(selected?.id === instance.id ? null : instance)}
                 className={cn(
-                  "h-4 w-4 rounded-sm transition-colors",
+                  "size-4 rounded-[3px] transition-colors duration-200",
                   SQUARE[instance.status] ?? SQUARE.pending,
-                  selected?.id === instance.id && "ring-2 ring-primary ring-offset-1 ring-offset-background",
+                  selected?.id === instance.id && "ring-2 ring-primary ring-offset-1 ring-offset-card",
                 )}
               />
             ))}
           </div>
 
           {selected && (
-            <div className="rounded-md border border-border bg-muted/30 p-2 space-y-1 text-[11px]">
-              <div className="flex items-center gap-2">
-                <Badge variant="outline" className="font-mono text-[10px]">
-                  #{selected.mapIndex ?? 0}
-                </Badge>
-                <span className="font-mono">{selected.status}</span>
-                <span className="text-muted-foreground">
+            <div className="space-y-2 rounded-lg border border-border bg-elev-2 p-3 text-[11px]">
+              <div className="flex flex-wrap items-center gap-2">
+                <Pill className="py-0 text-[11px] leading-5 tabular-nums">#{selected.mapIndex ?? 0}</Pill>
+                <StatusPill status={taskTone(selected.status)}>{statusWord(selected.status)}</StatusPill>
+                <span className="tabular-nums text-fg-subtle">
                   attempt {selected.attempt} · {formatDuration(selected.durationMs)}
                 </span>
                 {selected.executor?.kind && selected.executor.kind !== "inline" && (
-                  <Badge variant="outline" className="text-[10px]">
-                    {selected.executor.kind}
-                  </Badge>
+                  <Pill className="py-0 text-[11px] leading-5">{selected.executor.kind}</Pill>
                 )}
               </div>
-              {selected.error && <p className="font-mono text-destructive break-words">{selected.error}</p>}
+              {selected.error && <p className="break-words text-error">{selected.error}</p>}
               {selected.output !== null && selected.output !== undefined && (
-                <pre className="max-h-32 overflow-auto font-mono text-[10px] text-muted-foreground">
+                <pre className="max-h-32 overflow-auto font-mono text-[11px] leading-5 text-muted-foreground">
                   {JSON.stringify(selected.output, null, 2).slice(0, 2000)}
                 </pre>
               )}

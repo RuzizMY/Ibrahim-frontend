@@ -122,10 +122,10 @@ export function SaveAsTemplateDialog({
                     type="button"
                     onClick={() => setCategory(c)}
                     className={cn(
-                      "rounded-full border px-2.5 py-0.5 text-xs",
+                      "rounded-md px-2 py-1 text-xs transition-colors",
                       slugify(category) === c
-                        ? "border-primary/60 bg-primary/15 text-primary"
-                        : "border-border/60 text-muted-foreground hover:bg-accent/40",
+                        ? "bg-elev-3 text-foreground"
+                        : "text-fg-subtle hover:text-foreground",
                     )}
                   >
                     {categoryLabel(c)}
@@ -164,7 +164,7 @@ export function SaveAsTemplateDialog({
               />
             </div>
 
-            {save.error && <p className="text-sm text-destructive">{errorMessage(save.error, "Could not save the template.")}</p>}
+            {save.error && <p className="text-sm text-error">{errorMessage(save.error, "Could not save the template.")}</p>}
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => close(false)}>

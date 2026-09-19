@@ -6,7 +6,6 @@
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -14,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type {
   MetricAgg,
@@ -170,34 +169,37 @@ export function MetricsEditor({
   const remove = (index: number) => onChange(entries.filter((_, i) => i !== index));
 
   return (
-    <div className={cn("space-y-2 rounded-lg border border-border/60 p-3", className)}>
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <Label className="text-xs font-semibold text-muted-foreground">
-            Metrics{optional && <span className="font-normal text-muted-foreground/60"> · optional</span>}
-          </Label>
-          <p className="text-[11px] text-muted-foreground/70">
+    <div className={cn("space-y-3 rounded-lg border border-border bg-elev-2 p-3.5", className)}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[13px] font-medium text-foreground">
+            Metrics{optional && <span className="font-normal text-fg-subtle"> · optional</span>}
+          </p>
+          <p className="mt-0.5 text-[11px] text-fg-subtle">
             {EXPR_HINT[driver]} Add as many as you need — each becomes a series you can plot.
           </p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="h-7 text-xs shrink-0"
-          disabled={atLimit}
-          onClick={() => onChange([...entries, emptyMetricEntry()])}
-        >
-          <Plus className="h-3 w-3 mr-1" />
-          Add metric
-        </Button>
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="tabular-nums text-[11px] text-fg-subtle">
+            {entries.length} / {MAX_METRICS_PER_SERVICE}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 shrink-0 text-xs"
+            disabled={atLimit}
+            onClick={() => onChange([...entries, emptyMetricEntry()])}
+          >
+            <Plus className="mr-1 size-3" />
+            Add metric
+          </Button>
+        </div>
       </div>
 
       {driver === "http" && (
-        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-          <span className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground/70">
-            Probe fields
-          </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-medium text-fg-subtle">Probe fields</span>
           {PROBE_SUGGESTIONS.map((s) => {
             const already = entries.some((e) => e.def.expr === s.def.expr);
             return (
@@ -214,10 +216,10 @@ export function MetricsEditor({
                   ])
                 }
                 className={cn(
-                  "rounded-full border px-2 py-0.5 font-mono text-[10px] transition-colors",
+                  "rounded-full border border-border px-2 py-0.5 font-mono text-[11px] transition-colors duration-200",
                   already
-                    ? "border-border/40 text-muted-foreground/40"
-                    : "border-border/60 text-muted-foreground hover:border-primary hover:text-primary",
+                    ? "bg-elev-3 text-fg-subtle/60"
+                    : "bg-card text-muted-foreground hover:border-border-strong hover:text-foreground",
                 )}
               >
                 {s.def.expr}
@@ -229,23 +231,24 @@ export function MetricsEditor({
 
       {entries.length === 0 &&
         (optional ? (
-          <p className="text-[11px] text-muted-foreground py-2">
+          <p className="py-1 text-[11px] text-fg-subtle">
             Leave this empty and the check records availability, failed checks, response time,
             status code and page size on its own. Add metrics only to pull extra numbers out of a
             JSON response.
           </p>
         ) : (
-          <p className="text-[11px] text-warn py-2">
-            No metrics yet — a service with an empty mapping records nothing on each scrape.
-          </p>
+          <div className="flex items-start gap-2 rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+            <span>No metrics yet — a service with an empty mapping records nothing on each scrape.</span>
+          </div>
         ))}
 
       <div className="space-y-2">
         {entries.map((entry, i) => (
-          <div key={i} className="rounded-md border border-border/50 bg-muted/20 p-2 space-y-1.5">
+          <div key={i} className="space-y-1.5 rounded-md border border-border bg-card p-2.5">
             <div className="grid grid-cols-[9rem_1fr_auto] gap-2">
               <Input
-                className={cn("h-8 font-mono text-xs", errors[i] && "border-destructive")}
+                className={cn("h-8 tabular-nums text-xs", errors[i] && "border-error")}
                 placeholder="metric_name"
                 value={entry.key}
                 onChange={(e) => update(i, { key: e.target.value })}
@@ -260,14 +263,14 @@ export function MetricsEditor({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                className="size-8 text-fg-subtle hover:text-error"
                 onClick={() => remove(i)}
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="size-3.5" />
               </Button>
             </div>
             <div className="grid grid-cols-[9rem_1fr_7rem_6rem_2rem] gap-2">
-              <span className="text-[10px] text-muted-foreground self-center">Display</span>
+              <span className="self-center text-[11px] text-fg-subtle">Display</span>
               <Input
                 className="h-7 text-xs"
                 placeholder="Label shown on charts"
@@ -278,7 +281,7 @@ export function MetricsEditor({
                 value={entry.def.unit}
                 onValueChange={(v) => update(i, { def: { unit: (v as MetricUnit) ?? "none" } })}
               >
-                <SelectTrigger className="h-7 text-xs">
+                <SelectTrigger className="h-7 tabular-nums text-xs">
                   <SelectValue placeholder="Unit" />
                 </SelectTrigger>
                 <SelectContent>
@@ -293,7 +296,7 @@ export function MetricsEditor({
                 value={entry.def.agg}
                 onValueChange={(v) => update(i, { def: { agg: (v as MetricAgg) ?? "avg" } })}
               >
-                <SelectTrigger className="h-7 text-xs">
+                <SelectTrigger className="h-7 tabular-nums text-xs">
                   <SelectValue placeholder="Agg" />
                 </SelectTrigger>
                 <SelectContent>
@@ -306,13 +309,14 @@ export function MetricsEditor({
               </Select>
               <span />
             </div>
-            {errors[i] && <p className="text-[11px] text-destructive">{errors[i]}</p>}
+            {errors[i] && <p className="text-[11px] text-error">{errors[i]}</p>}
           </div>
         ))}
       </div>
 
       {atLimit && (
-        <p className="text-[11px] text-warn">
+        <p className="flex items-center gap-1.5 text-[11px] text-warn">
+          <AlertTriangle className="size-3.5 shrink-0" />
           Limit of {MAX_METRICS_PER_SERVICE} metrics per service reached.
         </p>
       )}

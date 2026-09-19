@@ -94,7 +94,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  METHOD_COLOR,
   METHOD_SHORT,
   type ApiCollection,
   type ApiRequest,
@@ -120,6 +119,7 @@ import {
   useShareCollection,
 } from "@/hooks/api/useApiBuilder";
 import { toast } from "@/components/api/toast";
+import { methodTextClass } from "@/components/api/method";
 import type { Source } from "@/lib/api/endpoints/data-sources";
 import type { ApiCollection as ApiCollectionDto } from "@/lib/api/endpoints/api-builder";
 
@@ -463,7 +463,7 @@ function NavSection({
   );
 }
 
-/** One orb = one destination. The rail is circles only; the label is a tooltip. */
+/** One button = one destination. The rail is icons only; the label is a tooltip. */
 function NavIconLink({ item, pathname }: { item: NavItem; pathname: string }) {
   const Icon = item.icon;
   const active = isNavActive(pathname, item);
@@ -517,7 +517,7 @@ function NavIconMenu({ group, pathname }: { group: NavGroup; pathname: string })
               key={item.href}
               className={cn(
                 "rail-label cursor-pointer gap-2.5 rounded-lg px-2 py-1.5",
-                itemActive && "bg-primary/10 font-medium text-primary",
+                itemActive && "bg-elev-3 font-medium text-foreground",
               )}
               render={<Link href={item.href} />}
             >
@@ -661,7 +661,7 @@ export function Sidebar() {
             width={128}
             height={128}
             priority
-            className="h-9 w-9 rounded-full object-cover shadow-sm ring-1 ring-border transition-transform duration-150 group-hover:scale-105"
+            className="h-9 w-9 rounded-full object-cover ring-1 ring-border transition-transform duration-150 group-hover:scale-105"
           />
           {/* Says what the mark does, only while pointed at. */}
           <span className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-full bg-background/75 opacity-0 backdrop-blur-[2px] transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
@@ -714,9 +714,9 @@ export function Sidebar() {
             width={128}
             height={128}
             priority
-            className="h-9 w-9 rounded-full object-cover shadow-sm ring-1 ring-border"
+            className="h-9 w-9 rounded-full object-cover ring-1 ring-border"
           />
-          <span className="text-[13px] font-semibold uppercase tracking-[0.16em]">Ibrahim</span>
+          <span className="text-sm font-semibold tracking-tight text-foreground">Ibrahim</span>
         </Link>
         <button
           type="button"
@@ -764,7 +764,7 @@ export function Sidebar() {
                 className={cn(
                   "rail-label flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-[7px]",
                   pathname.startsWith(DATA_SOURCES_NAV.href)
-                    ? "bg-primary/15 text-primary font-medium shadow-sm"
+                    ? "bg-elev-3 text-foreground font-medium"
                     : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
                 )}
               >
@@ -833,7 +833,7 @@ export function Sidebar() {
                       className={cn(
                         "flex items-center gap-2.5 px-2 py-1.5 rounded-lg cursor-pointer rail-mono",
                         pathname.startsWith("/sql/console")
-                          ? "bg-primary/15 text-primary font-medium shadow-sm"
+                          ? "bg-elev-3 text-foreground font-medium"
                           : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
                       )}
                     >
@@ -976,7 +976,7 @@ export function Sidebar() {
                         className={cn(
                           "flex items-center gap-2.5 px-2 py-1.5 rounded-lg cursor-pointer rail-mono",
                           isNavActive(pathname, item)
-                            ? "bg-primary/15 text-primary font-medium shadow-sm"
+                            ? "bg-elev-3 text-foreground font-medium"
                             : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
                         )}
                       >
@@ -1388,12 +1388,12 @@ function ApiAddDialog({
               <div className="space-y-1.5">
                 <span className="text-xs text-muted-foreground">Method</span>
                 <Select value={method} onValueChange={(v) => setMethod((v as HttpMethod) ?? "GET")}>
-                  <SelectTrigger className="h-8 text-xs w-full font-mono">
+                  <SelectTrigger className="h-8 text-xs w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {(["GET", "POST", "PUT", "PATCH", "DELETE"] as HttpMethod[]).map((m) => (
-                      <SelectItem key={m} value={m} className={cn("font-mono text-xs", METHOD_COLOR[m])}>
+                      <SelectItem key={m} value={m} className={cn("text-xs font-medium", methodTextClass(m))}>
                         {m}
                       </SelectItem>
                     ))}
@@ -1429,22 +1429,22 @@ function RequestRow({
       className={cn(
         "flex items-center gap-2.5 px-2 py-1.5 rounded-lg cursor-pointer rail-mono",
         isActive
-          ? "bg-primary/10 text-foreground"
+          ? "bg-elev-3 text-foreground"
           : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
       )}
       onClick={onClick}
     >
       <span
         className={cn(
-          "font-mono font-semibold text-[10px] w-7 shrink-0 text-right tabular-nums",
-          METHOD_COLOR[req.method]
+          "w-8 shrink-0 text-right text-[11px] font-medium tabular-nums",
+          methodTextClass(req.method)
         )}
       >
         {METHOD_SHORT[req.method]}
       </span>
       <span className="truncate flex-1">{req.name}</span>
       {req.source === "sql" && (
-        <DatabaseZap className="h-3 w-3 shrink-0 text-sky-400/70" />
+        <DatabaseZap className="h-3 w-3 shrink-0 text-fg-subtle" />
       )}
       {req.endpoint?.deployment.status === "deployed" && (
         <div className="h-1.5 w-1.5 rounded-full bg-ok shrink-0" />
@@ -1494,7 +1494,7 @@ function EsSourceNode({
         className={cn(
           "flex items-center justify-between px-2.5 py-[7px] rounded-lg rail-label",
           selectedSource === source.id && !selectedIndex
-            ? "bg-primary/15 text-primary font-medium shadow-sm"
+            ? "bg-elev-3 text-foreground font-medium"
             : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
         )}
       >
@@ -1544,7 +1544,7 @@ function EsSourceNode({
                 className={cn(
                   "px-2 py-1.5 rounded-lg cursor-pointer rail-mono flex items-center justify-between",
                   selectedSource === source.id && selectedIndex === child
-                    ? "bg-primary/15 text-primary font-medium shadow-sm"
+                    ? "bg-elev-3 text-foreground font-medium"
                     : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
                 )}
                 // Pure disclosure — an index name is not a destination; its
@@ -1658,7 +1658,7 @@ function SqlSourceNode({
         className={cn(
           "flex items-center justify-between px-2.5 py-[7px] rounded-lg cursor-pointer rail-label",
           selectedSource === source.id && !selectedIndex
-            ? "bg-primary/15 text-primary font-medium shadow-sm"
+            ? "bg-elev-3 text-foreground font-medium"
             : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
         )}
         onClick={() => {
@@ -1701,7 +1701,7 @@ function SqlSourceNode({
                   className={cn(
                     "px-2 py-1.5 rounded-lg cursor-pointer rail-mono flex items-center justify-between",
                     !hasTables && selectedSource === source.id && selectedIndex === db.name
-                      ? "bg-primary/15 text-primary font-medium shadow-sm"
+                      ? "bg-elev-3 text-foreground font-medium"
                       : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
                   )}
                   onClick={() => {
@@ -1714,7 +1714,7 @@ function SqlSourceNode({
                   }}
                 >
                   <div className="flex items-center gap-2.5 truncate">
-                    <Database className="h-3 w-3 shrink-0 text-sky-400/70" />
+                    <Database className="h-3 w-3 shrink-0 text-fg-subtle" />
                     <span className="truncate">{db.name}</span>
                   </div>
                   {hasTables &&
@@ -1735,7 +1735,7 @@ function SqlSourceNode({
                           className={cn(
                             "px-2 py-1.5 rounded-lg cursor-pointer rail-mono flex items-center gap-2.5 truncate",
                             selectedSource === source.id && selectedIndex === qualified
-                              ? "bg-primary/15 text-primary font-medium shadow-sm"
+                              ? "bg-elev-3 text-foreground font-medium"
                               : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
                           )}
                           onClick={() => {
@@ -1799,7 +1799,7 @@ function MongoSourceNode({
         className={cn(
           "flex items-center justify-between px-2.5 py-[7px] rounded-lg cursor-pointer rail-label",
           selectedSource === source.id && !selectedIndex
-            ? "bg-primary/15 text-primary font-medium shadow-sm"
+            ? "bg-elev-3 text-foreground font-medium"
             : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
         )}
         onClick={() => {
@@ -1836,7 +1836,7 @@ function MongoSourceNode({
               className={cn(
                 "px-2 py-1.5 rounded-lg cursor-pointer rail-mono flex items-center gap-2.5 truncate",
                 selectedSource === source.id && selectedIndex === coll
-                  ? "bg-primary/15 text-primary font-medium shadow-sm"
+                  ? "bg-elev-3 text-foreground font-medium"
                   : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
               )}
               onClick={() => {

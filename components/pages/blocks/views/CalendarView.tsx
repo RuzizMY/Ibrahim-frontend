@@ -53,21 +53,21 @@ export function CalendarView({ config, rows, schema, onOpen }: ViewBodyProps) {
             const now = new Date();
             setMonth(new Date(now.getFullYear(), now.getMonth(), 1));
           }}
-          className="rounded px-2 py-0.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+          className="rounded px-2 py-0.5 text-xs text-muted-foreground hover:bg-elev-3 hover:text-foreground"
         >
           Today
         </button>
-        <button type="button" aria-label="Previous month" onClick={() => shift(-1)} className="rounded p-1 text-muted-foreground hover:bg-accent">
+        <button type="button" aria-label="Previous month" onClick={() => shift(-1)} className="rounded p-1 text-muted-foreground hover:bg-elev-3">
           <ChevronLeft className="h-4 w-4" />
         </button>
-        <button type="button" aria-label="Next month" onClick={() => shift(1)} className="rounded p-1 text-muted-foreground hover:bg-accent">
+        <button type="button" aria-label="Next month" onClick={() => shift(1)} className="rounded p-1 text-muted-foreground hover:bg-elev-3">
           <ChevronRight className="h-4 w-4" />
         </button>
       </div>
 
-      <div className="grid grid-cols-7 overflow-hidden rounded-lg border border-border/60 text-xs">
+      <div className="grid grid-cols-7 overflow-hidden rounded-lg border border-border text-xs">
         {WEEKDAYS.map((d) => (
-          <div key={d} className="border-b border-border/60 bg-muted/30 px-2 py-1 font-medium text-muted-foreground">
+          <div key={d} className="border-b border-border bg-elev-2 px-2 py-1 font-medium text-muted-foreground">
             {d}
           </div>
         ))}
@@ -78,10 +78,10 @@ export function CalendarView({ config, rows, schema, onOpen }: ViewBodyProps) {
             <div
               key={i}
               className={cn(
-                "min-h-24 space-y-1 border-border/40 p-1",
+                "min-h-24 space-y-1 border-border p-1",
                 i % 7 !== 6 && "border-r",
                 i < 35 && "border-b",
-                !inMonth && "bg-muted/20",
+                !inMonth && "bg-elev-2",
               )}
             >
               <div

@@ -34,7 +34,7 @@ const inputClass =
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{title}</p>
+      <p className="text-[11px] font-medium text-fg-subtle">{title}</p>
       {children}
     </div>
   );
@@ -103,7 +103,7 @@ export function ButtonSettings({
             }}
           />
         ) : (
-          <div className="flex items-center justify-between gap-2 rounded-md border border-border/60 px-2 py-1 text-xs">
+          <div className="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1 text-xs">
             <span className="truncate">{database?.title || "Untitled database"}</span>
             <button type="button" onClick={() => setPickingDb(true)} className="shrink-0 text-muted-foreground hover:text-foreground">
               Change
@@ -153,7 +153,7 @@ export function ButtonSettings({
           )}
 
           {action?.type === "updateRows" && kind === "updateFiltered" && (
-            <div className="rounded-md border border-border/60">
+            <div className="rounded-md border border-border">
               <FilterBuilder
                 databaseId={database.id}
                 properties={properties}

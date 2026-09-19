@@ -27,6 +27,7 @@ import {
   useRemediationSettings,
   useSetKillSwitch,
 } from "@/hooks/api/useRemediation";
+import { StatusDot, StatusPill, statusTone, type Status } from "@/components/ops";
 import { isApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -35,13 +36,14 @@ export function KillSwitchIndicator() {
   const { data } = useRemediationSettings();
   if (!data?.killSwitch) return null;
   return (
-    <span
-      className="flex items-center gap-1.5 rounded-full border border-destructive bg-destructive/10 px-2.5 py-1 text-[11px] font-medium text-destructive"
+    <StatusPill
+      status="error"
+      className="gap-1.5"
       title={data.killSwitchReason ?? "Automated actuation is halted"}
     >
-      <ShieldOff className="h-3 w-3" />
-      Actuation halted
-    </span>
+      <ShieldOff className="size-3" />
+      actuation halted
+    </StatusPill>
   );
 }
 
@@ -82,47 +84,49 @@ export function KillSwitchPanel({ className }: { className?: string }) {
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 rounded-lg border border-border/60 p-4 text-sm text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" /> Loading actuation state…
+      <div className="surface-highlight flex items-center gap-2 rounded-lg border border-border bg-card p-4 text-[13px] text-muted-foreground">
+        <Loader2 className="size-4 animate-spin text-fg-subtle" /> Loading actuation state…
       </div>
     );
   }
 
   return (
     <>
+      {/* State is a dot + chip, never a red card: colour means state, and the
+          halted state still reads at a glance from the pill and the dot. */}
       <div
         className={cn(
-          "flex flex-wrap items-center justify-between gap-4 rounded-lg border p-4",
-          halted
-            ? "border-destructive bg-destructive/10"
-            : "border-border/60 bg-card",
+          "surface-highlight flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-card p-4",
           className,
         )}
       >
-        <div className="flex items-start gap-3">
-          {halted ? (
-            <ShieldOff className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
-          ) : (
-            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-ok" />
-          )}
-          <div className="space-y-1">
-            <p
-              className={cn(
-                "text-sm font-medium",
-                halted && "text-destructive",
-              )}
-            >
-              {halted
-                ? "Automated actuation is halted"
-                : "Automated actuation is live"}
-            </p>
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-elev-2">
+            {halted ? (
+              <ShieldOff className="size-4 text-error" />
+            ) : (
+              <ShieldCheck className="size-4 text-ok" />
+            )}
+          </span>
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-[13px] font-medium text-foreground">
+                {halted
+                  ? "Automated actuation is halted"
+                  : "Automated actuation is live"}
+              </p>
+              <StatusPill status={halted ? "error" : "ok"} className="gap-1.5">
+                <StatusDot status={halted ? "error" : "ok"} pulse={halted} />
+                {halted ? "halted" : "live"}
+              </StatusPill>
+            </div>
             <p className="text-xs text-muted-foreground">
               {halted
                 ? "Policies, rule-triggered workflows, and scheduled commands are blocked. Operators can still issue commands by hand."
                 : "Enabled policies can issue signed commands to their target nodes."}
             </p>
             {halted && data?.killSwitchAt && (
-              <p className="text-xs text-muted-foreground">
+              <p className="tabular-nums text-[11px] text-fg-subtle">
                 Since {new Date(data.killSwitchAt).toLocaleString()}
                 {data.killSwitchReason ? ` — ${data.killSwitchReason}` : ""}
               </p>
@@ -154,7 +158,7 @@ export function KillSwitchPanel({ className }: { className?: string }) {
               disabled={setSwitch.isPending}
             >
               {setSwitch.isPending ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Loader2 className="mr-2 size-4 animate-spin" />
               ) : null}
               Halt all actuation
             </Button>
@@ -178,7 +182,7 @@ export function KillSwitchPanel({ className }: { className?: string }) {
             </Button>
             <Button onClick={resume} disabled={setSwitch.isPending}>
               {setSwitch.isPending ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Loader2 className="mr-2 size-4 animate-spin" />
               ) : null}
               Resume
             </Button>
@@ -189,23 +193,23 @@ export function KillSwitchPanel({ className }: { className?: string }) {
   );
 }
 
+/** Step / execution status → state tone. `running` is in flight, not healthy. */
+const RUN_STATUS: Record<string, Status> = {
+  succeeded: "ok",
+  running: "deploy",
+  escalated: "warn",
+  skipped: "neutral",
+  failed: "error",
+};
+
 /** Shared label for a step/execution status chip. */
-export function StatusBadge({ status }: { status: string }) {
-  const tone: Record<string, string> = {
-    succeeded: "border-ok text-ok",
-    running: "border-primary text-primary",
-    escalated: "border-warn text-warn",
-    skipped: "border-border text-muted-foreground",
-    failed: "border-destructive text-destructive",
-  };
+export function StatusBadge({ status, className }: { status: string; className?: string }) {
   return (
-    <span
-      className={cn(
-        "inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium",
-        tone[status] ?? "border-border text-muted-foreground",
-      )}
+    <StatusPill
+      status={RUN_STATUS[status] ?? statusTone(status)}
+      className={cn("w-[74px] justify-center", className)}
     >
       {status}
-    </span>
+    </StatusPill>
   );
 }

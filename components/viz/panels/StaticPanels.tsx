@@ -22,7 +22,7 @@ export function TextPanel({ config, height }: PanelRenderProps) {
   return (
     <div
       className={cn(
-        "h-full overflow-auto whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground",
+        "h-full overflow-auto whitespace-pre-wrap text-[13px] leading-relaxed text-muted-foreground",
         config.text?.align === "center" && "text-center",
       )}
     >
@@ -52,7 +52,7 @@ export function DividerPanel({ config }: PanelRenderProps) {
   return (
     <div className="flex h-full items-center gap-3">
       <span className="h-px flex-1 bg-border" />
-      {label && <span className="shrink-0 text-xs uppercase tracking-wide text-muted-foreground">{label}</span>}
+      {label && <span className="shrink-0 text-xs font-medium text-fg-subtle">{label}</span>}
       {label && <span className="h-px flex-1 bg-border" />}
     </div>
   );

@@ -14,9 +14,8 @@
 // The server enforces both; this file makes them visible before the click rather
 // than as a surprise 409.
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,6 +42,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { FilterChips, Frame, Meta, Pill } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
@@ -59,8 +59,8 @@ import {
   type CreateDnsInput,
   type EditableDnsType,
 } from "@/lib/api/endpoints/cloudflare";
-import { CF_ACCENT } from "@/components/cloudflare/shared";
-import { Cloud, CloudOff, Loader2, Lock, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Notice } from "@/components/cloudflare/shared";
+import { AlertTriangle, Cloud, CloudOff, Loader2, Lock, Pencil, Plus, Search, Trash2 } from "lucide-react";
 
 const TYPE_FILTERS = ["all", "A", "AAAA", "CNAME", "TXT", "MX", "NS", "SRV", "CAA"] as const;
 
@@ -81,7 +81,16 @@ const TTL_OPTIONS = [
   { value: "86400", label: "1 day" },
 ];
 
-export function DnsTable({ accountId, zoneId }: { accountId: string; zoneId: string }) {
+export function DnsTable({
+  accountId,
+  zoneId,
+  crumbs,
+}: {
+  accountId: string;
+  zoneId: string;
+  /** Frame breadcrumb; defaults to `cloudflare / dns`. */
+  crumbs?: ReactNode[];
+}) {
   const [search, setSearch] = useState("");
   const [type, setType] = useState<string>("all");
 
@@ -108,161 +117,158 @@ export function DnsTable({ accountId, zoneId }: { accountId: string; zoneId: str
   };
 
   return (
-    <div className="space-y-4">
-      {/* Toolbar */}
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2">
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Filter by name or content"
-              className="h-8 w-64 pl-8 text-xs"
-            />
-          </div>
-          <Select value={type} onValueChange={(v) => setType(v ?? "all")}>
-            <SelectTrigger className="h-8 w-28 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {TYPE_FILTERS.map((t) => (
-                <SelectItem key={t} value={t}>
-                  {t === "all" ? "All types" : t}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <Button size="sm" className="gap-1.5" onClick={() => setAdding(true)}>
-          <Plus className="h-3.5 w-3.5" />
-          Add record
-        </Button>
-      </div>
-
-      <QueryState
-        isLoading={query.isLoading}
-        isError={query.isError}
-        error={query.error}
-        onRetry={() => query.refetch()}
-      >
-        {query.data && query.data.items.length === 0 && (
-          <div className="py-12 text-center">
-            <p className="text-sm font-medium">No records match</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Clear the filter, or add the first record for this zone.
-            </p>
-          </div>
-        )}
-
-        {query.data && query.data.items.length > 0 && (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-20">Type</TableHead>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Content</TableHead>
-                  <TableHead className="w-20">TTL</TableHead>
-                  <TableHead className="w-24">Proxy</TableHead>
-                  <TableHead className="w-24 text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {query.data.items.map((record) => (
-                  <TableRow key={record.id}>
-                    <TableCell>
-                      <Badge variant="outline" className="font-mono text-[10px] border-border/60">
-                        {record.type}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="max-w-[220px]">
-                      <div className="truncate font-medium">{record.name}</div>
-                      {record.managedBy && (
-                        <Link
-                          href={`/apps/${record.managedBy.appId}/domains`}
-                          className="inline-flex items-center gap-1 text-[11px] hover:underline"
-                          style={{ color: CF_ACCENT }}
-                        >
-                          <Lock className="h-2.5 w-2.5" />
-                          published for an app domain
-                        </Link>
-                      )}
-                      {!record.editable && !record.managedBy && (
-                        <span className="text-[11px] text-muted-foreground">
-                          read-only — edit this type in Cloudflare
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell className="max-w-[280px]">
-                      <span className="font-mono text-xs text-muted-foreground line-clamp-2 break-all">
-                        {record.content}
-                        {record.priority !== null && ` (priority ${record.priority})`}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{ttlLabel(record.ttl)}</TableCell>
-                    <TableCell>
-                      {record.proxiable ? (
-                        <span
-                          className={cn(
-                            "inline-flex items-center gap-1 text-xs",
-                            record.proxied ? "" : "text-muted-foreground",
-                          )}
-                          style={record.proxied ? { color: CF_ACCENT } : undefined}
-                        >
-                          {record.proxied ? (
-                            <Cloud className="h-3.5 w-3.5" />
-                          ) : (
-                            <CloudOff className="h-3.5 w-3.5" />
-                          )}
-                          {record.proxied ? "Proxied" : "DNS only"}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-0.5">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7"
-                          disabled={!record.editable}
-                          title={record.editable ? "Edit" : "This record type is read-only here"}
-                          onClick={() => setEditing(record)}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                          disabled={!!record.managedBy}
-                          title={
-                            record.managedBy
-                              ? "Remove the domain from its app instead — deleting it here would leave the app pointing at nothing"
-                              : "Delete"
-                          }
-                          onClick={() => setConfirmDelete(record)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-
-            {query.data.totalPages > 1 && (
-              <p className="mt-3 text-xs text-muted-foreground">
-                Showing {query.data.items.length} of {query.data.total} records. Narrow with the
-                filter above.
-              </p>
+    <>
+      <Frame
+        crumbs={crumbs ?? ["cloudflare", "dns"]}
+        right={
+          <>
+            {query.data && (
+              <Meta parts={[`${query.data.total} record${query.data.total === 1 ? "" : "s"}`]} />
             )}
-          </div>
-        )}
-      </QueryState>
+            <Button size="xs" className="gap-1.5" onClick={() => setAdding(true)}>
+              <Plus className="h-3 w-3" />
+              Add record
+            </Button>
+          </>
+        }
+        bodyClassName="space-y-0 p-0 sm:p-0"
+      >
+        {/* Toolbar */}
+        <FilterChips
+          options={TYPE_FILTERS.map((t) => ({ value: t, label: t === "all" ? "All" : t }))}
+          value={type as (typeof TYPE_FILTERS)[number]}
+          onChange={setType}
+          className="flex-wrap"
+          right={
+            <div className="relative">
+              <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-fg-subtle" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Filter by name or content"
+                className="h-7 w-56 pl-8 text-xs"
+              />
+            </div>
+          }
+        />
+
+        <QueryState
+          isLoading={query.isLoading}
+          isError={query.isError}
+          error={query.error}
+          isEmpty={query.data?.items.length === 0}
+          emptyTitle="No records match"
+          emptyText="Clear the filter, or add the first record for this zone."
+          onRetry={() => query.refetch()}
+          className="py-10"
+        >
+          {query.data && query.data.items.length > 0 && (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-20 pl-4">type</TableHead>
+                    <TableHead>name</TableHead>
+                    <TableHead>content</TableHead>
+                    <TableHead className="w-20">ttl</TableHead>
+                    <TableHead className="w-24">proxy</TableHead>
+                    <TableHead className="w-24 pr-4 text-right">actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {query.data.items.map((record) => (
+                    <TableRow key={record.id}>
+                      <TableCell className="pl-4">
+                        <Pill className="px-2 text-[11px]">{record.type}</Pill>
+                      </TableCell>
+                      <TableCell className="max-w-[220px]">
+                        <div className="truncate text-[13px] text-foreground">{record.name}</div>
+                        {record.managedBy && (
+                          <Link
+                            href={`/apps/${record.managedBy.appId}/domains`}
+                            className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline"
+                          >
+                            <Lock className="h-2.5 w-2.5" />
+                            published for an app domain
+                          </Link>
+                        )}
+                        {!record.editable && !record.managedBy && (
+                          <span className="text-[11px] text-fg-subtle">
+                            read-only — edit this type in Cloudflare
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell className="max-w-[280px]">
+                        <span className="line-clamp-2 break-all text-xs text-muted-foreground">
+                          {record.content}
+                          {record.priority !== null && ` (priority ${record.priority})`}
+                        </span>
+                      </TableCell>
+                      <TableCell className="tabular-nums text-xs text-muted-foreground">
+                        {ttlLabel(record.ttl)}
+                      </TableCell>
+                      <TableCell>
+                        {record.proxiable ? (
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1 text-xs",
+                              record.proxied ? "text-foreground" : "text-fg-subtle",
+                            )}
+                          >
+                            {record.proxied ? (
+                              <Cloud className="h-3.5 w-3.5" />
+                            ) : (
+                              <CloudOff className="h-3.5 w-3.5" />
+                            )}
+                            {record.proxied ? "proxied" : "DNS only"}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-fg-subtle">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="pr-4 text-right">
+                        <div className="flex items-center justify-end gap-0.5">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7"
+                            disabled={!record.editable}
+                            title={record.editable ? "Edit" : "This record type is read-only here"}
+                            onClick={() => setEditing(record)}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-fg-subtle hover:text-error"
+                            disabled={!!record.managedBy}
+                            title={
+                              record.managedBy
+                                ? "Remove the domain from its app instead — deleting it here would leave the app pointing at nothing"
+                                : "Delete"
+                            }
+                            onClick={() => setConfirmDelete(record)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+
+              {query.data.totalPages > 1 && (
+                <p className="border-t border-border px-3 py-2 tabular-nums text-[11px] text-fg-subtle sm:px-4">
+                  Showing {query.data.items.length} of {query.data.total} records. Narrow with the
+                  filter above.
+                </p>
+              )}
+            </div>
+          )}
+        </QueryState>
+      </Frame>
 
       {adding && (
         <RecordDialog
@@ -288,7 +294,7 @@ export function DnsTable({ accountId, zoneId }: { accountId: string; zoneId: str
             <DialogDescription>
               {confirmDelete && (
                 <>
-                  <span className="font-mono">
+                  <span className="text-foreground">
                     {confirmDelete.type} {confirmDelete.name}
                   </span>{" "}
                   will stop resolving as soon as caches expire. This cannot be undone.
@@ -307,7 +313,7 @@ export function DnsTable({ accountId, zoneId }: { accountId: string; zoneId: str
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }
 
@@ -393,7 +399,7 @@ function RecordDialog({
         <div className="space-y-4">
           <div className="grid grid-cols-3 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-xs">Type</Label>
+              <Label className="text-[11px] font-normal text-fg-subtle">Type</Label>
               <Select
                 value={type}
                 onValueChange={(v) => setType((v as EditableDnsType) ?? "A")}
@@ -411,18 +417,18 @@ function RecordDialog({
               </Select>
             </div>
             <div className="col-span-2 space-y-1.5">
-              <Label className="text-xs">Name</Label>
+              <Label className="text-[11px] font-normal text-fg-subtle">Name</Label>
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="api.example.com"
-                className="font-mono text-sm"
+                className="text-sm"
               />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs">
+            <Label className="text-[11px] font-normal text-fg-subtle">
               {type === "CNAME" ? "Target" : type === "TXT" ? "Value" : "Content"}
             </Label>
             <Input
@@ -437,13 +443,13 @@ function RecordDialog({
                       ? "mail.example.com"
                       : "value"
               }
-              className="font-mono text-sm"
+              className="tabular-nums text-sm"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-xs">TTL</Label>
+              <Label className="text-[11px] font-normal text-fg-subtle">TTL</Label>
               <Select value={ttl} onValueChange={(v) => setTtl(v ?? "1")} disabled={proxied}>
                 <SelectTrigger>
                   <SelectValue />
@@ -457,26 +463,26 @@ function RecordDialog({
                 </SelectContent>
               </Select>
               {proxied && (
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[11px] text-fg-subtle">
                   Cloudflare manages TTL for proxied records.
                 </p>
               )}
             </div>
             {type === "MX" && (
               <div className="space-y-1.5">
-                <Label className="text-xs">Priority</Label>
+                <Label className="text-[11px] font-normal text-fg-subtle">Priority</Label>
                 <Input
                   value={priority}
                   onChange={(e) => setPriority(e.target.value)}
                   type="number"
-                  className="font-mono text-sm"
+                  className="tabular-nums text-sm"
                 />
               </div>
             )}
           </div>
 
           {proxiable && (
-            <label className="flex items-start gap-2.5 rounded-lg border border-border/60 px-3 py-2.5 cursor-pointer">
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border bg-elev-2 px-3 py-2.5">
               <input
                 type="checkbox"
                 checked={proxied}
@@ -484,8 +490,8 @@ function RecordDialog({
                 className="mt-0.5"
               />
               <span className="min-w-0">
-                <span className="block text-sm">Proxy through Cloudflare</span>
-                <span className="block text-[11px] text-muted-foreground">
+                <span className="block text-[13px] text-foreground">Proxy through Cloudflare</span>
+                <span className="block text-[11px] text-fg-subtle">
                   Hides the origin IP and applies caching and WAF. The origin IP stays visible when off.
                 </span>
               </span>
@@ -493,28 +499,28 @@ function RecordDialog({
           )}
 
           {breaksAcme && (
-            <label className="flex items-start gap-2.5 rounded-lg border border-warn/30 bg-warn/8 px-3 py-2.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={ackAcme}
-                onChange={(e) => setAckAcme(e.target.checked)}
-                className="mt-0.5"
-              />
-              <span className="min-w-0">
-                <span className="block text-sm text-warn">
-                  This will stop the certificate renewing
+            <Notice tone="warn" icon={<AlertTriangle />}>
+              <label className="flex cursor-pointer items-start gap-2">
+                <input
+                  type="checkbox"
+                  checked={ackAcme}
+                  onChange={(e) => setAckAcme(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span className="min-w-0">
+                  <span className="block font-medium">This will stop the certificate renewing</span>
+                  <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                    {record?.managedBy?.domain} is certified through an HTTP-01 challenge answered by
+                    the origin. Proxied, Cloudflare answers instead and the renewal fails — silently,
+                    weeks from now. Tick to proceed anyway.
+                  </span>
                 </span>
-                <span className="block text-[11px] text-muted-foreground">
-                  {record?.managedBy?.domain} is certified through an HTTP-01 challenge answered by
-                  the origin. Proxied, Cloudflare answers instead and the renewal fails — silently,
-                  weeks from now. Tick to proceed anyway.
-                </span>
-              </span>
-            </label>
+              </label>
+            </Notice>
           )}
 
           <div className="space-y-1.5">
-            <Label className="text-xs">Comment (optional)</Label>
+            <Label className="text-[11px] font-normal text-fg-subtle">Comment (optional)</Label>
             <Input
               value={comment}
               onChange={(e) => setComment(e.target.value)}

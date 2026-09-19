@@ -5,12 +5,11 @@
 // guessed. That is the whole difference from the old designer, whose canvas was
 // mapped lossily onto three API fields at save time.
 
+import type { ReactNode } from "react";
 import { Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
@@ -34,6 +33,7 @@ import {
   WORKFLOW_NODE_COMMAND_ACTIONS,
 } from "@/lib/api/endpoints/workflows";
 import { cn } from "@/lib/utils";
+import { PanelHeader, Pill } from "@/components/ops";
 import type { HttpMethod } from "@/lib/api/types";
 import { useExecutors, useWorkflowPools, useWorkflows } from "@/hooks/api/useWorkflows";
 import type {
@@ -283,23 +283,20 @@ export function TaskInspector({
   };
 
   return (
-    <div className="p-4 space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <h2 className="text-sm font-semibold">{TASK_KIND_LABEL[task.run.kind]}</h2>
-          <Badge variant="outline" className="font-mono text-[10px]">
-            {task.id}
-          </Badge>
+    <div className="space-y-4 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className="truncate text-[13px] font-medium text-foreground">{TASK_KIND_LABEL[task.run.kind]}</h2>
+          <Pill className="max-w-[140px] truncate px-2 py-0 text-[11px] tabular-nums">{task.id}</Pill>
         </div>
-        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={onDelete}>
-          <Trash2 className="h-3.5 w-3.5" />
+        <Button variant="ghost" size="icon" className="size-7 shrink-0 text-error" onClick={onDelete}>
+          <Trash2 className="size-3.5" />
         </Button>
       </div>
 
       <Field label="Task name" value={task.name} onChange={(v) => onPatch({ name: v })} />
       <Field
         label="Task id"
-        mono
         value={task.id}
         onChange={onRename}
         hint="Referenced by needs[] and by every task run. Renaming rewires the graph."
@@ -315,13 +312,12 @@ export function TaskInspector({
         onChange={(v) => onRun(defaultRunFor(v as TaskKind))}
       />
 
-      <Separator />
+      <InspectorSection title="Runs after" meta={task.needs.length > 0 ? `${task.needs.length} upstream` : undefined} />
 
       {/* ── dependencies: these are the DAG edges ── */}
       <div className="space-y-2">
-        <Label className="text-xs">Runs after</Label>
         {allTasks.filter((t) => t.id !== task.id).length === 0 ? (
-          <p className="text-[11px] text-muted-foreground">No other tasks yet.</p>
+          <p className="text-[11px] text-fg-subtle">No other tasks yet.</p>
         ) : (
           <div className="space-y-1">
             {allTasks
@@ -331,24 +327,24 @@ export function TaskInspector({
                   key={t.id}
                   onClick={() => toggleNeed(t.id)}
                   className={cn(
-                    "w-full flex items-center gap-2 rounded-md border px-2 py-1.5 text-left text-xs transition-colors",
+                    "flex h-8 w-full items-center gap-2 rounded-md border px-2 text-left text-xs transition-colors duration-200",
                     task.needs.includes(t.id)
-                      ? "border-primary bg-primary/10"
-                      : "border-border hover:bg-muted",
+                      ? "border-primary bg-elev-3 text-foreground"
+                      : "border-border bg-elev-2 text-muted-foreground hover:border-border-strong hover:bg-elev-3",
                   )}
                 >
-                  <span className="font-mono text-[10px] text-muted-foreground">{t.id}</span>
+                  <span className="shrink-0 tabular-nums text-[11px] text-fg-subtle">{t.id}</span>
                   <span className="truncate">{t.name}</span>
                 </button>
               ))}
           </div>
         )}
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-[11px] text-fg-subtle">
           A task starts once every upstream finished. Tasks with no shared ancestor run in parallel.
         </p>
       </div>
 
-      <Separator />
+      <InspectorSection title="Configuration" meta={TASK_KIND_LABEL[task.run.kind]} />
 
       {/* ── kind-specific config ── */}
       {task.run.kind === "dataset_read" && (
@@ -430,7 +426,7 @@ export function TaskInspector({
         />
       )}
 
-      <Separator />
+      <InspectorSection title="Execution" />
 
       {/* ── execution policy ── */}
       <Field
@@ -443,14 +439,14 @@ export function TaskInspector({
       <div className="grid grid-cols-2 gap-3">
         <Field
           label="Retries"
-          mono
+          numeric
           value={task.retries === undefined ? "" : String(task.retries)}
           onChange={(v) => onPatch({ retries: v === "" ? undefined : Math.max(0, Number(v) || 0) })}
           hint="Blank = workflow default"
         />
         <Field
           label="Backoff (s)"
-          mono
+          numeric
           value={task.retryBackoffSeconds === undefined ? "" : String(task.retryBackoffSeconds)}
           onChange={(v) =>
             onPatch({ retryBackoffSeconds: v === "" ? undefined : Math.max(0, Number(v) || 0) })
@@ -460,7 +456,7 @@ export function TaskInspector({
       <div className="grid grid-cols-2 gap-3">
         <Field
           label="Timeout (ms)"
-          mono
+          numeric
           value={task.timeoutMs === undefined ? "" : String(task.timeoutMs)}
           onChange={(v) => onPatch({ timeoutMs: v === "" ? undefined : Math.max(100, Number(v) || 0) })}
           hint="Blank = 30s for scripts, 60s otherwise"
@@ -469,7 +465,7 @@ export function TaskInspector({
             does not kill work that is still producing the right answer */}
         <Field
           label="Expected (ms)"
-          mono
+          numeric
           value={task.expectedDurationMs === undefined ? "" : String(task.expectedDurationMs)}
           onChange={(v) =>
             onPatch({ expectedDurationMs: v === "" ? undefined : Math.max(100, Number(v) || 0) })
@@ -488,11 +484,11 @@ export function TaskInspector({
         onChange={(v) => onPatch({ onFailure: (v as TaskSpec["onFailure"]) ?? "fail" })}
       />
 
-      <Separator />
+      <InspectorSection title="Fan-out" />
 
       <FanOutConfig task={task} allTasks={allTasks} onPatch={onPatch} />
 
-      <Separator />
+      <InspectorSection title="Placement" />
 
       <PlacementConfig task={task} onPatch={onPatch} />
     </div>
@@ -523,7 +519,6 @@ function DatasetReadConfig({
       />
       <Field
         label="Version ID"
-        mono
         value={run.versionId ?? ""}
         onChange={(v) => patch({ versionId: v || undefined })}
         hint="Blank reads the current dataset version; fill this to pin training/evaluation."
@@ -540,13 +535,13 @@ function DatasetReadConfig({
         />
         <Field
           label="Limit"
-          mono
+          numeric
           value={run.limit === undefined ? "" : String(run.limit)}
           onChange={(v) => patch({ limit: v === "" ? undefined : Math.max(1, Number(v) || 1) })}
           hint="Blank lets the backend use its configured cap."
         />
       </div>
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-[11px] text-fg-subtle">
         Reads a registered dataset version into the workflow. Use this as the first task in
         training, evaluation, batch inference or feature materialization.
       </p>
@@ -606,7 +601,7 @@ function ValidationConfig({
       />
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <Label className="text-xs">Rules</Label>
+          <Label className={lblCls}>Rules</Label>
           <Button
             variant="outline"
             size="xs"
@@ -616,7 +611,7 @@ function ValidationConfig({
           </Button>
         </div>
         {run.rules.map((rule, index) => (
-          <div key={index} className="space-y-2 rounded-md border border-border p-2">
+          <div key={index} className="space-y-2 rounded-lg border border-border bg-elev-2 p-2.5">
             <div className="flex gap-2">
               <SelectField
                 label="Type"
@@ -630,16 +625,15 @@ function ValidationConfig({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="mt-5 text-destructive"
+                className="mt-5 text-error"
                 onClick={() => patch({ rules: run.rules.filter((_, i) => i !== index) })}
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="size-3.5" />
               </Button>
             </div>
             {rule.type !== "row_count" && (
               <Field
                 label="Field"
-                mono
                 value={rule.field}
                 onChange={(v) => updateRule(index, { ...rule, field: v } as DatasetValidationRule)}
               />
@@ -648,13 +642,13 @@ function ValidationConfig({
               <div className="grid grid-cols-2 gap-2">
                 <Field
                   label="Min"
-                  mono
+                  numeric
                   value={rule.min === undefined ? "" : String(rule.min)}
                   onChange={(v) => updateRule(index, { ...rule, min: v === "" ? undefined : Number(v) })}
                 />
                 <Field
                   label="Max"
-                  mono
+                  numeric
                   value={rule.max === undefined ? "" : String(rule.max)}
                   onChange={(v) => updateRule(index, { ...rule, max: v === "" ? undefined : Number(v) })}
                 />
@@ -671,7 +665,7 @@ function ValidationConfig({
             {rule.type === "freshness" && (
               <Field
                 label="Max age seconds"
-                mono
+                numeric
                 value={String(rule.maxAgeSeconds)}
                 onChange={(v) => updateRule(index, { ...rule, maxAgeSeconds: Math.max(1, Number(v) || 1) })}
               />
@@ -680,13 +674,13 @@ function ValidationConfig({
               <div className="grid grid-cols-2 gap-2">
                 <Field
                   label="Min rows"
-                  mono
+                  numeric
                   value={rule.min === undefined ? "" : String(rule.min)}
                   onChange={(v) => updateRule(index, { ...rule, min: v === "" ? undefined : Number(v) })}
                 />
                 <Field
                   label="Max rows"
-                  mono
+                  numeric
                   value={rule.max === undefined ? "" : String(rule.max)}
                   onChange={(v) => updateRule(index, { ...rule, max: v === "" ? undefined : Number(v) })}
                 />
@@ -747,7 +741,6 @@ function DatasetWriteConfig({
       <div className="grid grid-cols-2 gap-3">
         <Field
           label="Parent version"
-          mono
           value={run.parentVersionId ?? ""}
           onChange={(v) => patch({ parentVersionId: v || undefined })}
           hint="Optional: records exactly which version this one derived from."
@@ -764,12 +757,11 @@ function DatasetWriteConfig({
       </div>
       <Field
         label="Storage URI"
-        mono
         value={run.storageUri ?? ""}
         onChange={(v) => patch({ storageUri: v || undefined })}
         hint="Optional destination hint. Blank lets the backend choose object storage."
       />
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-[11px] text-fg-subtle">
         Writes a new immutable dataset version. Put a validation task immediately before this to make
         quality gates part of the handoff.
       </p>
@@ -854,7 +846,6 @@ function SparkConfig({
         <>
           <Field
             label={run.application === "jar" ? "JAR URI" : "PySpark file URI"}
-            mono
             value={run.mainFile ?? ""}
             onChange={(v) => patch({ mainFile: v || undefined })}
             hint="s3://, r2://, minio:// or a path visible to the configured provider."
@@ -862,7 +853,6 @@ function SparkConfig({
           {run.application === "jar" && (
             <Field
               label="Main class"
-              mono
               value={run.mainClass ?? ""}
               onChange={(v) => patch({ mainClass: v || undefined })}
             />
@@ -870,7 +860,7 @@ function SparkConfig({
         </>
       )}
 
-      <Separator />
+      <InspectorSection title="Input" />
 
       <SelectField
         label="Input type"
@@ -896,7 +886,6 @@ function SparkConfig({
           />
           <Field
             label="Version ID"
-            mono
             value={input.versionId ?? ""}
             onChange={(v) => patch({ input: { ...input, versionId: v || undefined } })}
             hint="Blank reads the current published version."
@@ -908,7 +897,6 @@ function SparkConfig({
         <div className="grid grid-cols-2 gap-3">
           <Field
             label="Input URI"
-            mono
             value={input.uri}
             onChange={(v) => patch({ input: { ...input, uri: v } })}
             hint="s3://, r2:// or minio:// path, or an Iceberg table URI."
@@ -988,7 +976,6 @@ function SparkConfig({
           </div>
           <Field
             label="Path"
-            mono
             value={input.path}
             onChange={(v) => patch({ input: { ...input, path: v } })}
             hint="The backend paginates/exports the response before Spark reads it."
@@ -996,7 +983,7 @@ function SparkConfig({
         </>
       )}
 
-      <Separator />
+      <InspectorSection title="Output" />
 
       <SelectField
         label="Output type"
@@ -1035,7 +1022,6 @@ function SparkConfig({
           <>
             <Field
               label="Output URI"
-              mono
               value={output.uri}
               onChange={(v) => patch({ output: { ...output, uri: v } })}
             />
@@ -1061,7 +1047,6 @@ function SparkConfig({
           />
           <Field
             label="Storage URI"
-            mono
             value={output.uri ?? ""}
             onChange={(v) => patch({ output: { ...output, uri: v || undefined } })}
             hint="Blank lets the backend choose object storage."
@@ -1081,13 +1066,11 @@ function SparkConfig({
           <div className="grid grid-cols-3 gap-3">
             <Field
               label="Schema"
-              mono
               value={output.schema ?? ""}
               onChange={(v) => patch({ output: { ...output, schema: v || undefined } })}
             />
             <Field
               label="Table"
-              mono
               value={output.table}
               onChange={(v) => patch({ output: { ...output, table: v } })}
             />
@@ -1128,7 +1111,6 @@ function SparkConfig({
           <div className="grid grid-cols-2 gap-3">
             <Field
               label="Model ID"
-              mono
               value={output.modelId}
               onChange={(v) => patch({ output: { ...output, modelId: v } })}
             />
@@ -1144,7 +1126,6 @@ function SparkConfig({
           </div>
           <Field
             label="Output URI"
-            mono
             value={output.uri ?? ""}
             onChange={(v) => patch({ output: { ...output, uri: v || undefined } })}
             hint="Where prediction rows are stored; blank lets the backend choose."
@@ -1170,7 +1151,7 @@ function SparkConfig({
         value={run.env ?? {}}
         onChange={(env) => patch({ env: env as Record<string, string> })}
       />
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-[11px] text-fg-subtle">
         Ibrahim submits, monitors and cancels this job; Spark runs the distributed work. Use it for large
         ETL, feature engineering, batch inference, drift calculation and Parquet/Iceberg materialization.
       </p>
@@ -1226,7 +1207,6 @@ function SensorConfig({
       {check.type === "dataset" && (
         <Field
           label="Object URI"
-          mono
           value={check.uri}
           onChange={(v) => patch({ check: { ...check, uri: v } })}
           hint="s3://bucket/key, or a bare key in the configured bucket"
@@ -1235,7 +1215,7 @@ function SensorConfig({
 
       {check.type === "http" && (
         <>
-          <Field label="URL" mono value={check.url} onChange={(v) => patch({ check: { ...check, url: v } })} />
+          <Field label="URL" value={check.url} onChange={(v) => patch({ check: { ...check, url: v } })} />
           <div className="grid grid-cols-2 gap-3">
             <SelectField
               label="Method"
@@ -1245,7 +1225,7 @@ function SensorConfig({
             />
             <Field
               label="Expect status"
-              mono
+              numeric
               value={String(check.expectStatus ?? 200)}
               onChange={(v) => patch({ check: { ...check, expectStatus: Number(v) || 200 } })}
             />
@@ -1260,7 +1240,6 @@ function SensorConfig({
           {check.jsonPath && (
             <Field
               label="Equals"
-              mono
               value={check.equals === undefined ? "" : String(check.equals)}
               onChange={(v) => patch({ check: { ...check, equals: v || undefined } })}
               hint="Blank ⇒ any truthy value"
@@ -1290,7 +1269,7 @@ function SensorConfig({
           )}
           <Field
             label="Rows needed"
-            mono
+            numeric
             value={String(check.minRows ?? 1)}
             onChange={(v) => patch({ check: { ...check, minRows: Math.max(1, Number(v) || 1) } })}
             hint="The rows are handed downstream when it fires"
@@ -1316,7 +1295,7 @@ function SensorConfig({
             ]}
             onChange={(v) => patch({ check: { ...check, match: (v as "interval") ?? "interval" } })}
           />
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[11px] text-fg-subtle">
             Matching on the interval is the mode that stays correct during a backfill — “the most recent
             run” would match today’s run while this one is repairing last March.
           </p>
@@ -1326,13 +1305,13 @@ function SensorConfig({
       <div className="grid grid-cols-2 gap-3">
         <Field
           label="Poke every (s)"
-          mono
+          numeric
           value={String(run.pokeSeconds)}
           onChange={(v) => patch({ pokeSeconds: Math.max(5, Number(v) || 60) })}
         />
         <Field
           label="Give up after (s)"
-          mono
+          numeric
           value={String(run.timeoutSeconds)}
           onChange={(v) => patch({ timeoutSeconds: Math.max(10, Number(v) || 3600) })}
         />
@@ -1351,7 +1330,7 @@ function SensorConfig({
         ]}
         onChange={(v) => patch({ onTimeout: (v as "error") ?? "error" })}
       />
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-[11px] text-fg-subtle">
         A sensor holds no pool slot between pokes and does not count against the workflow’s parallelism.
       </p>
     </div>
@@ -1395,7 +1374,7 @@ function SubworkflowConfig({
       />
       <Field
         label="Wait up to (s)"
-        mono
+        numeric
         value={String(run.timeoutSeconds ?? 3600)}
         onChange={(v) => patch({ timeoutSeconds: Math.max(10, Number(v) || 3600) })}
       />
@@ -1478,7 +1457,7 @@ function ModelConfig({
         onChange={(v) => patch({ responseFormat: (v as "text" | "json") ?? "text" })}
       />
       {json && (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-[11px] text-fg-subtle">
           Say in the prompt exactly which fields you want. A reply that is not JSON is asked for
           again once; a second miss fails the task rather than passing prose downstream.
         </p>
@@ -1486,14 +1465,14 @@ function ModelConfig({
       <div className="grid grid-cols-2 gap-3">
         <Field
           label="Temperature"
-          mono
+          numeric
           value={run.temperature === undefined ? "" : String(run.temperature)}
           onChange={(v) => patch({ temperature: v === "" ? undefined : Math.min(2, Math.max(0, Number(v) || 0)) })}
           hint="Blank = the provider default"
         />
         <Field
           label="Max tokens"
-          mono
+          numeric
           value={run.maxTokens === undefined ? "" : String(run.maxTokens)}
           onChange={(v) => patch({ maxTokens: v === "" ? undefined : Math.max(1, Number(v) || 0) })}
           hint="Blank = the provider default"
@@ -1501,17 +1480,16 @@ function ModelConfig({
       </div>
       <Field
         label="Output key"
-        mono
         value={run.outputKey ?? ""}
         onChange={(v) => patch({ outputKey: v || undefined })}
         hint="Usually blank — the task id is already the key."
       />
-      <p className="text-[11px] text-muted-foreground">
-        Downstream tasks read the answer as <span className="font-mono">{path}</span> — in a
+      <p className="text-[11px] text-fg-subtle">
+        Downstream tasks read the answer as <code className="font-mono text-muted-foreground">{path}</code> — in a
         &quot;Run only if&quot; guard, in any action template, and as{" "}
-        <span className="font-mono">ctx.tasks.{taskId}</span> inside a script.
+        <code className="font-mono text-muted-foreground">ctx.tasks.{taskId}</code> inside a script.
       </p>
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-[11px] text-fg-subtle">
         Runs on the platform (it holds the provider credential), and a dry run renders the prompt
         without spending a call.
       </p>
@@ -1533,12 +1511,10 @@ function ToggleRow({
   return (
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
-        <Label className="text-xs">{label}</Label>
-        {hint && <p className="text-[11px] text-muted-foreground mt-0.5">{hint}</p>}
+        <Label className={lblCls}>{label}</Label>
+        {hint && <p className={cn(hintCls, "mt-0.5")}>{hint}</p>}
       </div>
-      <Button variant={on ? "default" : "outline"} size="sm" className="h-6 px-2 text-[11px] shrink-0" onClick={onToggle}>
-        {on ? "On" : "Off"}
-      </Button>
+      <OnOffButton on={on} onClick={onToggle} />
     </div>
   );
 }
@@ -1564,15 +1540,8 @@ function FanOutConfig({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <Label className="text-xs">Fan out over an upstream</Label>
-        <Button
-          variant={mapped ? "default" : "outline"}
-          size="sm"
-          className="h-6 px-2 text-[11px]"
-          onClick={() => onPatch({ mapOver: mapped ? undefined : { maxItems: 1000 } })}
-        >
-          {mapped ? "On" : "Off"}
-        </Button>
+        <Label className={lblCls}>Fan out over an upstream</Label>
+        <OnOffButton on={mapped} onClick={() => onPatch({ mapOver: mapped ? undefined : { maxItems: 1000 } })} />
       </div>
 
       {mapped && (
@@ -1586,7 +1555,6 @@ function FanOutConfig({
           />
           <Field
             label="Path inside that output"
-            mono
             value={task.mapOver?.path ?? ""}
             onChange={(v) => onPatch({ mapOver: { ...task.mapOver, path: v || undefined } })}
             hint="Blank = the output itself. An array, or the rows of a dataset."
@@ -1594,7 +1562,7 @@ function FanOutConfig({
           <div className="grid grid-cols-2 gap-3">
             <Field
               label="At a time"
-              mono
+              numeric
               value={task.mapOver?.maxConcurrent === undefined ? "" : String(task.mapOver.maxConcurrent)}
               onChange={(v) =>
                 onPatch({
@@ -1608,7 +1576,7 @@ function FanOutConfig({
             />
             <Field
               label="Max items"
-              mono
+              numeric
               value={String(task.mapOver?.maxItems ?? 1000)}
               onChange={(v) =>
                 onPatch({ mapOver: { ...task.mapOver, maxItems: Math.max(1, Number(v) || 1000) } })
@@ -1618,7 +1586,7 @@ function FanOutConfig({
           </div>
           <Field
             label="Tolerate failed %"
-            mono
+            numeric
             value={task.tolerate === undefined ? "" : String(task.tolerate.maxFailedPercent)}
             onChange={(v) =>
               onPatch({ tolerate: v === "" ? undefined : { maxFailedPercent: Math.min(100, Math.max(0, Number(v) || 0)) } })
@@ -1635,7 +1603,7 @@ function FanOutConfig({
         placeholder={pools.length ? "None" : "No pools defined yet"}
         onChange={(v) => onPatch({ pool: v || undefined })}
       />
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-[11px] text-fg-subtle">
         A pool throttles everything that names it, across workflows — the connector, API or box being
         protected is shared, so the limit is too.
       </p>
@@ -1705,7 +1673,6 @@ function PlacementConfig({ task, onPatch }: { task: TaskSpec; onPatch: (patch: P
           />
           <Field
             label="Working directory"
-            mono
             value={task.executor.cwd ?? ""}
             hint="Where the command starts on the host. A relative script path resolves against it."
             onChange={(v) =>
@@ -1731,13 +1698,11 @@ function PlacementConfig({ task, onPatch }: { task: TaskSpec; onPatch: (patch: P
           <div className="grid grid-cols-2 gap-3">
             <Field
               label="Namespace"
-              mono
               value={task.executor.namespace ?? "default"}
               onChange={(v) => setExecutor({ ...task.executor, kind: "k8sJob", namespace: v } as ExecutorRef)}
             />
             <Field
               label="Image"
-              mono
               value={task.executor.image ?? ""}
               onChange={(v) =>
                 setExecutor({ ...task.executor, kind: "k8sJob", image: v || undefined } as ExecutorRef)
@@ -1751,7 +1716,6 @@ function PlacementConfig({ task, onPatch }: { task: TaskSpec; onPatch: (patch: P
       {task.executor?.kind === "docker" && (
         <Field
           label="Image"
-          mono
           value={task.executor.image ?? ""}
           onChange={(v) => setExecutor({ kind: "docker", image: v || undefined })}
           hint="Blank = node:20-slim / python:3.12-slim for a script task"
@@ -1762,7 +1726,7 @@ function PlacementConfig({ task, onPatch }: { task: TaskSpec; onPatch: (patch: P
         <div className="grid grid-cols-3 gap-2">
           <Field
             label="CPU"
-            mono
+            numeric
             value={task.resources?.cpu === undefined ? "" : String(task.resources.cpu)}
             onChange={(v) =>
               onPatch({ resources: { ...task.resources, cpu: v === "" ? undefined : Number(v) || undefined } })
@@ -1770,7 +1734,7 @@ function PlacementConfig({ task, onPatch }: { task: TaskSpec; onPatch: (patch: P
           />
           <Field
             label="Memory MB"
-            mono
+            numeric
             value={task.resources?.memoryMb === undefined ? "" : String(task.resources.memoryMb)}
             onChange={(v) =>
               onPatch({
@@ -1780,7 +1744,7 @@ function PlacementConfig({ task, onPatch }: { task: TaskSpec; onPatch: (patch: P
           />
           <Field
             label="GPU"
-            mono
+            numeric
             value={task.resources?.gpu === undefined ? "" : String(task.resources.gpu)}
             onChange={(v) =>
               onPatch({ resources: { ...task.resources, gpu: v === "" ? undefined : Number(v) || undefined } })
@@ -1803,7 +1767,7 @@ function ContainerConfig({
   const list = (v: string): string[] => v.split("\n").map((s) => s.trim()).filter(Boolean);
   return (
     <>
-      <Field label="Image" mono value={run.image} onChange={(v) => onRun({ ...run, image: v })} />
+      <Field label="Image" value={run.image} onChange={(v) => onRun({ ...run, image: v })} />
       <TextField
         label="Command"
         mono
@@ -1827,7 +1791,6 @@ function ContainerConfig({
       />
       <Field
         label="Working directory"
-        mono
         value={run.workdir ?? ""}
         onChange={(v) => onRun({ ...run, workdir: v || undefined })}
       />
@@ -1841,8 +1804,8 @@ function ContainerConfig({
         ]}
         onChange={(v) => onRun({ ...run, input: (v as "none" | "rows-json" | "rows-ndjson") ?? "none" })}
       />
-      <p className="text-[11px] text-muted-foreground">
-        Print <span className="font-mono">IBRAHIM_RESULT &lt;json&gt;</span> on stdout to set this task&apos;s
+      <p className="text-[11px] text-fg-subtle">
+        Print <code className="font-mono text-muted-foreground">IBRAHIM_RESULT &lt;json&gt;</code> on stdout to set this task&apos;s
         output; otherwise it is the exit code and the log tail.
       </p>
     </>
@@ -1914,7 +1877,6 @@ function QueryConfig({
         <>
           <Field
             label="Index"
-            mono
             value={run.query.index}
             onChange={(v) => setQuery({ kind: "es", index: v, dsl: (run.query as { dsl?: Record<string, unknown> }).dsl })}
           />
@@ -1929,7 +1891,6 @@ function QueryConfig({
         <>
           <Field
             label="Collection"
-            mono
             value={run.query.collection}
             onChange={(v) =>
               setQuery({ kind: "mongo", collection: v, filter: (run.query as { filter?: Record<string, unknown> }).filter })
@@ -1957,7 +1918,6 @@ function QueryConfig({
           />
           <Field
             label="Path"
-            mono
             value={run.query.path ?? "/"}
             onChange={(v) =>
               setQuery({ kind: "http", method: (run.query as { method?: HttpMethod }).method ?? "GET", path: v })
@@ -2018,14 +1978,13 @@ function ScriptHostPicker({
       {executor && (
         <Field
           label="Working directory"
-          mono
           value={executor.cwd ?? ""}
           hint="Where the command starts on the host — a relative script path resolves against it."
           onChange={(v) => onExecutor({ ...executor, cwd: v.trim() || undefined })}
         />
       )}
       {executor?.roleTag && (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-[11px] text-fg-subtle">
           A role tag is a set of hosts, so the path cannot be browsed or checked — it must exist on every
           host carrying the tag.
         </p>
@@ -2132,11 +2091,11 @@ function ScriptConfig({
               onRun({ ...run, source: { ...source, args: v.split(" ").filter(Boolean) } })
             }
           />
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[11px] text-fg-subtle">
             The task&apos;s input is written next to the script and its path exported as{" "}
-            <span className="font-mono">IBRAHIM_INPUT</span> (JSON: <span className="font-mono">rows</span>,{" "}
-            <span className="font-mono">ctx</span>). To hand a value downstream, print{" "}
-            <span className="font-mono">IBRAHIM_RESULT {"<json>"}</span> on a line of its own — without it the
+            <code className="font-mono text-muted-foreground">IBRAHIM_INPUT</code> (JSON: <code className="font-mono text-muted-foreground">rows</code>,{" "}
+            <code className="font-mono text-muted-foreground">ctx</code>). To hand a value downstream, print{" "}
+            <code className="font-mono text-muted-foreground">IBRAHIM_RESULT {"<json>"}</code> on a line of its own — without it the
             task output is null and stdout is just logs.
           </p>
         </>
@@ -2165,7 +2124,6 @@ function ScriptConfig({
       {prepare.type === "venv" && (
         <Field
           label="Virtualenv path"
-          mono
           value={prepare.path}
           hint={
             python
@@ -2245,14 +2203,12 @@ function SqlTransformConfig({
           <div className="grid grid-cols-2 gap-3">
             <Field
               label="Schema"
-              mono
               value={materialize.schema ?? ""}
               onChange={(v) => setMaterialize({ ...materialize, schema: v || undefined })}
               hint="Blank = the connection's own"
             />
             <Field
               label="Table"
-              mono
               value={materialize.table}
               onChange={(v) => setMaterialize({ ...materialize, table: v })}
             />
@@ -2277,7 +2233,7 @@ function SqlTransformConfig({
         <div className="grid grid-cols-2 gap-3">
           <Field
             label="Batch rows"
-            mono
+            numeric
             value={String(materialize.batchRows ?? 5000)}
             onChange={(v) =>
               setMaterialize({ ...materialize, batchRows: Math.max(100, Number(v) || 5000) })
@@ -2286,7 +2242,7 @@ function SqlTransformConfig({
           />
           <Field
             label="Max rows"
-            mono
+            numeric
             value={materialize.maxRows === undefined ? "" : String(materialize.maxRows)}
             onChange={(v) =>
               setMaterialize({ ...materialize, maxRows: v === "" ? undefined : Math.max(1, Number(v) || 0) })
@@ -2343,7 +2299,7 @@ function ActionConfig({
 
       {action.type === "slack" && (
         <>
-          <Field label="Channel" mono value={action.channel} onChange={(v) => onAction({ ...action, channel: v })} />
+          <Field label="Channel" value={action.channel} onChange={(v) => onAction({ ...action, channel: v })} />
           <TextField
             label="Message"
             value={action.template}
@@ -2357,7 +2313,6 @@ function ActionConfig({
         <>
           <Field
             label="To"
-            mono
             value={action.to.join(", ")}
             onChange={(v) => onAction({ ...action, to: v.split(",").map((s) => s.trim()).filter(Boolean) })}
           />
@@ -2379,7 +2334,7 @@ function ActionConfig({
             options={["GET", "POST", "PUT", "PATCH", "DELETE"]}
             onChange={(v) => onAction({ ...action, method: v as HttpMethod })}
           />
-          <Field label="URL" mono value={action.url} onChange={(v) => onAction({ ...action, url: v })} />
+          <Field label="URL" value={action.url} onChange={(v) => onAction({ ...action, url: v })} />
           <JsonField
             label="Headers"
             hint="Stored with the workflow in plain text — anyone who can read this workflow can read them."
@@ -2401,7 +2356,7 @@ function ActionConfig({
       )}
 
       {action.type === "index" && (
-        <Field label="Index" mono value={action.index} onChange={(v) => onAction({ ...action, index: v })} />
+        <Field label="Index" value={action.index} onChange={(v) => onAction({ ...action, index: v })} />
       )}
 
       {action.type === "node-command" && (
@@ -2433,14 +2388,14 @@ function ActionConfig({
           />
           <Field
             label="Timeout (ms)"
-            mono
+            numeric
             value={action.timeoutMs === undefined ? "" : String(action.timeoutMs)}
             hint="Blank uses the node default. 1000–600000."
             onChange={(v) =>
               onAction({ ...action, timeoutMs: v.trim() ? Number(v) || undefined : undefined })
             }
           />
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[11px] text-fg-subtle">
             Delivery is queued and signed, not ran — the agent&apos;s result lands on the command row.
             The per-node allowlist and the workspace kill-switch still apply at issue time.
           </p>
@@ -2449,10 +2404,9 @@ function ActionConfig({
 
       {action.type === "k8s" && (
         <>
-          <Field label="Cluster id" mono value={action.targetId} onChange={(v) => onAction({ ...action, targetId: v })} />
+          <Field label="Cluster id" value={action.targetId} onChange={(v) => onAction({ ...action, targetId: v })} />
           <Field
             label="Operation"
-            mono
             value={action.operation}
             onChange={(v) => onAction({ ...action, operation: v })}
           />
@@ -2476,7 +2430,6 @@ function ActionConfig({
           />
           <Field
             label="Case"
-            mono
             value={action.caseId}
             hint="A case id or SUP-n key. On a support trigger, {{ctx.caseId}} is the case that fired the run."
             onChange={(v) => onAction({ ...action, caseId: v })}
@@ -2484,7 +2437,6 @@ function ActionConfig({
           {action.op === "assign" && (
             <Field
               label="Assignee id"
-              mono
               value={action.assigneeId ?? ""}
               hint="Workspace member id to assign the case to."
               onChange={(v) => onAction({ ...action, assigneeId: v || undefined })}
@@ -2526,7 +2478,7 @@ function ActionConfig({
             />
           )}
           {action.op === "reply" && (
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[11px] text-fg-subtle">
               Delivered through the case&apos;s most recent channel conversation — the same door the
               customer used. Fails cleanly when the case has none.
             </p>
@@ -2550,7 +2502,7 @@ function ActionConfig({
             onChange={(v) => onAction({ ...action, dashboardId: v ?? "" })}
           />
           <div className="space-y-1.5">
-            <p className="text-xs text-muted-foreground">Send to</p>
+            <p className={lblCls}>Send to</p>
             <div className="flex flex-wrap gap-1.5">
               {sources
                 .filter((s) => NOTIFICATION_SOURCE_TYPES.includes(s.type))
@@ -2568,11 +2520,13 @@ function ActionConfig({
                             : [...action.channels, { sourceId: s.id }],
                         })
                       }
-                      className={`rounded-md border px-2 py-1 text-xs transition-colors ${
+                      aria-pressed={on}
+                      className={cn(
+                        "rounded-md border px-2 py-1 text-xs transition-colors duration-200",
                         on
-                          ? "border-primary bg-primary/10 text-primary"
-                          : "border-border/60 text-muted-foreground hover:border-border"
-                      }`}
+                          ? "border-primary bg-elev-3 text-foreground"
+                          : "border-border bg-elev-2 text-muted-foreground hover:border-border-strong hover:text-foreground",
+                      )}
                     >
                       {s.name}
                     </button>
@@ -2591,7 +2545,7 @@ function ActionConfig({
             hint="Prepended to the numbers. The panel values and a link to the dashboard follow."
             onChange={(v) => onAction({ ...action, template: v })}
           />
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[11px] text-fg-subtle">
             The dashboard&apos;s KPI and gauge panels are run when this fires and their values are sent
             inline — there is no attachment, because nothing renders a document server-side. It runs as the
             workflow&apos;s author with the dataset policies they hold today, so a digest can never mail
@@ -2610,7 +2564,6 @@ function ActionConfig({
           />
           <Field
             label="Case"
-            mono
             value={action.caseId}
             hint="A case id or SUP-n key. On a support trigger, {{ctx.caseId}} is the case that fired the run."
             onChange={(v) => onAction({ ...action, caseId: v })}
@@ -2624,9 +2577,9 @@ function ActionConfig({
             ]}
             onChange={(v) => onAction({ ...action, modelId: v || undefined })}
           />
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[11px] text-fg-subtle">
             {SUPPORT_AI_OP_NOTE[action.op]} Leave the model on the default and it follows{" "}
-            <Link href="/support/settings" className="underline">
+            <Link href="/support/settings" className="text-primary hover:underline">
               Support settings
             </Link>
             , which falls back to the assistant default.
@@ -2667,28 +2620,58 @@ function blankAction(type: WorkflowAction["type"]): WorkflowAction {
 
 // ── field helpers ───────────────────────────────────────────────────────────
 
+const lblCls = "text-xs font-normal text-muted-foreground";
+const hintCls = "text-[11px] text-fg-subtle";
+
+/** Section break inside the inspector: hairline, then title left / meta right. */
+function InspectorSection({ title, meta }: { title: ReactNode; meta?: ReactNode }) {
+  return <PanelHeader title={title} meta={meta} className="border-t border-border pt-4" />;
+}
+
+/** On/off switch as a small segmented button — on = elev-3 fill, off = subtle. */
+function OnOffButton({ on, onClick }: { on: boolean; onClick: () => void }) {
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      aria-pressed={on}
+      className={cn(
+        "h-6 shrink-0 px-2 text-[11px]",
+        on ? "border-border-strong bg-elev-3 text-foreground" : "text-fg-subtle",
+      )}
+      onClick={onClick}
+    >
+      {on ? "On" : "Off"}
+    </Button>
+  );
+}
+
 function Field({
   label,
   value,
   onChange,
   hint,
   mono,
+  numeric,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   hint?: string;
+  /** code-shaped value (ids, paths, expressions) — set in the code face */
   mono?: boolean;
+  /** a number — tabular figures, not the code face */
+  numeric?: boolean;
 }) {
   return (
-    <div className="space-y-2">
-      <Label className="text-xs">{label}</Label>
+    <div className="space-y-1.5">
+      <Label className={lblCls}>{label}</Label>
       <Input
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={cn("h-8 text-xs", mono && "font-mono")}
+        className={cn("h-8 text-xs", mono && "font-mono", numeric && "tabular-nums")}
       />
-      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
+      {hint && <p className={hintCls}>{hint}</p>}
     </div>
   );
 }
@@ -2709,14 +2692,14 @@ function TextField({
   rows?: string;
 }) {
   return (
-    <div className="space-y-2">
-      <Label className="text-xs">{label}</Label>
+    <div className="space-y-1.5">
+      <Label className={lblCls}>{label}</Label>
       <Textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={cn("text-xs", mono && "font-mono", rows ?? "min-h-20")}
+        className={cn("text-xs", mono && "font-mono leading-5", rows ?? "min-h-20")}
       />
-      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
+      {hint && <p className={hintCls}>{hint}</p>}
     </div>
   );
 }
@@ -2734,8 +2717,8 @@ function JsonField({
   hint?: string;
 }) {
   return (
-    <div className="space-y-2">
-      <Label className="text-xs">{label}</Label>
+    <div className="space-y-1.5">
+      <Label className={lblCls}>{label}</Label>
       <Textarea
         defaultValue={JSON.stringify(value, null, 2)}
         onChange={(e) => {
@@ -2746,9 +2729,9 @@ function JsonField({
             // mid-typing JSON is invalid most of the time; keep the last good value
           }
         }}
-        className="text-xs font-mono min-h-24"
+        className="min-h-24 font-mono text-xs leading-5"
       />
-      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
+      {hint && <p className={hintCls}>{hint}</p>}
     </div>
   );
 }
@@ -2772,16 +2755,16 @@ function SelectField({
 }) {
   const opts = options.map((o) => (typeof o === "string" ? { value: o, label: o } : o));
   return (
-    <div className="space-y-2">
-      <Label className="text-xs">{label}</Label>
+    <div className="space-y-1.5">
+      <Label className={lblCls}>{label}</Label>
       {/* @base-ui Select passes null when cleared — never forward it as a value */}
       <Select value={value} onValueChange={(v) => onChange(v ?? "")}>
-        <SelectTrigger className={cn("h-8 text-xs w-full", mono && "font-mono")}>
+        <SelectTrigger className={cn("h-8 w-full text-xs", mono && "tabular-nums")}>
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>
           {opts.map((o) => (
-            <SelectItem key={o.value} value={o.value} className={cn("text-xs", mono && "font-mono")}>
+            <SelectItem key={o.value} value={o.value} className={cn("text-xs", mono && "tabular-nums")}>
               {o.label}
             </SelectItem>
           ))}

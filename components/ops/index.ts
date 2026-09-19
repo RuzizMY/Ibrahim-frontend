@@ -6,3 +6,4 @@ export * from "./glow-card";
 export * from "./progress";
 export * from "./misc";
 export * from "./list";
+export * from "./notice";

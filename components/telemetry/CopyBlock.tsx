@@ -38,20 +38,23 @@ export function CopyBlock({
   }
 
   return (
-    <div className={cn("space-y-1.5", className)}>
-      {label && (
-        <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          {label}
-        </div>
-      )}
-      <div className="flex items-start gap-2">
-        <pre className="flex-1 overflow-x-auto whitespace-pre rounded-md border border-border/60 bg-muted/50 p-3 font-mono text-xs">
-          {text}
-        </pre>
-        <Button variant="outline" size="icon" onClick={copy} title="Copy">
-          {copied ? <Check className="h-4 w-4 text-ok" /> : <Copy className="h-4 w-4" />}
+    <div className={cn("flex flex-col overflow-hidden rounded-lg border border-border bg-elev-2", className)}>
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-3 py-1.5">
+        <span className="truncate text-[11px] text-fg-subtle">{label}</span>
+        <Button
+          variant="ghost"
+          size="xs"
+          onClick={copy}
+          title="Copy"
+          className={cn("shrink-0", copied ? "text-ok" : "text-fg-subtle hover:text-foreground")}
+        >
+          {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
+          {copied ? "Copied" : "Copy"}
         </Button>
       </div>
+      <pre className="min-h-0 flex-1 overflow-auto whitespace-pre p-3 font-mono text-xs leading-5 text-muted-foreground">
+        {text}
+      </pre>
     </div>
   );
 }

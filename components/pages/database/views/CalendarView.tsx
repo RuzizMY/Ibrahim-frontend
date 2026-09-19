@@ -93,8 +93,8 @@ export function CalendarView() {
         {rows.isFetching && <span className="text-xs text-muted-foreground">Loading…</span>}
       </div>
 
-      <div className="overflow-hidden rounded-md border border-border/60">
-        <div className="grid grid-cols-7 border-b border-border/60 bg-muted/20 text-xs text-muted-foreground">
+      <div className="overflow-hidden rounded-md border border-border">
+        <div className="grid grid-cols-7 border-b border-border bg-elev-2 text-xs text-muted-foreground">
           {WEEKDAYS.map((d) => (
             <div key={d} className="px-2 py-1">
               {d}
@@ -107,7 +107,7 @@ export function CalendarView() {
           return (
             <div
               key={week[0]}
-              className="grid grid-cols-7 border-b border-border/40 last:border-b-0"
+              className="grid grid-cols-7 border-b border-border last:border-b-0"
               style={{ gridTemplateRows: `1.75rem repeat(${lanes}, 1.625rem) minmax(1.5rem, 1fr)`, minHeight: "7rem" }}
             >
               {week.map((day, col) => (
@@ -204,8 +204,8 @@ function DayCell({
   return (
     <div
       className={cn(
-        "group/day flex items-start justify-between border-r border-border/40 px-1.5 pt-1 last:border-r-0",
-        !inMonth && "bg-muted/15",
+        "group/day flex items-start justify-between border-r border-border px-1.5 pt-1 last:border-r-0",
+        !inMonth && "bg-elev-2",
         isOver && "bg-primary/10",
       )}
       style={{ gridColumn: col + 1, gridRow: "1 / -1" }}
@@ -215,7 +215,7 @@ function DayCell({
       <span
         className={cn(
           "flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs",
-          inMonth ? "text-foreground/80" : "text-muted-foreground/60",
+          inMonth ? "text-foreground/80" : "text-fg-subtle",
           isToday && "bg-primary font-semibold text-primary-foreground",
         )}
       >
@@ -226,7 +226,7 @@ function DayCell({
           type="button"
           aria-label={`New row on ${day}`}
           onClick={onCreate}
-          className="rounded p-0.5 text-muted-foreground opacity-0 hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover/day:opacity-100"
+          className="rounded p-0.5 text-muted-foreground opacity-0 hover:bg-elev-3 hover:text-foreground focus-visible:opacity-100 group-hover/day:opacity-100"
         >
           <Plus className="h-3.5 w-3.5" />
         </button>
@@ -272,7 +272,7 @@ function CalendarBar({
       style={style}
       title={row.title || "Untitled"}
       className={cn(
-        "z-[1] mx-0.5 my-px flex min-w-0 items-center gap-1 rounded-md border border-border/60 bg-card px-1.5 text-left text-xs shadow-xs hover:bg-muted",
+        "z-[1] mx-0.5 my-px flex min-w-0 items-center gap-1 rounded-md border border-border bg-card px-1.5 text-left text-xs hover:bg-elev-3",
         continuesBefore && "ml-0 rounded-l-none border-l-0",
         continuesAfter && "mr-0 rounded-r-none border-r-0",
         draggable && "cursor-grab active:cursor-grabbing",

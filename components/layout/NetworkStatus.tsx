@@ -11,6 +11,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -139,7 +140,7 @@ function qualityClass(mbps: number): string {
   if (mbps >= 25) return "text-ok";
   if (mbps >= 5) return "text-ok";
   if (mbps >= 1.5) return "text-warn";
-  return "text-destructive";
+  return "text-error";
 }
 
 function qualityLabel(mbps: number): string {
@@ -313,7 +314,7 @@ export function NetworkStatus() {
   const failures = history.filter((e) => !e.ok).length;
 
   const Icon = !online ? WifiOff : medium === "ethernet" ? Cable : Wifi;
-  const iconClass = online ? "text-ok" : "text-destructive";
+  const iconClass = online ? "text-ok" : "text-error";
 
   return (
     <DropdownMenu>
@@ -342,16 +343,9 @@ export function NetworkStatus() {
             <Icon className={cn("h-4 w-4", iconClass)} />
             <span className="text-sm font-medium">{mediumLabel(medium, online)}</span>
           </div>
-          <span
-            className={cn(
-              "rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wider",
-              online
-                ? "border-ok/40 text-ok"
-                : "border-destructive/40 text-destructive",
-            )}
-          >
+          <StatusPill status={online ? "ok" : "error"}>
             {online ? "connected" : "disconnected"}
-          </span>
+          </StatusPill>
         </div>
 
         <dl className="mt-3 space-y-1.5 text-xs">
@@ -368,7 +362,7 @@ export function NetworkStatus() {
           {effectiveType && (
             <div className="flex items-center justify-between">
               <dt className="text-muted-foreground">Reported class</dt>
-              <dd className="font-mono uppercase">{effectiveType}</dd>
+              <dd className="uppercase tabular-nums">{effectiveType}</dd>
             </div>
           )}
           <div className="flex items-center justify-between">
@@ -377,12 +371,12 @@ export function NetworkStatus() {
           </div>
         </dl>
 
-        <div className="mt-3 border-t border-border/60 pt-3">
+        <div className="mt-3 border-t border-border pt-3">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            <span className="text-xs font-medium text-foreground">
               Past checks
             </span>
-            <span className="text-[10px] text-muted-foreground">
+            <span className="text-[11px] tabular-nums text-fg-subtle">
               {history.length === 0
                 ? "none yet"
                 : failures === 0
@@ -406,7 +400,7 @@ export function NetworkStatus() {
                     title={`${formatClock(entry.at)} · ${entry.ok ? "online" : "offline"}`}
                     className={cn(
                       "h-4 flex-1 rounded-[2px]",
-                      entry.ok ? "bg-ok/70" : "bg-destructive/80",
+                      entry.ok ? "bg-ok/70" : "bg-error/70",
                     )}
                   />
                 ))}
@@ -424,7 +418,7 @@ export function NetworkStatus() {
                           {Math.round(entry.latencyMs)} ms
                         </span>
                       )}
-                      <span className={entry.ok ? "text-ok" : "text-destructive"}>
+                      <span className={entry.ok ? "text-ok" : "text-error"}>
                         {entry.ok ? "online" : "offline"}
                       </span>
                     </span>
@@ -437,10 +431,10 @@ export function NetworkStatus() {
 
         {/* Throughput is no longer measured on the interval — it would cost
             megabytes an hour to answer a question nobody asked. */}
-        <div className="mt-3 border-t border-border/60 pt-3">
+        <div className="mt-3 border-t border-border pt-3">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
-              <Gauge className="h-3 w-3" />
+            <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+              <Gauge className="h-3 w-3 text-fg-subtle" />
               Speed
             </div>
             {speed && (
@@ -457,7 +451,7 @@ export function NetworkStatus() {
           </div>
 
           {speedError && (
-            <p className="mt-2 text-xs text-destructive">Speed test could not reach the server.</p>
+            <p className="mt-2 text-xs text-error">Speed test could not reach the server.</p>
           )}
 
           <Button

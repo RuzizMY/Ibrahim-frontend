@@ -17,31 +17,6 @@ import { PANEL_COLORS, PANEL_GRID_COLUMNS } from "@/lib/api/endpoints/observe";
 
 // ─── Colour ───────────────────────────────────────────────────────────────────
 
-/** Named accent → chart stroke. Theme tokens where one exists, literals elsewhere
- * (Recharts needs a resolvable colour string, not a Tailwind class). */
-export const PANEL_COLOR_HEX: Record<PanelColor, string> = {
-  primary: "var(--primary)",
-  emerald: "#10b981",
-  amber: "#f59e0b",
-  red: "var(--destructive)",
-  violet: "#8b5cf6",
-  sky: "#38bdf8",
-  pink: "#ec4899",
-  slate: "#94a3b8",
-};
-
-/** Text classes for the same accents — used by stat panels and legends. */
-export const PANEL_COLOR_TEXT: Record<PanelColor, string> = {
-  primary: "text-primary",
-  emerald: "text-ok",
-  amber: "text-warn",
-  red: "text-destructive",
-  violet: "text-violet-400",
-  sky: "text-sky-400",
-  pink: "text-pink-400",
-  slate: "text-slate-400",
-};
-
 /** Deterministic accent for a series that did not pick one. */
 export function seriesColor(color: PanelColor | undefined, index: number): PanelColor {
   return color ?? PANEL_COLORS[index % PANEL_COLORS.length];

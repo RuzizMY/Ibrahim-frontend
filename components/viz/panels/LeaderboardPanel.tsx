@@ -41,7 +41,10 @@ export function LeaderboardPanel({ dataset, config, height, onMarkClick }: Panel
         {entries.map((entry, index) => (
           <li
             key={`${entry.name}-${index}`}
-            className={cn("space-y-1", onMarkClick && "cursor-pointer rounded-sm px-1 -mx-1 hover:bg-muted/60")}
+            className={cn(
+              "space-y-1",
+              onMarkClick && "-mx-1.5 cursor-pointer rounded-md px-1.5 py-0.5 transition-colors duration-200 hover:bg-elev-3",
+            )}
             onClick={() => onMarkClick?.({ field: label.key, value: entry.name })}
           >
             <div className="flex items-baseline justify-between gap-3 text-xs">
@@ -50,7 +53,7 @@ export function LeaderboardPanel({ dataset, config, height, onMarkClick }: Panel
                   <span
                     className={cn(
                       "w-4 shrink-0 text-right tabular-nums",
-                      index < 3 ? "font-medium text-foreground" : "text-muted-foreground",
+                      index < 3 ? "font-medium text-foreground" : "text-fg-subtle",
                     )}
                   >
                     {index + 1}
@@ -63,12 +66,14 @@ export function LeaderboardPanel({ dataset, config, height, onMarkClick }: Panel
               </span>
             </div>
             {showBars && (
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-elev-3">
                 <div
-                  className="h-full rounded-full"
+                  className="h-full rounded-full transition-[width] duration-700 ease-out-expo"
                   style={{
                     width: `${(Math.abs(entry.value) / max) * 100}%`,
-                    backgroundColor: colorAt(0, config.colors),
+                    // A rank is not a state: the bar is the brand fill unless the
+                    // panel was given its own colours.
+                    backgroundColor: config.colors?.length ? colorAt(0, config.colors) : "var(--primary)",
                     opacity: 1 - Math.min(index * 0.06, 0.55),
                   }}
                 />

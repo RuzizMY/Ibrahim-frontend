@@ -14,8 +14,6 @@ import {
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -26,6 +24,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { QueryState } from "@/components/api/QueryState";
+import { Eyebrow, Frame, Meta, Panel, Pill, StatusDot, StatusPill, type Status } from "@/components/ops";
+import { cn } from "@/lib/utils";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
 import type { CasePriority, CaseStatus } from "@/lib/api/endpoints/support";
@@ -57,6 +57,7 @@ import { CommitPickerDialog, type PickedCommit } from "@/components/apps/CommitP
 import { commitTargetId, commitToken, hasCommitToken } from "@/lib/support/commit-token";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
 import {
+  CaseStatusBadge,
   ChannelBadge,
   CHANNEL_LABEL,
   NONE,
@@ -67,7 +68,28 @@ import {
   TYPE_LABEL,
   timeAgo,
   useMemberNames,
+  useWorkspaceSlug,
 } from "@/components/support/shared";
+
+/** Timeline dot tone from the free-form event type — colour only where it is state. */
+function eventTone(type: string): Status {
+  const t = type.toLowerCase();
+  if (/breach|fail|error|reject/.test(t)) return "error";
+  if (/resolv|closed|done|complet|succe/.test(t)) return "ok";
+  if (/risk|reopen|escalat/.test(t)) return "warn";
+  if (/workflow|deploy|run/.test(t)) return "deploy";
+  return "neutral";
+}
+
+/** Label-left / value-right row inside a Panel. */
+function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex h-8 items-center justify-between gap-3 text-xs">
+      <span className="text-fg-subtle">{label}</span>
+      <span className="min-w-0 truncate text-foreground">{children}</span>
+    </div>
+  );
+}
 
 export default function SupportCaseDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -79,6 +101,7 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
   const tasksQuery = useSupportCaseTasks(id);
   const members = useMembers(activeWorkspaceId ?? "");
   const names = useMemberNames();
+  const slug = useWorkspaceSlug();
 
   const updateCase = useUpdateSupportCase();
   const addMessage = useAddSupportCaseMessage();
@@ -219,7 +242,7 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-3 p-6">
       <QueryState
         isLoading={caseQuery.isLoading}
         isError={caseQuery.isError}
@@ -228,30 +251,33 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
       >
         {c && (
           <>
-            <div className="space-y-3">
+            <div className="space-y-2 pb-3">
               <Link
                 href="/support/inbox"
-                className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+                className="inline-flex items-center gap-1 text-xs text-fg-subtle transition-colors hover:text-foreground"
               >
-                <ArrowLeft className="h-3.5 w-3.5" />
+                <ArrowLeft className="size-3.5" />
                 Inbox
               </Link>
-              <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex flex-wrap items-end justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono text-sm text-muted-foreground">{c.key}</span>
-                    <Badge variant="outline" className="border-border/60 text-muted-foreground">
-                      {TYPE_LABEL[c.type]}
-                    </Badge>
+                  <Eyebrow>
+                    support · <span className="tabular-nums">{c.key}</span>
+                  </Eyebrow>
+                  <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">{c.title}</h1>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                    <CaseStatusBadge status={c.status} />
+                    <Pill className="h-5 px-2 py-0 text-[11px]">{TYPE_LABEL[c.type]}</Pill>
                     <SeverityBadge severity={c.severity} />
                     <SlaBadge state={c.sla.firstResponse} />
                     <SlaBadge state={c.sla.resolution} />
+                    <Meta
+                      parts={[
+                        `opened ${timeAgo(c.createdAt)} via ${c.channel}`,
+                        c.createdBy ? `by ${names.get(c.createdBy) ?? "member"}` : null,
+                      ]}
+                    />
                   </div>
-                  <h1 className="mt-1 text-2xl font-bold tracking-tight">{c.title}</h1>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Opened {timeAgo(c.createdAt)} via {c.channel}
-                    {c.createdBy ? ` by ${names.get(c.createdBy) ?? "member"}` : ""}
-                  </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <ExplainWithAssistant
@@ -312,30 +338,26 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
               </div>
             </div>
 
-            <div className="grid gap-6 lg:grid-cols-3">
+            <div className="grid gap-3 lg:grid-cols-3">
               {/* left column — conversation + timeline */}
-              <div className="space-y-6 lg:col-span-2">
+              <div className="min-w-0 space-y-3 lg:col-span-2">
+                <Frame
+                  crumbs={[slug, "support", c.key, "conversation"]}
+                  right={
+                    <Meta
+                      parts={[
+                        messagesQuery.data ? `${messagesQuery.data.items.length} messages` : null,
+                        "oldest first",
+                      ]}
+                    />
+                  }
+                >
                 {c.description && (
-                  <Card>
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm">Description</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <p className="whitespace-pre-wrap text-sm text-muted-foreground">
-                        {c.description}
-                      </p>
-                    </CardContent>
-                  </Card>
+                  <Panel title="Description">
+                    <p className="whitespace-pre-wrap text-[13px] text-muted-foreground">{c.description}</p>
+                  </Panel>
                 )}
 
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="flex items-center gap-2 text-sm">
-                      <MessageSquare className="h-4 w-4" />
-                      Conversation
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
                     <QueryState
                       isLoading={messagesQuery.isLoading}
                       isError={messagesQuery.isError}
@@ -346,56 +368,67 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
                       emptyText="Replies and internal notes appear here."
                       onRetry={() => messagesQuery.refetch()}
                     >
-                      <div className="space-y-3">
+                      <div className="space-y-2">
+                        {/* inbound on elev-2, our replies one step up on elev-3 and
+                            indented, internal notes dashed with a warn chip — surface
+                            and a chip carry the difference, never a coloured card */}
                         {(messagesQuery.data?.items ?? []).map((m) => (
                           <div
                             key={m.id}
-                            className={`rounded-lg border p-3 ${
+                            className={cn(
+                              "rounded-lg border p-3",
                               m.direction === "internal"
-                                ? "border-warn/30 bg-warn/5"
+                                ? "border-dashed border-border-strong bg-elev-2"
                                 : m.direction === "inbound"
-                                  ? "border-border/60 bg-muted/40"
-                                  : "border-primary/30 bg-primary/5"
-                            }`}
+                                  ? "mr-8 border-border bg-elev-2"
+                                  : "ml-8 border-border bg-elev-3",
+                            )}
                           >
-                            <div className="mb-1 flex items-center justify-between gap-2">
-                              <span className="flex items-center gap-2 text-xs font-medium">
-                                {m.authorName || m.authorType}
-                                {m.direction === "internal" && (
-                                  <span className="text-warn">internal note</span>
-                                )}
+                            <div className="mb-1.5 flex items-center justify-between gap-2">
+                              <span className="flex min-w-0 items-center gap-2 text-xs font-medium text-foreground">
+                                <span className="truncate">{m.authorName || m.authorType}</span>
+                                {m.direction === "internal" && <StatusPill status="warn">internal note</StatusPill>}
                                 {m.channel !== "manual" && <ChannelBadge channel={m.channel} />}
                               </span>
-                              <span className="text-xs text-muted-foreground">
+                              <span className="shrink-0 tabular-nums text-[11px] text-fg-subtle">
                                 {timeAgo(m.createdAt)}
                               </span>
                             </div>
                             <CommitTokenText
                               text={m.body}
                               snapshots={commitSnapshots}
-                              className="whitespace-pre-wrap text-sm"
+                              className="whitespace-pre-wrap text-[13px] text-muted-foreground"
                             />
                           </div>
                         ))}
                       </div>
                     </QueryState>
 
-                    <div className="space-y-2 border-t border-border/60 pt-4">
+                    <div className="space-y-2 border-t border-border pt-3">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          size="sm"
-                          variant={draftDirection === "internal" ? "default" : "outline"}
-                          onClick={() => setDraftDirection("internal")}
-                        >
-                          Internal note
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant={draftDirection === "outbound" ? "default" : "outline"}
-                          onClick={() => setDraftDirection("outbound")}
-                        >
-                          Reply to customer
-                        </Button>
+                        <div className="inline-flex items-center gap-0.5 rounded-md border border-border bg-elev-2 p-0.5">
+                          {(
+                            [
+                              ["internal", "Internal note"],
+                              ["outbound", "Reply to customer"],
+                            ] as const
+                          ).map(([dir, label]) => (
+                            <button
+                              key={dir}
+                              type="button"
+                              aria-pressed={draftDirection === dir}
+                              onClick={() => setDraftDirection(dir)}
+                              className={cn(
+                                "rounded px-2.5 py-1 text-xs transition-colors duration-200",
+                                draftDirection === dir
+                                  ? "bg-elev-3 text-foreground"
+                                  : "text-fg-subtle hover:text-foreground",
+                              )}
+                            >
+                              {label}
+                            </button>
+                          ))}
+                        </div>
                         {draftDirection === "outbound" && enabledChannels.length > 0 && (
                           <Select
                             value={effectiveChannelId ?? NONE}
@@ -428,12 +461,12 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
                         }
                       />
                       {draftDirection === "internal" ? (
-                        <p className="text-xs text-muted-foreground">
-                          Press <kbd className="rounded border border-border/60 px-1">/</kbd> to reference a commit.
+                        <p className="text-[11px] text-fg-subtle">
+                          Press <kbd className="rounded border border-border bg-elev-2 px-1 font-mono">/</kbd> to reference a commit.
                           Customers never see internal notes.
                         </p>
                       ) : (
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-[11px] text-fg-subtle">
                           Commit references are internal-only and cannot be sent to a customer.
                         </p>
                       )}
@@ -441,7 +474,7 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
                         {/* the server refuses this too — said here so it is not a surprise
                             at send time, and never by silently editing what they wrote */}
                         {draftDirection === "outbound" && draftHasCommit && (
-                          <span className="text-xs text-destructive">
+                          <span className="text-xs text-error">
                             Remove the commit reference before replying to the customer.
                           </span>
                         )}
@@ -460,22 +493,17 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
                         </Button>
                       </div>
                     </div>
-                  </CardContent>
-                </Card>
+                </Frame>
 
                 <EvidenceViewer caseId={id} />
 
                 {/* Phase 6 — correlated logs / traces / deployments / alerts */}
                 <CaseTechnicalPanel caseId={id} />
 
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="flex items-center gap-2 text-sm">
-                      <Clock className="h-4 w-4" />
-                      Timeline
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
+                <Frame
+                  crumbs={[slug, "support", c.key, "timeline"]}
+                  right={<Clock className="size-3.5 text-fg-subtle" />}
+                >
                     <QueryState
                       isLoading={timelineQuery.isLoading}
                       isError={timelineQuery.isError}
@@ -485,132 +513,130 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
                       emptyText="Case activity appears here."
                       onRetry={() => timelineQuery.refetch()}
                     >
-                      <div className="space-y-0">
+                      <ol>
                         {(timelineQuery.data?.items ?? []).map((ev) => (
-                          <div key={ev.id} className="flex gap-3 pb-4 last:pb-0">
-                            <div className="flex flex-col items-center">
-                              <span className="mt-1 h-2 w-2 rounded-full bg-primary" />
-                              <span className="w-px flex-1 bg-border/60" />
+                          <li key={ev.id} className="group flex gap-3">
+                            <div className="flex w-1.5 flex-col items-center">
+                              <StatusDot status={eventTone(ev.type)} className="mt-1.5" />
+                              <span className="w-px flex-1 bg-border group-last:hidden" />
                             </div>
-                            <div className="min-w-0 pb-1">
-                              <p className="text-sm">{ev.message || ev.type}</p>
-                              <p className="text-xs text-muted-foreground">
-                                {ev.actorName || "system"} · {timeAgo(ev.createdAt)}
-                              </p>
+                            <div className="min-w-0 pb-3 group-last:pb-0">
+                              <p className="text-[13px] text-foreground">{ev.message || ev.type}</p>
+                              <Meta parts={[ev.actorName || "system", timeAgo(ev.createdAt)]} />
                             </div>
-                          </div>
+                          </li>
                         ))}
-                      </div>
+                      </ol>
                     </QueryState>
-                  </CardContent>
-                </Card>
+                </Frame>
               </div>
 
               {/* right column — details, SLA, tasks */}
-              <div className="space-y-6">
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm">Details</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-2 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Customer</span>
+              <div className="min-w-0 space-y-3">
+                <Panel title="Details">
+                  <div className="divide-y divide-border">
+                    <DetailRow label="Customer">
                       {c.customerId ? (
                         <Link
                           href={`/support/customers/${c.customerId}`}
-                          className="font-medium hover:text-primary"
+                          className="transition-colors hover:text-primary"
                         >
                           {customerQuery.data?.name ?? "view"}
                         </Link>
                       ) : (
-                        <span>—</span>
+                        <span className="text-fg-subtle">—</span>
                       )}
-                    </div>
+                    </DetailRow>
                     {c.applicationId && (
-                      <div className="flex justify-between gap-3">
-                        <span className="text-muted-foreground">Application</span>
-                        <Link
-                          href={`/apps/${c.applicationId}`}
-                          className="truncate font-medium hover:text-primary"
-                        >
+                      <DetailRow label="Application">
+                        <Link href={`/apps/${c.applicationId}`} className="transition-colors hover:text-primary">
                           {applicationQuery.data?.name ?? "view"}
                         </Link>
-                      </div>
+                      </DetailRow>
                     )}
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Priority</span>
+                    <DetailRow label="Priority">
                       <PriorityBadge priority={c.priority} />
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Severity</span>
+                    </DetailRow>
+                    <DetailRow label="Severity">
                       <SeverityBadge severity={c.severity} />
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Channel</span>
+                    </DetailRow>
+                    <DetailRow label="Channel">
                       <ChannelBadge channel={c.channel} />
+                    </DetailRow>
+                  </div>
+                  {c.tags.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {c.tags.map((t) => (
+                        <Pill key={t} className="h-5 px-2 py-0 text-[11px]">
+                          {t}
+                        </Pill>
+                      ))}
                     </div>
-                    {c.tags.length > 0 && (
-                      <div className="flex flex-wrap gap-1 pt-1">
-                        {c.tags.map((t) => (
-                          <Badge key={t} variant="secondary">
-                            {t}
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
+                  )}
+                </Panel>
 
                 <CaseAiPanel caseRow={c} />
 
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm">SLA</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-2 text-sm">
-                    <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground">First response</span>
-                      <div className="flex items-center gap-2">
-                        <SlaBadge state={c.sla.firstResponse} />
-                        {c.sla.firstResponse === "none" && <span>—</span>}
+                <Panel title="SLA" icon={<Clock />}>
+                  <div className="space-y-2">
+                    <div>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-fg-subtle">First response</span>
+                        <div className="flex items-center gap-2">
+                          <SlaBadge state={c.sla.firstResponse} />
+                          {c.sla.firstResponse === "none" && <span className="text-fg-subtle">—</span>}
+                        </div>
                       </div>
+                      {c.firstResponseDueAt && (
+                        <Meta
+                          className="mt-1 block"
+                          parts={[
+                            `due ${timeAgo(c.firstResponseDueAt)}`,
+                            c.firstResponseAt ? `responded ${timeAgo(c.firstResponseAt)}` : null,
+                          ]}
+                        />
+                      )}
                     </div>
-                    {c.firstResponseDueAt && (
-                      <p className="text-xs text-muted-foreground">
-                        due {timeAgo(c.firstResponseDueAt)}
-                        {c.firstResponseAt ? ` · responded ${timeAgo(c.firstResponseAt)}` : ""}
-                      </p>
-                    )}
-                    <div className="flex items-center justify-between pt-1">
-                      <span className="text-muted-foreground">Resolution</span>
-                      <div className="flex items-center gap-2">
-                        <SlaBadge state={c.sla.resolution} />
-                        {c.sla.resolution === "none" && <span>—</span>}
+                    <div className="border-t border-border pt-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-fg-subtle">Resolution</span>
+                        <div className="flex items-center gap-2">
+                          <SlaBadge state={c.sla.resolution} />
+                          {c.sla.resolution === "none" && <span className="text-fg-subtle">—</span>}
+                        </div>
                       </div>
+                      {c.resolutionDueAt && (
+                        <Meta
+                          className="mt-1 block"
+                          parts={[
+                            `due ${timeAgo(c.resolutionDueAt)}`,
+                            c.resolvedAt ? `resolved ${timeAgo(c.resolvedAt)}` : null,
+                          ]}
+                        />
+                      )}
                     </div>
-                    {c.resolutionDueAt && (
-                      <p className="text-xs text-muted-foreground">
-                        due {timeAgo(c.resolutionDueAt)}
-                        {c.resolvedAt ? ` · resolved ${timeAgo(c.resolvedAt)}` : ""}
-                      </p>
-                    )}
-                  </CardContent>
-                </Card>
+                  </div>
+                </Panel>
 
                 {/* Phase 5 — workflow runs on this case + run-by-hand */}
                 <CaseAutomationPanel caseId={id} />
 
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="flex items-center gap-2 text-sm">
-                      <ListChecks className="h-4 w-4" />
-                      Tasks
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <div className="space-y-1">
+                <Panel
+                  title="Tasks"
+                  icon={<ListChecks />}
+                  meta={
+                    tasksQuery.data
+                      ? `${tasksQuery.data.items.filter((t) => t.status === "done").length} / ${tasksQuery.data.items.length} done`
+                      : undefined
+                  }
+                >
+                  <div className="space-y-3">
+                    <div className="-mx-1">
                       {(tasksQuery.data?.items ?? []).map((t) => (
-                        <div key={t.id} className="group flex items-center gap-2 py-1">
+                        <div
+                          key={t.id}
+                          className="group flex items-center gap-2 rounded-md px-1 py-1.5 transition-colors hover:bg-elev-3"
+                        >
                           <button
                             onClick={() =>
                               void updateTask
@@ -625,14 +651,14 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
                             className="shrink-0"
                           >
                             {t.status === "done" ? (
-                              <CheckCircle2 className="h-4 w-4 text-ok" />
+                              <CheckCircle2 className="size-3.5 text-ok" />
                             ) : (
-                              <Circle className="h-4 w-4 text-muted-foreground" />
+                              <Circle className="size-3.5 text-fg-subtle" />
                             )}
                           </button>
                           <span
-                            className={`flex-1 text-sm ${
-                              t.status === "done" ? "text-muted-foreground line-through" : ""
+                            className={`flex-1 text-xs ${
+                              t.status === "done" ? "text-fg-subtle line-through" : "text-foreground"
                             }`}
                           >
                             {t.title}
@@ -647,34 +673,31 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
                             }
                             className="opacity-0 transition-opacity group-hover:opacity-100"
                           >
-                            <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-destructive" />
+                            <Trash2 className="size-3.5 text-fg-subtle hover:text-error" />
                           </button>
                         </div>
                       ))}
                       {(tasksQuery.data?.items.length ?? 0) === 0 && (
-                        <p className="text-sm text-muted-foreground">No tasks yet.</p>
+                        <p className="px-1 text-[13px] text-muted-foreground">No tasks yet.</p>
                       )}
                     </div>
                     <div className="flex items-center gap-2">
                       <Input
-                        className="h-8 text-sm"
+                        className="h-8 text-[13px]"
                         placeholder="Add a task…"
                         value={taskTitle}
                         onChange={(e) => setTaskTitle(e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && void createTask()}
                       />
                       <Button size="sm" variant="outline" onClick={() => void createTask()}>
-                        <Plus className="h-4 w-4" />
+                        <Plus className="size-4" />
                       </Button>
                     </div>
-                  </CardContent>
-                </Card>
+                  </div>
+                </Panel>
 
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm">Resolution</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-2">
+                <Panel title="Resolution">
+                  <div className="space-y-2">
                     <Textarea
                       ref={resolutionBox}
                       rows={3}
@@ -689,10 +712,10 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
                       <CommitTokenText
                         text={resolution ?? c.resolutionSummary}
                         snapshots={commitSnapshots}
-                        className="whitespace-pre-wrap rounded-lg border border-border/60 bg-muted/30 p-2 text-xs"
+                        className="whitespace-pre-wrap rounded-md border border-border bg-card p-2 text-xs text-muted-foreground"
                       />
                     )}
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-[11px] text-fg-subtle">
                       Commit references are stripped from what the customer sees in the portal.
                     </p>
                     <div className="flex justify-end gap-2">
@@ -708,6 +731,7 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
                       {c.status !== "resolved" && c.status !== "closed" && (
                         <Button
                           size="sm"
+                          className="cta"
                           onClick={() =>
                             void patch({
                               status: "resolved",
@@ -719,8 +743,8 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
                         </Button>
                       )}
                     </div>
-                  </CardContent>
-                </Card>
+                  </div>
+                </Panel>
               </div>
             </div>
 

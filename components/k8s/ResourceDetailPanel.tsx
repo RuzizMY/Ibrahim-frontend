@@ -12,6 +12,7 @@ import { useState } from "react";
 import { Loader2, RefreshCw, TerminalSquare } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
+import { Meta, Panel } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { JsonViewer } from "@/components/ui/json-viewer";
 import { Label } from "@/components/ui/label";
@@ -53,9 +54,9 @@ const VERB_LABEL: Record<K8sVerb, string> = {
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 py-1">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="truncate text-right text-sm">{value ?? "—"}</span>
+    <div className="flex items-baseline justify-between gap-4 py-1 text-xs">
+      <span className="text-[11px] text-fg-subtle">{label}</span>
+      <span className="truncate text-right tabular-nums text-foreground">{value ?? "—"}</span>
     </div>
   );
 }
@@ -63,22 +64,20 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 function ContainerRow({ container }: { container: PodContainerSummary }) {
   const bad = !container.ready || container.restartCount > 0;
   return (
-    <div className="rounded-lg border border-border/60 p-3 space-y-1">
+    <Panel>
       <div className="flex items-center justify-between gap-2">
-        <span className="font-medium text-sm">{container.name}</span>
+        <span className="truncate text-xs font-medium text-foreground">{container.name}</span>
         <StatusBadge status={container.ready ? "Ready" : (container.reason ?? container.state ?? "NotReady")} />
       </div>
-      <p className="font-mono text-xs text-muted-foreground break-all">{container.image ?? "—"}</p>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+      <p className="mt-1.5 break-all text-[11px] text-muted-foreground">{container.image ?? "—"}</p>
+      <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 tabular-nums text-[11px] text-fg-subtle">
         <span className={cn(container.restartCount > 0 && "text-warn")}>
           restarts {container.restartCount}
         </span>
-        {container.exitCode !== null && <span className={cn(bad && "text-destructive")}>exit {container.exitCode}</span>}
-        {container.lastTerminationReason && (
-          <span className="text-muted-foreground">last: {container.lastTerminationReason}</span>
-        )}
+        {container.exitCode !== null && <span className={cn(bad && "text-error")}>exit {container.exitCode}</span>}
+        {container.lastTerminationReason && <span>last: {container.lastTerminationReason}</span>}
       </div>
-    </div>
+    </Panel>
   );
 }
 
@@ -97,7 +96,7 @@ function LogsTab({ clusterId, namespace, pod, containers }: { clusterId: string;
     <div className="space-y-2">
       <div className="flex items-end gap-2">
         <div className="flex-1 space-y-1">
-          <Label className="text-xs text-muted-foreground">Container</Label>
+          <Label className="text-[11px] font-normal text-fg-subtle">Container</Label>
           <Select value={container} onValueChange={(v) => setContainer(v ?? "")}>
             <SelectTrigger size="sm">
               <SelectValue />
@@ -121,8 +120,8 @@ function LogsTab({ clusterId, namespace, pod, containers }: { clusterId: string;
         >
           Previous
         </Button>
-        <Button variant="ghost" size="icon" onClick={() => logs.refetch()} title="Refresh">
-          {logs.isFetching ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+        <Button variant="ghost" size="icon-sm" onClick={() => logs.refetch()} title="Refresh">
+          {logs.isFetching ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
         </Button>
       </div>
       <QueryState
@@ -133,7 +132,7 @@ function LogsTab({ clusterId, namespace, pod, containers }: { clusterId: string;
         emptyTitle="No log output"
         emptyText={previous ? "This container has no previous instance." : "The container has not written anything yet."}
       >
-        <pre className="max-h-96 overflow-auto rounded-lg bg-muted/50 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap">
+        <pre className="max-h-96 overflow-auto rounded-lg border border-border bg-card p-3 font-mono text-[11px] leading-5 whitespace-pre-wrap text-muted-foreground">
           {logs.data?.logs}
         </pre>
       </QueryState>
@@ -156,23 +155,23 @@ export function ResourceDetailPanel({ clusterId, kind, namespace, name, onNaviga
   const containers = (summary?.detail.containers as PodContainerSummary[] | undefined) ?? [];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <QueryState isLoading={detail.isLoading} isError={detail.isError} error={detail.error}>
         {summary && (
           <>
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <StatusBadge status={summary.status} />
-                <span className="text-xs text-muted-foreground">{relTime(summary.createdAt)} old</span>
+                <span className="tabular-nums text-[11px] text-fg-subtle">{relTime(summary.createdAt)} old</span>
               </div>
-              <div className="rounded-lg border border-border/60 p-3">
+              <Panel className="py-2">
                 <Field label="Kind" value={summary.kind} />
                 <Field label="Namespace" value={summary.namespace ?? "cluster-scoped"} />
                 {isPod && <Field label="Node" value={String(summary.detail.nodeName ?? "—")} />}
                 {isPod && <Field label="Pod IP" value={String(summary.detail.podIP ?? "—")} />}
                 {isPod && <Field label="Ready" value={String(summary.detail.ready ?? "—")} />}
                 {isPod && <Field label="Restarts" value={String(summary.detail.restarts ?? 0)} />}
-              </div>
+              </Panel>
             </div>
 
             {/* actions before the tabs: during an incident the reason for opening
@@ -181,9 +180,9 @@ export function ResourceDetailPanel({ clusterId, kind, namespace, name, onNaviga
               {verbsForKind(kind).map((verb) => (
                 <Button
                   key={verb}
-                  variant={verb === "delete" || verb === "drain" ? "outline" : "default"}
+                  variant="outline"
                   size="sm"
-                  className={cn((verb === "delete" || verb === "drain") && "border-destructive/50 text-destructive")}
+                  className={cn((verb === "delete" || verb === "drain") && "text-error hover:bg-error/12 hover:text-error")}
                   onClick={() =>
                     setOperation({
                       verb,
@@ -209,7 +208,7 @@ export function ResourceDetailPanel({ clusterId, kind, namespace, name, onNaviga
                     })
                   }
                 >
-                  <TerminalSquare className="mr-1.5 h-3.5 w-3.5" />
+                  <TerminalSquare className="mr-1.5 size-3.5" />
                   Shell
                 </Button>
               )}
@@ -217,7 +216,7 @@ export function ResourceDetailPanel({ clusterId, kind, namespace, name, onNaviga
 
             {(owners.data?.items.length ?? 0) > 0 && (
               <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground">Owned by</Label>
+                <Label className="text-[11px] font-normal text-fg-subtle">Owned by</Label>
                 <div className="flex flex-wrap gap-2">
                   {owners.data!.items.map((o) => (
                     <Button
@@ -264,21 +263,23 @@ export function ResourceDetailPanel({ clusterId, kind, namespace, name, onNaviga
                   emptyTitle="No events"
                   emptyText="The cluster has nothing recent to say about this object."
                 >
-                  <div className="space-y-2">
+                  <ul>
                     {(events.data?.items ?? []).map((ev) => (
-                      <div key={ev.uid || `${ev.name}`} className="rounded-lg border border-border/60 p-2 space-y-1">
+                      <li key={ev.uid || `${ev.name}`} className="space-y-1 border-b border-border py-2.5 last:border-b-0">
                         <div className="flex items-center justify-between gap-2">
-                          <StatusBadge status={String(ev.detail.type ?? "Normal")} />
-                          <span className="text-xs text-muted-foreground">
-                            {relTime(ev.detail.lastTimestamp as string | null)} ago
-                            {Number(ev.detail.count ?? 1) > 1 ? ` ×${ev.detail.count}` : ""}
-                          </span>
+                          <StatusBadge status={String(ev.detail.type ?? "Normal")} fixed />
+                          <Meta
+                            parts={[
+                              `${relTime(ev.detail.lastTimestamp as string | null)} ago`,
+                              Number(ev.detail.count ?? 1) > 1 ? `×${ev.detail.count}` : null,
+                            ]}
+                          />
                         </div>
-                        <p className="text-xs font-medium">{String(ev.detail.reason ?? "")}</p>
+                        <p className="text-xs text-foreground">{String(ev.detail.reason ?? "")}</p>
                         <p className="text-xs text-muted-foreground">{String(ev.detail.message ?? "")}</p>
-                      </div>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 </QueryState>
               </TabsContent>
 
@@ -289,7 +290,7 @@ export function ResourceDetailPanel({ clusterId, kind, namespace, name, onNaviga
               )}
 
               <TabsContent value="yaml" className="pt-3">
-                <div className="max-h-96 overflow-auto rounded-lg bg-muted/50 p-3">
+                <div className="max-h-96 overflow-auto rounded-lg border border-border bg-card p-3">
                   <JsonViewer data={detail.data?.object} initiallyExpanded={false} />
                 </div>
               </TabsContent>

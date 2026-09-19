@@ -8,20 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import {
-  Activity,
-  Database,
-  GitBranch,
-  HardDrive,
-  LayoutDashboard,
-  RefreshCw,
-  Search,
-  Server,
-  Terminal,
-  Timer,
-} from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Database, LayoutDashboard, RefreshCw, Search, Terminal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -29,7 +16,18 @@ import { QueryState } from "@/components/api/QueryState";
 import { api, isApiError } from "@/lib/api";
 import { useDataSource } from "@/hooks/api/useDataSources";
 import { useLayoutStore } from "@/lib/store";
-import { cn } from "@/lib/utils";
+import { useWorkspaceSlug } from "@/lib/auth-store";
+import {
+  Eyebrow,
+  Frame,
+  KpiRow,
+  KpiTile,
+  Meta,
+  PanelHeader,
+  StatusPill,
+  statusTone,
+  type Status,
+} from "@/components/ops";
 
 // ─── payload helpers (the ES proxy returns raw cat/cluster shapes) ──────────
 
@@ -90,53 +88,13 @@ function parseIndex(item: unknown): IndexRow {
   };
 }
 
-const HEALTH_CLASS: Record<string, string> = {
-  green: "border-ok text-ok",
-  yellow: "border-warn text-warn",
-  red: "border-destructive text-destructive",
-  unknown: "border-border text-muted-foreground",
-};
-
-const STATUS_COLOR: Record<string, string> = {
-  green: "text-ok",
-  yellow: "text-warn",
-  red: "text-destructive",
-  unknown: "text-muted-foreground",
-};
-
-function StatCard({
-  title,
-  value,
-  hint,
-  icon: Icon,
-  valueClass,
-}: {
-  title: string;
-  value: string | number;
-  hint?: string;
-  icon: typeof Database;
-  valueClass?: string;
-}) {
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        <Icon className={cn("h-4 w-4 text-muted-foreground", valueClass)} />
-      </CardHeader>
-      <CardContent>
-        <div className={cn("text-2xl font-bold", valueClass)}>{value}</div>
-        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-      </CardContent>
-    </Card>
-  );
-}
-
 export default function EsConnectionOverviewPage() {
   const params = useParams<{ id: string }>();
   const sourceId = params?.id ?? "";
   const router = useRouter();
   const { setSelection } = useLayoutStore();
   const [search, setSearch] = useState("");
+  const workspaceSlug = useWorkspaceSlug();
 
   // Landing here IS selecting the connection, so the ES sub-pages that read the
   // layout store (Discover, Dashboard, Console) follow along.
@@ -199,185 +157,171 @@ export default function EsConnectionOverviewPage() {
   const source = sourceQ.data;
   const nodeUrl = readStr(toRecord(source?.config), "url", "node", "host");
 
+  const connectionTone: Status =
+    source?.status === "connected" ? "ok" : source?.status === "error" ? "error" : "warn";
+  const clusterTone = statusTone(clusterStatus);
+  const unassigned = toNumber(health.unassigned_shards);
+
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-3 p-6">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-3">
-            <h1 className="text-3xl font-bold tracking-tight">{source?.name ?? "Connection"}</h1>
-            <Badge
-              variant="outline"
-              className={
-                source?.status === "connected"
-                  ? "border-ok text-ok"
-                  : source?.status === "error"
-                  ? "border-destructive text-destructive"
-                  : "border-warn text-warn"
-              }
-            >
-              {source?.status ?? "unknown"}
-            </Badge>
+      <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
+        <div className="min-w-0">
+          <Eyebrow>data · elasticsearch</Eyebrow>
+          <div className="mt-1.5 flex items-center gap-2.5">
+            <h1 className="truncate text-2xl font-semibold tracking-tight">{source?.name ?? "Connection"}</h1>
+            <StatusPill status={connectionTone}>{source?.status ?? "unknown"}</StatusPill>
           </div>
-          <p className="text-muted-foreground font-mono text-sm">
-            {nodeUrl || "Elasticsearch connection"}
-          </p>
-          {source?.statusMessage && (
-            <p className="text-xs text-destructive">{source.statusMessage}</p>
-          )}
+          <p className="mt-1 text-[13px] text-muted-foreground">{nodeUrl || "Elasticsearch connection"}</p>
+          {source?.statusMessage && <p className="mt-1 text-xs text-error">{source.statusMessage}</p>}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={refreshAll}>
-            <RefreshCw className="h-3.5 w-3.5" />
+            <RefreshCw className="size-3.5" />
             Refresh
           </Button>
           <Button variant="outline" size="sm" render={<Link href="/elasticsearch/discover" />}>
-            <Search className="h-3.5 w-3.5" />
+            <Search className="size-3.5" />
             Discover
           </Button>
           <Button variant="outline" size="sm" render={<Link href="/elasticsearch/dashboard" />}>
-            <LayoutDashboard className="h-3.5 w-3.5" />
+            <LayoutDashboard className="size-3.5" />
             Dashboard
           </Button>
           <Button variant="outline" size="sm" render={<Link href="/elasticsearch/console" />}>
-            <Terminal className="h-3.5 w-3.5" />
+            <Terminal className="size-3.5" />
             Console
           </Button>
         </div>
       </div>
 
       {/* Cluster summary */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title="Cluster Status"
-          value={clusterStatus}
+      <KpiRow>
+        <KpiTile
+          label="Cluster status"
+          status={clusterTone}
+          value={<StatusPill status={clusterTone} className="h-6 px-2.5 text-sm">{clusterStatus}</StatusPill>}
           hint={`${toNumber(health.number_of_nodes)} nodes · ${toNumber(health.number_of_data_nodes)} data`}
-          icon={Activity}
-          valueClass={STATUS_COLOR[clusterStatus]}
         />
-        <StatCard
-          title="Indices"
+        <KpiTile
+          label="Indices"
           value={indices.length}
           hint={`${totals.byHealth.green} green · ${totals.byHealth.yellow} yellow · ${totals.byHealth.red} red`}
-          icon={Database}
         />
-        <StatCard
-          title="Documents"
-          value={totals.docs.toLocaleString()}
-          hint={formatBytes(totals.bytes) + " on disk"}
-          icon={HardDrive}
-        />
-        <StatCard
-          title="Shards"
+        <KpiTile label="Documents" value={totals.docs.toLocaleString()} hint={formatBytes(totals.bytes) + " on disk"} />
+        <KpiTile
+          label="Shards"
+          status={unassigned > 0 ? "error" : undefined}
           value={toNumber(health.active_shards)}
-          hint={`${toNumber(health.active_primary_shards)} primary · ${toNumber(health.unassigned_shards)} unassigned`}
-          icon={GitBranch}
+          hint={`${toNumber(health.active_primary_shards)} primary · ${unassigned} unassigned`}
         />
-      </div>
+      </KpiRow>
 
       {/* Search performance */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title="Queries"
+      <KpiRow>
+        <KpiTile
+          label="Queries"
           value={(statsQ.data?.queryTotal ?? 0).toLocaleString()}
           hint={`${(statsQ.data?.avgQueryLatencyMs ?? 0).toFixed(2)} ms avg`}
-          icon={Search}
         />
-        <StatCard
-          title="Fetches"
+        <KpiTile
+          label="Fetches"
           value={(statsQ.data?.fetchTotal ?? 0).toLocaleString()}
           hint={`${(statsQ.data?.avgFetchLatencyMs ?? 0).toFixed(2)} ms avg`}
-          icon={Timer}
         />
-        <StatCard
-          title="Relocating"
+        <KpiTile
+          label="Relocating"
           value={toNumber(health.relocating_shards)}
           hint={`${toNumber(health.initializing_shards)} initializing`}
-          icon={Server}
         />
-        <StatCard
-          title="Delayed Unassigned"
+        <KpiTile
+          label="Delayed unassigned"
           value={toNumber(health.delayed_unassigned_shards)}
           hint={`${toNumber(health.number_of_pending_tasks)} pending tasks`}
-          icon={Activity}
         />
-      </div>
+      </KpiRow>
 
       {/* Index inventory */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle>Indices</CardTitle>
-              <CardDescription>Every index on this connection, with its own health.</CardDescription>
-            </div>
-            <div className="relative w-64">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                type="search"
-                placeholder="Search indices..."
-                className="pl-8"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
+      <Frame
+        crumbs={[workspaceSlug, "elasticsearch", source?.name ?? sourceId, "indices"]}
+        right={indices.length > 0 ? <Meta parts={[`${filtered.length} of ${indices.length}`]} /> : undefined}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <PanelHeader
+            title="Indices"
+            meta="every index on this connection, with its own health"
+            className="min-w-0 flex-1"
+          />
+          <div className="relative w-64 shrink-0">
+            <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
+            <Input
+              type="search"
+              placeholder="Search indices..."
+              className="h-8 pl-8 text-xs"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
           </div>
-        </CardHeader>
-        <CardContent>
-          <QueryState
-            isLoading={indicesQ.isLoading}
-            isError={indicesQ.isError}
-            error={isApiError(indicesQ.error) ? indicesQ.error : undefined}
-            isEmpty={indices.length === 0}
-            emptyIcon={Database}
-            emptyTitle="No indices"
-            emptyText="This cluster has no indices to display."
-            onRetry={() => indicesQ.refetch()}
-          >
-            <Table>
+        </div>
+        <QueryState
+          isLoading={indicesQ.isLoading}
+          isError={indicesQ.isError}
+          error={isApiError(indicesQ.error) ? indicesQ.error : undefined}
+          isEmpty={indices.length === 0}
+          emptyIcon={Database}
+          emptyTitle="No indices"
+          emptyText="This cluster has no indices to display."
+          onRetry={() => indicesQ.refetch()}
+        >
+          <div className="-mx-3 -mb-3 overflow-x-auto border-t border-border sm:-mx-4 sm:-mb-4">
+            <Table className="text-xs">
               <TableHeader>
-                <TableRow>
-                  <TableHead>Index</TableHead>
-                  <TableHead>Health</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Docs</TableHead>
-                  <TableHead className="text-right">Size</TableHead>
-                  <TableHead className="text-right">Shards</TableHead>
-                  <TableHead className="text-right">Open</TableHead>
+                <TableRow className="text-[11px]">
+                  <TableHead className="px-3 font-normal text-fg-subtle sm:px-4">index</TableHead>
+                  <TableHead className="w-[100px] font-normal text-fg-subtle">health</TableHead>
+                  <TableHead className="font-normal text-fg-subtle">status</TableHead>
+                  <TableHead className="text-right font-normal text-fg-subtle">docs</TableHead>
+                  <TableHead className="text-right font-normal text-fg-subtle">size</TableHead>
+                  <TableHead className="text-right font-normal text-fg-subtle">shards</TableHead>
+                  <TableHead className="px-3 text-right font-normal text-fg-subtle sm:px-4">open</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filtered.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center h-24 text-muted-foreground">
+                    <TableCell colSpan={7} className="h-24 text-center text-[13px] text-fg-subtle">
                       No indices matching &quot;{search}&quot;
                     </TableCell>
                   </TableRow>
                 ) : (
                   filtered.map((idx) => (
-                    <TableRow key={idx.name} className="hover:bg-muted/50">
-                      <TableCell className="font-medium font-mono text-sm">{idx.name}</TableCell>
+                    <TableRow key={idx.name} className="transition-colors hover:bg-elev-3">
+                      <TableCell className="px-3 text-foreground sm:px-4">{idx.name}</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className={HEALTH_CLASS[idx.health] ?? HEALTH_CLASS.unknown}>
+                        <StatusPill status={statusTone(idx.health)} className="w-[74px] justify-center">
                           {idx.health}
-                        </Badge>
+                        </StatusPill>
                       </TableCell>
                       <TableCell className="text-muted-foreground">{idx.status || "—"}</TableCell>
-                      <TableCell className="text-right tabular-nums">{idx.docs.toLocaleString()}</TableCell>
-                      <TableCell className="text-right tabular-nums">{formatBytes(idx.sizeBytes)}</TableCell>
                       <TableCell className="text-right tabular-nums text-muted-foreground">
+                        {idx.docs.toLocaleString()}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums text-muted-foreground">
+                        {formatBytes(idx.sizeBytes)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums text-fg-subtle">
                         {idx.pri || "—"}
                         {idx.rep ? ` / ${idx.rep}` : ""}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="px-3 sm:px-4">
                         <div className="flex items-center justify-end gap-1">
                           <Button
                             variant="ghost"
                             size="sm"
                             onClick={() => openIndex(idx.name, "/elasticsearch/dashboard")}
                           >
-                            <LayoutDashboard className="h-3.5 w-3.5" />
+                            <LayoutDashboard className="size-3.5" />
                             Dashboard
                           </Button>
                           <Button
@@ -385,7 +329,7 @@ export default function EsConnectionOverviewPage() {
                             size="sm"
                             onClick={() => openIndex(idx.name, "/elasticsearch/discover")}
                           >
-                            <Search className="h-3.5 w-3.5" />
+                            <Search className="size-3.5" />
                             Discover
                           </Button>
                         </div>
@@ -395,9 +339,9 @@ export default function EsConnectionOverviewPage() {
                 )}
               </TableBody>
             </Table>
-          </QueryState>
-        </CardContent>
-      </Card>
+          </div>
+        </QueryState>
+      </Frame>
     </div>
   );
 }

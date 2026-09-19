@@ -8,10 +8,9 @@
 // not offered axis labels, and a form that reads no data is not offered a
 // dataset. A new panel type appears here without this file changing.
 
-import { Lock, LockOpen, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Lock, LockOpen, MousePointerClick, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState, Pill } from "@/components/ops";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -36,6 +35,9 @@ import type { CompareMode, VizPanelConfig, VizType } from "@/lib/viz-types";
 
 const COMPARE_MODES: CompareMode[] = ["overlay", "side-by-side", "normalized"];
 
+/** The rail's surface — a raised card like a Widget, sized to its content. */
+const RAIL_CLS = "surface-highlight h-fit rounded-xl border border-border bg-card p-4 text-[13px]";
+
 export interface PanelInspectorProps {
   panel: Panel | null;
   /** PLAN_12 D3 — cross-filter targets and "go to page" both name real panels */
@@ -57,16 +59,15 @@ export function PanelInspector({ panel, pages = [], onChange, onRemove }: PanelI
 
   if (!panel) {
     return (
-      <Card className="h-fit">
-        <CardHeader>
-          <CardTitle className="text-sm">Panel</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-xs text-muted-foreground">
-            Select a panel to edit its title, size and chart.
-          </p>
-        </CardContent>
-      </Card>
+      <div className={RAIL_CLS}>
+        <p className="text-xs font-medium text-foreground">Panel</p>
+        <EmptyState
+          className="px-3 py-8"
+          icon={<MousePointerClick />}
+          title="Nothing selected"
+          description="Select a panel to edit its title, size and chart."
+        />
+      </div>
     );
   }
 
@@ -120,16 +121,16 @@ export function PanelInspector({ panel, pages = [], onChange, onRemove }: PanelI
   const comparable = caps.axes && caps.metrics.max > 1;
 
   return (
-    <Card className="h-fit">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0">
-        <CardTitle className="text-sm">Panel</CardTitle>
-        <Badge variant="outline" className="text-[10px]">
+    <div className={RAIL_CLS}>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs font-medium text-foreground">Panel</p>
+        <Pill className="text-[11px]">
           {isInline ? def.label.toLowerCase() : "saved visualization"}
-        </Badge>
-      </CardHeader>
-      <CardContent className="space-y-4">
+        </Pill>
+      </div>
+      <div className="mt-4 space-y-4">
         <div className="space-y-1.5">
-          <Label className="text-xs">Title</Label>
+          <Label className="text-[11px] font-normal text-fg-subtle">Title</Label>
           <Input
             value={panel.title ?? ""}
             onChange={(e) => onChange({ title: e.target.value })}
@@ -140,7 +141,7 @@ export function PanelInspector({ panel, pages = [], onChange, onRemove }: PanelI
 
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1.5">
-            <Label className="text-xs">Width (of 12)</Label>
+            <Label className="text-[11px] font-normal text-fg-subtle">Width (of 12)</Label>
             <Input
               value={panel.layout.w}
               onChange={(e) => setSize("w", e.target.value)}
@@ -148,7 +149,7 @@ export function PanelInspector({ panel, pages = [], onChange, onRemove }: PanelI
             />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-xs">Height (rows)</Label>
+            <Label className="text-[11px] font-normal text-fg-subtle">Height (rows)</Label>
             <Input
               value={panel.layout.h}
               onChange={(e) => setSize("h", e.target.value)}
@@ -160,7 +161,7 @@ export function PanelInspector({ panel, pages = [], onChange, onRemove }: PanelI
         {isInline ? (
           <>
             <div className="space-y-1.5">
-              <Label className="text-xs">Panel type</Label>
+              <Label className="text-[11px] font-normal text-fg-subtle">Panel type</Label>
               <Select value={type} onValueChange={(v) => setType((v as VizType) ?? "bar")}>
                 <SelectTrigger className="h-8 w-full text-xs">
                   <SelectValue />
@@ -178,7 +179,7 @@ export function PanelInspector({ panel, pages = [], onChange, onRemove }: PanelI
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-[11px] text-muted-foreground">{def.hint}</p>
+              <p className="text-[11px] text-fg-subtle">{def.hint}</p>
             </div>
 
             {caps.data && datasetId && (
@@ -192,7 +193,7 @@ export function PanelInspector({ panel, pages = [], onChange, onRemove }: PanelI
             {showAxesPickers && (
               <>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">X axis</Label>
+                  <Label className="text-[11px] font-normal text-fg-subtle">X axis</Label>
                   <Select
                     value={inlineValue(panel, "xKey", "") || null}
                     onValueChange={(v) => setInline({ xKey: v ?? "" })}
@@ -211,9 +212,9 @@ export function PanelInspector({ panel, pages = [], onChange, onRemove }: PanelI
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Series</Label>
+                  <Label className="text-[11px] font-normal text-fg-subtle">Series</Label>
                   {metrics.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-[11px] text-fg-subtle">
                       This dataset has no metrics defined yet — the chart uses every numeric column it
                       gets back.
                     </p>
@@ -225,10 +226,10 @@ export function PanelInspector({ panel, pages = [], onChange, onRemove }: PanelI
                           type="button"
                           onClick={() => toggleSeries(field.key)}
                           className={cn(
-                            "cursor-pointer rounded-md border px-2 py-1 text-[11px] transition-colors",
+                            "cursor-pointer rounded-md border px-2 py-1 text-[11px] transition-colors duration-200",
                             seriesKeys.includes(field.key)
-                              ? "border-primary bg-primary/10 text-primary"
-                              : "border-border text-muted-foreground hover:bg-muted",
+                              ? "border-border-strong bg-elev-3 text-foreground"
+                              : "border-border text-fg-subtle hover:text-foreground",
                           )}
                         >
                           {field.label}
@@ -256,7 +257,7 @@ export function PanelInspector({ panel, pages = [], onChange, onRemove }: PanelI
 
             {comparable && (
               <div className="space-y-1.5">
-                <Label className="text-xs">Multiple series</Label>
+                <Label className="text-[11px] font-normal text-fg-subtle">Multiple series</Label>
                 <Select
                   value={inlineValue(panel, "compare", "overlay")}
                   onValueChange={(v) => setInline({ compare: (v as CompareMode) ?? "overlay" })}
@@ -277,8 +278,9 @@ export function PanelInspector({ panel, pages = [], onChange, onRemove }: PanelI
 
             {/* §11 chrome — only what this form can actually show. */}
             <div className="space-y-3 border-t border-border pt-3">
+              <p className="text-xs font-medium text-foreground">Display</p>
               <div className="space-y-1.5">
-                <Label className="text-xs">Subtitle</Label>
+                <Label className="text-[11px] font-normal text-fg-subtle">Subtitle</Label>
                 <Input
                   value={config.subtitle ?? ""}
                   onChange={(e) => setConfig({ subtitle: e.target.value })}
@@ -290,7 +292,7 @@ export function PanelInspector({ panel, pages = [], onChange, onRemove }: PanelI
               {caps.axes && (
                 <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1.5">
-                    <Label className="text-xs">X label</Label>
+                    <Label className="text-[11px] font-normal text-fg-subtle">X label</Label>
                     <Input
                       value={config.axis?.xLabel ?? ""}
                       onChange={(e) => setConfig({ axis: { ...config.axis, xLabel: e.target.value } })}
@@ -298,7 +300,7 @@ export function PanelInspector({ panel, pages = [], onChange, onRemove }: PanelI
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs">Y label</Label>
+                    <Label className="text-[11px] font-normal text-fg-subtle">Y label</Label>
                     <Input
                       value={config.axis?.yLabel ?? ""}
                       onChange={(e) => setConfig({ axis: { ...config.axis, yLabel: e.target.value } })}
@@ -353,9 +355,9 @@ export function PanelInspector({ panel, pages = [], onChange, onRemove }: PanelI
             </div>
           </>
         ) : (
-          <div className="rounded-md border border-border p-3">
-            <p className="text-xs font-medium">{vizQuery.data?.name ?? "Saved visualization"}</p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
+          <div className="rounded-lg border border-border bg-elev-2 p-3.5">
+            <p className="text-xs font-medium text-foreground">{vizQuery.data?.name ?? "Saved visualization"}</p>
+            <p className="mt-1 text-[11px] text-fg-subtle">
               Its chart type and axes are edited where it is defined, so every dashboard using it
               stays in step.
             </p>
@@ -370,18 +372,18 @@ export function PanelInspector({ panel, pages = [], onChange, onRemove }: PanelI
             onClick={() => onChange({ locked: !panel.locked })}
           >
             {panel.locked ? (
-              <LockOpen className="mr-2 h-3.5 w-3.5" />
+              <LockOpen className="mr-2 size-3.5" />
             ) : (
-              <Lock className="mr-2 h-3.5 w-3.5" />
+              <Lock className="mr-2 size-3.5" />
             )}
             {panel.locked ? "Unlock" : "Lock"}
           </Button>
-          <Button variant="outline" size="sm" className="text-destructive" onClick={onRemove}>
-            <Trash2 className="h-3.5 w-3.5" />
+          <Button variant="outline" size="sm" className="text-error" title="Remove panel" onClick={onRemove}>
+            <Trash2 className="size-3.5" />
           </Button>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }
 
@@ -399,8 +401,8 @@ function ChromeToggle({
       type="button"
       onClick={() => onToggle(!on)}
       className={cn(
-        "cursor-pointer rounded-md border px-2 py-1 text-[11px] transition-colors",
-        on ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted",
+        "cursor-pointer rounded-md border px-2 py-1 text-[11px] transition-colors duration-200",
+        on ? "border-border-strong bg-elev-3 text-foreground" : "border-border text-fg-subtle hover:text-foreground",
       )}
     >
       {label}

@@ -8,9 +8,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ExternalLink, Play, Workflow as WorkflowIcon } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Panel, StatusPill, statusTone, type Status } from "@/components/ops";
 import {
   Select,
   SelectContent,
@@ -25,25 +24,12 @@ import { useWorkflows } from "@/hooks/api/useWorkflows";
 import { timeAgo } from "@/components/support/shared";
 
 function RunStatusBadge({ status }: { status: string | undefined }) {
-  if (!status) {
-    return (
-      <Badge variant="outline" className="border-border text-muted-foreground">
-        unknown
-      </Badge>
-    );
-  }
-  const cls =
-    status === "success"
-      ? "border-ok text-ok"
-      : status === "error"
-        ? "border-destructive text-destructive"
-        : status === "running"
-          ? "border-warn text-warn"
-          : "border-border text-muted-foreground";
+  // running is in flight (deploy), not a warning — same vocabulary as the run pages
+  const tone: Status = !status ? "neutral" : status === "running" ? "deploy" : statusTone(status);
   return (
-    <Badge variant="outline" className={cls}>
-      {status}
-    </Badge>
+    <StatusPill status={tone} className="w-[64px] justify-center">
+      {status ?? "unknown"}
+    </StatusPill>
   );
 }
 
@@ -72,31 +58,25 @@ export function CaseAutomationPanel({ caseId }: { caseId: string }) {
   };
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-sm">
-          <WorkflowIcon className="h-4 w-4" />
-          Automation
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <Panel title="Automation" icon={<WorkflowIcon />} meta={runs.length > 0 ? `${runs.length} runs` : undefined}>
+      <div className="space-y-3">
         {runs.length === 0 ? (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-[13px] text-muted-foreground">
             No workflow has run for this case. Workflows with a Support trigger start here
             automatically; you can also run one by hand below.
           </p>
         ) : (
-          <div className="space-y-2">
+          <div className="-mx-1">
             {runs.map((entry) => (
               <div
                 key={entry.runId}
-                className="flex items-center justify-between gap-2 rounded-md border border-border/60 px-2.5 py-1.5"
+                className="flex items-center justify-between gap-2 rounded-md px-1 py-1.5 transition-colors hover:bg-elev-3"
               >
                 <div className="min-w-0">
-                  <div className="truncate text-xs font-medium">
+                  <div className="truncate text-xs text-foreground">
                     {entry.workflowName || "workflow"}
                   </div>
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="tabular-nums text-[11px] text-fg-subtle">
                     {entry.event ?? "event"} · {timeAgo(entry.run?.createdAt ?? "")}
                   </div>
                 </div>
@@ -105,9 +85,9 @@ export function CaseAutomationPanel({ caseId }: { caseId: string }) {
                   <Link
                     href={`/workflows/runs/${entry.runId}`}
                     title="Open run"
-                    className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                    className="inline-flex size-6 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-elev-3 hover:text-foreground"
                   >
-                    <ExternalLink className="h-3.5 w-3.5" />
+                    <ExternalLink className="size-3.5" />
                   </Link>
                 </div>
               </div>
@@ -136,16 +116,16 @@ export function CaseAutomationPanel({ caseId }: { caseId: string }) {
             disabled={!workflowId || runWorkflow.isPending}
             onClick={start}
           >
-            <Play className="mr-1 h-3.5 w-3.5" />
+            <Play className="size-3.5" />
             Run
           </Button>
         </div>
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-[11px] text-fg-subtle">
           The case is handed to the run as its input — tasks read it as{" "}
-          <span className="font-mono">{"{{ctx.caseId}}"}</span>, guards as{" "}
-          <span className="font-mono">ctx.priority</span>.
+          <code className="font-mono">{"{{ctx.caseId}}"}</code>, guards as{" "}
+          <code className="font-mono">ctx.priority</code>.
         </p>
-      </CardContent>
-    </Card>
+      </div>
+    </Panel>
   );
 }

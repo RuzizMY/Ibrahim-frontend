@@ -4,7 +4,6 @@
 // per-resource CloudWatch sparks where the provider exposes them.
 
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -29,35 +28,34 @@ import {
 } from "@/hooks/api/useCloudAccounts";
 import type { CloudAccount, CloudResource } from "@/lib/api/endpoints/cloud-accounts";
 import { AccountPicker, MiniChart, NoCloudAccounts } from "@/components/cloud/shared";
+import { EmptyState, Panel, StatusDot, StatusPill, statusTone } from "@/components/ops";
 
 // ── Resources + metrics ──
 
+/** Resource kind → icon. A kind is not a state, so the icon stays neutral (STYLING_WEB.md §2.2). */
 export const RES_META: Record<string, { icon: React.ElementType; color: string; bg: string }> = {
-  compute: { icon: Server, color: "text-sky-400", bg: "bg-sky-500/10" },
-  database: { icon: Database, color: "text-ok", bg: "bg-ok/10" },
-  storage: { icon: HardDrive, color: "text-warn", bg: "bg-warn/10" },
-  loadbalancer: { icon: GitFork, color: "text-blue-400", bg: "bg-blue-500/10" },
-  network: { icon: Network, color: "text-blue-400", bg: "bg-blue-500/10" },
-  cdn: { icon: Globe, color: "text-purple-400", bg: "bg-purple-500/10" },
-  serverless: { icon: Zap, color: "text-yellow-400", bg: "bg-yellow-500/10" },
-  other: { icon: Layers, color: "text-muted-foreground", bg: "bg-muted/40" },
+  compute: { icon: Server, color: "text-fg-subtle", bg: "bg-elev-2" },
+  database: { icon: Database, color: "text-fg-subtle", bg: "bg-elev-2" },
+  storage: { icon: HardDrive, color: "text-fg-subtle", bg: "bg-elev-2" },
+  loadbalancer: { icon: GitFork, color: "text-fg-subtle", bg: "bg-elev-2" },
+  network: { icon: Network, color: "text-fg-subtle", bg: "bg-elev-2" },
+  cdn: { icon: Globe, color: "text-fg-subtle", bg: "bg-elev-2" },
+  serverless: { icon: Zap, color: "text-fg-subtle", bg: "bg-elev-2" },
+  other: { icon: Layers, color: "text-fg-subtle", bg: "bg-elev-2" },
 };
 
 /** AWS-only CloudWatch spark (EC2 avg CPU, last 6h). */
 export function AwsMetricSpark({ accountId }: { accountId: string }) {
   const m = useCloudMetrics(accountId, { namespace: "AWS/EC2", metric: "CPUUtilization", stat: "Average", range: "6h" });
   if (m.isLoading) {
-    return <div className="h-[60px] flex items-center justify-center text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /></div>;
+    return <div className="flex h-[60px] items-center justify-center text-fg-subtle"><Loader2 className="size-4 animate-spin" /></div>;
   }
   if (m.isError || !m.data || m.data.points.length === 0) return null;
   const chartData = m.data.points.map((p) => ({ t: p.t.slice(11, 16), v: Math.round(p.value) }));
   return (
-    <div className="rounded-lg border border-border/60 bg-muted/20 p-2">
-      <div className="flex items-center gap-1 text-[10px] text-muted-foreground font-semibold uppercase tracking-wider mb-1">
-        <Activity className="h-3 w-3" /> EC2 CPU · avg · 6h
-      </div>
-      <MiniChart data={chartData} color="#38bdf8" />
-    </div>
+    <Panel title="EC2 CPU" meta="avg · 6h" icon={<Activity />}>
+      <MiniChart data={chartData} color="var(--chart-1)" />
+    </Panel>
   );
 }
 
@@ -132,21 +130,21 @@ export function resourceMetrics(r: CloudResource): MetricSpec[] {
   const svc = (r.metadata as Record<string, unknown> | undefined)?.service;
   if (r.type === "compute" && svc === "ec2") {
     return [
-      { namespace: "AWS/EC2", metric: "CPUUtilization", stat: "Average", dimensionName: "InstanceId", label: "CPU %", color: "#38bdf8" },
-      { namespace: "AWS/EC2", metric: "NetworkIn", stat: "Sum", dimensionName: "InstanceId", label: "Net In", color: "#a78bfa", bytes: true },
-      { namespace: "AWS/EC2", metric: "NetworkOut", stat: "Sum", dimensionName: "InstanceId", label: "Net Out", color: "#34d399", bytes: true },
+      { namespace: "AWS/EC2", metric: "CPUUtilization", stat: "Average", dimensionName: "InstanceId", label: "CPU %", color: "var(--chart-1)" },
+      { namespace: "AWS/EC2", metric: "NetworkIn", stat: "Sum", dimensionName: "InstanceId", label: "Net In", color: "var(--chart-2)", bytes: true },
+      { namespace: "AWS/EC2", metric: "NetworkOut", stat: "Sum", dimensionName: "InstanceId", label: "Net Out", color: "var(--chart-3)", bytes: true },
     ];
   }
   if (svc === "nat_gateway") {
     return [
-      { namespace: "AWS/NATGateway", metric: "BytesOutToDestination", stat: "Sum", dimensionName: "NatGatewayId", label: "Bytes Out", color: "#38bdf8", bytes: true },
-      { namespace: "AWS/NATGateway", metric: "ActiveConnectionCount", stat: "Maximum", dimensionName: "NatGatewayId", label: "Active Conn", color: "#a78bfa" },
+      { namespace: "AWS/NATGateway", metric: "BytesOutToDestination", stat: "Sum", dimensionName: "NatGatewayId", label: "Bytes Out", color: "var(--chart-1)", bytes: true },
+      { namespace: "AWS/NATGateway", metric: "ActiveConnectionCount", stat: "Maximum", dimensionName: "NatGatewayId", label: "Active Conn", color: "var(--chart-2)" },
     ];
   }
   if (r.type === "database" && svc === "rds") {
     return [
-      { namespace: "AWS/RDS", metric: "CPUUtilization", stat: "Average", dimensionName: "DBInstanceIdentifier", label: "CPU %", color: "#38bdf8" },
-      { namespace: "AWS/RDS", metric: "DatabaseConnections", stat: "Average", dimensionName: "DBInstanceIdentifier", label: "Conns", color: "#34d399" },
+      { namespace: "AWS/RDS", metric: "CPUUtilization", stat: "Average", dimensionName: "DBInstanceIdentifier", label: "CPU %", color: "var(--chart-1)" },
+      { namespace: "AWS/RDS", metric: "DatabaseConnections", stat: "Average", dimensionName: "DBInstanceIdentifier", label: "Conns", color: "var(--chart-3)" },
     ];
   }
   return [];
@@ -166,15 +164,15 @@ export function ResourceMetricSpark({ accountId, resourceId, spec }: { accountId
   const last = points[points.length - 1]?.value;
   const chartData = points.map((p) => ({ t: p.t.slice(11, 16), v: Math.round(p.value) }));
   return (
-    <div className="rounded-md border border-border/50 bg-muted/20 p-1.5">
-      <div className="flex items-center justify-between text-[9px] text-muted-foreground uppercase tracking-wider mb-0.5">
-        <span className="flex items-center gap-1"><Activity className="h-2.5 w-2.5" /> {spec.label}</span>
-        {last !== undefined && <span className="text-foreground font-semibold">{spec.bytes ? fmtBytes(last) : Math.round(last)}</span>}
+    <div className="rounded-md border border-border bg-elev-2 p-2">
+      <div className="mb-0.5 flex items-center justify-between text-[11px] text-fg-subtle">
+        <span className="flex items-center gap-1"><Activity className="size-3" /> {spec.label}</span>
+        {last !== undefined && <span className="font-medium tabular-nums text-foreground">{spec.bytes ? fmtBytes(last) : Math.round(last)}</span>}
       </div>
       {m.isLoading ? (
-        <div className="h-[40px] flex items-center justify-center"><Loader2 className="h-3 w-3 animate-spin text-muted-foreground" /></div>
+        <div className="flex h-[40px] items-center justify-center"><Loader2 className="size-3 animate-spin text-fg-subtle" /></div>
       ) : chartData.length === 0 ? (
-        <div className="h-[40px] flex items-center justify-center text-[9px] text-muted-foreground">no data</div>
+        <div className="flex h-[40px] items-center justify-center text-[11px] text-fg-subtle">no data</div>
       ) : (
         <MiniChart data={chartData} color={spec.color} />
       )}
@@ -192,31 +190,40 @@ export function ResourceItem({ accountId, provider, resource, bg }: { accountId:
   const expandable = meta.length > 0 || metrics.length > 0;
   const ok = OK_STATUS.has(resource.status);
   return (
-    <div className={cn("rounded-md border border-border/50 overflow-hidden", bg)}>
+    <div className={cn("overflow-hidden rounded-md border border-border", bg)}>
       <button
+        type="button"
         disabled={!expandable}
         onClick={() => setOpen((o) => !o)}
-        className={cn("w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs text-left", expandable && "hover:bg-muted/30 transition-colors")}
+        className={cn(
+          "flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-xs",
+          expandable && "transition-colors duration-200 hover:bg-elev-3",
+        )}
       >
-        <div className="flex items-center gap-1.5 min-w-0">
-          {expandable && (open ? <ChevronDown className="h-3 w-3 shrink-0 text-muted-foreground" /> : <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground" />)}
+        <div className="flex min-w-0 items-center gap-2">
+          {expandable ? (
+            open ? <ChevronDown className="size-3 shrink-0 text-fg-subtle" /> : <ChevronRight className="size-3 shrink-0 text-fg-subtle" />
+          ) : (
+            <span className="size-3 shrink-0" />
+          )}
+          <StatusDot status={ok ? "ok" : statusTone(resource.status)} />
           <div className="min-w-0">
-            <div className="font-medium text-foreground truncate">{resource.name || resource.id}</div>
-            <div className="text-[10px] text-muted-foreground">{resource.region ?? "—"}</div>
+            <div className="truncate text-foreground">{resource.name || resource.id}</div>
+            <div className="text-[11px] text-fg-subtle">{resource.region ?? "—"}</div>
           </div>
         </div>
-        <Badge variant="outline" className={cn("text-[9px] shrink-0", ok ? "border-ok/50 text-ok" : "border-border text-muted-foreground")}>
-          {resource.status}
-        </Badge>
+        <StatusPill status={ok ? "ok" : statusTone(resource.status)} className="w-[74px] justify-center">
+          <span className="truncate">{resource.status}</span>
+        </StatusPill>
       </button>
       {open && expandable && (
-        <div className="border-t border-border/50 p-2 space-y-2 bg-background/40">
+        <div className="space-y-2 border-t border-border bg-card p-2.5">
           {meta.length > 0 && (
-            <div className="grid grid-cols-2 gap-1">
+            <div className="grid grid-cols-2 gap-1.5">
               {meta.map((m) => (
                 <div key={m.label} className="min-w-0">
-                  <div className="text-[9px] text-muted-foreground">{m.label}</div>
-                  <div className="text-[11px] font-mono text-foreground truncate" title={m.value}>{m.value}</div>
+                  <div className="text-[11px] text-fg-subtle">{m.label}</div>
+                  <div className="truncate tabular-nums text-xs text-foreground" title={m.value}>{m.value}</div>
                 </div>
               ))}
             </div>
@@ -239,16 +246,16 @@ export function AccountResourcesView({ account }: { account: CloudAccount }) {
   const res = useCloudResources(account.id);
 
   if (res.isLoading) {
-    return <div className="flex items-center justify-center h-32 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>;
+    return <div className="flex h-32 items-center justify-center text-fg-subtle"><Loader2 className="size-5 animate-spin" /></div>;
   }
   if (res.isError || !res.data) {
     const msg = res.error instanceof Error ? res.error.message : "Failed to load resources";
     return (
-      <div className="rounded-lg border border-warn/30 bg-warn/5 p-3 space-y-1.5">
-        <div className="flex items-center gap-1.5 text-xs text-warn font-semibold">
-          <AlertTriangle className="h-3.5 w-3.5" /> Resources unavailable
+      <div className="space-y-1.5 rounded-md bg-warn/12 p-3">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-warn">
+          <AlertTriangle className="size-3.5" /> Resources unavailable
         </div>
-        <div className="text-[11px] text-muted-foreground leading-relaxed">{msg}</div>
+        <div className="text-[11px] leading-relaxed text-muted-foreground">{msg}</div>
         <Button variant="ghost" size="sm" className="h-6 px-2 text-[11px]" onClick={() => res.refetch()}>Retry</Button>
       </div>
     );
@@ -265,20 +272,17 @@ export function AccountResourcesView({ account }: { account: CloudAccount }) {
       {account.provider === "aws" && <AwsMetricSpark accountId={account.id} />}
 
       {items.length === 0 ? (
-        <div className="flex flex-col items-center justify-center h-32 text-muted-foreground">
-          <Server className="h-8 w-8 mb-2 opacity-30" />
-          <div className="text-xs">No resources discovered</div>
-        </div>
+        <EmptyState icon={<Server />} title="No resources discovered" className="py-10" />
       ) : (
         Object.entries(groups).map(([type, rs]) => {
           const meta = RES_META[type] ?? RES_META.other;
           const Icon = meta.icon;
           return (
             <div key={type}>
-              <div className="flex items-center gap-1.5 mb-1.5">
-                <Icon className={cn("h-3.5 w-3.5", meta.color)} />
-                <span className="text-[11px] font-semibold capitalize">{type}</span>
-                <span className="text-[10px] text-muted-foreground">({rs.length})</span>
+              <div className="mb-2 flex items-center gap-2 text-xs">
+                <Icon className={cn("size-3.5", meta.color)} />
+                <span className="font-medium capitalize text-foreground">{type}</span>
+                <span className="tabular-nums text-[11px] text-fg-subtle">{rs.length}</span>
               </div>
               <div className="space-y-1">
                 {rs.map((r) => (
@@ -302,16 +306,16 @@ export function CloudResourcesPanel({ onConnect }: { onConnect?: () => void }) {
   const selected = accounts.find((a) => a.id === selectedId);
 
   if (isLoading) {
-    return <div className="flex items-center justify-center h-40 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>;
+    return <div className="flex h-40 items-center justify-center text-fg-subtle"><Loader2 className="size-5 animate-spin" /></div>;
   }
   if (accounts.length === 0) {
     return <NoCloudAccounts hint="Connect an account to enumerate its live resources." onConnect={onConnect} />;
   }
   return (
-    <div className="p-4 space-y-4">
+    <div className="space-y-4 p-4">
       <div>
-        <div className="text-sm font-semibold">Cloud Resources</div>
-        <div className="text-xs text-muted-foreground">Live inventory per connected account</div>
+        <div className="text-sm font-semibold text-foreground">Cloud resources</div>
+        <div className="text-[13px] text-muted-foreground">Live inventory per connected account</div>
       </div>
       <AccountPicker accounts={accounts} selectedId={selectedId} onSelect={setSelId} />
       {selected && <AccountResourcesView account={selected} />}

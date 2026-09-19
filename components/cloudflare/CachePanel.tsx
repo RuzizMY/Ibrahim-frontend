@@ -14,10 +14,8 @@
 //     once, so it is a separate, typed confirmation — not a button next to the
 //     scoped purges.
 
-import { useEffect, useState } from "react";
-import { Badge } from "@/components/ui/badge";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -35,6 +33,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { FilterChips, Frame, Panel, StatusPill } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
@@ -50,7 +49,7 @@ import type {
   SettingGroup,
   SettingWrite,
 } from "@/lib/api/endpoints/cloudflare";
-import { CF_ACCENT } from "@/components/cloudflare/shared";
+import { INLINE_CHIPS } from "@/components/cloudflare/shared";
 import { AlertTriangle, Info, Loader2, Lock, Save, Trash2 } from "lucide-react";
 
 const GROUPS: { id: SettingGroup; title: string; description: string }[] = [
@@ -69,7 +68,16 @@ function ttlLabel(seconds: number): string {
   return "1 year";
 }
 
-export function CachePanel({ accountId, zoneId }: { accountId: string; zoneId: string }) {
+export function CachePanel({
+  accountId,
+  zoneId,
+  crumbs,
+}: {
+  accountId: string;
+  zoneId: string;
+  /** Frame breadcrumb; defaults to `cloudflare / cache & settings`. */
+  crumbs?: ReactNode[];
+}) {
   const query = useCloudflareSettings(accountId, zoneId);
   const updateM = useUpdateCloudflareSettings(accountId, zoneId);
 
@@ -128,7 +136,7 @@ export function CachePanel({ accountId, zoneId }: { accountId: string; zoneId: s
   };
 
   return (
-    <div className="space-y-6">
+    <Frame crumbs={crumbs ?? ["cloudflare", "cache & settings"]}>
       <PurgeCard accountId={accountId} zoneId={zoneId} />
 
       <QueryState
@@ -141,12 +149,8 @@ export function CachePanel({ accountId, zoneId }: { accountId: string; zoneId: s
           const groupItems = items.filter((i) => i.group === group.id);
           if (groupItems.length === 0) return null;
           return (
-            <Card key={group.id}>
-              <CardHeader>
-                <CardTitle className="text-base">{group.title}</CardTitle>
-                <CardDescription>{group.description}</CardDescription>
-              </CardHeader>
-              <CardContent className="divide-y divide-border/40">
+            <Panel key={group.id} title={group.title} meta={group.description.replace(/\.$/, "")}>
+              <div className="-my-1 divide-y divide-border">
                 {groupItems.map((setting) => (
                   <SettingRow
                     key={setting.id}
@@ -161,15 +165,15 @@ export function CachePanel({ accountId, zoneId }: { accountId: string; zoneId: s
                     }
                   />
                 ))}
-              </CardContent>
-            </Card>
+              </div>
+            </Panel>
           );
         })}
 
         {/* Save bar — only present when there is something to save */}
         {dirty.length > 0 && (
-          <div className="sticky bottom-4 flex items-center justify-between gap-4 rounded-lg border border-border/60 bg-card px-4 py-3 shadow-lg">
-            <span className="text-sm">
+          <div className="surface-highlight sticky bottom-4 flex items-center justify-between gap-4 rounded-lg border border-border-strong bg-card px-4 py-3">
+            <span className="tabular-nums text-[13px] text-foreground">
               {dirty.length} unsaved change{dirty.length === 1 ? "" : "s"}
               {risky.length > 0 && (
                 <span className="ml-2 text-warn">
@@ -198,8 +202,8 @@ export function CachePanel({ accountId, zoneId }: { accountId: string; zoneId: s
       <Dialog open={!!confirmInsecure} onOpenChange={(open) => !open && setConfirmInsecure(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-warn">
-              <AlertTriangle className="h-4 w-4" />
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-warn" />
               This weakens the site&apos;s security
             </DialogTitle>
             <DialogDescription>
@@ -207,9 +211,9 @@ export function CachePanel({ accountId, zoneId }: { accountId: string; zoneId: s
               needs confirming.
             </DialogDescription>
           </DialogHeader>
-          <ul className="space-y-2 text-sm">
+          <ul className="space-y-2 text-xs">
             {confirmInsecure?.map((write) => (
-              <li key={write.id} className="rounded-lg border border-warn/30 bg-warn/8 px-3 py-2">
+              <li key={write.id} className="rounded-md bg-warn/12 px-2.5 py-2 text-warn">
                 <span className="font-medium">{items.find((i) => i.id === write.id)?.label}</span>
                 <span className="text-muted-foreground"> → {String(write.value)}</span>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">{downgradeReason(write)}</p>
@@ -227,7 +231,7 @@ export function CachePanel({ accountId, zoneId }: { accountId: string; zoneId: s
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </Frame>
   );
 }
 
@@ -265,24 +269,18 @@ function SettingRow({
   const locked = setting.readOnly || !setting.editable;
 
   return (
-    <div className="flex items-start justify-between gap-6 py-3.5">
+    <div className="flex items-start justify-between gap-6 py-3">
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <span className="text-sm font-medium">{setting.label}</span>
-          {changed && (
-            <Badge variant="outline" style={{ borderColor: CF_ACCENT, color: CF_ACCENT }}>
-              unsaved
-            </Badge>
-          )}
+          <span className="text-[13px] text-foreground">{setting.label}</span>
+          {changed && <StatusPill status="info">unsaved</StatusPill>}
           {setting.id === "development_mode" && setting.timeRemaining ? (
-            <Badge variant="outline" className="border-warn text-warn">
-              {Math.round(setting.timeRemaining / 60)} min left
-            </Badge>
+            <StatusPill status="warn">{Math.round(setting.timeRemaining / 60)} min left</StatusPill>
           ) : null}
         </div>
         <p className="mt-0.5 text-xs text-muted-foreground">{setting.help}</p>
         {locked && (
-          <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+          <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-fg-subtle">
             <Lock className="h-2.5 w-2.5" />
             {setting.readOnly
               ? "Read-only here — edit it in Cloudflare"
@@ -293,10 +291,10 @@ function SettingRow({
 
       <div className="shrink-0 w-56">
         {locked ? (
-          <p className="text-right text-sm text-muted-foreground truncate">{String(setting.value ?? "—")}</p>
+          <p className="truncate text-right text-xs text-muted-foreground">{String(setting.value ?? "—")}</p>
         ) : setting.kind === "toggle" ? (
           <Select value={String(value)} onValueChange={(v) => onChange(v ?? "off")}>
-            <SelectTrigger className={cn(changed && "border-[var(--cf)]")} style={{ ["--cf" as string]: CF_ACCENT }}>
+            <SelectTrigger className={cn(changed && "border-info")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -306,7 +304,7 @@ function SettingRow({
           </Select>
         ) : setting.kind === "enum" ? (
           <Select value={String(value)} onValueChange={(v) => v && onChange(v)}>
-            <SelectTrigger className={cn(changed && "border-[var(--cf)]")} style={{ ["--cf" as string]: CF_ACCENT }}>
+            <SelectTrigger className={cn(changed && "border-info")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -319,7 +317,7 @@ function SettingRow({
           </Select>
         ) : (
           <Select value={String(value)} onValueChange={(v) => v && onChange(Number(v))}>
-            <SelectTrigger className={cn(changed && "border-[var(--cf)]")} style={{ ["--cf" as string]: CF_ACCENT }}>
+            <SelectTrigger className={cn(changed && "border-info")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -388,43 +386,36 @@ function PurgeCard({ accountId, zoneId }: { accountId: string; zoneId: string })
     });
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Purge cache</CardTitle>
-        <CardDescription>
-          Purged objects are fetched from your origin again on the next request.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="flex items-center gap-2 flex-wrap">
-          {(["files", "hosts", "prefixes", "tags"] as const).map((s) => (
-            <Button
-              key={s}
-              variant={scope === s ? "secondary" : "ghost"}
-              size="sm"
-              onClick={() => setScope(s)}
-            >
-              {SCOPE_META[s].label}
-              {SCOPE_META[s].enterprise && (
-                <span className="ml-1.5 text-[10px] text-muted-foreground">Enterprise</span>
-              )}
-            </Button>
-          ))}
-        </div>
+    <Panel title="Purge cache" meta="purged objects are fetched from your origin again on the next request">
+      <div className="space-y-3">
+        <FilterChips
+          options={(["files", "hosts", "prefixes", "tags"] as const).map((sc) => ({
+            value: sc,
+            label: (
+              <>
+                {SCOPE_META[sc].label}
+                {SCOPE_META[sc].enterprise && <span className="text-[11px] text-fg-subtle">Enterprise</span>}
+              </>
+            ),
+          }))}
+          value={scope}
+          onChange={setScope}
+          className={INLINE_CHIPS}
+        />
 
         <div className="space-y-1.5">
-          <Label className="text-xs">{SCOPE_META[scope].label}</Label>
+          <Label className="text-[11px] font-normal text-fg-subtle">{SCOPE_META[scope].label}</Label>
           <textarea
             value={raw}
             onChange={(e) => setRaw(e.target.value)}
             placeholder={SCOPE_META[scope].placeholder}
             rows={3}
-            className="w-full rounded-md border border-input bg-transparent px-3 py-2 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+            className="w-full rounded-md border border-input bg-elev-3 px-3 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
           />
-          <p className="text-[11px] text-muted-foreground">{SCOPE_META[scope].help}</p>
+          <p className="text-[11px] text-fg-subtle">{SCOPE_META[scope].help}</p>
         </div>
 
-        <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <Button
             size="sm"
             className="gap-1.5"
@@ -442,25 +433,25 @@ function PurgeCard({ accountId, zoneId }: { accountId: string; zoneId: string })
           <Button
             variant="ghost"
             size="sm"
-            className="text-destructive hover:text-destructive"
+            className="text-fg-subtle hover:text-error"
             onClick={() => setConfirmAll(true)}
           >
             Purge everything
           </Button>
         </div>
 
-        <p className="flex items-start gap-1.5 text-[11px] text-muted-foreground">
+        <p className="flex items-start gap-1.5 text-[11px] text-fg-subtle">
           <Info className="mt-0.5 h-3 w-3 shrink-0" />
           Cloudflare meters purges separately from the rest of the API — roughly 1000 per zone per
           day.
         </p>
-      </CardContent>
+      </div>
 
       <Dialog open={confirmAll} onOpenChange={setConfirmAll}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-destructive">
-              <AlertTriangle className="h-4 w-4" />
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-error" />
               Purge the entire zone
             </DialogTitle>
             <DialogDescription>
@@ -469,10 +460,10 @@ function PurgeCard({ accountId, zoneId }: { accountId: string; zoneId: string })
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-1.5">
-            <Label className="text-xs">
-              Type <span className="font-mono text-foreground">purge everything</span> to confirm
+            <Label className="text-[11px] font-normal text-fg-subtle">
+              Type <span className="text-foreground">purge everything</span> to confirm
             </Label>
-            <Input value={typed} onChange={(e) => setTyped(e.target.value)} className="font-mono text-sm" />
+            <Input value={typed} onChange={(e) => setTyped(e.target.value)} className="text-sm" />
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setConfirmAll(false)}>
@@ -489,6 +480,6 @@ function PurgeCard({ accountId, zoneId }: { accountId: string; zoneId: string })
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Card>
+    </Panel>
   );
 }

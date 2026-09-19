@@ -15,7 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
+import { Frame, StatusPill, type Status } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import {
@@ -47,11 +47,13 @@ const ALL_SCOPES: TokenScope[] = [
   "ingest:support",
 ];
 
-function tokenStatus(t: ApiToken): { label: string; className: string } {
-  if (t.revokedAt) return { label: "revoked", className: "border-destructive text-destructive" };
+const lbl = "text-[11px] font-normal text-fg-subtle";
+
+function tokenStatus(t: ApiToken): { label: string; tone: Status } {
+  if (t.revokedAt) return { label: "revoked", tone: "error" };
   if (t.expiresAt && new Date(t.expiresAt).getTime() < Date.now())
-    return { label: "expired", className: "border-warn text-warn" };
-  return { label: "active", className: "border-ok text-ok" };
+    return { label: "expired", tone: "warn" };
+  return { label: "active", tone: "ok" };
 }
 
 function CreateTokenForm({ onCreated }: { onCreated: (plaintext: string) => void }) {
@@ -86,15 +88,20 @@ function CreateTokenForm({ onCreated }: { onCreated: (plaintext: string) => void
   };
 
   return (
-    <div className="rounded-xl border border-border/60 p-5 space-y-4">
-      <div className="flex items-center gap-2">
-        <Plus className="h-4 w-4 text-primary" />
-        <h3 className="text-sm font-semibold">New API Token</h3>
+    <Frame crumbs={["workspace", "settings", "api tokens", "new"]} bodyClassName="space-y-4">
+      <div>
+        <p className="flex items-center gap-2 text-xs font-medium text-foreground">
+          <Plus className="size-4 text-fg-subtle" />
+          New API token
+        </p>
+        <p className="mt-0.5 text-[13px] text-muted-foreground">
+          Authenticates scripts and CI against the API. The value is shown once, when it is created.
+        </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label className="text-xs">Name</Label>
+          <Label className={lbl}>Name</Label>
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -102,14 +109,14 @@ function CreateTokenForm({ onCreated }: { onCreated: (plaintext: string) => void
           />
         </div>
         <div className="space-y-1.5">
-          <Label className="text-xs">Expires (optional)</Label>
+          <Label className={lbl}>Expires (optional)</Label>
           <Input type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
         </div>
       </div>
 
       <div className="space-y-2">
-        <Label className="text-xs">Scopes</Label>
-        <div className="flex flex-wrap gap-2">
+        <Label className={lbl}>Scopes</Label>
+        <div className="flex flex-wrap gap-1.5">
           {ALL_SCOPES.map((scope) => {
             const on = scopes.includes(scope);
             return (
@@ -118,10 +125,10 @@ function CreateTokenForm({ onCreated }: { onCreated: (plaintext: string) => void
                 type="button"
                 onClick={() => toggle(scope)}
                 className={cn(
-                  "rounded-md border px-2.5 py-1 font-mono text-xs transition-colors",
+                  "rounded-md border px-2 py-1 text-xs transition-colors duration-200",
                   on
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-border/60 text-muted-foreground hover:text-foreground",
+                    ? "border-border-strong bg-elev-3 text-foreground"
+                    : "border-border text-fg-subtle hover:text-foreground",
                 )}
               >
                 {scope}
@@ -131,11 +138,13 @@ function CreateTokenForm({ onCreated }: { onCreated: (plaintext: string) => void
         </div>
       </div>
 
-      <Button onClick={handleCreate} disabled={!canCreate}>
-        {create.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-        Create token
-      </Button>
-    </div>
+      <div className="flex justify-end">
+        <Button size="sm" onClick={handleCreate} disabled={!canCreate}>
+          {create.isPending && <Loader2 className="size-3.5 animate-spin" />}
+          Create token
+        </Button>
+      </div>
+    </Frame>
   );
 }
 
@@ -147,13 +156,13 @@ function PlaintextBanner({ token, onDismiss }: { token: string; onDismiss: () =>
     setTimeout(() => setCopied(false), 2000);
   };
   return (
-    <div className="rounded-xl border border-warn/40 bg-warn/5 p-4 space-y-2">
-      <div className="flex items-center gap-2 text-warn">
-        <TriangleAlert className="h-4 w-4" />
-        <p className="text-sm font-medium">Copy this token now — it won't be shown again.</p>
-      </div>
+    <div className="space-y-2 rounded-lg border border-border bg-card p-3.5">
+      <p className="flex items-center gap-2 rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
+        <TriangleAlert className="size-3.5 shrink-0" />
+        Copy this token now — it won&apos;t be shown again.
+      </p>
       <div className="flex items-center gap-2">
-        <code className="flex-1 truncate rounded-md bg-muted/50 px-3 py-2 font-mono text-xs">
+        <code className="flex-1 truncate rounded-md border border-border bg-elev-2 px-3 py-2 font-mono text-xs text-foreground">
           {token}
         </code>
         <Button variant="outline" size="sm" onClick={copy}>
@@ -184,38 +193,27 @@ function TokenRow({ token }: { token: ApiToken }) {
   };
 
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-border/60 px-4 py-3">
-      <div className="flex h-9 w-9 items-center justify-center rounded-md bg-muted">
-        <KeyRound className="h-4 w-4 text-muted-foreground" />
-      </div>
+    <li className="flex min-h-[52px] items-center gap-3 px-2.5 py-2 text-[13px] transition-colors duration-200 hover:bg-elev-3">
+      <StatusPill status={status.tone} className="w-[74px] justify-center">
+        {status.label}
+      </StatusPill>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <p className="truncate text-sm font-medium">{token.name}</p>
-          <Badge variant="outline" className={status.className}>
-            {status.label}
-          </Badge>
-        </div>
-        <div className="mt-1 flex flex-wrap gap-1">
-          {token.scopes.map((s) => (
-            <span key={s} className="font-mono text-[10px] text-muted-foreground">
-              {s}
-            </span>
-          ))}
-        </div>
+        <p className={cn("truncate", isRevoked ? "text-muted-foreground" : "text-foreground")}>{token.name}</p>
+        <p className="truncate tabular-nums text-[11px] text-fg-subtle">{token.scopes.join(" · ")}</p>
       </div>
       {!isRevoked && (
         <Button
           variant="ghost"
           size="icon"
-          className="text-muted-foreground hover:text-destructive"
+          className="size-7 text-fg-subtle hover:text-error"
           onClick={handleRevoke}
           disabled={revoke.isPending}
           title="Revoke token"
         >
-          {revoke.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+          {revoke.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
         </Button>
       )}
-    </div>
+    </li>
   );
 }
 
@@ -225,15 +223,21 @@ export function ApiTokensPanel() {
   const [plaintext, setPlaintext] = useState<string | null>(null);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5 px-8 py-7">
+    <div className="max-w-3xl space-y-3 p-6">
       {plaintext && <PlaintextBanner token={plaintext} onDismiss={() => setPlaintext(null)} />}
 
       <CreateTokenForm onCreated={setPlaintext} />
 
-      <div className="space-y-2">
-        <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
-          Existing Tokens
-        </p>
+      <Frame
+        crumbs={["workspace", "settings", "api tokens"]}
+        right={
+          tokens.length > 0 ? (
+            <span className="tabular-nums text-[11px] text-fg-subtle">
+              {tokens.length} {tokens.length === 1 ? "token" : "tokens"}
+            </span>
+          ) : undefined
+        }
+      >
         <QueryState
           isLoading={query.isLoading}
           isError={query.isError}
@@ -244,13 +248,13 @@ export function ApiTokensPanel() {
           emptyText="Create a token to authenticate scripts and CI against the API."
           onRetry={() => query.refetch()}
         >
-          <div className="space-y-2">
+          <ul className="-mx-1 divide-y divide-border">
             {tokens.map((t) => (
               <TokenRow key={t.id} token={t} />
             ))}
-          </div>
+          </ul>
         </QueryState>
-      </div>
+      </Frame>
     </div>
   );
 }

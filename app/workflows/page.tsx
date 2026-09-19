@@ -2,32 +2,20 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import {
   Workflow,
   Plus,
   Play,
   Pause,
   Settings2,
-  ArrowRight,
-  Activity,
-  Calendar,
   Trash2,
   ListChecks,
   History,
   Gauge,
 } from "lucide-react";
+import { Eyebrow, Frame, KpiRow, KpiTile, Meta, Pill, StatusPill, statusTone, type Status } from "@/components/ops";
 import { PoolsPanel } from "@/components/workflow/PoolsPanel";
 import {
   useWorkflows,
@@ -39,18 +27,29 @@ import {
   useAllWorkflowRuns,
 } from "@/hooks/api/useWorkflows";
 import { QueryState } from "@/components/api/QueryState";
-import { RUN_STATUS_STYLE, RUN_STRIP_FILL, formatDuration } from "@/components/workflow/run-format";
+import { formatDuration } from "@/components/workflow/run-format";
+import { statusWord, taskTone } from "@/components/workflow/RunDag";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
+import { useAuthStore } from "@/lib/auth-store";
 import { cn } from "@/lib/utils";
 import type {
   Workflow as WorkflowType,
   WorkflowTrigger,
   WorkflowSource,
   WorkflowAction,
-  RunStatus,
   RunStripEntry,
 } from "@/lib/api/endpoints/workflows";
+
+/** Run-strip squares: the status tone as a bar, in flight pulses. */
+const STRIP_FILL: Record<Status, string> = {
+  ok: "bg-ok",
+  info: "bg-info",
+  warn: "bg-warn",
+  error: "bg-error",
+  deploy: "bg-deploy animate-pulse",
+  neutral: "bg-fg-subtle/40",
+};
 
 // ── Display helpers: Workflow trigger/source/action are discriminated unions.
 function triggerLabel(t: WorkflowTrigger): string {
@@ -113,10 +112,10 @@ function actionLabel(wf: WorkflowType): string {
 /** Last 30 runs as squares — oldest left, newest right, click to open the run. */
 function RunStrip({ runs, onOpen }: { runs: RunStripEntry[]; onOpen: (runId: string) => void }) {
   if (runs.length === 0) {
-    return <span className="text-xs text-muted-foreground">No runs yet</span>;
+    return <span className="text-[11px] text-fg-subtle">No runs yet</span>;
   }
   return (
-    <div className="flex items-center gap-0.5">
+    <div className="flex items-center gap-[3px]">
       {[...runs].reverse().map((r) => (
         <button
           key={r.id}
@@ -126,8 +125,8 @@ function RunStrip({ runs, onOpen }: { runs: RunStripEntry[]; onOpen: (runId: str
             onOpen(r.id);
           }}
           className={cn(
-            "h-4 w-1.5 rounded-[1px] transition-transform hover:scale-y-125",
-            RUN_STRIP_FILL[r.status] ?? "bg-muted-foreground/40",
+            "h-4 w-1.5 rounded-[2px] transition-transform duration-200 hover:scale-y-125",
+            STRIP_FILL[taskTone(r.status)],
           )}
         />
       ))}
@@ -181,269 +180,230 @@ export default function WorkflowsPage() {
   }
 
   const m = metrics.data;
-  const successRate = m ? `${(m.successRate * 100).toFixed(1)}%` : "—";
+  const successRate = m ? (m.successRate * 100).toFixed(1) : "—";
+  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
+  const ws = workspace?.slug ?? "workspace";
 
   return (
-    <div className="flex-1 flex flex-col h-full overflow-y-auto p-6">
-      <div className="flex items-center justify-between mb-6">
+    <div className="flex h-full flex-1 flex-col space-y-6 overflow-y-auto p-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Workflows</h1>
-          <p className="text-muted-foreground mt-1">
+          <Eyebrow>automation · workflows</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Workflows</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
             Task graphs on a schedule, a webhook or an alert. Alert rules live under Monitoring.
           </p>
         </div>
-        <Button onClick={() => router.push("/workflows/new")}>
-          <Plus className="mr-2 h-4 w-4" />
+        <Button className="cta" size="sm" onClick={() => router.push("/workflows/new")}>
+          <Plus className="size-3.5" />
           Create Workflow
         </Button>
       </div>
 
       {/* Real numbers — these were hardcoded before W0. */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Active Workflows</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold">{m?.activeWorkflows ?? "—"}</div>
-            <p className="text-xs text-muted-foreground mt-1">of {m?.workflows ?? 0} total</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Runs (24h)</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold">{m?.runs24h ?? "—"}</div>
-            <p className="text-xs text-muted-foreground mt-1">{m?.runningCount ?? 0} in flight</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Success Rate (24h)</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div
-              className={cn(
-                "text-3xl font-bold",
-                m && m.successRate < 0.9 ? "text-warn" : "text-ok",
-              )}
-            >
-              {successRate}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">{m?.errorCount ?? 0} failed</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Avg Duration</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold">{formatDuration(m?.avgDurationMs)}</div>
-            <p className="text-xs text-muted-foreground mt-1">per run, last 24h</p>
-          </CardContent>
-        </Card>
-      </div>
+      <KpiRow>
+        <KpiTile
+          label="Active workflows"
+          status={m ? (m.activeWorkflows > 0 ? "ok" : "neutral") : undefined}
+          value={m?.activeWorkflows ?? "—"}
+          hint={`of ${m?.workflows ?? 0} total`}
+        />
+        <KpiTile
+          label="Runs (24h)"
+          status={m && m.runningCount > 0 ? "deploy" : undefined}
+          value={m?.runs24h ?? "—"}
+          hint={`${m?.runningCount ?? 0} in flight`}
+        />
+        <KpiTile
+          label="Success rate (24h)"
+          status={m ? (m.successRate < 0.9 ? "warn" : "ok") : undefined}
+          value={successRate}
+          unit={m ? "%" : undefined}
+          hint={`${m?.errorCount ?? 0} failed`}
+        />
+        <KpiTile label="Avg duration" value={formatDuration(m?.avgDurationMs)} hint="per run, last 24h" />
+      </KpiRow>
 
-      <Tabs value={tab} onValueChange={(v) => setTab(v ?? "workflows")} className="flex-1 min-h-0">
+      <Tabs value={tab} onValueChange={(v) => setTab(v ?? "workflows")} className="min-h-0 flex-1">
         <TabsList>
           <TabsTrigger value="workflows">
-            <ListChecks className="mr-2 h-4 w-4" />
+            <ListChecks className="size-3.5" />
             Workflows
           </TabsTrigger>
           <TabsTrigger value="runs">
-            <History className="mr-2 h-4 w-4" />
+            <History className="size-3.5" />
             Runs
           </TabsTrigger>
           {/* W4 — pools throttle across workflows, so they live beside them, not inside one */}
           <TabsTrigger value="pools">
-            <Gauge className="mr-2 h-4 w-4" />
+            <Gauge className="size-3.5" />
             Pools
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="workflows" className="space-y-4 mt-4">
-          <QueryState
-            isLoading={q.isLoading}
-            isError={q.isError}
-            error={q.error}
-            isEmpty={workflows.length === 0}
-            emptyIcon={Workflow}
-            emptyTitle="No workflows yet"
-            emptyText="Create your first workflow to automate tasks and alerts."
-            onRetry={() => q.refetch()}
+        <TabsContent value="workflows" className="mt-3">
+          <Frame
+            crumbs={[ws, "automation", "workflows"]}
+            right={q.data ? <Meta parts={[`${workflows.length} workflow${workflows.length === 1 ? "" : "s"}`]} /> : undefined}
           >
-            {workflows.map((workflow) => (
-              <Card key={workflow.id} className="hover:border-primary/50 transition-colors">
-                <CardContent className="p-6">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <h3 className="font-semibold text-lg">{workflow.name}</h3>
-                        <Badge
-                          variant={workflow.status === "active" ? "default" : "secondary"}
-                          className={
-                            workflow.status === "active"
-                              ? "bg-ok/10 text-ok hover:bg-ok/20 shadow-none"
-                              : ""
-                          }
+            <QueryState
+              isLoading={q.isLoading}
+              isError={q.isError}
+              error={q.error}
+              isEmpty={workflows.length === 0}
+              emptyIcon={Workflow}
+              emptyTitle="No workflows yet"
+              emptyText="Create your first workflow to automate tasks and alerts."
+              onRetry={() => q.refetch()}
+            >
+              <ul className="-mx-1">
+                {workflows.map((workflow) => (
+                  <li
+                    key={workflow.id}
+                    className="rounded-md border-b border-border px-2 py-3 transition-colors duration-200 last:border-b-0 hover:bg-elev-3/50"
+                  >
+                    <div className="flex flex-col gap-3 md:flex-row md:items-center">
+                      <div className="flex min-w-0 flex-1 items-start gap-3">
+                        <StatusPill
+                          status={statusTone(workflow.status)}
+                          className="mt-0.5 w-[74px] shrink-0 justify-center"
                         >
                           {workflow.status}
-                        </Badge>
-                        {workflow.tasks && workflow.tasks.length > 0 && (
-                          <Badge variant="outline" className="text-[10px] uppercase tracking-wider">
-                            DAG · {workflow.tasks.length} tasks
-                          </Badge>
-                        )}
+                        </StatusPill>
+                        <div className="min-w-0 flex-1">
+                          <p className="flex min-w-0 items-center gap-2">
+                            <span className="truncate text-[13px] font-medium text-foreground">{workflow.name}</span>
+                            {workflow.tasks && workflow.tasks.length > 0 && (
+                              <Pill className="shrink-0 py-0 text-[11px] leading-5 tabular-nums">
+                                DAG · {workflow.tasks.length} tasks
+                              </Pill>
+                            )}
+                          </p>
+                          {workflow.description && (
+                            <p className="mt-0.5 truncate text-xs text-muted-foreground">{workflow.description}</p>
+                          )}
+                          {/* trigger → source → action, in the meta voice */}
+                          <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[11px] text-fg-subtle">
+                            <span className="text-fg-subtle">Trigger</span>
+                            <span className="truncate text-muted-foreground">{triggerLabel(workflow.trigger)}</span>
+                            <span className="text-fg-subtle/60">→</span>
+                            <span className="text-fg-subtle">Source</span>
+                            <span className="truncate text-muted-foreground">{sourceLabel(workflow.source)}</span>
+                            <span className="text-fg-subtle/60">→</span>
+                            <span className="text-fg-subtle">Action</span>
+                            <span className="truncate text-muted-foreground">{actionLabel(workflow)}</span>
+                          </p>
+                          <Meta
+                            className="mt-0.5 block truncate"
+                            parts={[
+                              `Updated: ${new Date(workflow.updatedAt).toLocaleString()}`,
+                              `Trigger: ${workflow.trigger.type}`,
+                            ]}
+                          />
+                        </div>
                       </div>
-                      <p className="text-sm text-muted-foreground">{workflow.description}</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={setEnabledM.isPending}
-                        onClick={() => handleToggle(workflow)}
-                      >
-                        {workflow.status === "active" ? (
-                          <Pause className="mr-2 h-4 w-4" />
-                        ) : (
-                          <Play className="mr-2 h-4 w-4" />
-                        )}
-                        {workflow.status === "active" ? "Pause" : "Resume"}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={runM.isPending}
-                        onClick={() => handleRun(workflow)}
-                      >
-                        <Play className="mr-2 h-4 w-4" />
-                        Test Run
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => router.push(`/workflows/${workflow.id}/edit`)}
-                      >
-                        <Settings2 className="mr-2 h-4 w-4" />
-                        Edit
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        disabled={deleteM.isPending}
-                        onClick={() => handleDelete(workflow)}
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    </div>
-                  </div>
 
-                  <div className="mt-6 flex items-center gap-4 text-sm bg-muted/50 p-3 rounded-md border border-border">
-                    <div className="flex-1 min-w-0">
-                      <span className="text-muted-foreground text-xs uppercase font-semibold tracking-wider block mb-1">
-                        Trigger
-                      </span>
-                      <span className="font-medium truncate block">{triggerLabel(workflow.trigger)}</span>
-                    </div>
-                    <ArrowRight className="h-4 w-4 text-muted-foreground shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <span className="text-muted-foreground text-xs uppercase font-semibold tracking-wider block mb-1">
-                        Source
-                      </span>
-                      <span className="font-medium truncate block">{sourceLabel(workflow.source)}</span>
-                    </div>
-                    <ArrowRight className="h-4 w-4 text-muted-foreground shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <span className="text-muted-foreground text-xs uppercase font-semibold tracking-wider block mb-1">
-                        Action
-                      </span>
-                      <span className="font-medium truncate block">{actionLabel(workflow)}</span>
-                    </div>
-                  </div>
+                      <div className="flex shrink-0 items-center gap-2 pl-[86px] md:pl-0">
+                        <span className="hidden text-[11px] text-fg-subtle lg:inline">Last runs</span>
+                        <RunStrip
+                          runs={strips.data?.items?.[workflow.id] ?? []}
+                          onOpen={(runId) => router.push(`/workflows/runs/${runId}`)}
+                        />
+                      </div>
 
-                  <div className="mt-4 flex items-center gap-6 text-xs text-muted-foreground">
-                    <div className="flex items-center gap-1">
-                      <Calendar className="h-3.5 w-3.5" />
-                      Updated: {new Date(workflow.updatedAt).toLocaleString()}
+                      <div className="flex shrink-0 items-center gap-1 pl-[86px] md:pl-0">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={setEnabledM.isPending}
+                          onClick={() => handleToggle(workflow)}
+                        >
+                          {workflow.status === "active" ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
+                          {workflow.status === "active" ? "Pause" : "Resume"}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={runM.isPending}
+                          onClick={() => handleRun(workflow)}
+                        >
+                          <Play className="size-3.5" />
+                          Test Run
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => router.push(`/workflows/${workflow.id}/edit`)}
+                        >
+                          <Settings2 className="size-3.5" />
+                          Edit
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Delete ${workflow.name}`}
+                          className="text-fg-subtle hover:text-error"
+                          disabled={deleteM.isPending}
+                          onClick={() => handleDelete(workflow)}
+                        >
+                          <Trash2 className="size-3.5" />
+                        </Button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1">
-                      <Activity className="h-3.5 w-3.5" />
-                      Trigger:
-                      <span className="ml-1">{workflow.trigger.type}</span>
-                    </div>
-                    <div className="ml-auto flex items-center gap-2">
-                      <span className="uppercase tracking-wider">Last runs</span>
-                      <RunStrip
-                        runs={strips.data?.items?.[workflow.id] ?? []}
-                        onOpen={(runId) => router.push(`/workflows/runs/${runId}`)}
-                      />
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </QueryState>
+                  </li>
+                ))}
+              </ul>
+            </QueryState>
+          </Frame>
         </TabsContent>
 
-        <TabsContent value="runs" className="mt-4">
-          <Card>
-            <CardContent className="p-0">
-              <QueryState
-                isLoading={runsQ.isLoading}
-                isError={runsQ.isError}
-                error={runsQ.error}
-                isEmpty={runs.length === 0}
-                emptyIcon={History}
-                emptyTitle="No runs yet"
-                emptyText="Runs appear here as soon as a workflow fires — manually, on schedule, or from a webhook."
-                onRetry={() => runsQ.refetch()}
-              >
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Workflow</TableHead>
-                      <TableHead>Trigger</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Duration</TableHead>
-                      <TableHead>Started</TableHead>
-                      <TableHead>Error</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {runs.map((run) => (
-                      <TableRow
-                        key={run.id}
-                        className="cursor-pointer"
-                        onClick={() => router.push(`/workflows/runs/${run.id}`)}
-                      >
-                        <TableCell className="font-medium">{run.workflowName ?? run.workflowId}</TableCell>
-                        <TableCell className="text-muted-foreground font-mono text-xs">{run.trigger}</TableCell>
-                        <TableCell>
-                          <Badge
-                            variant="outline"
-                            className={RUN_STATUS_STYLE[run.status as RunStatus] ?? "border-border"}
-                          >
-                            {run.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="font-mono text-xs">{formatDuration(run.durationMs)}</TableCell>
-                        <TableCell className="text-muted-foreground text-xs">
-                          {run.startedAt ? new Date(run.startedAt).toLocaleString() : "—"}
-                        </TableCell>
-                        <TableCell className="max-w-xs truncate text-xs text-destructive">
-                          {run.error ?? ""}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </QueryState>
-            </CardContent>
-          </Card>
+        <TabsContent value="runs" className="mt-3">
+          <Frame
+            crumbs={[ws, "automation", "runs"]}
+            right={runsQ.data ? <Meta parts={[`${runs.length} most recent`]} /> : undefined}
+          >
+            <QueryState
+              isLoading={runsQ.isLoading}
+              isError={runsQ.isError}
+              error={runsQ.error}
+              isEmpty={runs.length === 0}
+              emptyIcon={History}
+              emptyTitle="No runs yet"
+              emptyText="Runs appear here as soon as a workflow fires — manually, on schedule, or from a webhook."
+              onRetry={() => runsQ.refetch()}
+            >
+              <ul className="-mx-1">
+                {runs.map((run) => (
+                  <li key={run.id} className="border-b border-border last:border-b-0">
+                    <button
+                      type="button"
+                      onClick={() => router.push(`/workflows/runs/${run.id}`)}
+                      className="flex h-[52px] w-full items-center gap-3 rounded-md px-2 text-left text-[13px] transition-colors duration-200 hover:bg-elev-3"
+                    >
+                      <StatusPill status={taskTone(run.status)} className="w-[74px] shrink-0 justify-center">
+                        {statusWord(run.status)}
+                      </StatusPill>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs text-foreground">{run.workflowName ?? run.workflowId}</p>
+                        <Meta
+                          className="block truncate"
+                          parts={[run.trigger, run.startedAt ? new Date(run.startedAt).toLocaleString() : "—"]}
+                        />
+                      </div>
+                      {run.error && (
+                        <span className="hidden max-w-xs truncate text-[11px] text-error md:inline">{run.error}</span>
+                      )}
+                      <span className="w-16 shrink-0 text-right text-xs tabular-nums text-foreground">
+                        {formatDuration(run.durationMs)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </QueryState>
+          </Frame>
         </TabsContent>
-        <TabsContent value="pools" className="mt-4">
+        <TabsContent value="pools" className="mt-3">
           <PoolsPanel />
         </TabsContent>
       </Tabs>

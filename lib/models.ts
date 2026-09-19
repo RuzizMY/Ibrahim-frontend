@@ -36,15 +36,9 @@ export const STAGE_LABEL: Record<ModelStage, string> = {
   archived: "Archived",
 };
 
-/** Production is the one stage that should read as "live" at a glance. */
-export const stageClass = (stage: ModelStage): string =>
-  stage === "production"
-    ? "border-ok text-ok"
-    : stage === "staging"
-      ? "border-warn text-warn"
-      : stage === "archived"
-        ? "text-muted-foreground"
-        : "";
+/** Stage → status tone: production reads live (ok), staging in-flight (warn), the rest neutral. */
+export const stageTone = (stage: string): "ok" | "warn" | "neutral" =>
+  stage === "production" ? "ok" : stage === "staging" ? "warn" : "neutral";
 
 export const FRAMEWORK_LABEL: Record<ModelFramework, string> = {
   onnx: "ONNX",

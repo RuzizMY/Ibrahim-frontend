@@ -21,20 +21,21 @@ import {
 
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
+import {
+  Eyebrow,
+  Frame,
+  KpiRow,
+  KpiTile,
+  Meta,
+  Panel,
+  StatusPill,
+} from "@/components/ops";
 import { ExecutionDetail } from "@/components/remediation/ExecutionDetail";
 import {
   KillSwitchPanel,
   StatusBadge,
 } from "@/components/remediation/KillSwitch";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -63,8 +64,23 @@ import type {
   RemediationTarget,
   RemediationTrigger,
 } from "@/lib/api/endpoints/remediation";
-import { useAuthStore } from "@/lib/auth-store";
+import { useAuthStore, useWorkspaceSlug } from "@/lib/auth-store";
 import { useLayoutStore } from "@/lib/store";
+import { cn } from "@/lib/utils";
+
+/** Policy mode as a state chip: disabled · shadow (logs only) · live (issues commands). */
+function ModePill({ policy }: { policy: RemediationPolicy }) {
+  const [status, label] = !policy.enabled
+    ? (["neutral", "disabled"] as const)
+    : policy.dryRun
+      ? (["info", "shadow"] as const)
+      : (["warn", "live"] as const);
+  return (
+    <StatusPill status={status} className="w-[74px] justify-center">
+      {label}
+    </StatusPill>
+  );
+}
 
 function relTime(iso: string | null): string {
   if (!iso) return "—";
@@ -103,6 +119,7 @@ const targetLabel = (t: RemediationTarget): string => {
 export default function RemediationPage() {
   const workspaceId = useAuthStore((s) => s.activeWorkspaceId);
   const { setRightPanel } = useLayoutStore();
+  const workspaceSlug = useWorkspaceSlug();
 
   const policies = useRemediationPolicies();
   const executions = useRemediationExecutions({ limit: 50 });
@@ -146,23 +163,63 @@ export default function RemediationPage() {
     }
   }
 
+  const policyItems = policies.data?.items ?? [];
+  const executionItems = executions.data?.items ?? [];
+  const livePolicies = policyItems.filter((p) => p.enabled && !p.dryRun).length;
+  const shadowPolicies = policyItems.filter((p) => p.enabled && p.dryRun).length;
+  const failedRuns = executionItems.filter((e) => e.status === "failed").length;
+  const skippedRuns = executionItems.filter((e) => e.status === "skipped").length;
+  const openWindows = (windows.data?.items ?? []).filter((w) => w.open).length;
+
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold">Auto-Fix</h1>
-          <p className="text-sm text-muted-foreground">
+    <div className="space-y-3 p-6">
+      <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
+        <div className="min-w-0">
+          <Eyebrow>automation · auto-fix</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Auto-Fix</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
             Rules that fix a problem on your Fleet Agents nodes without waiting
             for a human.
           </p>
         </div>
-        <Button render={<Link href="/remediation/policies/new" />}>
-          <Plus className="mr-2 h-4 w-4" />
-          New policy
-        </Button>
+        <div className="flex items-center gap-3">
+          {/* the one brand CTA on this screen */}
+          <Button className="cta" render={<Link href="/remediation/policies/new" />}>
+            <Plus className="mr-2 size-4" />
+            New policy
+          </Button>
+        </div>
       </div>
 
       <KillSwitchPanel />
+
+      <KpiRow>
+        <KpiTile
+          label="Policies"
+          status={policyItems.length > 0 ? "ok" : "neutral"}
+          value={policies.isLoading ? "…" : policyItems.length}
+          hint={`${shadowPolicies} in shadow mode`}
+        />
+        <KpiTile
+          label="Live policies"
+          status={livePolicies > 0 ? "warn" : "neutral"}
+          value={policies.isLoading ? "…" : livePolicies}
+          hint="issue real commands"
+        />
+        <KpiTile
+          label="Failed runs"
+          status={failedRuns > 0 ? "error" : "ok"}
+          value={executions.isLoading ? "…" : failedRuns}
+          unit={`/ ${executionItems.length}`}
+          hint={`${skippedRuns} skipped by a guard · last ${executionItems.length}`}
+        />
+        <KpiTile
+          label="Maintenance open"
+          status={openWindows > 0 ? "warn" : "neutral"}
+          value={windows.isLoading ? "…" : openWindows}
+          hint={openWindows > 0 ? "automated runs paused" : "no window open"}
+        />
+      </KpiRow>
 
       <Tabs defaultValue="policies">
         <TabsList>
@@ -173,208 +230,178 @@ export default function RemediationPage() {
 
         {/* ---- policies ---- */}
         <TabsContent value="policies">
-          <Card>
-            <CardHeader>
-              <CardTitle>Policies</CardTitle>
-              <CardDescription>
-                A policy in shadow mode logs everything it would have done and
-                issues nothing.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <QueryState
-                isLoading={policies.isLoading}
-                isError={policies.isError}
-                error={policies.error}
-                isEmpty={policies.data?.items.length === 0}
-                emptyIcon={ShieldCheck}
-                emptyTitle="No remediation policies"
-                emptyText="A policy watches an alert rule and runs an ordered set of commands on the hosts it names. New policies start in shadow mode."
-                onRetry={() => void policies.refetch()}
-              >
+          <Frame
+            crumbs={[workspaceSlug, "auto-fix", "policies"]}
+            right={<Meta parts={[`${policyItems.length} policies`]} />}
+            bodyClassName="p-0 sm:p-0 space-y-0"
+          >
+            <p className="px-3 py-2.5 text-[13px] text-muted-foreground sm:px-4">
+              A policy in shadow mode logs everything it would have done and
+              issues nothing.
+            </p>
+            <QueryState
+              isLoading={policies.isLoading}
+              isError={policies.isError}
+              error={policies.error}
+              isEmpty={policies.data?.items.length === 0}
+              emptyIcon={ShieldCheck}
+              emptyTitle="No remediation policies"
+              emptyText="A policy watches an alert rule and runs an ordered set of commands on the hosts it names. New policies start in shadow mode."
+              onRetry={() => void policies.refetch()}
+            >
+              <div className="border-t border-border">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Trigger</TableHead>
-                      <TableHead>Target</TableHead>
-                      <TableHead>Steps</TableHead>
-                      <TableHead>Mode</TableHead>
-                      <TableHead>Last run</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
+                      <TableHead className="pl-4">name</TableHead>
+                      <TableHead>trigger</TableHead>
+                      <TableHead>target</TableHead>
+                      <TableHead className="text-right">steps</TableHead>
+                      <TableHead>mode</TableHead>
+                      <TableHead>last run</TableHead>
+                      <TableHead className="pr-4 text-right">actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {policies.data?.items.map((p) => (
-                      <TableRow key={p.id}>
-                        <TableCell>
+                      <TableRow key={p.id} className={cn(!p.enabled && "opacity-60")}>
+                        <TableCell className="pl-4">
                           <Link
                             href={`/remediation/policies/${p.id}`}
-                            className="font-medium hover:underline"
+                            className="text-[13px] text-foreground hover:text-primary"
                           >
                             {p.name}
                           </Link>
                           {p.description && (
-                            <p className="text-xs text-muted-foreground">
+                            <p className="max-w-xs truncate text-[11px] text-fg-subtle">
                               {p.description}
                             </p>
                           )}
                         </TableCell>
-                        <TableCell className="text-xs">
+                        <TableCell className="text-xs text-muted-foreground">
                           {triggerLabel(p.trigger)}
                         </TableCell>
-                        <TableCell className="text-xs">
+                        <TableCell className="text-xs text-muted-foreground">
                           {targetLabel(p.target)}
-                          <span className="text-muted-foreground">
+                          <span className="text-fg-subtle">
                             {" "}
                             · max {p.maxNodes}
                           </span>
                         </TableCell>
-                        <TableCell className="text-xs">
+                        <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
                           {p.steps.length}
                           {p.escalation?.length
                             ? ` + ${p.escalation.length} esc`
                             : ""}
                         </TableCell>
                         <TableCell>
-                          {!p.enabled ? (
-                            <Badge variant="outline">disabled</Badge>
-                          ) : p.dryRun ? (
-                            <Badge
-                              variant="outline"
-                              className="border-primary text-primary"
-                            >
-                              shadow
-                            </Badge>
-                          ) : (
-                            <Badge
-                              variant="outline"
-                              className="border-warn text-warn"
-                            >
-                              live
-                            </Badge>
-                          )}
+                          <ModePill policy={p} />
                         </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
+                        <TableCell className="tabular-nums text-[11px] text-fg-subtle">
                           {relTime(p.lastTriggeredAt)}
                         </TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            title="Run now"
-                            onClick={() => run(p)}
-                            disabled={runPolicy.isPending}
-                          >
-                            <Play className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            title="Delete"
-                            onClick={() => remove(p)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                        <TableCell className="pr-4 text-right">
+                          <div className="flex items-center justify-end gap-0.5">
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              title="Run now"
+                              onClick={() => run(p)}
+                              disabled={runPolicy.isPending}
+                            >
+                              <Play className="size-3.5" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              title="Delete"
+                              className="hover:bg-error/12 hover:text-error"
+                              onClick={() => remove(p)}
+                            >
+                              <Trash2 className="size-3.5" />
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
-              </QueryState>
-            </CardContent>
-          </Card>
+              </div>
+            </QueryState>
+          </Frame>
         </TabsContent>
 
         {/* ---- executions ---- */}
         <TabsContent value="executions">
-          <Card>
-            <CardHeader>
-              <CardTitle>Executions</CardTitle>
-              <CardDescription>
-                Every run, including the ones a guard refused — a skipped row
-                names the guard.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <QueryState
-                isLoading={executions.isLoading}
-                isError={executions.isError}
-                error={executions.error}
-                isEmpty={executions.data?.items.length === 0}
-                emptyIcon={Activity}
-                emptyTitle="Nothing has run yet"
-                emptyText="Policy runs land here, including the ones a guard refused."
-                onRetry={() => void executions.refetch()}
-              >
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Started</TableHead>
-                      <TableHead>Policy</TableHead>
-                      <TableHead>Node</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Detail</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {executions.data?.items.map((e) => (
-                      <TableRow
-                        key={e.id}
-                        className="cursor-pointer"
-                        onClick={() =>
-                          setRightPanel(
-                            "Execution",
-                            <ExecutionDetail executionId={e.id} />,
-                          )
-                        }
-                      >
-                        <TableCell className="text-xs text-muted-foreground">
-                          {relTime(e.startedAt)}
-                        </TableCell>
-                        <TableCell className="text-xs">
-                          {policyName(e.policyId)}
-                        </TableCell>
-                        <TableCell className="text-xs">
-                          {nodeName(e.nodeId)}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-1.5">
-                            <StatusBadge status={e.status} />
-                            {e.dryRun && (
-                              <Badge
-                                variant="outline"
-                                className="border-primary text-primary"
-                              >
-                                shadow
-                              </Badge>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="max-w-sm truncate text-xs text-muted-foreground">
-                          {e.skipReason ??
-                            e.error ??
-                            `${e.commandIds.length} command(s)`}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </QueryState>
-            </CardContent>
-          </Card>
+          <Frame
+            crumbs={[workspaceSlug, "auto-fix", "executions"]}
+            right={<Meta parts={["newest first", `${executionItems.length} runs`]} />}
+            bodyClassName="p-0 sm:p-0 space-y-0"
+          >
+            <p className="px-3 py-2.5 text-[13px] text-muted-foreground sm:px-4">
+              Every run, including the ones a guard refused — a skipped row
+              names the guard.
+            </p>
+            <QueryState
+              isLoading={executions.isLoading}
+              isError={executions.isError}
+              error={executions.error}
+              isEmpty={executions.data?.items.length === 0}
+              emptyIcon={Activity}
+              emptyTitle="Nothing has run yet"
+              emptyText="Policy runs land here, including the ones a guard refused."
+              onRetry={() => void executions.refetch()}
+            >
+              <ul className="border-t border-border px-1.5 py-1.5 sm:px-2.5">
+                {executions.data?.items.map((e) => (
+                  <li key={e.id} className="border-b border-border last:border-b-0">
+                    <button
+                      type="button"
+                      className="flex min-h-[52px] w-full items-center gap-3 rounded-md px-2.5 py-2 text-left text-[13px] transition-colors duration-200 hover:bg-elev-3"
+                      onClick={() =>
+                        setRightPanel(
+                          "Execution",
+                          <ExecutionDetail executionId={e.id} />,
+                        )
+                      }
+                    >
+                      <StatusBadge status={e.status} className="shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <p className="flex items-center gap-2 truncate text-foreground">
+                          <span className="truncate">{policyName(e.policyId)}</span>
+                          {e.dryRun && <StatusPill status="info">shadow</StatusPill>}
+                        </p>
+                        <Meta
+                          className="block truncate"
+                          parts={[
+                            nodeName(e.nodeId),
+                            e.skipReason ??
+                              e.error ??
+                              `${e.commandIds.length} command(s)`,
+                          ]}
+                        />
+                      </div>
+                      <span className="shrink-0 tabular-nums text-[11px] text-fg-subtle">
+                        {relTime(e.startedAt)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </QueryState>
+          </Frame>
         </TabsContent>
 
         {/* ---- maintenance windows ---- */}
         <TabsContent value="windows">
-          <MaintenanceWindows />
+          <MaintenanceWindows workspaceSlug={workspaceSlug} />
         </TabsContent>
       </Tabs>
     </div>
   );
 }
 
-function MaintenanceWindows() {
+function MaintenanceWindows({ workspaceSlug }: { workspaceSlug: string }) {
   const windows = useMaintenanceWindows();
   const create = useCreateWindow();
   const remove = useDeleteWindow();
@@ -406,41 +433,41 @@ function MaintenanceWindows() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Maintenance windows</CardTitle>
-        <CardDescription>
-          While a window is open, automated runs against hosts in its scope are
-          skipped and logged. Commands you issue by hand are unaffected.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <Frame
+      crumbs={[workspaceSlug, "auto-fix", "maintenance windows"]}
+      right={<Meta parts={[`${windows.data?.items.length ?? 0} windows`]} />}
+    >
+      <p className="text-[13px] text-muted-foreground">
+        While a window is open, automated runs against hosts in its scope are
+        skipped and logged. Commands you issue by hand are unaffected.
+      </p>
+      <Panel title="New window" icon={<CalendarClock />}>
         <div className="grid gap-3 md:grid-cols-5">
-          <div className="space-y-1 md:col-span-2">
-            <Label>Name</Label>
+          <div className="space-y-1.5 md:col-span-2">
+            <Label className="text-[11px] font-normal text-fg-subtle">Name</Label>
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Nightly patching"
             />
           </div>
-          <div className="space-y-1">
-            <Label>Cron</Label>
+          <div className="space-y-1.5">
+            <Label className="text-[11px] font-normal text-fg-subtle">Cron</Label>
             <Input
               value={cron}
               onChange={(e) => setCron(e.target.value)}
               className="font-mono text-xs"
             />
           </div>
-          <div className="space-y-1">
-            <Label>Timezone</Label>
+          <div className="space-y-1.5">
+            <Label className="text-[11px] font-normal text-fg-subtle">Timezone</Label>
             <Input
               value={timezone}
               onChange={(e) => setTimezone(e.target.value)}
             />
           </div>
-          <div className="space-y-1">
-            <Label>Hours</Label>
+          <div className="space-y-1.5">
+            <Label className="text-[11px] font-normal text-fg-subtle">Hours</Label>
             <div className="flex gap-2">
               <Input
                 type="number"
@@ -448,81 +475,84 @@ function MaintenanceWindows() {
                 step={0.5}
                 value={hours}
                 onChange={(e) => setHours(Number(e.target.value) || 1)}
+                className="tabular-nums"
               />
-              <Button onClick={add} disabled={create.isPending}>
+              <Button onClick={add} disabled={create.isPending} aria-label="Add window">
                 {create.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="size-4 animate-spin" />
                 ) : (
-                  <Plus className="h-4 w-4" />
+                  <Plus className="size-4" />
                 )}
               </Button>
             </div>
           </div>
         </div>
+      </Panel>
 
-        <QueryState
-          isLoading={windows.isLoading}
-          isError={windows.isError}
-          error={windows.error}
-          isEmpty={windows.data?.items.length === 0}
-          emptyIcon={CalendarClock}
-          emptyTitle="No maintenance windows"
-          emptyText="Automated runs are never paused until you define one."
-          onRetry={() => void windows.refetch()}
-        >
+      <QueryState
+        isLoading={windows.isLoading}
+        isError={windows.isError}
+        error={windows.error}
+        isEmpty={windows.data?.items.length === 0}
+        emptyIcon={CalendarClock}
+        emptyTitle="No maintenance windows"
+        emptyText="Automated runs are never paused until you define one."
+        onRetry={() => void windows.refetch()}
+      >
+        <div className="overflow-hidden rounded-lg border border-border">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Schedule</TableHead>
-                <TableHead>Duration</TableHead>
-                <TableHead>Scope</TableHead>
-                <TableHead>State</TableHead>
-                <TableHead className="text-right" />
+                <TableHead className="pl-4">name</TableHead>
+                <TableHead>schedule</TableHead>
+                <TableHead className="text-right">duration</TableHead>
+                <TableHead>scope</TableHead>
+                <TableHead>state</TableHead>
+                <TableHead className="pr-4 text-right" />
               </TableRow>
             </TableHeader>
             <TableBody>
               {windows.data?.items.map((w) => (
                 <TableRow key={w.id}>
-                  <TableCell className="font-medium">{w.name}</TableCell>
-                  <TableCell className="font-mono text-xs">
-                    {w.cron}{" "}
-                    <span className="text-muted-foreground">{w.timezone}</span>
+                  <TableCell className="pl-4 text-[13px] text-foreground">{w.name}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">
+                    <code className="font-mono">{w.cron}</code>{" "}
+                    <span className="text-fg-subtle">{w.timezone}</span>
                   </TableCell>
-                  <TableCell className="text-xs">
+                  <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
                     {(w.durationSeconds / 3600).toFixed(1)}h
                   </TableCell>
-                  <TableCell className="text-xs">
+                  <TableCell className="text-xs text-muted-foreground">
                     {targetLabel(w.scope)}
                   </TableCell>
                   <TableCell>
                     {w.open ? (
-                      <Badge
-                        variant="outline"
-                        className="border-warn text-warn"
-                      >
+                      <StatusPill status="warn" className="w-[74px] justify-center">
                         open now
-                      </Badge>
+                      </StatusPill>
                     ) : (
-                      <Badge variant="outline">closed</Badge>
+                      <StatusPill status="neutral" className="w-[74px] justify-center">
+                        closed
+                      </StatusPill>
                     )}
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="pr-4 text-right">
                     <Button
                       variant="ghost"
-                      size="icon"
+                      size="icon-sm"
+                      className="hover:bg-error/12 hover:text-error"
                       onClick={() => remove.mutate(w.id)}
                       aria-label="Delete window"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Trash2 className="size-3.5" />
                     </Button>
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
-        </QueryState>
-      </CardContent>
-    </Card>
+        </div>
+      </QueryState>
+    </Frame>
   );
 }

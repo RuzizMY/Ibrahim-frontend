@@ -6,22 +6,42 @@
 //
 // Every ATTEMPT is its own bar, so a task that failed twice before succeeding
 // reads as three segments with the waits visible between them.
+//
+// Drawn as the STYLING_WEB.md §6 timeline (the TraceWaterfall shape): a label
+// column (status chip + muted task name), an elev-2 track with 1px tick
+// gridlines, and status-toned bars that grow in from the left.
 
 import { useEffect, useMemo, useState } from "react";
+import { Clock } from "lucide-react";
+import { EmptyState, StatusPill, type Status } from "@/components/ops";
 import { cn } from "@/lib/utils";
 import { formatDuration } from "./run-format";
+import { statusWord, taskTone } from "./RunDag";
 import type { TaskSpec, WorkflowTaskRun } from "@/lib/api/endpoints/workflows";
 
-const BAR_FILL: Record<string, string> = {
-  success: "bg-ok/80",
-  running: "bg-warn/80 animate-pulse",
-  error: "bg-destructive/80",
-  upstream_failed: "bg-destructive/30",
-  skipped: "bg-muted-foreground/30",
-  canceled: "bg-muted-foreground/30",
-  pending: "bg-muted-foreground/20",
-  scheduled: "bg-sky-500/50",
+const BAR: Record<Status, string> = {
+  ok: "bg-ok/70",
+  info: "bg-info/70",
+  warn: "bg-warn/70",
+  error: "bg-error/70",
+  deploy: "bg-deploy/70 animate-pulse",
+  neutral: "bg-fg-subtle/40",
 };
+
+const BAR_SELECTED: Record<Status, string> = {
+  ok: "bg-ok",
+  info: "bg-info",
+  warn: "bg-warn",
+  error: "bg-error",
+  deploy: "bg-deploy animate-pulse",
+  neutral: "bg-fg-subtle/70",
+};
+
+/** Gridline positions across the track (fraction of the run's wall-clock). */
+const TICKS = [0, 0.25, 0.5, 0.75, 1];
+
+const ROW_GRID =
+  "grid w-full grid-cols-[180px_minmax(0,1fr)_4rem] items-center gap-3 sm:grid-cols-[220px_minmax(0,1fr)_4.5rem] lg:grid-cols-[260px_minmax(0,1fr)_4.5rem]";
 
 interface Segment {
   taskRun: WorkflowTaskRun;
@@ -108,60 +128,121 @@ export function RunGantt({
     };
   }, [tasks, taskRuns, runStartedAt, runFinishedAt, openEnded, now]);
 
+  // entrance: bars grow from the left once per run view; reduced motion skips it
+  const [entered, setEntered] = useState(false);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setEntered(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+
   if (rows.length === 0) {
-    return <p className="text-sm text-muted-foreground">No task timings recorded for this run.</p>;
+    return (
+      <EmptyState
+        icon={<Clock />}
+        title="No task timings"
+        description="No task timings recorded for this run."
+      />
+    );
   }
 
-  const ticks = [0, 0.25, 0.5, 0.75, 1];
-
   return (
-    <div className="space-y-1">
-      {/* axis */}
-      <div className="flex items-center gap-3 pl-40 text-[10px] font-mono text-muted-foreground">
-        {ticks.map((t) => (
-          <span key={t} className="flex-1 first:text-left last:text-right">
-            +{formatDuration(Math.round(spanMs * t))}
-          </span>
-        ))}
+    <div className="min-w-[560px] text-xs">
+      {/* time axis — the same ticks the track gridlines sit on */}
+      <div className={cn(ROW_GRID, "h-7 border-b border-border px-2")}>
+        <span className="text-[11px] text-fg-subtle">task</span>
+        <div className="relative h-full">
+          {TICKS.map((t) => (
+            <span
+              key={t}
+              className={cn(
+                "absolute top-1/2 -translate-y-1/2 whitespace-nowrap tabular-nums text-[11px] text-fg-subtle",
+                t === 0 ? "" : t === 1 ? "-translate-x-full" : "-translate-x-1/2",
+              )}
+              style={{ left: `${t * 100}%` }}
+            >
+              +{formatDuration(Math.round(spanMs * t))}
+            </span>
+          ))}
+        </div>
+        <span className="text-right text-[11px] text-fg-subtle">duration</span>
       </div>
 
-      {rows.map((row) => (
-        <button
-          key={row.id}
-          onClick={() => onSelect(selectedTaskId === row.id ? null : row.id)}
-          className={cn(
-            "w-full flex items-center gap-3 rounded-md px-1 py-1 text-left transition-colors hover:bg-muted/50",
-            selectedTaskId === row.id && "bg-muted",
-          )}
-        >
-          <span className="w-36 shrink-0 truncate text-xs">{row.name}</span>
-          <span className="relative h-5 flex-1 rounded-sm bg-muted/40">
-            {row.segments.length === 0 && (
-              <span className="absolute inset-y-0 left-0 flex items-center pl-2 text-[10px] text-muted-foreground">
-                never started
-              </span>
-            )}
-            {row.segments.map((seg) => (
-              <span
-                key={seg.taskRun.id}
-                title={`${seg.taskRun.status} · attempt ${seg.taskRun.attempt} · ${formatDuration(seg.taskRun.durationMs)} · +${formatDuration(
-                  seg.taskRun.startedAt ? new Date(seg.taskRun.startedAt).getTime() - start : 0,
-                )}`}
-                style={{ left: `${seg.leftPct}%`, width: `${seg.widthPct}%` }}
-                className={cn(
-                  "absolute inset-y-0 rounded-sm",
-                  BAR_FILL[seg.taskRun.status] ?? "bg-muted-foreground/30",
+      <div className="py-1">
+        {rows.map((row, i) => {
+          const selected = selectedTaskId === row.id;
+          const last = row.segments[row.segments.length - 1];
+          const tone = last ? taskTone(last.taskRun.status) : "neutral";
+          return (
+            <button
+              key={row.id}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => onSelect(selected ? null : row.id)}
+              className={cn(
+                ROW_GRID,
+                "h-8 rounded-md px-2 text-left transition-colors duration-200 hover:bg-elev-3",
+                selected && "bg-elev-3",
+              )}
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <StatusPill status={tone} className="w-[74px] justify-center">
+                  {last ? statusWord(last.taskRun.status) : "not run"}
+                </StatusPill>
+                <span
+                  className={cn("truncate", selected ? "text-foreground" : "text-muted-foreground")}
+                  title={row.name}
+                >
+                  {row.name}
+                </span>
+              </div>
+
+              <div className="relative h-6 min-w-0 overflow-hidden rounded bg-elev-2">
+                {TICKS.slice(1, -1).map((t) => (
+                  <span
+                    key={t}
+                    aria-hidden
+                    className="absolute inset-y-0 w-px bg-border"
+                    style={{ left: `${t * 100}%` }}
+                  />
+                ))}
+                {row.segments.length === 0 && (
+                  <span className="absolute inset-y-0 left-0 flex items-center pl-2 text-[11px] text-fg-subtle">
+                    never started
+                  </span>
                 )}
-              />
-            ))}
-          </span>
-          <span className="w-16 shrink-0 text-right text-[10px] font-mono text-muted-foreground">
-            {formatDuration(
-              row.segments.reduce((sum, s) => sum + (s.taskRun.durationMs ?? 0), 0) || null,
-            )}
-          </span>
-        </button>
-      ))}
+                {row.segments.map((seg) => {
+                  const segTone = taskTone(seg.taskRun.status);
+                  return (
+                    <span
+                      key={seg.taskRun.id}
+                      title={`${seg.taskRun.status} · attempt ${seg.taskRun.attempt} · ${formatDuration(seg.taskRun.durationMs)} · +${formatDuration(
+                        seg.taskRun.startedAt ? new Date(seg.taskRun.startedAt).getTime() - start : 0,
+                      )}`}
+                      style={{
+                        left: `${seg.leftPct}%`,
+                        width: `${seg.widthPct}%`,
+                        minWidth: 6,
+                        transitionDelay: entered ? `${Math.min(i, 8) * 60}ms` : undefined,
+                      }}
+                      className={cn(
+                        "absolute inset-y-1 origin-left rounded-sm transition-transform duration-700 ease-out-expo motion-reduce:scale-x-100 motion-reduce:transition-none",
+                        selected ? BAR_SELECTED[segTone] : BAR[segTone],
+                        entered ? "scale-x-100" : "scale-x-0",
+                      )}
+                    />
+                  );
+                })}
+              </div>
+
+              <span className="text-right text-[11px] tabular-nums text-muted-foreground">
+                {formatDuration(
+                  row.segments.reduce((sum, s) => sum + (s.taskRun.durationMs ?? 0), 0) || null,
+                )}
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

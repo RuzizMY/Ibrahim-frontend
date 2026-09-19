@@ -17,9 +17,8 @@
 
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState, Eyebrow, FilterChips, Frame, Panel, StatusPill } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import {
   useCloudflareAccounts,
@@ -33,16 +32,18 @@ import { FirewallPanel } from "@/components/cloudflare/FirewallPanel";
 import { SslPanel } from "@/components/cloudflare/SslPanel";
 import { ThreatsTable } from "@/components/cloudflare/ThreatsTable";
 import {
-  CF_ACCENT,
-  CF_ACCENT_DIM,
   CapabilityGate,
   CapabilityRow,
   CAPABILITY_ORDER,
   CloudflareMark,
+  DetailRow,
+  INLINE_CHIPS,
+  Notice,
   PlanBadge,
   ZoneStatusBadge,
+  useWorkspaceSlug,
 } from "@/components/cloudflare/shared";
-import { ArrowLeft, ExternalLink, Globe } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ExternalLink, Globe } from "lucide-react";
 
 const TABS = [
   { id: "overview", label: "Overview" },
@@ -59,6 +60,7 @@ type TabId = (typeof TABS)[number]["id"];
 export default function CloudflareZonePage({ params }: { params: Promise<{ zoneId: string }> }) {
   const { zoneId } = use(params);
   const [tab, setTab] = useState<TabId>("overview");
+  const workspaceSlug = useWorkspaceSlug();
 
   const accountsQuery = useCloudflareAccounts();
   const accounts = accountsQuery.data?.items ?? [];
@@ -82,54 +84,52 @@ export default function CloudflareZonePage({ params }: { params: Promise<{ zoneI
   }, [zoneQuery.isError, accounts, accountId]);
 
   const zone = zoneQuery.data;
+  const crumbs = (section: string) => [workspaceSlug, "cloudflare", zone?.name ?? zoneId, section];
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-3 p-6">
       {/* ── Header ── */}
-      <div className="space-y-3">
-        <Link
-          href="/cloudflare"
-          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-3 w-3" />
-          All zones
-        </Link>
+      <Link
+        href="/cloudflare"
+        className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" />
+        All zones
+      </Link>
 
-        <div className="flex items-end justify-between gap-4 flex-wrap">
-          <div className="flex items-center gap-3">
-            <div
-              className="flex h-10 w-10 items-center justify-center rounded-xl border"
-              style={{ borderColor: `${CF_ACCENT}50`, background: CF_ACCENT_DIM }}
-            >
-              <CloudflareMark className="h-6 w-6" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight">{zone?.name ?? zoneId}</h1>
-              <div className="mt-1 flex items-center gap-2">
-                {zone && <ZoneStatusBadge zone={zone} />}
-                {zone && <PlanBadge plan={zone.plan} />}
-                {zone && zone.developmentMode > 0 && (
-                  <Badge variant="outline" className="border-warn text-warn">
-                    development mode
-                  </Badge>
-                )}
-              </div>
-            </div>
+      <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
+        <div className="min-w-0">
+          <Eyebrow>
+            <CloudflareMark className="size-3.5" />
+            cloudflare · zone
+          </Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">{zone?.name ?? zoneId}</h1>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            {zone && <ZoneStatusBadge zone={zone} />}
+            {zone && <PlanBadge plan={zone.plan} />}
+            {zone && zone.developmentMode > 0 && (
+              <StatusPill status="warn">development mode</StatusPill>
+            )}
           </div>
-
-          {zone && (
-            <a
-              href={`https://dash.cloudflare.com/?to=/:account/${zone.name}`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs"
-              style={{ color: CF_ACCENT }}
-            >
-              Open in Cloudflare
-              <ExternalLink className="h-3 w-3" />
-            </a>
-          )}
         </div>
+
+        {zone && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            render={
+              <a
+                href={`https://dash.cloudflare.com/?to=/:account/${zone.name}`}
+                target="_blank"
+                rel="noreferrer"
+              />
+            }
+          >
+            Open in Cloudflare
+            <ExternalLink className="h-3 w-3" />
+          </Button>
+        )}
       </div>
 
       <QueryState
@@ -139,81 +139,59 @@ export default function CloudflareZonePage({ params }: { params: Promise<{ zoneI
         onRetry={() => zoneQuery.refetch()}
       >
         {zone && accountId && (
-          <>
+          <div className="space-y-3">
             {/* ── Tabs ── */}
-            <div className="flex items-center gap-1 rounded-lg border border-border/60 p-0.5 w-fit">
-              {TABS.map((t) => (
-                <Button
-                  key={t.id}
-                  variant={tab === t.id ? "secondary" : "ghost"}
-                  size="sm"
-                  onClick={() => setTab(t.id)}
-                >
-                  {t.label}
-                </Button>
-              ))}
-            </div>
-
-            {tab === "overview" && caps.data?.probes.analytics.state !== "denied" && (
-              <ZoneTrafficTiles accountId={accountId} zoneId={zoneId} />
-            )}
+            <FilterChips
+              options={TABS.map((t) => ({ value: t.id, label: t.label }))}
+              value={tab}
+              onChange={setTab}
+              className={INLINE_CHIPS}
+            />
 
             {tab === "overview" && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base">Zone</CardTitle>
-                    <CardDescription>What Cloudflare knows about this domain.</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <dl className="space-y-3 text-sm">
-                      <Row label="Status" value={zone.status} />
-                      <Row label="Type" value={zone.type} />
-                      <Row label="Plan" value={zone.plan} />
-                      <Row
+              <Frame crumbs={crumbs("overview")}>
+                {caps.data?.probes.analytics.state !== "denied" && (
+                  <ZoneTrafficTiles accountId={accountId} zoneId={zoneId} />
+                )}
+
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                  <Panel title="Zone" meta="what Cloudflare knows about this domain">
+                    <dl className="divide-y divide-border">
+                      <DetailRow label="Status" value={zone.status} />
+                      <DetailRow label="Type" value={zone.type} />
+                      <DetailRow label="Plan" value={zone.plan} />
+                      <DetailRow
                         label="Activated"
                         value={zone.activatedOn ? new Date(zone.activatedOn).toLocaleDateString() : "—"}
                       />
-                      <Row
+                      <DetailRow
                         label="Last modified"
                         value={zone.modifiedOn ? new Date(zone.modifiedOn).toLocaleString() : "—"}
                       />
-                      <div>
-                        <dt className="text-xs uppercase tracking-wider text-muted-foreground">
-                          Name servers
-                        </dt>
-                        <dd className="mt-1 font-mono text-xs text-muted-foreground">
-                          {zone.nameServers.length > 0 ? zone.nameServers.join(", ") : "—"}
-                        </dd>
-                      </div>
+                      <DetailRow
+                        label="Name servers"
+                        value={zone.nameServers.length > 0 ? zone.nameServers.join(", ") : "—"}
+                        className="text-muted-foreground"
+                      />
                       {zone.originalNameServers.length > 0 && (
-                        <div>
-                          <dt className="text-xs uppercase tracking-wider text-muted-foreground">
-                            Original name servers
-                          </dt>
-                          <dd className="mt-1 font-mono text-xs text-muted-foreground">
-                            {zone.originalNameServers.join(", ")}
-                          </dd>
-                        </div>
+                        <DetailRow
+                          label="Original name servers"
+                          value={zone.originalNameServers.join(", ")}
+                          className="text-muted-foreground"
+                        />
                       )}
                     </dl>
 
                     {zone.status !== "active" && (
-                      <div className="mt-4 rounded-lg border border-warn/30 bg-warn/8 px-3 py-2.5 text-xs text-warn">
+                      <Notice tone="warn" icon={<AlertTriangle />} className="mt-3">
                         {zone.status === "pending"
                           ? "Cloudflare is waiting for the domain's name servers to point at it. Until then, nothing here takes effect."
                           : `This zone is ${zone.status}. Settings here may not apply to live traffic.`}
-                      </div>
+                      </Notice>
                     )}
-                  </CardContent>
-                </Card>
+                  </Panel>
 
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base">Token permissions</CardTitle>
-                    <CardDescription>Measured against this zone.</CardDescription>
-                  </CardHeader>
-                  <CardContent>
+                  <Panel title="Token permissions" meta="measured against this zone">
                     <QueryState
                       isLoading={caps.isLoading}
                       isError={caps.isError}
@@ -229,51 +207,48 @@ export default function CloudflareZonePage({ params }: { params: Promise<{ zoneI
                         </div>
                       )}
                     </QueryState>
-                  </CardContent>
-                </Card>
-              </div>
+                  </Panel>
+                </div>
+              </Frame>
             )}
 
             {tab === "analytics" && (
               <CapabilityGate accountId={accountId} zoneId={zoneId} capability="analytics">
-                <AnalyticsCharts accountId={accountId} zoneId={zoneId} />
+                <AnalyticsCharts accountId={accountId} zoneId={zoneId} crumbs={crumbs("analytics")} />
               </CapabilityGate>
             )}
             {tab === "threats" && (
               <CapabilityGate accountId={accountId} zoneId={zoneId} capability="analytics">
-                <ThreatsTable accountId={accountId} zoneId={zoneId} />
+                <ThreatsTable accountId={accountId} zoneId={zoneId} crumbs={crumbs("threats")} />
               </CapabilityGate>
             )}
             {tab === "firewall" && (
               <CapabilityGate accountId={accountId} zoneId={zoneId} capability="firewall">
-                <FirewallPanel accountId={accountId} zoneId={zoneId} />
+                <FirewallPanel accountId={accountId} zoneId={zoneId} crumbs={crumbs("firewall")} />
               </CapabilityGate>
             )}
-            {tab === "dns" && <DnsTable accountId={accountId} zoneId={zoneId} />}
-            {tab === "cache" && <CachePanel accountId={accountId} zoneId={zoneId} />}
-            {tab === "ssl" && <SslPanel accountId={accountId} zoneId={zoneId} />}
-          </>
+            {tab === "dns" && <DnsTable accountId={accountId} zoneId={zoneId} crumbs={crumbs("dns")} />}
+            {tab === "cache" && (
+              <CachePanel accountId={accountId} zoneId={zoneId} crumbs={crumbs("cache & settings")} />
+            )}
+            {tab === "ssl" && <SslPanel accountId={accountId} zoneId={zoneId} crumbs={crumbs("ssl")} />}
+          </div>
         )}
 
         {!accountsQuery.isLoading && accounts.length === 0 && (
-          <div className="py-24 text-center">
-            <Globe className="mx-auto h-8 w-8 text-muted-foreground" />
-            <p className="mt-3 text-sm font-medium">No Cloudflare account connected</p>
-            <Button className="mt-4" size="sm" render={<Link href="/settings?tab=cloud" />}>
-              Connect in Settings
-            </Button>
-          </div>
+          <Frame crumbs={[workspaceSlug, "cloudflare"]}>
+            <EmptyState
+              icon={<Globe />}
+              title="No Cloudflare account connected"
+              action={
+                <Button className="cta" size="sm" render={<Link href="/settings?tab=cloud" />}>
+                  Connect in Settings
+                </Button>
+              }
+            />
+          </Frame>
         )}
       </QueryState>
-    </div>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-4">
-      <dt className="text-xs uppercase tracking-wider text-muted-foreground">{label}</dt>
-      <dd className="text-sm capitalize">{value}</dd>
     </div>
   );
 }

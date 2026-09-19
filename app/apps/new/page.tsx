@@ -33,15 +33,9 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Eyebrow, Frame, Panel, PanelHeader, Pill, StatusPill, Widget } from "@/components/ops";
+import { useAuthStore } from "@/lib/auth-store";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -116,6 +110,7 @@ const STEPS = ["Connect the repo", "Confirm & deploy"];
 
 export default function NewApplicationPage() {
   const router = useRouter();
+  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
   const [step, setStep] = useState(0);
 
   // step 1
@@ -338,58 +333,58 @@ export default function NewApplicationPage() {
     <div className="p-6 space-y-6 max-w-3xl">
       <Link
         href="/apps"
-        className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+        className="inline-flex items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"
       >
-        <ArrowLeft className="h-3.5 w-3.5" />
+        <ArrowLeft className="size-3.5" />
         Applications
       </Link>
 
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">New Application</h1>
-        <p className="text-sm text-muted-foreground">
+      <div>
+        <Eyebrow>delivery · applications</Eyebrow>
+        <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">New Application</h1>
+        <p className="mt-1 text-[13px] text-muted-foreground">
           Connect a repository and we work out how to build and run it.
         </p>
       </div>
 
       {/* Stepper */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         {STEPS.map((label, i) => (
-          <div key={label} className="flex items-center gap-2">
+          <div key={label} className="flex items-center gap-1.5">
             <button
               onClick={() => i < step && setStep(i)}
               disabled={i > step}
               className={cn(
-                "flex items-center gap-2 rounded-full px-3 py-1 text-xs",
-                i === step && "bg-primary/15 text-primary",
-                i < step && "text-muted-foreground hover:bg-accent cursor-pointer",
-                i > step && "text-muted-foreground/50"
+                "flex items-center gap-2 rounded-md px-2 py-1 text-xs transition-colors duration-200",
+                i === step && "bg-elev-3 text-foreground",
+                i < step && "cursor-pointer text-fg-subtle hover:text-foreground",
+                i > step && "text-fg-subtle/60"
               )}
             >
               <span
                 className={cn(
-                  "flex h-4 w-4 items-center justify-center rounded-full text-[10px]",
-                  i < step ? "bg-ok/20 text-ok" : "bg-muted"
+                  "flex size-4 items-center justify-center rounded-full tabular-nums text-[11px]",
+                  i < step ? "bg-ok/12 text-ok" : "bg-elev-2 text-fg-subtle"
                 )}
               >
-                {i < step ? <Check className="h-2.5 w-2.5" /> : i + 1}
+                {i < step ? <Check className="size-2.5" /> : i + 1}
               </span>
               {label}
             </button>
-            {i < STEPS.length - 1 && <span className="text-muted-foreground/30">›</span>}
+            {i < STEPS.length - 1 && <span className="text-fg-subtle/60">›</span>}
           </div>
         ))}
       </div>
 
       {/* ── Step 1: connect the repository ── */}
       {step === 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">Where does the code live?</CardTitle>
-            <CardDescription>
+        <Frame crumbs={[workspace?.slug ?? "workspace", "apps", "new application"]} bodyClassName="space-y-5">
+          <div>
+            <PanelHeader title="Where does the code live?" className="text-[13px]" />
+            <p className="mt-1 text-xs text-muted-foreground">
               We read the repository to work out how to build it. Nothing is cloned or run.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-5">
+            </p>
+          </div>
 
             <QueryState
               isLoading={connectionsQuery.isLoading}
@@ -403,7 +398,7 @@ export default function NewApplicationPage() {
             >
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <span className="text-xs text-muted-foreground">Connection</span>
+                  <span className="text-xs text-fg-subtle">Connection</span>
                   <Select
                     value={connectionId}
                     onValueChange={(v) => {
@@ -428,7 +423,7 @@ export default function NewApplicationPage() {
                 {connectionId && (
                   <div className="space-y-2">
                     <div className="relative">
-                      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                      <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
                       <Input
                         value={repoSearch}
                         onChange={(e) => setRepoSearch(e.target.value)}
@@ -444,7 +439,7 @@ export default function NewApplicationPage() {
                       emptyTitle="No repositories"
                       className="py-6"
                     >
-                      <div className="max-h-64 space-y-1 overflow-y-auto rounded-lg border border-border/60 p-1">
+                      <div className="max-h-64 space-y-0.5 overflow-y-auto rounded-lg border border-border bg-elev-2 p-1">
                         {repos.map((r) => (
                           <button
                             key={r.id}
@@ -456,15 +451,15 @@ export default function NewApplicationPage() {
                               if (!nameTouched) setName(prettyName(r.fullName));
                             }}
                             className={cn(
-                              "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs",
+                              "flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-xs transition-colors duration-200",
                               repo === r.fullName
-                                ? "bg-primary/15 text-primary"
-                                : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                                ? "bg-elev-3 text-foreground"
+                                : "text-muted-foreground hover:bg-elev-3 hover:text-foreground"
                             )}
                           >
-                            {r.private && <Lock className="h-3 w-3 shrink-0" />}
+                            {r.private && <Lock className="size-3 shrink-0 text-fg-subtle" />}
                             <span className="truncate">{r.fullName}</span>
-                            <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground/70">
+                            <span className="ml-auto shrink-0 text-[11px] text-fg-subtle">
                               {r.defaultBranch}
                             </span>
                           </button>
@@ -476,7 +471,7 @@ export default function NewApplicationPage() {
 
                 {repo && (
                   <div className="space-y-1.5">
-                    <span className="text-xs text-muted-foreground">Branch</span>
+                    <span className="text-xs text-fg-subtle">Branch</span>
                     <Select value={branch} onValueChange={(v) => setBranch(v ?? "")}>
                       <SelectTrigger className="h-8 w-full text-xs">
                         <SelectValue placeholder="Default branch" />
@@ -497,7 +492,7 @@ export default function NewApplicationPage() {
             {/* Named last, and prefilled from the repository: asking for a name
                 before knowing which repo it is was a question with no context. */}
             <div className="space-y-1.5">
-              <span className="text-xs text-muted-foreground">Application name</span>
+              <span className="text-xs text-fg-subtle">Application name</span>
               <Input
                 value={name}
                 onChange={(e) => {
@@ -524,6 +519,7 @@ export default function NewApplicationPage() {
               </Button>
               <Button
                 size="sm"
+                className="cta"
                 disabled={!canLeaveStep2 || !canLeaveStep1}
                 onClick={() => {
                   setSkippedSource(false);
@@ -533,8 +529,7 @@ export default function NewApplicationPage() {
                 Continue
               </Button>
             </div>
-          </CardContent>
-        </Card>
+        </Frame>
       )}
 
       {/* ── Step 2: confirm & deploy ──
@@ -557,20 +552,19 @@ export default function NewApplicationPage() {
           )}
 
           {detection?.monorepo && (
-            <Card className="border-warn/40 bg-warn/5">
-              <CardContent className="space-y-3 p-4">
-                <div className="flex items-start gap-2 text-sm">
-                  <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
+            <div className="space-y-3 rounded-lg border border-border bg-elev-2 p-3.5">
+                <div className="flex items-start gap-2 text-[13px] text-foreground">
+                  <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" />
                   <span>{detection.monorepoNote}</span>
                 </div>
                 {(detection.monorepoPackages ?? []).length > 0 && (
-                  <div className="text-xs text-muted-foreground">
-                    Workspaces: <span className="font-mono">{detection.monorepoPackages?.join(", ")}</span>
+                  <div className="text-[11px] text-fg-subtle">
+                    Workspaces: <span className="text-muted-foreground">{detection.monorepoPackages?.join(", ")}</span>
                   </div>
                 )}
                 <div className="flex items-end gap-2">
                   <div className="flex-1 space-y-1.5">
-                    <span className="text-xs text-muted-foreground">Root directory</span>
+                    <span className="text-xs text-fg-subtle">Root directory</span>
                     <Input
                       value={rootDir}
                       onChange={(e) => setRootDir(e.target.value)}
@@ -587,17 +581,16 @@ export default function NewApplicationPage() {
                     Detect again
                   </Button>
                 </div>
-              </CardContent>
-            </Card>
+            </div>
           )}
 
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm">Ready to create</CardTitle>
-              <CardDescription>Check each line. Change anything that looks wrong.</CardDescription>
-            </CardHeader>
-            <CardContent className="divide-y divide-border/60">
+          <Frame crumbs={[workspace?.slug ?? "workspace", "apps", "new application", "review"]}>
+            <div>
+              <PanelHeader title="Ready to create" className="text-[13px]" />
+              <p className="mt-1 text-xs text-muted-foreground">Check each line. Change anything that looks wrong.</p>
+            </div>
+            <div className="divide-y divide-border">
               <Reveal
                 summary={
                   buildCommand.trim() || startCommand.trim()
@@ -610,7 +603,7 @@ export default function NewApplicationPage() {
               >
                 <div className="space-y-4">
                   <div>
-                    <p className="mb-2 text-xs text-muted-foreground">What kind of application is this?</p>
+                    <p className="mb-2 text-xs text-fg-subtle">What kind of application is this?</p>
                     <div className="grid gap-2 sm:grid-cols-3">
                       {KINDS.map((k) => {
                         const Icon = k.icon;
@@ -622,13 +615,13 @@ export default function NewApplicationPage() {
                               setKindTouched(true);
                             }}
                             className={cn(
-                              "flex items-center gap-2 rounded-lg border p-2 text-left text-xs transition-colors",
+                              "flex items-center gap-2 rounded-md border p-2 text-left text-xs transition-colors duration-200",
                               kind === k.value
-                                ? "border-primary/60 bg-primary/5"
-                                : "border-border/60 hover:border-primary/40",
+                                ? "border-primary/60 bg-elev-3 text-foreground"
+                                : "border-border bg-elev-2 text-muted-foreground hover:border-border-strong hover:text-foreground",
                             )}
                           >
-                            <Icon className="h-3.5 w-3.5 shrink-0 text-primary" />
+                            <Icon className="size-3.5 shrink-0 text-fg-subtle" />
                             <span className="truncate">{k.label}</span>
                           </button>
                         );
@@ -674,7 +667,7 @@ export default function NewApplicationPage() {
                   autoSelectDefault
                 />
                 {!targetId && (
-                  <p className="mt-2 text-xs text-warn">
+                  <p className="mt-2 text-[11px] text-warn">
                     Without a target the application is created, but Deploy will refuse until one is set on the
                     Environment tab.
                   </p>
@@ -699,49 +692,49 @@ export default function NewApplicationPage() {
                     setUseProposal(false);
                   }}
                   className={cn(
-                    "rounded-xl border p-3 text-left transition-colors",
-                    template === t.id ? "border-primary/60 bg-primary/5" : "border-border/60 hover:border-primary/40",
+                    "rounded-lg border p-3 text-left transition-colors duration-200",
+                    template === t.id
+                      ? "border-primary/60 bg-elev-3"
+                      : "border-border bg-elev-2 hover:border-border-strong hover:bg-elev-3",
                   )}
                 >
-                  <div className="flex items-center gap-2 text-sm">
+                  <div className="flex items-center gap-2 text-[13px] text-foreground">
                     {t.title}
                     {!templateTouched && detection?.recommendedTemplate === t.id && (
-                      <Badge variant="outline" className="border-ok text-[10px] text-ok">
-                        suggested
-                      </Badge>
+                      <StatusPill status="ok">suggested</StatusPill>
                     )}
                   </div>
-                  <div className="text-xs text-muted-foreground">{t.summary}</div>
+                  <div className="mt-0.5 text-xs text-muted-foreground">{t.summary}</div>
                 </button>
               ))}
                               </div>
           {/* §38 — the model proposes, the schema decides, the user reads the diff */}
           {!skippedSource && (
-            <Card>
-              <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
+            <Panel>
+              <div className="flex items-start justify-between gap-3">
                 <div>
-                  <CardTitle className="text-sm">Tailor it to this repository</CardTitle>
-                  <CardDescription>
+                  <p className="text-xs font-medium text-foreground">Tailor it to this repository</p>
+                  <p className="mt-0.5 text-[11px] text-fg-subtle">
                     The workspace model proposes changes to the {template} pipeline. You see exactly what it changed
                     before anything is saved.
-                  </CardDescription>
+                  </p>
                 </div>
                 <Button variant="outline" size="sm" disabled={generateM.isPending} onClick={propose}>
                   {generateM.isPending ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <Loader2 className="size-3.5 animate-spin" />
                   ) : (
-                    <Sparkles className="h-3.5 w-3.5" />
+                    <Sparkles className="size-3.5" />
                   )}
                   {proposal ? "Try again" : "Propose"}
                 </Button>
-              </CardHeader>
+              </div>
 
               {proposal && (
-                <CardContent className="space-y-3">
+                <div className="mt-3 space-y-3">
                   {proposal.source === "model" ? (
                     <>
                       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        <Sparkles className="h-3.5 w-3.5 text-ok" />
+                        <Sparkles className="size-3.5 text-fg-subtle" />
                         Proposed by {proposal.model?.name ?? "the workspace model"}, against the {proposal.template}{" "}
                         template.
                       </div>
@@ -750,23 +743,23 @@ export default function NewApplicationPage() {
                         emptyText="The model proposed the template unchanged."
                       />
                       {proposal.notes.length > 0 && (
-                        <ul className="space-y-1 text-xs text-muted-foreground">
+                        <ul className="space-y-1 text-[11px] text-fg-subtle">
                           {proposal.notes.map((note) => (
                             <li key={note}>• {note}</li>
                           ))}
                         </ul>
                       )}
                       {proposal.warnings.length > 0 && (
-                        <ul className="space-y-1 text-xs text-warn">
+                        <ul className="space-y-1 text-[11px] text-warn">
                           {proposal.warnings.map((warning) => (
                             <li key={warning} className="flex items-start gap-1.5">
-                              <TriangleAlert className="mt-0.5 h-3 w-3 shrink-0" />
+                              <TriangleAlert className="mt-0.5 size-3 shrink-0" />
                               {warning}
                             </li>
                           ))}
                         </ul>
                       )}
-                      <label className="flex cursor-pointer items-center gap-2 text-xs">
+                      <label className="flex cursor-pointer items-center gap-2 text-xs text-foreground">
                         <input
                           type="checkbox"
                           checked={useProposal}
@@ -780,16 +773,16 @@ export default function NewApplicationPage() {
                     // the assistant being off, unconfigured or wrong is a normal
                     // outcome — the wizard finishes on the template and says so
                     <div className="flex items-start gap-2 text-xs text-muted-foreground">
-                      <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" />
+                      <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warn" />
                       <span>
                         Using the {proposal.template} template — the model was not available
                         {proposal.fallbackReason ? `: ${proposal.fallbackReason}` : "."}
                       </span>
                     </div>
                   )}
-                </CardContent>
+                </div>
               )}
-            </Card>
+            </Panel>
           )}
 
                 </div>
@@ -799,7 +792,7 @@ export default function NewApplicationPage() {
                 summary={`Environments: production${withStaging ? " · staging" : ""}${withDev ? " · development" : ""}`}
               >
                 <div className="space-y-2">
-                  <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <label className="flex items-center gap-2 text-xs text-fg-subtle">
                     <input type="checkbox" checked disabled className="accent-primary" />
                     Production — deploys {branch || "main"}
                   </label>
@@ -823,28 +816,31 @@ export default function NewApplicationPage() {
                   </label>
                 </div>
               </Reveal>
-            </CardContent>
-          </Card>
+            </div>
+          </Frame>
 
           {/* PLAN_6 × PLAN_7 — said once, here, because it is the one thing a user
               would otherwise go looking for a settings page to turn on */}
-          <Card className="border-border/60 bg-muted/20">
-            <CardContent className="flex items-start gap-2 p-4 text-xs text-muted-foreground">
-              <Activity className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ok" />
+          <div className="flex items-start gap-2 rounded-lg border border-border bg-elev-2 p-3.5 text-xs text-muted-foreground">
+              <Activity className="mt-0.5 size-3.5 shrink-0 text-fg-subtle" />
               <span>
                 Logs, traces and metrics need no setup. Every deploy stamps this application&apos;s identity
                 onto the workload, so its output shows up under its own Logs tab and it is monitored as a
                 service — from the health check once a domain is live, and from its own telemetry before that.
               </span>
-            </CardContent>
-          </Card>
+          </div>
 
           <div className="flex justify-between">
             <Button variant="outline" size="sm" onClick={() => setStep(0)}>
               Back
             </Button>
-            <Button size="sm" disabled={createM.isPending || generateM.isPending || detectM.isPending} onClick={submit}>
-              {(createM.isPending || generateM.isPending) && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            <Button
+              size="sm"
+              className="cta"
+              disabled={createM.isPending || generateM.isPending || detectM.isPending}
+              onClick={submit}
+            >
+              {(createM.isPending || generateM.isPending) && <Loader2 className="size-3.5 animate-spin" />}
               Create application
             </Button>
           </div>
@@ -872,28 +868,28 @@ function DetectionCard({
 }) {
   if (isPending) {
     return (
-      <Card>
-        <CardContent className="flex items-center gap-3 p-5 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" />
+      <Widget>
+        <div className="flex items-center gap-3 text-[13px] text-muted-foreground">
+          <Loader2 className="size-4 animate-spin text-fg-subtle" />
           Reading {repo}…
-        </CardContent>
-      </Card>
+        </div>
+      </Widget>
     );
   }
 
   if (error) {
     return (
-      <Card className="border-destructive/40 bg-destructive/5">
-        <CardContent className="flex items-center justify-between gap-3 p-5">
-          <div className="flex items-start gap-2 text-sm">
-            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+      <Widget>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-start gap-2 text-[13px] text-foreground">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-error" />
             <span>We could not read {repo}: {error}</span>
           </div>
           <Button size="sm" variant="outline" onClick={onRetry}>
             Try again
           </Button>
-        </CardContent>
-      </Card>
+        </div>
+      </Widget>
     );
   }
 
@@ -902,59 +898,51 @@ function DetectionCard({
   // detection ran and came back unsure — say so instead of filling boxes with guesses
   if (detection.needsReview) {
     return (
-      <Card className="border-warn/40 bg-warn/5">
-        <CardContent className="space-y-2 p-5">
-          <div className="flex items-start gap-2 text-sm">
-            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
+      <Widget>
+        <div className="space-y-2">
+          <div className="flex items-start gap-2 text-[13px] text-foreground">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" />
             <span>
               We couldn&apos;t work out how {repo} is built. Fill in the commands below and we will take it
               from there.
             </span>
           </div>
           {(detection.evidence ?? []).length > 0 && (
-            <p className="text-xs text-muted-foreground">
-              Found: <span className="font-mono">{detection.evidence?.join(", ")}</span>
+            <p className="text-[11px] text-fg-subtle">
+              Found: <span className="text-muted-foreground">{detection.evidence?.join(", ")}</span>
             </p>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </Widget>
     );
   }
 
   return (
-    <Card className="border-ok/30 bg-ok/5">
-      <CardContent className="space-y-3 p-5">
+    <Widget>
+      <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <Sparkles className="h-4 w-4 text-ok" />
-          <span className="text-sm">
-            Detected <span className="font-medium">{detection.framework}</span>
+          <Sparkles className="size-4 text-ok" />
+          <span className="text-[13px] text-muted-foreground">
+            Detected <span className="font-medium text-foreground">{detection.framework}</span>
           </span>
           {detection.packageManager && (
-            <Badge variant="outline" className="text-[10px]">
-              {detection.packageManager}
-            </Badge>
+            <Pill className="px-2 py-0 text-[11px]">{detection.packageManager}</Pill>
           )}
           {detection.nodeVersion && (
-            <Badge variant="outline" className="text-[10px]">
-              node {detection.nodeVersion}
-            </Badge>
+            <Pill className="px-2 py-0 text-[11px] tabular-nums">node {detection.nodeVersion}</Pill>
           )}
-          {detection.dockerfilePath && (
-            <Badge variant="outline" className="border-sky-500 text-[10px] text-sky-500">
-              Dockerfile
-            </Badge>
-          )}
-          <span className="ml-auto text-xs text-muted-foreground">
+          {detection.dockerfilePath && <Pill className="px-2 py-0 text-[11px]">Dockerfile</Pill>}
+          <span className="ml-auto tabular-nums text-[11px] text-fg-subtle">
             {Math.round((detection.confidence ?? 0) * 100)}% confident
           </span>
         </div>
         {(detection.evidence ?? []).length > 0 && (
-          <p className="text-xs text-muted-foreground">
-            Based on <span className="font-mono">{detection.evidence?.join(", ")}</span>
+          <p className="text-[11px] text-fg-subtle">
+            Based on <span className="text-muted-foreground">{detection.evidence?.join(", ")}</span>
           </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </Widget>
   );
 }
 
@@ -973,7 +961,7 @@ function Field({
 }) {
   return (
     <div className={cn("space-y-1.5", className)}>
-      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="text-xs text-fg-subtle">{label}</span>
       <Input
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -1015,11 +1003,11 @@ function Reveal({
   return (
     <div className="py-3 first:pt-0 last:pb-0">
       <div className="flex items-start justify-between gap-3">
-        <p className={cn("text-xs", warn ? "text-warn" : "text-muted-foreground")}>{summary}</p>
+        <p className={cn("text-[13px]", warn ? "text-warn" : "text-muted-foreground")}>{summary}</p>
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className="shrink-0 text-xs text-primary hover:underline"
+          className="shrink-0 text-xs text-primary transition-colors hover:text-primary/80"
         >
           {open ? "Done" : "Change"}
         </button>

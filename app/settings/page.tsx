@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
+import { Eyebrow, FilterChips, FocusRow, Frame, GlowCard, Panel, StatusPill, type Status } from "@/components/ops";
 import {
   Select,
   SelectContent,
@@ -24,11 +24,8 @@ import {
   Zap,
   Save,
   ChevronRight,
-  Wifi,
-  WifiOff,
   Plus,
   Trash2,
-  AlertCircle,
   Send,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -74,8 +71,6 @@ interface ConnectorMeta {
   name: string;
   tagline: string;
   category: ConnectorCategory;
-  accent: string;
-  accentDim: string;
   icon: React.ReactNode;
 }
 
@@ -235,90 +230,70 @@ const CONNECTORS: ConnectorMeta[] = [
     name: "Elasticsearch",
     tagline: "Search & analytics engine",
     category: "data",
-    accent: "#F5A623",
-    accentDim: "rgba(245,166,35,0.12)",
-    icon: <ElasticIcon color="#F5A623" />,
+    icon: <ElasticIcon color="currentColor" />,
   },
   {
     id: "postgresql",
     name: "PostgreSQL",
     tagline: "Relational database",
     category: "data",
-    accent: "#4A9EDB",
-    accentDim: "rgba(74,158,219,0.12)",
-    icon: <PGIcon color="#4A9EDB" />,
+    icon: <PGIcon color="currentColor" />,
   },
   {
     id: "mysql",
     name: "MySQL",
     tagline: "Open-source RDBMS",
     category: "data",
-    accent: "#E8890C",
-    accentDim: "rgba(232,137,12,0.12)",
-    icon: <MySQLIcon color="#E8890C" />,
+    icon: <MySQLIcon color="currentColor" />,
   },
   {
     id: "mongodb",
     name: "MongoDB",
     tagline: "Document database",
     category: "data",
-    accent: "#13AA52",
-    accentDim: "rgba(19,170,82,0.12)",
-    icon: <MongoIcon color="#13AA52" />,
+    icon: <MongoIcon color="currentColor" />,
   },
   {
     id: "bearer",
     name: "Bearer Token",
     tagline: "HTTP authorization",
     category: "data",
-    accent: "#9B72D0",
-    accentDim: "rgba(155,114,208,0.12)",
-    icon: <BearerIcon color="#9B72D0" />,
+    icon: <BearerIcon color="currentColor" />,
   },
   {
     id: "google_drive",
     name: "Google Drive",
     tagline: "Sheets & files as datasets",
     category: "data",
-    accent: "#2AA05A",
-    accentDim: "rgba(42,160,90,0.12)",
-    icon: <DriveIcon color="#2AA05A" />,
+    icon: <DriveIcon color="currentColor" />,
   },
   {
     id: "aws_s3",
     name: "AWS S3",
     tagline: "Object storage for datasets",
     category: "data",
-    accent: "#E39B26",
-    accentDim: "rgba(227,155,38,0.12)",
-    icon: <StorageIcon color="#E39B26" />,
+    icon: <StorageIcon color="currentColor" />,
   },
   {
     id: "cloudflare_r2",
     name: "Cloudflare R2",
     tagline: "S3-compatible lake storage",
     category: "data",
-    accent: "#F48120",
-    accentDim: "rgba(244,129,32,0.12)",
-    icon: <StorageIcon color="#F48120" />,
+    icon: <StorageIcon color="currentColor" />,
   },
   {
     id: "minio",
     name: "MinIO",
     tagline: "Self-hosted S3-compatible storage",
     category: "data",
-    accent: "#C72E49",
-    accentDim: "rgba(199,46,73,0.12)",
-    icon: <StorageIcon color="#C72E49" />,
+    icon: <StorageIcon color="currentColor" />,
   },
   {
     id: "supabase",
     name: "Supabase",
     tagline: "Postgres, API and storage",
     category: "data",
-    accent: "#3ECF8E",
-    accentDim: "rgba(62,207,142,0.12)",
-    icon: <SupabaseIcon color="#3ECF8E" />,
+    icon: <SupabaseIcon color="currentColor" />,
   },
   // CORE_BANKING.md — REST target the apache-fineract app's stream worker delivers to
   {
@@ -326,36 +301,28 @@ const CONNECTORS: ConnectorMeta[] = [
     name: "Apache Fineract",
     tagline: "Core banking REST API",
     category: "data",
-    accent: "#2E7D9A",
-    accentDim: "rgba(46,125,154,0.12)",
-    icon: <FineractGlyph className="h-5 w-5" style={{ color: "#2E7D9A" }} />,
+    icon: <FineractGlyph className="h-5 w-5" />,
   },
   {
     id: "telegram",
     name: "Telegram",
     tagline: "Bot notifications",
     category: "notification",
-    accent: "#2CA5E0",
-    accentDim: "rgba(44,165,224,0.12)",
-    icon: <TelegramIcon color="#2CA5E0" />,
+    icon: <TelegramIcon color="currentColor" />,
   },
   {
     id: "email_smtp",
     name: "SMTP",
     tagline: "Email via your own mail server",
     category: "notification",
-    accent: "#6B8AFD",
-    accentDim: "rgba(107,138,253,0.12)",
-    icon: <SmtpIcon color="#6B8AFD" />,
+    icon: <SmtpIcon color="currentColor" />,
   },
   {
     id: "resend",
     name: "Resend",
     tagline: "Transactional email API",
     category: "notification",
-    accent: "#E5E7EB",
-    accentDim: "rgba(229,231,235,0.10)",
-    icon: <ResendIcon color="#E5E7EB" />,
+    icon: <ResendIcon color="currentColor" />,
   },
   // PLAN_10 Phase 3 — support channel senders
   {
@@ -363,27 +330,21 @@ const CONNECTORS: ConnectorMeta[] = [
     name: "Slack",
     tagline: "Bot or incoming webhook",
     category: "notification",
-    accent: "#B07CC6",
-    accentDim: "rgba(176,124,198,0.12)",
-    icon: <SlackIcon color="#B07CC6" />,
+    icon: <SlackIcon color="currentColor" />,
   },
   {
     id: "whatsapp",
     name: "WhatsApp",
     tagline: "Meta Cloud API messaging",
     category: "notification",
-    accent: "#25D366",
-    accentDim: "rgba(37,211,102,0.12)",
-    icon: <WhatsAppIcon color="#25D366" />,
+    icon: <WhatsAppIcon color="currentColor" />,
   },
   {
     id: "teams",
     name: "Microsoft Teams",
     tagline: "Incoming webhook",
     category: "notification",
-    accent: "#6264A7",
-    accentDim: "rgba(98,100,167,0.14)",
-    icon: <TeamsIcon color="#8B8CC7" />,
+    icon: <TeamsIcon color="currentColor" />,
   },
   // DATADOG_IMPLT_2 O4 — alert rules page on-call; one PagerDuty incident per alert
   {
@@ -391,9 +352,7 @@ const CONNECTORS: ConnectorMeta[] = [
     name: "PagerDuty",
     tagline: "Events API v2 — page on-call from alert rules",
     category: "notification",
-    accent: "#25C151",
-    accentDim: "rgba(37,193,81,0.12)",
-    icon: <PagerDutyGlyph className="h-5 w-5" style={{ color: "#25C151" }} />,
+    icon: <PagerDutyGlyph className="h-5 w-5" />,
   },
 ];
 
@@ -425,6 +384,21 @@ function primaryFilled(type: ConnectorType, vals: FormValues): boolean {
   }
 }
 
+const lbl = "text-[11px] font-normal text-fg-subtle";
+
+/** A saved connection's last probe result → tone. `unknown` means never tested. */
+function sourceTone(status: Source["status"] | undefined): Status {
+  if (status === "connected") return "ok";
+  if (status === "error") return "error";
+  return "warn";
+}
+
+function sourceStatusPill(source: Source | null) {
+  if (!source) return <StatusPill status="neutral">not saved</StatusPill>;
+  const label = source.status === "connected" ? "connected" : source.status === "error" ? "error" : "untested";
+  return <StatusPill status={sourceTone(source.status)}>{label}</StatusPill>;
+}
+
 // ─── Password Field ──────────────────────────────────────────────────────────
 
 function SecretInput({
@@ -449,18 +423,15 @@ function SecretInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder ?? "••••••••••••"}
-        className={cn(
-          "pr-10 bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20 transition-colors",
-          fontMono && "font-mono text-sm tracking-wider"
-        )}
+        className={cn("pr-10 text-sm", fontMono && "font-mono text-xs")}
       />
       <button
         type="button"
         onClick={() => setShow((s) => !s)}
-        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+        className="absolute right-3 top-1/2 -translate-y-1/2 text-fg-subtle transition-colors duration-200 hover:text-foreground"
         tabIndex={-1}
       >
-        {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+        {show ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
       </button>
     </div>
   );
@@ -469,13 +440,13 @@ function SecretInput({
 // ─── Form Sections ────────────────────────────────────────────────────────────
 
 function FieldRow({ children }: { children: React.ReactNode }) {
-  return <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">{children}</div>;
+  return <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{children}</div>;
 }
 
 function Field({ label, children, full }: { label: string; children: React.ReactNode; full?: boolean }) {
   return (
     <div className={cn("space-y-1.5", full && "sm:col-span-2")}>
-      <Label className="text-xs font-semibold tracking-widest uppercase text-muted-foreground">{label}</Label>
+      <Label className={lbl}>{label}</Label>
       {children}
     </div>
   );
@@ -483,13 +454,13 @@ function Field({ label, children, full }: { label: string; children: React.React
 
 function ElasticsearchForm({ values, onChange }: { values: FormValues; onChange: (k: string, v: string) => void }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <Field label="Node URL" full>
-        <Input value={values.url} onChange={(e) => onChange("url", e.target.value)} placeholder="https://localhost:9200" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+        <Input value={values.url} onChange={(e) => onChange("url", e.target.value)} placeholder="https://localhost:9200" className="text-sm tabular-nums" />
       </Field>
       <FieldRow>
         <Field label="Username">
-          <Input value={values.username} onChange={(e) => onChange("username", e.target.value)} placeholder="elastic" className="bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.username} onChange={(e) => onChange("username", e.target.value)} placeholder="elastic" className="text-sm" />
         </Field>
         <Field label="Password">
           <SecretInput id="es-pass" value={values.password} onChange={(v) => onChange("password", v)} />
@@ -500,11 +471,11 @@ function ElasticsearchForm({ values, onChange }: { values: FormValues; onChange:
       </Field>
       <FieldRow>
         <Field label="Index Prefix">
-          <Input value={values.indexPrefix} onChange={(e) => onChange("indexPrefix", e.target.value)} placeholder="logs-*" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.indexPrefix} onChange={(e) => onChange("indexPrefix", e.target.value)} placeholder="logs-*" className="text-sm tabular-nums" />
         </Field>
         <Field label="SSL Verification">
           <Select value={values.sslVerify} onValueChange={(v) => onChange("sslVerify", v ?? "")}>
-            <SelectTrigger className="bg-muted/40 border-border/60 focus:ring-[var(--conn-accent)]/20">
+            <SelectTrigger className="w-full text-sm">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -520,21 +491,21 @@ function ElasticsearchForm({ values, onChange }: { values: FormValues; onChange:
 
 function PostgreSQLForm({ values, onChange }: { values: FormValues; onChange: (k: string, v: string) => void }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <FieldRow>
         <Field label="Host">
-          <Input value={values.host} onChange={(e) => onChange("host", e.target.value)} placeholder="db.prod.internal" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.host} onChange={(e) => onChange("host", e.target.value)} placeholder="db.prod.internal" className="text-sm tabular-nums" />
         </Field>
         <Field label="Port">
-          <Input value={values.port} onChange={(e) => onChange("port", e.target.value)} placeholder="5432" type="number" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.port} onChange={(e) => onChange("port", e.target.value)} placeholder="5432" type="number" className="text-sm tabular-nums" />
         </Field>
       </FieldRow>
       <Field label="Default Database (optional — all visible databases are listed)" full>
-        <Input value={values.database} onChange={(e) => onChange("database", e.target.value)} placeholder="analytics" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+        <Input value={values.database} onChange={(e) => onChange("database", e.target.value)} placeholder="analytics" className="text-sm tabular-nums" />
       </Field>
       <FieldRow>
         <Field label="Username">
-          <Input value={values.username} onChange={(e) => onChange("username", e.target.value)} placeholder="postgres" className="bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.username} onChange={(e) => onChange("username", e.target.value)} placeholder="postgres" className="text-sm" />
         </Field>
         <Field label="Password">
           <SecretInput id="pg-pass" value={values.password} onChange={(v) => onChange("password", v)} />
@@ -542,7 +513,7 @@ function PostgreSQLForm({ values, onChange }: { values: FormValues; onChange: (k
       </FieldRow>
       <Field label="SSL Mode">
         <Select value={values.sslMode} onValueChange={(v) => onChange("sslMode", v ?? "")}>
-          <SelectTrigger className="bg-muted/40 border-border/60 focus:ring-[var(--conn-accent)]/20">
+          <SelectTrigger className="w-full text-sm">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -560,21 +531,21 @@ function PostgreSQLForm({ values, onChange }: { values: FormValues; onChange: (k
 
 function MySQLForm({ values, onChange }: { values: FormValues; onChange: (k: string, v: string) => void }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <FieldRow>
         <Field label="Host">
-          <Input value={values.host} onChange={(e) => onChange("host", e.target.value)} placeholder="mysql.prod.internal" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.host} onChange={(e) => onChange("host", e.target.value)} placeholder="mysql.prod.internal" className="text-sm tabular-nums" />
         </Field>
         <Field label="Port">
-          <Input value={values.port} onChange={(e) => onChange("port", e.target.value)} placeholder="3306" type="number" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.port} onChange={(e) => onChange("port", e.target.value)} placeholder="3306" type="number" className="text-sm tabular-nums" />
         </Field>
       </FieldRow>
       <Field label="Default Database (optional — all visible databases are listed)" full>
-        <Input value={values.database} onChange={(e) => onChange("database", e.target.value)} placeholder="myapp" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+        <Input value={values.database} onChange={(e) => onChange("database", e.target.value)} placeholder="myapp" className="text-sm tabular-nums" />
       </Field>
       <FieldRow>
         <Field label="Username">
-          <Input value={values.username} onChange={(e) => onChange("username", e.target.value)} placeholder="root" className="bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.username} onChange={(e) => onChange("username", e.target.value)} placeholder="root" className="text-sm" />
         </Field>
         <Field label="Password">
           <SecretInput id="mysql-pass" value={values.password} onChange={(v) => onChange("password", v)} />
@@ -582,7 +553,7 @@ function MySQLForm({ values, onChange }: { values: FormValues; onChange: (k: str
       </FieldRow>
       <Field label="SSL / TLS">
         <Select value={values.ssl} onValueChange={(v) => onChange("ssl", v ?? "")}>
-          <SelectTrigger className="bg-muted/40 border-border/60 focus:ring-[var(--conn-accent)]/20">
+          <SelectTrigger className="w-full text-sm">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -597,26 +568,26 @@ function MySQLForm({ values, onChange }: { values: FormValues; onChange: (k: str
 
 function MongoDBForm({ values, onChange }: { values: FormValues; onChange: (k: string, v: string) => void }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <Field label="Connection URI" full>
         <SecretInput id="mongo-uri" value={values.uri} onChange={(v) => onChange("uri", v)} placeholder="mongodb://user:pass@host:27017/db?authSource=admin" fontMono />
       </Field>
       <div className="flex items-center gap-2 my-1">
-        <div className="flex-1 h-px bg-border/60" />
-        <span className="text-xs text-muted-foreground px-2">or fill individually</span>
-        <div className="flex-1 h-px bg-border/60" />
+        <div className="h-px flex-1 bg-border" />
+        <span className="px-2 text-[11px] text-fg-subtle">or fill individually</span>
+        <div className="h-px flex-1 bg-border" />
       </div>
       <FieldRow>
         <Field label="Database">
-          <Input value={values.database} onChange={(e) => onChange("database", e.target.value)} placeholder="mydb" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.database} onChange={(e) => onChange("database", e.target.value)} placeholder="mydb" className="text-sm tabular-nums" />
         </Field>
         <Field label="Auth Source">
-          <Input value={values.authSource} onChange={(e) => onChange("authSource", e.target.value)} placeholder="admin" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.authSource} onChange={(e) => onChange("authSource", e.target.value)} placeholder="admin" className="text-sm tabular-nums" />
         </Field>
       </FieldRow>
       <FieldRow>
         <Field label="Username">
-          <Input value={values.username} onChange={(e) => onChange("username", e.target.value)} placeholder="mongouser" className="bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.username} onChange={(e) => onChange("username", e.target.value)} placeholder="mongouser" className="text-sm" />
         </Field>
         <Field label="Password">
           <SecretInput id="mongo-pass" value={values.password} onChange={(v) => onChange("password", v)} />
@@ -624,7 +595,7 @@ function MongoDBForm({ values, onChange }: { values: FormValues; onChange: (k: s
       </FieldRow>
       <Field label="SSL / TLS">
         <Select value={values.ssl} onValueChange={(v) => onChange("ssl", v ?? "")}>
-          <SelectTrigger className="bg-muted/40 border-border/60 focus:ring-[var(--conn-accent)]/20">
+          <SelectTrigger className="w-full text-sm">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -639,13 +610,13 @@ function MongoDBForm({ values, onChange }: { values: FormValues; onChange: (k: s
 
 function BearerForm({ values, onChange }: { values: FormValues; onChange: (k: string, v: string) => void }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <FieldRow>
         <Field label="Token Name / Label">
-          <Input value={values.name} onChange={(e) => onChange("name", e.target.value)} placeholder="Production API Token" className="bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.name} onChange={(e) => onChange("name", e.target.value)} placeholder="Production API Token" className="text-sm" />
         </Field>
         <Field label="Header Name">
-          <Input value={values.headerName} onChange={(e) => onChange("headerName", e.target.value)} placeholder="Authorization" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.headerName} onChange={(e) => onChange("headerName", e.target.value)} placeholder="Authorization" className="text-sm tabular-nums" />
         </Field>
       </FieldRow>
       <Field label="Token Value" full>
@@ -653,10 +624,10 @@ function BearerForm({ values, onChange }: { values: FormValues; onChange: (k: st
       </Field>
       <FieldRow>
         <Field label="Base URL">
-          <Input value={values.baseUrl} onChange={(e) => onChange("baseUrl", e.target.value)} placeholder="https://api.example.com/v1" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.baseUrl} onChange={(e) => onChange("baseUrl", e.target.value)} placeholder="https://api.example.com/v1" className="text-sm tabular-nums" />
         </Field>
         <Field label="Prefix">
-          <Input value={values.prefix} onChange={(e) => onChange("prefix", e.target.value)} placeholder="Bearer" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.prefix} onChange={(e) => onChange("prefix", e.target.value)} placeholder="Bearer" className="text-sm tabular-nums" />
         </Field>
       </FieldRow>
     </div>
@@ -687,36 +658,36 @@ function GoogleDriveForm({ values, onChange }: { values: FormValues; onChange: (
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <Field label="Service Account Key (JSON)" full>
         <Textarea
           value={values.serviceAccountJson}
           onChange={(e) => applyKey(e.target.value)}
           placeholder={'{\n  "type": "service_account",\n  "client_email": "...@....iam.gserviceaccount.com",\n  "private_key": "-----BEGIN PRIVATE KEY-----\\n..."\n}'}
           rows={6}
-          className="font-mono text-xs bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20"
+          className="font-mono text-xs"
         />
-        <p className="mt-1.5 text-xs text-muted-foreground">
+        <p className="mt-1.5 text-[11px] text-fg-subtle">
           Google Cloud Console → IAM &amp; Admin → Service Accounts → Keys → Add key (JSON). Enable
           the Drive API and the Sheets API on the same project. The key is stored in the vault and
           never sent back to the browser.
         </p>
       </Field>
       {values.clientEmail && (
-        <div className="rounded-md border border-border/60 bg-muted/30 p-3">
-          <p className="text-xs text-muted-foreground">
+        <div className="rounded-lg border border-border bg-elev-2 p-3.5">
+          <p className="text-[13px] text-muted-foreground">
             Share each spreadsheet or folder with this address (Viewer is enough) — until you do,
             the connection works but sees nothing:
           </p>
-          <p className="mt-1 font-mono text-xs break-all text-foreground">{values.clientEmail}</p>
+          <p className="mt-1 break-all tabular-nums text-xs text-foreground">{values.clientEmail}</p>
         </div>
       )}
       <FieldRow>
         <Field label="Project ID">
-          <Input value={values.projectId} onChange={(e) => onChange("projectId", e.target.value)} placeholder="ibrahim-analytics" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.projectId} onChange={(e) => onChange("projectId", e.target.value)} placeholder="ibrahim-analytics" className="text-sm tabular-nums" />
         </Field>
         <Field label="Default Folder ID (optional)">
-          <Input value={values.folderId} onChange={(e) => onChange("folderId", e.target.value)} placeholder="1AbC_dEfGh…" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.folderId} onChange={(e) => onChange("folderId", e.target.value)} placeholder="1AbC_dEfGh…" className="text-sm tabular-nums" />
         </Field>
       </FieldRow>
     </div>
@@ -741,22 +712,22 @@ function ObjectStorageForm({
       : "Optional S3-compatible endpoint";
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {r2 && (
         <Field label="Cloudflare Account ID" full>
-          <Input value={values.accountId} onChange={(e) => onChange("accountId", e.target.value)} placeholder="0123456789abcdef0123456789abcdef" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.accountId} onChange={(e) => onChange("accountId", e.target.value)} placeholder="0123456789abcdef0123456789abcdef" className="text-sm tabular-nums" />
         </Field>
       )}
       <FieldRow>
         <Field label="Bucket">
-          <Input value={values.bucket} onChange={(e) => onChange("bucket", e.target.value)} placeholder="analytics-lake" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.bucket} onChange={(e) => onChange("bucket", e.target.value)} placeholder="analytics-lake" className="text-sm tabular-nums" />
         </Field>
         <Field label="Prefix">
-          <Input value={values.prefix} onChange={(e) => onChange("prefix", e.target.value)} placeholder="datasets/" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.prefix} onChange={(e) => onChange("prefix", e.target.value)} placeholder="datasets/" className="text-sm tabular-nums" />
         </Field>
       </FieldRow>
       <Field label={minio || r2 ? "Endpoint" : "Endpoint override"} full>
-        <Input value={values.endpoint} onChange={(e) => onChange("endpoint", e.target.value)} placeholder={endpointPlaceholder} className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+        <Input value={values.endpoint} onChange={(e) => onChange("endpoint", e.target.value)} placeholder={endpointPlaceholder} className="text-sm tabular-nums" />
       </Field>
       <FieldRow>
         <Field label="Access Key ID">
@@ -773,11 +744,11 @@ function ObjectStorageForm({
       )}
       <FieldRow>
         <Field label="Region">
-          <Input value={values.region} onChange={(e) => onChange("region", e.target.value)} placeholder="us-east-1" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.region} onChange={(e) => onChange("region", e.target.value)} placeholder="us-east-1" className="text-sm tabular-nums" />
         </Field>
         <Field label="Path-style URLs">
           <Select value={values.forcePathStyle} onValueChange={(v) => onChange("forcePathStyle", v ?? "")}>
-            <SelectTrigger className="bg-muted/40 border-border/60 focus:ring-[var(--conn-accent)]/20">
+            <SelectTrigger className="w-full text-sm">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -790,7 +761,7 @@ function ObjectStorageForm({
       {minio && (
         <Field label="Verify TLS Certificate">
           <Select value={values.sslVerify} onValueChange={(v) => onChange("sslVerify", v ?? "")}>
-            <SelectTrigger className="bg-muted/40 border-border/60 focus:ring-[var(--conn-accent)]/20">
+            <SelectTrigger className="w-full text-sm">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -806,9 +777,9 @@ function ObjectStorageForm({
 
 function SupabaseForm({ values, onChange }: { values: FormValues; onChange: (k: string, v: string) => void }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <Field label="Project URL" full>
-        <Input value={values.projectUrl} onChange={(e) => onChange("projectUrl", e.target.value)} placeholder="https://abcxyz.supabase.co" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+        <Input value={values.projectUrl} onChange={(e) => onChange("projectUrl", e.target.value)} placeholder="https://abcxyz.supabase.co" className="text-sm tabular-nums" />
       </Field>
       <FieldRow>
         <Field label="Anon Key">
@@ -822,24 +793,24 @@ function SupabaseForm({ values, onChange }: { values: FormValues; onChange: (k: 
         <SecretInput id="supabase-database-url" value={values.databaseUrl} onChange={(v) => onChange("databaseUrl", v)} placeholder="postgresql://postgres:password@db.project.supabase.co:5432/postgres" />
       </Field>
       <div className="flex items-center gap-2 my-1">
-        <div className="flex-1 h-px bg-border/60" />
-        <span className="text-xs text-muted-foreground px-2">or fill database fields</span>
-        <div className="flex-1 h-px bg-border/60" />
+        <div className="h-px flex-1 bg-border" />
+        <span className="px-2 text-[11px] text-fg-subtle">or fill database fields</span>
+        <div className="h-px flex-1 bg-border" />
       </div>
       <FieldRow>
         <Field label="Host">
-          <Input value={values.host} onChange={(e) => onChange("host", e.target.value)} placeholder="db.abcxyz.supabase.co" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.host} onChange={(e) => onChange("host", e.target.value)} placeholder="db.abcxyz.supabase.co" className="text-sm tabular-nums" />
         </Field>
         <Field label="Port">
-          <Input value={values.port} onChange={(e) => onChange("port", e.target.value)} placeholder="5432" type="number" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.port} onChange={(e) => onChange("port", e.target.value)} placeholder="5432" type="number" className="text-sm tabular-nums" />
         </Field>
       </FieldRow>
       <FieldRow>
         <Field label="Database">
-          <Input value={values.database} onChange={(e) => onChange("database", e.target.value)} placeholder="postgres" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.database} onChange={(e) => onChange("database", e.target.value)} placeholder="postgres" className="text-sm tabular-nums" />
         </Field>
         <Field label="Username">
-          <Input value={values.username} onChange={(e) => onChange("username", e.target.value)} placeholder="postgres" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.username} onChange={(e) => onChange("username", e.target.value)} placeholder="postgres" className="text-sm tabular-nums" />
         </Field>
       </FieldRow>
       <FieldRow>
@@ -848,7 +819,7 @@ function SupabaseForm({ values, onChange }: { values: FormValues; onChange: (k: 
         </Field>
         <Field label="SSL Mode">
           <Select value={values.sslMode} onValueChange={(v) => onChange("sslMode", v ?? "")}>
-            <SelectTrigger className="bg-muted/40 border-border/60 focus:ring-[var(--conn-accent)]/20">
+            <SelectTrigger className="w-full text-sm">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -867,17 +838,17 @@ function SupabaseForm({ values, onChange }: { values: FormValues; onChange: (k: 
 
 function TelegramForm({ values, onChange }: { values: FormValues; onChange: (k: string, v: string) => void }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <Field label="Bot Token" full>
         <SecretInput id="tg-token" value={values.botToken} onChange={(v) => onChange("botToken", v)} placeholder="1234567890:ABCdefGHIjklMNOpqrsTUVwxyz" />
       </Field>
       <FieldRow>
         <Field label="Chat ID">
-          <Input value={values.chatId} onChange={(e) => onChange("chatId", e.target.value)} placeholder="-100123456789" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.chatId} onChange={(e) => onChange("chatId", e.target.value)} placeholder="-100123456789" className="text-sm tabular-nums" />
         </Field>
         <Field label="Parse Mode">
           <Select value={values.parseMode} onValueChange={(v) => onChange("parseMode", v ?? "")}>
-            <SelectTrigger className="bg-muted/40 border-border/60 focus:ring-[var(--conn-accent)]/20">
+            <SelectTrigger className="w-full text-sm">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -889,7 +860,7 @@ function TelegramForm({ values, onChange }: { values: FormValues; onChange: (k: 
         </Field>
       </FieldRow>
       <Field label="Webhook URL (optional)" full>
-        <Input value={values.webhookUrl} onChange={(e) => onChange("webhookUrl", e.target.value)} placeholder="https://yourserver.com/webhook" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+        <Input value={values.webhookUrl} onChange={(e) => onChange("webhookUrl", e.target.value)} placeholder="https://yourserver.com/webhook" className="text-sm tabular-nums" />
       </Field>
       {/* PLAN_10 Phase 8 — the value passed to setWebhook's `secret_token`; Telegram
           echoes it on every delivery, which is what authenticates the caller */}
@@ -902,18 +873,18 @@ function TelegramForm({ values, onChange }: { values: FormValues; onChange: (k: 
 
 function SmtpForm({ values, onChange }: { values: FormValues; onChange: (k: string, v: string) => void }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <FieldRow>
         <Field label="SMTP Host">
-          <Input value={values.host} onChange={(e) => onChange("host", e.target.value)} placeholder="smtp.gmail.com" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.host} onChange={(e) => onChange("host", e.target.value)} placeholder="smtp.gmail.com" className="text-sm tabular-nums" />
         </Field>
         <Field label="Port">
-          <Input value={values.port} onChange={(e) => onChange("port", e.target.value)} placeholder="587" type="number" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.port} onChange={(e) => onChange("port", e.target.value)} placeholder="587" type="number" className="text-sm tabular-nums" />
         </Field>
       </FieldRow>
       <FieldRow>
         <Field label="Username">
-          <Input value={values.username} onChange={(e) => onChange("username", e.target.value)} placeholder="apikey / you@example.com" className="bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.username} onChange={(e) => onChange("username", e.target.value)} placeholder="apikey / you@example.com" className="text-sm" />
         </Field>
         <Field label="Password">
           <SecretInput id="smtp-pass" value={values.password} onChange={(v) => onChange("password", v)} />
@@ -921,19 +892,19 @@ function SmtpForm({ values, onChange }: { values: FormValues; onChange: (k: stri
       </FieldRow>
       <FieldRow>
         <Field label="From Email">
-          <Input value={values.fromEmail} onChange={(e) => onChange("fromEmail", e.target.value)} placeholder="alerts@example.com" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.fromEmail} onChange={(e) => onChange("fromEmail", e.target.value)} placeholder="alerts@example.com" className="text-sm tabular-nums" />
         </Field>
         <Field label="From Name">
-          <Input value={values.fromName} onChange={(e) => onChange("fromName", e.target.value)} placeholder="Ibrahim Alerts" className="bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.fromName} onChange={(e) => onChange("fromName", e.target.value)} placeholder="Ibrahim Alerts" className="text-sm" />
         </Field>
       </FieldRow>
       <Field label="Default Recipients (comma-separated)" full>
-        <Input value={values.toEmail} onChange={(e) => onChange("toEmail", e.target.value)} placeholder="oncall@example.com, ops@example.com" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+        <Input value={values.toEmail} onChange={(e) => onChange("toEmail", e.target.value)} placeholder="oncall@example.com, ops@example.com" className="text-sm tabular-nums" />
       </Field>
       <FieldRow>
         <Field label="Implicit TLS (port 465)">
           <Select value={values.secure} onValueChange={(v) => onChange("secure", v ?? "")}>
-            <SelectTrigger className="bg-muted/40 border-border/60 focus:ring-[var(--conn-accent)]/20">
+            <SelectTrigger className="w-full text-sm">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -944,7 +915,7 @@ function SmtpForm({ values, onChange }: { values: FormValues; onChange: (k: stri
         </Field>
         <Field label="Verify TLS Certificate">
           <Select value={values.rejectUnauthorized} onValueChange={(v) => onChange("rejectUnauthorized", v ?? "")}>
-            <SelectTrigger className="bg-muted/40 border-border/60 focus:ring-[var(--conn-accent)]/20">
+            <SelectTrigger className="w-full text-sm">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -960,23 +931,23 @@ function SmtpForm({ values, onChange }: { values: FormValues; onChange: (k: stri
 
 function ResendForm({ values, onChange }: { values: FormValues; onChange: (k: string, v: string) => void }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <Field label="API Key" full>
         <SecretInput id="resend-key" value={values.apiKey} onChange={(v) => onChange("apiKey", v)} placeholder="re_xxxxxxxxxxxxxxxxxxxx" />
       </Field>
       <FieldRow>
         <Field label="From Email (verified domain)">
-          <Input value={values.fromEmail} onChange={(e) => onChange("fromEmail", e.target.value)} placeholder="alerts@yourdomain.com" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.fromEmail} onChange={(e) => onChange("fromEmail", e.target.value)} placeholder="alerts@yourdomain.com" className="text-sm tabular-nums" />
         </Field>
         <Field label="From Name">
-          <Input value={values.fromName} onChange={(e) => onChange("fromName", e.target.value)} placeholder="Ibrahim Alerts" className="bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.fromName} onChange={(e) => onChange("fromName", e.target.value)} placeholder="Ibrahim Alerts" className="text-sm" />
         </Field>
       </FieldRow>
       <Field label="Default Recipients (comma-separated)" full>
-        <Input value={values.toEmail} onChange={(e) => onChange("toEmail", e.target.value)} placeholder="oncall@example.com, ops@example.com" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+        <Input value={values.toEmail} onChange={(e) => onChange("toEmail", e.target.value)} placeholder="oncall@example.com, ops@example.com" className="text-sm tabular-nums" />
       </Field>
       <Field label="Reply-To (optional)" full>
-        <Input value={values.replyTo} onChange={(e) => onChange("replyTo", e.target.value)} placeholder="support@yourdomain.com" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+        <Input value={values.replyTo} onChange={(e) => onChange("replyTo", e.target.value)} placeholder="support@yourdomain.com" className="text-sm tabular-nums" />
       </Field>
     </div>
   );
@@ -984,12 +955,12 @@ function ResendForm({ values, onChange }: { values: FormValues; onChange: (k: st
 
 function SlackForm({ values, onChange }: { values: FormValues; onChange: (k: string, v: string) => void }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <Field label="Bot Token (preferred — enables threaded replies)" full>
         <SecretInput id="slack-bot" value={values.botToken} onChange={(v) => onChange("botToken", v)} placeholder="xoxb-…" />
       </Field>
       <Field label="Default Channel (with a bot token)" full>
-        <Input value={values.channel} onChange={(e) => onChange("channel", e.target.value)} placeholder="C0123456789 or #support" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+        <Input value={values.channel} onChange={(e) => onChange("channel", e.target.value)} placeholder="C0123456789 or #support" className="text-sm tabular-nums" />
       </Field>
       <Field label="Incoming Webhook URL (alternative to bot token)" full>
         <SecretInput id="slack-hook" value={values.webhookUrl} onChange={(v) => onChange("webhookUrl", v)} placeholder="https://hooks.slack.com/services/…" />
@@ -1005,7 +976,7 @@ function SlackForm({ values, onChange }: { values: FormValues; onChange: (k: str
 
 function WhatsAppForm({ values, onChange }: { values: FormValues; onChange: (k: string, v: string) => void }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <Field label="Access Token (Meta Cloud API)" full>
         <SecretInput id="wa-token" value={values.accessToken} onChange={(v) => onChange("accessToken", v)} placeholder="EAAG…" />
       </Field>
@@ -1014,7 +985,7 @@ function WhatsAppForm({ values, onChange }: { values: FormValues; onChange: (k: 
           <SecretInput id="wa-phone-id" value={values.phoneNumberId} onChange={(v) => onChange("phoneNumberId", v)} placeholder="123456789012345" />
         </Field>
         <Field label="Default Recipient (E.164, no +)">
-          <Input value={values.toPhone} onChange={(e) => onChange("toPhone", e.target.value)} placeholder="60123456789" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.toPhone} onChange={(e) => onChange("toPhone", e.target.value)} placeholder="60123456789" className="text-sm tabular-nums" />
         </Field>
       </FieldRow>
       {/* PLAN_10 Phase 8 — the Meta app secret behind X-Hub-Signature-256 */}
@@ -1027,7 +998,7 @@ function WhatsAppForm({ values, onChange }: { values: FormValues; onChange: (k: 
 
 function TeamsForm({ values, onChange }: { values: FormValues; onChange: (k: string, v: string) => void }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <Field label="Incoming Webhook URL" full>
         <SecretInput id="teams-hook" value={values.webhookUrl} onChange={(v) => onChange("webhookUrl", v)} placeholder="https://outlook.office.com/webhook/…" />
       </Field>
@@ -1042,21 +1013,21 @@ function TeamsForm({ values, onChange }: { values: FormValues; onChange: (k: str
 function FineractForm({ values, onChange }: { values: FormValues; onChange: (k: string, v: string) => void }) {
   const basic = (values.authMode || "basic") === "basic";
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <Field label="Base URL" full>
-        <Input value={values.baseUrl} onChange={(e) => onChange("baseUrl", e.target.value)} placeholder="https://fineract.internal:8443" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+        <Input value={values.baseUrl} onChange={(e) => onChange("baseUrl", e.target.value)} placeholder="https://fineract.internal:8443" className="text-sm tabular-nums" />
       </Field>
       <FieldRow>
         <Field label="Tenant ID">
-          <Input value={values.tenantId} onChange={(e) => onChange("tenantId", e.target.value)} placeholder="default" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.tenantId} onChange={(e) => onChange("tenantId", e.target.value)} placeholder="default" className="text-sm tabular-nums" />
         </Field>
         <Field label="API Base Path">
-          <Input value={values.apiBasePath} onChange={(e) => onChange("apiBasePath", e.target.value)} placeholder="/fineract-provider/api/v1" className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+          <Input value={values.apiBasePath} onChange={(e) => onChange("apiBasePath", e.target.value)} placeholder="/fineract-provider/api/v1" className="text-sm tabular-nums" />
         </Field>
       </FieldRow>
       <Field label="Auth Mode">
         <Select value={values.authMode || "basic"} onValueChange={(v) => onChange("authMode", v ?? "basic")}>
-          <SelectTrigger className="bg-muted/40 border-border/60 focus:ring-[var(--conn-accent)]/20">
+          <SelectTrigger className="w-full text-sm">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -1069,7 +1040,7 @@ function FineractForm({ values, onChange }: { values: FormValues; onChange: (k: 
       {basic ? (
         <FieldRow>
           <Field label="Username">
-            <Input value={values.username} onChange={(e) => onChange("username", e.target.value)} placeholder="mifos" className="bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20" />
+            <Input value={values.username} onChange={(e) => onChange("username", e.target.value)} placeholder="mifos" className="text-sm" />
           </Field>
           <Field label="Password">
             <SecretInput id="fineract-pass" value={values.password} onChange={(v) => onChange("password", v)} />
@@ -1080,9 +1051,9 @@ function FineractForm({ values, onChange }: { values: FormValues; onChange: (k: 
           <SecretInput id="fineract-token" value={values.accessToken} onChange={(v) => onChange("accessToken", v)} />
         </Field>
       )}
-      <p className="text-xs text-muted-foreground">
-        Used by the Apache Fineract app to deliver queued <code>stream_events</code>. Private or loopback
-        hosts need an egress allowlist entry. Delivery errors show up on each event&apos;s <code>error</code> column.
+      <p className="text-[11px] text-fg-subtle">
+        Used by the Apache Fineract app to deliver queued <code className="font-mono">stream_events</code>. Private or loopback
+        hosts need an egress allowlist entry. Delivery errors show up on each event&apos;s <code className="font-mono">error</code> column.
       </p>
     </div>
   );
@@ -1209,199 +1180,155 @@ function SourceEditor({
     : [];
 
   return (
-    <div className="max-w-2xl mx-auto px-8 py-7">
-      {/* Editor header */}
-      <div className="flex items-center gap-4 mb-7">
-        <div
-          className="flex h-12 w-12 items-center justify-center rounded-xl border"
-          style={{ borderColor: `${meta.accent}50`, background: meta.accentDim }}
-        >
-          {meta.icon}
-        </div>
-        <div>
-          <h2 className="text-lg font-bold">
-            {source ? source.name : `New ${meta.name} ${isNotification ? "Channel" : "Source"}`}
-          </h2>
-          <p className="text-sm text-muted-foreground">{meta.tagline}</p>
-        </div>
-        <div className="ml-auto">
-          {source && source.status === "connected" && (
-            <Badge variant="outline" className="gap-1.5 border-ok/40 text-ok bg-ok/5">
-              <Wifi className="h-3 w-3" />
-              Connected
-            </Badge>
-          )}
-          {source && source.status === "error" && (
-            <Badge variant="outline" className="gap-1.5 border-destructive/40 text-destructive bg-destructive/5">
-              <WifiOff className="h-3 w-3" />
-              Error
-            </Badge>
-          )}
-          {source && source.status === "unknown" && (
-            <Badge variant="outline" className="gap-1.5 border-warn/40 text-warn bg-warn/5">
-              <AlertCircle className="h-3 w-3" />
-              Untested
-            </Badge>
-          )}
-          {!source && (
-            <Badge variant="outline" className="gap-1.5 text-muted-foreground">
-              <AlertCircle className="h-3 w-3" />
-              Not saved
-            </Badge>
-          )}
-        </div>
-      </div>
-
-      {/* Divider */}
-      <div
-        className="h-px mb-7"
-        style={{ background: `linear-gradient(to right, ${meta.accent}30, transparent)` }}
-      />
-
-      {/* Connection name */}
-      <div className="space-y-1.5 mb-4">
-        <Label className="text-xs font-semibold tracking-widest uppercase text-muted-foreground">
-          Connection Name
-        </Label>
-        <Input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder={`e.g. ${
-            type === "elasticsearch"
-              ? "es-prod-cluster"
-              : type === "postgresql"
-                ? "pg-analytics"
-                : type === "email_smtp"
-                  ? "smtp-alerts"
-                  : `${type}-main`
-          }`}
-          className="font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20"
-        />
-      </div>
-
-      {/* Form body */}
-      <ConnectorForm type={type} values={values} onChange={updateField} />
-
-      {/* Stored secrets (reveal) */}
-      {revealable.length > 0 && (
-        <div className="mt-5 space-y-2">
-          <Label className="text-xs font-semibold tracking-widest uppercase text-muted-foreground">
-            Stored Secrets
-          </Label>
-          <div className="flex flex-wrap gap-2">
-            {revealable.map(([key, v]) => (
-              <Button
-                key={key}
-                variant="outline"
-                size="sm"
-                className="gap-1.5 font-mono text-xs"
-                onClick={() => handleReveal(key, v.secretId!)}
-              >
-                <Eye className="h-3 w-3" />
-                Reveal {key}
-              </Button>
-            ))}
+    <div className="mx-auto max-w-3xl p-6">
+      <Frame
+        crumbs={["workspace", "settings", isNotification ? "integrations" : "data sources", source ? source.name : "new"]}
+        right={sourceStatusPill(source)}
+        bodyClassName="space-y-4"
+      >
+        {/* Editor header */}
+        <div className="flex items-center gap-3">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-elev-2 text-muted-foreground">
+            {meta.icon}
           </div>
-        </div>
-      )}
-
-      {/* Send a real test message — notification channels, saved sources only */}
-      {isNotification && source && (
-        <div className="mt-6 rounded-lg border border-border/60 bg-muted/20 px-4 py-4 space-y-3">
-          <div>
-            <p className="text-sm font-semibold">Send test message</p>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Delivers a real message through the stored credentials.
+          <div className="min-w-0">
+            <h2 className="truncate text-base font-semibold text-foreground">
+              {source ? source.name : `New ${meta.name} ${isNotification ? "channel" : "source"}`}
+            </h2>
+            <p className="truncate text-[13px] text-muted-foreground">
+              {source ? `${meta.name} · ${meta.tagline}` : meta.tagline}
             </p>
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            {(type === "email_smtp" || type === "resend") && (
-              <Input
-                value={sendTo}
-                onChange={(e) => setSendTo(e.target.value)}
-                placeholder="override recipients (comma-separated, optional)"
-                className="flex-1 min-w-[220px] font-mono text-sm bg-muted/40 border-border/60 focus-visible:border-[var(--conn-accent)] focus-visible:ring-[var(--conn-accent)]/20"
-              />
-            )}
-            <Button variant="outline" onClick={handleSendTest} disabled={sending} className="gap-2 border-border/60">
-              {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-              Send Test
-            </Button>
+        </div>
+
+        <div className="border-t border-border" />
+
+        {/* Connection name */}
+        <div className="space-y-1.5">
+          <Label className={lbl}>Connection name</Label>
+          <Input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={`e.g. ${
+              type === "elasticsearch"
+                ? "es-prod-cluster"
+                : type === "postgresql"
+                  ? "pg-analytics"
+                  : type === "email_smtp"
+                    ? "smtp-alerts"
+                    : `${type}-main`
+            }`}
+            className="text-sm"
+          />
+        </div>
+
+        {/* Form body */}
+        <ConnectorForm type={type} values={values} onChange={updateField} />
+
+        {/* Stored secrets (reveal) */}
+        {revealable.length > 0 && (
+          <div className="space-y-1.5">
+            <Label className={lbl}>Stored secrets</Label>
+            <div className="flex flex-wrap gap-2">
+              {revealable.map(([key, v]) => (
+                <Button
+                  key={key}
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5 text-xs"
+                  onClick={() => handleReveal(key, v.secretId!)}
+                >
+                  <Eye className="size-3" />
+                  Reveal {key}
+                </Button>
+              ))}
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Actions */}
-      <div className="mt-8 pt-6 border-t border-border/60 flex items-center gap-3 flex-wrap">
-        {canTest && (
-        <Button
-          variant="outline"
-          onClick={handleTest}
-          disabled={test === "testing"}
-          className="gap-2 border-border/60 hover:border-[var(--conn-accent)] hover:text-[var(--conn-accent)] transition-colors"
-        >
-          {test === "testing" ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : test === "success" ? (
-            <CheckCircle2 className="h-4 w-4 text-ok" />
-          ) : test === "error" ? (
-            <XCircle className="h-4 w-4 text-destructive" />
-          ) : (
-            <Zap className="h-4 w-4" />
+        {/* Send a real test message — notification channels, saved sources only */}
+        {isNotification && source && (
+          <Panel title="Send test message" meta="real delivery" icon={<Send />}>
+            <p className="text-[13px] text-muted-foreground">Delivers a real message through the stored credentials.</p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {(type === "email_smtp" || type === "resend") && (
+                <Input
+                  value={sendTo}
+                  onChange={(e) => setSendTo(e.target.value)}
+                  placeholder="override recipients (comma-separated, optional)"
+                  className="min-w-[220px] flex-1 text-sm"
+                />
+              )}
+              <Button variant="outline" size="sm" onClick={handleSendTest} disabled={sending} className="gap-1.5">
+                {sending ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
+                Send test
+              </Button>
+            </div>
+          </Panel>
+        )}
+
+        {/* Actions */}
+        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
+          {canTest && (
+            <Button variant="outline" size="sm" onClick={handleTest} disabled={test === "testing"} className="gap-1.5">
+              {test === "testing" ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : test === "success" ? (
+                <CheckCircle2 className="size-3.5 text-ok" />
+              ) : test === "error" ? (
+                <XCircle className="size-3.5 text-error" />
+              ) : (
+                <Zap className="size-3.5" />
+              )}
+              {test === "testing"
+                ? "Testing…"
+                : test === "success"
+                  ? "Connection OK"
+                  : test === "error"
+                    ? "Test failed"
+                    : "Test connection"}
+            </Button>
           )}
-          {test === "testing"
-            ? "Testing..."
-            : test === "success"
-            ? "Connection OK"
-            : test === "error"
-            ? "Test Failed"
-            : "Test Connection"}
-        </Button>
-        )}
 
-        <Button
-          onClick={handleSave}
-          disabled={!canSave}
-          className="gap-2 text-white"
-          style={{ backgroundColor: meta.accent, borderColor: meta.accent }}
-        >
-          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-          {source ? "Save Changes" : isNotification ? "Create Channel" : "Create Data Source"}
-        </Button>
-
-        {onCancel && (
-          <Button variant="ghost" onClick={onCancel} className="text-muted-foreground hover:text-foreground">
-            Cancel
+          <Button size="sm" onClick={handleSave} disabled={!canSave} className="gap-1.5">
+            {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
+            {source ? "Save changes" : isNotification ? "Create channel" : "Create data source"}
           </Button>
-        )}
 
-        {onDelete && (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onDelete}
-            disabled={deleting}
-            className="ml-auto text-muted-foreground hover:text-destructive"
-            title="Delete data source"
-          >
-            {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-          </Button>
-        )}
-      </div>
+          {onCancel && (
+            <Button variant="ghost" size="sm" onClick={onCancel} className="text-muted-foreground hover:text-foreground">
+              Cancel
+            </Button>
+          )}
 
-      {/* Test status feedback */}
-      {test === "success" && (
-        <div className="mt-4 flex items-center gap-2.5 text-sm text-ok bg-ok/8 border border-ok/20 rounded-lg px-4 py-3">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{testMsg ?? "Connection established successfully. Your credentials are valid."}</span>
+          {onDelete && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onDelete}
+              disabled={deleting}
+              className="ml-auto size-8 text-fg-subtle hover:text-error"
+              title="Delete data source"
+            >
+              {deleting ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
+            </Button>
+          )}
         </div>
-      )}
-      {test === "error" && (
-        <div className="mt-4 flex items-center gap-2.5 text-sm text-destructive bg-destructive/8 border border-destructive/20 rounded-lg px-4 py-3">
-          <XCircle className="h-4 w-4 shrink-0" />
-          <span>{testMsg ?? "Could not connect. Verify your credentials and network access."}</span>
-        </div>
-      )}
+
+        {/* Test status feedback */}
+        {test === "success" && (
+          <p className="flex items-start gap-2 rounded-md bg-ok/12 px-2.5 py-2 text-xs text-ok">
+            <CheckCircle2 className="mt-px size-3.5 shrink-0" />
+            <span>{testMsg ?? "Connection established successfully. Your credentials are valid."}</span>
+          </p>
+        )}
+        {test === "error" && (
+          <p className="flex items-start gap-2 rounded-md bg-error/12 px-2.5 py-2 text-xs text-error">
+            <XCircle className="mt-px size-3.5 shrink-0" />
+            <span>{testMsg ?? "Could not connect. Verify your credentials and network access."}</span>
+          </p>
+        )}
+      </Frame>
     </div>
   );
 }
@@ -1417,31 +1344,35 @@ function ConnectorPicker({
 }) {
   const options = CONNECTORS.filter((c) => c.category === category);
   return (
-    <div className="max-w-2xl mx-auto px-8 py-7">
-      <h2 className="text-lg font-bold mb-1">
-        {category === "data" ? "Add Data Source" : "Add Notification Channel"}
-      </h2>
-      <p className="text-sm text-muted-foreground mb-6">
-        {category === "data"
-          ? "Pick a connector type. You can add as many connections of the same type as you need."
-          : "Pick a provider. Each integration keeps its own credentials and can be tested independently."}
-      </p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+    <div className="mx-auto max-w-3xl space-y-4 p-6">
+      <div>
+        <h2 className="text-base font-semibold text-foreground">
+          {category === "data" ? "Add a data source" : "Add a notification channel"}
+        </h2>
+        <p className="mt-0.5 text-[13px] text-muted-foreground">
+          {category === "data"
+            ? "Pick a connector type. You can add as many connections of the same type as you need."
+            : "Pick a provider. Each integration keeps its own credentials and can be tested independently."}
+        </p>
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {options.map((conn) => (
-          <button
-            key={conn.id}
-            onClick={() => onPick(conn.id)}
-            className="text-left flex items-center gap-3 px-4 py-4 rounded-lg border border-border/50 hover:border-border bg-transparent hover:bg-muted/30 transition-all group"
-          >
-            <span className="shrink-0">{conn.icon}</span>
-            <span className="flex-1 min-w-0">
-              <span className="block text-sm font-semibold text-muted-foreground group-hover:text-foreground truncate">
-                {conn.name}
+          <GlowCard key={conn.id} className="p-0">
+            <button
+              type="button"
+              onClick={() => onPick(conn.id)}
+              className="group flex w-full items-center gap-3 p-4 text-left"
+            >
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-elev-2 text-muted-foreground transition-colors duration-200 group-hover:text-foreground">
+                {conn.icon}
               </span>
-              <span className="block text-[11px] text-muted-foreground truncate mt-0.5">{conn.tagline}</span>
-            </span>
-            <ChevronRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-          </button>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-medium text-foreground">{conn.name}</span>
+                <span className="mt-0.5 block truncate text-[11px] text-fg-subtle">{conn.tagline}</span>
+              </span>
+              <ChevronRight className="size-3.5 shrink-0 text-fg-subtle transition-transform duration-200 group-hover:translate-x-0.5" />
+            </button>
+          </GlowCard>
         ))}
       </div>
     </div>
@@ -1488,7 +1419,6 @@ function ConnectionsPanel({ category }: { category: ConnectorCategory }) {
       : activeSource && isFormConnector(activeSource.type)
         ? activeSource.type
         : null;
-  const activeMeta = activeType ? META[activeType] : null;
 
   const saving = create.isPending || update.isPending;
 
@@ -1529,15 +1459,7 @@ function ConnectionsPanel({ category }: { category: ConnectorCategory }) {
   };
 
   return (
-    <div
-      className="flex flex-col flex-1 min-h-0"
-      style={
-        {
-          "--conn-accent": activeMeta?.accent ?? "var(--primary)",
-          "--conn-accent-dim": activeMeta?.accentDim ?? "transparent",
-        } as React.CSSProperties
-      }
-    >
+    <div className="flex min-h-0 flex-1 flex-col">
       <QueryState
         isLoading={query.isLoading}
         isError={query.isError}
@@ -1545,26 +1467,27 @@ function ConnectionsPanel({ category }: { category: ConnectorCategory }) {
         onRetry={() => query.refetch()}
         className="flex-1"
       >
-      <div className="flex flex-1 min-h-0">
+      <div className="flex min-h-0 flex-1">
         {/* ── Source list ── */}
-        <aside className="w-72 shrink-0 border-r border-border/60 overflow-y-auto py-5 px-4 space-y-2">
-          <div className="flex items-center justify-between px-2 mb-3">
-            <p className="text-[10px] font-bold tracking-[0.18em] uppercase text-muted-foreground">
+        <aside className="w-72 shrink-0 space-y-1 overflow-y-auto border-r border-border px-3 py-4">
+          <div className="mb-2 flex items-center justify-between px-2">
+            <p className="text-xs font-medium text-fg-subtle">
               Connections
+              {dataSources.length > 0 && <span className="ml-1.5 tabular-nums">{dataSources.length}</span>}
             </p>
             <Button
               variant="ghost"
               size="icon"
-              className="h-6 w-6 text-muted-foreground hover:text-foreground"
+              className="size-6 text-fg-subtle hover:text-foreground"
               title={category === "data" ? "Add data source" : "Add notification channel"}
               onClick={() => setMode({ kind: "pick" })}
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="size-3.5" />
             </Button>
           </div>
 
           {dataSources.length === 0 && (
-            <p className="px-2 text-xs text-muted-foreground">
+            <p className="px-2 text-[11px] text-fg-subtle">
               {category === "data"
                 ? "No connections yet. Add your first data source."
                 : "No channels yet. Add SMTP, Telegram, or Resend."}
@@ -1575,52 +1498,14 @@ function ConnectionsPanel({ category }: { category: ConnectorCategory }) {
             const meta = META[ds.type as ConnectorType];
             const isActive = effectiveMode.kind === "edit" && effectiveMode.id === ds.id;
             return (
-              <button
+              <FocusRow
                 key={ds.id}
-                onClick={() => setMode({ kind: "edit", id: ds.id })}
-                className={cn(
-                  "w-full text-left flex items-center gap-3 px-3 py-3 rounded-lg border transition-all duration-200 group relative overflow-hidden",
-                  isActive
-                    ? "border-[var(--conn-active-accent)] bg-[var(--conn-active-dim)]"
-                    : "border-border/50 hover:border-border bg-transparent hover:bg-muted/30"
-                )}
-                style={
-                  isActive
-                    ? ({
-                        "--conn-active-accent": meta.accent,
-                        "--conn-active-dim": meta.accentDim,
-                        boxShadow: `inset 0 0 0 1px ${meta.accent}40`,
-                      } as React.CSSProperties)
-                    : {}
-                }
-              >
-                {isActive && (
-                  <span
-                    className="absolute left-0 top-0 bottom-0 w-0.5 rounded-l-full"
-                    style={{ backgroundColor: meta.accent }}
-                  />
-                )}
-                <span className="shrink-0">{meta.icon}</span>
-                <span className="flex-1 min-w-0">
-                  <span className={cn("block text-sm font-semibold truncate", isActive ? "text-foreground" : "text-muted-foreground group-hover:text-foreground")}>
-                    {ds.name}
-                  </span>
-                  <span className="block text-[11px] text-muted-foreground truncate mt-0.5">
-                    {meta.name}
-                  </span>
-                </span>
-                <span className="shrink-0 flex items-center gap-1.5">
-                  <span
-                    className={cn(
-                      "h-1.5 w-1.5 rounded-full",
-                      ds.status === "connected"
-                        ? "bg-ok shadow-[0_0_4px_1px_rgba(16,185,129,0.6)]"
-                        : "bg-destructive"
-                    )}
-                  />
-                  {isActive && <ChevronRight className="h-3 w-3" style={{ color: meta.accent }} />}
-                </span>
-              </button>
+                status={sourceTone(ds.status)}
+                name={ds.name}
+                secondary={meta.name}
+                active={isActive}
+                onSelect={() => setMode({ kind: "edit", id: ds.id })}
+              />
             );
           })}
         </aside>
@@ -1661,25 +1546,25 @@ function ConnectionsPanel({ category }: { category: ConnectorCategory }) {
 // ─── Main Page (tab shell) ────────────────────────────────────────────────────
 
 const TABS = [
-  { id: "sources", label: "Data Sources", title: "Data Sources" },
-  { id: "notifications", label: "Integrations", title: "Notification Integrations" },
-  { id: "cloud", label: "Cloud", title: "Cloud Accounts" },
+  { id: "sources", label: "Data Sources", title: "Data sources", blurb: "Databases, search clusters, object storage and APIs the platform reads from. Credentials go to the vault." },
+  { id: "notifications", label: "Integrations", title: "Notification integrations", blurb: "Where alerts, digests and support replies are delivered — email, chat and on-call." },
+  { id: "cloud", label: "Cloud", title: "Cloud accounts", blurb: "Provider accounts for resource inventory, cost and Cloudflare." },
   // PLAN_13 S2 — deploy targets, shared secrets and the raw deploy services.
   // Workspace furniture, configured once, so it belongs beside the other
   // credentials rather than on a top-level page beside My Apps.
-  { id: "infrastructure", label: "Infrastructure", title: "Deploy Infrastructure" },
-  { id: "git", label: "Git", title: "Git Connections" },
+  { id: "infrastructure", label: "Infrastructure", title: "Deploy infrastructure", blurb: "The machines and accounts applications deploy onto, and the secrets they share." },
+  { id: "git", label: "Git", title: "Git connections", blurb: "Accounts whose repositories can be imported as applications." },
   // PLAN_11 R2 §42 — the workspace cosign key builds sign pushed images with
-  { id: "signing", label: "Signing", title: "Image Signing" },
+  { id: "signing", label: "Signing", title: "Image signing", blurb: "The cosign key every pushed image is signed with." },
   // The platform's own edge rules — NOT Cloudflare's. See CLOUDFLARE.md §8.1.
-  { id: "firewall", label: "Edge Firewall", title: "Edge Firewall Rules (platform)" },
+  { id: "firewall", label: "Edge Firewall", title: "Edge firewall rules", blurb: "The platform's own inbound rules — separate from any Cloudflare zone's firewall." },
   // §22.4 — which private hosts the SERVER may fetch. Inbound rules live on the
   // Edge Firewall tab; this is the outbound side, and they are not the same object.
-  { id: "egress", label: "Server Egress", title: "Server Egress Allow-list" },
+  { id: "egress", label: "Server Egress", title: "Server egress allow-list", blurb: "Private hosts the server may fetch on this workspace's behalf." },
   // DATADOG_IMPLT_2 O2 — telemetry usage against limits, metric cardinality, drop rules
-  { id: "telemetry", label: "Telemetry", title: "Telemetry Usage & Limits" },
-  { id: "tokens", label: "API Tokens", title: "API Tokens" },
-  { id: "members", label: "Members", title: "Members" },
+  { id: "telemetry", label: "Telemetry", title: "Telemetry usage & limits", blurb: "Ingest against limits, retention, sampling, metric cardinality and drop rules." },
+  { id: "tokens", label: "API Tokens", title: "API tokens", blurb: "Scoped tokens for scripts, CI and telemetry shippers." },
+  { id: "members", label: "Members", title: "Members", blurb: "Who can open this workspace, and with which role." },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -1698,29 +1583,20 @@ export default function SettingsPage() {
   }, []);
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex h-full flex-col">
       {/* ── Header ── */}
-      <div className="shrink-0 px-8 pt-8 pb-6 border-b border-border/60">
-        <div className="flex items-end justify-between gap-4 flex-wrap">
-          <div>
-            <p className="text-xs font-bold tracking-[0.2em] uppercase text-muted-foreground mb-1">
-              System Configuration
-            </p>
-            <h1 className="text-2xl font-bold tracking-tight">{active.title}</h1>
-          </div>
-          <div className="flex items-center gap-1 rounded-lg border border-border/60 p-0.5">
-            {TABS.map((tab) => (
-              <Button
-                key={tab.id}
-                variant={view === tab.id ? "secondary" : "ghost"}
-                size="sm"
-                onClick={() => setView(tab.id)}
-              >
-                {tab.label}
-              </Button>
-            ))}
-          </div>
+      <div className="shrink-0 space-y-4 border-b border-border px-6 pt-6 pb-3">
+        <div>
+          <Eyebrow>Settings</Eyebrow>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{active.title}</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">{active.blurb}</p>
         </div>
+        <FilterChips
+          options={TABS.map((t) => ({ value: t.id, label: t.label }))}
+          value={view}
+          onChange={setView}
+          className="flex-wrap border-b-0 px-0 py-0 sm:px-0"
+        />
       </div>
 
       {view === "sources" && <ConnectionsPanel key="data" category="data" />}

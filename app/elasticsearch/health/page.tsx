@@ -1,12 +1,24 @@
 "use client";
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { ReactNode } from "react";
 import { Activity, Server, Database, GitBranch } from "lucide-react";
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip } from "recharts";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { QueryState } from "@/components/api/QueryState";
 import { useLayoutStore } from "@/lib/store";
+import { useWorkspaceSlug } from "@/lib/auth-store";
+import {
+  Eyebrow,
+  Frame,
+  KpiRow,
+  KpiTile,
+  Panel,
+  StatusMix,
+  StatusPill,
+  statusTone,
+  type Status,
+} from "@/components/ops";
+import { useSourceCrumb } from "@/components/query/DiscoverFrame";
 
 function toRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
@@ -20,15 +32,21 @@ function toStatus(value: unknown): "green" | "yellow" | "red" | "unknown" {
   return value === "green" || value === "yellow" || value === "red" ? value : "unknown";
 }
 
-const STATUS_STYLES: Record<string, { text: string; color: string }> = {
-  green: { text: "Green", color: "text-ok" },
-  yellow: { text: "Yellow", color: "text-warn" },
-  red: { text: "Red", color: "text-destructive" },
-  unknown: { text: "Unknown", color: "text-muted-foreground" },
-};
+/** A label → value line inside a summary panel. */
+function SummaryRow({ icon, label, value }: { icon: ReactNode; label: string; value: number }) {
+  return (
+    <li className="flex h-9 items-center gap-2.5 text-xs">
+      <span className="text-fg-subtle [&_svg]:size-3.5">{icon}</span>
+      <span className="text-muted-foreground">{label}</span>
+      <span className="ml-auto tabular-nums text-foreground">{value.toLocaleString()}</span>
+    </li>
+  );
+}
 
 export default function ClusterHealthPage() {
   const { selectedSource, selectedSourceType } = useLayoutStore();
+  const workspaceSlug = useWorkspaceSlug();
+  const sourceName = useSourceCrumb(selectedSource);
 
   const query = useQuery({
     queryKey: ["es-health", selectedSource],
@@ -46,22 +64,23 @@ export default function ClusterHealthPage() {
   const relocatingShards = toNumber(health.relocating_shards);
   const initializingShards = toNumber(health.initializing_shards);
 
-  const statusStyle = STATUS_STYLES[status] ?? STATUS_STYLES.unknown;
+  const tone = statusTone(status);
 
-  const shardData = [
-    { name: "Started", value: activeShards, color: "var(--ok)" },
-    { name: "Unassigned", value: unassignedShards, color: "var(--destructive)" },
-    { name: "Relocating", value: relocatingShards, color: "var(--warn)" },
-    { name: "Initializing", value: initializingShards, color: "var(--blue-500)" },
-  ].filter((entry) => entry.value > 0);
+  const shardSegments: { status: Status; label: string; value: number }[] = [
+    { status: "ok", label: "started", value: activeShards },
+    { status: "error", label: "unassigned", value: unassignedShards },
+    { status: "warn", label: "relocating", value: relocatingShards },
+    { status: "info", label: "initializing", value: initializingShards },
+  ];
 
   const replicaShards = Math.max(activeShards - activePrimaryShards, 0);
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-bold tracking-tight">Cluster Health</h1>
-        <p className="text-muted-foreground">Detailed metrics for the current Elasticsearch cluster.</p>
+    <div className="space-y-3 p-6">
+      <div className="pb-3">
+        <Eyebrow>data · elasticsearch</Eyebrow>
+        <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Cluster Health</h1>
+        <p className="mt-1 text-[13px] text-muted-foreground">Detailed metrics for the current Elasticsearch cluster.</p>
       </div>
 
       {!selectedSource || selectedSourceType !== "elasticsearch" ? (
@@ -85,122 +104,41 @@ export default function ClusterHealthPage() {
           emptyText="The cluster returned no health information."
           onRetry={() => query.refetch()}
         >
-          <div className="space-y-6">
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Status</CardTitle>
-                  <Activity className={`h-4 w-4 ${statusStyle.color}`} />
-                </CardHeader>
-                <CardContent>
-                  <div className={`text-2xl font-bold ${statusStyle.color}`}>{statusStyle.text}</div>
-                  <p className="text-xs text-muted-foreground">Cluster status</p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Nodes</CardTitle>
-                  <Server className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{numberOfNodes}</div>
-                  <p className="text-xs text-muted-foreground">{numberOfDataNodes} data</p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Active Shards</CardTitle>
-                  <Database className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{activeShards}</div>
-                  <p className="text-xs text-muted-foreground">{unassignedShards} unassigned</p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Primary Shards</CardTitle>
-                  <GitBranch className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{activePrimaryShards}</div>
-                  <p className="text-xs text-muted-foreground">{relocatingShards} relocating</p>
-                </CardContent>
-              </Card>
-            </div>
+          <div className="space-y-3">
+            <KpiRow>
+              <KpiTile
+                label="Cluster status"
+                status={tone}
+                value={<StatusPill status={tone} className="h-6 px-2.5 text-sm">{status}</StatusPill>}
+              />
+              <KpiTile label="Nodes" value={numberOfNodes} hint={`${numberOfDataNodes} data`} />
+              <KpiTile
+                label="Active shards"
+                status={unassignedShards > 0 ? "error" : undefined}
+                value={activeShards}
+                hint={`${unassignedShards} unassigned`}
+              />
+              <KpiTile label="Primary shards" value={activePrimaryShards} hint={`${relocatingShards} relocating`} />
+            </KpiRow>
 
-            <div className="grid gap-4 md:grid-cols-2">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Shard Allocation</CardTitle>
-                  <CardDescription>Current state of cluster shards.</CardDescription>
-                </CardHeader>
-                <CardContent className="flex justify-center">
-                  <div className="h-[250px] w-full max-w-[300px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={shardData}
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={60}
-                          outerRadius={80}
-                          paddingAngle={5}
-                          dataKey="value"
-                        >
-                          {shardData.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.color} />
-                          ))}
-                        </Pie>
-                        <RechartsTooltip
-                          contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)", borderRadius: "8px" }}
-                          itemStyle={{ color: "var(--foreground)" }}
-                        />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle>Cluster Summary</CardTitle>
-                  <CardDescription>Node and shard distribution.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Server className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm font-medium">Data nodes</span>
-                      </div>
-                      <span className="text-sm">{numberOfDataNodes}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <GitBranch className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm font-medium">Primary shards</span>
-                      </div>
-                      <span className="text-sm">{activePrimaryShards}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Database className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm font-medium">Replica shards</span>
-                      </div>
-                      <span className="text-sm">{replicaShards}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Activity className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm font-medium">Initializing shards</span>
-                      </div>
-                      <span className="text-sm">{initializingShards}</span>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
+            <Frame
+              crumbs={[workspaceSlug, "elasticsearch", sourceName, "health"]}
+              right={<StatusPill status={tone}>{status}</StatusPill>}
+            >
+              <div className="grid gap-3 md:grid-cols-2">
+                <Panel title="Shard allocation" meta="current state of cluster shards">
+                  <StatusMix segments={shardSegments} />
+                </Panel>
+                <Panel title="Cluster summary" meta="node and shard distribution">
+                  <ul className="-my-1 divide-y divide-border">
+                    <SummaryRow icon={<Server />} label="Data nodes" value={numberOfDataNodes} />
+                    <SummaryRow icon={<GitBranch />} label="Primary shards" value={activePrimaryShards} />
+                    <SummaryRow icon={<Database />} label="Replica shards" value={replicaShards} />
+                    <SummaryRow icon={<Activity />} label="Initializing shards" value={initializingShards} />
+                  </ul>
+                </Panel>
+              </div>
+            </Frame>
           </div>
         </QueryState>
       )}

@@ -35,8 +35,8 @@ export const LinkedPageBlock = createReactBlockSpec(
       return (
         <div
           className={cn(
-            "group flex w-full items-center gap-2 rounded-lg border border-border/60 px-3 py-2 transition-colors",
-            !missing && "hover:bg-accent/40",
+            "group flex w-full items-center gap-2 rounded-lg border border-border px-3 py-2 transition-colors",
+            !missing && "hover:bg-elev-3",
           )}
         >
           <button

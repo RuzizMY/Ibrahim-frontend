@@ -70,7 +70,7 @@ export function TimelineView({ config, rows, schema, editable, onOpen }: ViewBod
             onClick={() => setScale(s)}
             className={cn(
               "rounded px-2 py-0.5 text-xs capitalize",
-              scale === s ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent/50",
+              scale === s ? "bg-elev-3 text-foreground" : "text-muted-foreground hover:bg-elev-3",
             )}
           >
             {s}
@@ -78,11 +78,11 @@ export function TimelineView({ config, rows, schema, editable, onOpen }: ViewBod
         ))}
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-border/60">
+      <div className="overflow-x-auto rounded-lg border border-border">
         <div style={{ width: LABEL_W + span * dayW }} className="relative text-xs">
           {/* scale */}
-          <div className="flex border-b border-border/60 bg-muted/30">
-            <div style={{ width: LABEL_W }} className="sticky left-0 z-10 shrink-0 bg-muted/30 px-3 py-1.5 font-medium text-muted-foreground backdrop-blur">
+          <div className="flex border-b border-border bg-elev-2">
+            <div style={{ width: LABEL_W }} className="sticky left-0 z-10 shrink-0 bg-elev-2 px-3 py-1.5 font-medium text-muted-foreground backdrop-blur">
               Name
             </div>
             {days.map((d, i) => {
@@ -92,7 +92,7 @@ export function TimelineView({ config, rows, schema, editable, onOpen }: ViewBod
                   key={i}
                   style={{ width: dayW }}
                   className={cn(
-                    "shrink-0 border-l border-border/30 py-1.5 text-center text-[10px] text-muted-foreground",
+                    "shrink-0 border-l border-border py-1.5 text-center text-[11px] tabular-nums text-fg-subtle",
                     d.getDate() === 1 && "border-border",
                   )}
                 >
@@ -110,7 +110,7 @@ export function TimelineView({ config, rows, schema, editable, onOpen }: ViewBod
             const left = daysBetween(from, start) * dayW;
             const width = (daysBetween(start, end) + 1) * dayW;
             return (
-              <div key={row.id} className="flex h-9 items-center border-b border-border/30 last:border-b-0">
+              <div key={row.id} className="flex h-9 items-center border-b border-border last:border-b-0">
                 <div style={{ width: LABEL_W }} className="sticky left-0 z-10 flex shrink-0 items-center gap-1.5 bg-card px-3">
                   <RowIcon icon={row.icon} />
                   <span className="truncate text-foreground">{row.title || "Untitled"}</span>
@@ -147,7 +147,7 @@ export function TimelineView({ config, rows, schema, editable, onOpen }: ViewBod
               key={r.id}
               type="button"
               onClick={() => onOpen(r.id)}
-              className="rounded border border-border/60 px-1.5 py-0.5 hover:bg-accent/40 hover:text-foreground"
+              className="rounded border border-border px-1.5 py-0.5 hover:bg-elev-3 hover:text-foreground"
             >
               {r.title || "Untitled"}
             </button>

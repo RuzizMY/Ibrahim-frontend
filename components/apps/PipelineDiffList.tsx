@@ -27,28 +27,28 @@ export function PipelineDiffList({
   className?: string;
 }) {
   return (
-    <div className={cn("space-y-1 rounded-lg border border-border/60 bg-muted/30 p-3 text-xs", className)}>
+    <div className={cn("space-y-1 rounded-lg border border-border bg-elev-2 p-3 text-xs", className)}>
       {diff.addedJobs.map((job) => (
         <p key={`add-${job}`} className="text-ok">
           + job {job}
         </p>
       ))}
       {diff.removedJobs.map((job) => (
-        <p key={`del-${job}`} className="text-destructive">
+        <p key={`del-${job}`} className="text-error">
           − job {job}
         </p>
       ))}
       {diff.addedSteps.slice(0, limit).map((step) => (
         <p key={`add-step-${step.job}-${step.step}`} className="text-muted-foreground">
-          + {step.step} <span className="opacity-60">in {step.job}</span>
+          + {step.step} <span className="text-fg-subtle">in {step.job}</span>
         </p>
       ))}
       {diff.removedSteps.slice(0, limit).map((step) => (
         <p key={`del-step-${step.job}-${step.step}`} className="text-muted-foreground">
-          − {step.step} <span className="opacity-60">in {step.job}</span>
+          − {step.step} <span className="text-fg-subtle">in {step.job}</span>
         </p>
       ))}
-      {isEmpty(diff) && <p className="text-muted-foreground">{emptyText}</p>}
+      {isEmpty(diff) && <p className="text-fg-subtle">{emptyText}</p>}
     </div>
   );
 }

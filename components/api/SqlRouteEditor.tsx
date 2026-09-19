@@ -9,9 +9,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Panel, StatusDot, StatusPill } from "@/components/ops";
 import {
   Select,
   SelectContent,
@@ -157,7 +156,7 @@ function bindQuery(
 function Field({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
     <div className={cn("space-y-1.5", className)}>
-      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="text-[11px] text-fg-subtle">{label}</span>
       {children}
     </div>
   );
@@ -170,7 +169,7 @@ function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: 
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="h-3.5 w-3.5 rounded accent-primary cursor-pointer"
+        className="size-3.5 rounded accent-primary cursor-pointer"
       />
       <span className={checked ? "text-foreground" : "text-muted-foreground"}>{label}</span>
     </label>
@@ -379,39 +378,37 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
   return (
     <>
       {/* ── Query ── */}
-      <Card>
-        <CardHeader>
+      <Panel>
           <div className="flex items-start justify-between gap-4">
             <div className="space-y-1.5">
-              <CardTitle className="flex items-center gap-2 text-sm">
-                <DatabaseZap className="h-4 w-4 text-primary" />
+              <div className="flex items-center gap-2 text-xs font-medium text-foreground">
+                <DatabaseZap className="size-4 text-fg-subtle" />
                 Query
                 {isDeployed ? (
-                  <Badge variant="outline" className="border-ok text-ok text-[10px] h-5">deployed</Badge>
+                  <StatusPill status="ok">deployed</StatusPill>
                 ) : (
-                  <Badge variant="outline" className="border-border text-muted-foreground text-[10px] h-5">
+                  <StatusPill status="neutral">
                     {route.requestId ? "draft" : "unsaved"}
-                  </Badge>
+                  </StatusPill>
                 )}
-              </CardTitle>
-              <CardDescription className="text-xs">
+              </div>
+              <p className="text-[13px] text-muted-foreground">
                 The response is generated from a SQL query against a connected data source. Use{" "}
-                <code className="font-mono text-[11px] bg-muted px-1 rounded">{"{{param}}"}</code> for query parameters.
-              </CardDescription>
+                <code className="rounded bg-elev-3 px-1 font-mono text-[11px] text-foreground">{"{{param}}"}</code> for query parameters.
+              </p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={handleSave} disabled={isSaving}>
-                {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+            <div className="flex shrink-0 items-center gap-2">
+              <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={handleSave} disabled={isSaving}>
+                {isSaving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
                 Save
               </Button>
-              <Button size="sm" className="gap-1.5 text-xs min-w-[92px]" onClick={handleDeploy} disabled={deployM.isPending}>
-                {deployM.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Rocket className="h-3.5 w-3.5" />}
+              <Button size="sm" className="cta h-7 min-w-[92px] gap-1.5 text-xs" onClick={handleDeploy} disabled={deployM.isPending}>
+                {deployM.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Rocket className="size-3.5" />}
                 {deployM.isPending ? "Deploying" : isDeployed ? "Redeploy" : "Deploy"}
               </Button>
             </div>
           </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
+        <div className="mt-4 space-y-4">
           <Field label="Data source">
             <Select value={datasourceId} onValueChange={(v) => setSql({ datasourceId: v ?? "" })}>
               <SelectTrigger className="h-8 text-xs w-72">
@@ -420,7 +417,7 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
               <SelectContent>
                 {sqlSources.map((ds) => (
                   <SelectItem key={ds.id} value={ds.id} className="text-xs">
-                    {ds.name} <span className="text-muted-foreground">· {ds.type}</span>
+                    {ds.name} <span className="text-fg-subtle">· {ds.type}</span>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -431,7 +428,7 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
             <Textarea
               value={query}
               onChange={(e) => setSql({ query: e.target.value })}
-              className="font-mono text-xs min-h-[160px] bg-zinc-950/60"
+              className="min-h-[160px] bg-card font-mono text-xs leading-5 text-muted-foreground"
               spellCheck={false}
             />
           </Field>
@@ -439,8 +436,8 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
           {/* ── Parameters ── */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-3">
-              <span className="text-xs text-muted-foreground">
-                Parameters — where each <code className="font-mono bg-muted px-1 rounded">{"{{name}}"}</code> comes from
+              <span className="text-[11px] text-fg-subtle">
+                Parameters — where each <code className="rounded bg-elev-3 px-1 font-mono text-[11px] text-foreground">{"{{name}}"}</code> comes from
               </span>
               <Button
                 variant="outline"
@@ -449,22 +446,22 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
                 onClick={() => datasourceId && testM.mutate(datasourceId)}
                 disabled={testM.isPending || !datasourceId}
               >
-                {testM.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
+                {testM.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
                 Test query
               </Button>
             </div>
 
             {params.length === 0 ? (
-              <p className="text-xs text-muted-foreground/50">
-                None detected — add <code className="font-mono bg-muted px-1 rounded">{"{{name}}"}</code> to the query and it appears here.
+              <p className="text-xs text-fg-subtle">
+                None detected — add <code className="rounded bg-elev-3 px-1 font-mono text-[11px] text-foreground">{"{{name}}"}</code> to the query and it appears here.
               </p>
             ) : (
               <>
                 {params.map((p, i) => (
                   <div key={p.name} className="flex items-center gap-2">
-                    <Badge variant="outline" className="font-mono text-[10px] h-7 px-2 border-sky-500/40 text-sky-400 shrink-0 w-32 justify-start truncate">
+                    <span className="inline-flex h-7 w-32 shrink-0 items-center truncate rounded-md border border-border bg-elev-3 px-2 text-[11px] text-foreground">
                       {p.name}
-                    </Badge>
+                    </span>
                     <Select value={p.in} onValueChange={(v) => patchParam(i, { in: (v as SqlParamIn) ?? "query" })}>
                       <SelectTrigger className="h-7 text-xs w-32"><SelectValue /></SelectTrigger>
                       <SelectContent>
@@ -485,23 +482,23 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
                       value={p.example}
                       onChange={(e) => patchParam(i, { example: e.target.value })}
                       placeholder="test value"
-                      className="h-7 font-mono text-xs flex-1"
+                      className="h-7 text-xs flex-1"
                       spellCheck={false}
                     />
-                    <label className="flex items-center gap-1 text-[11px] text-muted-foreground cursor-pointer select-none shrink-0">
+                    <label className="flex shrink-0 cursor-pointer select-none items-center gap-1 text-[11px] text-fg-subtle">
                       <input
                         type="checkbox"
                         checked={p.required}
                         onChange={(e) => patchParam(i, { required: e.target.checked })}
-                        className="h-3.5 w-3.5 rounded accent-primary cursor-pointer"
+                        className="size-3.5 rounded accent-primary cursor-pointer"
                       />
                       required
                     </label>
                   </div>
                 ))}
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[11px] text-fg-subtle">
                   A body parameter reads a named field, and JSON, form-data and URL-encoded bodies all present fields the
-                  same way. <span className="text-foreground/80">Whole body</span> binds the unparsed payload — text, XML,
+                  same way. <span className="text-foreground">Whole body</span> binds the unparsed payload — text, XML,
                   anything else. Test values are used here and in the sample call; they are never deployed.
                 </p>
               </>
@@ -509,32 +506,32 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
           </div>
 
           {testM.isError && (
-            <div className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+            <div className="rounded-md bg-error/12 px-3 py-2 text-xs text-error">
               {isApiError(testM.error) ? testM.error.message : "Query failed"}
             </div>
           )}
 
           {testResult && (
-            <div className="rounded-md border border-border overflow-hidden">
-              <div className="flex items-center gap-2 px-3 py-1.5 bg-muted/30 border-b border-border text-xs text-muted-foreground">
-                <Check className="h-3 w-3 text-ok" />
-                <span><span className="text-foreground font-medium">{testResult.rows.length}</span> rows · {sqlSources.find((d) => d.id === datasourceId)?.name}</span>
+            <div className="overflow-hidden rounded-md border border-border bg-card">
+              <div className="flex items-center gap-2 border-b border-border px-3 py-2 text-[11px] text-fg-subtle">
+                <Check className="size-3 text-ok" />
+                <span className="tabular-nums"><span className="font-medium text-foreground">{testResult.rows.length}</span> rows · {sqlSources.find((d) => d.id === datasourceId)?.name}</span>
               </div>
               {testResult.rows.length > 0 ? (
                 <div className="overflow-x-auto max-h-64">
-                  <table className="w-full text-xs font-mono">
+                  <table className="w-full text-xs">
                     <thead>
-                      <tr className="border-b border-border/60 bg-muted/20 text-muted-foreground">
+                      <tr className="border-b border-border bg-elev-2 text-left text-[11px] text-fg-subtle">
                         {testResult.columns.map((col) => (
-                          <th key={col} className="text-left px-3 py-1.5 font-medium">{col}</th>
+                          <th key={col} className="px-3 py-2 font-normal">{col}</th>
                         ))}
                       </tr>
                     </thead>
                     <tbody>
                       {testResult.rows.map((row, ri) => (
-                        <tr key={ri} className="border-b border-border/30 last:border-0 hover:bg-muted/20">
+                        <tr key={ri} className="border-b border-border last:border-0 hover:bg-elev-3">
                           {testResult.columns.map((col) => (
-                            <td key={col} className="px-3 py-1.5 text-foreground/80">{String(row[col] ?? "")}</td>
+                            <td key={col} className="px-3 py-2 tabular-nums text-muted-foreground">{String(row[col] ?? "")}</td>
                           ))}
                         </tr>
                       ))}
@@ -542,24 +539,18 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
                   </table>
                 </div>
               ) : (
-                <div className="px-3 py-3 text-xs text-muted-foreground">Query returned no rows.</div>
+                <div className="px-3 py-3 text-xs text-fg-subtle">Query returned no rows.</div>
               )}
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </Panel>
 
       {/* ── Authentication ── */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <ShieldCheck className="h-4 w-4 text-primary" />
-            Authentication
-          </CardTitle>
-          <CardDescription className="text-xs">Require callers to present a valid token before the query runs.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex gap-2">
+      <Panel title="Authentication" icon={<ShieldCheck />}>
+        <p className="-mt-1 text-[13px] text-muted-foreground">Require callers to present a valid token before the query runs.</p>
+        <div className="mt-4 space-y-4">
+          <div className="flex gap-1.5">
             {([
               { mode: "none", label: "Public" },
               { mode: "jwt", label: "JWT" },
@@ -569,10 +560,8 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
                 key={opt.mode}
                 onClick={() => patchAuth({ mode: opt.mode })}
                 className={cn(
-                  "text-xs px-3 py-1.5 rounded border transition-colors",
-                  endpoint.auth.mode === opt.mode
-                    ? "bg-primary/10 border-primary/30 text-primary font-medium"
-                    : "border-border text-muted-foreground hover:text-foreground"
+                  "rounded-md px-2 py-1 text-xs transition-colors duration-200",
+                  endpoint.auth.mode === opt.mode ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground"
                 )}
               >
                 {opt.label}
@@ -587,11 +576,11 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
                   value={endpoint.auth.jwtAlgorithm ?? "HS256"}
                   onValueChange={(v) => patchAuth({ jwtAlgorithm: (v as "HS256" | "RS256" | "ES256") ?? "HS256" })}
                 >
-                  <SelectTrigger className="h-8 text-xs w-full font-mono"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="h-8 text-xs w-full"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="HS256" className="font-mono text-xs">HS256</SelectItem>
-                    <SelectItem value="RS256" className="font-mono text-xs">RS256</SelectItem>
-                    <SelectItem value="ES256" className="font-mono text-xs">ES256</SelectItem>
+                    <SelectItem value="HS256" className="text-xs">HS256</SelectItem>
+                    <SelectItem value="RS256" className="text-xs">RS256</SelectItem>
+                    <SelectItem value="ES256" className="text-xs">ES256</SelectItem>
                   </SelectContent>
                 </Select>
               </Field>
@@ -600,15 +589,15 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
                   value={endpoint.auth.jwtSecret ?? ""}
                   onChange={(e) => patchAuth({ jwtSecret: e.target.value })}
                   placeholder={endpoint.auth.jwtAlgorithm === "HS256" ? "{{jwt_secret}}" : "https://…/.well-known/jwks.json"}
-                  className="h-8 font-mono text-xs"
+                  className="h-8 text-xs"
                   spellCheck={false}
                 />
               </Field>
               <Field label="Issuer (iss)">
-                <Input value={endpoint.auth.jwtIssuer ?? ""} onChange={(e) => patchAuth({ jwtIssuer: e.target.value })} placeholder="ibrahim.dev" className="h-8 font-mono text-xs" spellCheck={false} />
+                <Input value={endpoint.auth.jwtIssuer ?? ""} onChange={(e) => patchAuth({ jwtIssuer: e.target.value })} placeholder="ibrahim.dev" className="h-8 text-xs" spellCheck={false} />
               </Field>
               <Field label="Audience (aud)">
-                <Input value={endpoint.auth.jwtAudience ?? ""} onChange={(e) => patchAuth({ jwtAudience: e.target.value })} placeholder="api" className="h-8 font-mono text-xs" spellCheck={false} />
+                <Input value={endpoint.auth.jwtAudience ?? ""} onChange={(e) => patchAuth({ jwtAudience: e.target.value })} placeholder="api" className="h-8 text-xs" spellCheck={false} />
               </Field>
             </div>
           )}
@@ -616,36 +605,33 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
           {endpoint.auth.mode === "keycloak" && (
             <div className="grid grid-cols-2 gap-3">
               <Field label="Server URL" className="col-span-2">
-                <Input value={endpoint.auth.keycloakUrl ?? ""} onChange={(e) => patchAuth({ keycloakUrl: e.target.value })} placeholder="https://sso.example.com" className="h-8 font-mono text-xs" spellCheck={false} />
+                <Input value={endpoint.auth.keycloakUrl ?? ""} onChange={(e) => patchAuth({ keycloakUrl: e.target.value })} placeholder="https://sso.example.com" className="h-8 text-xs" spellCheck={false} />
               </Field>
               <Field label="Realm">
-                <Input value={endpoint.auth.keycloakRealm ?? ""} onChange={(e) => patchAuth({ keycloakRealm: e.target.value })} placeholder="production" className="h-8 font-mono text-xs" spellCheck={false} />
+                <Input value={endpoint.auth.keycloakRealm ?? ""} onChange={(e) => patchAuth({ keycloakRealm: e.target.value })} placeholder="production" className="h-8 text-xs" spellCheck={false} />
               </Field>
               <Field label="Client ID">
-                <Input value={endpoint.auth.keycloakClientId ?? ""} onChange={(e) => patchAuth({ keycloakClientId: e.target.value })} placeholder="ibrahim-api" className="h-8 font-mono text-xs" spellCheck={false} />
+                <Input value={endpoint.auth.keycloakClientId ?? ""} onChange={(e) => patchAuth({ keycloakClientId: e.target.value })} placeholder="ibrahim-api" className="h-8 text-xs" spellCheck={false} />
               </Field>
               <Field label="Required role (optional)" className="col-span-2">
-                <Input value={endpoint.auth.keycloakRole ?? ""} onChange={(e) => patchAuth({ keycloakRole: e.target.value })} placeholder="api-reader" className="h-8 font-mono text-xs" spellCheck={false} />
+                <Input value={endpoint.auth.keycloakRole ?? ""} onChange={(e) => patchAuth({ keycloakRole: e.target.value })} placeholder="api-reader" className="h-8 text-xs" spellCheck={false} />
               </Field>
             </div>
           )}
 
           {endpoint.auth.mode !== "none" && (
-            <div className="flex items-center gap-2 text-xs text-muted-foreground bg-muted/30 rounded-md px-3 py-2">
-              <KeyRound className="h-3.5 w-3.5 shrink-0" />
-              Callers must send <code className="font-mono bg-muted px-1 rounded">Authorization: Bearer &lt;token&gt;</code> — invalid or missing tokens get 401.
+            <div className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
+              <KeyRound className="size-3.5 shrink-0 text-fg-subtle" />
+              Callers must send <code className="rounded bg-elev-3 px-1 font-mono text-[11px] text-foreground">Authorization: Bearer &lt;token&gt;</code> — invalid or missing tokens get 401.
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </Panel>
 
       {/* ── Cache ── */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-sm"><Timer className="h-4 w-4 text-primary" />Cache</CardTitle>
-          <CardDescription className="text-xs">Serve repeated calls from cache instead of re-running the query.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <Panel title="Cache" icon={<Timer />}>
+        <p className="-mt-1 text-[13px] text-muted-foreground">Serve repeated calls from cache instead of re-running the query.</p>
+        <div className="mt-4 space-y-4">
           <Toggle checked={endpoint.cache.enabled} onChange={(v) => patchCache({ enabled: v })} label="Enable response caching" />
           {endpoint.cache.enabled && (
             <>
@@ -656,7 +642,7 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
                     min={1}
                     value={endpoint.cache.ttlSeconds}
                     onChange={(e) => patchCache({ ttlSeconds: Math.max(1, Number(e.target.value) || 1) })}
-                    className="h-8 w-28 font-mono text-xs"
+                    className="h-8 w-28 text-xs tabular-nums"
                   />
                 </Field>
                 <div className="flex gap-1.5 pb-0.5">
@@ -665,8 +651,8 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
                       key={p.label}
                       onClick={() => patchCache({ ttlSeconds: p.seconds })}
                       className={cn(
-                        "text-xs px-2 py-1 rounded border transition-colors",
-                        endpoint.cache.ttlSeconds === p.seconds ? "bg-primary/10 border-primary/30 text-primary" : "border-border text-muted-foreground hover:text-foreground"
+                        "rounded-md px-2 py-1 text-xs tabular-nums transition-colors duration-200",
+                        endpoint.cache.ttlSeconds === p.seconds ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground"
                       )}
                     >
                       {p.label}
@@ -688,33 +674,30 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
                 <Toggle checked={endpoint.cache.varyByAuth} onChange={(v) => patchCache({ varyByAuth: v })} label="Vary by authenticated user" />
               </div>
               <p className="text-xs text-muted-foreground">
-                Responses cached for <span className="text-foreground font-medium">{formatTtl(endpoint.cache.ttlSeconds)}</span>{" "}
+                Responses cached for <span className="font-medium tabular-nums text-foreground">{formatTtl(endpoint.cache.ttlSeconds)}</span>{" "}
                 in {endpoint.cache.strategy === "redis" ? "Redis" : "gateway memory"} · sends{" "}
-                <code className="font-mono bg-muted px-1 rounded">Cache-Control: max-age={endpoint.cache.ttlSeconds}</code>
+                <code className="rounded bg-elev-3 px-1 font-mono text-[11px] text-foreground">Cache-Control: max-age={endpoint.cache.ttlSeconds}</code>
               </p>
             </>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </Panel>
 
       {/* ── CORS ── */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-sm"><Globe className="h-4 w-4 text-primary" />CORS Policy</CardTitle>
-          <CardDescription className="text-xs">Control which browser origins may call this endpoint.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <Panel title="CORS Policy" icon={<Globe />}>
+        <p className="-mt-1 text-[13px] text-muted-foreground">Control which browser origins may call this endpoint.</p>
+        <div className="mt-4 space-y-4">
           <Field label="Allowed origins (one per line, * for any)">
             <Textarea
               value={endpoint.cors.origins}
               onChange={(e) => patchCors({ origins: e.target.value })}
               placeholder={"https://app.example.com\nhttps://admin.example.com"}
-              className="font-mono text-xs min-h-[64px]"
+              className="min-h-[64px] text-xs"
               spellCheck={false}
             />
           </Field>
           <Field label="Allowed methods">
-            <div className="flex gap-2 flex-wrap">
+            <div className="flex flex-wrap gap-1.5">
               {CORS_METHODS.map((m) => {
                 const active = endpoint.cors.methods.includes(m);
                 return (
@@ -722,8 +705,8 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
                     key={m}
                     onClick={() => patchCors({ methods: active ? endpoint.cors.methods.filter((x) => x !== m) : [...endpoint.cors.methods, m] })}
                     className={cn(
-                      "text-xs font-mono px-2.5 py-1 rounded border transition-colors",
-                      active ? "bg-primary/10 border-primary/30 text-primary font-medium" : "border-border text-muted-foreground hover:text-foreground"
+                      "rounded-md border px-2 py-1 text-xs font-medium transition-colors duration-200",
+                      active ? "border-border-strong bg-elev-3 text-foreground" : "border-border text-fg-subtle hover:text-foreground"
                     )}
                   >
                     {m}
@@ -734,7 +717,7 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Allowed headers">
-              <Input value={endpoint.cors.headers} onChange={(e) => patchCors({ headers: e.target.value })} className="h-8 font-mono text-xs" spellCheck={false} />
+              <Input value={endpoint.cors.headers} onChange={(e) => patchCors({ headers: e.target.value })} className="h-8 text-xs" spellCheck={false} />
             </Field>
             <Field label="Preflight max-age (seconds)">
               <Input
@@ -742,21 +725,18 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
                 min={0}
                 value={endpoint.cors.maxAgeSeconds}
                 onChange={(e) => patchCors({ maxAgeSeconds: Math.max(0, Number(e.target.value) || 0) })}
-                className="h-8 w-32 font-mono text-xs"
+                className="h-8 w-32 text-xs tabular-nums"
               />
             </Field>
           </div>
           <Toggle checked={endpoint.cors.credentials} onChange={(v) => patchCors({ credentials: v })} label="Allow credentials (cookies / Authorization header)" />
-        </CardContent>
-      </Card>
+        </div>
+      </Panel>
 
       {/* ── Deploy ── */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-sm"><Rocket className="h-4 w-4 text-primary" />Deployment</CardTitle>
-          <CardDescription className="text-xs">Publish the endpoint to the Ibrahim API gateway.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <Panel title="Deployment" icon={<Rocket />}>
+        <p className="-mt-1 text-[13px] text-muted-foreground">Publish the endpoint to the Ibrahim API gateway.</p>
+        <div className="mt-4 space-y-4">
           <Field label="Environment">
             <Select
               value={endpoint.deployment.environment}
@@ -772,11 +752,11 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
 
           {isDeployed && (
             <div className="space-y-3">
-              <div className="flex items-center gap-2 rounded-md border border-ok/30 bg-ok/5 px-3 py-2">
-                <div className="h-2 w-2 rounded-full bg-ok shrink-0" />
-                <code className="font-mono text-xs text-foreground flex-1 truncate">{fullUrl}</code>
-                <button onClick={handleCopyUrl} className="text-muted-foreground hover:text-foreground shrink-0">
-                  {copied ? <Check className="h-3.5 w-3.5 text-ok" /> : <Copy className="h-3.5 w-3.5" />}
+              <div className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2">
+                <StatusDot status="ok" pulse />
+                <span className="flex-1 truncate text-xs text-foreground">{fullUrl}</span>
+                <button onClick={handleCopyUrl} className="shrink-0 text-fg-subtle transition-colors hover:text-foreground">
+                  {copied ? <Check className="size-3.5 text-ok" /> : <Copy className="size-3.5" />}
                 </button>
               </div>
 
@@ -788,21 +768,21 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
                     { label: "Cache hit", value: statsQ.data ? `${statsQ.data.cacheHitPct}%` : undefined },
                     { label: "Errors", value: statsQ.data?.errors },
                   ].map((s) => (
-                    <div key={s.label} className="rounded-md border border-border bg-muted/20 px-2 py-1.5">
-                      <p className="text-[10px] text-muted-foreground">{s.label}</p>
-                      <p className="text-sm font-semibold">{statsQ.isLoading ? "…" : s.value ?? 0}</p>
+                    <div key={s.label} className="rounded-md border border-border bg-card px-2.5 py-2">
+                      <p className="text-[11px] text-fg-subtle">{s.label}</p>
+                      <p className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">{statsQ.isLoading ? "…" : s.value ?? 0}</p>
                     </div>
                   ))}
                 </div>
               )}
 
-              <pre className="rounded-md bg-zinc-950 p-3 font-mono text-[11px] text-foreground/80 overflow-x-auto">
+              <pre className="overflow-x-auto rounded-md border border-border bg-card p-3 font-mono text-[11px] leading-5 text-muted-foreground">
 {sampleCurl}
               </pre>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </Panel>
     </>
   );
 }

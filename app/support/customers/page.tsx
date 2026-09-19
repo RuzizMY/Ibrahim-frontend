@@ -4,9 +4,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Plus, RefreshCw, Search, Users } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -29,7 +27,8 @@ import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
 import { useCreateSupportCustomer, useSupportCustomers } from "@/hooks/api/useSupport";
-import { timeAgo } from "@/components/support/shared";
+import { Frame, Meta, Pill } from "@/components/ops";
+import { SupportHeader, timeAgo, useWorkspaceSlug } from "@/components/support/shared";
 
 export default function SupportCustomersPage() {
   const [q, setQ] = useState("");
@@ -42,6 +41,7 @@ export default function SupportCustomersPage() {
   const customers = useSupportCustomers(args);
   const createCustomer = useCreateSupportCustomer();
   const items = customers.data?.items ?? [];
+  const slug = useWorkspaceSlug();
 
   const submit = async () => {
     if (!name.trim()) {
@@ -65,99 +65,85 @@ export default function SupportCustomersPage() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Customers</h1>
-          <p className="text-sm text-muted-foreground">
-            External requesters whose cases land in this workspace.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => void customers.refetch()}>
-            <RefreshCw
-              className={`mr-1.5 h-3.5 w-3.5 ${customers.isFetching ? "animate-spin" : ""}`}
-            />
-            Refresh
-          </Button>
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus className="mr-1.5 h-4 w-4" />
-            New customer
-          </Button>
-        </div>
-      </div>
+    <div className="space-y-3 p-6">
+      <SupportHeader
+        eyebrow="support · customers"
+        title="Customers"
+        description="External requesters whose cases land in this workspace."
+        actions={
+          <>
+            <Button variant="outline" size="sm" onClick={() => void customers.refetch()}>
+              <RefreshCw className={`size-3.5 ${customers.isFetching ? "animate-spin" : ""}`} />
+              Refresh
+            </Button>
+            <Button size="sm" className="cta" onClick={() => setCreateOpen(true)}>
+              <Plus className="size-4" />
+              New customer
+            </Button>
+          </>
+        }
+      />
 
-      <div className="relative max-w-md">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          className="h-9 pl-9 text-sm"
-          placeholder="Search name, email or company…"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-      </div>
-
-      <Card>
-        <CardContent className="pt-6">
-          <QueryState
-            isLoading={customers.isLoading}
-            isError={customers.isError}
-            error={customers.error}
-            isEmpty={items.length === 0}
-            emptyIcon={Users}
-            emptyTitle="No customers"
-            emptyText="Customers are created here or matched from inbound channels."
-            onRetry={() => customers.refetch()}
-          >
+      <Frame
+        crumbs={[slug, "support", "customers"]}
+        right={<Meta parts={[customers.isLoading ? null : `${items.length} customers`]} />}
+      >
+        <div className="relative max-w-md">
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-subtle" />
+          <Input
+            className="h-9 pl-9 text-[13px]"
+            placeholder="Search name, email or company…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </div>
+        <QueryState
+          isLoading={customers.isLoading}
+          isError={customers.isError}
+          error={customers.error}
+          isEmpty={items.length === 0}
+          emptyIcon={Users}
+          emptyTitle="No customers"
+          emptyText="Customers are created here or matched from inbound channels."
+          onRetry={() => customers.refetch()}
+        >
+          <div className="-mx-3 overflow-x-auto border-t border-border sm:-mx-4">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Company</TableHead>
-                  <TableHead>Tier</TableHead>
-                  <TableHead className="text-right">Added</TableHead>
+                  <TableHead className="pl-4">name</TableHead>
+                  <TableHead>email</TableHead>
+                  <TableHead>company</TableHead>
+                  <TableHead>tier</TableHead>
+                  <TableHead className="pr-4 text-right">added</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {items.map((cust) => (
                   <TableRow key={cust.id}>
-                    <TableCell>
+                    <TableCell className="pl-4">
                       <Link
                         href={`/support/customers/${cust.id}`}
-                        className="text-sm font-medium hover:text-primary"
+                        className="text-[13px] text-foreground transition-colors hover:text-primary"
                       >
                         {cust.name}
                       </Link>
                     </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {cust.email ?? "—"}
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {cust.company ?? "—"}
-                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{cust.email ?? "—"}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{cust.company ?? "—"}</TableCell>
                     <TableCell>
-                      <Badge
-                        variant="outline"
-                        className={
-                          cust.tier === "enterprise"
-                            ? "border-primary text-primary"
-                            : "border-border/60 text-muted-foreground"
-                        }
-                      >
-                        {cust.tier}
-                      </Badge>
+                      <Pill className={cust.tier === "enterprise" ? "text-foreground" : undefined}>{cust.tier}</Pill>
                     </TableCell>
-                    <TableCell className="text-right text-sm text-muted-foreground">
+                    <TableCell className="pr-4 text-right tabular-nums text-[11px] text-fg-subtle">
                       {timeAgo(cust.createdAt)}
                     </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
-          </QueryState>
-        </CardContent>
-      </Card>
+          </div>
+        </QueryState>
+      </Frame>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>

@@ -151,7 +151,7 @@ export function AutomationForm({
           The row matches a filter after the change
         </label>
         {useCondition && (
-          <div className="rounded-md border border-border/60">
+          <div className="rounded-md border border-border">
             <FilterBuilder databaseId={database.id} properties={properties} value={condition} onChange={setCondition} />
           </div>
         )}
@@ -162,9 +162,9 @@ export function AutomationForm({
         <MutationListEditor databaseId={database.id} properties={properties} value={actions} onChange={setActions} />
       </fieldset>
 
-      <p className="rounded-md bg-muted/40 px-2 py-1.5 text-xs text-muted-foreground">{summary}</p>
+      <p className="rounded-md bg-elev-2 px-2 py-1.5 text-xs text-muted-foreground">{summary}</p>
       {error && (
-        <p role="alert" className="text-xs text-destructive">
+        <p role="alert" className="text-xs text-error">
           {error}
         </p>
       )}

@@ -21,7 +21,6 @@ import "reactflow/dist/style.css";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -32,6 +31,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { EmptyState, Pill } from "@/components/ops";
 import { useModels } from "@/hooks/api/useModels";
 import { useDataSources } from "@/hooks/api/useDataSources";
 import { useAlertRules } from "@/hooks/api/useAlerts";
@@ -116,10 +116,11 @@ const CATALOG: CatalogEntry[] = [
 
 const CATALOG_BY_KIND = Object.fromEntries(CATALOG.map((c) => [c.kind, c])) as Record<WfKind, CatalogEntry>;
 
+// Kind is told by icon + text, never by colour — colour is reserved for state.
 const CATEGORY_STYLE: Record<Category, { border: string; icon: string; badge: string }> = {
-  trigger: { border: "border-ok/50", icon: "text-ok", badge: "Trigger" },
-  action:  { border: "border-sky-500/50",     icon: "text-sky-400",     badge: "Action" },
-  logic:   { border: "border-warn/50",   icon: "text-warn",   badge: "Logic" },
+  trigger: { border: "border-border", icon: "text-fg-subtle", badge: "Trigger" },
+  action:  { border: "border-border", icon: "text-fg-subtle", badge: "Action" },
+  logic:   { border: "border-border", icon: "text-fg-subtle", badge: "Logic" },
 };
 
 
@@ -172,9 +173,9 @@ function configSummary(data: WfNodeData): string {
 // ─── Custom node ──────────────────────────────────────────────────────────
 
 const STATUS_ICON: Record<Exclude<NodeStatus, "idle">, React.ReactNode> = {
-  running: <Loader2 className="h-3.5 w-3.5 text-warn animate-spin" />,
-  success: <CheckCircle2 className="h-3.5 w-3.5 text-ok" />,
-  error: <XCircle className="h-3.5 w-3.5 text-destructive" />,
+  running: <Loader2 className="size-3.5 animate-spin text-deploy" />,
+  success: <CheckCircle2 className="size-3.5 text-ok" />,
+  error: <XCircle className="size-3.5 text-error" />,
 };
 
 function WfNode({ data, selected }: NodeProps<WfNodeData>) {
@@ -186,35 +187,35 @@ function WfNode({ data, selected }: NodeProps<WfNodeData>) {
   return (
     <div
       className={cn(
-        "rounded-lg border-2 bg-card px-3 py-2.5 w-56 shadow-sm transition-colors",
+        "surface-highlight w-56 rounded-lg border bg-card px-3 py-2.5 transition-colors duration-200 hover:border-border-strong",
         style.border,
+        data.status === "running" && "border-deploy/60",
+        data.status === "success" && "border-ok/60",
+        data.status === "error" && "border-error/60",
         selected && "border-primary",
-        data.status === "running" && "border-warn",
-        data.status === "success" && "border-ok",
-        data.status === "error" && "border-destructive"
       )}
     >
       {entry.category !== "trigger" && (
-        <Handle type="target" position={Position.Left} className="!h-2.5 !w-2.5 !bg-muted-foreground !border-background" />
+        <Handle type="target" position={Position.Left} className="!h-2.5 !w-2.5 !border-card !bg-fg-subtle" />
       )}
 
       <div className="flex items-center gap-2">
-        <Icon className={cn("h-4 w-4 shrink-0", style.icon)} />
-        <span className="text-xs font-semibold truncate flex-1">{data.label}</span>
+        <Icon className={cn("size-4 shrink-0", style.icon)} />
+        <span className="flex-1 truncate text-xs font-medium text-foreground">{data.label}</span>
         {data.status !== "idle" && STATUS_ICON[data.status]}
       </div>
-      <div className="mt-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">{style.badge} · {entry.label}</div>
-      <div className="mt-1.5 text-[10px] font-mono text-muted-foreground truncate">{configSummary(data)}</div>
+      <div className="mt-0.5 text-[11px] text-fg-subtle">{style.badge} · {entry.label}</div>
+      <div className="tabular-nums mt-1.5 truncate text-[11px] text-muted-foreground">{configSummary(data)}</div>
 
       {isCondition ? (
         <>
-          <Handle id="true" type="source" position={Position.Right} style={{ top: "35%" }} className="!h-2.5 !w-2.5 !bg-ok !border-background" />
-          <Handle id="false" type="source" position={Position.Right} style={{ top: "75%" }} className="!h-2.5 !w-2.5 !bg-destructive !border-background" />
-          <div className="absolute -right-9 top-[24%] text-[9px] font-mono text-ok">true</div>
-          <div className="absolute -right-10 top-[64%] text-[9px] font-mono text-destructive">false</div>
+          <Handle id="true" type="source" position={Position.Right} style={{ top: "35%" }} className="!h-2.5 !w-2.5 !border-card !bg-ok" />
+          <Handle id="false" type="source" position={Position.Right} style={{ top: "75%" }} className="!h-2.5 !w-2.5 !border-card !bg-error" />
+          <div className="absolute -right-9 top-[24%] text-[11px] text-ok">true</div>
+          <div className="absolute -right-10 top-[64%] text-[11px] text-error">false</div>
         </>
       ) : (
-        <Handle type="source" position={Position.Right} className="!h-2.5 !w-2.5 !bg-primary !border-background" />
+        <Handle type="source" position={Position.Right} className="!h-2.5 !w-2.5 !border-card !bg-primary" />
       )}
     </div>
   );
@@ -253,10 +254,10 @@ export function WorkflowDesigner({
     () =>
       edges.map((e) => ({
         ...e,
-        labelStyle: { fill: "var(--muted-foreground)", fontSize: 10, fontFamily: "var(--font-mono, monospace)" },
+        labelStyle: { fill: "var(--fg-subtle)", fontSize: 11 },
         labelBgStyle: { fill: "var(--card)", fillOpacity: 0.9 },
-        style: { stroke: "var(--border)", strokeWidth: 1.5 },
-        markerEnd: { type: MarkerType.ArrowClosed, color: "var(--muted-foreground)" },
+        style: { stroke: "var(--border-strong)", strokeWidth: 1.5 },
+        markerEnd: { type: MarkerType.ArrowClosed, color: "var(--fg-subtle)" },
       })),
     [edges]
   );
@@ -345,35 +346,33 @@ export function WorkflowDesigner({
   // ─── Render ─────────────────────────────────────────────────────────────
 
   return (
-    <div className="flex-1 flex flex-col h-full min-h-0 overflow-hidden bg-background">
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
       {/* Header */}
-      <div className="flex h-12 items-center justify-between border-b border-border px-4 shrink-0 gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <Workflow className="h-4 w-4 text-primary shrink-0" />
-          <Input value={name} onChange={(e) => setName(e.target.value)} className="h-7 w-56 text-sm font-semibold" />
-          <Badge variant="outline" className="text-xs shrink-0">
-            {nodes.length} steps
-          </Badge>
+      <div className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-border bg-card px-3 sm:px-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <Workflow className="size-4 shrink-0 text-fg-subtle" />
+          <Input value={name} onChange={(e) => setName(e.target.value)} className="h-7 w-56 text-[13px] font-medium text-foreground" />
+          <Pill className="shrink-0 px-2 py-0 text-[11px] tabular-nums">{nodes.length} steps</Pill>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <Button variant="outline" size="sm" className="h-7" onClick={runWorkflow} disabled={running}>
-            {running ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <Play className="mr-2 h-3.5 w-3.5" />}
+        <div className="flex shrink-0 items-center gap-2">
+          <Button size="sm" className="h-7" onClick={runWorkflow} disabled={running}>
+            {running ? <Loader2 className="mr-2 size-3.5 animate-spin" /> : <Play className="mr-2 size-3.5" />}
             {running ? "Running…" : "Test Run"}
           </Button>
           {onClose && (
-            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onClose}>
-              <X className="h-4 w-4" />
+            <Button variant="ghost" size="icon" className="size-7" onClick={onClose}>
+              <X className="size-4" />
             </Button>
           )}
         </div>
       </div>
 
-      <div className="flex-1 flex min-h-0">
+      <div className="flex min-h-0 flex-1">
         {/* Palette */}
-        <div className="w-56 border-r border-border bg-card overflow-y-auto shrink-0 p-3 space-y-4">
+        <div className="w-56 shrink-0 space-y-4 overflow-y-auto border-r border-border bg-card p-3">
           {(["trigger", "action", "logic"] as Category[]).map((cat) => (
             <div key={cat} className="space-y-1">
-              <div className="px-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="px-1 text-[11px] font-medium text-fg-subtle">
                 {cat === "trigger" ? "Triggers" : cat === "action" ? "Actions" : "Logic"}
               </div>
               {CATALOG.filter((c) => c.category === cat).map((entry) => {
@@ -381,13 +380,13 @@ export function WorkflowDesigner({
                 return (
                   <button
                     key={entry.kind}
-                    className="w-full flex items-start gap-2.5 rounded-md border border-transparent px-2 py-1.5 text-left hover:bg-muted hover:border-border transition-colors"
+                    className="flex w-full items-start gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors duration-200 hover:bg-elev-3"
                     onClick={() => addNode(entry)}
                   >
-                    <Icon className={cn("h-4 w-4 mt-0.5 shrink-0", CATEGORY_STYLE[cat].icon)} />
+                    <Icon className={cn("mt-0.5 size-3.5 shrink-0", CATEGORY_STYLE[cat].icon)} />
                     <div className="min-w-0">
-                      <div className="text-xs font-medium">{entry.label}</div>
-                      <div className="text-[10px] text-muted-foreground truncate">{entry.description}</div>
+                      <div className="text-xs text-foreground">{entry.label}</div>
+                      <div className="truncate text-[11px] text-fg-subtle">{entry.description}</div>
                     </div>
                   </button>
                 );
@@ -397,7 +396,7 @@ export function WorkflowDesigner({
         </div>
 
         {/* Canvas */}
-        <div className="flex-1 min-w-0">
+        <div className="min-w-0 flex-1">
           <ReactFlow
             nodes={nodes}
             edges={displayEdges}
@@ -410,13 +409,13 @@ export function WorkflowDesigner({
             fitView
             proOptions={{ hideAttribution: true }}
           >
-            <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
+            <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="var(--border-strong)" />
             <Controls />
           </ReactFlow>
         </div>
 
         {/* Inspector */}
-        <div className="w-80 border-l border-border bg-card overflow-y-auto shrink-0">
+        <div className="w-80 shrink-0 overflow-y-auto border-l border-border bg-card">
           {selectedNode ? (
             <NodeInspector
               node={selectedNode}
@@ -425,14 +424,12 @@ export function WorkflowDesigner({
               onDelete={deleteSelected}
             />
           ) : (
-            <div className="flex flex-col items-center justify-center h-full p-6 text-center space-y-3">
-              <Workflow className="h-8 w-8 text-muted-foreground/40" />
-              <p className="text-sm font-medium">No step selected</p>
-              <p className="text-xs text-muted-foreground">
-                Add steps from the palette, connect them by dragging between handles, then click a step to configure
-                it. Condition steps expose separate true / false outputs.
-              </p>
-            </div>
+            <EmptyState
+              className="h-full"
+              icon={<Workflow />}
+              title="No step selected"
+              description="Add steps from the palette, connect them by dragging between handles, then click a step to configure it. Condition steps expose separate true / false outputs."
+            />
           )}
         </div>
       </div>
@@ -476,21 +473,21 @@ function NodeInspector({
   const alertOpts = alertRules.map((a) => ({ value: a.id, label: a.name }));
 
   return (
-    <div className="p-4 space-y-4">
+    <div className="space-y-4 p-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Icon className={cn("h-4 w-4", style.icon)} />
-          <h2 className="text-sm font-semibold">{entry.label}</h2>
-          <Badge variant="outline" className="text-[10px] uppercase">{style.badge}</Badge>
+          <Icon className={cn("size-4", style.icon)} />
+          <h2 className="text-[13px] font-medium text-foreground">{entry.label}</h2>
+          <Pill className="px-2 py-0 text-[11px]">{style.badge.toLowerCase()}</Pill>
         </div>
-        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={onDelete}>
-          <Trash2 className="h-3.5 w-3.5" />
+        <Button variant="ghost" size="icon" className="size-7 text-error" onClick={onDelete}>
+          <Trash2 className="size-3.5" />
         </Button>
       </div>
 
-      <div className="space-y-2">
-        <Label className="text-xs">Step name</Label>
-        <Input value={node.data.label} onChange={(e) => onLabel(e.target.value)} className="h-8 text-sm" />
+      <div className="space-y-1.5">
+        <Label className="text-xs text-muted-foreground">Step name</Label>
+        <Input value={node.data.label} onChange={(e) => onLabel(e.target.value)} className="h-8 text-xs" />
       </div>
 
       <Separator />
@@ -502,7 +499,7 @@ function NodeInspector({
       {node.data.kind === "trigger-webhook" && (
         <>
           <SelectField label="Method" value={c.method} options={["GET", "POST", "PUT"]} onChange={(v) => onConfig("method", v)} mono />
-          <Field label="Path" mono value={c.path} onChange={(v) => onConfig("path", v)} hint="Incoming requests to this path start the workflow." />
+          <Field label="Path" value={c.path} onChange={(v) => onConfig("path", v)} hint="Incoming requests to this path start the workflow." />
         </>
       )}
 
@@ -519,7 +516,7 @@ function NodeInspector({
       {node.data.kind === "trigger-statemachine" && (
         <>
           <Field label="State machine" value={c.machine} onChange={(v) => onConfig("machine", v)} />
-          <Field label="Transition event" mono value={c.event} onChange={(v) => onConfig("event", v)} hint="Workflow starts when this event fires a transition." />
+          <Field label="Transition event" value={c.event} onChange={(v) => onConfig("event", v)} hint="Workflow starts when this event fires a transition." />
         </>
       )}
 
@@ -533,9 +530,9 @@ function NodeInspector({
             options={["prediction.completed", "prediction.failed", "drift.detected", "deployment.ready"]}
             onChange={(v) => onConfig("event", v)}
           />
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[11px] text-fg-subtle">
             Workflow starts whenever the model&apos;s API fires this event. Prediction inputs and outputs are
-            available to next steps as <span className="font-mono">result</span>.
+            available to next steps as <code className="font-mono text-muted-foreground">result</code>.
           </p>
         </>
       )}
@@ -553,8 +550,8 @@ function NodeInspector({
           />
           {selectedModel && (
             <div className="space-y-1.5">
-              <Label className="text-xs">Model I/O contract</Label>
-              <div className="text-[10px] font-mono text-muted-foreground bg-muted/50 border border-border rounded p-2 space-y-0.5">
+              <Label className="text-xs text-muted-foreground">Model I/O contract</Label>
+              <div className="space-y-0.5 rounded-md border border-border bg-elev-2 p-2 text-[11px] text-muted-foreground">
                 {selectedModel.inputs.map((f, i) => (
                   <div key={`in-${f.name}-${i}`}>→ {f.name}: {f.type ?? "string"}{f.required ? "" : "?"}</div>
                 ))}
@@ -562,8 +559,8 @@ function NodeInspector({
                   <div key={`out-${f.name}-${i}`}>← {f.name}: {f.type ?? "string"}</div>
                 ))}
               </div>
-              <p className="text-[11px] text-muted-foreground">
-                Outputs available to next steps as <span className="font-mono">result</span>.
+              <p className="text-[11px] text-fg-subtle">
+                Outputs available to next steps as <code className="font-mono text-muted-foreground">result</code>.
               </p>
             </div>
           )}
@@ -586,7 +583,7 @@ function NodeInspector({
       {node.data.kind === "action-http" && (
         <>
           <SelectField label="Method" value={c.method} options={["GET", "POST", "PUT", "PATCH", "DELETE"]} onChange={(v) => onConfig("method", v)} mono />
-          <Field label="URL" mono value={c.url} onChange={(v) => onConfig("url", v)} />
+          <Field label="URL" value={c.url} onChange={(v) => onConfig("url", v)} />
           <TextField label="Body" mono value={c.body} onChange={(v) => onConfig("body", v)} rows="min-h-20" hint="Templates: {{result}}, {{name}}, {{now}}." />
         </>
       )}
@@ -608,7 +605,7 @@ function NodeInspector({
             placeholder={notifySourceOpts.length ? "Select a connection" : `No ${notifyTypes.join(" / ")} connections yet`}
             onChange={(v) => onConfig("source", v)}
           />
-          <Field label="Target" mono value={c.target} onChange={(v) => onConfig("target", v)} hint="Chat ID, channel, or email address." />
+          <Field label="Target" value={c.target} onChange={(v) => onConfig("target", v)} hint="Chat ID, channel, or email address." />
           <TextField label="Message" value={c.message} onChange={(v) => onConfig("message", v)} rows="min-h-20" hint="Templates: {{result}}, {{name}}, {{now}}." />
         </>
       )}
@@ -624,7 +621,7 @@ function NodeInspector({
       )}
 
       {node.data.kind === "logic-delay" && (
-        <Field label="Duration" mono value={c.duration} onChange={(v) => onConfig("duration", v)} hint="e.g. 30s, 5m, 2h" />
+        <Field label="Duration" value={c.duration} onChange={(v) => onConfig("duration", v)} hint="e.g. 30s, 5m, 2h" />
       )}
     </div>
   );
@@ -646,10 +643,10 @@ function Field({
   mono?: boolean;
 }) {
   return (
-    <div className="space-y-2">
-      <Label className="text-xs">{label}</Label>
+    <div className="space-y-1.5">
+      <Label className="text-xs text-muted-foreground">{label}</Label>
       <Input value={value} onChange={(e) => onChange(e.target.value)} className={cn("h-8 text-xs", mono && "font-mono")} />
-      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
+      {hint && <p className="text-[11px] text-fg-subtle">{hint}</p>}
     </div>
   );
 }
@@ -670,10 +667,10 @@ function TextField({
   rows?: string;
 }) {
   return (
-    <div className="space-y-2">
-      <Label className="text-xs">{label}</Label>
+    <div className="space-y-1.5">
+      <Label className="text-xs text-muted-foreground">{label}</Label>
       <Textarea value={value} onChange={(e) => onChange(e.target.value)} className={cn("text-xs", mono && "font-mono", rows)} />
-      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
+      {hint && <p className="text-[11px] text-fg-subtle">{hint}</p>}
     </div>
   );
 }
@@ -697,15 +694,15 @@ function SelectField({
 }) {
   const opts = options.map((o) => (typeof o === "string" ? { value: o, label: o } : o));
   return (
-    <div className="space-y-2">
-      <Label className="text-xs">{label}</Label>
+    <div className="space-y-1.5">
+      <Label className="text-xs text-muted-foreground">{label}</Label>
       <Select value={value} onValueChange={(v) => onChange(v ?? "")}>
-        <SelectTrigger className={cn("h-8 text-xs w-full", mono && "font-mono")}>
+        <SelectTrigger className={cn("h-8 w-full text-xs", mono && "tabular-nums")}>
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>
           {opts.map((o) => (
-            <SelectItem key={o.value} value={o.value} className={cn("text-xs", mono && "font-mono")}>
+            <SelectItem key={o.value} value={o.value} className={cn("text-xs", mono && "tabular-nums")}>
               {o.label}
             </SelectItem>
           ))}

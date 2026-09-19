@@ -25,13 +25,13 @@ export function PresenceBar({ items }: { items: PresenceEntry[] }) {
         <div
           key={p.userId}
           title={p.name || p.userId}
-          className="flex h-6 w-6 items-center justify-center rounded-full border border-background bg-primary/15 text-[10px] font-medium text-primary"
+          className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-elev-3 text-[11px] font-medium text-foreground"
         >
           {initials(p.name, p.userId)}
         </div>
       ))}
       {overflow > 0 && (
-        <div className="flex h-6 w-6 items-center justify-center rounded-full border border-background bg-muted text-[10px] text-muted-foreground">
+        <div className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-elev-2 text-[11px] tabular-nums text-fg-subtle">
           +{overflow}
         </div>
       )}

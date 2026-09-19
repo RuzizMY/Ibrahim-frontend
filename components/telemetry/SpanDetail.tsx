@@ -6,18 +6,33 @@
 // chart: `trace_id`/`span_id` are on every log document by contract (§4), so
 // "what was this span doing" is a query, not a guess.
 
-import { Badge } from "@/components/ui/badge";
+import { AlertTriangle, Inbox } from "lucide-react";
+
 import { JsonViewer } from "@/components/ui/json-viewer";
-import { Separator } from "@/components/ui/separator";
 import { QueryState } from "@/components/api/QueryState";
-import { severityClass } from "@/components/telemetry/LogDocDrawer";
+import { Pill, StatusPill, type Status } from "@/components/ops";
 import { formatDuration, serviceColour } from "@/components/telemetry/TraceWaterfall";
 import { useTraceLogs } from "@/hooks/api/useTelemetry";
 import type { TraceSpan } from "@/lib/api/endpoints/telemetry";
-import { Inbox } from "lucide-react";
 
 const str = (v: unknown): string =>
   v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
+
+/** Log severity → chip tone (same mapping as the log drawer header). */
+export function severityTone(severity: unknown): Status {
+  switch (String(severity)) {
+    case "FATAL":
+    case "ERROR":
+      return "error";
+    case "WARN":
+      return "warn";
+    case "DEBUG":
+    case "TRACE":
+      return "neutral";
+    default:
+      return "info";
+  }
+}
 
 export function SpanDetail({ span }: { span: TraceSpan }) {
   const logs = useTraceLogs(span.trace_id, span.span_id);
@@ -25,45 +40,37 @@ export function SpanDetail({ span }: { span: TraceSpan }) {
   const events = span.events ?? [];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 text-[13px]">
       <div>
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className="h-2.5 w-2.5 rounded-full"
+            aria-hidden
+            className="size-2 shrink-0 rounded-full"
             style={{ backgroundColor: serviceColour(span["service.name"]) }}
           />
-          <span className="font-mono text-sm">{span.name || "(unnamed)"}</span>
-          <Badge variant="outline" className="border-border/60 text-muted-foreground">
-            {span.kind}
-          </Badge>
+          <span className="min-w-0 break-words text-sm font-medium text-foreground">{span.name || "(unnamed)"}</span>
+          <Pill className="py-0 text-[11px]">{span.kind}</Pill>
           {span.status === "error" ? (
-            <Badge variant="outline" className="border-destructive text-destructive">
-              error
-            </Badge>
+            <StatusPill status="error">error</StatusPill>
           ) : span.status === "ok" ? (
-            <Badge variant="outline" className="border-ok text-ok">
-              ok
-            </Badge>
+            <StatusPill status="ok">ok</StatusPill>
           ) : null}
         </div>
         {span.statusMessage && (
-          <p className="mt-2 rounded-md bg-destructive/10 p-2 font-mono text-xs text-destructive">
-            {span.statusMessage}
+          <p className="mt-2 flex items-start gap-1.5 rounded-md bg-error/12 px-2.5 py-2 text-xs text-error">
+            <AlertTriangle className="mt-px size-3.5 shrink-0" />
+            <span className="min-w-0 break-words">{span.statusMessage}</span>
           </p>
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-xs sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-3 text-xs sm:grid-cols-3">
         <Detail label="Service">{span["service.name"] ?? "—"}</Detail>
         <Detail label="Duration">{formatDuration(span.durationMs)}</Detail>
         <Detail label="Offset">{formatDuration(span.offsetMs)}</Detail>
         <Detail label="Start">{span.startTime}</Detail>
-        <Detail label="Span id">
-          <span className="font-mono">{span.span_id}</span>
-        </Detail>
-        <Detail label="Parent">
-          <span className="font-mono">{span.parent_span_id ?? "— (root)"}</span>
-        </Detail>
+        <Detail label="Span id">{span.span_id}</Detail>
+        <Detail label="Parent">{span.parent_span_id ?? "— (root)"}</Detail>
         {span.orphan && (
           <Detail label="Note">
             <span className="text-warn">Parent span not received — shown under the root</span>
@@ -72,31 +79,18 @@ export function SpanDetail({ span }: { span: TraceSpan }) {
       </div>
 
       {Object.keys(attributes).length > 0 && (
-        <>
-          <Separator />
-          <div className="space-y-1">
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Attributes</p>
-            <JsonViewer data={attributes} />
-          </div>
-        </>
+        <Section title="Attributes" meta={`${Object.keys(attributes).length} keys`}>
+          <JsonViewer data={attributes} />
+        </Section>
       )}
 
       {events.length > 0 && (
-        <>
-          <Separator />
-          <div className="space-y-1">
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Events</p>
-            <JsonViewer data={events} />
-          </div>
-        </>
+        <Section title="Events" meta={`${events.length}`}>
+          <JsonViewer data={events} />
+        </Section>
       )}
 
-      <Separator />
-
-      <div className="space-y-2">
-        <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-          Logs emitted in this span
-        </p>
+      <Section title="Logs emitted in this span" meta={logs.data ? `${logs.data.items.length} lines` : undefined}>
         <QueryState
           isLoading={logs.isLoading}
           isError={logs.isError}
@@ -107,24 +101,39 @@ export function SpanDetail({ span }: { span: TraceSpan }) {
           emptyText="Nothing was logged with this span id. Instrument the logger with the active span context to link them."
           onRetry={() => void logs.refetch()}
         >
-          <div className="divide-y divide-border/60 rounded-md border border-border/60">
+          <ul className="-mx-1 divide-y divide-border">
             {(logs.data?.items ?? []).map((hit) => (
-              <div key={hit.id} className="flex items-start gap-2 px-2 py-1.5">
-                <Badge
-                  variant="outline"
-                  className={`h-4 shrink-0 px-1 text-[10px] ${severityClass(hit.source.severity)}`}
+              <li key={hit.id} className="flex items-start gap-2 px-1 py-1.5">
+                <StatusPill
+                  status={severityTone(hit.source.severity)}
+                  className="w-[52px] justify-center lowercase"
                 >
-                  {str(hit.source.severity) || "INFO"}
-                </Badge>
-                <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                  {str(hit.source.severity) || "info"}
+                </StatusPill>
+                <span className="shrink-0 pt-0.5 text-[11px] tabular-nums text-fg-subtle">
                   {str(hit.source["@timestamp"]).slice(11, 23)}
                 </span>
-                <span className="min-w-0 break-words font-mono text-[11px]">{str(hit.source.body)}</span>
-              </div>
+                <span className="tabular-nums min-w-0 break-words pt-0.5 text-[11px] text-foreground">
+                  {str(hit.source.body)}
+                </span>
+              </li>
             ))}
-          </div>
+          </ul>
         </QueryState>
+      </Section>
+    </div>
+  );
+}
+
+/** Hairline-topped section: title left, subtle meta right. */
+function Section({ title, meta, children }: { title: string; meta?: string; children: React.ReactNode }) {
+  return (
+    <div className="border-t border-border pt-3">
+      <div className="flex items-center justify-between gap-3 text-xs">
+        <span className="font-medium text-foreground">{title}</span>
+        {meta && <span className="tabular-nums text-[11px] text-fg-subtle">{meta}</span>}
       </div>
+      <div className="mt-2">{children}</div>
     </div>
   );
 }
@@ -132,8 +141,8 @@ export function SpanDetail({ span }: { span: TraceSpan }) {
 function Detail({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-0.5">
-      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
-      <div className="break-words text-foreground">{children}</div>
+      <p className="text-[11px] text-fg-subtle">{label}</p>
+      <div className="break-words tabular-nums text-foreground">{children}</div>
     </div>
   );
 }

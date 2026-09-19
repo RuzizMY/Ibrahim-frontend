@@ -80,9 +80,9 @@ export function BranchPicker({
         }
         aria-label="Branch to deploy"
       >
-        <GitBranch className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        <GitBranch className="size-3.5 shrink-0 text-fg-subtle" />
         {query.isLoading ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
+          <Loader2 className="size-3.5 animate-spin text-fg-subtle" />
         ) : (
           <SelectValue />
         )}
@@ -132,7 +132,7 @@ export function BranchPatternInput({
         value={value}
         list={listId}
         placeholder={placeholder}
-        className={className ?? "h-8 w-40 font-mono text-xs"}
+        className={className ?? "h-8 w-40 text-xs"}
         onChange={(e) => onChange(e.target.value)}
       />
       <datalist id={listId}>

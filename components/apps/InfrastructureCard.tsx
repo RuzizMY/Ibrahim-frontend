@@ -8,9 +8,8 @@
 
 import Link from "next/link";
 import { Boxes, Layers, Rocket, Server } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { KpiRow, KpiTile, PanelHeader } from "@/components/ops";
 import { useInfrastructureSummary } from "@/hooks/api/useApplications";
-import { cn } from "@/lib/utils";
 
 export function InfrastructureCard() {
   const { data, isLoading } = useInfrastructureSummary();
@@ -22,12 +21,9 @@ export function InfrastructureCard() {
   const pct = (value: number | null): string => (value === null ? "—" : `${value}%`);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-sm">Infrastructure</CardTitle>
-        <CardDescription>What everything is running on</CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <section className="space-y-2.5">
+      <PanelHeader title="Infrastructure" meta="what everything is running on" className="px-0.5" />
+      <KpiRow>
         <Stat
           icon={Layers}
           href="/apps"
@@ -60,8 +56,8 @@ export function InfrastructureCard() {
           value={pct(data.utilization.cpuPct)}
           detail={`memory ${pct(data.utilization.memoryPct)} · ${data.nodes.online}/${data.nodes.total} agents online`}
         />
-      </CardContent>
-    </Card>
+      </KpiRow>
+    </section>
   );
 }
 
@@ -83,16 +79,20 @@ function Stat({
   return (
     <Link
       href={href}
-      className="rounded-lg border border-border/60 p-3 transition-colors hover:border-primary/50"
+      className="group block rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Icon className="h-3.5 w-3.5" />
-        {label}
-      </div>
-      <p className={cn("mt-1 text-xl font-semibold tabular-nums", tone === "warning" && "text-warn")}>
-        {value}
-      </p>
-      <p className="text-xs text-muted-foreground">{detail}</p>
+      <KpiTile
+        className="h-full transition-colors duration-200 group-hover:border-border-strong"
+        status={tone === "warning" ? "warn" : undefined}
+        label={
+          <span className="inline-flex items-center gap-1.5">
+            <Icon className="size-3.5" />
+            {label}
+          </span>
+        }
+        value={value}
+        hint={detail}
+      />
     </Link>
   );
 }

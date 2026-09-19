@@ -22,7 +22,6 @@ import "reactflow/dist/style.css";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -33,6 +32,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { EmptyState, Eyebrow, Meta, StatusDot, StatusPill, statusTone } from "@/components/ops";
+import { DiscoverFrame } from "@/components/query/DiscoverFrame";
 import {
   CircleDot,
   CircleCheck,
@@ -129,17 +130,22 @@ const seedWorkflows = (): WorkflowDef[] => [
   { ...newWorkflow("Data Cleanup"), id: "wf-3" },
 ];
 
+// Colour means state and nothing else (STYLING_WEB.md §1) — an action kind is
+// told apart by its icon, so every kind shares the neutral icon tone.
 const ACTION_META: Record<ActionType, { label: string; icon: React.ElementType; color: string }> = {
-  sql: { label: "SQL Query", icon: Database, color: "text-sky-400" },
-  webhook: { label: "Webhook / API", icon: Globe, color: "text-violet-400" },
-  workflow: { label: "Trigger Workflow", icon: Workflow, color: "text-ok" },
+  sql: { label: "SQL Query", icon: Database, color: "text-fg-subtle" },
+  webhook: { label: "Webhook / API", icon: Globe, color: "text-fg-subtle" },
+  workflow: { label: "Trigger Workflow", icon: Workflow, color: "text-fg-subtle" },
 };
 
-const KIND_META: Record<StateKind, { label: string; icon: React.ElementType; ring: string }> = {
-  initial: { label: "Initial", icon: CircleDot, ring: "border-ok/60" },
-  normal: { label: "Intermediate", icon: Circle, ring: "border-border" },
-  final: { label: "Final", icon: CircleCheck, ring: "border-primary/60" },
+const KIND_META: Record<StateKind, { label: string; icon: React.ElementType }> = {
+  initial: { label: "Initial", icon: CircleDot },
+  normal: { label: "Intermediate", icon: Circle },
+  final: { label: "Final", icon: CircleCheck },
 };
+
+/** Field label inside an inspector: 11px subtle, plain case. */
+const lblCls = "text-[11px] font-normal text-fg-subtle";
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 
@@ -298,36 +304,43 @@ function StateNode({ data, selected }: NodeProps<StateData>) {
   return (
     <div
       className={cn(
-        "rounded-lg border-2 bg-card px-4 py-3 min-w-[150px] shadow-sm transition-colors",
-        meta.ring,
-        selected && "border-primary",
-        data.active && "border-warn shadow-[0_0_18px_-2px] shadow-warn/40"
+        "surface-highlight min-w-[150px] rounded-lg border bg-card px-3.5 py-3 transition-colors duration-200",
+        selected || data.active ? "border-primary" : "border-border hover:border-border-strong",
+        data.active && "ring-2 ring-primary/25",
       )}
     >
-      <Handle type="target" position={Position.Left} className="!h-2.5 !w-2.5 !bg-muted-foreground !border-background" />
+      <Handle type="target" position={Position.Left} className="!h-2.5 !w-2.5 !border-card !bg-fg-subtle" />
       <div className="flex items-center gap-2">
         <Icon
           className={cn(
-            "h-4 w-4 shrink-0",
-            data.kind === "initial" ? "text-ok" : data.kind === "final" ? "text-primary" : "text-muted-foreground",
-            data.active && "text-warn"
+            "size-3.5 shrink-0",
+            data.kind === "normal" ? "text-fg-subtle" : "text-muted-foreground",
+            data.active && "text-primary",
           )}
         />
-        <span className="text-sm font-semibold">{data.label}</span>
+        <span className="text-[13px] font-medium text-foreground">{data.label}</span>
       </div>
-      <div className="mt-1 text-[10px] uppercase tracking-wider text-muted-foreground">{meta.label} state</div>
+      <div className="mt-1 flex items-center gap-2 text-[11px] text-fg-subtle">
+        {meta.label} state
+        {data.active && (
+          <span className="inline-flex items-center gap-1 text-primary">
+            <span aria-hidden className="size-1.5 animate-pulse-dot rounded-full bg-primary" />
+            current
+          </span>
+        )}
+      </div>
       {data.triggers?.length > 0 && (
-        <div className="mt-2 flex items-center gap-1.5 border-t border-border/60 pt-1.5">
-          <Zap className="h-3 w-3 text-warn shrink-0" />
+        <div className="mt-2 flex items-center gap-1.5 border-t border-border pt-1.5">
+          <Zap className="size-3 shrink-0 text-fg-subtle" />
           {data.triggers.map((t) => {
             const am = ACTION_META[t.type];
             const AIcon = am.icon;
-            return <AIcon key={t.id} className={cn("h-3 w-3 shrink-0", am.color)} />;
+            return <AIcon key={t.id} className={cn("size-3 shrink-0", am.color)} />;
           })}
-          <span className="text-[9px] text-muted-foreground">on enter</span>
+          <span className="text-[11px] text-fg-subtle">on enter</span>
         </div>
       )}
-      <Handle type="source" position={Position.Right} className="!h-2.5 !w-2.5 !bg-primary !border-background" />
+      <Handle type="source" position={Position.Right} className="!h-2.5 !w-2.5 !border-card !bg-primary" />
     </div>
   );
 }
@@ -512,16 +525,19 @@ export default function StateMachinesPage() {
         return {
           ...e,
           label: e.data?.event ?? "event",
-          labelStyle: { fill: "var(--muted-foreground)", fontSize: 10, fontFamily: "var(--font-mono, monospace)" },
+          labelStyle: { fill: "var(--muted-foreground)", fontSize: 11 },
           labelBgStyle: { fill: "var(--card)", fillOpacity: 0.9 },
           labelBgPadding: [6, 3] as [number, number],
           labelBgBorderRadius: 4,
           animated: active,
           style: {
-            stroke: e.id === selectedEdgeId ? "var(--primary)" : active ? "#f59e0b" : "var(--border)",
+            stroke: e.id === selectedEdgeId || active ? "var(--primary)" : "var(--border-strong)",
             strokeWidth: e.id === selectedEdgeId || active ? 2 : 1.5,
           },
-          markerEnd: { type: MarkerType.ArrowClosed, color: e.id === selectedEdgeId ? "var(--primary)" : "var(--muted-foreground)" },
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            color: e.id === selectedEdgeId || active ? "var(--primary)" : "var(--fg-subtle)",
+          },
         };
       }),
     [edges, selectedEdgeId, simulating, currentStateId]
@@ -677,13 +693,26 @@ export default function StateMachinesPage() {
   // ─── Render ─────────────────────────────────────────────────────────────
 
   return (
-    <div className="flex-1 flex h-full overflow-hidden">
+    <div className="flex h-full flex-1 flex-col overflow-hidden">
+      <div className="shrink-0 px-4 pt-4">
+        <Eyebrow>automation · state machines</Eyebrow>
+        <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">State Machines</h1>
+        <p className="mt-1 text-[13px] text-muted-foreground">
+          States, the events that move an entity between them, and what fires on the way.
+        </p>
+      </div>
+
+      <DiscoverFrame
+        crumbs={["state machines", machineName || "untitled"]}
+        right={<Meta parts={[`${nodes.length} states`, `${edges.length} transitions`]} />}
+      >
+      <div className="flex min-h-0 flex-1 overflow-hidden">
       {/* Machines list rail */}
-      <div className="w-56 border-r border-border bg-card flex flex-col shrink-0">
-        <div className="flex h-14 items-center justify-between border-b border-border px-3 shrink-0">
-          <span className="text-sm font-semibold">State Machines</span>
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={startNewMachine} title="New machine">
-            <Plus className="h-4 w-4" />
+      <div className="flex w-56 shrink-0 flex-col border-r border-border">
+        <div className="flex h-11 shrink-0 items-center justify-between border-b border-border px-3">
+          <span className="text-xs font-medium text-foreground">Machines</span>
+          <Button variant="ghost" size="icon-sm" onClick={startNewMachine} title="New machine">
+            <Plus className="size-3.5" />
           </Button>
         </div>
         <div className="flex-1 overflow-y-auto">
@@ -697,34 +726,38 @@ export default function StateMachinesPage() {
             emptyText="Create one with the + button."
             onRetry={() => machinesQ.refetch()}
           >
-            <div className="p-2 space-y-1">
-              {machines.map((m) => (
-                <button
-                  key={m.id}
-                  onClick={() => setSelectedMachineId(m.id)}
-                  className={cn(
-                    "w-full text-left rounded-md px-2.5 py-2 text-sm transition-colors",
-                    m.id === selectedMachineId ? "bg-primary/10 text-primary" : "hover:bg-muted/60"
-                  )}
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <GitFork className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                    <span className="truncate font-medium">{m.name}</span>
-                  </div>
-                  <div className="mt-0.5 flex items-center gap-1.5 pl-5.5 text-[10px] text-muted-foreground">
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        "h-4 px-1 text-[9px]",
-                        m.status === "active" ? "border-ok text-ok" : "border-warn text-warn"
-                      )}
-                    >
-                      {m.status}
-                    </Badge>
-                    <span>{m.definition?.states?.length ?? 0} states</span>
-                  </div>
-                </button>
-              ))}
+            <div className="space-y-0.5 p-1.5">
+              {machines.map((m) => {
+                const active = m.id === selectedMachineId;
+                const tone = m.status === "active" ? "ok" : "warn";
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSelectedMachineId(m.id)}
+                    className={cn(
+                      "w-full rounded-md px-2 py-1.5 text-left transition-colors duration-200 hover:bg-elev-3",
+                      active && "bg-elev-3",
+                    )}
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <StatusDot status={tone} />
+                      <span className={cn("truncate text-xs", active ? "text-foreground" : "text-muted-foreground")}>
+                        {m.name}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex items-center gap-2 pl-3.5">
+                      <StatusPill status={tone} className="w-[74px] justify-center">
+                        {m.status}
+                      </StatusPill>
+                      <span className="tabular-nums text-[11px] text-fg-subtle">
+                        {m.definition?.states?.length ?? 0} states
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </QueryState>
         </div>
@@ -733,32 +766,35 @@ export default function StateMachinesPage() {
       {/* Editor column */}
       <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
       {/* Header */}
-      <div className="flex h-14 items-center justify-between border-b border-border px-4 shrink-0 gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <GitFork className="h-5 w-5 text-primary shrink-0" />
+      <div className="flex h-11 shrink-0 items-center justify-between gap-4 border-b border-border px-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <GitFork className="size-4 shrink-0 text-fg-subtle" />
           <Input
             value={machineName}
             onChange={(e) => setMachineName(e.target.value)}
-            className="h-8 w-56 font-semibold"
+            className="h-8 w-56 font-medium"
           />
-          <Badge variant="outline" className="text-xs shrink-0">
-            {nodes.length} states · {edges.length} transitions
-          </Badge>
+          {simulating && (
+            <StatusPill status="deploy" className="gap-1.5">
+              <StatusDot status="deploy" pulse />
+              simulating
+            </StatusPill>
+          )}
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex shrink-0 items-center gap-2">
           {simulating ? (
             <Button variant="outline" size="sm" onClick={stopSimulation}>
-              <Square className="mr-2 h-3.5 w-3.5" />
+              <Square className="mr-2 size-3.5" />
               Stop Simulation
             </Button>
           ) : (
             <Button variant="outline" size="sm" onClick={startSimulation}>
-              <Play className="mr-2 h-3.5 w-3.5" />
+              <Play className="mr-2 size-3.5" />
               Simulate
             </Button>
           )}
           <Button variant="outline" size="sm" onClick={addState}>
-            <Plus className="mr-2 h-3.5 w-3.5" />
+            <Plus className="mr-2 size-3.5" />
             Add State
           </Button>
           <Button
@@ -767,23 +803,29 @@ export default function StateMachinesPage() {
             onClick={validateMachine}
             disabled={validateM.isPending || !selectedMachineId}
           >
-            <ShieldCheck className="mr-2 h-3.5 w-3.5" />
+            <ShieldCheck className="mr-2 size-3.5" />
             {validateM.isPending ? "Validating…" : "Validate"}
           </Button>
           {selectedMachineId && (
             <Button
               variant="outline"
               size="sm"
-              className="text-destructive"
+              className="hover:border-error/60 hover:bg-error/12 hover:text-error"
               onClick={removeMachine}
               disabled={deleteMachine.isPending}
             >
-              <Trash2 className="mr-2 h-3.5 w-3.5" />
+              <Trash2 className="mr-2 size-3.5" />
               Delete
             </Button>
           )}
-          <Button size="sm" onClick={saveMachine} disabled={createMachine.isPending || updateMachine.isPending}>
-            <Save className="mr-2 h-3.5 w-3.5" />
+          {/* the one brand CTA on this screen */}
+          <Button
+            size="sm"
+            className="cta"
+            onClick={saveMachine}
+            disabled={createMachine.isPending || updateMachine.isPending}
+          >
+            <Save className="mr-2 size-3.5" />
             {createMachine.isPending || updateMachine.isPending
               ? "Saving…"
               : selectedMachineId
@@ -795,22 +837,25 @@ export default function StateMachinesPage() {
 
       {/* Validation errors banner */}
       {validationErrors && validationErrors.length > 0 && (
-        <div className="border-b border-destructive/40 bg-destructive/10 px-4 py-2.5 shrink-0">
+        <div className="shrink-0 border-b border-border bg-elev-2 px-3 py-2.5">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-semibold text-destructive">
-              <AlertTriangle className="h-3.5 w-3.5" />
-              {validationErrors.length} validation error(s)
+            <div className="flex items-center gap-2 text-xs font-medium text-foreground">
+              <AlertTriangle className="size-3.5 text-error" />
+              Definition is invalid
+              <StatusPill status="error">
+                {validationErrors.length} error{validationErrors.length === 1 ? "" : "s"}
+              </StatusPill>
             </div>
             <Button
               variant="ghost"
-              size="icon"
-              className="h-6 w-6 text-destructive"
+              size="icon-sm"
+              aria-label="Dismiss"
               onClick={() => setValidationErrors(null)}
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="size-3.5" />
             </Button>
           </div>
-          <ul className="mt-1.5 space-y-0.5 pl-5 text-[11px] text-destructive/90 list-disc">
+          <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-[11px] text-muted-foreground marker:text-error">
             {validationErrors.map((err, i) => (
               <li key={i}>{err}</li>
             ))}
@@ -844,15 +889,18 @@ export default function StateMachinesPage() {
             fitView
             proOptions={{ hideAttribution: true }}
           >
-            <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
-            <Controls />
+            <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="var(--border-strong)" />
+            <Controls
+              showInteractive={false}
+              className="!overflow-hidden !rounded-md !border !border-border !shadow-none [&_button]:!border-border [&_button]:!bg-card [&_button]:!fill-muted-foreground [&_button:hover]:!bg-elev-3"
+            />
           </ReactFlow>
 
           {/* Simulation overlay — driven by real machine instances */}
           {simulating && (
-            <div className="absolute bottom-4 left-4 w-[26rem] max-h-[26rem] rounded-lg border border-border bg-card/95 backdrop-blur p-3 space-y-2 flex flex-col">
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground shrink-0">
-                <Zap className="h-3.5 w-3.5 text-warn" />
+            <div className="surface-highlight absolute bottom-4 left-4 flex max-h-[26rem] w-[26rem] flex-col space-y-2.5 rounded-lg border border-border bg-card/95 p-3.5 text-[13px] backdrop-blur-sm">
+              <div className="flex shrink-0 items-center gap-2 text-xs font-medium text-foreground">
+                <Zap className="size-4 text-fg-subtle" />
                 Instances — run &amp; drive the machine
               </div>
 
@@ -862,22 +910,22 @@ export default function StateMachinesPage() {
                   value={newBusinessKey}
                   onChange={(e) => setNewBusinessKey(e.target.value)}
                   placeholder="business key (optional)"
-                  className="h-7 text-[11px] font-mono flex-1"
+                  className="h-7 flex-1 text-[11px]"
                 />
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-7 text-[11px] shrink-0"
+                  className="h-7 shrink-0 text-[11px]"
                   onClick={createInstance}
                   disabled={createInstanceM.isPending}
                 >
-                  <Plus className="mr-1 h-3 w-3" />
+                  <Plus className="mr-1 size-3" />
                   New instance
                 </Button>
               </div>
 
               {/* Instance picker */}
-              <div className="shrink-0 max-h-24 overflow-y-auto rounded border border-border/60 bg-muted/30">
+              <div className="max-h-24 shrink-0 overflow-y-auto rounded-md border border-border bg-elev-2">
                 <QueryState
                   isLoading={instancesQ.isLoading}
                   isError={instancesQ.isError}
@@ -889,32 +937,22 @@ export default function StateMachinesPage() {
                   onRetry={() => instancesQ.refetch()}
                   className="py-6"
                 >
-                  <div className="divide-y divide-border/50">
+                  <div className="divide-y divide-border">
                     {instances.map((inst) => (
                       <button
                         key={inst.id}
                         onClick={() => setActiveInstanceId(inst.id)}
                         className={cn(
-                          "flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left text-[11px] transition-colors",
-                          inst.id === activeInstanceId ? "bg-primary/10 text-primary" : "hover:bg-muted/60"
+                          "flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left text-[11px] transition-colors duration-200 hover:bg-elev-3",
+                          inst.id === activeInstanceId ? "bg-elev-3 text-foreground" : "text-muted-foreground"
                         )}
                       >
-                        <span className="truncate font-mono">{inst.businessKey}</span>
-                        <span className="flex items-center gap-1.5 shrink-0">
-                          <span className="text-muted-foreground">{inst.currentState}</span>
-                          <Badge
-                            variant="outline"
-                            className={cn(
-                              "h-4 px-1 text-[9px]",
-                              inst.status === "running"
-                                ? "border-ok text-ok"
-                                : inst.status === "failed"
-                                  ? "border-destructive text-destructive"
-                                  : "border-border text-muted-foreground"
-                            )}
-                          >
+                        <span className="truncate tabular-nums">{inst.businessKey}</span>
+                        <span className="flex shrink-0 items-center gap-2">
+                          <span className="text-fg-subtle">{inst.currentState}</span>
+                          <StatusPill status={statusTone(inst.status)} className="w-[74px] justify-center">
                             {inst.status}
-                          </Badge>
+                          </StatusPill>
                         </span>
                       </button>
                     ))}
@@ -925,10 +963,10 @@ export default function StateMachinesPage() {
               {/* Fire event */}
               <div className="flex flex-wrap gap-1.5 shrink-0">
                 {!activeInstance && (
-                  <span className="text-xs text-muted-foreground">Select an instance to fire events.</span>
+                  <span className="text-xs text-fg-subtle">Select an instance to fire events.</span>
                 )}
                 {activeInstance && availableTransitions.length === 0 && (
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-xs text-fg-subtle">
                     No outgoing transitions from &quot;{currentStateId}&quot;.
                   </span>
                 )}
@@ -938,17 +976,17 @@ export default function StateMachinesPage() {
                       key={e.id}
                       variant="outline"
                       size="sm"
-                      className="h-7 text-xs font-mono"
+                      className="h-7 text-xs"
                       onClick={() => fireTransition(e)}
                       disabled={sendEventM.isPending}
                     >
-                      <Zap className="mr-1.5 h-3 w-3 text-warn" />
+                      <Zap className="mr-1.5 size-3 text-fg-subtle" />
                       {e.data?.event}
                     </Button>
                   ))}
               </div>
 
-              <div className="flex-1 min-h-0 overflow-y-auto rounded bg-muted/50 p-2 font-mono text-[10px] leading-relaxed text-muted-foreground space-y-0.5">
+              <div className="min-h-0 flex-1 overflow-y-auto rounded-md border border-border bg-elev-2 p-2 font-mono text-[11px] leading-5 text-muted-foreground">
                 {simLog.map((line, i) => (
                   <div key={i}>{line}</div>
                 ))}
@@ -958,7 +996,7 @@ export default function StateMachinesPage() {
         </div>
 
         {/* Inspector panel */}
-        <div className="w-96 border-l border-border bg-card overflow-y-auto shrink-0">
+        <div className="w-96 shrink-0 overflow-y-auto border-l border-border">
           {selectedNode && (
             <StateInspector
               node={selectedNode}
@@ -983,13 +1021,12 @@ export default function StateMachinesPage() {
             />
           )}
           {!selectedNode && !selectedEdge && (
-            <div className="flex flex-col items-center justify-center h-full p-8 text-center space-y-3">
-              <GitFork className="h-10 w-10 text-muted-foreground/40" />
-              <p className="text-sm font-medium">Nothing selected</p>
-              <p className="text-xs text-muted-foreground">
-                Click a state to edit it, click a transition to configure its event, conditions and actions, or drag
-                between state handles to create a new transition.
-              </p>
+            <div className="flex h-full items-center justify-center p-4">
+              <EmptyState
+                icon={<GitFork />}
+                title="Nothing selected"
+                description="Click a state to edit it, click a transition to configure its event, conditions and actions, or drag between state handles to create a new transition."
+              />
             </div>
           )}
         </div>
@@ -997,7 +1034,7 @@ export default function StateMachinesPage() {
 
         {/* Inline workflow designer */}
         {designingWorkflow && (
-          <div className="h-[45%] border-t border-border flex flex-col min-h-0">
+          <div className="flex h-[45%] min-h-0 flex-col border-t border-border">
             <WorkflowDesigner
               key={designingWorkflow.id}
               workflow={designingWorkflow}
@@ -1008,6 +1045,8 @@ export default function StateMachinesPage() {
         )}
       </div>
       </div>
+      </div>
+      </DiscoverFrame>
     </div>
   );
 }
@@ -1034,19 +1073,25 @@ function StateInspector({
   return (
     <div className="p-4 space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">State</h2>
-        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={onDelete}>
-          <Trash2 className="h-3.5 w-3.5" />
+        <h2 className="text-[13px] font-medium text-foreground">State</h2>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Delete state"
+          className="text-fg-subtle hover:bg-error/12 hover:text-error"
+          onClick={onDelete}
+        >
+          <Trash2 className="size-3.5" />
         </Button>
       </div>
 
       <div className="space-y-2">
-        <Label className="text-xs">Name</Label>
-        <Input value={node.data.label} onChange={(e) => onChange({ label: e.target.value })} className="h-8 text-sm" />
+        <Label className={lblCls}>Name</Label>
+        <Input value={node.data.label} onChange={(e) => onChange({ label: e.target.value })} className="h-8 text-[13px]" />
       </div>
 
       <div className="space-y-2">
-        <Label className="text-xs">Type</Label>
+        <Label className={lblCls}>Type</Label>
         <Select value={node.data.kind} onValueChange={(v) => onChange({ kind: (v as StateKind) ?? "normal" })}>
           <SelectTrigger className="h-8 text-xs w-full">
             <SelectValue />
@@ -1059,13 +1104,13 @@ function StateInspector({
             ))}
           </SelectContent>
         </Select>
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-[11px] text-fg-subtle">
           Initial: entry point of machine. Final: terminal, no outgoing transitions expected.
         </p>
       </div>
 
       <div className="space-y-2">
-        <Label className="text-xs">Description</Label>
+        <Label className={lblCls}>Description</Label>
         <Textarea
           value={node.data.description}
           onChange={(e) => onChange({ description: e.target.value })}
@@ -1121,24 +1166,30 @@ function TransitionInspector({
   return (
     <div className="p-4 space-y-5">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Transition</h2>
-        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={onDelete}>
-          <Trash2 className="h-3.5 w-3.5" />
+        <h2 className="text-[13px] font-medium text-foreground">Transition</h2>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Delete transition"
+          className="text-fg-subtle hover:bg-error/12 hover:text-error"
+          onClick={onDelete}
+        >
+          <Trash2 className="size-3.5" />
         </Button>
       </div>
 
-      <div className="flex items-center gap-2 text-xs bg-muted/50 border border-border rounded-md px-3 py-2">
-        <span className="font-medium">{sourceLabel}</span>
-        <ArrowRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-        <span className="font-medium">{targetLabel}</span>
+      <div className="flex items-center gap-2 rounded-md border border-border bg-elev-2 px-3 py-2 text-xs">
+        <span className="text-foreground">{sourceLabel}</span>
+        <ArrowRight className="size-3.5 shrink-0 text-fg-subtle" />
+        <span className="text-foreground">{targetLabel}</span>
       </div>
 
       <div className="space-y-2">
-        <Label className="text-xs">Event name</Label>
+        <Label className={lblCls}>Event name</Label>
         <Input
           value={data.event}
           onChange={(e) => onChange({ event: e.target.value })}
-          className="h-8 text-xs font-mono"
+          className="h-8 text-xs"
           placeholder="e.g. payment.confirmed"
         />
       </div>
@@ -1148,14 +1199,14 @@ function TransitionInspector({
       {/* Conditions */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <Label className="text-xs flex items-center gap-1.5">
-            <Filter className="h-3.5 w-3.5 text-muted-foreground" />
+          <Label className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+            <Filter className="size-3.5 text-fg-subtle" />
             Conditions
           </Label>
           <div className="flex items-center gap-1.5">
             {data.conditions.length > 1 && (
               <Select value={data.conditionLogic} onValueChange={(v) => onChange({ conditionLogic: (v as "AND" | "OR") ?? "AND" })}>
-                <SelectTrigger className="h-6 text-[10px] w-16">
+                <SelectTrigger className="h-6 w-16 text-[11px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1167,16 +1218,17 @@ function TransitionInspector({
             <Button
               variant="ghost"
               size="icon"
-              className="h-6 w-6"
+              className="size-6"
+              aria-label="Add condition"
               onClick={() => onChange({ conditions: [...data.conditions, newCondition()] })}
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="size-3.5" />
             </Button>
           </div>
         </div>
 
         {data.conditions.length === 0 && (
-          <p className="text-[11px] text-muted-foreground">No conditions — transition fires on event alone.</p>
+          <p className="text-[11px] text-fg-subtle">No conditions — transition fires on event alone.</p>
         )}
 
         {data.conditions.map((c) => (
@@ -1184,16 +1236,16 @@ function TransitionInspector({
             <Input
               value={c.field}
               onChange={(e) => updateCondition(c.id, { field: e.target.value })}
-              className="h-7 text-[11px] font-mono flex-1"
+              className="h-7 flex-1 text-[11px]"
               placeholder="field"
             />
             <Select value={c.operator} onValueChange={(v) => updateCondition(c.id, { operator: v ?? "==" })}>
-              <SelectTrigger className="h-7 text-[11px] w-20 font-mono shrink-0">
+              <SelectTrigger className="h-7 w-20 shrink-0 text-[11px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {OPERATORS.map((op) => (
-                  <SelectItem key={op} value={op} className="font-mono text-xs">
+                  <SelectItem key={op} value={op} className="text-xs">
                     {op}
                   </SelectItem>
                 ))}
@@ -1202,16 +1254,17 @@ function TransitionInspector({
             <Input
               value={c.value}
               onChange={(e) => updateCondition(c.id, { value: e.target.value })}
-              className="h-7 text-[11px] font-mono flex-1"
+              className="h-7 flex-1 text-[11px]"
               placeholder="value"
             />
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+              className="size-7 shrink-0 text-fg-subtle hover:bg-error/12 hover:text-error"
+              aria-label="Remove condition"
               onClick={() => onChange({ conditions: data.conditions.filter((x) => x.id !== c.id) })}
             >
-              <Trash2 className="h-3 w-3" />
+              <Trash2 className="size-3" />
             </Button>
           </div>
         ))}
@@ -1261,12 +1314,12 @@ function ActionsSection({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <Label className="text-xs flex items-center gap-1.5">
-          <Zap className="h-3.5 w-3.5 text-muted-foreground" />
+        <Label className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+          <Zap className="size-3.5 text-fg-subtle" />
           {title}
         </Label>
         <Select value="" onValueChange={(v) => v && onActionsChange([...actions, newAction(v as ActionType)])}>
-          <SelectTrigger className="h-6 text-[10px] w-28">
+          <SelectTrigger className="h-6 w-28 text-[11px]">
             <SelectValue placeholder="+ Add action" />
           </SelectTrigger>
           <SelectContent>
@@ -1279,25 +1332,26 @@ function ActionsSection({
         </Select>
       </div>
 
-      {actions.length === 0 && <p className="text-[11px] text-muted-foreground">{emptyText}</p>}
+      {actions.length === 0 && <p className="text-[11px] text-fg-subtle">{emptyText}</p>}
 
       {actions.map((a) => {
         const meta = ACTION_META[a.type];
         const Icon = meta.icon;
         return (
-          <div key={a.id} className="rounded-md border border-border bg-muted/30 p-3 space-y-2">
+          <div key={a.id} className="space-y-2 rounded-lg border border-border bg-elev-2 p-3">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-medium">
-                <Icon className={cn("h-3.5 w-3.5", meta.color)} />
+              <div className="flex items-center gap-2 text-xs font-medium text-foreground">
+                <Icon className={cn("size-3.5", meta.color)} />
                 {meta.label}
               </div>
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                className="size-6 text-fg-subtle hover:bg-error/12 hover:text-error"
+                aria-label="Remove action"
                 onClick={() => onActionsChange(actions.filter((x) => x.id !== a.id))}
               >
-                <Trash2 className="h-3 w-3" />
+                <Trash2 className="size-3" />
               </Button>
             </div>
 
@@ -1328,12 +1382,12 @@ function ActionsSection({
               <>
                 <div className="flex gap-1.5">
                   <Select value={a.method} onValueChange={(v) => updateAction(a.id, { method: v ?? "POST" })}>
-                    <SelectTrigger className="h-7 text-[11px] w-20 font-mono shrink-0">
+                    <SelectTrigger className="h-7 w-20 shrink-0 text-[11px]">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                       {["GET", "POST", "PUT", "PATCH", "DELETE"].map((m) => (
-                        <SelectItem key={m} value={m} className="font-mono text-xs">
+                        <SelectItem key={m} value={m} className="text-xs">
                           {m}
                         </SelectItem>
                       ))}
@@ -1342,7 +1396,7 @@ function ActionsSection({
                   <Input
                     value={a.url}
                     onChange={(e) => updateAction(a.id, { url: e.target.value })}
-                    className="h-7 text-[11px] font-mono flex-1"
+                    className="h-7 flex-1 text-[11px]"
                     placeholder="https://…"
                   />
                 </div>
@@ -1384,23 +1438,23 @@ function ActionsSection({
                       onDesignWorkflow(designingWorkflowId === a.workflowId ? null : a.workflowId)
                     }
                   >
-                    <Pencil className="mr-1.5 h-3 w-3" />
+                    <Pencil className="mr-1.5 size-3" />
                     Design
                   </Button>
                 </div>
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-6 w-full text-[11px] text-muted-foreground"
+                  className="h-6 w-full text-[11px] text-fg-subtle"
                   onClick={() => {
                     const id = onCreateWorkflow();
                     updateAction(a.id, { workflowId: id });
                   }}
                 >
-                  <Plus className="mr-1.5 h-3 w-3" />
+                  <Plus className="mr-1.5 size-3" />
                   New workflow from here
                 </Button>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-[11px] text-fg-subtle">
                   Design opens the workflow canvas below — edit steps without leaving this page.
                 </p>
               </>

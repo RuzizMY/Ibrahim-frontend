@@ -4,9 +4,9 @@
 // read from the normalized model — the raw specification is never re-parsed here.
 
 import { useMemo, useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState, Panel, Pill, StatusPill } from "@/components/ops";
+import { MethodChip, httpStatusTone } from "@/components/api/method";
 import { JsonViewer } from "@/components/ui/json-viewer";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -16,9 +16,7 @@ import { TryItPanel } from "@/components/api-catalog/TryItPanel";
 import { useCatalogEndpointMetrics } from "@/hooks/api/useApiCatalog";
 import { cn } from "@/lib/utils";
 import {
-  methodClass,
   paramsIn,
-  statusClass,
   typeLabel,
   type RangeOption,
 } from "@/lib/api-catalog";
@@ -56,14 +54,14 @@ function ParamTable({
   if (params.length === 0) return null;
   return (
     <div className="space-y-2">
-      <h3 className="text-sm font-medium capitalize">{location} parameters</h3>
-      <div className="rounded-md border border-border/60">
-        <Table>
+      <h3 className="text-xs font-medium capitalize text-foreground">{location} parameters</h3>
+      <div className="overflow-hidden rounded-lg border border-border bg-elev-2">
+        <Table className="text-xs">
           <TableHeader>
-            <TableRow>
-              <TableHead className="w-[28%]">Name</TableHead>
-              <TableHead className="w-[22%]">Type</TableHead>
-              <TableHead>Description</TableHead>
+            <TableRow className="text-[11px]">
+              <TableHead className="w-[28%] font-normal text-fg-subtle">name</TableHead>
+              <TableHead className="w-[22%] font-normal text-fg-subtle">type</TableHead>
+              <TableHead className="font-normal text-fg-subtle">description</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -73,13 +71,13 @@ function ParamTable({
               );
               return (
                 <TableRow key={`${p.in}-${p.name}`}>
-                  <TableCell className="align-top font-mono text-xs">
+                  <TableCell className="align-top text-xs text-foreground">
                     {p.name}
-                    {p.required && <span className="ml-1 text-destructive">*</span>}
+                    {p.required && <span className="ml-1 text-error">*</span>}
                     {p.deprecated && (
-                      <Badge variant="outline" className="ml-2 border-warn text-warn">
+                      <StatusPill status="warn" className="ml-2 font-sans">
                         deprecated
-                      </Badge>
+                      </StatusPill>
                     )}
                   </TableCell>
                   <TableCell className="align-top">
@@ -87,12 +85,12 @@ function ParamTable({
                       <button
                         type="button"
                         onClick={() => onNavigateSchema(target)}
-                        className="font-mono text-xs text-primary hover:underline"
+                        className="text-xs text-primary hover:underline"
                       >
                         {typeLabel(p.schema)}
                       </button>
                     ) : (
-                      <span className="font-mono text-xs text-muted-foreground">
+                      <span className="text-xs text-muted-foreground">
                         {typeLabel(p.schema)}
                       </span>
                     )}
@@ -139,47 +137,45 @@ export function EndpointDetail({
     <div className="space-y-5">
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline" className={cn("font-mono", methodClass(endpoint.method))}>
-            {endpoint.method}
-          </Badge>
-          <code className="font-mono text-lg text-foreground">{endpoint.path}</code>
+          <MethodChip method={endpoint.method} />
+          <span className="text-base text-foreground">{endpoint.path}</span>
           {endpoint.deprecated && (
-            <Badge variant="outline" className="border-warn text-warn">
+            <StatusPill status="warn">
               deprecated
-            </Badge>
+            </StatusPill>
           )}
         </div>
-        {endpoint.summary && <p className="text-sm text-foreground">{endpoint.summary}</p>}
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          {endpoint.operationId && <span className="font-mono">{endpoint.operationId}</span>}
+        {endpoint.summary && <p className="text-[13px] text-foreground">{endpoint.summary}</p>}
+        <div className="flex flex-wrap items-center gap-2 text-[11px] text-fg-subtle">
+          {endpoint.operationId && <span>{endpoint.operationId}</span>}
           {endpoint.tags.map((t) => (
-            <Badge key={t} variant="outline" className="border-border/60 text-muted-foreground">
+            <Pill key={t} className="text-[11px]">
               {t}
-            </Badge>
+            </Pill>
           ))}
         </div>
       </div>
 
       <Tabs value={tab} onValueChange={(v) => setTab((v as Tab) ?? "overview")}>
-        <TabsList variant="line" className="h-8">
-          <TabsTrigger value="overview" className="px-3 text-xs">Overview</TabsTrigger>
-          <TabsTrigger value="request" className="px-3 text-xs">
+        <TabsList className="group-data-horizontal/tabs:h-8">
+          <TabsTrigger value="overview" className="flex-none px-3 text-xs">Overview</TabsTrigger>
+          <TabsTrigger value="request" className="flex-none px-3 text-xs">
             Request
             {(hasParams || hasBody) && (
-              <span className="ml-1.5 text-[10px] text-muted-foreground">
+              <span className="text-[11px] tabular-nums text-fg-subtle">
                 {endpoint.parameters.length + endpoint.requestBody.length}
               </span>
             )}
           </TabsTrigger>
-          <TabsTrigger value="responses" className="px-3 text-xs">
+          <TabsTrigger value="responses" className="flex-none px-3 text-xs">
             Responses
-            <span className="ml-1.5 text-[10px] text-muted-foreground">
+            <span className="text-[11px] tabular-nums text-fg-subtle">
               {endpoint.responses.length}
             </span>
           </TabsTrigger>
-          <TabsTrigger value="try" className="px-3 text-xs">Try it</TabsTrigger>
-          <TabsTrigger value="metrics" className="px-3 text-xs">
-            <Activity className="mr-1 h-3 w-3" />
+          <TabsTrigger value="try" className="flex-none px-3 text-xs">Try it</TabsTrigger>
+          <TabsTrigger value="metrics" className="flex-none px-3 text-xs">
+            <Activity className="size-3" />
             Metrics
           </TabsTrigger>
         </TabsList>
@@ -187,49 +183,39 @@ export function EndpointDetail({
         {/* ---- overview ---- */}
         <TabsContent value="overview" className="space-y-4 pt-4">
           {endpoint.description ? (
-            <p className="whitespace-pre-wrap text-sm text-muted-foreground">{endpoint.description}</p>
+            <p className="whitespace-pre-wrap text-[13px] text-muted-foreground">{endpoint.description}</p>
           ) : (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-[13px] text-fg-subtle">
               This operation has no description in the specification.
             </p>
           )}
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium">Servers</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-1">
+            <Panel title="Servers" className="[&>div:last-child]:space-y-1">
                 {serverOptions.length > 0 ? (
                   serverOptions.map((s) => (
-                    <p key={s} className="font-mono text-xs text-muted-foreground">{s}</p>
+                    <p key={s} className="truncate text-xs text-muted-foreground">{s}</p>
                   ))
                 ) : (
-                  <p className="text-xs text-muted-foreground">None declared.</p>
+                  <p className="text-xs text-fg-subtle">None declared.</p>
                 )}
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium">Security</CardTitle>
-              </CardHeader>
-              <CardContent>
+            </Panel>
+            <Panel title="Security">
                 {endpoint.security.length > 0 ? (
                   <JsonViewer data={endpoint.security} />
                 ) : (
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-fg-subtle">
                     No security requirement — this operation is documented as public.
                   </p>
                 )}
-              </CardContent>
-            </Card>
+            </Panel>
           </div>
         </TabsContent>
 
         {/* ---- request ---- */}
         <TabsContent value="request" className="space-y-5 pt-4">
           {!hasParams && !hasBody && (
-            <p className="text-sm text-muted-foreground">This operation takes no input.</p>
+            <p className="text-[13px] text-fg-subtle">This operation takes no input.</p>
           )}
           {(["path", "query", "header", "cookie"] as const).map((location) => (
             <ParamTable
@@ -243,14 +229,14 @@ export function EndpointDetail({
           {endpoint.requestBody.map((body, i) => (
             <div key={`${body.contentType}-${i}`} className="space-y-2">
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-medium">Request body</h3>
-                <Badge variant="outline" className="border-border/60 font-mono text-muted-foreground">
+                <h3 className="text-xs font-medium text-foreground">Request body</h3>
+                <Pill className="text-[11px]">
                   {body.contentType}
-                </Badge>
+                </Pill>
                 {body.required && (
-                  <Badge variant="outline" className="border-destructive text-destructive">
+                  <StatusPill status="error">
                     required
-                  </Badge>
+                  </StatusPill>
                 )}
               </div>
               <SchemaTable schema={body.schema} schemas={schemas} onNavigate={onNavigateSchema} />
@@ -262,20 +248,20 @@ export function EndpointDetail({
         {/* ---- responses ---- */}
         <TabsContent value="responses" className="space-y-5 pt-4">
           {endpoint.responses.length === 0 && (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-[13px] text-fg-subtle">
               This operation declares no responses — a governance warning worth fixing at the source.
             </p>
           )}
           {endpoint.responses.map((res, i) => (
             <div key={`${res.status}-${res.contentType ?? ""}-${i}`} className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="outline" className={cn("font-mono", statusClass(res.status))}>
+                <StatusPill status={httpStatusTone(res.status)} className="w-14 justify-center tabular-nums">
                   {res.status}
-                </Badge>
+                </StatusPill>
                 {res.contentType && (
-                  <span className="font-mono text-xs text-muted-foreground">{res.contentType}</span>
+                  <span className="text-[11px] text-fg-subtle">{res.contentType}</span>
                 )}
-                {res.description && <span className="text-sm text-foreground">{res.description}</span>}
+                {res.description && <span className="text-[13px] text-foreground">{res.description}</span>}
               </div>
               {res.schema != null && (
                 <SchemaTable schema={res.schema} schemas={schemas} onNavigate={onNavigateSchema} />
@@ -306,9 +292,10 @@ export function EndpointDetail({
               isFetching={metricsQuery.isFetching}
             />
           ) : (
-            <p className="py-10 text-center text-sm text-muted-foreground">
-              {metricsQuery.isError ? "Could not load metrics." : "Loading metrics…"}
-            </p>
+            <EmptyState
+              icon={<Activity />}
+              title={metricsQuery.isError ? "Could not load metrics." : "Loading metrics…"}
+            />
           )}
         </TabsContent>
       </Tabs>

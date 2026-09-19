@@ -124,14 +124,14 @@ export function ConnectClusterDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="space-y-3">
           <div className="grid grid-cols-3 gap-3">
             <div className="col-span-2 space-y-1">
-              <Label className="text-xs text-muted-foreground">Name</Label>
+              <Label className="text-[11px] font-normal text-fg-subtle">Name</Label>
               <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="prod-eu" />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">Provider</Label>
+              <Label className="text-[11px] font-normal text-fg-subtle">Provider</Label>
               <Select value={provider} onValueChange={(v) => setProvider((v ?? "other") as K8sProvider)}>
                 <SelectTrigger>
                   <SelectValue />
@@ -150,27 +150,27 @@ export function ConnectClusterDialog({
           <Tabs value={mode} onValueChange={(v) => setMode((v ?? "adopt") as Mode)}>
             <TabsList>
               <TabsTrigger value="adopt">
-                <Link2 className="mr-1.5 h-3.5 w-3.5" />
+                <Link2 className="mr-1.5 size-3.5" />
                 Adopt existing
               </TabsTrigger>
               <TabsTrigger value="kubeconfig">
-                <FileKey className="mr-1.5 h-3.5 w-3.5" />
+                <FileKey className="mr-1.5 size-3.5" />
                 Kubeconfig
               </TabsTrigger>
               <TabsTrigger value="cloud">
-                <Cloud className="mr-1.5 h-3.5 w-3.5" />
+                <Cloud className="mr-1.5 size-3.5" />
                 Cloud account
               </TabsTrigger>
             </TabsList>
 
             <TabsContent value="adopt" className="space-y-3 pt-3">
               {targets.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
+                <p className="rounded-md border border-dashed border-border px-3 py-3 text-[13px] text-muted-foreground">
                   No Kubernetes deploy targets in this workspace yet. Add one under Deployments, or paste a kubeconfig.
                 </p>
               ) : (
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Deploy target</Label>
+                  <Label className="text-[11px] font-normal text-fg-subtle">Deploy target</Label>
                   <Select value={targetId} onValueChange={(v) => setTargetId(v ?? "")}>
                     <SelectTrigger>
                       <SelectValue placeholder="Pick a target" />
@@ -185,7 +185,7 @@ export function ConnectClusterDialog({
                       ))}
                     </SelectContent>
                   </Select>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-[11px] text-fg-subtle">
                     The kubeconfig stays with the deploy target. Rotating it there rotates it here.
                   </p>
                 </div>
@@ -194,14 +194,14 @@ export function ConnectClusterDialog({
 
             <TabsContent value="kubeconfig" className="space-y-3 pt-3">
               <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground">Kubeconfig</Label>
+                <Label className="text-[11px] font-normal text-fg-subtle">Kubeconfig</Label>
                 <Textarea
                   value={kubeconfig}
                   onChange={(e) => setKubeconfig(e.target.value)}
                   placeholder="apiVersion: v1&#10;kind: Config&#10;clusters: …"
                   className="h-48 font-mono text-xs"
                 />
-                <p className="text-xs text-muted-foreground">
+                <p className="text-[11px] text-fg-subtle">
                   Stored encrypted in the platform vault and never returned to the browser.
                 </p>
               </div>
@@ -210,7 +210,7 @@ export function ConnectClusterDialog({
             <TabsContent value="cloud" className="space-y-3 pt-3">
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Cloud account</Label>
+                  <Label className="text-[11px] font-normal text-fg-subtle">Cloud account</Label>
                   <Select
                     value={cloudAccountId}
                     onValueChange={(v) => {
@@ -233,13 +233,13 @@ export function ConnectClusterDialog({
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Region (EKS)</Label>
+                  <Label className="text-[11px] font-normal text-fg-subtle">Region (EKS)</Label>
                   <Input value={region} onChange={(e) => setRegion(e.target.value)} placeholder="ap-southeast-1" />
                 </div>
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground">Cluster</Label>
+                <Label className="text-[11px] font-normal text-fg-subtle">Cluster</Label>
                 <Select value={clusterRef} onValueChange={(v) => setClusterRef(v ?? "")}>
                   <SelectTrigger>
                     <SelectValue placeholder={adoptable.isFetching ? "Loading…" : "Pick a cluster"} />
@@ -255,7 +255,7 @@ export function ConnectClusterDialog({
                   </SelectContent>
                 </Select>
                 {adoptable.isError && (
-                  <p className="text-xs text-destructive">
+                  <p className="text-[11px] text-error">
                     {isApiError(adoptable.error) ? adoptable.error.message : "Could not enumerate clusters"}
                   </p>
                 )}
@@ -265,7 +265,7 @@ export function ConnectClusterDialog({
 
           {mode !== "cloud" && (
             <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">Context (optional)</Label>
+              <Label className="text-[11px] font-normal text-fg-subtle">Context (optional)</Label>
               <Input value={context} onChange={(e) => setContext(e.target.value)} placeholder="current-context" />
             </div>
           )}
@@ -276,7 +276,7 @@ export function ConnectClusterDialog({
             Cancel
           </Button>
           <Button onClick={submit} disabled={!canSubmit}>
-            {create.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {create.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
             Connect
           </Button>
         </DialogFooter>

@@ -39,17 +39,17 @@ export default function RowPropertiesPanel({
   const properties = useMemo(() => [...(database?.properties ?? [])].sort(byPosition), [database?.properties]);
 
   if (isLoading || !database) {
-    return <div className="h-20 animate-pulse rounded-md bg-muted/40" aria-busy="true" />;
+    return <div className="h-20 animate-pulse rounded-md bg-elev-2" aria-busy="true" />;
   }
   if (!row) return null;
 
   return (
     <ToastProvider>
-      <section aria-label="Properties" className="flex flex-col gap-0.5 border-b border-border/60 pb-3">
+      <section aria-label="Properties" className="flex flex-col gap-0.5 border-b border-border pb-3">
         <div className="mb-1 flex items-center justify-between gap-2">
           <NextLink
             href={`/pages/${database.pageId}`}
-            className="flex w-fit items-center gap-1.5 rounded px-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="flex w-fit items-center gap-1.5 rounded px-1 text-xs text-muted-foreground hover:bg-elev-3 hover:text-foreground"
           >
             <RowIcon icon={database.icon} className="text-xs" />
             {database.title || "Untitled database"}
@@ -91,7 +91,7 @@ export default function RowPropertiesPanel({
             trigger={
               <button
                 type="button"
-                className="mt-1 flex w-fit items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="mt-1 flex w-fit items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground hover:bg-elev-3 hover:text-foreground"
               >
                 <Plus className="h-3.5 w-3.5" /> Add a property
               </button>
@@ -99,7 +99,7 @@ export default function RowPropertiesPanel({
           />
         )}
         {error && (
-          <p role="alert" className="px-1 text-xs text-destructive">
+          <p role="alert" className="px-1 text-xs text-error">
             {error}
           </p>
         )}
@@ -128,7 +128,7 @@ function PropertyLabel({ databaseId, propertyId, editable }: { databaseId: strin
       onOpenChange={setOpen}
       className="w-80"
       trigger={
-        <button type="button" className={`${cls} hover:bg-muted/60 hover:text-foreground`}>
+        <button type="button" className={`${cls} hover:bg-elev-3 hover:text-foreground`}>
           {content}
         </button>
       }

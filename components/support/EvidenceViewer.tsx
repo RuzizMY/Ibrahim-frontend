@@ -15,18 +15,25 @@ import {
   Tags,
   Terminal,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { QueryState } from "@/components/api/QueryState";
 import type { SupportCaseEvidence } from "@/lib/api/endpoints/support";
 import { Button } from "@/components/ui/button";
 import { useEvidencePayload, useEvidenceScreenshot, useSupportCaseEvidence } from "@/hooks/api/useSupport";
-import { timeAgo } from "./shared";
+import { Frame, Meta, Pill, StatusPill } from "@/components/ops";
+import { timeAgo, useWorkspaceSlug } from "./shared";
+
+/** Section label above a block of raw evidence. */
+const SECTION = "flex items-center gap-1.5 text-[11px] text-fg-subtle [&_svg]:size-3.5";
+/** Raw captured data — real machine output, so mono on a nested surface. */
+/** Evidence surface for UI data (URL, user agent, context, requests). */
+const BOX = "rounded-md border border-border bg-card p-2 text-xs tabular-nums";
+/** Same surface for raw log text (JS errors, console lines) — code, so mono. */
+const RAW = `${BOX} font-mono`;
 
 const CONSOLE_COLOR: Record<string, string> = {
-  error: "text-destructive",
+  error: "text-error",
   warn: "text-warn",
-  info: "text-sky-500",
+  info: "text-info",
   log: "text-muted-foreground",
 };
 
@@ -35,8 +42,8 @@ function Screenshot({ evidence }: { evidence: SupportCaseEvidence }) {
   if (!evidence.hasScreenshot) return null;
   return (
     <div className="space-y-1">
-      <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-        <Camera className="h-3.5 w-3.5" />
+      <p className={SECTION}>
+        <Camera />
         Screenshot
       </p>
       {shot.data?.url ? (
@@ -45,10 +52,10 @@ function Screenshot({ evidence }: { evidence: SupportCaseEvidence }) {
         <img
           src={shot.data.url}
           alt="Reported screenshot"
-          className="max-h-96 w-full rounded-md border border-border/60 object-contain"
+          className="max-h-96 w-full rounded-md border border-border bg-card object-contain"
         />
       ) : (
-        <p className="text-xs text-muted-foreground">Loading screenshot…</p>
+        <p className="text-xs text-fg-subtle">Loading screenshot…</p>
       )}
     </div>
   );
@@ -74,36 +81,30 @@ function EvidenceEntry({ evidence }: { evidence: SupportCaseEvidence }) {
   const counts = (evidence.payload as { counts?: { console?: number; errors?: number; network?: number } }).counts;
 
   return (
-    <div className="rounded-lg border border-border/60">
+    <div className="overflow-hidden rounded-lg border border-border bg-elev-2">
       <button
-        className="flex w-full items-center justify-between gap-2 p-3 text-left hover:bg-muted/50"
+        className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors duration-200 hover:bg-elev-3"
         onClick={() => setOpen((v) => !v)}
       >
         <div className="flex min-w-0 items-center gap-2">
           {open ? (
-            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <ChevronDown className="size-3.5 shrink-0 text-fg-subtle" />
           ) : (
-            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <ChevronRight className="size-3.5 shrink-0 text-fg-subtle" />
           )}
-          <span className="truncate text-sm font-medium">
+          <span className="truncate text-[13px] text-foreground">
             {evidence.summary || evidence.kind}
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {errors.length > 0 && (
-            <Badge variant="outline" className="border-destructive text-destructive">
-              {errors.length} errors
-            </Badge>
-          )}
-          <Badge variant="outline" className="border-border/60 text-muted-foreground">
-            {evidence.source}
-          </Badge>
-          <span className="text-xs text-muted-foreground">{timeAgo(evidence.createdAt)}</span>
+          {errors.length > 0 && <StatusPill status="error">{errors.length} errors</StatusPill>}
+          <Pill className="h-5 px-2 py-0 text-[11px]">{evidence.source}</Pill>
+          <span className="tabular-nums text-[11px] text-fg-subtle">{timeAgo(evidence.createdAt)}</span>
         </div>
       </button>
 
       {open && (
-        <div className="space-y-4 border-t border-border/60 p-3">
+        <div className="space-y-4 border-t border-border p-3">
           {(evidence.reporter.name || evidence.reporter.email || evidence.reporter.id) && (
             <p className="text-xs text-muted-foreground">
               Reported by {evidence.reporter.name ?? ""}{" "}
@@ -111,14 +112,14 @@ function EvidenceEntry({ evidence }: { evidence: SupportCaseEvidence }) {
               {/* the SDK's `user.id` is the embedder's own identifier — the only
                   way to line this report up against their user table */}
               {evidence.reporter.id && (
-                <span className="ml-1 font-mono">· id {evidence.reporter.id}</span>
+                <span className="ml-1 tabular-nums text-fg-subtle">· id {evidence.reporter.id}</span>
               )}
             </p>
           )}
 
           {evidence.spilled && !full.data && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/60 bg-muted/30 p-2">
-              <p className="text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-info/12 px-2.5 py-2">
+              <p className="text-xs text-info">
                 Showing an excerpt
                 {counts
                   ? ` — the full report has ${counts.console ?? 0} console lines, ${counts.errors ?? 0} errors and ${counts.network ?? 0} requests`
@@ -141,13 +142,13 @@ function EvidenceEntry({ evidence }: { evidence: SupportCaseEvidence }) {
 
           {typeof page.url === "string" && (
             <div className="space-y-1">
-              <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <Globe className="h-3.5 w-3.5" />
+              <p className={SECTION}>
+                <Globe />
                 Page
               </p>
-              <div className="rounded-md bg-muted/40 p-2 font-mono text-xs">
-                <p className="break-all">{String(page.url)}</p>
-                <p className="mt-1 text-muted-foreground">
+              <div className={BOX}>
+                <p className="break-all text-foreground">{String(page.url)}</p>
+                <p className="mt-1 text-fg-subtle">
                   {[page.viewport && `viewport ${page.viewport}`, page.language, page.timezone]
                     .filter(Boolean)
                     .join(" · ")}
@@ -158,11 +159,11 @@ function EvidenceEntry({ evidence }: { evidence: SupportCaseEvidence }) {
 
           {typeof browser.userAgent === "string" && (
             <div className="space-y-1">
-              <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <MonitorSmartphone className="h-3.5 w-3.5" />
+              <p className={SECTION}>
+                <MonitorSmartphone />
                 Browser
               </p>
-              <p className="break-all rounded-md bg-muted/40 p-2 font-mono text-xs text-muted-foreground">
+              <p className={`break-all text-muted-foreground ${BOX}`}>
                 {String(browser.userAgent)}
               </p>
             </div>
@@ -170,15 +171,15 @@ function EvidenceEntry({ evidence }: { evidence: SupportCaseEvidence }) {
 
           {metadata.length > 0 && (
             <div className="space-y-1">
-              <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <Tags className="h-3.5 w-3.5" />
+              <p className={SECTION}>
+                <Tags />
                 Application context
               </p>
-              <div className="space-y-0.5 rounded-md bg-muted/40 p-2">
+              <div className={`space-y-0.5 ${BOX}`}>
                 {metadata.map(([k, v]) => (
-                  <div key={k} className="flex items-baseline justify-between gap-3 font-mono text-xs">
-                    <span className="shrink-0 text-muted-foreground">{k}</span>
-                    <span className="min-w-0 break-all text-right">
+                  <div key={k} className="flex items-baseline justify-between gap-3">
+                    <span className="shrink-0 text-fg-subtle">{k}</span>
+                    <span className="min-w-0 break-all text-right text-foreground">
                       {typeof v === "string" ? v : JSON.stringify(v)}
                     </span>
                   </div>
@@ -189,16 +190,16 @@ function EvidenceEntry({ evidence }: { evidence: SupportCaseEvidence }) {
 
           {errors.length > 0 && (
             <div className="space-y-1">
-              <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <AlertTriangle className="h-3.5 w-3.5" />
+              <p className={SECTION}>
+                <AlertTriangle />
                 JavaScript errors
               </p>
-              <div className="max-h-48 space-y-1 overflow-y-auto rounded-md bg-muted/40 p-2">
+              <div className={`max-h-48 space-y-1 overflow-y-auto ${RAW}`}>
                 {errors.map((e, i) => (
-                  <div key={i} className="font-mono text-xs">
-                    <span className="text-destructive">{e.message}</span>
+                  <div key={i}>
+                    <span className="text-error">{e.message}</span>
                     {e.source && (
-                      <span className="text-muted-foreground">
+                      <span className="text-fg-subtle">
                         {" "}
                         — {e.source}
                         {e.line ? `:${e.line}` : ""}
@@ -212,14 +213,14 @@ function EvidenceEntry({ evidence }: { evidence: SupportCaseEvidence }) {
 
           {consoleEntries.length > 0 && (
             <div className="space-y-1">
-              <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <Terminal className="h-3.5 w-3.5" />
-                Console ({consoleEntries.length})
+              <p className={SECTION}>
+                <Terminal />
+                Console <span className="tabular-nums">({consoleEntries.length})</span>
               </p>
-              <div className="max-h-48 space-y-0.5 overflow-y-auto rounded-md bg-muted/40 p-2">
+              <div className={`max-h-48 space-y-0.5 overflow-y-auto ${RAW}`}>
                 {consoleEntries.map((entry, i) => (
-                  <p key={i} className={`break-all font-mono text-xs ${CONSOLE_COLOR[entry.level] ?? ""}`}>
-                    <span className="mr-1.5 text-muted-foreground">
+                  <p key={i} className={`break-all ${CONSOLE_COLOR[entry.level] ?? "text-muted-foreground"}`}>
+                    <span className="mr-1.5 text-fg-subtle">
                       {new Date(entry.ts).toLocaleTimeString()}
                     </span>
                     {entry.message}
@@ -231,30 +232,30 @@ function EvidenceEntry({ evidence }: { evidence: SupportCaseEvidence }) {
 
           {network.length > 0 && (
             <div className="space-y-1">
-              <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <Network className="h-3.5 w-3.5" />
-                Network ({network.length})
+              <p className={SECTION}>
+                <Network />
+                Network <span className="tabular-nums">({network.length})</span>
               </p>
-              <div className="max-h-48 overflow-y-auto rounded-md bg-muted/40 p-2">
+              <div className={`max-h-48 overflow-y-auto ${BOX}`}>
                 {network.map((r, i) => (
-                  <div key={i} className="flex items-center gap-2 py-0.5 font-mono text-xs">
+                  <div key={i} className="flex items-center gap-2 py-0.5">
                     <span
                       className={
                         r.status >= 500
-                          ? "text-destructive"
+                          ? "text-error"
                           : r.status >= 400
                             ? "text-warn"
                             : r.status === 0
-                              ? "text-destructive"
+                              ? "text-error"
                               : "text-ok"
                       }
                     >
                       {r.status || "ERR"}
                     </span>
-                    <span className="w-12 shrink-0 text-muted-foreground">{r.method}</span>
-                    <span className="min-w-0 flex-1 truncate">{r.url}</span>
+                    <span className="w-12 shrink-0 text-fg-subtle">{r.method}</span>
+                    <span className="min-w-0 flex-1 truncate text-muted-foreground">{r.url}</span>
                     {typeof r.durationMs === "number" && (
-                      <span className="shrink-0 text-muted-foreground">{r.durationMs}ms</span>
+                      <span className="shrink-0 tabular-nums text-fg-subtle">{r.durationMs}ms</span>
                     )}
                   </div>
                 ))}
@@ -271,32 +272,34 @@ export function EvidenceViewer({ caseId }: { caseId: string }) {
   const evidence = useSupportCaseEvidence(caseId);
   const items = evidence.data?.items ?? [];
 
+  const slug = useWorkspaceSlug();
+
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-sm">
-          <FileSearch className="h-4 w-4" />
-          Technical evidence
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <QueryState
-          isLoading={evidence.isLoading}
-          isError={evidence.isError}
-          error={evidence.error}
-          isEmpty={items.length === 0}
-          emptyIcon={FileSearch}
-          emptyTitle="No evidence"
-          emptyText="Browser reports and attached diagnostics appear here."
-          onRetry={() => evidence.refetch()}
-        >
-          <div className="space-y-2">
-            {items.map((e) => (
-              <EvidenceEntry key={e.id} evidence={e} />
-            ))}
-          </div>
-        </QueryState>
-      </CardContent>
-    </Card>
+    <Frame
+      crumbs={[slug, "support", "technical evidence"]}
+      right={
+        <span className="flex items-center gap-2">
+          <FileSearch className="size-3.5 text-fg-subtle" />
+          <Meta parts={[evidence.data ? `${items.length} reports` : null]} />
+        </span>
+      }
+    >
+      <QueryState
+        isLoading={evidence.isLoading}
+        isError={evidence.isError}
+        error={evidence.error}
+        isEmpty={items.length === 0}
+        emptyIcon={FileSearch}
+        emptyTitle="No evidence"
+        emptyText="Browser reports and attached diagnostics appear here."
+        onRetry={() => evidence.refetch()}
+      >
+        <div className="space-y-2">
+          {items.map((e) => (
+            <EvidenceEntry key={e.id} evidence={e} />
+          ))}
+        </div>
+      </QueryState>
+    </Frame>
   );
 }

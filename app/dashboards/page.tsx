@@ -2,9 +2,8 @@
 
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { EmptyState, Eyebrow, GlowCard, Meta, Pill, StatusPill } from "@/components/ops";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -227,7 +226,7 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
     // live here for the life of the view. None of it is saved: a reload puts the
     // dashboard back the way its author arranged it.
     <DashboardInteractionProvider filters={editor.filters}>
-    <div className="space-y-6 p-6">
+    <div className="space-y-5 p-6">
       <QueryState
         isLoading={query.isLoading}
         isError={query.isError}
@@ -241,34 +240,35 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="-ml-2 w-fit text-muted-foreground"
+                  className="-ml-2 w-fit text-fg-subtle"
                   onClick={onBack}
                 >
-                  <ArrowLeft className="mr-1 h-4 w-4" />
+                  <ArrowLeft className="mr-1 size-3.5" />
                   All dashboards
                 </Button>
-                <h1 className="text-3xl font-bold tracking-tight">{dashboard.name}</h1>
-                {dashboard.description && (
-                  <p className="text-muted-foreground">{dashboard.description}</p>
-                )}
-                <div className="flex flex-wrap items-center gap-2">
-                  {dashboard.tags.map((t) => (
-                    <Badge key={t} variant="outline" className="text-xs">
-                      {t}
-                    </Badge>
-                  ))}
-                  {dashboard.shared && (
-                    <Badge variant="outline" className="border-ok text-ok">
-                      shared
-                    </Badge>
-                  )}
-                  {isFirstPage && (
-                    <Badge variant="outline" className="border-primary text-primary">
-                      <Home className="mr-1 h-3 w-3" />
-                      first page
-                    </Badge>
+                <div>
+                  <Eyebrow>analytics · dashboards</Eyebrow>
+                  <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">{dashboard.name}</h1>
+                  {dashboard.description && (
+                    <p className="mt-1 text-[13px] text-muted-foreground">{dashboard.description}</p>
                   )}
                 </div>
+                {(dashboard.tags.length > 0 || dashboard.shared || isFirstPage) && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {dashboard.shared && <StatusPill status="info">shared</StatusPill>}
+                    {isFirstPage && (
+                      <Pill className="gap-1 text-[11px]">
+                        <Home className="size-3 text-fg-subtle" />
+                        first page
+                      </Pill>
+                    )}
+                    {dashboard.tags.map((t) => (
+                      <Pill key={t} className="text-[11px]">
+                        {t}
+                      </Pill>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -305,14 +305,12 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
                     ) : (
                       // PLAN_12 D4 — a viewer is told they are one, rather than
                       // being offered a button that refuses them.
-                      <Badge variant="outline" className="h-9 px-3">
-                        view only
-                      </Badge>
+                      <Pill className="h-8 px-3">view only</Pill>
                     )}
                   </>
                 ) : (
                   <>
-                    <span className="mr-1 text-xs text-muted-foreground">
+                    <span className="mr-1 tabular-nums text-[11px] text-fg-subtle">
                       {editor.saving ? "Saving…" : editor.dirty ? "Unsaved changes" : "All changes saved"}
                     </span>
                     <Button
@@ -346,9 +344,9 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
                       <Filter className="mr-2 h-4 w-4" />
                       Filters
                       {editor.filters.length > 0 && (
-                        <Badge variant="outline" className="ml-2 text-[10px]">
+                        <span className="ml-2 tabular-nums text-[11px] text-fg-subtle">
                           {editor.filters.length}
-                        </Badge>
+                        </span>
                       )}
                     </Button>
                     <Button variant="outline" onClick={() => setAddOpen(true)}>
@@ -362,7 +360,7 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
                   </>
                 )}
                 <DropdownMenu>
-                  <DropdownMenuTrigger className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-border text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring">
+                  <DropdownMenuTrigger className="inline-flex size-9 items-center justify-center rounded-md border border-border-strong text-fg-subtle outline-none transition-colors duration-200 hover:bg-elev-2 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring">
                     <MoreVertical className="h-4 w-4" />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
@@ -388,9 +386,9 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
                       <History className="mr-2 h-4 w-4" />
                       History
                       {dashboard.publishedVersion !== null && (
-                        <Badge variant="outline" className="ml-2 border-ok text-[10px] text-ok">
+                        <StatusPill status="ok" className="ml-2 tabular-nums">
                           v{dashboard.publishedVersion} published
-                        </Badge>
+                        </StatusPill>
                       )}
                     </DropdownMenuItem>
                     {canManage && (
@@ -432,22 +430,26 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
             <div className={editing ? "flex flex-col gap-4 xl:flex-row" : undefined}>
               <div className="min-w-0 flex-1">
                 {editor.panels.length === 0 ? (
-                  <Card className="flex h-40 flex-col items-center justify-center border-2 border-dashed bg-transparent shadow-none">
-                    <LayoutDashboard className="mb-2 h-8 w-8 text-muted-foreground" />
-                    <p className="text-sm font-medium text-muted-foreground">No panels yet</p>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="mt-3"
-                      onClick={() => {
-                        setEditing(true);
-                        setAddOpen(true);
-                      }}
-                    >
-                      <Plus className="mr-2 h-4 w-4" />
-                      Add a chart
-                    </Button>
-                  </Card>
+                  <div className="surface-highlight rounded-xl border border-border bg-card">
+                    <EmptyState
+                      icon={<LayoutDashboard />}
+                      title="No panels yet"
+                      description="Add a chart, a KPI or a platform rollup to this page."
+                      action={
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setEditing(true);
+                            setAddOpen(true);
+                          }}
+                        >
+                          <Plus className="mr-2 size-3.5" />
+                          Add a chart
+                        </Button>
+                      }
+                    />
+                  </div>
                 ) : (
                   <DashboardGrid
                     panels={editor.panels}
@@ -563,18 +565,20 @@ function DashboardList({ onOpen }: { onOpen: (id: string) => void }) {
   const items = query.data?.items ?? [];
 
   return (
-    <div className="space-y-6 p-6">
-      <div className="flex items-center justify-between">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-3xl font-bold tracking-tight">Dashboards</h1>
-          <p className="text-muted-foreground">
+    <div className="space-y-5 p-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <Eyebrow>analytics · dashboards</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Dashboards</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
             Visualize your data with customizable dashboards. Make one of them the first page you see
             when you open the platform.
           </p>
         </div>
-        <Button onClick={() => setCreateOpen(true)}>
-          <Plus className="mr-2 h-4 w-4" />
-          Create Dashboard
+        {/* the one brand CTA on this screen */}
+        <Button className="cta" onClick={() => setCreateOpen(true)}>
+          <Plus className="mr-2 size-4" />
+          Create dashboard
         </Button>
       </div>
 
@@ -588,14 +592,14 @@ function DashboardList({ onOpen }: { onOpen: (id: string) => void }) {
         emptyText="Create a dashboard to start assembling panels."
         onRetry={() => query.refetch()}
       >
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           {items.map((d) => {
             const isFirstPage = firstPage.firstPageId === d.id;
             return (
               // A div, not a button: the card carries its own "first page"
               // action, and a button inside a button is not something a browser
               // agrees to render.
-              <div
+              <GlowCard
                 key={d.id}
                 role="button"
                 tabIndex={0}
@@ -606,43 +610,35 @@ function DashboardList({ onOpen }: { onOpen: (id: string) => void }) {
                     onOpen(d.id);
                   }
                 }}
-                className="flex cursor-pointer flex-col rounded-xl border border-border bg-card p-5 text-left transition-colors hover:bg-muted/50 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+                className="flex h-full cursor-pointer flex-col p-4 text-left focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none [&>div:last-child]:flex [&>div:last-child]:flex-1 [&>div:last-child]:flex-col"
               >
                 <div className="flex items-center gap-2">
-                  <LayoutDashboard className="h-4 w-4 shrink-0 text-muted-foreground" />
-                  <span className="truncate font-medium text-foreground">{d.name}</span>
-                  {d.publishedVersion !== null && (
-                    <Badge variant="outline" className="ml-auto border-primary text-primary">
-                      published
-                    </Badge>
-                  )}
-                  {d.shared && (
-                    <Badge variant="outline" className="border-ok text-ok">
-                      shared
-                    </Badge>
-                  )}
+                  <LayoutDashboard className="size-4 shrink-0 text-fg-subtle" />
+                  <span className="truncate text-[13px] font-medium text-foreground">{d.name}</span>
+                  <span className="ml-auto flex shrink-0 items-center gap-1.5">
+                    {d.publishedVersion !== null && <StatusPill status="ok">published</StatusPill>}
+                    {d.shared && <StatusPill status="info">shared</StatusPill>}
+                  </span>
                 </div>
                 {d.description && (
-                  <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{d.description}</p>
+                  <p className="mt-2 line-clamp-2 text-[13px] text-muted-foreground">{d.description}</p>
                 )}
-                <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <Badge variant="outline" className="text-xs">
-                    {d.panels.length} {d.panels.length === 1 ? "panel" : "panels"}
-                  </Badge>
+                <div className="mt-3 mb-4 flex flex-wrap items-center gap-1.5">
+                  <Meta parts={[`${d.panels.length} ${d.panels.length === 1 ? "panel" : "panels"}`]} />
                   {d.tags.slice(0, 3).map((t) => (
-                    <Badge key={t} variant="outline" className="text-xs">
+                    <Pill key={t} className="text-[11px]">
                       {t}
-                    </Badge>
+                    </Pill>
                   ))}
                 </div>
-                <div className="mt-4 flex items-center justify-between gap-2 border-t border-border/60 pt-3">
+                <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3">
                   {isFirstPage ? (
-                    <Badge variant="outline" className="border-primary text-primary">
-                      <Home className="mr-1 h-3 w-3" />
+                    <Pill className="gap-1 text-[11px]">
+                      <Home className="size-3 text-fg-subtle" />
                       first page
-                    </Badge>
+                    </Pill>
                   ) : (
-                    <span className="text-xs text-muted-foreground">Opens from the sidebar</span>
+                    <span className="text-[11px] text-fg-subtle">Opens from the sidebar</span>
                   )}
                   <Button
                     variant="ghost"
@@ -653,20 +649,20 @@ function DashboardList({ onOpen }: { onOpen: (id: string) => void }) {
                       void firstPage.setFirstPage(isFirstPage ? null : d.id);
                     }}
                   >
-                    <Home className="mr-1.5 h-3.5 w-3.5" />
+                    <Home className="mr-1.5 size-3.5" />
                     {isFirstPage ? "Unset" : "Set as first page"}
                   </Button>
                 </div>
-              </div>
+              </GlowCard>
             );
           })}
 
           <button
             onClick={() => setCreateOpen(true)}
-            className="flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-border bg-transparent text-muted-foreground transition-colors hover:bg-muted/50"
+            className="flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-border-strong bg-transparent text-fg-subtle transition-colors duration-200 hover:bg-elev-2 hover:text-foreground"
           >
-            <Plus className="mb-2 h-8 w-8" />
-            <p className="text-sm font-medium">New dashboard</p>
+            <Plus className="mb-2 size-5" />
+            <p className="text-[13px] font-medium">New dashboard</p>
           </button>
         </div>
       </QueryState>
@@ -695,7 +691,7 @@ export default function DashboardsPage() {
     <Suspense
       fallback={
         <div className="flex items-center justify-center py-24">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          <Loader2 className="size-5 animate-spin text-fg-subtle" />
         </div>
       }
     >

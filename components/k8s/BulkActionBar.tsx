@@ -14,10 +14,10 @@
 //      fail the other 39, so the result is a list of outcomes, not an error.
 
 import { useState } from "react";
-import { CheckCircle2, Loader2, PlayCircle, RefreshCw, Stethoscope, XCircle } from "lucide-react";
+import { Loader2, PlayCircle, RefreshCw, Stethoscope } from "lucide-react";
 
 import { toast } from "@/components/api/toast";
-import { Badge } from "@/components/ui/badge";
+import { Frame, Meta, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -87,10 +87,11 @@ export function BulkActionBar({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/40 bg-primary/5 px-4 py-3">
-        <Badge variant="outline" className="border-primary text-primary">
-          {selected.length} of {totalVisible} selected
-        </Badge>
+      <div className="surface-highlight flex flex-wrap items-center gap-2 rounded-lg border border-border-strong bg-card px-3 py-2 sm:px-4">
+        <span className="text-xs text-foreground">
+          <span className="tabular-nums">{selected.length}</span>
+          <span className="text-fg-subtle"> of {totalVisible} selected</span>
+        </span>
         <div className="flex-1" />
         <Button
           variant="outline"
@@ -99,9 +100,9 @@ export function BulkActionBar({
           onClick={() => run({ type: "sync" }, "Cache sync")}
         >
           {running === "Cache sync" ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            <Loader2 className="mr-2 size-3.5 animate-spin" />
           ) : (
-            <RefreshCw className="mr-2 h-4 w-4" />
+            <RefreshCw className="mr-2 size-3.5" />
           )}
           Sync cache
         </Button>
@@ -112,14 +113,14 @@ export function BulkActionBar({
           onClick={() => run({ type: "probe" }, "Health probe")}
         >
           {running === "Health probe" ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            <Loader2 className="mr-2 size-3.5 animate-spin" />
           ) : (
-            <Stethoscope className="mr-2 h-4 w-4" />
+            <Stethoscope className="mr-2 size-3.5" />
           )}
           Probe health
         </Button>
         <Button size="sm" disabled={running !== null} onClick={() => setOpOpen(true)}>
-          <PlayCircle className="mr-2 h-4 w-4" />
+          <PlayCircle className="mr-2 size-3.5" />
           Run operation
         </Button>
         <Button variant="ghost" size="sm" onClick={onClear}>
@@ -147,43 +148,43 @@ export function BulkActionBar({
 export function BulkResultList({ result, onDismiss }: { result: BulkResult; onDismiss: () => void }) {
   const rows = [...result.results].sort((a, b) => Number(a.ok) - Number(b.ok));
   return (
-    <div className="rounded-lg border border-border/60 bg-card">
-      <div className="flex items-center gap-2 border-b border-border/60 px-4 py-2 text-sm">
-        <span className="font-medium">
-          {result.dryRun ? "Dry run" : result.action} · {result.requested} cluster
-          {result.requested === 1 ? "" : "s"}
-        </span>
-        {!result.dryRun && (
-          <span className="text-muted-foreground">
-            {result.succeeded} ok · {result.failed} failed
-          </span>
-        )}
-        <div className="flex-1" />
-        <Button variant="ghost" size="sm" onClick={onDismiss}>
-          Dismiss
-        </Button>
-      </div>
-      <div className="max-h-64 divide-y divide-border/60 overflow-y-auto">
+    <Frame
+      crumbs={["kubernetes", "bulk", result.dryRun ? "dry run" : result.action]}
+      right={
+        <>
+          <Meta
+            parts={[
+              `${result.requested} cluster${result.requested === 1 ? "" : "s"}`,
+              result.dryRun ? null : `${result.succeeded} ok`,
+              result.dryRun ? null : `${result.failed} failed`,
+            ]}
+          />
+          <Button variant="ghost" size="xs" onClick={onDismiss}>
+            Dismiss
+          </Button>
+        </>
+      }
+      bodyClassName="p-1.5 sm:p-2"
+    >
+      <ul className="max-h-64 overflow-y-auto">
         {result.dryRun
           ? result.clusters.map((c) => (
-              <div key={c.id} className="flex items-center gap-2 px-4 py-2 text-sm">
-                <span className="font-medium">{c.name}</span>
-                <span className="text-muted-foreground">{c.status}</span>
-              </div>
+              <li key={c.id} className="flex h-9 items-center gap-3 rounded-md px-2 text-xs">
+                <span className="truncate text-foreground">{c.name}</span>
+                <span className="ml-auto tabular-nums text-[11px] text-fg-subtle">{c.status}</span>
+              </li>
             ))
           : rows.map((r) => (
-              <div key={r.clusterId} className="flex items-start gap-2 px-4 py-2 text-sm">
-                {r.ok ? (
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ok" />
-                ) : (
-                  <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
-                )}
-                <span className="font-medium">{r.name}</span>
-                {r.error && <span className="text-destructive">{r.error}</span>}
-              </div>
+              <li key={r.clusterId} className="flex min-h-9 items-center gap-3 rounded-md px-2 py-1.5 text-xs">
+                <StatusPill status={r.ok ? "ok" : "error"} className="w-[74px] justify-center">
+                  {r.ok ? "ok" : "failed"}
+                </StatusPill>
+                <span className="shrink-0 text-foreground">{r.name}</span>
+                {r.error && <span className="min-w-0 truncate text-[11px] text-error" title={r.error}>{r.error}</span>}
+              </li>
             ))}
-      </div>
-    </div>
+      </ul>
+    </Frame>
   );
 }
 
@@ -305,7 +306,7 @@ function BulkOperationDialog({
             Preview
           </Button>
           <Button disabled={!valid || busy} onClick={() => onRun(build(), false)}>
-            {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            {busy ? <Loader2 className="mr-2 size-3.5 animate-spin" /> : null}
             Run on {clusters}
           </Button>
         </DialogFooter>

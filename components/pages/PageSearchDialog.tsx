@@ -29,7 +29,7 @@ function Snippet({ snippet }: { snippet: string }) {
           return null;
         }
         return marked ? (
-          <mark key={i} className="bg-primary/20 text-foreground">
+          <mark key={i} className="rounded-sm bg-primary/20 text-foreground">
             {part}
           </mark>
         ) : (
@@ -111,19 +111,19 @@ export function PageSearchDialog({
               onMouseEnter={() => setActive(i)}
               onClick={() => go(hit.id)}
               className={cn(
-                "flex w-full items-start gap-2 rounded-lg px-2 py-2 text-left",
-                i === active ? "bg-accent" : "hover:bg-accent/50",
+                "flex w-full items-start gap-2 rounded-md px-2 py-2 text-left transition-colors",
+                i === active ? "bg-elev-3 text-foreground" : "hover:bg-elev-3",
               )}
             >
               <span className="mt-0.5 shrink-0 text-base leading-none">
                 {hit.icon?.kind === "emoji" ? (
                   hit.icon.value
                 ) : (
-                  <FileText className="h-4 w-4 text-muted-foreground" />
+                  <FileText className="h-4 w-4 text-fg-subtle" />
                 )}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm text-foreground">
+                <span className="block truncate text-[13px] text-foreground">
                   {hit.title || "Untitled"}
                 </span>
                 {hit.snippet && <Snippet snippet={hit.snippet} />}

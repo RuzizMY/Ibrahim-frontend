@@ -58,7 +58,7 @@ export function AddPropertyButton({
                   type="button"
                   disabled={create.isPending}
                   onClick={() => add(t)}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-muted focus-visible:bg-muted focus-visible:outline-none disabled:opacity-60"
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-elev-3 focus-visible:bg-muted focus-visible:outline-none disabled:opacity-60"
                 >
                   <Icon className="h-3.5 w-3.5 text-muted-foreground" />
                   {label}
@@ -67,7 +67,7 @@ export function AddPropertyButton({
             );
           })}
         </ul>
-        {create.isError && <p className="px-1 text-xs text-destructive">{create.error.message}</p>}
+        {create.isError && <p className="px-1 text-xs text-error">{create.error.message}</p>}
       </div>
     </Popover>
   );

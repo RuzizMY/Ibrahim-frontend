@@ -129,7 +129,7 @@ export function PlatformOptions({
             })}
           </SelectContent>
         </Select>
-        {def && <p className="text-[11px] text-muted-foreground">{def.hint}</p>}
+        {def && <p className="text-[11px] text-fg-subtle">{def.hint}</p>}
       </div>
 
       {meta && (
@@ -150,7 +150,7 @@ export function PlatformOptions({
               ))}
             </SelectContent>
           </Select>
-          <p className="text-[11px] text-muted-foreground">{meta.note}</p>
+          <p className="text-[11px] text-fg-subtle">{meta.note}</p>
         </div>
       )}
 

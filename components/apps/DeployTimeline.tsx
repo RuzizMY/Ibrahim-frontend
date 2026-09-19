@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { CanaryStrip } from "@/components/apps/CanaryStrip";
+import { StatusDot, StatusPill, type Status } from "@/components/ops";
 import { cn } from "@/lib/utils";
 import type {
   AppDeployEvent,
@@ -28,18 +29,18 @@ import type {
   TimelineAttempt,
 } from "@/lib/api/endpoints/applications";
 
-export const PHASE_META: Record<AppEventPhase, { label: string; icon: LucideIcon; tone: string }> = {
-  pending: { label: "Waiting", icon: Clock, tone: "text-muted-foreground" },
-  queued: { label: "Queued", icon: Clock, tone: "text-muted-foreground" },
-  building: { label: "Building", icon: Loader2, tone: "text-warn" },
-  testing: { label: "Testing", icon: Loader2, tone: "text-warn" },
-  packaging: { label: "Packaging", icon: Package, tone: "text-warn" },
-  deploying: { label: "Deploying", icon: Rocket, tone: "text-warn" },
-  health_check: { label: "Health check", icon: Stethoscope, tone: "text-warn" },
-  success: { label: "Live", icon: Check, tone: "text-ok" },
-  failed: { label: "Failed", icon: X, tone: "text-destructive" },
-  canceled: { label: "Canceled", icon: TriangleAlert, tone: "text-muted-foreground" },
-  rolled_back: { label: "Rolled back", icon: Undo2, tone: "text-muted-foreground" },
+export const PHASE_META: Record<AppEventPhase, { label: string; icon: LucideIcon; tone: Status }> = {
+  pending: { label: "waiting", icon: Clock, tone: "neutral" },
+  queued: { label: "queued", icon: Clock, tone: "neutral" },
+  building: { label: "building", icon: Loader2, tone: "deploy" },
+  testing: { label: "testing", icon: Loader2, tone: "deploy" },
+  packaging: { label: "packaging", icon: Package, tone: "deploy" },
+  deploying: { label: "deploying", icon: Rocket, tone: "deploy" },
+  health_check: { label: "health check", icon: Stethoscope, tone: "deploy" },
+  success: { label: "live", icon: Check, tone: "ok" },
+  failed: { label: "failed", icon: X, tone: "error" },
+  canceled: { label: "canceled", icon: TriangleAlert, tone: "neutral" },
+  rolled_back: { label: "rolled back", icon: Undo2, tone: "neutral" },
 };
 
 const IN_FLIGHT: AppEventPhase[] = ["queued", "building", "testing", "packaging", "deploying", "health_check"];
@@ -65,12 +66,11 @@ function labelFor(event: AppDeployEvent): string {
 
 export function PhaseBadge({ phase, className }: { phase: AppEventPhase; className?: string }) {
   const meta = PHASE_META[phase] ?? PHASE_META.pending;
-  const Icon = meta.icon;
   return (
-    <span className={cn("inline-flex items-center gap-1.5 text-xs", meta.tone, className)}>
-      <Icon className={cn("h-3.5 w-3.5", isInFlight(phase) && meta.icon === Loader2 && "animate-spin")} />
+    <StatusPill status={meta.tone} className={cn("gap-1.5", className)}>
+      {isInFlight(phase) && <StatusDot status={meta.tone} pulse />}
       {meta.label}
-    </span>
+    </StatusPill>
   );
 }
 
@@ -80,32 +80,32 @@ function EventRow({ event, last }: { event: AppDeployEvent; last: boolean }) {
   const dur = duration(event.durationMs);
 
   return (
-    <div className="relative flex gap-3 pb-4 last:pb-0">
+    <div className="relative flex gap-3 pb-3.5 last:pb-0">
       {/* rail */}
-      {!last && <span className="absolute left-[7px] top-5 h-full w-px bg-border" />}
+      {!last && <span className="absolute left-[5px] top-4 h-full w-px bg-border" />}
       <span
         className={cn(
-          "relative z-10 mt-1 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border-2 bg-background",
+          "relative z-10 mt-[5px] flex size-[11px] shrink-0 items-center justify-center rounded-full border-2 bg-elev-2",
           failed
-            ? "border-destructive"
+            ? "border-error"
             : running
-              ? "border-warn"
+              ? "border-deploy"
               : event.status === "skipped"
-                ? "border-muted-foreground/40"
+                ? "border-fg-subtle/40"
                 : "border-ok"
         )}
       >
-        {running && <CircleDot className="h-2 w-2 animate-pulse text-warn" />}
+        {running && <CircleDot className="size-1.5 animate-pulse-dot text-deploy" />}
       </span>
 
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-2">
-          <span className={cn("text-sm", failed && "text-destructive")}>{labelFor(event)}</span>
-          {dur && <span className="text-xs text-muted-foreground">{dur}</span>}
-          <span className="ml-auto text-xs text-muted-foreground/70">{clockTime(event.at)}</span>
+          <span className={cn("text-[13px]", failed ? "text-error" : "text-foreground")}>{labelFor(event)}</span>
+          {dur && <span className="tabular-nums text-[11px] text-fg-subtle">{dur}</span>}
+          <span className="ml-auto tabular-nums text-[11px] text-fg-subtle">{clockTime(event.at)}</span>
         </div>
         {typeof event.data?.sha === "string" && (
-          <div className="font-mono text-xs text-muted-foreground">{String(event.data.sha).slice(0, 7)}</div>
+          <div className="tabular-nums text-[11px] text-fg-subtle">{String(event.data.sha).slice(0, 7)}</div>
         )}
       </div>
     </div>
@@ -122,29 +122,28 @@ export function DeployTimeline({
   max?: number;
 }) {
   if (attempts.length === 0) {
-    return <p className="py-6 text-center text-sm text-muted-foreground">{emptyText}</p>;
+    return <p className="py-6 text-center text-[13px] text-fg-subtle">{emptyText}</p>;
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {attempts.slice(0, max).map((attempt, i) => {
-        const meta = PHASE_META[attempt.phase] ?? PHASE_META.pending;
         const total =
           attempt.finishedAt != null
             ? new Date(attempt.finishedAt).getTime() - new Date(attempt.startedAt).getTime()
             : null;
         return (
-          <div key={attempt.runId ?? attempt.deploymentId ?? attempt.startedAt} className="space-y-3">
+          <div key={attempt.runId ?? attempt.deploymentId ?? attempt.startedAt} className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <PhaseBadge phase={attempt.phase} />
-              <span className="text-xs text-muted-foreground">
+              <span className="tabular-nums text-[11px] text-fg-subtle">
                 {i === 0 ? "Latest attempt" : new Date(attempt.startedAt).toLocaleString()}
               </span>
               {total != null && (
-                <span className="ml-auto text-xs text-muted-foreground">{duration(total)} total</span>
+                <span className="ml-auto tabular-nums text-[11px] text-fg-subtle">{duration(total)} total</span>
               )}
             </div>
-            <div className={cn("rounded-xl border p-4", meta.tone.includes("destructive") && "border-destructive/40")}>
+            <div className="rounded-lg border border-border bg-elev-2 p-3.5">
               {attempt.events.map((event, idx) => (
                 <EventRow key={event.id} event={event} last={idx === attempt.events.length - 1} />
               ))}

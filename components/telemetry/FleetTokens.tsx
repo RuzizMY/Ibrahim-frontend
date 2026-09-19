@@ -18,12 +18,11 @@
 // section (PLAN_7 T4).
 
 import { useState } from "react";
-import { Layers, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 import { toast } from "@/components/api/toast";
-import { Badge } from "@/components/ui/badge";
+import { Frame, Meta, Pill, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -54,68 +53,69 @@ export function FleetTokens() {
 
   return (
     <>
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Layers className="h-4 w-4 text-primary" />
-            Fleet enrollment tokens
-          </CardTitle>
-          <CardDescription>
-            Reusable credentials that mint a node row per host. Revoking stops new hosts from
-            enrolling; the ones already enrolled keep their own agent tokens and keep reporting.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-2">
+      <Frame
+        crumbs={["fleet", "enrollment tokens"]}
+        right={<Meta parts={[`${items.length} token${items.length === 1 ? "" : "s"}`]} />}
+      >
+        <p className="text-[13px] text-muted-foreground">
+          Reusable credentials that mint a node row per host. Revoking stops new hosts from
+          enrolling; the ones already enrolled keep their own agent tokens and keep reporting.
+        </p>
+        <ul className="-mx-3 divide-y divide-border border-t border-border sm:-mx-4">
           {items.map((token) => (
-            <div
+            <li
               key={token.id}
-              className="flex flex-wrap items-center gap-3 rounded-md border border-border/60 p-3"
+              className="flex flex-wrap items-center gap-3 px-3 py-2.5 transition-colors duration-200 hover:bg-elev-3 sm:px-4"
             >
+              <StatusPill
+                status={token.active ? "ok" : token.revokedAt ? "error" : "neutral"}
+                className="w-[74px] justify-center"
+              >
+                {token.active
+                  ? "active"
+                  : token.revokedAt
+                    ? "revoked"
+                    : token.remaining === 0
+                      ? "exhausted"
+                      : "expired"}
+              </StatusPill>
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="flex items-center gap-2">
-                  <span className="truncate text-sm font-medium">{token.name}</span>
-                  {token.active ? (
-                    <Badge variant="outline" className="border-ok text-ok">
-                      active
-                    </Badge>
-                  ) : (
-                    <Badge variant="outline" className="border-border/60 text-muted-foreground">
-                      {token.revokedAt ? "revoked" : token.remaining === 0 ? "exhausted" : "expired"}
-                    </Badge>
-                  )}
-                  {token.environment && (
-                    <Badge variant="outline" className="border-border/60 text-muted-foreground">
-                      {token.environment}
-                    </Badge>
-                  )}
+                  <span className="truncate text-xs text-foreground">{token.name}</span>
+                  {token.environment && <Pill className="py-0 text-[11px]">{token.environment}</Pill>}
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  {token.uses} host{token.uses === 1 ? "" : "s"} enrolled
-                  {token.maxUses == null ? " · no cap" : ` of ${token.maxUses}`}
-                  {token.expiresAt
-                    ? ` · expires ${new Date(token.expiresAt).toLocaleDateString()}`
-                    : " · never expires"}
-                  {token.lastUsedAt
-                    ? ` · last used ${new Date(token.lastUsedAt).toLocaleString()}`
-                    : " · never used"}
-                </p>
+                <Meta
+                  className="block truncate"
+                  parts={[
+                    `${token.uses} host${token.uses === 1 ? "" : "s"} enrolled${
+                      token.maxUses == null ? "" : ` of ${token.maxUses}`
+                    }`,
+                    token.maxUses == null ? "no cap" : null,
+                    token.expiresAt
+                      ? `expires ${new Date(token.expiresAt).toLocaleDateString()}`
+                      : "never expires",
+                    token.lastUsedAt
+                      ? `last used ${new Date(token.lastUsedAt).toLocaleString()}`
+                      : "never used",
+                  ]}
+                />
               </div>
               {token.active && (
                 <Button variant="outline" size="sm" onClick={() => setConfirming(token)}>
                   Revoke
                 </Button>
               )}
-            </div>
+            </li>
           ))}
-        </CardContent>
-      </Card>
+        </ul>
+      </Frame>
 
       <Dialog open={!!confirming} onOpenChange={(open) => !open && setConfirming(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Revoke &ldquo;{confirming?.name}&rdquo;?</DialogTitle>
           </DialogHeader>
-          <div className="space-y-2 text-sm text-muted-foreground">
+          <div className="space-y-2 text-[13px] text-muted-foreground">
             <p>
               No host will be able to enroll with this token again, including one re-imaged from
               a template that still carries it — it will boot and fail to register.
@@ -135,7 +135,7 @@ export function FleetTokens() {
               disabled={revoke.isPending}
               onClick={() => confirming && doRevoke(confirming)}
             >
-              {revoke.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+              {revoke.isPending && <Loader2 className="size-3.5 animate-spin" />}
               Revoke token
             </Button>
           </DialogFooter>

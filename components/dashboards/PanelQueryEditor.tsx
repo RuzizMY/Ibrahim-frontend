@@ -83,11 +83,11 @@ export function PanelQueryEditor({ datasetId, value, onChange }: PanelQueryEdito
   const enabled = model !== null;
 
   return (
-    <div className="space-y-3 rounded-md border border-border p-3">
+    <div className="space-y-3 rounded-lg border border-border bg-elev-2 p-3.5">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <Label className="text-xs">Aggregate in the database</Label>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
+          <Label className="text-xs font-medium text-foreground">Aggregate in the database</Label>
+          <p className="mt-0.5 text-[11px] text-fg-subtle">
             {enabled
               ? "The server groups and orders these fields before anything is drawn."
               : "Off — the panel charts the dataset's own result as it comes back."}
@@ -97,8 +97,8 @@ export function PanelQueryEditor({ datasetId, value, onChange }: PanelQueryEdito
           type="button"
           onClick={() => onChange(enabled ? null : { dimensions: [], metrics: [] })}
           className={cn(
-            "shrink-0 cursor-pointer rounded-md border px-2 py-1 text-[11px] transition-colors",
-            enabled ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted",
+            "shrink-0 cursor-pointer rounded-md border px-2 py-1 text-[11px] transition-colors duration-200",
+            enabled ? "border-border-strong bg-elev-3 text-foreground" : "border-border text-fg-subtle hover:text-foreground",
           )}
         >
           {enabled ? "On" : "Off"}
@@ -108,14 +108,14 @@ export function PanelQueryEditor({ datasetId, value, onChange }: PanelQueryEdito
       {enabled && (
         <>
           {fields.length === 0 && !fieldsQuery.isLoading && (
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[11px] text-fg-subtle">
               This dataset has no fields yet — define them under Datasets → Fields, or derive them from
               a run.
             </p>
           )}
 
           <div className="space-y-1.5">
-            <Label className="text-xs">Group by</Label>
+            <Label className="text-[11px] font-normal text-fg-subtle">Group by</Label>
             <div className="flex flex-wrap gap-1.5">
               {dimensions.map((field) => {
                 const chosen = selectedDimensions.find((d) => d.field === field.key);
@@ -125,10 +125,10 @@ export function PanelQueryEditor({ datasetId, value, onChange }: PanelQueryEdito
                     type="button"
                     onClick={() => toggleDimension(field)}
                     className={cn(
-                      "cursor-pointer rounded-md border px-2 py-1 text-[11px] transition-colors",
+                      "cursor-pointer rounded-md border px-2 py-1 text-[11px] transition-colors duration-200",
                       chosen
-                        ? "border-primary bg-primary/10 text-primary"
-                        : "border-border text-muted-foreground hover:bg-muted",
+                        ? "border-border-strong bg-elev-3 text-foreground"
+                        : "border-border text-fg-subtle hover:text-foreground",
                     )}
                   >
                     {field.label}
@@ -140,7 +140,7 @@ export function PanelQueryEditor({ datasetId, value, onChange }: PanelQueryEdito
               .filter((d) => DATE_TYPES.has(fields.find((f) => f.key === d.field)?.semanticType ?? ""))
               .map((dimension) => (
                 <div key={dimension.field} className="flex items-center gap-2">
-                  <span className="w-24 shrink-0 truncate text-[11px] text-muted-foreground">
+                  <span className="w-24 shrink-0 truncate text-[11px] text-fg-subtle">
                     {dimension.field}
                   </span>
                   <Select
@@ -171,7 +171,7 @@ export function PanelQueryEditor({ datasetId, value, onChange }: PanelQueryEdito
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs">Measure</Label>
+            <Label className="text-[11px] font-normal text-fg-subtle">Measure</Label>
             <div className="flex flex-wrap gap-1.5">
               {metrics.map((field) => {
                 const chosen = selectedMetrics.find((m) => m.field === field.key);
@@ -181,10 +181,10 @@ export function PanelQueryEditor({ datasetId, value, onChange }: PanelQueryEdito
                     type="button"
                     onClick={() => toggleMetric(field)}
                     className={cn(
-                      "cursor-pointer rounded-md border px-2 py-1 text-[11px] transition-colors",
+                      "cursor-pointer rounded-md border px-2 py-1 text-[11px] transition-colors duration-200",
                       chosen
-                        ? "border-primary bg-primary/10 text-primary"
-                        : "border-border text-muted-foreground hover:bg-muted",
+                        ? "border-border-strong bg-elev-3 text-foreground"
+                        : "border-border text-fg-subtle hover:text-foreground",
                     )}
                   >
                     {field.label}
@@ -194,7 +194,7 @@ export function PanelQueryEditor({ datasetId, value, onChange }: PanelQueryEdito
             </div>
             {selectedMetrics.map((metric) => (
               <div key={metric.field} className="flex items-center gap-2">
-                <span className="w-24 shrink-0 truncate text-[11px] text-muted-foreground">
+                <span className="w-24 shrink-0 truncate text-[11px] text-fg-subtle">
                   {metric.field}
                 </span>
                 <Select
@@ -224,7 +224,7 @@ export function PanelQueryEditor({ datasetId, value, onChange }: PanelQueryEdito
 
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1.5">
-              <Label className="text-xs">Sort by</Label>
+              <Label className="text-[11px] font-normal text-fg-subtle">Sort by</Label>
               <Select
                 value={orderKey || null}
                 onValueChange={(v) =>
@@ -244,7 +244,7 @@ export function PanelQueryEditor({ datasetId, value, onChange }: PanelQueryEdito
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Direction</Label>
+              <Label className="text-[11px] font-normal text-fg-subtle">Direction</Label>
               <Select
                 value={orderDirection}
                 onValueChange={(v) =>
@@ -265,7 +265,7 @@ export function PanelQueryEditor({ datasetId, value, onChange }: PanelQueryEdito
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs">Row limit</Label>
+            <Label className="text-[11px] font-normal text-fg-subtle">Row limit</Label>
             <Input
               value={model?.limit ?? ""}
               placeholder="500"

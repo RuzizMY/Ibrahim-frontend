@@ -43,7 +43,7 @@ import type {
   VizPanelConfig,
 } from "@/lib/viz-types";
 import { AlertCircle } from "lucide-react";
-import { chartGrid, chartTooltip } from "@/lib/chart-theme";
+import { chartAxis, chartBar, chartGrid, chartLabel, chartLine, chartPolarAxis, chartTooltip } from "@/lib/chart-theme";
 
 // Slot order is the CVD-safety mechanism (see globals.css) — assigned by the
 // metric's position in the dataset, so a filtered view never repaints survivors.
@@ -64,12 +64,7 @@ const TOOLTIP_STYLE = {
   labelStyle: chartTooltip.labelStyle,
 } as const;
 
-const AXIS_PROPS = {
-  stroke: "var(--fg-subtle)",
-  fontSize: 11,
-    tickLine: false,
-  axisLine: false,
-} as const;
+const AXIS_PROPS = chartAxis;
 
 export function seriesColor(dataset: VizDataset, key: string, palette?: string[]): string {
   const metrics = dataset.fields.filter((f) => f.kind === "metric");
@@ -174,8 +169,8 @@ export function ChartRenderer({
       <div className={cn("grid gap-4", seriesKeys.length > 2 ? "md:grid-cols-3" : "md:grid-cols-2")}>
         {visibleKeys.map((key) => (
           <div key={key} className="space-y-1">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: seriesColor(dataset, key, config.colors) }} />
+            <div className="flex items-center gap-1.5 text-[11px] text-fg-subtle">
+              <span className="size-1.5 rounded-full shrink-0" style={{ backgroundColor: seriesColor(dataset, key, config.colors) }} />
               {fieldLabel(dataset, key)}
             </div>
             <div style={{ height: Math.max(height - 60, 140) }}>
@@ -213,16 +208,16 @@ export function ChartRenderer({
                 type="button"
                 onClick={() => toggle(key)}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs transition-colors",
-                  off ? "text-muted-foreground/50 line-through" : "text-foreground hover:bg-muted"
+                  "flex items-center gap-1.5 rounded-full border border-border bg-elev-2 px-2.5 py-0.5 text-[11px] transition-colors duration-200",
+                  off ? "text-fg-subtle/60 line-through" : "text-muted-foreground hover:border-border-strong hover:text-foreground"
                 )}
               >
                 <span
-                  className={cn("h-2 w-2 rounded-full shrink-0", off && "opacity-30")}
+                  className={cn("size-1.5 rounded-full shrink-0", off && "opacity-30")}
                   style={{ backgroundColor: seriesColor(dataset, key, config.colors) }}
                 />
                 {fieldLabel(dataset, key)}
-                {compare === "normalized" && <span className="text-muted-foreground">% of max</span>}
+                {compare === "normalized" && <span className="text-fg-subtle">% of max</span>}
               </button>
             );
           })}
@@ -349,7 +344,7 @@ function chartChrome(config: VizPanelConfig, xKey: string, normalized: boolean) 
       <XAxis
         dataKey={xKey}
         {...AXIS_PROPS}
-        label={axis.xLabel ? { value: axis.xLabel, position: "insideBottom", offset: -2, fontSize: 11, fill: "var(--muted-foreground)" } : undefined}
+        label={axis.xLabel ? { value: axis.xLabel, position: "insideBottom", offset: -2, ...chartLabel } : undefined}
       />
     ),
     yAxis: axis.hideY ? null : (
@@ -357,7 +352,7 @@ function chartChrome(config: VizPanelConfig, xKey: string, normalized: boolean) 
         {...AXIS_PROPS}
         domain={domain}
         unit={normalized ? "%" : undefined}
-        label={axis.yLabel ? { value: axis.yLabel, angle: -90, position: "insideLeft", fontSize: 11, fill: "var(--muted-foreground)" } : undefined}
+        label={axis.yLabel ? { value: axis.yLabel, angle: -90, position: "insideLeft", ...chartLabel } : undefined}
       />
     ),
     tooltip:
@@ -412,12 +407,10 @@ function CartesianBody({
               dataKey={k}
               name={nameOf(k)}
               stroke={color(k)}
-              strokeWidth={2}
-              dot={false}
-              activeDot={{ r: 4 }}
+              {...chartLine}
             >
               {showLabels && (
-                <LabelList dataKey={k} position="top" style={{ fontSize: 10, fill: "var(--muted-foreground)" }} />
+                <LabelList dataKey={k} position="top" style={chartLabel} />
               )}
             </Line>
           ))}
@@ -443,7 +436,7 @@ function CartesianBody({
               stroke={color(k)}
               fill={color(k)}
               fillOpacity={0.15}
-              strokeWidth={2}
+              {...chartLine}
             />
           ))}
         </AreaChart>
@@ -470,10 +463,10 @@ function CartesianBody({
             // 2px surface gap between stacked segments / adjacent bars
             stroke="var(--card)"
             strokeWidth={stacked ? 1 : 0}
-            radius={!stacked || i === keys.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]}
+            radius={!stacked || i === keys.length - 1 ? chartBar.radius : [0, 0, 0, 0]}
           >
             {showLabels && (
-              <LabelList dataKey={k} position="top" style={{ fontSize: 10, fill: "var(--muted-foreground)" }} />
+              <LabelList dataKey={k} position="top" style={chartLabel} />
             )}
           </Bar>
         ))}
@@ -532,7 +525,7 @@ function ComboBody({
           }
           label={
             axisConfig.yLabel
-              ? { value: axisConfig.yLabel, angle: -90, position: "insideLeft", fontSize: 11, fill: "var(--muted-foreground)" }
+              ? { value: axisConfig.yLabel, angle: -90, position: "insideLeft", ...chartLabel }
               : undefined
           }
         />
@@ -546,10 +539,10 @@ function ComboBody({
             name={fieldLabel(dataset, k)}
             fill={color(k)}
             maxBarSize={32}
-            radius={[4, 4, 0, 0]}
+            {...chartBar}
           >
             {showLabels && (
-              <LabelList dataKey={k} position="top" style={{ fontSize: 10, fill: "var(--muted-foreground)" }} />
+              <LabelList dataKey={k} position="top" style={chartLabel} />
             )}
           </Bar>
         ))}
@@ -561,9 +554,7 @@ function ComboBody({
             dataKey={k}
             name={fieldLabel(dataset, k)}
             stroke={color(k)}
-            strokeWidth={2}
-            dot={false}
-            activeDot={{ r: 4 }}
+            {...chartLine}
           />
         ))}
       </ComposedChart>
@@ -636,18 +627,18 @@ function ScatterBody({
   return (
     <ResponsiveContainer width="100%" height="100%">
       <ScatterChart margin={{ top: 10, right: 10, bottom: 5, left: 0 }}>
-        <CartesianGrid stroke="var(--grid-line)" />
+        <CartesianGrid {...chartGrid} />
         <XAxis type="number" dataKey="x" name={fieldLabel(dataset, xMetric)} {...AXIS_PROPS} />
         <YAxis type="number" dataKey="y" name={fieldLabel(dataset, yMetric)} {...AXIS_PROPS} />
         {zMetric && <ZAxis type="number" dataKey="z" range={[60, 400]} name={fieldLabel(dataset, zMetric)} />}
         <Tooltip
           {...TOOLTIP_STYLE}
-          cursor={{ strokeDasharray: "3 3", stroke: "var(--muted-foreground)" }}
+          cursor={{ strokeDasharray: "3 3", stroke: "var(--border-strong)" }}
           formatter={(value, name) => [String(value), String(name)]}
           labelFormatter={() => ""}
         />
         <Scatter data={data} fill="var(--chart-1)" fillOpacity={0.8} stroke="var(--card)" strokeWidth={2}>
-          <LabelList dataKey="name" position="top" style={{ fontSize: 10, fill: "var(--muted-foreground)" }} />
+          <LabelList dataKey="name" position="top" style={chartLabel} />
         </Scatter>
       </ScatterChart>
     </ResponsiveContainer>
@@ -669,8 +660,8 @@ function RadarBody({
     <ResponsiveContainer width="100%" height="100%">
       <RadarChart data={rows} outerRadius="75%">
         <PolarGrid stroke="var(--grid-line)" />
-        <PolarAngleAxis dataKey={xKey} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} />
-        <PolarRadiusAxis tick={{ fill: "var(--muted-foreground)", fontSize: 10 }} stroke="var(--border)" />
+        <PolarAngleAxis dataKey={xKey} tick={chartPolarAxis.tick} />
+        <PolarRadiusAxis {...chartPolarAxis} />
         <Tooltip {...TOOLTIP_STYLE} />
         {keys.map((k) => (
           <Radar
@@ -714,9 +705,9 @@ function RadialBody({
           dataKey="value"
           onClick={(entry: { name?: string }) => entry?.name && onMarkClick?.(entry.name)}
           className={onMarkClick ? "cursor-pointer" : undefined}
-          background={{ fill: "var(--muted)" }}
+          background={{ fill: "var(--elev-3)" }}
           cornerRadius={4}
-          label={{ position: "insideStart", fill: "var(--foreground)", fontSize: 10 }}
+          label={{ position: "insideStart", fill: "var(--foreground)", fontSize: 11 }}
         />
       </RadialBarChart>
     </ResponsiveContainer>
@@ -817,7 +808,7 @@ function FunnelBody({
           onClick={(entry: { name?: string }) => entry?.name && onMarkClick?.(entry.name)}
           className={onMarkClick ? "cursor-pointer" : undefined}
         >
-          <LabelList position="right" dataKey="name" style={{ fontSize: 11, fill: "var(--muted-foreground)" }} />
+          <LabelList position="right" dataKey="name" style={chartLabel} />
           <LabelList position="center" dataKey="value" style={{ fontSize: 11, fill: "var(--primary-foreground)", fontWeight: 600 }} />
         </Funnel>
       </FunnelChart>
@@ -847,7 +838,7 @@ function HeatmapBody({
       >
         <div />
         {keys.map((k) => (
-          <div key={k} className="px-1 py-1 text-center text-muted-foreground">
+          <div key={k} className="px-1 py-1 text-center text-[11px] text-fg-subtle">
             {fieldLabel(dataset, k)}
           </div>
         ))}
@@ -886,9 +877,9 @@ function HeatmapBody({
 
 function VizMessage({ text }: { text: string }) {
   return (
-    <div className="flex h-full min-h-40 w-full flex-col items-center justify-center gap-2 text-muted-foreground">
-      <AlertCircle className="h-6 w-6" />
-      <p className="text-sm">{text}</p>
+    <div className="flex h-full min-h-40 w-full flex-col items-center justify-center gap-2 text-fg-subtle">
+      <AlertCircle className="size-5" />
+      <p className="text-[13px] text-muted-foreground">{text}</p>
     </div>
   );
 }

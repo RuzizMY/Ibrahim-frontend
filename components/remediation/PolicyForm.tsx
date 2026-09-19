@@ -11,21 +11,14 @@
 //   2. The blast radius is shown as node names, not as a selector. "roleTag: web"
 //      reads as harmless right up until it matches forty hosts.
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowDown, Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "@/components/api/toast";
 
-import { Badge } from "@/components/ui/badge";
+import { Frame, Panel, Pill, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -35,7 +28,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { useAlertRules } from "@/hooks/api/useAlerts";
 import { useInfraNodes } from "@/hooks/api/useInfra";
@@ -59,7 +51,32 @@ import {
   type StepFailureMode,
   type VerifyAction,
 } from "@/lib/api/endpoints/remediation";
+import { useWorkspaceSlug } from "@/lib/auth-store";
 import { cn } from "@/lib/utils";
+
+/** Field label: 11px subtle, plain case (STYLING_WEB.md §3.2). */
+const lblCls = "text-[11px] font-normal text-fg-subtle";
+
+/** One form section — a nested panel with a 13px title and an optional help line. */
+function Section({
+  title,
+  help,
+  className,
+  children,
+}: {
+  title: string;
+  help?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Panel>
+      <p className="text-[13px] font-medium text-foreground">{title}</p>
+      {help && <p className="mt-0.5 text-[11px] text-fg-subtle">{help}</p>}
+      <div className={cn("mt-3", className)}>{children}</div>
+    </Panel>
+  );
+}
 
 /** `logs` streams and never posts a result, so a policy could not observe it. */
 const STEP_ACTIONS: Exclude<CommandAction, "logs">[] = [
@@ -134,8 +151,8 @@ function ParamsField({
   const [bad, setBad] = useState(false);
 
   return (
-    <div className="space-y-1">
-      <Label className="text-xs text-muted-foreground">Params</Label>
+    <div className="space-y-1.5">
+      <Label className={lblCls}>Params</Label>
       <Input
         value={raw}
         onChange={(e) => {
@@ -149,9 +166,9 @@ function ParamsField({
           }
         }}
         placeholder={hint}
-        className={cn("font-mono text-xs", bad && "border-destructive")}
+        className={cn("font-mono text-xs", bad && "border-error")}
       />
-      <p className="text-[11px] text-muted-foreground">
+      <p className={cn("text-[11px]", bad ? "text-error" : "text-fg-subtle")}>
         {bad ? "Invalid JSON" : hint}
       </p>
     </div>
@@ -174,36 +191,30 @@ function StepCard({
     DUAL_CONTROL_ACTIONS.includes(step.action as CommandAction);
 
   return (
-    <div className="rounded-lg border border-border/60 bg-muted/30 p-3 space-y-3">
+    <div className="space-y-3 rounded-lg border border-border bg-card p-3.5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+          <span className="inline-flex size-5 items-center justify-center rounded-md bg-elev-3 tabular-nums text-[11px] text-muted-foreground">
             {index + 1}
           </span>
-          <Badge variant="outline">{step.type}</Badge>
-          {rce && (
-            <Badge
-              variant="outline"
-              className="border-destructive text-destructive"
-            >
-              dual control
-            </Badge>
-          )}
+          <Pill className="px-2 py-0 text-[11px]">{step.type}</Pill>
+          {rce && <StatusPill status="error">dual control</StatusPill>}
         </div>
         <Button
           variant="ghost"
-          size="icon"
+          size="icon-sm"
+          className="hover:bg-error/12 hover:text-error"
           onClick={onRemove}
           aria-label="Remove step"
         >
-          <Trash2 className="h-4 w-4" />
+          <Trash2 className="size-3.5" />
         </Button>
       </div>
 
       {step.type === "command" && (
         <div className="grid gap-3 md:grid-cols-2">
-          <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground">Action</Label>
+          <div className="space-y-1.5">
+            <Label className={lblCls}>Action</Label>
             <Select
               value={step.action}
               onValueChange={(v) =>
@@ -230,8 +241,8 @@ function StepCard({
             onChange={(params) => onChange({ ...step, params })}
             hint='e.g. {"service":"nginx"}'
           />
-          <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground">
+          <div className="space-y-1.5">
+            <Label className={lblCls}>
               Wait for result (s)
             </Label>
             <Input
@@ -247,8 +258,8 @@ function StepCard({
               }
             />
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground">On failure</Label>
+          <div className="space-y-1.5">
+            <Label className={lblCls}>On failure</Label>
             <Select
               value={step.onFailure}
               onValueChange={(v) =>
@@ -271,7 +282,7 @@ function StepCard({
             </Select>
           </div>
           {rce && (
-            <p className="md:col-span-2 text-[11px] text-destructive">
+            <p className="text-[11px] text-error md:col-span-2">
               This action needs a second approver on the node policy. A policy
               has no approver to name, so the step will fail closed unless dual
               control is disabled for it on the node.
@@ -281,8 +292,8 @@ function StepCard({
       )}
 
       {step.type === "wait" && (
-        <div className="space-y-1 md:w-48">
-          <Label className="text-xs text-muted-foreground">Seconds</Label>
+        <div className="space-y-1.5 md:w-48">
+          <Label className={lblCls}>Seconds</Label>
           <Input
             type="number"
             min={1}
@@ -297,8 +308,8 @@ function StepCard({
 
       {step.type === "verify" && (
         <div className="grid gap-3 md:grid-cols-2">
-          <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground">Check</Label>
+          <div className="space-y-1.5">
+            <Label className={lblCls}>Check</Label>
             <Select
               value={step.action}
               onValueChange={(v) =>
@@ -325,8 +336,8 @@ function StepCard({
             onChange={(params) => onChange({ ...step, params })}
             hint='e.g. {"service":"nginx"}'
           />
-          <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground">
+          <div className="space-y-1.5">
+            <Label className={lblCls}>
               stdout matches (regex)
             </Label>
             <Input
@@ -345,8 +356,8 @@ function StepCard({
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">Retries</Label>
+            <div className="space-y-1.5">
+              <Label className={lblCls}>Retries</Label>
               <Input
                 type="number"
                 min={0}
@@ -357,8 +368,8 @@ function StepCard({
                 }
               />
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">
+            <div className="space-y-1.5">
+              <Label className={lblCls}>
                 Interval (s)
               </Label>
               <Input
@@ -375,8 +386,8 @@ function StepCard({
               />
             </div>
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground">On failure</Label>
+          <div className="space-y-1.5">
+            <Label className={lblCls}>On failure</Label>
             <Select
               value={step.onFailure}
               onValueChange={(v) =>
@@ -403,26 +414,26 @@ function StepCard({
 
       {step.type === "notify" && (
         <div className="grid gap-3 md:grid-cols-2">
-          <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground">
+          <div className="space-y-1.5">
+            <Label className={lblCls}>
               Connector source id
             </Label>
             <Input
               value={step.sourceId}
               onChange={(e) => onChange({ ...step, sourceId: e.target.value })}
               placeholder="email_smtp / resend / telegram data source"
-              className="font-mono text-xs"
+              className="text-xs"
             />
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground">Subject</Label>
+          <div className="space-y-1.5">
+            <Label className={lblCls}>Subject</Label>
             <Input
               value={step.subject}
               onChange={(e) => onChange({ ...step, subject: e.target.value })}
             />
           </div>
-          <div className="md:col-span-2 space-y-1">
-            <Label className="text-xs text-muted-foreground">
+          <div className="space-y-1.5 md:col-span-2">
+            <Label className={lblCls}>
               Message —{" "}
               {
                 "{{policy.name}} {{node.name}} {{trigger.kind}} {{execution.id}}"
@@ -456,18 +467,18 @@ function StepList({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <Label>{title}</Label>
+        <Label className={lblCls}>{title}</Label>
         <div className="flex gap-1">
           {(["command", "wait", "verify", "notify"] as const).map((t) => (
             <Button key={t} variant="outline" size="sm" onClick={() => add(t)}>
-              <Plus className="mr-1 h-3 w-3" />
+              <Plus className="mr-1 size-3" />
               {t}
             </Button>
           ))}
         </div>
       </div>
       {steps.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border/60 p-4 text-center text-xs text-muted-foreground">
+        <p className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-fg-subtle">
           {emptyHint}
         </p>
       ) : (
@@ -484,7 +495,7 @@ function StepList({
               />
               {i < steps.length - 1 && (
                 <div className="flex justify-center py-1">
-                  <ArrowDown className="h-3 w-3 text-muted-foreground" />
+                  <ArrowDown className="size-3 text-fg-subtle" />
                 </div>
               )}
             </div>
@@ -501,6 +512,7 @@ export function PolicyForm({ policy }: { policy?: RemediationPolicy | null }) {
   const update = useUpdatePolicy();
   const nodes = useInfraNodes();
   const rules = useAlertRules();
+  const workspaceSlug = useWorkspaceSlug();
 
   // seeded from the loaded policy — the page only mounts this once the query has
   // resolved, and keys it by id, so there is no effect to re-sync
@@ -591,42 +603,45 @@ export function PolicyForm({ policy }: { policy?: RemediationPolicy | null }) {
   const pending = create.isPending || update.isPending;
 
   return (
-    <div className="space-y-6">
+    <Frame
+      crumbs={[workspaceSlug, "auto-fix", policy ? policy.name : "new policy"]}
+      right={
+        <StatusPill status={!enabled ? "neutral" : dryRun ? "info" : "warn"}>
+          {!enabled ? "disabled" : dryRun ? "shadow" : "live"}
+        </StatusPill>
+      }
+    >
       {/* identity */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Identity</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-3 md:grid-cols-2">
-          <div className="space-y-1">
-            <Label>Name</Label>
+      <Section title="Identity" className="grid gap-3 md:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label className={lblCls}>Name</Label>
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Restart nginx when it dies"
             />
           </div>
-          <div className="space-y-1">
-            <Label>Description</Label>
+          <div className="space-y-1.5">
+            <Label className={lblCls}>Description</Label>
             <Input
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
           </div>
-        </CardContent>
-      </Card>
+      </Section>
 
       {/* trigger */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Trigger</CardTitle>
-          <CardDescription>
+      <Section
+        title="Trigger"
+        help={
+          <>
             What starts a run. `manual` policies only run from the Run button.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3 md:grid-cols-3">
-          <div className="space-y-1">
-            <Label>Trigger</Label>
+          </>
+        }
+        className="grid gap-3 md:grid-cols-3"
+      >
+          <div className="space-y-1.5">
+            <Label className={lblCls}>Trigger</Label>
             <Select
               value={trigger.kind}
               onValueChange={(v) => {
@@ -648,8 +663,8 @@ export function PolicyForm({ policy }: { policy?: RemediationPolicy | null }) {
           </div>
           {trigger.kind === "alert" && (
             <>
-              <div className="space-y-1">
-                <Label>Alert rule</Label>
+              <div className="space-y-1.5">
+                <Label className={lblCls}>Alert rule</Label>
                 <Select
                   value={trigger.alertRuleId || null}
                   onValueChange={(v) =>
@@ -668,8 +683,8 @@ export function PolicyForm({ policy }: { policy?: RemediationPolicy | null }) {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-1">
-                <Label>On</Label>
+              <div className="space-y-1.5">
+                <Label className={lblCls}>On</Label>
                 <Select
                   value={trigger.on}
                   onValueChange={(v) =>
@@ -690,22 +705,22 @@ export function PolicyForm({ policy }: { policy?: RemediationPolicy | null }) {
               </div>
             </>
           )}
-        </CardContent>
-      </Card>
+      </Section>
 
       {/* target + blast radius */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Target</CardTitle>
-          <CardDescription>
+      <Section
+        title="Target"
+        help={
+          <>
             Resolved at trigger time — a node enrolled tomorrow is covered by a
             role-tag target without editing this policy.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
+          </>
+        }
+        className="space-y-3"
+      >
           <div className="grid gap-3 md:grid-cols-3">
-            <div className="space-y-1">
-              <Label>Target</Label>
+            <div className="space-y-1.5">
+              <Label className={lblCls}>Target</Label>
               <Select
                 value={target.kind}
                 onValueChange={(v) => {
@@ -726,8 +741,8 @@ export function PolicyForm({ policy }: { policy?: RemediationPolicy | null }) {
               </Select>
             </div>
             {target.kind === "roleTag" && (
-              <div className="space-y-1">
-                <Label>Role tags (comma separated)</Label>
+              <div className="space-y-1.5">
+                <Label className={lblCls}>Role tags (comma separated)</Label>
                 <Input
                   value={target.tags.join(", ")}
                   onChange={(e) =>
@@ -743,8 +758,8 @@ export function PolicyForm({ policy }: { policy?: RemediationPolicy | null }) {
                 />
               </div>
             )}
-            <div className="space-y-1">
-              <Label>Max nodes per trigger</Label>
+            <div className="space-y-1.5">
+              <Label className={lblCls}>Max nodes per trigger</Label>
               <Input
                 type="number"
                 min={1}
@@ -772,10 +787,10 @@ export function PolicyForm({ policy }: { policy?: RemediationPolicy | null }) {
                       })
                     }
                     className={cn(
-                      "rounded-full border px-2.5 py-1 text-xs transition-colors",
+                      "rounded-full border px-2.5 py-1 text-xs transition-colors duration-200",
                       picked
-                        ? "border-primary bg-primary/10 text-primary"
-                        : "border-border/60 text-muted-foreground",
+                        ? "border-primary/60 bg-primary/12 text-primary"
+                        : "border-border bg-elev-3 text-muted-foreground hover:border-border-strong hover:text-foreground",
                     )}
                   >
                     {n.name}
@@ -786,19 +801,17 @@ export function PolicyForm({ policy }: { policy?: RemediationPolicy | null }) {
           )}
 
           {/* the number that matters: what this actually touches right now */}
-          <div className="rounded-lg border border-border/60 bg-muted/30 p-3 text-xs">
+          <div className="rounded-lg border border-border bg-card p-3.5 text-xs">
             {preview.isLoading ? (
               <span className="flex items-center gap-2 text-muted-foreground">
-                <Loader2 className="h-3 w-3 animate-spin" /> Resolving target…
+                <Loader2 className="size-3 animate-spin" /> Resolving target…
               </span>
             ) : (
               <>
-                <p
-                  className={cn(
-                    "font-medium",
-                    overCap ? "text-warn" : "text-foreground",
-                  )}
-                >
+                <p className="flex flex-wrap items-center gap-2 font-medium text-foreground">
+                  <StatusPill status={overCap ? "warn" : matched.length > 0 ? "ok" : "neutral"}>
+                    {overCap ? "over cap" : "blast radius"}
+                  </StatusPill>
                   Matches {matched.length} online node
                   {matched.length === 1 ? "" : "s"}
                   {overCap
@@ -806,7 +819,7 @@ export function PolicyForm({ policy }: { policy?: RemediationPolicy | null }) {
                     : ""}
                 </p>
                 {matched.length > 0 && (
-                  <p className="mt-1 text-muted-foreground">
+                  <p className="mt-1.5 text-muted-foreground">
                     {matched
                       .slice(0, 12)
                       .map((n) => n.name)
@@ -817,46 +830,46 @@ export function PolicyForm({ policy }: { policy?: RemediationPolicy | null }) {
               </>
             )}
           </div>
-        </CardContent>
-      </Card>
+      </Section>
 
       {/* steps */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Steps</CardTitle>
-          <CardDescription>
+      <Section
+        title="Steps"
+        help={
+          <>
             Run in order against every targeted node. A failing step follows its
             own on-failure mode; `escalate` runs the escalation branch.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
+          </>
+        }
+        className="space-y-6"
+      >
           <StepList
             title="Steps"
             steps={steps}
             onChange={setSteps}
             emptyHint="Add at least one step."
           />
-          <Separator />
+          <div className="border-t border-border" />
           <StepList
             title="Escalation"
             steps={escalation}
             onChange={setEscalation}
             emptyHint="Runs when a step set to `escalate` fails. Without it, such a failure ends the run as failed."
           />
-        </CardContent>
-      </Card>
+      </Section>
 
       {/* guards */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Guards</CardTitle>
-          <CardDescription>
+      <Section
+        title="Guards"
+        help={
+          <>
             What stops a restart loop from becoming an outage of its own.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3 md:grid-cols-3">
-          <div className="space-y-1">
-            <Label>Cooldown (s)</Label>
+          </>
+        }
+        className="grid gap-3 md:grid-cols-3"
+      >
+          <div className="space-y-1.5">
+            <Label className={lblCls}>Cooldown (s)</Label>
             <Input
               type="number"
               min={0}
@@ -864,8 +877,8 @@ export function PolicyForm({ policy }: { policy?: RemediationPolicy | null }) {
               onChange={(e) => setCooldown(Number(e.target.value) || 0)}
             />
           </div>
-          <div className="space-y-1">
-            <Label>Max runs per window</Label>
+          <div className="space-y-1.5">
+            <Label className={lblCls}>Max runs per window</Label>
             <Input
               type="number"
               min={1}
@@ -873,8 +886,8 @@ export function PolicyForm({ policy }: { policy?: RemediationPolicy | null }) {
               onChange={(e) => setMaxPerWindow(Number(e.target.value) || 1)}
             />
           </div>
-          <div className="space-y-1">
-            <Label>Window (s)</Label>
+          <div className="space-y-1.5">
+            <Label className={lblCls}>Window (s)</Label>
             <Input
               type="number"
               min={60}
@@ -882,17 +895,12 @@ export function PolicyForm({ policy }: { policy?: RemediationPolicy | null }) {
               onChange={(e) => setWindowSeconds(Number(e.target.value) || 60)}
             />
           </div>
-        </CardContent>
-      </Card>
+      </Section>
 
       {/* mode */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Mode</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
+      <Section title="Mode" className="space-y-3">
           <div className="flex items-center gap-6">
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex items-center gap-2 text-[13px] text-foreground">
               <input
                 type="checkbox"
                 checked={enabled}
@@ -900,7 +908,7 @@ export function PolicyForm({ policy }: { policy?: RemediationPolicy | null }) {
               />
               Enabled
             </label>
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex items-center gap-2 text-[13px] text-foreground">
               <input
                 type="checkbox"
                 checked={dryRun}
@@ -915,15 +923,15 @@ export function PolicyForm({ policy }: { policy?: RemediationPolicy | null }) {
               execution log reads the way you expect.
             </p>
           ) : (
-            <div className="space-y-2 rounded-md border border-warn/50 bg-warn/10 p-3">
-              <p className="flex items-center gap-2 text-xs font-medium text-warn">
-                <AlertTriangle className="h-3.5 w-3.5" />
+            <div className="space-y-2 rounded-lg border border-border bg-card p-3.5">
+              <p className="flex items-center gap-2 text-xs font-medium text-foreground">
+                <AlertTriangle className="size-3.5 shrink-0 text-warn" />
                 This policy will run commands as root on{" "}
                 {Math.min(matched.length, maxNodes)} host
                 {Math.min(matched.length, maxNodes) === 1 ? "" : "s"} without a
                 human in the loop.
               </p>
-              <label className="flex items-center gap-2 text-xs">
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
                 <input
                   type="checkbox"
                   checked={liveConfirm}
@@ -933,19 +941,19 @@ export function PolicyForm({ policy }: { policy?: RemediationPolicy | null }) {
               </label>
             </div>
           )}
-        </CardContent>
-      </Card>
+      </Section>
 
       {/* actions — sticky so a long step list never hides Save */}
-      <div className="sticky bottom-0 flex justify-end gap-2 border-t border-border/60 bg-background/95 py-3 backdrop-blur">
+      <div className="sticky bottom-0 -mx-3 -mb-3 flex justify-end gap-2 border-t border-border bg-card/95 px-3 py-3 backdrop-blur sm:-mx-4 sm:-mb-4 sm:px-4">
         <Button variant="outline" render={<Link href="/remediation" />}>
           Cancel
         </Button>
-        <Button onClick={save} disabled={pending || needsLiveConfirm}>
-          {pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+        {/* the one brand CTA on this screen */}
+        <Button className="cta" onClick={save} disabled={pending || needsLiveConfirm}>
+          {pending ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
           {policy ? "Save" : "Create"}
         </Button>
       </div>
-    </div>
+    </Frame>
   );
 }

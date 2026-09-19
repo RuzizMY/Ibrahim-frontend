@@ -2,14 +2,24 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import { Search, Database } from "lucide-react";
 import { api, isApiError } from "@/lib/api";
 import { QueryState } from "@/components/api/QueryState";
 import { useLayoutStore } from "@/lib/store";
+import { useWorkspaceSlug } from "@/lib/auth-store";
+import {
+  Eyebrow,
+  Frame,
+  KpiRow,
+  KpiTile,
+  Meta,
+  PanelHeader,
+  StatusPill,
+  statusTone,
+} from "@/components/ops";
+import { useSourceCrumb } from "@/components/query/DiscoverFrame";
 
 interface IndexRow {
   name: string;
@@ -55,6 +65,8 @@ function parseIndex(item: unknown): IndexRow {
 export default function IndicesPage() {
   const [search, setSearch] = useState("");
   const { selectedSource, selectedSourceType } = useLayoutStore();
+  const workspaceSlug = useWorkspaceSlug();
+  const sourceName = useSourceCrumb(selectedSource);
 
   const query = useQuery({
     queryKey: ["es-indices", selectedSource],
@@ -67,101 +79,113 @@ export default function IndicesPage() {
     idx.name.toLowerCase().includes(search.toLowerCase())
   );
 
+  const countBy = (h: string) => indices.filter((idx) => idx.health === h).length;
+
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-bold tracking-tight">Indices</h1>
-        <p className="text-muted-foreground">Manage and monitor Elasticsearch indices.</p>
+    <div className="space-y-3 p-6">
+      <div className="pb-3">
+        <Eyebrow>data · elasticsearch</Eyebrow>
+        <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Indices</h1>
+        <p className="mt-1 text-[13px] text-muted-foreground">Manage and monitor Elasticsearch indices.</p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle>Index Management</CardTitle>
-              <CardDescription>A list of all indices in the current cluster.</CardDescription>
-            </div>
-            <div className="relative w-64">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                type="search"
-                placeholder="Search indices..."
-                className="pl-8"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
+      {selectedSource && indices.length > 0 && (
+        <KpiRow>
+          <KpiTile label="Indices" value={indices.length} />
+          <KpiTile label="Green" status="ok" value={countBy("green")} />
+          <KpiTile label="Yellow" status="warn" value={countBy("yellow")} />
+          <KpiTile label="Red" status="error" value={countBy("red")} />
+        </KpiRow>
+      )}
+
+      <Frame
+        crumbs={[workspaceSlug, "elasticsearch", sourceName || "no source", "indices"]}
+        right={
+          selectedSource && indices.length > 0 ? (
+            <Meta parts={[`${filteredIndices.length} of ${indices.length}`]} />
+          ) : undefined
+        }
+      >
+        <div className="flex items-center justify-between gap-3">
+          <PanelHeader title="Index management" meta="every index in the current cluster" className="min-w-0 flex-1" />
+          <div className="relative w-64 shrink-0">
+            <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
+            <Input
+              type="search"
+              placeholder="Search indices..."
+              className="h-8 pl-8 text-xs"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
           </div>
-        </CardHeader>
-        <CardContent>
-          {!selectedSource ? (
-            <QueryState
-              isLoading={false}
-              isEmpty
-              emptyIcon={Database}
-              emptyTitle="No source selected"
-              emptyText="Select an Elasticsearch source from the sidebar"
-            >
-              {null}
-            </QueryState>
-          ) : (
-            <QueryState
-              isLoading={query.isLoading}
-              isError={query.isError}
-              error={isApiError(query.error) ? query.error : undefined}
-              isEmpty={indices.length === 0}
-              emptyIcon={Database}
-              emptyTitle="No indices found"
-              emptyText="This cluster has no indices to display."
-              onRetry={() => query.refetch()}
-            >
-              <Table>
+        </div>
+        {!selectedSource ? (
+          <QueryState
+            isLoading={false}
+            isEmpty
+            emptyIcon={Database}
+            emptyTitle="No source selected"
+            emptyText="Select an Elasticsearch source from the sidebar"
+          >
+            {null}
+          </QueryState>
+        ) : (
+          <QueryState
+            isLoading={query.isLoading}
+            isError={query.isError}
+            error={isApiError(query.error) ? query.error : undefined}
+            isEmpty={indices.length === 0}
+            emptyIcon={Database}
+            emptyTitle="No indices found"
+            emptyText="This cluster has no indices to display."
+            onRetry={() => query.refetch()}
+          >
+            <div className="-mx-3 -mb-3 overflow-x-auto border-t border-border sm:-mx-4 sm:-mb-4">
+              <Table className="text-xs">
                 <TableHeader>
-                  <TableRow>
-                    <TableHead>Index Name</TableHead>
-                    <TableHead>Health</TableHead>
-                    <TableHead>Document Count</TableHead>
-                    <TableHead>Size</TableHead>
-                    <TableHead>Status</TableHead>
+                  <TableRow className="text-[11px]">
+                    <TableHead className="px-3 font-normal text-fg-subtle sm:px-4">index</TableHead>
+                    <TableHead className="w-[100px] font-normal text-fg-subtle">health</TableHead>
+                    <TableHead className="text-right font-normal text-fg-subtle">documents</TableHead>
+                    <TableHead className="text-right font-normal text-fg-subtle">size</TableHead>
+                    <TableHead className="px-3 font-normal text-fg-subtle sm:px-4">status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredIndices.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={5} className="text-center h-24 text-muted-foreground">
+                      <TableCell colSpan={5} className="h-24 text-center text-[13px] text-fg-subtle">
                         No indices found matching &quot;{search}&quot;
                       </TableCell>
                     </TableRow>
                   ) : (
                     filteredIndices.map((idx) => (
-                      <TableRow key={idx.name} className="cursor-pointer hover:bg-muted/50">
-                        <TableCell className="font-medium font-mono text-sm">{idx.name}</TableCell>
+                      <TableRow key={idx.name} className="cursor-pointer transition-colors hover:bg-elev-3">
+                        <TableCell className="px-3 text-foreground sm:px-4">{idx.name}</TableCell>
                         <TableCell>
-                          <Badge
-                            variant="outline"
-                            className={
-                              idx.health === "green"
-                                ? "border-ok text-ok"
-                                : idx.health === "yellow"
-                                ? "border-warn text-warn"
-                                : "border-destructive text-destructive"
-                            }
+                          <StatusPill
+                            status={idx.health ? statusTone(idx.health) : "neutral"}
+                            className="w-[74px] justify-center"
                           >
                             {idx.health || "unknown"}
-                          </Badge>
+                          </StatusPill>
                         </TableCell>
-                        <TableCell>{idx.docs || "—"}</TableCell>
-                        <TableCell>{idx.size || "—"}</TableCell>
-                        <TableCell className="text-muted-foreground">{idx.status || "—"}</TableCell>
+                        <TableCell className="text-right tabular-nums text-muted-foreground">
+                          {idx.docs || "—"}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums text-muted-foreground">
+                          {idx.size || "—"}
+                        </TableCell>
+                        <TableCell className="px-3 text-muted-foreground sm:px-4">{idx.status || "—"}</TableCell>
                       </TableRow>
                     ))
                   )}
                 </TableBody>
               </Table>
-            </QueryState>
-          )}
-        </CardContent>
-      </Card>
+            </div>
+          </QueryState>
+        )}
+      </Frame>
     </div>
   );
 }

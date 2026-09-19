@@ -8,7 +8,7 @@ import { Check, Copy, KeyRound, Loader2, Plus, Trash2, UserRound, Users, Wand2 }
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
+import { EmptyState, Frame, Pill } from "@/components/ops";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Dialog,
@@ -37,12 +37,7 @@ const MIN_PASSWORD = 8;
 
 const ROLE_RANK: Record<Role, number> = { viewer: 1, editor: 2, admin: 3, owner: 4 };
 
-const ROLE_BADGE: Record<Role, string> = {
-  owner: "border-primary text-primary",
-  admin: "border-ok text-ok",
-  editor: "border-sky-500 text-sky-500",
-  viewer: "border-border text-muted-foreground",
-};
+const lbl = "text-[11px] font-normal text-fg-subtle";
 
 /** Only an owner grants or takes away the owner role (§4.2). */
 const assignableRoles = (actor: Role | null): Role[] =>
@@ -79,7 +74,7 @@ function PasswordField({
         onChange={(e) => onChange(e.target.value)}
         placeholder={`At least ${MIN_PASSWORD} characters`}
         autoComplete="new-password"
-        className="font-mono"
+        className="font-mono text-xs"
       />
       <Button type="button" variant="outline" size="icon" onClick={() => onChange(generatePassword())} title="Generate">
         <Wand2 className="h-4 w-4" />
@@ -139,14 +134,19 @@ function InviteForm({ workspaceId, actorRole }: { workspaceId: string; actorRole
   };
 
   return (
-    <div className="rounded-xl border border-border/60 p-5 space-y-4">
-      <div className="flex items-center gap-2">
-        <Plus className="h-4 w-4 text-primary" />
-        <h3 className="text-sm font-semibold">Add member</h3>
+    <Frame crumbs={["workspace", "settings", "members", "add"]} bodyClassName="space-y-4">
+      <div>
+        <p className="flex items-center gap-2 text-xs font-medium text-foreground">
+          <Plus className="size-4 text-fg-subtle" />
+          Add member
+        </p>
+        <p className="mt-0.5 text-[13px] text-muted-foreground">
+          Invite an existing account by email, or create one with a starting password.
+        </p>
       </div>
-      <div className="grid gap-4 sm:grid-cols-[1fr_160px_auto] sm:items-end">
+      <div className="grid gap-3 sm:grid-cols-[1fr_160px_auto] sm:items-end">
         <div className="space-y-1.5">
-          <Label className="text-xs" htmlFor="member-email">Email</Label>
+          <Label className={lbl} htmlFor="member-email">Email</Label>
           <Input
             id="member-email"
             value={email}
@@ -160,7 +160,7 @@ function InviteForm({ workspaceId, actorRole }: { workspaceId: string; actorRole
           />
         </div>
         <div className="space-y-1.5">
-          <Label className="text-xs">Role</Label>
+          <Label className={lbl}>Role</Label>
           <Select value={role} onValueChange={(v) => setRole((v as Role | null) ?? "viewer")}>
             <SelectTrigger className="w-full">
               <SelectValue />
@@ -183,18 +183,18 @@ function InviteForm({ workspaceId, actorRole }: { workspaceId: string; actorRole
       </div>
 
       {creating && (
-        <div className="space-y-4 rounded-lg border border-warn/40 bg-warn/5 p-4">
-          <p className="text-xs text-muted-foreground">
-            No account uses <span className="font-medium text-foreground">{email.trim()}</span> yet. Create one with
+        <div className="space-y-4 rounded-lg border border-border bg-elev-2 p-3.5">
+          <p className="rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
+            No account uses <span className="font-medium">{email.trim()}</span> yet. Create one with
             a starting password and give it to them privately. The account only joins this workspace.
           </p>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label className="text-xs" htmlFor="member-name">Name</Label>
+              <Label className={lbl} htmlFor="member-name">Name</Label>
               <Input id="member-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs" htmlFor="member-password">Starting password</Label>
+              <Label className={lbl} htmlFor="member-password">Starting password</Label>
               <PasswordField id="member-password" value={password} onChange={setPassword} />
             </div>
           </div>
@@ -209,7 +209,7 @@ function InviteForm({ workspaceId, actorRole }: { workspaceId: string; actorRole
           </div>
         </div>
       )}
-    </div>
+    </Frame>
   );
 }
 
@@ -246,7 +246,7 @@ function ResetPasswordDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5">
-          <Label className="text-xs" htmlFor="reset-password">New password</Label>
+          <Label className={lbl} htmlFor="reset-password">New password</Label>
           <PasswordField id="reset-password" value={password} onChange={setPassword} />
         </div>
         <DialogFooter>
@@ -329,21 +329,22 @@ function MemberRow({
   const roleOptions = assignableRoles(actorRole);
 
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-border/60 px-4 py-3">
-      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-muted">
-        <UserRound className="h-4 w-4 text-muted-foreground" />
+    <li className="flex h-[52px] items-center gap-3 px-2.5 text-[13px] transition-colors duration-200 hover:bg-elev-3">
+      <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-elev-3">
+        <UserRound className="size-3.5 text-fg-subtle" />
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <p className="truncate text-sm font-medium">{member.name || member.email}</p>
-          <Badge variant="outline" className={ROLE_BADGE[member.role]}>
-            {member.role}
-          </Badge>
-          {isSelf && <span className="text-[10px] uppercase tracking-wider text-muted-foreground">you</span>}
+          <p className="truncate text-foreground">{member.name || member.email}</p>
+          {isSelf && <span className="text-[11px] text-fg-subtle">you</span>}
         </div>
-        <p className="truncate text-xs text-muted-foreground">{member.email}</p>
+        <p className="truncate text-[11px] text-fg-subtle">{member.email}</p>
       </div>
       <span title={roleLock ?? undefined}>
+        {/* a role this viewer cannot change reads as a tag, not a dead control */}
+        {roleLock !== null ? (
+          <Pill className="w-28 justify-center py-0.5 text-[11px]">{member.role}</Pill>
+        ) : (
         <Select value={member.role} onValueChange={(v) => handleRole((v as Role | null) ?? member.role)}>
           <SelectTrigger className="h-8 w-28 text-xs" disabled={roleLock !== null || updateRole.isPending}>
             <SelectValue />
@@ -356,17 +357,18 @@ function MemberRow({
             ))}
           </SelectContent>
         </Select>
+        )}
       </span>
       {isAdmin && (
         <span title={member.passwordReset.allowed ? "Reset password" : (member.passwordReset.reason ?? undefined)}>
           <Button
             variant="ghost"
             size="icon"
-            className="text-muted-foreground"
+            className="size-7 text-fg-subtle hover:text-foreground"
             onClick={() => setResetting(true)}
             disabled={!member.passwordReset.allowed}
           >
-            <KeyRound className="h-4 w-4" />
+            <KeyRound className="size-3.5" />
           </Button>
         </span>
       )}
@@ -374,17 +376,17 @@ function MemberRow({
         <Button
           variant="ghost"
           size="icon"
-          className="text-muted-foreground hover:text-destructive"
+          className="size-7 text-fg-subtle hover:text-error"
           onClick={handleRemove}
           disabled={removeLock !== null || remove.isPending}
         >
-          {remove.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+          {remove.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
         </Button>
       </span>
       {resetting && (
         <ResetPasswordDialog member={member} workspaceId={workspaceId} onClose={() => setResetting(false)} />
       )}
-    </div>
+    </li>
   );
 }
 
@@ -399,27 +401,33 @@ export function MembersPanel() {
 
   if (!workspaceId) {
     return (
-      <div className="mx-auto max-w-2xl px-8 py-7 text-sm text-muted-foreground">
-        No active workspace selected.
+      <div className="max-w-3xl p-6">
+        <EmptyState icon={<Users />} title="No active workspace" description="Pick a workspace to manage its members." />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5 px-8 py-7">
+    <div className="max-w-3xl space-y-3 p-6">
       {isAdmin ? (
         <InviteForm workspaceId={workspaceId} actorRole={actorRole} />
       ) : (
-        <p className="rounded-xl border border-border/60 p-5 text-xs text-muted-foreground">
+        <p className="rounded-lg border border-border bg-elev-2 px-3.5 py-3 text-[13px] text-muted-foreground">
           You are {actorRole ? `a ${actorRole}` : "not an admin"} here. Ask an admin or owner to add people or change
           roles.
         </p>
       )}
 
-      <div className="space-y-2">
-        <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
-          Members
-        </p>
+      <Frame
+        crumbs={["workspace", "settings", "members"]}
+        right={
+          members.length > 0 ? (
+            <span className="tabular-nums text-[11px] text-fg-subtle">
+              {members.length} {members.length === 1 ? "member" : "members"}
+            </span>
+          ) : undefined
+        }
+      >
         <QueryState
           isLoading={query.isLoading}
           isError={query.isError}
@@ -430,7 +438,7 @@ export function MembersPanel() {
           emptyText="Add teammates by email to collaborate in this workspace."
           onRetry={() => query.refetch()}
         >
-          <div className="space-y-2">
+          <ul className="-mx-1 divide-y divide-border">
             {members.map((m) => (
               <MemberRow
                 key={m.userId}
@@ -441,9 +449,9 @@ export function MembersPanel() {
                 ownerCount={ownerCount}
               />
             ))}
-          </div>
+          </ul>
         </QueryState>
-      </div>
+      </Frame>
     </div>
   );
 }

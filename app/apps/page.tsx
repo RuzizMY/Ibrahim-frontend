@@ -9,9 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { LayoutGrid, Link2, Plus, Rocket, Search } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
   Dialog,
@@ -21,6 +19,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { QueryState } from "@/components/api/QueryState";
+import {
+  Eyebrow,
+  FilterChips,
+  Frame,
+  Meta,
+  StatusDot,
+} from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { AppCard } from "@/components/apps/AppCard";
 import { InfrastructureCard } from "@/components/apps/InfrastructureCard";
@@ -32,7 +37,7 @@ import {
   useDeleteApplication,
 } from "@/hooks/api/useApplications";
 import type { Application, AppStatus } from "@/lib/api/endpoints/applications";
-import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/lib/auth-store";
 
 const STATUS_FILTERS: { value: AppStatus | "all"; label: string }[] = [
   { value: "all", label: "All" },
@@ -49,6 +54,7 @@ export default function ApplicationsPage() {
   const [adoptOpen, setAdoptOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<Application | null>(null);
 
+  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
   const appsQuery = useApplications();
   const adoptableQuery = useAdoptableSources();
   const adoptM = useAdoptApplication();
@@ -86,25 +92,25 @@ export default function ApplicationsPage() {
 
   return (
     <div className="p-6 space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">My Apps</h1>
-          <p className="text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <Eyebrow>delivery · applications</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">My Apps</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
             Everything you run — source, builds, environments and deployments in one place.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={() => setAdoptOpen(true)}>
-            <Link2 className="h-4 w-4" />
+          <Button variant="outline" size="sm" onClick={() => setAdoptOpen(true)}>
+            <Link2 className="size-3.5" />
             Import existing
             {adoptableCount > 0 && (
-              <Badge variant="outline" className="ml-1 border-primary/50 text-primary">
-                {adoptableCount}
-              </Badge>
+              <span className="ml-0.5 tabular-nums text-[11px] text-fg-subtle">{adoptableCount}</span>
             )}
           </Button>
-          <Button render={<Link href="/apps/new" />}>
-            <Plus className="h-4 w-4" />
+          {/* The one brand CTA on this screen. */}
+          <Button size="sm" className="cta" render={<Link href="/apps/new" />}>
+            <Plus className="size-3.5" />
             New Application
           </Button>
         </div>
@@ -113,13 +119,13 @@ export default function ApplicationsPage() {
       <Tabs value={tab} onValueChange={(v) => setTab((v as "apps" | "activity") ?? "apps")}>
         <TabsList>
           <TabsTrigger value="apps">
-            <LayoutGrid className="h-4 w-4" />
+            <LayoutGrid className="size-3.5" />
             Applications
           </TabsTrigger>
           {/* PLAN_13 S2 — the workspace-wide deploy feed. It used to be a page of
               its own beside this one, which meant deploy history had two homes. */}
           <TabsTrigger value="activity">
-            <Rocket className="h-4 w-4" />
+            <Rocket className="size-3.5" />
             Activity
           </TabsTrigger>
         </TabsList>
@@ -128,76 +134,82 @@ export default function ApplicationsPage() {
           <DeploymentsTab />
         </TabsContent>
 
-        <TabsContent value="apps" className="space-y-6">
-      {/* A6 §20 — what everything runs on, one screen, click-through to depth */}
-      <InfrastructureCard />
+        <TabsContent value="apps" className="space-y-3">
+          {/* A6 §20 — what everything runs on, one screen, click-through to depth */}
+          <InfrastructureCard />
 
-      {/* Existing pipelines/services that no Application wraps yet — the upgrade
-          path is a banner, not a migration script. */}
-      {adoptableCount > 0 && items.length > 0 && (
-        <Card className="border-primary/30 bg-primary/5">
-          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
-            <div className="text-sm">
-              <span className="font-medium">{adoptableCount}</span> existing{" "}
-              {adoptableCount === 1 ? "pipeline or deploy service" : "pipelines and deploy services"} are not part
-              of an application yet.
+          {/* Existing pipelines/services that no Application wraps yet — the upgrade
+              path is a banner, not a migration script. */}
+          {adoptableCount > 0 && items.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-elev-2 px-3.5 py-3">
+              <div className="flex items-center gap-2.5 text-[13px] text-muted-foreground">
+                <StatusDot status="info" />
+                <span>
+                  <span className="tabular-nums font-medium text-foreground">{adoptableCount}</span> existing{" "}
+                  {adoptableCount === 1 ? "pipeline or deploy service" : "pipelines and deploy services"} are
+                  not part of an application yet.
+                </span>
+              </div>
+              <Button size="sm" variant="outline" onClick={() => setAdoptOpen(true)}>
+                Review them
+              </Button>
             </div>
-            <Button size="sm" variant="outline" onClick={() => setAdoptOpen(true)}>
-              Review them
-            </Button>
-          </CardContent>
-        </Card>
-      )}
+          )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        {STATUS_FILTERS.map((f) => (
-          <button
-            key={f.value}
-            onClick={() => setStatusFilter(f.value)}
-            className={cn(
-              "rounded-full px-3 py-1 text-xs transition-colors",
-              statusFilter === f.value
-                ? "bg-primary/15 text-primary"
-                : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-            )}
+          <Frame
+            crumbs={[workspace?.slug ?? "workspace", "apps", "applications"]}
+            right={
+              <Meta
+                parts={[
+                  visible.length === items.length
+                    ? `${items.length} applications`
+                    : `${visible.length} of ${items.length} shown`,
+                ]}
+              />
+            }
+            bodyClassName="space-y-0 p-0 sm:p-0"
           >
-            {f.label}
-            {counts[f.value] !== undefined && (
-              <span className="ml-1.5 tabular-nums text-muted-foreground/70">{counts[f.value]}</span>
-            )}
-          </button>
-        ))}
-        <div className="relative ml-auto w-64">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search applications…"
-            className="h-8 pl-8 text-xs"
-          />
-        </div>
-      </div>
+            <FilterChips
+              className="flex-wrap"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={STATUS_FILTERS.map((f) => ({ value: f.value, label: f.label, count: counts[f.value] }))}
+              right={
+                <div className="relative w-56">
+                  <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
+                  <Input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search applications…"
+                    className="h-7 pl-7 text-xs"
+                  />
+                </div>
+              }
+            />
 
-      <QueryState
-        isLoading={appsQuery.isLoading}
-        isError={appsQuery.isError}
-        error={appsQuery.error}
-        isEmpty={visible.length === 0}
-        emptyIcon={LayoutGrid}
-        emptyTitle={items.length === 0 ? "No applications yet" : "Nothing matches that filter"}
-        emptyText={
-          items.length === 0
-            ? "Create one from a git repository, or import a pipeline you already run."
-            : undefined
-        }
-        onRetry={() => appsQuery.refetch()}
-      >
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {visible.map((app) => (
-            <AppCard key={app.id} app={app} onDelete={setPendingDelete} />
-          ))}
-        </div>
-      </QueryState>
+            <div className="p-3 sm:p-4">
+              <QueryState
+                isLoading={appsQuery.isLoading}
+                isError={appsQuery.isError}
+                error={appsQuery.error}
+                isEmpty={visible.length === 0}
+                emptyIcon={LayoutGrid}
+                emptyTitle={items.length === 0 ? "No applications yet" : "Nothing matches that filter"}
+                emptyText={
+                  items.length === 0
+                    ? "Create one from a git repository, or import a pipeline you already run."
+                    : undefined
+                }
+                onRetry={() => appsQuery.refetch()}
+              >
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {visible.map((app) => (
+                    <AppCard key={app.id} app={app} onDelete={setPendingDelete} />
+                  ))}
+                </div>
+              </QueryState>
+            </div>
+          </Frame>
         </TabsContent>
       </Tabs>
 
@@ -223,7 +235,7 @@ export default function ApplicationsPage() {
             <DialogHeader>
               <DialogTitle>Remove “{pendingDelete.name}”?</DialogTitle>
             </DialogHeader>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-[13px] text-muted-foreground">
               This removes the application view only. The pipeline, deploy service, deployments and
               environment variables behind it keep running untouched.
             </p>
@@ -234,7 +246,7 @@ export default function ApplicationsPage() {
               <Button
                 size="sm"
                 variant="outline"
-                className="border-destructive text-destructive"
+                className="border-error/40 text-error hover:bg-error/12"
                 disabled={deleteM.isPending}
                 onClick={() =>
                   deleteM.mutate(pendingDelete.id, {
@@ -285,35 +297,35 @@ function AdoptDialog({
           <DialogTitle>Import existing work</DialogTitle>
         </DialogHeader>
 
-        <p className="text-sm text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           Wrap a pipeline or deploy service you already run. Nothing is moved or copied — you get an
           application view over it, and the existing pages keep working.
         </p>
 
         <div className="max-h-80 space-y-4 overflow-y-auto">
-          {isLoading && <p className="text-xs text-muted-foreground">Loading…</p>}
+          {isLoading && <p className="text-xs text-fg-subtle">Loading…</p>}
 
           {!isLoading && empty && (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-fg-subtle">
               Everything you have is already part of an application.
             </p>
           )}
 
           {projects.length > 0 && (
             <div className="space-y-2">
-              <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="text-xs font-medium text-fg-subtle">
                 Pipelines
               </div>
               {projects.map((p) => (
                 <div
                   key={p.id}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-border/60 p-3"
+                  className="flex items-center justify-between gap-3 rounded-lg border border-border bg-elev-2 p-3"
                 >
                   <div className="min-w-0">
-                    <div className="truncate text-sm">{p.name}</div>
-                    <div className="truncate text-xs text-muted-foreground">
+                    <div className="truncate text-[13px] text-foreground">{p.name}</div>
+                    <div className="truncate text-[11px] text-fg-subtle">
                       {p.repo}
-                      {p.framework && <span className="ml-2 font-mono">{p.framework}</span>}
+                      {p.framework && <span> · {p.framework}</span>}
                     </div>
                   </div>
                   <Button
@@ -322,7 +334,7 @@ function AdoptDialog({
                     disabled={pending}
                     onClick={() => onAdopt({ projectId: p.id })}
                   >
-                    <Rocket className="h-3.5 w-3.5" />
+                    <Rocket className="size-3.5" />
                     Import
                   </Button>
                 </div>
@@ -332,22 +344,22 @@ function AdoptDialog({
 
           {standaloneServices.length > 0 && (
             <div className="space-y-2">
-              <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="text-xs font-medium text-fg-subtle">
                 Deploy services
               </div>
               {standaloneServices.map((s) => (
                 <div
                   key={s.id}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-border/60 p-3"
+                  className="flex items-center justify-between gap-3 rounded-lg border border-border bg-elev-2 p-3"
                 >
-                  <div className="truncate text-sm">{s.name}</div>
+                  <div className="truncate text-[13px] text-foreground">{s.name}</div>
                   <Button
                     size="sm"
                     variant="outline"
                     disabled={pending}
                     onClick={() => onAdopt({ serviceId: s.id })}
                   >
-                    <Rocket className="h-3.5 w-3.5" />
+                    <Rocket className="size-3.5" />
                     Import
                   </Button>
                 </div>

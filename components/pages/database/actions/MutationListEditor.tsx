@@ -78,7 +78,7 @@ export function MutationListEditor({
         const dynamic = kind ? dynamicChoicesFor(kind) : [];
         const dyn = isDynamicValue(m.value) ? m.value : null;
         return (
-          <div key={i} className="flex flex-col gap-1.5 rounded-md border border-border/60 p-2">
+          <div key={i} className="flex flex-col gap-1.5 rounded-md border border-border p-2">
             <div className="flex items-center gap-1.5">
               <MiniSelect
                 ariaLabel="Property"
@@ -101,7 +101,7 @@ export function MutationListEditor({
                 type="button"
                 aria-label="Remove change"
                 onClick={() => onChange(value.filter((_, j) => j !== i))}
-                className="shrink-0 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="shrink-0 rounded p-1 text-muted-foreground hover:bg-elev-3 hover:text-foreground"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
@@ -182,7 +182,7 @@ export function MutationListEditor({
           const first = mutable[0];
           onChange([...value, first ? line(first.id, first.type) : line("title", "title")]);
         }}
-        className="flex w-fit items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+        className="flex w-fit items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground hover:bg-elev-3 hover:text-foreground disabled:opacity-50"
       >
         <Plus className="h-3.5 w-3.5" /> Add a change
       </button>

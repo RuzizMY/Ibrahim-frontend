@@ -76,7 +76,7 @@ export function TemplatePreviewPane({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-start gap-3 border-b border-border/60 px-5 py-4">
+      <div className="flex items-start gap-3 border-b border-border px-5 py-4">
         <TemplateGlyph icon={template.icon} className="text-3xl" />
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-base font-semibold text-foreground">{template.name}</h3>
@@ -91,11 +91,11 @@ export function TemplatePreviewPane({
 
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
         <section className="space-y-1.5">
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Pages created</h4>
-          <div className="rounded-lg border border-border/60 p-1">
-            {isLoading && <div className="h-32 animate-pulse rounded-md bg-muted/40" />}
+          <h4 className="text-xs font-medium text-fg-subtle">Pages created</h4>
+          <div className="rounded-lg border border-border p-1">
+            {isLoading && <div className="h-32 animate-pulse rounded-md bg-elev-2" />}
             {previewError && (
-              <p className="px-2 py-4 text-sm text-destructive">{errorMessage(previewError, "Could not load the preview.")}</p>
+              <p className="px-2 py-4 text-sm text-error">{errorMessage(previewError, "Could not load the preview.")}</p>
             )}
             {preview && <TemplateTree node={preview.tree} vars={values} />}
           </div>
@@ -112,14 +112,14 @@ export function TemplatePreviewPane({
 
         {variables.length > 0 && (
           <section className="space-y-3">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Details</h4>
+            <h4 className="text-xs font-medium text-fg-subtle">Details</h4>
             {variables.map((v) => {
               const invalid = attempted && missing.includes(v.key);
               return (
                 <div key={v.key} className="space-y-1">
                   <Label htmlFor={`tpl-var-${v.key}`} className="text-xs">
                     {v.label}
-                    {v.required && <span className="text-destructive">*</span>}
+                    {v.required && <span className="text-error">*</span>}
                   </Label>
                   <Input
                     id={`tpl-var-${v.key}`}
@@ -128,7 +128,7 @@ export function TemplatePreviewPane({
                     aria-invalid={invalid || undefined}
                     onChange={(e) => setEdits((prev) => ({ ...prev, [v.key]: e.target.value }))}
                   />
-                  {invalid && <p className="text-xs text-destructive">{v.label} is required.</p>}
+                  {invalid && <p className="text-xs text-error">{v.label} is required.</p>}
                 </div>
               );
             })}
@@ -143,14 +143,14 @@ export function TemplatePreviewPane({
         </section>
       </div>
 
-      <div className="flex items-center gap-2 border-t border-border/60 px-5 py-3">
+      <div className="flex items-center gap-2 border-t border-border px-5 py-3">
         {isWorkspace &&
           (confirmDelete ? (
             <>
               <Button
                 variant="outline"
                 size="sm"
-                className="border-destructive text-destructive"
+                className="border-error/40 text-error"
                 disabled={remove.isPending}
                 onClick={() => remove.mutate(template.id, { onSuccess: onDeleted })}
               >
@@ -181,7 +181,7 @@ export function TemplatePreviewPane({
 
         <div className="ml-auto flex items-center gap-3">
           {(create.error || remove.error || recapture.error) && (
-            <p className="max-w-64 truncate text-xs text-destructive">
+            <p className="max-w-64 truncate text-xs text-error">
               {errorMessage(create.error ?? remove.error ?? recapture.error, "Something went wrong.")}
             </p>
           )}

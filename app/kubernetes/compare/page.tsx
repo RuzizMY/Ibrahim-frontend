@@ -14,11 +14,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Boxes, Columns3, Loader2 } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
-import { StatusBadge, formatBytes, relTime } from "@/components/k8s/shared";
-import { Badge } from "@/components/ui/badge";
+import { FrameTable, StatusBadge, formatBytes, relTime, useWorkspaceSlug } from "@/components/k8s/shared";
+import { Eyebrow, Frame, Meta, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -29,6 +27,7 @@ import {
 } from "@/components/ui/table";
 import { useClusters, useK8sCompare } from "@/hooks/api/useK8s";
 import type { ClusterFacts } from "@/lib/api/endpoints/k8s";
+import { cn } from "@/lib/utils";
 
 /** Facts that are worth seeing whether or not they differ. */
 const ROWS: Array<{ field: string; label: string; read: (c: ClusterFacts) => string }> = [
@@ -65,6 +64,7 @@ const ROWS: Array<{ field: string; label: string; read: (c: ClusterFacts) => str
 
 function CompareView() {
   const router = useRouter();
+  const workspaceSlug = useWorkspaceSlug();
   const params = useSearchParams();
   const clusters = useClusters();
 
@@ -91,117 +91,125 @@ function CompareView() {
   // clusters, not a list this file has to keep in sync with the reader
   const objectKinds = [...new Set(facts.flatMap((c) => Object.keys(c.objects)))].sort();
 
+  const differsPill = (
+    <StatusPill status="warn" className="ml-2">
+      differs
+    </StatusPill>
+  );
+
   return (
-    <div className="space-y-6 p-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold">Compare clusters</h1>
-          <p className="text-sm text-muted-foreground">
+    <div className="space-y-3 p-6">
+      <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
+        <div className="min-w-0">
+          <Eyebrow>platform · kubernetes</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Compare clusters</h1>
+          <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
             Side-by-side facts from the health snapshots and resource cache. Rows that differ are marked — that is
             the part worth your attention.
           </p>
         </div>
         <Button variant="outline" render={<Link href="/kubernetes" />}>
-          <Boxes className="mr-2 h-4 w-4" />
+          <Boxes className="mr-2 size-4" />
           Fleet
         </Button>
       </div>
 
-      <Card>
-        <CardContent className="space-y-2 p-4">
-          <Label>Clusters ({selected.length} selected — pick 2 to 8)</Label>
-          <div className="flex flex-wrap gap-2">
-            {(clusters.data?.items ?? []).map((c) => {
-              const on = selected.includes(c.id);
-              return (
-                <button key={c.id} type="button" onClick={() => toggle(c.id)}>
-                  <Badge
-                    variant="outline"
-                    className={on ? "border-primary text-primary" : "border-border/60 text-muted-foreground"}
-                  >
-                    {c.name}
-                  </Badge>
-                </button>
-              );
-            })}
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Comparison</CardTitle>
-          <CardDescription>
-            {compare.data
-              ? `${differing.size} field${differing.size === 1 ? "" : "s"} differ across ${facts.length} clusters.`
-              : "Select at least two clusters."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <QueryState
-            isLoading={compare.isLoading && selected.length >= 2}
-            isError={compare.isError}
-            error={compare.error}
-            isEmpty={selected.length < 2 || facts.length === 0}
-            emptyIcon={Columns3}
-            emptyTitle="Pick two or more clusters"
-            emptyText="Comparison needs at least two, and shows at most eight at a time."
-          >
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-56">Field</TableHead>
+      <Frame
+        crumbs={[workspaceSlug, "kubernetes", "compare"]}
+        right={<Meta parts={[`${selected.length} selected`, "pick 2 to 8"]} />}
+        bodyClassName="p-0 sm:p-0 space-y-0"
+      >
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-border px-3 py-2.5 sm:px-4">
+          {(clusters.data?.items ?? []).map((c) => {
+            const on = selected.includes(c.id);
+            return (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggle(c.id)}
+                className={cn(
+                  "rounded-md px-2 py-1 text-xs transition-colors duration-200",
+                  on ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
+                )}
+              >
+                {c.name}
+              </button>
+            );
+          })}
+        </div>
+        <p className="px-3 py-2.5 text-[13px] text-muted-foreground sm:px-4">
+          {compare.data
+            ? `${differing.size} field${differing.size === 1 ? "" : "s"} differ across ${facts.length} clusters.`
+            : "Select at least two clusters."}
+        </p>
+        <QueryState
+          isLoading={compare.isLoading && selected.length >= 2}
+          isError={compare.isError}
+          error={compare.error}
+          isEmpty={selected.length < 2 || facts.length === 0}
+          emptyIcon={Columns3}
+          emptyTitle="Pick two or more clusters"
+          emptyText="Comparison needs at least two, and shows at most eight at a time."
+        >
+          <FrameTable className="mx-0 sm:mx-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-56 pl-4">field</TableHead>
+                  {facts.map((c) => (
+                    <TableHead key={c.id}>
+                      <Link href={`/kubernetes/clusters/${c.id}`} className="text-foreground hover:text-primary">
+                        {c.name}
+                      </Link>
+                    </TableHead>
+                  ))}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {ROWS.map((row) => (
+                  <TableRow key={row.field}>
+                    <TableCell className="pl-4 text-xs text-fg-subtle">
+                      {row.label}
+                      {differing.has(row.field) && differsPill}
+                    </TableCell>
                     {facts.map((c) => (
-                      <TableHead key={c.id}>
-                        <Link href={`/kubernetes/clusters/${c.id}`} className="hover:text-primary">
-                          {c.name}
-                        </Link>
-                      </TableHead>
+                      <TableCell
+                        key={c.id}
+                        className={cn(
+                          "align-top tabular-nums text-xs",
+                          differing.has(row.field) ? "text-foreground" : "text-muted-foreground",
+                        )}
+                      >
+                        {row.field === "status" ? <StatusBadge status={c.status} /> : row.read(c)}
+                      </TableCell>
                     ))}
                   </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {ROWS.map((row) => (
-                    <TableRow key={row.field} className={differing.has(row.field) ? "bg-warn/5" : undefined}>
-                      <TableCell className="text-muted-foreground">
-                        {row.label}
-                        {differing.has(row.field) && (
-                          <Badge variant="outline" className="ml-2 border-warn font-normal text-warn">
-                            differs
-                          </Badge>
+                ))}
+                {objectKinds.map((kind) => (
+                  <TableRow key={kind}>
+                    <TableCell className="pl-4 text-xs text-fg-subtle">
+                      {kind}
+                      {differing.has(kind) && differsPill}
+                    </TableCell>
+                    {facts.map((c) => (
+                      <TableCell
+                        key={c.id}
+                        className={cn(
+                          "tabular-nums text-xs",
+                          differing.has(kind) ? "text-foreground" : "text-muted-foreground",
                         )}
+                      >
+                        {c.objects[kind] ?? 0}
                       </TableCell>
-                      {facts.map((c) => (
-                        <TableCell key={c.id} className="align-top">
-                          {row.field === "status" ? <StatusBadge status={c.status} /> : row.read(c)}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  ))}
-                  {objectKinds.map((kind) => (
-                    <TableRow key={kind} className={differing.has(kind) ? "bg-warn/5" : undefined}>
-                      <TableCell className="text-muted-foreground">
-                        {kind}
-                        {differing.has(kind) && (
-                          <Badge variant="outline" className="ml-2 border-warn font-normal text-warn">
-                            differs
-                          </Badge>
-                        )}
-                      </TableCell>
-                      {facts.map((c) => (
-                        <TableCell key={c.id} className="tabular-nums">
-                          {c.objects[kind] ?? 0}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </QueryState>
-        </CardContent>
-      </Card>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </FrameTable>
+        </QueryState>
+      </Frame>
     </div>
   );
 }
@@ -211,7 +219,7 @@ export default function KubernetesComparePage() {
     <Suspense
       fallback={
         <div className="flex flex-1 items-center justify-center p-12">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          <Loader2 className="size-6 animate-spin text-fg-subtle" />
         </div>
       }
     >

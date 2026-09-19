@@ -33,6 +33,7 @@ import {
   KpiRow,
   KpiTile,
   Meta,
+  Notice,
   Panel,
   ProgressBar,
   StatusPill,
@@ -171,14 +172,14 @@ export function AgentUpdates() {
           signs the manifest. Only a verified release can be rolled out.
         </p>
         {releasesQuery.data && !releasesQuery.data.storageConfigured && (
-          <Notice>
+          <Notice icon={<AlertTriangle />}>
             Object storage is not configured on the plane, so there is nowhere to publish releases.
             Set <code className="font-mono">S3_ENDPOINT</code> / <code className="font-mono">S3_ACCESS_KEY</code> /{" "}
             <code className="font-mono">S3_SECRET_KEY</code>.
           </Notice>
         )}
         {releasesQuery.data?.storageError && (
-          <Notice>Releases could not be listed: {releasesQuery.data.storageError}</Notice>
+          <Notice icon={<AlertTriangle />}>Releases could not be listed: {releasesQuery.data.storageError}</Notice>
         )}
         <QueryState
           isLoading={releasesQuery.isLoading}
@@ -441,7 +442,7 @@ function RolloutCard({ id, onClose }: { id: string; onClose?: () => void }) {
         </div>
       </div>
 
-      {rollout.statusReason && <Notice>{rollout.statusReason}</Notice>}
+      {rollout.statusReason && <Notice icon={<AlertTriangle />}>{rollout.statusReason}</Notice>}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {rollout.stageProgress.map((stage) => {
@@ -841,12 +842,3 @@ function FleetTable({ fleet }: { fleet: FleetUpgradeNode[] }) {
   );
 }
 
-/** Warning line — a 12% warn tint, never a coloured card. */
-function Notice({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="flex items-start gap-2 rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
-      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-      <span>{children}</span>
-    </p>
-  );
-}

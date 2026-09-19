@@ -3,9 +3,7 @@
 // Renders one user-configured panel. Every panel type reads the same batched
 // series payload, so a dashboard of twelve panels still costs one request.
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   Area,
   AreaChart,
@@ -22,16 +20,16 @@ import {
 } from "recharts";
 import { ChevronDown, ChevronUp, GripVertical, Pencil, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { chartAxis, chartBar, chartGrid, chartLine, chartSeam, chartTooltip } from "@/lib/chart-theme";
 import { SegmentedDial } from "@/components/viz/SegmentedDial";
 import type {
   MetricKey,
   MetricMapping,
   MetricSeriesPoint,
+  PanelColor,
   PanelConfig,
 } from "@/lib/api/endpoints/observe";
 import {
-  PANEL_COLOR_HEX,
-  PANEL_COLOR_TEXT,
   formatAxisValue,
   formatMetricValue,
   hasSamples,
@@ -63,18 +61,44 @@ interface MetricPanelProps {
   markers?: Array<{ id: string; at: string; label: string }>;
 }
 
-const axisProps = {
-  stroke: "var(--muted-foreground)",
-  fontSize: 11,
-  tickLine: false,
-  axisLine: false,
-} as const;
+/**
+ * A series colour is categorical — it names a line, not a state — so it resolves onto the
+ * CVD-validated `--chart-1..8` set (STYLING_WEB.md §6). `primary` stays the brand teal.
+ */
+export const SERIES_STROKE: Record<PanelColor, string> = {
+  primary: "var(--primary)",
+  sky: "var(--chart-1)",
+  emerald: "var(--chart-2)",
+  amber: "var(--chart-3)",
+  violet: "var(--chart-5)",
+  red: "var(--chart-6)",
+  pink: "var(--chart-7)",
+  slate: "var(--fg-subtle)",
+};
 
-const gridProps = {
-  strokeDasharray: "3 3",
-  stroke: "var(--border)",
-  vertical: false,
-} as const;
+/**
+ * A threshold colour IS a state — green/amber/red bands on a value — so it resolves onto the
+ * status tokens; the non-status accents fall back to their categorical colour.
+ */
+export const THRESHOLD_STROKE: Record<PanelColor, string> = {
+  ...SERIES_STROKE,
+  emerald: "var(--ok)",
+  amber: "var(--warn)",
+  red: "var(--error)",
+  sky: "var(--info)",
+  violet: "var(--deploy)",
+};
+
+const THRESHOLD_TEXT: Record<PanelColor, string> = {
+  primary: "text-foreground",
+  emerald: "text-ok",
+  amber: "text-warn",
+  red: "text-error",
+  sky: "text-info",
+  violet: "text-deploy",
+  pink: "text-chart-7",
+  slate: "text-muted-foreground",
+};
 
 function PanelTooltip({
   active,
@@ -89,16 +113,13 @@ function PanelTooltip({
 }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-md border border-border bg-card px-3 py-2 shadow-lg text-xs">
-      <p className="text-muted-foreground mb-1.5 font-medium">{label}</p>
+    <div className="rounded-md border border-border bg-card px-2 py-1.5 text-xs">
+      <p className="mb-1 tabular-nums text-[11px] text-fg-subtle">{label}</p>
       {payload.map((p) => (
         <div key={p.dataKey} className="flex items-center gap-2">
-          <span
-            className="h-1.5 w-1.5 rounded-full shrink-0"
-            style={{ backgroundColor: p.color }}
-          />
+          <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: p.color }} />
           <span className="text-muted-foreground">{p.name ?? p.dataKey}</span>
-          <span className="ml-auto font-semibold tabular-nums" style={{ color: p.color }}>
+          <span className="ml-auto pl-3 tabular-nums text-foreground">
             {formatMetricValue(p.value, unit)}
           </span>
         </div>
@@ -184,7 +205,7 @@ export function MetricPanel({
         <ReferenceLine
           key={`ev-${x}`}
           x={x}
-          stroke="var(--muted-foreground)"
+          stroke="var(--fg-subtle)"
           strokeDasharray="2 4"
           strokeOpacity={0.6}
           label={(props: { viewBox?: { x?: number; y?: number } }) => {
@@ -193,9 +214,9 @@ export function MetricPanel({
             return (
               <g style={{ pointerEvents: "auto", cursor: "default" }}>
                 <title>{hover}</title>
-                <circle cx={vx} cy={vy + 3} r={3} fill="var(--muted-foreground)" />
+                <circle cx={vx} cy={vy + 3} r={3} fill="var(--fg-subtle)" />
                 {withText ? (
-                  <text x={vx + 6} y={vy + 6} fontSize={9} fill="var(--muted-foreground)">
+                  <text x={vx + 6} y={vy + 6} fontSize={11} fill="var(--fg-subtle)">
                     {text}
                   </text>
                 ) : null}
@@ -210,14 +231,14 @@ export function MetricPanel({
   const body = () => {
     if (isLoading) {
       return (
-        <div className="h-full w-full animate-pulse rounded-md bg-muted/40" aria-label="loading" />
+        <div className="h-full w-full animate-pulse rounded-md bg-elev-2" aria-label="loading" />
       );
     }
     if (!hasData && panel.type !== "table") {
       return (
-        <div className="h-full flex flex-col items-center justify-center text-center gap-1">
+        <div className="flex h-full flex-col items-center justify-center gap-1 text-center">
           <p className="text-xs text-muted-foreground">No data in this window</p>
-          <p className="text-[10px] text-muted-foreground/60">
+          <p className="tabular-nums text-[11px] text-fg-subtle">
             {keys.join(", ")} — check the scrape target and mapping
           </p>
         </div>
@@ -227,16 +248,19 @@ export function MetricPanel({
     switch (panel.type) {
       case "stat": {
         const stats = seriesStats(series?.[keys[0]]);
-        const tone =
-          (stats.last != null ? thresholdColor(stats.last, panel.thresholds) : null) ??
-          chartSeries[0]?.color ??
-          "primary";
+        // colour means state: only a threshold band tints the value, never the series accent
+        const band = stats.last != null ? thresholdColor(stats.last, panel.thresholds) : null;
         return (
-          <div className="h-full flex flex-col justify-center">
-            <div className={cn("text-4xl font-bold tabular-nums", PANEL_COLOR_TEXT[tone])}>
+          <div className="flex h-full flex-col justify-center">
+            <div
+              className={cn(
+                "text-3xl font-semibold tracking-tight tabular-nums",
+                band ? THRESHOLD_TEXT[band] : "text-foreground",
+              )}
+            >
               {formatMetricValue(stats.last, unit)}
             </div>
-            <div className="mt-2 flex items-center gap-3 text-[10px] text-muted-foreground tabular-nums">
+            <div className="mt-2 flex items-center gap-3 tabular-nums text-[11px] text-fg-subtle">
               <span>min {formatMetricValue(stats.min, unit)}</span>
               <span>avg {formatMetricValue(stats.avg, unit)}</span>
               <span>max {formatMetricValue(stats.max, unit)}</span>
@@ -258,9 +282,11 @@ export function MetricPanel({
         const base = chartSeries[0]?.color ?? "primary";
         // each tick takes the threshold band it sits in, so the dial reads
         // green → amber → red at the panel's own bands; no thresholds, one colour
-        const colourAt = (position: number) =>
-          PANEL_COLOR_HEX[thresholdColor(min + position * span, panel.thresholds) ?? base];
-        const tone = (last != null ? thresholdColor(last, panel.thresholds) : null) ?? base;
+        const colourAt = (position: number) => {
+          const band = thresholdColor(min + position * span, panel.thresholds);
+          return band ? THRESHOLD_STROKE[band] : SERIES_STROKE[base];
+        };
+        const band = last != null ? thresholdColor(last, panel.thresholds) : null;
         return (
           <SegmentedDial
             fraction={fraction}
@@ -268,10 +294,15 @@ export function MetricPanel({
             label={`${panel.title} ${formatMetricValue(last, unit)}`}
             className="mx-auto h-full max-w-full aspect-square"
           >
-            <span className={cn("text-2xl font-bold tabular-nums leading-none", PANEL_COLOR_TEXT[tone])}>
+            <span
+              className={cn(
+                "text-2xl font-semibold leading-none tracking-tight tabular-nums",
+                band ? THRESHOLD_TEXT[band] : "text-foreground",
+              )}
+            >
               {formatMetricValue(last, unit)}
             </span>
-            <span className="text-[10px] text-muted-foreground tabular-nums">
+            <span className="tabular-nums text-[11px] text-fg-subtle">
               {formatMetricValue(min, unit)} – {formatMetricValue(max, unit)}
             </span>
           </SegmentedDial>
@@ -282,13 +313,13 @@ export function MetricPanel({
         return (
           <div className="h-full overflow-auto">
             <table className="w-full text-xs">
-              <thead className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                <tr className="border-b border-border/60">
-                  <th className="text-left font-semibold py-1.5">Metric</th>
-                  <th className="text-right font-semibold py-1.5">Last</th>
-                  <th className="text-right font-semibold py-1.5">Avg</th>
-                  <th className="text-right font-semibold py-1.5">Min</th>
-                  <th className="text-right font-semibold py-1.5">Max</th>
+              <thead className="text-[11px] text-fg-subtle">
+                <tr className="border-b border-border text-left">
+                  <th className="py-1.5 font-normal">metric</th>
+                  <th className="py-1.5 text-right font-normal">last</th>
+                  <th className="py-1.5 text-right font-normal">avg</th>
+                  <th className="py-1.5 text-right font-normal">min</th>
+                  <th className="py-1.5 text-right font-normal">max</th>
                 </tr>
               </thead>
               <tbody>
@@ -296,17 +327,17 @@ export function MetricPanel({
                   const stats = seriesStats(series?.[s.key]);
                   const rowUnit = panel.unit ?? mapping[s.key]?.unit;
                   return (
-                    <tr key={s.key} className="border-b border-border/40 last:border-0">
-                      <td className="py-1.5">
+                    <tr key={s.key} className="border-b border-border last:border-0">
+                      <td className="py-1.5 text-foreground">
                         <span className="flex items-center gap-2">
                           <span
-                            className="h-1.5 w-1.5 rounded-full shrink-0"
-                            style={{ backgroundColor: PANEL_COLOR_HEX[seriesColor(s.color, i)] }}
+                            className="size-1.5 shrink-0 rounded-full"
+                            style={{ backgroundColor: SERIES_STROKE[seriesColor(s.color, i)] }}
                           />
                           {seriesLabel(s, mapping)}
                         </span>
                       </td>
-                      <td className="text-right tabular-nums font-medium">
+                      <td className="text-right tabular-nums text-foreground">
                         {formatMetricValue(stats.last, rowUnit)}
                       </td>
                       <td className="text-right tabular-nums text-muted-foreground">
@@ -330,15 +361,15 @@ export function MetricPanel({
         return (
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={rows} margin={{ top: 5, right: 4, bottom: 0, left: -12 }}>
-              <CartesianGrid {...gridProps} />
-              <XAxis dataKey="time" {...axisProps} minTickGap={28} />
-              <YAxis {...axisProps} domain={domain} tickFormatter={(v) => formatAxisValue(v, unit)} />
-              <Tooltip content={<PanelTooltip unit={unit} />} cursor={{ fill: "var(--muted)", opacity: 0.3 }} />
+              <CartesianGrid {...chartGrid} />
+              <XAxis dataKey="time" {...chartAxis} minTickGap={28} />
+              <YAxis {...chartAxis} domain={domain} tickFormatter={(v) => formatAxisValue(v, unit)} />
+              <Tooltip content={<PanelTooltip unit={unit} />} cursor={chartTooltip.cursor} />
               {panel.thresholds.map((t) => (
                 <ReferenceLine
                   key={t.value}
                   y={t.value}
-                  stroke={PANEL_COLOR_HEX[t.color]}
+                  stroke={THRESHOLD_STROKE[t.color]}
                   strokeDasharray="4 2"
                   strokeWidth={1}
                   opacity={0.6}
@@ -351,9 +382,10 @@ export function MetricPanel({
                   dataKey={s.key}
                   name={s.label}
                   stackId={panel.stacked ? "stack" : undefined}
-                  fill={PANEL_COLOR_HEX[s.color]}
-                  radius={[2, 2, 0, 0]}
-                  opacity={0.85}
+                  fill={SERIES_STROKE[s.color]}
+                  {...chartBar}
+                  // stacked segments meet on a card-coloured seam; a grouped bar keeps its own edge
+                  {...(panel.stacked ? chartSeam : {})}
                   isAnimationActive={false}
                 />
               ))}
@@ -368,20 +400,20 @@ export function MetricPanel({
               <defs>
                 {chartSeries.map((s) => (
                   <linearGradient key={s.key} id={`pg-${panel.id}-${s.key}`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor={PANEL_COLOR_HEX[s.color]} stopOpacity={0.35} />
-                    <stop offset="95%" stopColor={PANEL_COLOR_HEX[s.color]} stopOpacity={0} />
+                    <stop offset="0%" stopColor={SERIES_STROKE[s.color]} stopOpacity={0.28} />
+                    <stop offset="100%" stopColor={SERIES_STROKE[s.color]} stopOpacity={0} />
                   </linearGradient>
                 ))}
               </defs>
-              <CartesianGrid {...gridProps} />
-              <XAxis dataKey="time" {...axisProps} minTickGap={28} />
-              <YAxis {...axisProps} domain={domain} tickFormatter={(v) => formatAxisValue(v, unit)} />
-              <Tooltip content={<PanelTooltip unit={unit} />} />
+              <CartesianGrid {...chartGrid} />
+              <XAxis dataKey="time" {...chartAxis} minTickGap={28} />
+              <YAxis {...chartAxis} domain={domain} tickFormatter={(v) => formatAxisValue(v, unit)} />
+              <Tooltip content={<PanelTooltip unit={unit} />} cursor={chartTooltip.cursor} />
               {panel.thresholds.map((t) => (
                 <ReferenceLine
                   key={t.value}
                   y={t.value}
-                  stroke={PANEL_COLOR_HEX[t.color]}
+                  stroke={THRESHOLD_STROKE[t.color]}
                   strokeDasharray="4 2"
                   strokeWidth={1}
                   opacity={0.6}
@@ -395,10 +427,9 @@ export function MetricPanel({
                   dataKey={s.key}
                   name={s.label}
                   stackId={panel.stacked ? "stack" : undefined}
-                  stroke={PANEL_COLOR_HEX[s.color]}
-                  strokeWidth={1.5}
+                  stroke={SERIES_STROKE[s.color]}
+                  {...chartLine}
                   fill={`url(#pg-${panel.id}-${s.key})`}
-                  dot={false}
                   // gaps stay gaps — never bridge un-scraped buckets
                   connectNulls={false}
                   isAnimationActive={false}
@@ -412,15 +443,15 @@ export function MetricPanel({
         return (
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={rows} margin={{ top: 5, right: 4, bottom: 0, left: -12 }}>
-              <CartesianGrid {...gridProps} />
-              <XAxis dataKey="time" {...axisProps} minTickGap={28} />
-              <YAxis {...axisProps} domain={domain} tickFormatter={(v) => formatAxisValue(v, unit)} />
-              <Tooltip content={<PanelTooltip unit={unit} />} />
+              <CartesianGrid {...chartGrid} />
+              <XAxis dataKey="time" {...chartAxis} minTickGap={28} />
+              <YAxis {...chartAxis} domain={domain} tickFormatter={(v) => formatAxisValue(v, unit)} />
+              <Tooltip content={<PanelTooltip unit={unit} />} cursor={chartTooltip.cursor} />
               {panel.thresholds.map((t) => (
                 <ReferenceLine
                   key={t.value}
                   y={t.value}
-                  stroke={PANEL_COLOR_HEX[t.color]}
+                  stroke={THRESHOLD_STROKE[t.color]}
                   strokeDasharray="4 2"
                   strokeWidth={1}
                   opacity={0.6}
@@ -433,9 +464,8 @@ export function MetricPanel({
                   type="monotone"
                   dataKey={s.key}
                   name={s.label}
-                  stroke={PANEL_COLOR_HEX[s.color]}
-                  strokeWidth={1.75}
-                  dot={false}
+                  stroke={SERIES_STROKE[s.color]}
+                  {...chartLine}
                   connectNulls={false}
                   isAnimationActive={false}
                 />
@@ -450,61 +480,62 @@ export function MetricPanel({
   const chartHeight = Math.max(panel.layout.h * 22, 140);
 
   return (
-    <Card className={cn("h-full flex flex-col", editing && "border-dashed border-primary/40")}>
-      <CardHeader className="pb-2">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <CardTitle className="text-sm font-semibold truncate flex items-center gap-2">
-              {editing && <GripVertical className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />}
-              {panel.title}
-            </CardTitle>
-            {panel.description && (
-              <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{panel.description}</p>
-            )}
-          </div>
-          {editing ? (
-            <div className="flex items-center gap-0.5 shrink-0">
-              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => onMove?.(-1)}>
-                <ChevronUp className="h-3.5 w-3.5" />
-              </Button>
-              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => onMove?.(1)}>
-                <ChevronDown className="h-3.5 w-3.5" />
-              </Button>
-              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onEdit}>
-                <Pencil className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-6 w-6 text-destructive hover:text-destructive"
-                onClick={onRemove}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          ) : (
-            <Badge variant="outline" className="text-[10px] h-5 shrink-0 border-border/60 text-muted-foreground">
-              {panel.type}
-            </Badge>
+    <div
+      className={cn(
+        "surface-highlight flex h-full flex-col rounded-lg border border-border bg-card p-4 text-[13px]",
+        editing && "border-dashed border-border-strong",
+      )}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 truncate text-xs font-medium text-foreground">
+            {editing && <GripVertical className="size-3.5 shrink-0 text-fg-subtle" />}
+            <span className="truncate">{panel.title}</span>
+          </p>
+          {panel.description && (
+            <p className="mt-0.5 truncate text-[11px] text-fg-subtle">{panel.description}</p>
           )}
         </div>
-        {showLegend && (
-          <div className="flex items-center gap-3 flex-wrap mt-1">
-            {chartSeries.map((s) => (
-              <span key={s.key} className="flex items-center gap-1 text-[10px] text-muted-foreground">
-                <span
-                  className="h-1.5 w-1.5 rounded-full inline-block"
-                  style={{ backgroundColor: PANEL_COLOR_HEX[s.color] }}
-                />
-                {s.label}
-              </span>
-            ))}
+        {editing ? (
+          <div className="-mr-1 -mt-1 flex shrink-0 items-center gap-0.5">
+            <Button variant="ghost" size="icon" className="size-6" onClick={() => onMove?.(-1)}>
+              <ChevronUp className="size-3.5" />
+            </Button>
+            <Button variant="ghost" size="icon" className="size-6" onClick={() => onMove?.(1)}>
+              <ChevronDown className="size-3.5" />
+            </Button>
+            <Button variant="ghost" size="icon" className="size-6" onClick={onEdit}>
+              <Pencil className="size-3.5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-6 text-fg-subtle hover:text-error"
+              onClick={onRemove}
+            >
+              <Trash2 className="size-3.5" />
+            </Button>
           </div>
+        ) : (
+          <span className="shrink-0 tabular-nums text-[11px] text-fg-subtle">{panel.type}</span>
         )}
-      </CardHeader>
-      <CardContent className="pt-0 flex-1" style={{ height: chartHeight }}>
+      </div>
+      {showLegend && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-3">
+          {chartSeries.map((s) => (
+            <span key={s.key} className="flex items-center gap-1.5 text-[11px] text-fg-subtle">
+              <span
+                className="inline-block size-1.5 rounded-full"
+                style={{ backgroundColor: SERIES_STROKE[s.color] }}
+              />
+              {s.label}
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="mt-3 flex-1" style={{ height: chartHeight }}>
         {body()}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }

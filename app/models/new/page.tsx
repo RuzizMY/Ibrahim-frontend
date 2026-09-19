@@ -3,9 +3,8 @@
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Eyebrow, Frame, Pill, StatusPill } from "@/components/ops";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -17,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "@/components/api/toast";
+import { useAuthStore } from "@/lib/auth-store";
 import { api, isApiError } from "@/lib/api";
 import { useDatasets } from "@/hooks/api/useDatasets";
 import { useCreateModel, useModelProviders, useTestModelProvider } from "@/hooks/api/useModels";
@@ -360,31 +360,31 @@ export default function NewModelPage() {
   };
 
   return (
-    <div className="p-6 space-y-6 max-w-5xl">
+    <div className="max-w-5xl space-y-6 p-6">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <div className="flex flex-col gap-2">
+        <div>
           <Link
             href="/models"
-            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground w-fit"
+            className="flex w-fit items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft className="size-3.5" />
             Back to models
           </Link>
-          <h1 className="text-3xl font-bold tracking-tight">Register Model Version</h1>
-          <p className="text-muted-foreground">
+          <Eyebrow className="mt-3">ml · models · new</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Register Model Version</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
             Bring your own weights or connect a hosted provider, capture registry metadata, define the I/O contract, and prepare a prediction API.
           </p>
         </div>
       </div>
 
       {/* ── Details ── */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Details</CardTitle>
-          <CardDescription>Name and purpose of the model.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-2">
+      <Section
+        title="Details"
+        description="Name and purpose of the model."
+        className="grid gap-4 md:grid-cols-2"
+      >
           <div className="space-y-1.5">
             <span className="text-xs text-muted-foreground">Name</span>
             <Input
@@ -394,7 +394,7 @@ export default function NewModelPage() {
               className="h-8 text-xs"
             />
             {slug && (
-              <p className="text-[10px] text-muted-foreground font-mono">slug: {slug}</p>
+              <p className="text-[11px] text-fg-subtle">slug: {slug}</p>
             )}
           </div>
           <div className="space-y-1.5">
@@ -403,7 +403,7 @@ export default function NewModelPage() {
               value={version}
               onChange={(e) => setVersion(e.target.value)}
               placeholder="1.0.0"
-              className="h-8 text-xs font-mono"
+              className="h-8 text-xs tabular-nums"
             />
           </div>
           <div className="space-y-1.5">
@@ -428,21 +428,15 @@ export default function NewModelPage() {
               className="text-xs min-h-16"
             />
           </div>
-        </CardContent>
-      </Card>
+      </Section>
 
       {/* ── Registry metadata ── */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Box className="h-4 w-4" />
-            Registry Metadata
-          </CardTitle>
-          <CardDescription>
-            Version metadata used by the Model Registry before approval, deployment, and monitoring.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-2">
+      <Section
+        title="Registry Metadata"
+        icon={<Box />}
+        description="Version metadata used by the Model Registry before approval, deployment, and monitoring."
+        className="grid gap-4 md:grid-cols-2"
+      >
           <div className="space-y-1.5">
             <span className="text-xs text-muted-foreground">Stage</span>
             <Select value={stage} onValueChange={(v) => setStage((v as ModelStage) ?? "development")}>
@@ -484,7 +478,7 @@ export default function NewModelPage() {
               value={containerImage}
               onChange={(e) => setContainerImage(e.target.value)}
               placeholder="registry.example.com/ml/churn:v1.0.0"
-              className="h-8 text-xs font-mono"
+              className="h-8 text-xs"
             />
           </div>
           <div className="space-y-1.5 md:col-span-2">
@@ -495,23 +489,17 @@ export default function NewModelPage() {
               placeholder={"numpy==2.1.0\nscikit-learn==1.5.1\nxgboost==2.1.0"}
               className="min-h-24 text-xs font-mono"
             />
-            <p className="text-[10px] text-muted-foreground">One dependency per line. These become reproducibility metadata for the model version.</p>
+            <p className="text-[11px] text-muted-foreground">One dependency per line. These become reproducibility metadata for the model version.</p>
           </div>
-        </CardContent>
-      </Card>
+      </Section>
 
       {/* ── Git source context ── */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <GitBranch className="h-4 w-4" />
-            Git Source
-          </CardTitle>
-          <CardDescription>
-            Link this model version to the code that trained, packaged, or served it.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-2">
+      <Section
+        title="Git Source"
+        icon={<GitBranch />}
+        description="Link this model version to the code that trained, packaged, or served it."
+        className="grid gap-4 md:grid-cols-2"
+      >
           <div className="space-y-1.5">
             <span className="text-xs text-muted-foreground">Git connection</span>
             <Select
@@ -562,7 +550,7 @@ export default function NewModelPage() {
               value={gitRef}
               onChange={(e) => setGitRef(e.target.value)}
               placeholder="main, v1.0.0, release/churn"
-              className="h-8 text-xs font-mono"
+              className="h-8 text-xs"
             />
           </div>
           <div className="space-y-1.5">
@@ -571,7 +559,7 @@ export default function NewModelPage() {
               value={gitCommit}
               onChange={(e) => setGitCommit(e.target.value)}
               placeholder="abc123..."
-              className="h-8 text-xs font-mono"
+              className="h-8 text-xs"
             />
           </div>
           <div className="space-y-1.5 md:col-span-2">
@@ -580,24 +568,18 @@ export default function NewModelPage() {
               value={gitPath}
               onChange={(e) => setGitPath(e.target.value)}
               placeholder="models/churn/train.py or serving/model.py"
-              className="h-8 text-xs font-mono"
+              className="h-8 text-xs"
             />
           </div>
-        </CardContent>
-      </Card>
+      </Section>
 
       {/* ── Lineage ── */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Link2 className="h-4 w-4" />
-            Lineage
-          </CardTitle>
-          <CardDescription>
-            Connect this version to the exact dataset, feature set, experiment, and training workflow that produced it.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-2">
+      <Section
+        title="Lineage"
+        icon={<Link2 />}
+        description="Connect this version to the exact dataset, feature set, experiment, and training workflow that produced it."
+        className="grid gap-4 md:grid-cols-2"
+      >
           <div className="space-y-1.5">
             <span className="text-xs text-muted-foreground">Training / evaluation dataset</span>
             <Select value={datasetVersionId || NONE} onValueChange={(v) => setDatasetVersionId(v === NONE || v === null ? "" : v)}>
@@ -613,57 +595,52 @@ export default function NewModelPage() {
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-[10px] text-muted-foreground">
+            <p className="text-[11px] text-muted-foreground">
               {trainingDatasets.find((option) => option.id === datasetVersionId)?.detail ??
                 "Choose a registered dataset or a workflow output used for training/evaluation."}
             </p>
           </div>
           <div className="space-y-1.5">
             <span className="text-xs text-muted-foreground">Feature set ID</span>
-            <Input value={featureSetId} onChange={(e) => setFeatureSetId(e.target.value)} placeholder="fs_..." className="h-8 text-xs font-mono" />
+            <Input value={featureSetId} onChange={(e) => setFeatureSetId(e.target.value)} placeholder="fs_..." className="h-8 text-xs" />
           </div>
           <div className="space-y-1.5">
             <span className="text-xs text-muted-foreground">Experiment run ID</span>
-            <Input value={experimentRunId} onChange={(e) => setExperimentRunId(e.target.value)} placeholder="exprun_..." className="h-8 text-xs font-mono" />
+            <Input value={experimentRunId} onChange={(e) => setExperimentRunId(e.target.value)} placeholder="exprun_..." className="h-8 text-xs" />
           </div>
           <div className="space-y-1.5">
             <span className="text-xs text-muted-foreground">Training job ID</span>
-            <Input value={trainingJobId} onChange={(e) => setTrainingJobId(e.target.value)} placeholder="train_..." className="h-8 text-xs font-mono" />
+            <Input value={trainingJobId} onChange={(e) => setTrainingJobId(e.target.value)} placeholder="train_..." className="h-8 text-xs" />
           </div>
           <div className="space-y-1.5 md:col-span-2">
             <span className="text-xs text-muted-foreground flex items-center gap-1">
-              <Workflow className="h-3 w-3" />
+              <Workflow className="size-3" />
               Workflow run ID
             </span>
-            <Input value={workflowRunId} onChange={(e) => setWorkflowRunId(e.target.value)} placeholder="run_..." className="h-8 text-xs font-mono" />
+            <Input value={workflowRunId} onChange={(e) => setWorkflowRunId(e.target.value)} placeholder="run_..." className="h-8 text-xs" />
           </div>
-        </CardContent>
-      </Card>
+      </Section>
 
       {/* ── Source ── */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Model Source</CardTitle>
-          <CardDescription>
-            Upload a file, reference weights on a storage path (for large models), or use a hosted provider.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+      <Section
+        title="Model Source"
+        description="Upload a file, reference weights on a storage path (for large models), or use a hosted provider."
+      >
           <Tabs
             value={sourceKind}
             onValueChange={(v) => setSourceKind((v as SourceKind) ?? "upload")}
           >
             <TabsList className="w-full">
               <TabsTrigger value="upload" className="text-xs">
-                <UploadCloud className="h-3.5 w-3.5" />
+                <UploadCloud className="size-3.5" />
                 Upload file
               </TabsTrigger>
               <TabsTrigger value="path" className="text-xs">
-                <FolderSymlink className="h-3.5 w-3.5" />
+                <FolderSymlink className="size-3.5" />
                 Storage path
               </TabsTrigger>
               <TabsTrigger value="provider" className="text-xs">
-                <Cloud className="h-3.5 w-3.5" />
+                <Cloud className="size-3.5" />
                 External provider
               </TabsTrigger>
             </TabsList>
@@ -678,26 +655,26 @@ export default function NewModelPage() {
                 onChange={handleFilePick}
               />
               <div
-                className="border border-dashed border-border rounded-md p-8 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-muted/50 transition-colors"
+                className="rounded-lg border border-dashed border-border-strong p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-colors duration-200 hover:border-border-strong hover:bg-elev-2"
                 onClick={() => !uploading && fileInputRef.current?.click()}
               >
                 {uploading ? (
                   <>
-                    <Loader2 className="h-8 w-8 text-muted-foreground mb-2 animate-spin" />
+                    <Loader2 className="mb-2 size-8 animate-spin text-fg-subtle" />
                     <p className="text-sm font-medium">Uploading…</p>
                   </>
                 ) : uploadFile ? (
                   <>
-                    <UploadCloud className="h-8 w-8 text-ok mb-2" />
-                    <p className="text-sm font-medium font-mono">{uploadFile.name}</p>
-                    <p className="text-xs text-muted-foreground mt-1">
+                    <UploadCloud className="mb-2 size-8 text-ok" />
+                    <p className="text-sm font-medium text-foreground">{uploadFile.name}</p>
+                    <p className="mt-1 tabular-nums text-xs text-muted-foreground">
                       {formatBytes(uploadFile.size)}
                       {uploadRef && <span className="text-ok"> · uploaded</span>}
                     </p>
                   </>
                 ) : (
                   <>
-                    <UploadCloud className="h-8 w-8 text-muted-foreground mb-2" />
+                    <UploadCloud className="mb-2 size-8 text-fg-subtle" />
                     <p className="text-sm font-medium">Click to choose a model file</p>
                     <p className="text-xs text-muted-foreground mt-1">
                       ONNX, TorchScript, GGUF, Safetensors, Pickle…
@@ -719,7 +696,7 @@ export default function NewModelPage() {
                   value={path}
                   onChange={(e) => setPath(e.target.value)}
                   placeholder="s3://ml-artifacts/my-model/weights.gguf or /mnt/models/weights.onnx"
-                  className="h-8 text-xs font-mono"
+                  className="h-8 text-xs"
                 />
               </div>
               <p className="text-xs text-muted-foreground">
@@ -757,23 +734,23 @@ export default function NewModelPage() {
                   {meta && (
                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                       {meta.selfHosted && (
-                        <Badge variant="outline" className="border-ok text-ok text-[10px]">
-                          <Server className="h-2.5 w-2.5" />
+                        <StatusPill status="ok" className="gap-1">
+                          <Server className="size-2.5" />
                           self-hosted
-                        </Badge>
+                        </StatusPill>
                       )}
-                      <Badge variant="outline" className="text-[10px]">
+                      <Pill className="px-2 text-[11px]">
                         {meta.auth === "none"
                           ? "no API key"
                           : meta.auth === "optional"
                             ? "API key optional"
                             : "API key required"}
-                      </Badge>
+                      </Pill>
                       <a
                         href={meta.docsUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-[10px] text-muted-foreground hover:text-foreground underline"
+                        className="text-[11px] text-muted-foreground hover:text-foreground underline"
                       >
                         docs
                       </a>
@@ -786,7 +763,7 @@ export default function NewModelPage() {
                     value={providerModelId}
                     onChange={(e) => setProviderModelId(e.target.value)}
                     placeholder={meta?.modelIdPlaceholder ?? "model identifier"}
-                    className="h-8 text-xs font-mono"
+                    className="h-8 text-xs"
                   />
                   {probe && probe.models.length > 0 && (
                     <Select
@@ -810,12 +787,12 @@ export default function NewModelPage() {
                 {(meta?.baseUrlEditable ?? true) && (
                   <div className="space-y-1.5 md:col-span-2">
                     <span className="text-xs text-muted-foreground flex items-center gap-1">
-                      <Globe className="h-3 w-3" />
+                      <Globe className="size-3" />
                       Base URL
                       {meta?.baseUrlRequired ? (
-                        <span className="text-destructive">*</span>
+                        <span className="text-error">*</span>
                       ) : (
-                        <span className="text-[10px]">(optional)</span>
+                        <span className="text-[11px]">(optional)</span>
                       )}
                     </span>
                     <Input
@@ -825,9 +802,9 @@ export default function NewModelPage() {
                         setProbe(null);
                       }}
                       placeholder={meta?.defaultBaseUrl || "http://10.0.0.5:8000"}
-                      className="h-8 text-xs font-mono"
+                      className="h-8 text-xs"
                     />
-                    <p className="text-[10px] text-muted-foreground">
+                    <p className="text-[11px] text-muted-foreground">
                       {meta?.note ??
                         "Leave blank to use the platform default. The backend calls this URL, so it must be reachable from the server — not just from your browser."}
                     </p>
@@ -837,9 +814,9 @@ export default function NewModelPage() {
                 {meta?.auth !== "none" && (
                   <div className="space-y-1.5 md:col-span-2">
                     <span className="text-xs text-muted-foreground flex items-center gap-1">
-                      <KeyRound className="h-3 w-3" />
+                      <KeyRound className="size-3" />
                       API key
-                      {meta?.auth === "optional" && <span className="text-[10px]">(optional)</span>}
+                      {meta?.auth === "optional" && <span className="text-[11px]">(optional)</span>}
                     </span>
                     <Input
                       type="password"
@@ -849,9 +826,9 @@ export default function NewModelPage() {
                         setProbe(null);
                       }}
                       placeholder="sk-…"
-                      className="h-8 text-xs font-mono"
+                      className="h-8 text-xs"
                     />
-                    <p className="text-[10px] text-muted-foreground">
+                    <p className="text-[11px] text-muted-foreground">
                       Stored encrypted in the vault; only referenced by the model after saving.
                     </p>
                   </div>
@@ -867,18 +844,18 @@ export default function NewModelPage() {
                     disabled={testProvider.isPending || (meta?.baseUrlRequired && !providerBaseUrl.trim())}
                   >
                     {testProvider.isPending ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <Loader2 className="size-3.5 animate-spin" />
                     ) : (
-                      <Plug className="h-3.5 w-3.5" />
+                      <Plug className="size-3.5" />
                     )}
                     Test connection
                   </Button>
                   {probe && (
-                    <div className="rounded-md border border-border/60 bg-muted/50 p-3 space-y-1">
+                    <div className="space-y-1 rounded-md border border-border bg-elev-2 p-3">
                       <div className="flex items-center gap-2 text-xs">
                         {probe.status === "ok" ? (
                           <>
-                            <CheckCircle2 className="h-3.5 w-3.5 text-ok" />
+                            <CheckCircle2 className="size-3.5 text-ok" />
                             <span className="text-ok font-medium">Connected</span>
                             <span className="text-muted-foreground">
                               {probe.models.length} model(s) · {probe.latencyMs} ms
@@ -889,14 +866,14 @@ export default function NewModelPage() {
                             <AlertTriangle
                               className={
                                 probe.status === "error"
-                                  ? "h-3.5 w-3.5 text-destructive"
-                                  : "h-3.5 w-3.5 text-warn"
+                                  ? "size-3.5 text-error"
+                                  : "size-3.5 text-warn"
                               }
                             />
                             <span
                               className={
                                 probe.status === "error"
-                                  ? "text-destructive font-medium"
+                                  ? "text-error font-medium"
                                   : "text-warn font-medium"
                               }
                             >
@@ -906,9 +883,9 @@ export default function NewModelPage() {
                           </>
                         )}
                       </div>
-                      <p className="text-[10px] text-muted-foreground font-mono">{probe.baseUrl}</p>
+                      <p className="break-all text-[11px] text-fg-subtle">{probe.baseUrl}</p>
                       {probe.modelIdFound === false && (
-                        <p className="text-[10px] text-warn">
+                        <p className="text-[11px] text-warn">
                           `{providerModelId}` is not in the endpoint&apos;s model list — it may still work if the
                           endpoint pulls on demand (Ollama) or routes aliases.
                         </p>
@@ -919,8 +896,7 @@ export default function NewModelPage() {
               </div>
             </TabsContent>
           </Tabs>
-        </CardContent>
-      </Card>
+      </Section>
 
       {/* ── Input schema ── */}
       <SchemaCard
@@ -941,17 +917,12 @@ export default function NewModelPage() {
       />
 
       {/* ── Evaluation metrics ── */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Gauge className="h-4 w-4" />
-            Evaluation Metrics
-          </CardTitle>
-          <CardDescription>
-            Capture offline evaluation results so versions can be compared before promotion.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-2">
+      <Section
+        title="Evaluation Metrics"
+        icon={<Gauge />}
+        description="Capture offline evaluation results so versions can be compared before promotion."
+        className="space-y-2"
+      >
           {metrics.map((metric) => (
             <div key={metric.id} className="grid gap-2 md:grid-cols-[1fr_1fr_auto]">
               <Input
@@ -962,7 +933,7 @@ export default function NewModelPage() {
                   )
                 }
                 placeholder="metric_name"
-                className="h-8 text-xs font-mono"
+                className="h-8 text-xs"
               />
               <Input
                 value={metric.value}
@@ -972,16 +943,16 @@ export default function NewModelPage() {
                   )
                 }
                 placeholder="0.942"
-                className="h-8 text-xs font-mono"
+                className="h-8 text-xs tabular-nums"
               />
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                className="size-8 text-fg-subtle hover:text-error"
                 disabled={metrics.length === 1}
                 onClick={() => setMetrics((prev) => prev.filter((m) => m.id !== metric.id))}
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="size-3.5" />
               </Button>
             </div>
           ))}
@@ -995,24 +966,18 @@ export default function NewModelPage() {
               ])
             }
           >
-            <Plus className="mr-1.5 h-3.5 w-3.5" />
+            <Plus className="size-3.5" />
             Add metric
           </Button>
-        </CardContent>
-      </Card>
+      </Section>
 
       {/* ── Governance ── */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4" />
-            Governance
-          </CardTitle>
-          <CardDescription>
-            Policy metadata used for approvals, audit, security review, and production deployment.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-2">
+      <Section
+        title="Governance"
+        icon={<ShieldCheck />}
+        description="Policy metadata used for approvals, audit, security review, and production deployment."
+        className="grid gap-4 md:grid-cols-2"
+      >
           <div className="space-y-1.5">
             <span className="text-xs text-muted-foreground">Owner</span>
             <Input
@@ -1041,7 +1006,7 @@ export default function NewModelPage() {
               variant="outline"
               className={
                 approvalRequired
-                  ? "h-8 w-full justify-start border-warn text-warn"
+                  ? "h-8 w-full justify-start bg-warn/12 text-warn"
                   : "h-8 w-full justify-start text-muted-foreground"
               }
               onClick={() => setApprovalRequired((v) => !v)}
@@ -1086,43 +1051,33 @@ export default function NewModelPage() {
               </SelectContent>
             </Select>
           </div>
-        </CardContent>
-      </Card>
+      </Section>
 
       {/* ── Generated API ── */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Globe className="h-4 w-4" />
-            Prediction Contract
-          </CardTitle>
-          <CardDescription className="mt-1.5">
-            A prediction endpoint generated from the schemas above. Enable it from the Model Registry after registering.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <Section
+        title="Prediction Contract"
+        icon={<Globe />}
+        description="A prediction endpoint generated from the schemas above. Enable it from the Model Registry after registering."
+        className="space-y-4"
+      >
           <div className="flex items-center gap-2">
-            <Badge variant="outline" className="border-ok text-ok font-mono text-[10px]">
-              POST
-            </Badge>
-            <span className="font-mono text-xs">{endpointPath(slug)}</span>
+            <StatusPill status="ok">POST</StatusPill>
+            <span className="text-xs">{endpointPath(slug)}</span>
             {hasBinaryInput(inputs) && (
-              <Badge variant="outline" className="border-warn text-warn text-[10px]">
-                multipart/form-data
-              </Badge>
+              <StatusPill status="warn">multipart/form-data</StatusPill>
             )}
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="space-y-1.5">
               <span className="text-xs text-muted-foreground">Sample request</span>
-              <pre className="text-[10px] font-mono bg-muted/50 border border-border rounded p-3 overflow-x-auto whitespace-pre">
+              <pre className="rounded-md border border-border bg-elev-2 p-3 font-mono text-[11px] text-muted-foreground overflow-x-auto whitespace-pre">
                 {sampleRequestJson(inputs)}
               </pre>
             </div>
             <div className="space-y-1.5">
               <span className="text-xs text-muted-foreground">Sample response</span>
-              <pre className="text-[10px] font-mono bg-muted/50 border border-border rounded p-3 overflow-x-auto whitespace-pre">
+              <pre className="rounded-md border border-border bg-elev-2 p-3 font-mono text-[11px] text-muted-foreground overflow-x-auto whitespace-pre">
                 {sampleResponseJson(outputs)}
               </pre>
             </div>
@@ -1130,24 +1085,54 @@ export default function NewModelPage() {
 
           <div className="space-y-1.5">
             <span className="text-xs text-muted-foreground">cURL</span>
-            <pre className="text-[10px] font-mono bg-muted/50 border border-border rounded p-3 overflow-x-auto whitespace-pre">
+            <pre className="rounded-md border border-border bg-elev-2 p-3 font-mono text-[11px] text-muted-foreground overflow-x-auto whitespace-pre">
               {curlSnippet({ slug, inputs })}
             </pre>
           </div>
-        </CardContent>
-      </Card>
+      </Section>
 
       {/* ── Footer ── */}
       <div className="flex justify-end gap-2 pb-6">
         <Link href="/models">
           <Button variant="outline">Cancel</Button>
         </Link>
-        <Button disabled={!canRegister} onClick={handleRegister}>
-          {create.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+        <Button className="cta" disabled={!canRegister} onClick={handleRegister}>
+          {create.isPending && <Loader2 className="size-3.5 animate-spin" />}
           Register Version
         </Button>
       </div>
     </div>
+  );
+}
+
+// ─── Form section ────────────────────────────────────────────────────────────
+
+/** One form section as a Frame: workspace / models / new / section, title + description, then the body. */
+function Section({
+  title,
+  description,
+  icon,
+  className,
+  children,
+}: {
+  title: string;
+  description?: React.ReactNode;
+  icon?: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
+  return (
+    <Frame crumbs={[workspace?.slug ?? "workspace", "models", "new", title.toLowerCase()]}>
+      <div>
+        <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          {icon && <span className="text-fg-subtle [&_svg]:size-4">{icon}</span>}
+          {title}
+        </p>
+        {description && <p className="mt-0.5 text-[13px] text-muted-foreground">{description}</p>}
+      </div>
+      <div className={className}>{children}</div>
+    </Frame>
   );
 }
 
@@ -1172,24 +1157,23 @@ function SchemaCard({
     setFields((prev) => prev.filter((f) => f.id !== id));
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-2">
+    <Section
+        title={title}
+        description={description}
+        className="space-y-2"
+      >
         {fields.map((field) => {
           const TypeIcon = FIELD_TYPE_ICON[field.type];
           return (
             <div
               key={field.id}
-              className="grid gap-2 md:grid-cols-[1fr_160px_1fr_auto_auto] items-center bg-muted/30 border border-border rounded-md p-2"
+              className="grid gap-2 md:grid-cols-[1fr_160px_1fr_auto_auto] items-center rounded-md border border-border bg-elev-2 p-2"
             >
               <Input
                 value={field.name}
                 onChange={(e) => updateField(field.id, { name: e.target.value })}
                 placeholder="field_name"
-                className="h-8 text-xs font-mono"
+                className="h-8 text-xs"
               />
               <Select
                 value={field.type}
@@ -1197,7 +1181,7 @@ function SchemaCard({
               >
                 <SelectTrigger className="h-8 text-xs w-full">
                   <div className="flex items-center gap-1.5">
-                    <TypeIcon className="h-3.5 w-3.5 text-muted-foreground" />
+                    <TypeIcon className="size-3.5 text-muted-foreground" />
                     <SelectValue />
                   </div>
                 </SelectTrigger>
@@ -1207,7 +1191,7 @@ function SchemaCard({
                     return (
                       <SelectItem key={t} value={t}>
                         <div className="flex items-center gap-1.5">
-                          <Icon className="h-3.5 w-3.5" />
+                          <Icon className="size-3.5" />
                           {FIELD_TYPE_LABEL[t]}
                         </div>
                       </SelectItem>
@@ -1226,8 +1210,8 @@ function SchemaCard({
                 size="sm"
                 className={
                   field.required
-                    ? "h-8 text-[10px] border-ok text-ok"
-                    : "h-8 text-[10px] text-muted-foreground"
+                    ? "h-8 bg-ok/12 text-[11px] text-ok"
+                    : "h-8 text-[11px] text-fg-subtle"
                 }
                 onClick={() => updateField(field.id, { required: !field.required })}
               >
@@ -1236,11 +1220,11 @@ function SchemaCard({
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                className="size-8 text-fg-subtle hover:text-error"
                 disabled={fields.length === 1}
                 onClick={() => removeField(field.id)}
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="size-3.5" />
               </Button>
             </div>
           );
@@ -1252,10 +1236,9 @@ function SchemaCard({
           className="mt-2"
           onClick={() => setFields((prev) => [...prev, newField()])}
         >
-          <Plus className="mr-1.5 h-3.5 w-3.5" />
+          <Plus className="size-3.5" />
           {addLabel}
         </Button>
-      </CardContent>
-    </Card>
+      </Section>
   );
 }

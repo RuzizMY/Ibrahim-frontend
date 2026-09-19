@@ -55,7 +55,7 @@ export function Topbar() {
             value={activeWorkspaceId ?? null}
             onValueChange={(v) => v && switchWorkspace(v)}
           >
-            <SelectTrigger className="h-8 w-full rounded-full border-border/70 bg-card/60 text-xs backdrop-blur">
+            <SelectTrigger className="h-8 w-full border-border bg-card text-xs">
               <SelectValue placeholder="Select workspace" />
             </SelectTrigger>
             <SelectContent>
@@ -87,8 +87,8 @@ export function Topbar() {
           aria-pressed={assistantOpen}
           onClick={toggleAssistant}
           className={cn(
-            "h-8 w-8 rounded-full hover:bg-accent",
-            assistantOpen && "bg-primary/15 ring-2 ring-primary/40",
+            "h-8 w-8 hover:bg-elev-3",
+            assistantOpen && "bg-elev-3 ring-1 ring-border-strong",
           )}
         >
           <Image
@@ -102,15 +102,15 @@ export function Topbar() {
 
         <ThemeToggle />
 
-        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full relative hover:bg-accent">
-          <Bell className="h-4 w-4" />
-          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-destructive ring-2 ring-background"></span>
+        <Button variant="ghost" size="icon" className="relative h-8 w-8 text-fg-subtle hover:bg-elev-3 hover:text-foreground">
+          <Bell className="size-4" />
+          <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-error ring-2 ring-background"></span>
         </Button>
 
         <DropdownMenu>
           <DropdownMenuTrigger className="relative h-8 w-8 rounded-full outline-none">
-            <Avatar className="h-8 w-8 ring-2 ring-primary/30">
-              <AvatarFallback className="bg-primary/15 text-primary text-xs font-semibold">
+            <Avatar className="h-8 w-8 ring-1 ring-border">
+              <AvatarFallback className="bg-elev-3 text-xs font-medium text-foreground">
                 {initials(user?.name, user?.email)}
               </AvatarFallback>
             </Avatar>

@@ -3,9 +3,8 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { EmptyState, Eyebrow, FilterChips, Frame, Panel, Pill, StatusDot } from "@/components/ops";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,7 +17,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { fieldLabel, seriesColor } from "@/components/viz/ChartRenderer";
 import { vizTypeList } from "@/components/viz/registry";
 import { PanelRenderer } from "@/components/viz/PanelRenderer";
@@ -58,6 +56,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   AreaChart,
+  AlertCircle,
   ArrowLeft,
   BarChart3,
   Database,
@@ -508,51 +507,54 @@ LIMIT 100;`);
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <Button variant="ghost" size="icon" onClick={() => router.push("/visualize")}>
-            <ArrowLeft className="h-4 w-4" />
+    <div className="space-y-6 p-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex min-w-0 items-start gap-2">
+          <Button variant="ghost" size="icon" className="-ml-2 mt-4" onClick={() => router.push("/visualize")}>
+            <ArrowLeft className="size-4" />
           </Button>
-          <Input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="h-9 max-w-xs border-transparent bg-transparent text-lg font-semibold focus-visible:border-input"
-          />
+          <div className="min-w-0">
+            <Eyebrow>visualize · {editId ? "edit" : "new"}</Eyebrow>
+            <Input
+              value={name}
+              aria-label="Visualization name"
+              onChange={(e) => setName(e.target.value)}
+              className="-ml-2.5 mt-0.5 h-9 max-w-md border-transparent bg-transparent px-2.5 text-2xl font-semibold tracking-tight shadow-none focus-visible:border-input md:text-2xl dark:bg-transparent"
+            />
+            <p className="mt-0.5 text-[13px] text-muted-foreground">
+              Pick where the data comes from, then how it is drawn.
+            </p>
+          </div>
         </div>
-        <Button onClick={handleSave} disabled={saving}>
-          {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+        {/* The one brand CTA on this screen — teal via `cta`. */}
+        <Button size="sm" className="cta" onClick={handleSave} disabled={saving}>
+          {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
           {editId ? "Update" : "Save"}
         </Button>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-3 lg:grid-cols-3">
         {/* ── Config ── */}
-        <Card className="lg:col-span-1 h-fit">
-          <CardHeader>
-            <CardTitle className="text-sm font-medium">Configuration</CardTitle>
-            <CardDescription className="text-xs">Source, query, form, and fields</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label className="text-xs text-muted-foreground">Data</Label>
-                {dataMode === "custom" && source && (
-                  <Badge variant="outline" className="text-[10px]">
-                    {QUERY_LANG[source.type] ?? source.type}
-                  </Badge>
-                )}
-              </div>
-              <Tabs
+        <Frame
+          className="h-fit lg:col-span-1"
+          crumbs={["visualize", "builder", "configuration"]}
+          bodyClassName="space-y-3"
+        >
+            <Panel
+              title="Data"
+              meta={dataMode === "custom" && source ? QUERY_LANG[source.type] ?? source.type : undefined}
+            >
+             <div className="space-y-3">
+              <FilterChips<DataMode>
+                className="-mx-1 border-b-0 px-0 py-0"
                 value={dataMode}
-                onValueChange={(v) => setDataMode((v as DataMode | null) ?? "dataset")}
-              >
-                <TabsList className="w-full">
-                  <TabsTrigger value="dataset" className="flex-1 text-xs">Saved dataset</TabsTrigger>
-                  <TabsTrigger value="custom" className="flex-1 text-xs">Custom query</TabsTrigger>
-                  <TabsTrigger value="platform" className="flex-1 text-xs">Platform</TabsTrigger>
-                </TabsList>
-              </Tabs>
+                onChange={setDataMode}
+                options={[
+                  { value: "dataset", label: "Saved dataset" },
+                  { value: "custom", label: "Custom query" },
+                  { value: "platform", label: "Platform" },
+                ]}
+              />
 
               {isPlatform ? (
                 <div className="space-y-2 pt-1">
@@ -565,7 +567,7 @@ LIMIT 100;`);
                       }))
                     }
                   />
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-[11px] text-fg-subtle">
                     A rollup reads this workspace directly — no dataset, no connection, and no query to
                     run. It shows what the matching screen shows, with your own access.
                   </p>
@@ -598,10 +600,10 @@ LIMIT 100;`);
                     </Select>
                     {selectedDataset && (
                       <div className="space-y-1">
-                        <p className="text-xs text-muted-foreground">
+                        <p className="tabular-nums text-[11px] text-fg-subtle">
                           {previewDataset ? `${previewDataset.rows.length} rows` : "Loading preview…"}
                         </p>
-                        <pre className="max-h-36 overflow-auto rounded-md border border-border/60 bg-muted/40 p-2 font-mono text-[10px] leading-relaxed text-muted-foreground whitespace-pre-wrap">
+                        <pre className="max-h-36 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-card p-2 font-mono text-[11px] leading-5 text-muted-foreground">
                           {selectedDataset.query}
                         </pre>
                       </div>
@@ -619,9 +621,9 @@ LIMIT 100;`);
                         const Icon = SOURCE_ICON[s.type] ?? Database;
                         return (
                           <SelectItem key={s.id} value={s.id}>
-                            <Icon className="h-3.5 w-3.5 text-muted-foreground" />
+                            <Icon className="size-3.5 text-fg-subtle" />
                             {s.name}
-                            <span className="text-xs text-muted-foreground">
+                            <span className="text-[11px] text-fg-subtle">
                               {SOURCE_KIND_LABEL[s.type] ?? s.type}
                             </span>
                           </SelectItem>
@@ -630,18 +632,13 @@ LIMIT 100;`);
                     </SelectContent>
                   </Select>
                   {source && (
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <span
-                        className={cn(
-                          "h-1.5 w-1.5 rounded-full shrink-0",
-                          source.status === "connected" ? "bg-ok" : "bg-destructive",
-                        )}
-                      />
+                    <div className="flex items-center gap-2 text-[11px] text-fg-subtle">
+                      <StatusDot status={source.status === "connected" ? "ok" : "error"} />
                       {source.statusMessage ?? source.status}
                     </div>
                   )}
                   {isSqlSource && (
-                    <div className="space-y-2 rounded-md border border-border/60 bg-muted/20 p-2.5">
+                    <div className="space-y-2 rounded-md border border-border bg-card p-2.5">
                       <div className="flex items-center gap-2">
                         <Select value={selectedSqlTable} onValueChange={(v) => setSelectedSqlTable(v ?? "")}>
                           <SelectTrigger className="h-8 flex-1">
@@ -650,12 +647,12 @@ LIMIT 100;`);
                           <SelectContent>
                             {sqlSchemas.map((schema) => (
                               <SelectGroup key={schema.name}>
-                                <SelectLabel className="text-[10px] font-medium uppercase tracking-wide">
+                                <SelectLabel className="text-[11px] font-medium">
                                   {schema.name}
                                 </SelectLabel>
                                 {schema.tables.map((table) => (
                                   <SelectItem key={`${table.schema}.${table.name}`} value={`${table.schema}.${table.name}`}>
-                                    <Table2 className="h-3.5 w-3.5 text-muted-foreground" />
+                                    <Table2 className="size-3.5 text-fg-subtle" />
                                     {table.name}
                                   </SelectItem>
                                 ))}
@@ -671,20 +668,20 @@ LIMIT 100;`);
                           disabled={!selectedTableWithColumns}
                           onClick={applySqlTableQuery}
                         >
-                          <Table2 className="mr-1.5 h-3.5 w-3.5" />
+                          <Table2 className="size-3.5" />
                           Use table
                         </Button>
                       </div>
 
                       {sqlTableQuery.isFetching ? (
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <div className="flex items-center gap-2 text-[11px] text-fg-subtle">
+                          <Loader2 className="size-3.5 animate-spin" />
                           Loading keys...
                         </div>
                       ) : graphSuggestions.length > 0 ? (
                         <div className="space-y-1.5">
-                          <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                            <Link2 className="h-3.5 w-3.5" />
+                          <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                            <Link2 className="size-3.5 text-fg-subtle" />
                             Relationships
                           </div>
                           <div className="flex flex-wrap gap-1.5">
@@ -692,15 +689,15 @@ LIMIT 100;`);
                               <button
                                 key={suggestion.id}
                                 type="button"
-                                className="rounded-md border border-border/70 bg-background px-2 py-1 text-left text-[11px] transition-colors hover:border-primary/50 hover:bg-primary/5"
+                                className="rounded-md border border-border bg-elev-2 px-2 py-1 text-left text-[11px] transition-colors duration-200 hover:border-border-strong hover:bg-elev-3"
                                 onClick={() => applyGraphSuggestion(suggestion)}
                                 title={suggestion.detail}
                               >
-                                <span className="flex items-center gap-1.5 font-mono text-foreground">
-                                  <GitFork className="h-3 w-3 text-primary" />
+                                <span className="flex items-center gap-1.5 text-foreground">
+                                  <GitFork className="size-3 text-fg-subtle" />
                                   {suggestion.title}
                                 </span>
-                                <span className="block max-w-[220px] truncate text-muted-foreground">
+                                <span className="block max-w-[220px] truncate text-fg-subtle">
                                   {suggestion.detail}
                                 </span>
                               </button>
@@ -708,18 +705,18 @@ LIMIT 100;`);
                           </div>
                         </div>
                       ) : selectedTableWithColumns && !sqlTableQuery.isError ? (
-                        <p className="text-xs text-muted-foreground">No foreign keys found for this table.</p>
+                        <p className="text-[11px] text-fg-subtle">No foreign keys found for this table.</p>
                       ) : null}
 
                       {sqlSchemasQuery.isError && (
-                        <p className="text-xs text-destructive">
+                        <p className="text-xs text-error">
                           {isApiError(sqlSchemasQuery.error)
                             ? sqlSchemasQuery.error.message
                             : "Could not load SQL tables."}
                         </p>
                       )}
                       {sqlTableQuery.isError && (
-                        <p className="text-xs text-destructive">
+                        <p className="text-xs text-error">
                           {isApiError(sqlTableQuery.error)
                             ? sqlTableQuery.error.message
                             : "Could not load table keys."}
@@ -731,11 +728,11 @@ LIMIT 100;`);
                     value={customQuery}
                     onChange={(e) => setCustomQuery(e.target.value)}
                     spellCheck={false}
-                    className="min-h-36 font-mono text-[11px] leading-relaxed"
+                    className="min-h-36 font-mono text-xs leading-5"
                     placeholder={source ? QUERY_TEMPLATE[source.type] ?? "" : "SELECT …"}
                   />
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs text-muted-foreground">
+                    <p className="tabular-nums text-[11px] text-fg-subtle">
                       {previewQuery.isFetching
                         ? "Running…"
                         : previewDataset
@@ -751,12 +748,12 @@ LIMIT 100;`);
                       }}
                       disabled={!sourceId || customQuery.trim() === ""}
                     >
-                      <Play className="mr-1.5 h-3 w-3" />
+                      <Play className="size-3" />
                       Run query
                     </Button>
                   </div>
                   {previewQuery.isError && (
-                    <p className="text-xs text-destructive">
+                    <p className="text-xs text-error">
                       {isApiError(previewQuery.error)
                         ? previewQuery.error.message
                         : "Query failed."}
@@ -765,54 +762,53 @@ LIMIT 100;`);
                   {previewDataset && (
                     <div className="flex flex-wrap gap-1">
                       {previewDataset.fields.map((f) => (
-                        <Badge
+                        <Pill
                           key={f.key}
-                          variant="outline"
                           className={cn(
-                            "text-[10px]",
-                            f.kind === "metric" ? "border-primary/40 text-primary" : "text-muted-foreground",
+                            "px-2 text-[11px]",
+                            f.kind === "metric" && "border-border-strong text-foreground",
                           )}
                         >
                           {f.label}
-                          <span className="ml-1 opacity-60">{f.kind === "metric" ? "#" : "abc"}</span>
-                        </Badge>
+                          <span className="ml-1 text-fg-subtle">{f.kind === "metric" ? "#" : "abc"}</span>
+                        </Pill>
                       ))}
                     </div>
                   )}
                 </div>
               )}
-            </div>
+             </div>
+            </Panel>
 
             {/* A rollup IS its form — there is no shape to pick, because the
                 rollup already decided how it draws itself. */}
             {!isPlatform && (
-            <div className="space-y-2">
-              <Label className="text-xs text-muted-foreground">Visualization type</Label>
+            <Panel title="Visualization type">
               <div className="grid grid-cols-4 gap-1.5">
                 {BUILDER_TYPES.map(({ type: t, label, icon: Icon }) => (
                   <button
                     key={t}
                     onClick={() => setType(t)}
                     className={cn(
-                      "flex flex-col items-center gap-1 rounded-lg border px-1 py-2 text-[10px] transition-colors cursor-pointer",
+                      "flex cursor-pointer flex-col items-center gap-1 rounded-md border px-1 py-2 text-[11px] transition-colors duration-200",
                       type === t
-                        ? "border-primary/60 bg-primary/10 text-primary font-medium"
-                        : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",
+                        ? "border-border-strong bg-elev-3 font-medium text-foreground"
+                        : "border-border text-fg-subtle hover:bg-elev-3 hover:text-foreground",
                     )}
                   >
-                    <Icon className="h-4 w-4" />
+                    <Icon className="size-4" />
                     {label}
                   </button>
                 ))}
               </div>
-            </div>
+            </Panel>
             )}
 
             {isPlatform ? null : isGraph ? (
-              <>
+              <Panel title="Edges">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
-                    <Label className="text-xs text-muted-foreground">Source node</Label>
+                    <Label className="text-[11px] font-normal text-fg-subtle">Source node</Label>
                     <Select value={graphSource} onValueChange={(v) => setGraphSource(v ?? "")}>
                       <SelectTrigger className="w-full">
                         <SelectValue />
@@ -827,7 +823,7 @@ LIMIT 100;`);
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-xs text-muted-foreground">Target node</Label>
+                    <Label className="text-[11px] font-normal text-fg-subtle">Target node</Label>
                     <Select value={graphTarget} onValueChange={(v) => setGraphTarget(v ?? "")}>
                       <SelectTrigger className="w-full">
                         <SelectValue />
@@ -842,7 +838,7 @@ LIMIT 100;`);
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-xs text-muted-foreground">Edge label</Label>
+                    <Label className="text-[11px] font-normal text-fg-subtle">Edge label</Label>
                     <Select value={graphLabel} onValueChange={(v) => setGraphLabel(v ?? NONE)}>
                       <SelectTrigger className="w-full">
                         <SelectValue />
@@ -858,7 +854,7 @@ LIMIT 100;`);
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-xs text-muted-foreground">Edge weight</Label>
+                    <Label className="text-[11px] font-normal text-fg-subtle">Edge weight</Label>
                     <Select value={graphValue} onValueChange={(v) => setGraphValue(v ?? NONE)}>
                       <SelectTrigger className="w-full">
                         <SelectValue />
@@ -874,18 +870,21 @@ LIMIT 100;`);
                     </Select>
                   </div>
                 </div>
-                <p className="text-xs text-muted-foreground">
+                <p className="mt-3 text-[11px] text-fg-subtle">
                   Each row becomes one edge: source → target. Weight drives edge thickness and animates the heaviest paths.
                 </p>
-              </>
+              </Panel>
             ) : isTable ? (
-              <div className="rounded-md border border-border/60 bg-muted/20 p-3 text-xs text-muted-foreground">
-                Table visualizations show the columns returned by the selected dataset or custom data-source query.
-              </div>
+              <Panel title="Columns">
+                <p className="text-[11px] text-fg-subtle">
+                  Table visualizations show the columns returned by the selected dataset or custom data-source query.
+                </p>
+              </Panel>
             ) : (
-              <>
+              <Panel title="Fields">
+               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label className="text-xs text-muted-foreground">
+                  <Label className="text-[11px] font-normal text-fg-subtle">
                     {type === "scatter" ? "Point label" : "X axis / category"}
                   </Label>
                   <Select value={xKey} onValueChange={(v) => setXKey(v ?? "")}>
@@ -903,7 +902,7 @@ LIMIT 100;`);
                 </div>
 
                 <div className="space-y-2">
-                  <Label className="text-xs text-muted-foreground">
+                  <Label className="text-[11px] font-normal text-fg-subtle">
                     Metrics
                     {singleMetric && <span className="ml-1">(this form takes one)</span>}
                     {type === "scatter" && <span className="ml-1">(X, Y, optional size)</span>}
@@ -916,14 +915,14 @@ LIMIT 100;`);
                           key={m.key}
                           onClick={() => toggleMetric(m.key)}
                           className={cn(
-                            "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors cursor-pointer",
+                            "flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs transition-colors duration-200",
                             active
-                              ? "border-primary/50 bg-primary/10 text-foreground"
-                              : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",
+                              ? "border-border-strong bg-elev-3 text-foreground"
+                              : "border-border text-fg-subtle hover:bg-elev-3 hover:text-foreground",
                           )}
                         >
                           <span
-                            className={cn("h-2 w-2 rounded-full shrink-0", !active && "opacity-30")}
+                            className={cn("size-1.5 shrink-0 rounded-full", !active && "opacity-30")}
                             style={{ backgroundColor: dataset ? seriesColor(dataset, m.key) : undefined }}
                           />
                           {m.label}
@@ -935,35 +934,56 @@ LIMIT 100;`);
 
                 {comparable && (
                   <div className="space-y-2">
-                    <Label className="text-xs text-muted-foreground">Compare series</Label>
-                    <Tabs
+                    <Label className="text-[11px] font-normal text-fg-subtle">Compare series</Label>
+                    <FilterChips<CompareMode>
+                      className="-mx-1 border-b-0 px-0 py-0"
                       value={compare}
-                      onValueChange={(v) => setCompare((v as CompareMode | null) ?? "overlay")}
-                    >
-                      <TabsList className="w-full">
-                        <TabsTrigger value="overlay" className="flex-1 text-xs">Overlay</TabsTrigger>
-                        <TabsTrigger value="side-by-side" className="flex-1 text-xs">Side by side</TabsTrigger>
-                        <TabsTrigger value="normalized" className="flex-1 text-xs">Normalized</TabsTrigger>
-                      </TabsList>
-                    </Tabs>
-                    <p className="text-xs text-muted-foreground">
+                      onChange={setCompare}
+                      options={[
+                        { value: "overlay", label: "Overlay" },
+                        { value: "side-by-side", label: "Side by side" },
+                        { value: "normalized", label: "Normalized" },
+                      ]}
+                    />
+                    <p className="text-[11px] text-fg-subtle">
                       {compare === "overlay" && "All series share one axis."}
                       {compare === "side-by-side" && "One panel per series, hover synced across panels."}
                       {compare === "normalized" && "Each series scaled to % of its own max — compares shape, not magnitude."}
                     </p>
                   </div>
                 )}
-              </>
+               </div>
+              </Panel>
             )}
-          </CardContent>
-        </Card>
+        </Frame>
 
         {/* ── Preview ── */}
-        <Card className="lg:col-span-2">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <div>
-              <CardTitle className="text-sm font-medium">{name}</CardTitle>
-              <CardDescription className="text-xs">
+        <Frame
+          className="lg:col-span-2"
+          crumbs={["visualize", "preview", name || "untitled"]}
+          right={
+            <>
+              <Pill className="px-2 py-0 text-[11px]">
+                {isPlatform
+                  ? (platformConfig.platform?.panel
+                      ? PLATFORM_PANEL_CATALOG[platformConfig.platform.panel].label
+                      : "platform")
+                  : type.replace("-", " ")}
+              </Pill>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-6"
+                disabled={!editId}
+                title={editId ? "Open full view in new tab" : "Save first to open full view"}
+                onClick={() => editId && window.open(`/visualize/view?id=${editId}`, "_blank")}
+              >
+                <Maximize2 className="size-3.5" />
+              </Button>
+            </>
+          }
+        >
+              <p className="truncate text-[11px] text-fg-subtle">
                 {isPlatform
                   ? (platformConfig.platform?.panel
                       ? PLATFORM_PANEL_CATALOG[platformConfig.platform.panel].hint
@@ -975,29 +995,7 @@ LIMIT 100;`);
                 {!isPlatform && isGraph && dataset && graphMapping?.sourceKey && graphMapping?.targetKey && (
                   <> · {fieldLabel(dataset, graphMapping.sourceKey)} → {fieldLabel(dataset, graphMapping.targetKey)}</>
                 )}
-              </CardDescription>
-            </div>
-            <div className="flex items-center gap-2">
-              <Badge variant="outline" className="capitalize text-xs">
-                {isPlatform
-                  ? (platformConfig.platform?.panel
-                      ? PLATFORM_PANEL_CATALOG[platformConfig.platform.panel].label
-                      : "platform")
-                  : type.replace("-", " ")}
-              </Badge>
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-7 w-7"
-                disabled={!editId}
-                title={editId ? "Open full view in new tab" : "Save first to open full view"}
-                onClick={() => editId && window.open(`/visualize/view?id=${editId}`, "_blank")}
-              >
-                <Maximize2 className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent>
+              </p>
             {isPlatform ? (
               // Live, not previewed: the rollup fetches its own data, so what is
               // shown here is the panel itself rather than a rendering of a
@@ -1012,17 +1010,17 @@ LIMIT 100;`);
                 height={420}
               />
             ) : previewQuery.isLoading && (previewQuery.isFetching || !dataset) ? (
-              <div className="flex h-[420px] flex-col items-center justify-center gap-2 text-muted-foreground">
-                <Loader2 className="h-6 w-6 animate-spin" />
-                <p className="text-sm">Running query…</p>
+              <div className="flex h-[420px] flex-col items-center justify-center gap-2 text-fg-subtle">
+                <Loader2 className="size-5 animate-spin" />
+                <p className="text-[13px] text-muted-foreground">Running query…</p>
               </div>
             ) : previewQuery.isError ? (
-              <div className="flex h-[420px] flex-col items-center justify-center gap-2 text-muted-foreground">
-                <Play className="h-6 w-6" />
-                <p className="text-sm">
-                  {isApiError(previewQuery.error) ? previewQuery.error.message : "Query failed."}
-                </p>
-              </div>
+              <EmptyState
+                className="h-[420px]"
+                icon={<AlertCircle />}
+                title="The query failed"
+                description={isApiError(previewQuery.error) ? previewQuery.error.message : "Query failed."}
+              />
             ) : dataset ? (
               <PanelRenderer
                 type={type}
@@ -1035,17 +1033,18 @@ LIMIT 100;`);
                 height={420}
               />
             ) : (
-              <div className="flex h-[420px] flex-col items-center justify-center gap-2 text-muted-foreground">
-                <Play className="h-6 w-6" />
-                <p className="text-sm">
-                  {dataMode === "custom"
+              <EmptyState
+                className="h-[420px]"
+                icon={<Play />}
+                title="Nothing to preview yet"
+                description={
+                  dataMode === "custom"
                     ? "Write a query to preview."
-                    : "Pick a dataset to preview."}
-                </p>
-              </div>
+                    : "Pick a dataset to preview."
+                }
+              />
             )}
-          </CardContent>
-        </Card>
+        </Frame>
       </div>
     </div>
   );

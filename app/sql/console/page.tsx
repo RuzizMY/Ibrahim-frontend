@@ -4,13 +4,11 @@ import { useState, useMemo, useCallback, useRef, useEffect } from "react";
 import {
   Play,
   Database,
-  Server,
   Loader2,
   AlertTriangle,
   Table2,
   Download,
   Trash2,
-  Clock,
   PanelRightOpen,
   Check,
   Lock,
@@ -21,7 +19,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { EmptyState, Eyebrow, StatusPill, type Status } from "@/components/ops";
+import { DiscoverFrame } from "@/components/query/DiscoverFrame";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Table,
@@ -195,8 +194,8 @@ function RowDrawer({
   return (
     <div className="flex flex-col h-full">
       {!editable && (
-        <div className="mx-4 mt-4 flex items-start gap-2 rounded-md border border-warn/30 bg-warn/10 p-2 text-[11px] text-warn">
-          <Lock className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+        <div className="mx-4 mt-4 flex items-start gap-2 rounded-md bg-warn/12 px-2.5 py-2 text-[11px] text-warn">
+          <Lock className="mt-0.5 size-3.5 shrink-0" />
           <span>Read-only — editing needs a single-table SELECT (no joins).</span>
         </div>
       )}
@@ -207,12 +206,12 @@ function RowDrawer({
             const locked = !editable || obj;
             return (
               <div key={f}>
-                <label className="text-xs text-muted-foreground flex items-center gap-1.5 mb-1">
-                  <span className="font-mono">{f}</span>
-                  {obj && <span className="text-muted-foreground/40 text-[10px]">json</span>}
+                <label className="mb-1 flex items-center gap-1.5 text-[11px] text-fg-subtle">
+                  <span className="text-muted-foreground">{f}</span>
+                  {obj && <span className="text-[11px] text-fg-subtle/70">json</span>}
                 </label>
                 <Input
-                  className="h-8 text-xs font-mono"
+                  className="h-8 text-xs"
                   value={vals[f]}
                   placeholder="NULL"
                   disabled={locked}
@@ -229,7 +228,7 @@ function RowDrawer({
           Open row in Sheet
         </Button>
       </div>
-      <div className="p-4 border-t border-border/40 flex gap-2 shrink-0">
+      <div className="flex shrink-0 gap-2 border-t border-border p-4">
         <Button variant="outline" size="sm" className="flex-1 h-8 text-xs" onClick={onClose}>
           {editable ? "Cancel" : "Close"}
         </Button>
@@ -570,18 +569,29 @@ export default function SqlConsolePage() {
     downloadCsv({ name: "query-result", fields: result.fields, rows: result.rows });
   };
 
+  const sourceTone: Status | null = activeSource
+    ? activeSource.status === "connected"
+      ? "ok"
+      : activeSource.status === "error"
+        ? "error"
+        : "warn"
+    : null;
+
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex h-full flex-col overflow-hidden">
       {/* Header: title + data source picker */}
-      <div className="bg-card border-b border-border px-4 py-3 flex items-center justify-between gap-4 shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex items-center gap-2 shrink-0">
-            <Server className="h-4 w-4 text-primary" />
-            <h1 className="text-sm font-bold tracking-tight">SQL Console</h1>
-          </div>
-          <span className="text-muted-foreground text-xs shrink-0">Data source</span>
+      <div className="flex shrink-0 flex-wrap items-end justify-between gap-3 px-4 pt-4">
+        <div className="min-w-0">
+          <Eyebrow>data · sql</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">SQL Console</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            Read-only queries against a PostgreSQL or MySQL connection, and a library of the ones worth keeping.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="shrink-0 text-[11px] text-fg-subtle">Data source</span>
           <Select value={sourceId} onValueChange={(v) => pickSource(v ?? "")}>
-            <SelectTrigger className="h-8 text-xs w-56">
+            <SelectTrigger className="h-8 w-56 text-xs">
               <SelectValue placeholder="Choose a SQL connection…" />
             </SelectTrigger>
             <SelectContent>
@@ -591,46 +601,39 @@ export default function SqlConsolePage() {
                 sqlSources.map((s) => (
                   <SelectItem key={s.id} value={s.id} className="text-xs">
                     <span className="inline-flex items-center gap-2">
-                      <Database className="h-3 w-3 text-sky-400/70" />
+                      <Database className="size-3 text-fg-subtle" />
                       {s.name}
-                      <span className="font-mono text-[9px] text-muted-foreground/70">
-                        {SQL_LABEL[s.type] ?? s.type}
-                      </span>
+                      <span className="text-[11px] text-fg-subtle">{SQL_LABEL[s.type] ?? s.type}</span>
                     </span>
                   </SelectItem>
                 ))
               )}
             </SelectContent>
           </Select>
-          {activeSource && (
-            <Badge
-              variant="outline"
-              className={
-                activeSource.status === "connected"
-                  ? "border-ok text-ok"
-                  : activeSource.status === "error"
-                    ? "border-destructive text-destructive"
-                    : "border-warn text-warn"
-              }
-            >
+          {activeSource && sourceTone && (
+            <StatusPill status={sourceTone} className="w-[74px] justify-center">
               {activeSource.status}
-            </Badge>
+            </StatusPill>
           )}
-        </div>
-        <div className="text-[11px] text-muted-foreground shrink-0 hidden md:block">
-          <kbd className="px-1.5 py-0.5 bg-muted rounded-md font-mono border border-border">
-            {typeof navigator !== "undefined" && navigator.platform.includes("Mac") ? "⌘" : "Ctrl"}
-          </kbd>{" "}
-          +{" "}
-          <kbd className="px-1.5 py-0.5 bg-muted rounded-md font-mono border border-border">Enter</kbd>{" "}
-          to run
         </div>
       </div>
 
+      <DiscoverFrame
+        crumbs={["sql", activeSource?.name ?? "no connection", "console"]}
+        right={
+          <span className="hidden text-[11px] text-fg-subtle md:inline">
+            <kbd className="rounded border border-border bg-elev-2 px-1 py-px text-[11px]">
+              {typeof navigator !== "undefined" && navigator.platform.includes("Mac") ? "⌘" : "Ctrl"}
+            </kbd>
+            {" + "}
+            <kbd className="rounded border border-border bg-elev-2 px-1 py-px text-[11px]">Enter</kbd> to run
+          </span>
+        }
+      >
       {/* Body: the script library beside the editor. The rail stays mounted with
           no connection picked — finding a saved script is not a thing that
           needs a database open. */}
-      <div className="flex flex-1 min-h-0">
+      <div className="flex min-h-0 flex-1">
         <ScriptLibrary
           scripts={visibleScripts}
           loading={scriptsQuery.isLoading}
@@ -655,22 +658,72 @@ export default function SqlConsolePage() {
       {/* Guard: no source picked */}
       {!sourceId ? (
         <div className="flex flex-1 items-center justify-center">
-          <div className="flex flex-col items-center gap-3 text-center px-6">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
-              <Database className="h-6 w-6 text-muted-foreground" />
-            </div>
-            <div className="space-y-1">
-              <p className="text-sm font-medium text-foreground">Select a data source to begin</p>
-              <p className="max-w-sm text-sm text-muted-foreground">
-                Pick a PostgreSQL or MySQL connection above (or from the sidebar), then write your query.
-              </p>
-            </div>
-          </div>
+          <EmptyState
+            icon={<Database />}
+            title="Select a data source to begin"
+            description="Pick a PostgreSQL or MySQL connection above (or from the sidebar), then write your query."
+          />
         </div>
       ) : (
-        <div className="flex flex-col flex-1 min-h-0">
-          {/* Editor */}
-          <div className="border-b border-border bg-card shrink-0">
+        <div className="flex min-h-0 flex-1 flex-col">
+          {/* Editor: §5.8 toolbar (script name left, actions + inverted Run right) */}
+          <div className="shrink-0 border-b border-border">
+            <div className="flex items-center justify-between gap-3 border-b border-border px-3 py-2 sm:px-4">
+              {/* Which script is on screen, and whether it still matches what
+                  was saved. */}
+              <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-fg-subtle">
+                <span className="truncate">{activeScript ? activeScript.name : "Untitled"}</span>
+                {activeScript && dirty && <span className="shrink-0 text-warn">· unsaved</span>}
+              </span>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={() => setSql("")}
+                  disabled={!sql}
+                >
+                  <Trash2 className="size-3.5" />
+                  Clear
+                </Button>
+                {/* Save writes over the open script; with none open it names
+                    one first, so "Save" always means the same thing. */}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={saveScript}
+                  disabled={scriptBusy || !sql.trim()}
+                  title={activeScript ? `Save over "${activeScript.name}"` : "Save as a new script"}
+                >
+                  {scriptBusy ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
+                  Save
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger className="inline-flex h-7 items-center justify-center rounded-md border border-border-strong px-1.5 text-xs text-muted-foreground outline-none transition-colors hover:bg-elev-2 hover:text-foreground">
+                    <ChevronDown className="size-3.5" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-48">
+                    <DropdownMenuItem
+                      className="text-xs"
+                      onClick={() => openSaveAs()}
+                      disabled={!sql.trim()}
+                    >
+                      <Save className="mr-2 size-3.5" />
+                      Save as new script
+                    </DropdownMenuItem>
+                    <DropdownMenuItem className="text-xs" onClick={newScript}>
+                      <FilePlus2 className="mr-2 size-3.5" />
+                      New empty script
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <Button size="sm" className="h-7 text-xs" onClick={run} disabled={running}>
+                  {running ? <Loader2 className="size-3 animate-spin" /> : <Play className="size-3" />}
+                  Run
+                </Button>
+              </div>
+            </div>
             <textarea
               ref={textRef}
               value={sql}
@@ -678,141 +731,65 @@ export default function SqlConsolePage() {
               onKeyDown={onKeyDown}
               spellCheck={false}
               placeholder="SELECT * FROM ..."
-              className="w-full h-40 resize-none bg-transparent px-4 py-3 font-mono text-sm text-foreground outline-none placeholder:text-muted-foreground [scrollbar-width:thin]"
+              className="h-40 w-full resize-none bg-transparent px-4 py-3 font-mono text-xs leading-5 text-muted-foreground outline-none placeholder:text-fg-subtle/60 [scrollbar-width:thin]"
             />
-            <div className="flex items-center justify-between px-4 py-2 border-t border-border/60">
-              <div className="flex items-center gap-2">
-                <Button size="sm" className="h-8" onClick={run} disabled={running}>
-                  {running ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <Play className="mr-2 h-4 w-4" />
-                  )}
-                  Run
-                </Button>
-                {/* Save writes over the open script; with none open it names
-                    one first, so "Save" always means the same thing. */}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8"
-                  onClick={saveScript}
-                  disabled={scriptBusy || !sql.trim()}
-                  title={activeScript ? `Save over "${activeScript.name}"` : "Save as a new script"}
-                >
-                  {scriptBusy ? (
-                    <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Save className="mr-2 h-3.5 w-3.5" />
-                  )}
-                  Save
-                </Button>
-                <DropdownMenu>
-                  <DropdownMenuTrigger className="inline-flex h-8 items-center justify-center rounded-md border border-border px-2 text-xs outline-none hover:bg-accent">
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-48">
-                    <DropdownMenuItem
-                      className="text-xs"
-                      onClick={() => openSaveAs()}
-                      disabled={!sql.trim()}
-                    >
-                      <Save className="mr-2 h-3.5 w-3.5" />
-                      Save as new script
-                    </DropdownMenuItem>
-                    <DropdownMenuItem className="text-xs" onClick={newScript}>
-                      <FilePlus2 className="mr-2 h-3.5 w-3.5" />
-                      New empty script
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8"
-                  onClick={() => setSql("")}
-                  disabled={!sql}
-                >
-                  <Trash2 className="mr-2 h-3.5 w-3.5" />
-                  Clear
-                </Button>
-                {/* Which script is on screen, and whether it still matches what
-                    was saved. */}
-                <span className="ml-1 truncate text-xs text-muted-foreground">
-                  {activeScript ? (
-                    <>
-                      {activeScript.name}
-                      {dirty && <span className="ml-1 text-warn">• unsaved</span>}
-                    </>
-                  ) : (
-                    "Untitled"
-                  )}
-                </span>
-              </div>
-              <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                {elapsed !== null && (
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="h-3 w-3" />
-                    {elapsed} ms
-                  </span>
-                )}
-                {result && (
-                  <span className="tabular-nums">{result.rows.length} rows</span>
-                )}
+          </div>
+
+          {/* Result meta: duration · rows, then the result's own actions */}
+          {(elapsed !== null || result) && (
+            <div className="flex h-9 shrink-0 items-center justify-between gap-3 border-b border-border bg-elev-2 px-3 text-xs sm:px-4">
+              <span className="font-medium text-foreground">Result</span>
+              <div className="flex items-center gap-3 tabular-nums text-[11px] text-fg-subtle">
+                {result && <span>{result.rows.length} rows</span>}
+                {elapsed !== null && <span>{elapsed} ms</span>}
                 {result && result.rows.length > 0 && (
                   <>
-                    <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={exportCsv}>
-                      <Download className="mr-1.5 h-3.5 w-3.5" />
+                    <Button variant="ghost" size="sm" className="h-6 text-xs" onClick={exportCsv}>
+                      <Download className="size-3.5" />
                       CSV
                     </Button>
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-7 text-xs"
+                      className="h-6 text-xs"
                       onClick={() => openInSheet()}
                       title="Open results in a spreadsheet with formulas"
                     >
-                      <Grid3x3 className="mr-1.5 h-3.5 w-3.5" />
+                      <Grid3x3 className="size-3.5" />
                       Open in Sheet
                     </Button>
                   </>
                 )}
               </div>
             </div>
-          </div>
+          )}
 
           {/* Results */}
-          <div className="flex-1 min-h-0 flex flex-col">
+          <div className="flex min-h-0 flex-1 flex-col">
             {error ? (
               <div className="p-4">
-                <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-                  <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+                <div className="flex items-start gap-2 rounded-md bg-error/12 px-2.5 py-2 text-error">
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                   <pre className="whitespace-pre-wrap font-mono text-xs">{error}</pre>
                 </div>
               </div>
             ) : !result ? (
-              <div className="flex flex-1 items-center justify-center text-muted-foreground">
-                <div className="flex flex-col items-center gap-2 text-center">
-                  <Table2 className="h-10 w-10 opacity-20" />
-                  <p className="text-sm">Run a query to see results</p>
-                </div>
+              <div className="flex flex-1 items-center justify-center">
+                <EmptyState icon={<Table2 />} title="Run a query to see results" />
               </div>
             ) : result.rows.length === 0 ? (
-              <div className="flex flex-1 items-center justify-center text-muted-foreground">
-                <div className="flex flex-col items-center gap-2 text-center">
-                  <Table2 className="h-10 w-10 opacity-20" />
-                  <p className="text-sm">Query returned no rows</p>
-                </div>
+              <div className="flex flex-1 items-center justify-center">
+                <EmptyState icon={<Table2 />} title="Query returned no rows" />
               </div>
             ) : (
               <ScrollArea className="flex-1">
-                <Table>
-                  <TableHeader className="sticky top-0 bg-background z-10 shadow-sm">
-                    <TableRow>
+                <Table className="text-xs">
+                  <TableHeader className="sticky top-0 z-10 bg-elev-2">
+                    <TableRow className="text-[11px]">
                       <TableHead className="w-8" />
-                      <TableHead className="w-12 text-right text-muted-foreground">#</TableHead>
+                      <TableHead className="w-12 text-right font-normal text-fg-subtle">#</TableHead>
                       {result.fields.map((f) => (
-                        <TableHead key={f} className="whitespace-nowrap font-mono text-xs">
+                        <TableHead key={f} className="whitespace-nowrap font-normal text-fg-subtle">
                           {f}
                         </TableHead>
                       ))}
@@ -820,17 +797,17 @@ export default function SqlConsolePage() {
                   </TableHeader>
                   <TableBody>
                     {result.rows.map((row, i) => (
-                      <TableRow key={i} className="group hover:bg-muted/50">
+                      <TableRow key={i} className="group transition-colors hover:bg-elev-3">
                         <TableCell className="w-8 px-1 text-center align-top">
                           <button
-                            className="text-muted-foreground/30 hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="text-fg-subtle opacity-0 transition-opacity hover:text-primary group-hover:opacity-100"
                             title="Open row details"
                             onClick={() => openRowDrawer(row)}
                           >
-                            <PanelRightOpen className="h-3.5 w-3.5" />
+                            <PanelRightOpen className="size-3.5" />
                           </button>
                         </TableCell>
-                        <TableCell className="text-right font-mono text-xs text-muted-foreground tabular-nums">
+                        <TableCell className="text-right tabular-nums text-[11px] text-fg-subtle">
                           {i + 1}
                         </TableCell>
                         {result.fields.map((f) => {
@@ -838,10 +815,10 @@ export default function SqlConsolePage() {
                           return (
                             <TableCell
                               key={f}
-                              className="font-mono text-xs align-top max-w-[400px] truncate"
+                              className="max-w-[400px] truncate align-top tabular-nums text-muted-foreground"
                               title={val}
                             >
-                              {val || <span className="text-muted-foreground">—</span>}
+                              {val || <span className="text-fg-subtle">—</span>}
                             </TableCell>
                           );
                         })}
@@ -855,6 +832,7 @@ export default function SqlConsolePage() {
         </div>
       )}
       </div>
+      </DiscoverFrame>
 
       {dialog && (
         <ScriptSaveDialog

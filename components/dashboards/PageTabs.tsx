@@ -46,15 +46,15 @@ export function PageTabs({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-1 border-b border-border pb-2">
+    <div className="flex flex-wrap items-center gap-1.5 border-b border-border pb-2.5">
       {pages.map((page, index) => {
         const active = page.id === activePageId;
         return (
           <div
             key={page.id}
             className={cn(
-              "group flex items-center gap-1 rounded-md px-2 py-1 text-sm transition-colors",
-              active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60",
+              "group flex items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors duration-200",
+              active ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
             )}
           >
             {renamingId === page.id ? (
@@ -92,7 +92,7 @@ export function PageTabs({
                   title="Move left"
                   disabled={index === 0}
                   onClick={() => onMove(page.id, -1)}
-                  className="cursor-pointer text-muted-foreground hover:text-foreground disabled:opacity-30"
+                  className="cursor-pointer text-fg-subtle hover:text-foreground disabled:opacity-30"
                 >
                   <ChevronLeft className="h-3 w-3" />
                 </button>
@@ -101,7 +101,7 @@ export function PageTabs({
                   title="Move right"
                   disabled={index === pages.length - 1}
                   onClick={() => onMove(page.id, 1)}
-                  className="cursor-pointer text-muted-foreground hover:text-foreground disabled:opacity-30"
+                  className="cursor-pointer text-fg-subtle hover:text-foreground disabled:opacity-30"
                 >
                   <ChevronRight className="h-3 w-3" />
                 </button>
@@ -114,7 +114,7 @@ export function PageTabs({
                         onRemove(page.id);
                       }
                     }}
-                    className="cursor-pointer text-muted-foreground hover:text-destructive"
+                    className="cursor-pointer text-fg-subtle hover:text-error"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -129,7 +129,7 @@ export function PageTabs({
         <button
           type="button"
           onClick={onAdd}
-          className="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs text-fg-subtle transition-colors duration-200 hover:text-foreground"
         >
           <Plus className="h-3.5 w-3.5" />
           Page

@@ -11,16 +11,17 @@
 // Settings → Telemetry → Trace sampling.
 
 import { useState } from "react";
-import { Filter, Loader2 } from "lucide-react";
+import { AlertTriangle, Filter, Loader2 } from "lucide-react";
 
 import { toast } from "@/components/api/toast";
-import { Badge } from "@/components/ui/badge";
+import { Panel, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { usePutNodeCollectors } from "@/hooks/api/useTelemetry";
 import { isApiError } from "@/lib/api";
 import type { NodeCollectors, TraceSamplingConfig } from "@/lib/api/endpoints/telemetry";
+import { cn } from "@/lib/utils";
 
 const DEFAULT: TraceSamplingConfig = { enabled: false, percent: 10, slowMs: null };
 
@@ -62,76 +63,84 @@ export function TraceSamplingEditor({ nodeId, data }: { nodeId: string; data: No
   const active = current.enabled && current.percent < 100;
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-sm font-semibold">
-          <Filter className="h-4 w-4" />
-          Trace sampling
-        </h3>
-        {active ? (
-          <Badge variant="outline" className="border-warn text-warn">
+    <Panel
+      title="Trace sampling"
+      icon={<Filter />}
+      meta={
+        active ? (
+          <StatusPill status="warn">
             keeping {current.percent}% + errors{current.slowMs ? " + slow" : ""}
-          </Badge>
+          </StatusPill>
         ) : (
-          <Badge variant="outline" className="border-border/60 text-muted-foreground">
-            every trace kept
-          </Badge>
+          <StatusPill status="neutral">every trace kept</StatusPill>
+        )
+      }
+    >
+      <div className="space-y-3">
+        <p className="text-[13px] text-muted-foreground">
+          Decided on this host, per whole trace: every trace with an error is kept, every trace at least as slow as
+          the threshold is kept, and the percentage applies to the rest. Logs and metrics are never sampled.
+        </p>
+
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="flex h-8 items-center gap-0.5 rounded-md border border-border bg-elev-2 p-0.5" role="group" aria-label="Sampling">
+            {([true, false] as const).map((on) => (
+              <button
+                key={String(on)}
+                type="button"
+                aria-pressed={enabled === on}
+                onClick={() => setEnabled(on)}
+                className={cn(
+                  "h-full rounded-[5px] px-3 text-xs transition-colors duration-200",
+                  enabled === on ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
+                )}
+              >
+                {on ? "On" : "Off"}
+              </button>
+            ))}
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor={`sample-pct-${nodeId}`} className="text-[11px] font-normal text-fg-subtle">
+              Keep % of other traces
+            </Label>
+            <Input
+              id={`sample-pct-${nodeId}`}
+              type="number"
+              min={0}
+              max={100}
+              value={percent}
+              disabled={!enabled}
+              onChange={(e) => setPercent(e.target.value)}
+              className="h-8 w-28 text-xs tabular-nums"
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor={`sample-slow-${nodeId}`} className="text-[11px] font-normal text-fg-subtle">
+              Always keep slower than (ms)
+            </Label>
+            <Input
+              id={`sample-slow-${nodeId}`}
+              type="number"
+              min={1}
+              placeholder="no latency rule"
+              value={slowMs}
+              disabled={!enabled}
+              onChange={(e) => setSlowMs(e.target.value)}
+              className="h-8 w-40 text-xs tabular-nums"
+            />
+          </div>
+          <Button size="sm" onClick={save} disabled={!dirty || !pctValid || !slowValid || put.isPending}>
+            {put.isPending && <Loader2 className="size-3.5 animate-spin" />}
+            Save
+          </Button>
+        </div>
+        {(!pctValid || !slowValid) && (
+          <p className="flex items-start gap-2 rounded-md bg-error/12 px-2.5 py-2 text-xs text-error">
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+            {!pctValid ? "The percentage is 0–100." : "The threshold is a whole number of milliseconds."}
+          </p>
         )}
       </div>
-      <p className="text-xs text-muted-foreground">
-        Decided on this host, per whole trace: every trace with an error is kept, every trace at least as slow as
-        the threshold is kept, and the percentage applies to the rest. Logs and metrics are never sampled.
-      </p>
-
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="flex gap-1">
-          <Button size="sm" variant={enabled ? "default" : "outline"} onClick={() => setEnabled(true)}>
-            On
-          </Button>
-          <Button size="sm" variant={enabled ? "outline" : "default"} onClick={() => setEnabled(false)}>
-            Off
-          </Button>
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor={`sample-pct-${nodeId}`} className="text-xs">
-            Keep % of other traces
-          </Label>
-          <Input
-            id={`sample-pct-${nodeId}`}
-            type="number"
-            min={0}
-            max={100}
-            value={percent}
-            disabled={!enabled}
-            onChange={(e) => setPercent(e.target.value)}
-            className="h-8 w-28 text-xs"
-          />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor={`sample-slow-${nodeId}`} className="text-xs">
-            Always keep slower than (ms)
-          </Label>
-          <Input
-            id={`sample-slow-${nodeId}`}
-            type="number"
-            min={1}
-            placeholder="no latency rule"
-            value={slowMs}
-            disabled={!enabled}
-            onChange={(e) => setSlowMs(e.target.value)}
-            className="h-8 w-40 text-xs"
-          />
-        </div>
-        <Button size="sm" onClick={save} disabled={!dirty || !pctValid || !slowValid || put.isPending}>
-          {put.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-          Save
-        </Button>
-      </div>
-      {(!pctValid || !slowValid) && (
-        <p className="text-xs text-destructive">
-          {!pctValid ? "The percentage is 0–100." : "The threshold is a whole number of milliseconds."}
-        </p>
-      )}
-    </div>
+    </Panel>
   );
 }

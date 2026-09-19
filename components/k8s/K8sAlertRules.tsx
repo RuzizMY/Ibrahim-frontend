@@ -16,9 +16,8 @@ import { Bell, BellRing, Loader2, Plus, Trash2 } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
-import { Badge } from "@/components/ui/badge";
+import { Frame, Meta, StatusPill, statusTone } from "@/components/ops";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -49,6 +48,8 @@ import { isApiError } from "@/lib/api";
 import type { AlertOperator, AlertRule, K8sAlertQuery } from "@/lib/api/endpoints/alerts";
 import type { Cluster, K8sAlertCheck } from "@/lib/api/endpoints/k8s";
 import type { Severity } from "@/lib/api/types";
+
+import { FrameTable, useWorkspaceSlug } from "./shared";
 
 /** What each check counts, in the words an operator would use. */
 const CHECK_COPY: Record<string, { label: string; counts: string; scope: "cluster" | "object" }> = {
@@ -96,6 +97,7 @@ const isK8sRule = (rule: AlertRule): boolean => rule.condition?.query?.kind === 
 
 export function K8sAlertRules({ clusters }: { clusters: Cluster[] }) {
   const [open, setOpen] = useState(false);
+  const workspaceSlug = useWorkspaceSlug();
   const rules = useAlertRules({ limit: 200 });
   const remove = useDeleteAlertRule();
 
@@ -112,22 +114,22 @@ export function K8sAlertRules({ clusters }: { clusters: Cluster[] }) {
   };
 
   return (
-    <Card>
-      <CardHeader className="flex-row items-start justify-between gap-4 space-y-0">
-        <div>
-          <CardTitle>Kubernetes alert rules</CardTitle>
-          <CardDescription>
-            Ordinary alert rules with a Kubernetes condition — same engine, same channels, same escalation. They
-            read the health and resource cache, so a rule over the whole fleet is one query, not one call per
-            cluster.
-          </CardDescription>
-        </div>
-        <Button size="sm" onClick={() => setOpen(true)}>
-          <Plus className="mr-2 h-4 w-4" />
-          New rule
-        </Button>
-      </CardHeader>
-      <CardContent>
+    <Frame
+      crumbs={[workspaceSlug, "kubernetes", "alert rules"]}
+      right={
+        <>
+          <Meta parts={[`${k8sRules.length} rule${k8sRules.length === 1 ? "" : "s"}`]} />
+          <Button size="xs" variant="outline" onClick={() => setOpen(true)}>
+            <Plus className="size-3" />
+            New rule
+          </Button>
+        </>
+      }
+    >
+      <p className="text-[13px] text-muted-foreground">
+        Ordinary alert rules with a Kubernetes condition — same engine, same channels, same escalation. They read
+        the health and resource cache, so a rule over the whole fleet is one query, not one call per cluster.
+      </p>
         <QueryState
           isLoading={rules.isLoading}
           isError={rules.isError}
@@ -137,16 +139,16 @@ export function K8sAlertRules({ clusters }: { clusters: Cluster[] }) {
           emptyTitle="No Kubernetes rules yet"
           emptyText="Add one for crashloops, unavailable replicas, not-ready nodes or a version floor."
         >
-          <div className="overflow-x-auto">
+          <FrameTable>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Check</TableHead>
-                  <TableHead>Scope</TableHead>
-                  <TableHead>Condition</TableHead>
-                  <TableHead>State</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead className="pl-4">name</TableHead>
+                  <TableHead>check</TableHead>
+                  <TableHead>scope</TableHead>
+                  <TableHead>condition</TableHead>
+                  <TableHead>state</TableHead>
+                  <TableHead className="pr-4 text-right">actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -155,20 +157,22 @@ export function K8sAlertRules({ clusters }: { clusters: Cluster[] }) {
                   const cluster = clusters.find((c) => c.id === query.clusterId);
                   return (
                     <TableRow key={rule.id}>
-                      <TableCell className="font-medium">
+                      <TableCell className="pl-4 text-xs text-foreground">
                         {rule.name}
                         {!rule.enabled && (
-                          <Badge variant="outline" className="ml-2 border-border/60 font-normal text-muted-foreground">
+                          <StatusPill status="neutral" className="ml-2">
                             disabled
-                          </Badge>
+                          </StatusPill>
                         )}
                       </TableCell>
-                      <TableCell>{CHECK_COPY[query.check]?.label ?? query.check}</TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {query.clusterId ? (cluster?.name ?? "one cluster") : "whole fleet"}
-                        {query.namespace ? ` · ${query.namespace}` : ""}
+                      <TableCell className="text-xs text-muted-foreground">
+                        {CHECK_COPY[query.check]?.label ?? query.check}
                       </TableCell>
-                      <TableCell className="font-mono text-xs">
+                      <TableCell className="text-xs text-muted-foreground">
+                        {query.clusterId ? (cluster?.name ?? "one cluster") : "whole fleet"}
+                        {query.namespace ? <span className="text-fg-subtle"> · {query.namespace}</span> : ""}
+                      </TableCell>
+                      <TableCell className="tabular-nums text-xs text-muted-foreground">
                         {query.check} {rule.condition.operator} {rule.condition.threshold}
                         {rule.condition.forDuration && rule.condition.forDuration !== "0s"
                           ? ` for ${rule.condition.forDuration}`
@@ -177,9 +181,15 @@ export function K8sAlertRules({ clusters }: { clusters: Cluster[] }) {
                       <TableCell>
                         <RuleState rule={rule} />
                       </TableCell>
-                      <TableCell className="text-right">
-                        <Button variant="ghost" size="icon" onClick={() => runDelete(rule)} title="Delete rule">
-                          <Trash2 className="h-4 w-4 text-destructive" />
+                      <TableCell className="pr-4 text-right">
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          className="hover:bg-error/12 hover:text-error"
+                          onClick={() => runDelete(rule)}
+                          title="Delete rule"
+                        >
+                          <Trash2 className="size-3.5" />
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -187,12 +197,11 @@ export function K8sAlertRules({ clusters }: { clusters: Cluster[] }) {
                 })}
               </TableBody>
             </Table>
-          </div>
+          </FrameTable>
         </QueryState>
-      </CardContent>
 
       <K8sAlertRuleDialog open={open} onOpenChange={setOpen} clusters={clusters} />
-    </Card>
+    </Frame>
   );
 }
 
@@ -200,21 +209,19 @@ export function K8sAlertRules({ clusters }: { clusters: Cluster[] }) {
 function RuleState({ rule }: { rule: AlertRule }) {
   if (rule.state?.lastError) {
     return (
-      <span className="text-xs text-destructive" title={rule.state.lastError}>
+      <StatusPill status="error" className="w-[74px] justify-center" title={rule.state.lastError}>
         eval error
-      </span>
+      </StatusPill>
     );
   }
   const status = rule.state?.status ?? "ok";
-  const tone =
-    status === "firing" ? "border-destructive text-destructive" : status === "pending" ? "border-warn text-warn" : "border-ok text-ok";
   return (
     <span className="flex items-center gap-2">
-      <Badge variant="outline" className={`${tone} font-normal`}>
+      <StatusPill status={statusTone(status)} className="w-[74px] justify-center">
         {status}
-      </Badge>
+      </StatusPill>
       {rule.state?.lastValue !== null && rule.state?.lastValue !== undefined && (
-        <span className="tabular-nums text-xs text-muted-foreground">{rule.state.lastValue}</span>
+        <span className="tabular-nums text-[11px] text-fg-subtle">{rule.state.lastValue}</span>
       )}
     </span>
   );
@@ -311,7 +318,7 @@ function K8sAlertRuleDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label>Check</Label>
@@ -333,7 +340,7 @@ function K8sAlertRuleDialog({
                   ))}
                 </SelectContent>
               </Select>
-              {copy && <p className="text-xs text-muted-foreground">Counts {copy.counts}.</p>}
+              {copy && <p className="text-[11px] text-fg-subtle">Counts {copy.counts}.</p>}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="rule-name">Name</Label>
@@ -474,20 +481,20 @@ function K8sAlertRuleDialog({
           </div>
 
           {previewValue && (
-            <div className="flex items-start gap-2 rounded-md border border-border/60 bg-muted/50 px-3 py-2 text-sm">
-              <BellRing className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-              <span>{previewValue}</span>
+            <div className="flex items-start gap-2 rounded-md border border-border bg-elev-2 px-3 py-2 text-xs text-muted-foreground">
+              <BellRing className="mt-0.5 size-3.5 shrink-0 text-fg-subtle" />
+              <span className="tabular-nums">{previewValue}</span>
             </div>
           )}
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={runPreview} disabled={preview.isPending}>
-            {preview.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            {preview.isPending ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
             Evaluate now
           </Button>
           <Button onClick={submit} disabled={create.isPending || (needsVersion && !minVersion.trim())}>
-            {create.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            {create.isPending ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
             Create rule
           </Button>
         </DialogFooter>

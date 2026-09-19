@@ -38,10 +38,12 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   ArrowLeft,
   Boxes,
   CheckCircle2,
   ChevronRight,
+  Circle,
   Container,
   Loader2,
   Radio,
@@ -53,7 +55,7 @@ import {
 import { toast } from "@/components/api/toast";
 import { CopyBlock } from "@/components/telemetry/CopyBlock";
 import { DirectOtlpSetup } from "@/components/telemetry/DirectOtlpSetup";
-import { Eyebrow, Pill } from "@/components/ops";
+import { Eyebrow, GlowCard, LiveIndicator, Pill, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -162,15 +164,18 @@ export function AddDataWizard({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>
+          <Eyebrow>
+            telemetry · {path ? (PATHS.find((p) => p.id === path)?.label ?? path).toLowerCase() : "add data"}
+          </Eyebrow>
+          <DialogTitle className="flex items-center text-base font-semibold tracking-tight">
             {path && (
               <button
                 type="button"
-                className="mr-2 inline-flex items-center text-muted-foreground hover:text-foreground"
+                className="mr-2 inline-flex items-center text-fg-subtle transition-colors hover:text-foreground"
                 onClick={reset}
                 title="Back"
               >
-                <ArrowLeft className="h-4 w-4" />
+                <ArrowLeft className="size-4" />
               </button>
             )}
             Add data
@@ -204,30 +209,28 @@ export function AddDataWizard({
 function PathPicker({ onPick }: { onPick: (path: Path) => void }) {
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">
+      <p className="text-[13px] text-muted-foreground">
         Where does the telemetry come from? Every path below ends with logs on{" "}
         <span className="tabular-nums">/logs</span> and metrics on the charts already built for
         them — nothing here creates a second monitoring surface.
       </p>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2">
         {PATHS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            onClick={() => onPick(p.id)}
-            className={cn(
-              "group flex flex-col gap-2 rounded-md border border-border/60 p-4 text-left transition-colors",
-              "hover:border-primary/60 hover:bg-primary/5",
-            )}
-          >
-            <div className="flex items-center gap-2">
-              <p.icon className="h-4 w-4 text-primary" />
-              <span className="text-sm font-medium">{p.label}</span>
-              <ChevronRight className="ml-auto h-4 w-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
-            </div>
-            <p className="text-xs text-muted-foreground">{p.blurb}</p>
-            <p className="text-[11px] text-muted-foreground/80">{p.signals}</p>
-          </button>
+          <GlowCard key={p.id} className="p-0">
+            <button
+              type="button"
+              onClick={() => onPick(p.id)}
+              className="group flex w-full flex-col gap-2 p-4 text-left"
+            >
+              <div className="flex items-center gap-2">
+                <p.icon className="size-4 text-fg-subtle transition-colors group-hover:text-primary" />
+                <span className="text-[13px] font-medium text-foreground">{p.label}</span>
+                <ChevronRight className="ml-auto size-4 text-fg-subtle opacity-0 transition-opacity group-hover:opacity-100" />
+              </div>
+              <p className="text-xs text-muted-foreground">{p.blurb}</p>
+              <p className="tabular-nums text-[11px] text-fg-subtle">{p.signals}</p>
+            </button>
+          </GlowCard>
         ))}
       </div>
     </div>
@@ -319,7 +322,7 @@ function EnrollForm({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2">
         <ModeCard
           selected={mode === "one"}
           onSelect={() => setMode("one")}
@@ -356,7 +359,7 @@ function EnrollForm({
           onChange={(e) => setName(e.target.value)}
         />
         {mode === "fleet" && (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-[11px] text-fg-subtle">
             Labels the credential, not a machine. Each host names itself from its own{" "}
             <span className="tabular-nums">hostname</span>, and a host that loses its state file
             reclaims the row it already had instead of adding a second.
@@ -372,13 +375,13 @@ function EnrollForm({
             placeholder="production"
             onChange={(e) => setEnvironment(e.target.value)}
           />
-          <p className="text-xs text-muted-foreground">
+          <p className="text-[11px] text-fg-subtle">
             Stamped on every log line and span this host ships.
           </p>
         </div>
         <div className="space-y-1.5">
           <Label className="text-xs">
-            Role tags <span className="text-muted-foreground">(optional)</span>
+            Role tags <span className="font-normal text-fg-subtle">(optional)</span>
           </Label>
           <Input
             value={rolesRaw}
@@ -396,7 +399,7 @@ function EnrollForm({
             placeholder="prod-eu-1"
             onChange={(e) => setClusterName(e.target.value)}
           />
-          <p className="text-xs text-muted-foreground">
+          <p className="text-[11px] text-fg-subtle">
             Must equal the cluster&apos;s name under Kubernetes → Clusters. It is stamped on
             every record as <span className="tabular-nums">k8s.cluster.name</span>; if it matches no
             registered cluster the telemetry still arrives, it just never joins to a cluster page.
@@ -428,25 +431,31 @@ function EnrollForm({
       )}
 
       {mode === "fleet" && (!maxHosts.trim() || !expiresDays.trim()) && (
-        <p className="rounded-md border border-warn/30 bg-warn/5 p-3 text-xs text-muted-foreground">
-          Leaving a bound empty is allowed and creates a token with no cap or no expiry. A
-          fleet token lives inside an image or a chart values file, so it outlives the person
-          who created it — revoke it from Infrastructure when the rollout is done.
+        <p className="flex items-start gap-2 rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
+          <AlertTriangle className="mt-px size-3.5 shrink-0" />
+          <span>
+            Leaving a bound empty is allowed and creates a token with no cap or no expiry. A
+            fleet token lives inside an image or a chart values file, so it outlives the person
+            who created it — revoke it from Infrastructure when the rollout is done.
+          </span>
         </p>
       )}
 
       {path === "kubernetes" && mode === "one" && (
-        <p className="rounded-md border border-warn/30 bg-warn/5 p-3 text-xs text-muted-foreground">
-          A join token is consumed by the first agent that uses it, so a DaemonSet across{" "}
-          <span className="text-foreground">N</span> nodes needs N of them. Pick{" "}
-          <span className="text-foreground">Fleet of hosts</span> above unless this cluster has
-          exactly one node.
+        <p className="flex items-start gap-2 rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
+          <AlertTriangle className="mt-px size-3.5 shrink-0" />
+          <span>
+            A join token is consumed by the first agent that uses it, so a DaemonSet across{" "}
+            <span className="font-medium">N</span> nodes needs N of them. Pick{" "}
+            <span className="font-medium">Fleet of hosts</span> above unless this cluster has
+            exactly one node.
+          </span>
         </p>
       )}
 
       <DialogFooter>
         <Button onClick={submit} disabled={pending}>
-          {pending && <Loader2 className="h-4 w-4 animate-spin" />}
+          {pending && <Loader2 className="size-4 animate-spin" />}
           Generate install command
         </Button>
       </DialogFooter>
@@ -545,7 +554,7 @@ function InstallStep({
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
+      <p className="text-[13px] text-muted-foreground">
         {fleet ? (
           <>
             Fleet token created. It is shown{" "}
@@ -566,6 +575,17 @@ function InstallStep({
       <p className="text-xs text-muted-foreground">{INSTALL_NOTES[path]}</p>
 
       <Separator />
+
+      <div className="flex items-center justify-between gap-3 text-xs">
+        <span className="font-medium text-foreground">Install progress</span>
+        {receiving ? (
+          <LiveIndicator label="receiving" />
+        ) : connected ? (
+          <LiveIndicator status="warn" label="waiting for records" />
+        ) : (
+          <LiveIndicator status="neutral" label="waiting for agent" />
+        )}
+      </div>
 
       <div className="space-y-2">
         <Stage
@@ -640,14 +660,19 @@ function ModeCard({
     <button
       type="button"
       onClick={onSelect}
+      aria-pressed={selected}
       className={cn(
-        "space-y-1 rounded-md border p-3 text-left transition-colors",
-        selected ? "border-primary bg-primary/10" : "border-border/60 hover:border-border",
+        "space-y-1 rounded-lg border p-3.5 text-left transition-colors duration-200",
+        selected
+          ? "border-border-strong bg-elev-3"
+          : "border-border bg-elev-2 hover:border-border-strong",
       )}
     >
       <div className="flex items-center gap-2">
-        <Icon className={cn("h-4 w-4", selected ? "text-primary" : "text-muted-foreground")} />
-        <span className="text-sm font-medium">{title}</span>
+        <Icon className={cn("size-4", selected ? "text-primary" : "text-fg-subtle")} />
+        <span className={cn("text-[13px] font-medium", selected ? "text-foreground" : "text-muted-foreground")}>
+          {title}
+        </span>
       </div>
       <p className="text-xs text-muted-foreground">{detail}</p>
     </button>
@@ -666,21 +691,24 @@ function Stage({
   detail: string;
 }) {
   return (
-    <div className="flex items-start gap-3 rounded-md border border-border/60 p-3">
+    <div className="flex items-start gap-3 rounded-lg border border-border bg-elev-2 p-3.5">
       {done ? (
-        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-ok" />
+        <CheckCircle2 className="mt-px size-4 shrink-0 text-ok" />
+      ) : active ? (
+        <Radio className="mt-px size-4 shrink-0 animate-pulse-dot text-warn" />
       ) : (
-        <Radio
-          className={cn(
-            "mt-0.5 h-5 w-5 shrink-0",
-            active ? "animate-pulse text-warn" : "text-muted-foreground",
-          )}
-        />
+        <Circle className="mt-px size-4 shrink-0 text-fg-subtle" />
       )}
-      <div className="space-y-0.5">
-        <p className={cn("text-sm font-medium", done && "text-ok")}>{title}</p>
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <p className="text-[13px] font-medium text-foreground">{title}</p>
         <p className="text-xs text-muted-foreground">{detail}</p>
       </div>
+      <StatusPill
+        status={done ? "ok" : active ? "warn" : "neutral"}
+        className="w-[74px] shrink-0 justify-center"
+      >
+        {done ? "done" : active ? "waiting" : "queued"}
+      </StatusPill>
     </div>
   );
 }

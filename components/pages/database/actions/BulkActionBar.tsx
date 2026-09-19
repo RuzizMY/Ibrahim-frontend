@@ -87,7 +87,7 @@ export function BulkActionBar({ searching }: { searching: boolean }) {
                   <button
                     type="button"
                     onClick={() => setProperty(p)}
-                    className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-elev-3 focus-visible:bg-muted focus-visible:outline-none"
                   >
                     <Icon className="h-3.5 w-3.5 text-muted-foreground" />
                     <span className="truncate">{p.name}</span>
@@ -106,7 +106,7 @@ export function BulkActionBar({ searching }: { searching: boolean }) {
       <Button
         variant="ghost"
         size="sm"
-        className="text-destructive hover:text-destructive"
+        className="text-error hover:text-error"
         disabled={actions.pending}
         onClick={async () => {
           const result = await actions.archive(target());

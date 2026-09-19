@@ -63,15 +63,15 @@ function ToastItem({ toast, dismiss }: { toast: Toast; dismiss: (id: number) => 
       role={toast.tone === "error" ? "alert" : "status"}
       className={cn(
         "pointer-events-auto flex max-w-sm items-center gap-2 rounded-lg border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-lg",
-        toast.tone === "error" ? "border-destructive/40" : "border-border",
+        toast.tone === "error" ? "border-error/40" : "border-border",
       )}
     >
-      <Icon className={cn("h-4 w-4 shrink-0", toast.tone === "error" ? "text-destructive" : "text-ok")} />
+      <Icon className={cn("h-4 w-4 shrink-0", toast.tone === "error" ? "text-error" : "text-ok")} />
       <span className="flex-1">{toast.message}</span>
       {toast.undo && (
         <button
           type="button"
-          className="rounded px-1.5 py-0.5 text-xs font-medium text-primary hover:bg-muted"
+          className="rounded px-1.5 py-0.5 text-xs font-medium text-primary hover:bg-elev-3"
           onClick={() => {
             toast.undo?.();
             onDismiss();

@@ -51,3 +51,7 @@ export const useAuthStore = create<AuthStore>()(
 registerWorkspaceGetter(() => useAuthStore.getState().activeWorkspaceId);
 
 export const activeWorkspaceId = () => useAuthStore.getState().activeWorkspaceId;
+
+/** Active workspace slug — the first crumb of every `Frame`. */
+export const useWorkspaceSlug = (): string =>
+  useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId)?.slug ?? "workspace");

@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 
 import { toast } from "@/components/api/toast";
-import { Badge } from "@/components/ui/badge";
+import { Pill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -173,7 +173,7 @@ function Field({
     <div className="space-y-1.5">
       <Label className="text-xs">{label}</Label>
       {children}
-      {hint && <p className="text-[11px] leading-snug text-muted-foreground">{hint}</p>}
+      {hint && <p className="text-[11px] leading-snug text-fg-subtle">{hint}</p>}
     </div>
   );
 }
@@ -190,7 +190,7 @@ function Toggle({
   hint: string;
 }) {
   return (
-    <label className="flex items-start gap-3 rounded-lg border border-border/60 bg-muted/20 p-3">
+    <label className="flex items-start gap-3 rounded-lg border border-border bg-elev-2 p-3.5 transition-colors hover:border-border-strong">
       <input
         type="checkbox"
         checked={checked}
@@ -198,8 +198,8 @@ function Toggle({
         className="mt-0.5"
       />
       <span className="space-y-0.5">
-        <span className="block text-sm font-medium">{label}</span>
-        <span className="block text-[11px] leading-snug text-muted-foreground">{hint}</span>
+        <span className="block text-[13px] font-medium text-foreground">{label}</span>
+        <span className="block text-[11px] leading-snug text-fg-subtle">{hint}</span>
       </span>
     </label>
   );
@@ -264,7 +264,7 @@ export function IndexSettingsDialog({
       <DialogContent className="max-h-[85vh] w-full max-w-3xl overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Settings2 className="h-4 w-4 text-primary" />
+            <Settings2 className="size-4 text-fg-subtle" />
             Index settings
           </DialogTitle>
           <DialogDescription>
@@ -274,12 +274,12 @@ export function IndexSettingsDialog({
         </DialogHeader>
 
         {settingsQuery.isLoading ? (
-          <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" /> Loading settings…
+          <div className="flex items-center gap-2 p-6 text-[13px] text-muted-foreground">
+            <Loader2 className="size-3.5 animate-spin" /> Loading settings…
           </div>
         ) : settingsQuery.isError ? (
-          <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <div className="flex items-start gap-2 rounded-md bg-error/12 px-2.5 py-2 text-xs text-error">
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
             <span>
               {isApiError(settingsQuery.error)
                 ? settingsQuery.error.message
@@ -287,15 +287,15 @@ export function IndexSettingsDialog({
             </span>
           </div>
         ) : !current || !form ? (
-          <div className="p-6 text-sm text-muted-foreground">
-            No index matched <span className="font-mono">{index}</span>.
+          <div className="p-6 text-[13px] text-muted-foreground">
+            No index matched <span className="text-foreground">{index}</span>.
           </div>
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2">
               {items.length > 1 ? (
                 <Select value={target} onValueChange={(v) => setTarget(v ?? target)}>
-                  <SelectTrigger className="w-[320px] font-mono text-xs">
+                  <SelectTrigger className="w-[320px] text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -307,20 +307,20 @@ export function IndexSettingsDialog({
                   </SelectContent>
                 </Select>
               ) : (
-                <span className="font-mono text-xs">{current.index}</span>
+                <span className="text-xs text-foreground">{current.index}</span>
               )}
-              <Badge variant="outline">{current.numberOfShards ?? "?"} shards</Badge>
-              <Badge variant="outline">{current.numberOfReplicas ?? 0} replicas</Badge>
+              <Pill className="tabular-nums">{current.numberOfShards ?? "?"} shards</Pill>
+              <Pill className="tabular-nums">{current.numberOfReplicas ?? 0} replicas</Pill>
               {current.aliases.map((a) => (
-                <Badge key={a} variant="outline" className="border-primary/50 text-primary">
+                <Pill key={a} className="text-primary">
                   {a}
-                </Badge>
+                </Pill>
               ))}
             </div>
 
             {current.isDataStreamBacking && (
-              <div className="flex items-start gap-2 rounded-lg border border-warn/40 bg-warn/10 p-3 text-xs text-warn">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <div className="flex items-start gap-2 rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                 <span>
                   This is a data-stream backing index. Per-index edits are lost at the next
                   rollover — change the index template instead for anything permanent.
@@ -365,7 +365,7 @@ export function IndexSettingsDialog({
                         value={form.refreshInterval}
                         onChange={(e) => set("refreshInterval", e.target.value)}
                         placeholder="1s"
-                        className="font-mono text-sm"
+                        className="text-sm"
                       />
                       {["1s", "30s", "-1"].map((v) => (
                         <Button
@@ -446,7 +446,7 @@ export function IndexSettingsDialog({
                       value={form.translogSyncInterval}
                       onChange={(e) => set("translogSyncInterval", e.target.value)}
                       placeholder="5s"
-                      className="font-mono text-sm"
+                      className="text-sm"
                     />
                   </Field>
 
@@ -455,7 +455,7 @@ export function IndexSettingsDialog({
                       value={form.defaultPipeline}
                       onChange={(e) => set("defaultPipeline", e.target.value)}
                       placeholder="none"
-                      className="font-mono text-sm"
+                      className="text-sm"
                     />
                   </Field>
 
@@ -474,7 +474,7 @@ export function IndexSettingsDialog({
                       value={form.delayedTimeout}
                       onChange={(e) => set("delayedTimeout", e.target.value)}
                       placeholder="1m"
-                      className="font-mono text-sm"
+                      className="text-sm"
                     />
                   </Field>
 
@@ -483,7 +483,7 @@ export function IndexSettingsDialog({
                       value={form.searchSlowlogQueryWarn}
                       onChange={(e) => set("searchSlowlogQueryWarn", e.target.value)}
                       placeholder="off"
-                      className="font-mono text-sm"
+                      className="text-sm"
                     />
                   </Field>
 
@@ -492,7 +492,7 @@ export function IndexSettingsDialog({
                       value={form.indexingSlowlogWarn}
                       onChange={(e) => set("indexingSlowlogWarn", e.target.value)}
                       placeholder="off"
-                      className="font-mono text-sm"
+                      className="text-sm"
                     />
                   </Field>
                 </div>
@@ -529,9 +529,9 @@ export function IndexSettingsDialog({
                 {policyPhases.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2">
                     {policyPhases.map((phase) => (
-                      <Badge key={phase} variant="outline">
+                      <Pill key={phase}>
                         {phase}
-                      </Badge>
+                      </Pill>
                     ))}
                   </div>
                 )}
@@ -544,13 +544,13 @@ export function IndexSettingsDialog({
                     value={form.lifecycleRolloverAlias}
                     onChange={(e) => set("lifecycleRolloverAlias", e.target.value)}
                     placeholder="logs-write"
-                    className="font-mono text-sm"
+                    className="text-sm"
                   />
                 </Field>
 
-                <div className="rounded-lg border border-border/60 bg-muted/20 p-3 text-xs text-muted-foreground">
+                <div className="rounded-lg border border-border bg-elev-2 p-3 tabular-nums text-[11px] text-fg-subtle">
                   Created {current.createdAt ? new Date(current.createdAt).toLocaleString() : "—"} ·
-                  UUID <span className="font-mono">{current.uuid ?? "—"}</span>
+                  UUID <span className="text-muted-foreground">{current.uuid ?? "—"}</span>
                 </div>
               </TabsContent>
 
@@ -610,9 +610,9 @@ export function IndexSettingsDialog({
           </Button>
           <Button onClick={submit} disabled={dirtyCount === 0 || save.isPending}>
             {save.isPending ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              <Loader2 className="size-3.5 animate-spin" />
             ) : (
-              <Save className="mr-2 h-4 w-4" />
+              <Save className="size-3.5" />
             )}
             Apply{dirtyCount > 0 ? ` ${dirtyCount}` : ""}
           </Button>
@@ -654,13 +654,13 @@ function IndexActions({
   return (
     <div className="space-y-5">
       <div className="space-y-2">
-        <div className="text-xs font-medium text-muted-foreground">Maintenance</div>
+        <div className="text-xs font-medium text-foreground">Maintenance</div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" disabled={pending} onClick={() => run({ action: "refresh", index })}>
-            <RefreshCw className="mr-2 h-4 w-4" /> Refresh
+            <RefreshCw className="size-3.5" /> Refresh
           </Button>
           <Button variant="outline" size="sm" disabled={pending} onClick={() => run({ action: "flush", index })}>
-            <Zap className="mr-2 h-4 w-4" /> Flush
+            <Zap className="size-3.5" /> Flush
           </Button>
           <Button
             variant="outline"
@@ -668,10 +668,10 @@ function IndexActions({
             disabled={pending}
             onClick={() => run({ action: "clear_cache", index })}
           >
-            <Trash2 className="mr-2 h-4 w-4" /> Clear cache
+            <Trash2 className="size-3.5" /> Clear cache
           </Button>
         </div>
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-[11px] text-fg-subtle">
           Refresh makes recent writes searchable now; flush commits the translog; clear cache drops
           query and field-data caches.
         </p>
@@ -680,7 +680,7 @@ function IndexActions({
       <Separator />
 
       <div className="space-y-2">
-        <div className="text-xs font-medium text-muted-foreground">Force merge (admin)</div>
+        <div className="text-xs font-medium text-foreground">Force merge (admin)</div>
         <div className="flex items-end gap-2">
           <div className="w-32">
             <Label className="text-xs">Max segments</Label>
@@ -698,10 +698,10 @@ function IndexActions({
             disabled={pending}
             onClick={() => run({ action: "forcemerge", index, maxNumSegments: Number(segments) || 1 })}
           >
-            <Layers className="mr-2 h-4 w-4" /> Force merge
+            <Layers className="size-3.5" /> Force merge
           </Button>
         </div>
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-[11px] text-fg-subtle">
           Expensive and I/O-heavy. Merge to 1 segment only on indices that are done being written.
         </p>
       </div>
@@ -709,7 +709,7 @@ function IndexActions({
       <Separator />
 
       <div className="space-y-2">
-        <div className="text-xs font-medium text-muted-foreground">Availability (admin)</div>
+        <div className="text-xs font-medium text-foreground">Availability (admin)</div>
         <div className="flex flex-wrap items-end gap-2">
           <Button variant="outline" size="sm" disabled={pending} onClick={() => run({ action: "open", index })}>
             Open
@@ -720,7 +720,7 @@ function IndexActions({
             disabled={pending}
             onClick={() => run({ action: "close", index })}
           >
-            <Ban className="mr-2 h-4 w-4" /> Close
+            <Ban className="size-3.5" /> Close
           </Button>
           <div className="w-56">
             <Label className="text-xs">Rollover alias</Label>
@@ -728,7 +728,7 @@ function IndexActions({
               value={alias}
               onChange={(e) => setAlias(e.target.value)}
               placeholder="logs-write"
-              className="font-mono text-sm"
+              className="text-sm"
             />
           </div>
           <Button
@@ -740,7 +740,7 @@ function IndexActions({
             Roll over
           </Button>
         </div>
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-[11px] text-fg-subtle">
           A closed index keeps its data but serves no reads or writes until reopened.
         </p>
       </div>
@@ -748,10 +748,10 @@ function IndexActions({
       <Separator />
 
       <div className="space-y-2">
-        <div className="text-xs font-medium text-muted-foreground">Change shard count (admin)</div>
+        <div className="text-xs font-medium text-foreground">Change shard count (admin)</div>
         {!writeBlocked && (
-          <div className="flex items-start gap-2 rounded-lg border border-warn/40 bg-warn/10 p-3 text-xs text-warn">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <div className="flex items-start gap-2 rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
             <span>
               Split and shrink need writes blocked first — turn on &ldquo;Block writes&rdquo; in the
               Blocks tab and apply, then come back. Shrink additionally needs every shard copy on one
@@ -765,7 +765,7 @@ function IndexActions({
             <Input
               value={resizeTarget}
               onChange={(e) => setResizeTarget(e.target.value)}
-              className="font-mono text-sm"
+              className="text-sm"
             />
           </div>
           <div className="w-32">
@@ -799,7 +799,7 @@ function IndexActions({
             Shrink down
           </Button>
         </div>
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-[11px] text-fg-subtle">
           Both build a new index — the source is untouched. Split needs a shard count that is a
           multiple of the current {shards}; shrink needs one that divides it.
         </p>

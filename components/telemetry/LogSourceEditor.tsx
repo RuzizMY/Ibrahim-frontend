@@ -16,10 +16,10 @@
 // a 400 after the save.
 
 import { useMemo, useState } from "react";
-import { FileText, Pencil, Plus, ScrollText, Trash2 } from "lucide-react";
+import { AlertTriangle, FileText, Pencil, Plus, ScrollText, Trash2 } from "lucide-react";
 
 import { toast } from "@/components/api/toast";
-import { Badge } from "@/components/ui/badge";
+import { EmptyState, Meta, Pill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -139,10 +139,16 @@ export function LogSourceEditor({ nodeId, data }: { nodeId: string; data: NodeCo
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h3 className="text-sm font-semibold">Log sources</h3>
-          <p className="text-xs text-muted-foreground">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="flex items-center gap-2 text-xs font-medium text-foreground">
+            <ScrollText className="size-4 text-fg-subtle" />
+            Log sources
+            {sources.length > 0 && (
+              <span className="tabular-nums text-[11px] font-normal text-fg-subtle">{sources.length}</span>
+            )}
+          </h3>
+          <p className="mt-1 text-[13px] text-muted-foreground">
             What this host tails. Saving bumps the config version; the agent picks it up on its
             next heartbeat.
           </p>
@@ -154,74 +160,82 @@ export function LogSourceEditor({ nodeId, data }: { nodeId: string; data: NodeCo
             setOpen(true);
           }}
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="size-4" />
           Add log source
         </Button>
       </div>
 
       {sources.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-md border border-dashed border-border/60 p-6 text-center">
-          <ScrollText className="h-6 w-6 text-muted-foreground" />
-          <p className="text-sm font-medium">No log sources</p>
-          <p className="max-w-md text-xs text-muted-foreground">
-            Host metrics are already arriving — logs need a source. Add{" "}
-            <span className="font-mono">/var/log/*.log</span> or journald to start shipping lines
-            to <span className="font-mono">/logs</span>.
-          </p>
-        </div>
+        <EmptyState
+          className="rounded-lg border border-border bg-elev-2 py-10"
+          icon={<ScrollText />}
+          title="No log sources"
+          description={
+            <>
+              Host metrics are already arriving — logs need a source. Add{" "}
+              <code className="font-mono text-xs text-foreground">/var/log/*.log</code> or journald
+              to start shipping lines to <span className="tabular-nums">/logs</span>.
+            </>
+          }
+        />
       ) : (
-        <div className="divide-y divide-border/60 rounded-md border border-border/60">
+        <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-elev-2">
           {sources.map((source) => (
-            <div key={source.id} className="flex items-start gap-3 p-3">
-              <FileText className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+            <li
+              key={source.id}
+              className="flex items-start gap-3 px-3.5 py-3 transition-colors duration-200 hover:bg-elev-3"
+            >
+              <FileText className="mt-0.5 size-3.5 shrink-0 text-fg-subtle" />
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="truncate text-sm font-medium">{source.id}</span>
-                  <Badge variant="outline" className="border-border/60 text-muted-foreground">
-                    {KIND_LABELS[source.kind] ?? source.kind}
-                  </Badge>
-                  <Badge variant="outline" className="border-border/60 text-muted-foreground">
-                    {source.format}
-                  </Badge>
+                  <span className="truncate text-xs font-medium text-foreground">{source.id}</span>
+                  <Pill className="px-2 py-0 text-[11px]">{KIND_LABELS[source.kind] ?? source.kind}</Pill>
+                  <Pill className="px-2 py-0 text-[11px]">{source.format}</Pill>
                 </div>
-                <p className="truncate font-mono text-xs text-muted-foreground">
-                  {source.path ?? source.unit ?? "every container on this host"}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {source.serviceName ? (
-                    <>
-                      <span className="text-foreground">{source.serviceName}</span> ·{" "}
-                    </>
-                  ) : (
-                    <>service from the record · </>
-                  )}
-                  {source.environment}
-                  {source.appId ? " · bound to an application" : ""}
-                </p>
+                {source.path || source.unit ? (
+                  <p className="truncate text-[11px] text-muted-foreground">
+                    {source.path ?? source.unit}
+                  </p>
+                ) : (
+                  <p className="truncate text-[11px] text-muted-foreground">every container on this host</p>
+                )}
+                <Meta
+                  parts={[
+                    source.serviceName ? (
+                      <span className="text-muted-foreground">{source.serviceName}</span>
+                    ) : (
+                      "service from the record"
+                    ),
+                    source.environment,
+                    source.appId ? "bound to an application" : null,
+                  ]}
+                />
               </div>
-              <div className="flex shrink-0 gap-1">
+              <div className="flex shrink-0 gap-0.5">
                 <Button
                   variant="ghost"
-                  size="icon"
+                  size="icon-sm"
+                  title="Edit"
                   onClick={() => {
                     setEditing(source);
                     setOpen(true);
                   }}
                 >
-                  <Pencil className="h-4 w-4" />
+                  <Pencil className="size-3.5" />
                 </Button>
                 <Button
                   variant="ghost"
-                  size="icon"
+                  size="icon-sm"
+                  title="Remove"
                   disabled={put.isPending}
                   onClick={() => void remove(source)}
                 >
-                  <Trash2 className="h-4 w-4 text-destructive" />
+                  <Trash2 className="size-3.5 text-error" />
                 </Button>
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
 
       <LogSourceDialog
@@ -340,7 +354,9 @@ function LogSourceDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{existing ? `Edit ${existing.id}` : "Add log source"}</DialogTitle>
+          <DialogTitle className="text-base font-semibold tracking-tight">
+            {existing ? `Edit ${existing.id}` : "Add log source"}
+          </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4">
@@ -353,12 +369,12 @@ function LogSourceDialog({
               onChange={(e) => setName(e.target.value)}
             />
             {!existing && name && id !== name && (
-              <p className="text-xs text-muted-foreground">
-                Stored as <span className="font-mono text-foreground">{id}</span>
+              <p className="text-[11px] text-fg-subtle">
+                Stored as <span className="tabular-nums text-foreground">{id}</span>
               </p>
             )}
             {existing && (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[11px] text-fg-subtle">
                 The name is the source id the agent keys its tail offsets on — renaming would
                 re-read the file from the top. Delete and re-add to change it.
               </p>
@@ -398,7 +414,7 @@ function LogSourceDialog({
             </div>
           </div>
 
-          <p className="rounded-md border border-border/60 bg-muted/30 p-2.5 text-xs text-muted-foreground">
+          <p className="rounded-md border border-border bg-elev-2 px-2.5 py-2 text-xs text-muted-foreground">
             {KIND_HINTS[kind]}
           </p>
 
@@ -416,7 +432,7 @@ function LogSourceDialog({
           {kind === "journald" && (
             <div className="space-y-1.5">
               <Label className="text-xs">
-                Unit <span className="text-muted-foreground">(optional)</span>
+                Unit <span className="font-normal text-fg-subtle">(optional)</span>
               </Label>
               <Input
                 value={unit}
@@ -442,7 +458,7 @@ function LogSourceDialog({
               <Label className="text-xs">
                 Service name
                 {!NEEDS_SERVICE.includes(kind) && (
-                  <span className="text-muted-foreground"> (optional)</span>
+                  <span className="font-normal text-fg-subtle"> (optional)</span>
                 )}
               </Label>
               <Input
@@ -452,7 +468,7 @@ function LogSourceDialog({
                 onChange={(e) => setServiceName(e.target.value)}
               />
               {!NEEDS_SERVICE.includes(kind) && (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-[11px] text-fg-subtle">
                   Each record carries its own — one name here would label every workload on this
                   host identically.
                 </p>
@@ -471,7 +487,7 @@ function LogSourceDialog({
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label className="text-xs">
-                Multiline <span className="text-muted-foreground">(optional)</span>
+                Multiline <span className="font-normal text-fg-subtle">(optional)</span>
               </Label>
               <Select value={multiline} onValueChange={(v) => setMultiline(v ?? NONE)}>
                 <SelectTrigger className="w-full">
@@ -486,13 +502,13 @@ function LogSourceDialog({
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[11px] text-fg-subtle">
                 Joins stack traces into one record instead of one line per frame.
               </p>
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs">
-                Application <span className="text-muted-foreground">(optional)</span>
+                Application <span className="font-normal text-fg-subtle">(optional)</span>
               </Label>
               <Select value={appId} onValueChange={(v) => setAppId(v ?? NONE)}>
                 <SelectTrigger className="w-full">
@@ -507,15 +523,16 @@ function LogSourceDialog({
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[11px] text-fg-subtle">
                 Correlation only — it makes these lines show up on the app&apos;s Logs tab.
               </p>
             </div>
           </div>
 
           {touched && error && (
-            <p className="rounded-md border border-destructive/60 bg-destructive/10 p-2.5 text-xs text-destructive">
-              {error}
+            <p className="flex items-start gap-2 rounded-md bg-error/12 px-2.5 py-2 text-xs text-error">
+              <AlertTriangle className="mt-px size-3.5 shrink-0" />
+              <span>{error}</span>
             </p>
           )}
         </div>

@@ -11,9 +11,8 @@ import { useMemo, useState } from "react";
 import { Radar, Loader2, ScrollText, Activity, Gauge, X } from "lucide-react";
 
 import { toast } from "@/components/api/toast";
-import { Badge } from "@/components/ui/badge";
+import { Frame, Meta, Pill, StatusPill, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   useDetectedServices,
   useForgetDetectedService,
@@ -22,7 +21,6 @@ import {
 import { isApiError } from "@/lib/api";
 import type { DetectedService, DetectedSignals } from "@/lib/api/endpoints/telemetry";
 import { relativeTime } from "@/lib/infra-format";
-import { cn } from "@/lib/utils";
 
 /** A signal is "live" while it is fresher than this; older reads as "went quiet". */
 const FRESH_MS = 10 * 60_000;
@@ -37,21 +35,16 @@ function SignalChip({ label, icon: Icon, at }: { label: string; icon: typeof Scr
   // never-seen and stopped-an-hour-ago are different facts, so they read differently
   const seen = !!at;
   const fresh = seen && Date.now() - Date.parse(at) < FRESH_MS;
+  const tone: Status = fresh ? "ok" : seen ? "warn" : "neutral";
   return (
-    <span
+    <StatusPill
+      status={tone}
       title={seen ? `Last ${label.toLowerCase()} ${relativeTime(at)}` : `No ${label.toLowerCase()} received`}
-      className={cn(
-        "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px]",
-        fresh
-          ? "border-ok/50 text-ok"
-          : seen
-            ? "border-warn/40 text-warn"
-            : "border-border/60 text-muted-foreground/50",
-      )}
+      className={tone === "neutral" ? "gap-1 text-fg-subtle" : "gap-1"}
     >
-      <Icon className="h-3 w-3" />
-      {label}
-    </span>
+      <Icon className="size-3" />
+      {label.toLowerCase()}
+    </StatusPill>
   );
 }
 
@@ -84,40 +77,39 @@ function DetectedRow({ service }: { service: DetectedService }) {
   };
 
   return (
-    <div className="flex items-center gap-3 rounded-md border border-border/60 bg-muted/30 px-3 py-2">
+    <li className="flex min-h-[52px] items-center gap-3 border-b border-border px-1 py-2 last:border-b-0">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="truncate text-sm font-medium">{service.name}</span>
-          <Badge variant="outline" className="border-border/60 text-[11px] capitalize text-muted-foreground">
-            {service.environment}
-          </Badge>
+          <span className="truncate text-xs text-foreground">{service.name}</span>
+          <Pill className="px-2 py-0 text-[11px] capitalize">{service.environment}</Pill>
         </div>
-        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           {SIGNALS.map((signal) => (
             <SignalChip key={signal.key} label={signal.label} icon={signal.icon} at={service.signals[signal.key]} />
           ))}
-          <span className="text-[11px] text-muted-foreground/70">
-            {service.nodeCount > 0
-              ? `${service.nodeCount} host${service.nodeCount === 1 ? "" : "s"} · `
-              : ""}
-            seen {relativeTime(service.lastSeenAt)}
-          </span>
+          <Meta
+            className="ml-1"
+            parts={[
+              service.nodeCount > 0 ? `${service.nodeCount} host${service.nodeCount === 1 ? "" : "s"}` : null,
+              `seen ${relativeTime(service.lastSeenAt)}`,
+            ]}
+          />
         </div>
       </div>
       <Button size="sm" onClick={onPromote} disabled={busy !== null}>
-        {busy === "promote" ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : null}
+        {busy === "promote" ? <Loader2 className="size-3.5 animate-spin" /> : null}
         Monitor
       </Button>
       <Button
         variant="ghost"
-        size="icon"
+        size="icon-sm"
         title="Dismiss — it comes back if the service keeps sending"
         onClick={onForget}
         disabled={busy !== null}
       >
-        <X className="h-4 w-4" />
+        <X className="size-3.5" />
       </Button>
-    </div>
+    </li>
   );
 }
 
@@ -134,34 +126,31 @@ export function DetectedServices() {
   const shown = expanded ? items : items.slice(0, 5);
 
   return (
-    <Card className="border-primary/30">
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Radar className="h-4 w-4 text-primary" />
-              Detected services
-              <Badge variant="outline" className="border-primary/50 text-primary">
-                {items.length}
-              </Badge>
-            </CardTitle>
-            <CardDescription>
-              Found in your own telemetry and not monitored yet. One click adds SLO tracking,
-              panels and alerting — nothing to configure.
-            </CardDescription>
-          </div>
+    <Frame
+      crumbs={["observability", "detected services"]}
+      right={
+        <>
+          <Meta parts={[`${items.length} unmonitored`]} />
           {items.length > shown.length || expanded ? (
-            <Button variant="outline" size="sm" onClick={() => setExpanded((v) => !v)}>
+            <Button variant="ghost" size="xs" onClick={() => setExpanded((v) => !v)}>
               {expanded ? "Show less" : `Show all ${items.length}`}
             </Button>
           ) : null}
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-2">
+        </>
+      }
+    >
+      <div className="flex items-start gap-2">
+        <Radar className="mt-0.5 size-4 shrink-0 text-fg-subtle" />
+        <p className="text-[13px] text-muted-foreground">
+          Found in your own telemetry and not monitored yet. One click adds SLO tracking,
+          panels and alerting — nothing to configure.
+        </p>
+      </div>
+      <ul className="-mx-1">
         {shown.map((service) => (
           <DetectedRow key={service.id} service={service} />
         ))}
-      </CardContent>
-    </Card>
+      </ul>
+    </Frame>
   );
 }

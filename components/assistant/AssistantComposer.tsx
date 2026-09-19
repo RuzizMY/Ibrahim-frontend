@@ -45,8 +45,8 @@ export function AssistantComposer({
   };
 
   return (
-    <div className="space-y-2 border-t border-border/60 p-4">
-      {notice && <p className="text-[11px] text-warn">{notice}</p>}
+    <div className="shrink-0 space-y-2 border-t border-border p-3 sm:p-4">
+      {notice && <p className="rounded-md bg-warn/12 px-2.5 py-1.5 text-[11px] text-warn">{notice}</p>}
       <div className="flex items-end gap-2">
         <Textarea
           ref={box}
@@ -60,15 +60,15 @@ export function AssistantComposer({
           }}
           disabled={disabled}
           placeholder={placeholder ?? "Ask about a service, a deploy, an alert…"}
-          className="min-h-16 flex-1 text-sm"
+          className="min-h-16 flex-1 bg-elev-3 text-[13px]"
         />
         {pending && onStop ? (
           <Button onClick={onStop} size="icon" variant="outline" title="Stop generating">
-            <Square className="h-4 w-4" />
+            <Square className="size-4" />
           </Button>
         ) : (
           <Button onClick={send} disabled={disabled || pending || value.trim() === ""} size="icon">
-            {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendHorizontal className="h-4 w-4" />}
+            {pending ? <Loader2 className="size-4 animate-spin" /> : <SendHorizontal className="size-4" />}
           </Button>
         )}
       </div>

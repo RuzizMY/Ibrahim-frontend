@@ -16,7 +16,7 @@
 
 import { useMemo, useState } from "react";
 import { AlertTriangle, LayoutDashboard, Loader2, Sparkles, Wand2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Pill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -171,7 +171,7 @@ export function NewDashboardDialog({
             </div>
             <DialogFooter>
               <Button onClick={createBlank} disabled={!name.trim() || createDash.isPending}>
-                {createDash.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
+                {createDash.isPending && <Loader2 className="mr-1.5 size-4 animate-spin" />}
                 Create
               </Button>
             </DialogFooter>
@@ -218,10 +218,10 @@ export function NewDashboardDialog({
             </div>
 
             {template && (
-              <div className="space-y-3 rounded-md border border-border/60 p-3">
-                <p className="text-sm text-muted-foreground">{template.description}</p>
+              <div className="space-y-3 rounded-lg border border-border bg-elev-2 p-3.5">
+                <p className="text-[13px] text-muted-foreground">{template.description}</p>
                 {!datasetId && (
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-[11px] text-fg-subtle">
                     Pick a dataset to say which of its fields play which part.
                   </p>
                 )}
@@ -229,15 +229,13 @@ export function NewDashboardDialog({
                   template.roles.map((role) => (
                     <div key={role.key} className="grid gap-2 md:grid-cols-[200px_1fr] md:items-center">
                       <div>
-                        <Label className="text-sm">
+                        <Label className="text-xs font-medium text-foreground">
                           {role.label}
                           {!role.required && (
-                            <Badge variant="outline" className="ml-2 text-[10px]">
-                              optional
-                            </Badge>
+                            <Pill className="ml-2 px-2 py-0 text-[11px]">optional</Pill>
                           )}
                         </Label>
-                        <p className="text-xs text-muted-foreground">{role.description}</p>
+                        <p className="text-[11px] text-fg-subtle">{role.description}</p>
                       </div>
                       <Select
                         value={bindings[role.key] ?? ""}
@@ -273,9 +271,9 @@ export function NewDashboardDialog({
                 disabled={!template || !datasetId || missingRoles.length > 0 || instantiate.isPending}
               >
                 {instantiate.isPending ? (
-                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                  <Loader2 className="mr-1.5 size-4 animate-spin" />
                 ) : (
-                  <LayoutDashboard className="mr-1.5 h-4 w-4" />
+                  <LayoutDashboard className="mr-1.5 size-4" />
                 )}
                 {missingRoles.length > 0
                   ? `Pick a field for ${missingRoles[0].label}`
@@ -308,7 +306,7 @@ export function NewDashboardDialog({
                 onChange={(e) => setPrompt(e.target.value)}
                 placeholder="monthly revenue, order count, and the top 10 products"
               />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[11px] text-fg-subtle">
                 The model only sees the field names you can read on this dataset. It never writes SQL, and
                 every field it names is re-checked against your own access before anything comes back.
               </p>
@@ -324,45 +322,45 @@ export function NewDashboardDialog({
               disabled={!datasetId || prompt.trim().length < 3 || generate.isPending}
             >
               {generate.isPending ? (
-                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                <Loader2 className="mr-1.5 size-4 animate-spin" />
               ) : (
-                <Wand2 className="mr-1.5 h-4 w-4" />
+                <Wand2 className="mr-1.5 size-4" />
               )}
               Propose a dashboard
             </Button>
 
             {generate.data && (
-              <div className="space-y-3 rounded-md border border-border/60 p-3">
+              <div className="space-y-3 rounded-lg border border-border bg-elev-2 p-3.5">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-primary" />
-                  <span className="text-sm font-medium">{generate.data.dashboard.name}</span>
+                  <Sparkles className="size-4 text-fg-subtle" />
+                  <span className="text-xs font-medium text-foreground">{generate.data.dashboard.name}</span>
                   {generate.data.model && (
-                    <Badge variant="outline" className="text-[10px]">
+                    <span className="ml-auto tabular-nums text-[11px] text-fg-subtle">
                       {generate.data.model.name}
-                    </Badge>
+                    </span>
                   )}
                 </div>
-                <ul className="space-y-1 text-sm text-muted-foreground">
+                <ul className="space-y-1 text-[13px] text-muted-foreground">
                   {generate.data.dashboard.panels.map((panel, i) => {
                     const p = panel as { title: string; inline?: { type?: string } };
                     return (
                       <li key={i} className="flex items-center gap-2">
-                        <Badge variant="outline" className="text-[10px]">
+                        <Pill className="w-[74px] justify-center px-2 py-0 text-[11px]">
                           {p.inline?.type ?? "panel"}
-                        </Badge>
+                        </Pill>
                         {p.title}
                       </li>
                     );
                   })}
                 </ul>
                 {generate.data.warnings.length > 0 && (
-                  <div className="space-y-1 rounded-md border border-warn/40 bg-warn/5 p-2">
+                  <div className="space-y-1 rounded-md bg-warn/12 px-2.5 py-2">
                     <div className="flex items-center gap-1.5 text-xs font-medium text-warn">
-                      <AlertTriangle className="h-3.5 w-3.5" />
+                      <AlertTriangle className="size-3.5" />
                       Adjusted before you saw it
                     </div>
                     {generate.data.warnings.map((warning, i) => (
-                      <p key={i} className="text-xs text-muted-foreground">
+                      <p key={i} className="text-[11px] text-muted-foreground">
                         {warning}
                       </p>
                     ))}
@@ -373,7 +371,7 @@ export function NewDashboardDialog({
 
             <DialogFooter>
               <Button onClick={createFromProposal} disabled={!generate.data || createDash.isPending}>
-                {createDash.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
+                {createDash.isPending && <Loader2 className="mr-1.5 size-4 animate-spin" />}
                 Create it
               </Button>
             </DialogFooter>

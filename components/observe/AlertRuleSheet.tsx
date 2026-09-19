@@ -11,7 +11,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import {
   Sheet,
   SheetContent,
@@ -39,6 +38,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Pill, StatusPill } from "@/components/ops";
 import { isApiError } from "@/lib/api";
 import { toast } from "@/components/api/toast";
 import {
@@ -67,9 +67,12 @@ import {
   baseDraftFromRule,
   baseDraftValid,
   baseRuleBody,
+  RuleSectionHeader,
   fieldCls,
+  helpCls,
   lblCls,
-  severityTone,
+  sectionCls,
+  severityStatus,
   useChannelSources,
   type BaseRuleDraft,
 } from "@/components/alerts/rule-shared";
@@ -121,33 +124,19 @@ function MetricGuideBody({
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-xs font-medium">{guide.label}</span>
-        <code className="font-mono text-[10px] text-muted-foreground">{guide.key}</code>
-        {label && (
-          <Badge variant="outline" className="h-4 border-border/60 px-1 text-[10px] text-muted-foreground">
-            {label}
-          </Badge>
-        )}
-        <Badge
-          variant="outline"
-          className={cn(
-            "h-4 gap-0.5 px-1 text-[10px]",
-            guide.direction === "info"
-              ? "border-border/60 text-muted-foreground"
-              : "border-warn/50 text-warn",
-          )}
-        >
-          <DirIcon className="h-2.5 w-2.5" />
+        <span className="text-xs font-medium text-foreground">{guide.label}</span>
+        <span className="tabular-nums text-[11px] text-fg-subtle">{guide.key}</span>
+        {label && <Pill className="py-0 tabular-nums text-[11px]">{label}</Pill>}
+        <StatusPill status={guide.direction === "info" ? "neutral" : "warn"} className="gap-1">
+          <DirIcon className="size-3" />
           {DIRECTION_LABEL[guide.direction]}
-        </Badge>
+        </StatusPill>
       </div>
-      <p className="text-[11px] text-muted-foreground">{guide.meaning}</p>
-      {guide.sample && (
-        <p className="text-[11px] text-muted-foreground/70">Each sample: {guide.sample}</p>
-      )}
+      <p className="text-xs text-muted-foreground">{guide.meaning}</p>
+      {guide.sample && <p className={helpCls}>Each sample: {guide.sample}</p>}
       {expr && (
-        <p className="font-mono text-[10px] text-muted-foreground/60 break-all">
-          collected as {expr}
+        <p className="break-all text-[11px] text-fg-subtle">
+          collected as <code className="font-mono text-muted-foreground">{expr}</code>
         </p>
       )}
     </div>
@@ -169,10 +158,10 @@ function MetricGuideCard({
 }) {
   const s = guide.suggestion;
   return (
-    <div className="space-y-2 rounded-md border border-border/60 bg-muted/20 px-3 py-2">
+    <div className="space-y-2 rounded-md border border-border bg-card px-3 py-2.5">
       <MetricGuideBody guide={guide} agg={agg} expr={expr} />
       {s && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-border/40 pt-2">
+        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2">
           <Button
             type="button"
             variant="outline"
@@ -180,14 +169,14 @@ function MetricGuideCard({
             className="h-6 px-2 text-[11px]"
             onClick={onUseSuggestion}
           >
-            <Wand2 className="mr-1 h-3 w-3" />
+            <Wand2 className="mr-1 size-3" />
             Use the usual rule
           </Button>
-          <span className="font-mono text-[10px] text-muted-foreground">
+          <span className="tabular-nums text-[11px] text-muted-foreground">
             {s.agg}({guide.key}) over {s.window} {s.operator} {s.threshold}
             {s.forDuration !== "0s" ? ` for ${s.forDuration}` : ""}
           </span>
-          <span className="text-[11px] text-muted-foreground/70">— fires when {s.reads}.</span>
+          <span className="text-[11px] text-fg-subtle">— fires when {s.reads}.</span>
         </div>
       )}
     </div>
@@ -378,7 +367,7 @@ export function AlertRuleSheet({
         side="right"
         className="w-full gap-0 p-0 sm:max-w-2xl data-[side=right]:sm:max-w-2xl"
       >
-        <SheetHeader className="border-b border-border/60 px-6 py-4 pr-12">
+        <SheetHeader className="border-b border-border px-6 py-4 pr-12">
           <SheetTitle>{rule ? "Edit alert rule" : "New alert rule"}</SheetTitle>
           <SheetDescription>
             Fires when a metric {service.name} collects crosses your threshold, then notifies the
@@ -386,39 +375,49 @@ export function AlertRuleSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="flex-1 overflow-y-auto px-6 py-4 grid gap-5 content-start">
+        <div className="grid flex-1 content-start gap-3 overflow-y-auto px-6 py-4">
           {metricKeys.length === 0 && (
-            <div className="rounded-lg border border-warn/40 bg-warn/5 px-3 py-2 text-xs text-warn">
-              This service maps no metrics yet — map one before building a rule.
+            <div className="flex items-start gap-2 rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+              <span>This service maps no metrics yet — map one before building a rule.</span>
             </div>
           )}
 
           {/* ── Identity ── */}
-          <RuleIdentityFields draft={draft} onChange={set} />
+          <div className={sectionCls}>
+            <RuleSectionHeader
+              title="Rule"
+              meta={<StatusPill status={severityStatus[draft.severity]}>{draft.severity}</StatusPill>}
+            />
+            <RuleIdentityFields draft={draft} onChange={set} />
+          </div>
 
           {/* ── Condition ── */}
-          <div className="space-y-3 rounded-lg border border-border/60 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <Label className={lblCls}>Condition</Label>
-                <p className="text-[11px] text-muted-foreground/70 font-mono">{conditionSummary}</p>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-7 text-xs shrink-0"
-                onClick={() => runPreview(activeChannel)}
-                disabled={previewRule.isPending || !thresholdValid || !draft.metric}
-              >
-                {previewRule.isPending ? (
-                  <Loader2 className="h-3 w-3 mr-1 animate-spin" />
-                ) : (
-                  <Wand2 className="h-3 w-3 mr-1" />
-                )}
-                Evaluate now
-              </Button>
-            </div>
+          <div className={sectionCls}>
+            <RuleSectionHeader
+              title="Condition"
+              meta="metric"
+              actions={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 shrink-0 text-xs"
+                  onClick={() => runPreview(activeChannel)}
+                  disabled={previewRule.isPending || !thresholdValid || !draft.metric}
+                >
+                  {previewRule.isPending ? (
+                    <Loader2 className="mr-1 size-3 animate-spin" />
+                  ) : (
+                    <Wand2 className="mr-1 size-3" />
+                  )}
+                  Evaluate now
+                </Button>
+              }
+            />
+            <p className="truncate rounded-md border border-border bg-card px-2.5 py-1.5 tabular-nums text-xs text-muted-foreground">
+              {conditionSummary}
+            </p>
 
             <div className="grid grid-cols-2 gap-3">
               <div className={fieldCls}>
@@ -428,14 +427,14 @@ export function AlertRuleSheet({
                   onValueChange={(v) => set({ metric: v ?? draft.metric })}
                   disabled={metricKeys.length === 0}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="text-xs">
                     <SelectValue placeholder="Metric" />
                   </SelectTrigger>
                   <SelectContent>
                     {metricKeys.map((k) => (
                       <SelectItem key={k} value={k}>
                         {metricLabel(k, mapping[k])}
-                        <span className="ml-1.5 font-mono text-[10px] text-muted-foreground">{k}</span>
+                        <span className="ml-1.5 tabular-nums text-[11px] text-fg-subtle">{k}</span>
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -447,7 +446,7 @@ export function AlertRuleSheet({
                   value={draft.agg}
                   onValueChange={(v) => set({ agg: (v as MetricConditionAgg) ?? "avg" })}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="tabular-nums text-xs">
                     <SelectValue placeholder="Aggregate" />
                   </SelectTrigger>
                   <SelectContent>
@@ -458,7 +457,7 @@ export function AlertRuleSheet({
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-[11px] text-muted-foreground/70">{AGG_HELP[draft.agg]}</p>
+                <p className={helpCls}>{AGG_HELP[draft.agg]}</p>
               </div>
             </div>
 
@@ -479,7 +478,7 @@ export function AlertRuleSheet({
               <div className={fieldCls}>
                 <Label className={lblCls}>Over</Label>
                 <Select value={draft.window} onValueChange={(v) => set({ window: v ?? "5m" })}>
-                  <SelectTrigger>
+                  <SelectTrigger className="tabular-nums text-xs">
                     <SelectValue placeholder="Window" />
                   </SelectTrigger>
                   <SelectContent>
@@ -497,8 +496,8 @@ export function AlertRuleSheet({
             {/* A threshold outside the metric's range is not a strict rule — it is
                 a rule with only one possible answer, and it never resolves. */}
             {rangeWarning && (
-              <div className="flex items-start gap-2 rounded-md border border-warn/40 bg-warn/5 px-3 py-2 text-[11px] text-warn">
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <div className="flex items-start gap-2 rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                 <span>{rangeWarning}</span>
               </div>
             )}
@@ -521,23 +520,24 @@ export function AlertRuleSheet({
               Reference material, so it is collapsed: picking a row is the same as
               picking it in the dropdown, with the reasoning visible first. */}
           {metricKeys.length > 0 && (
-            <div className="rounded-lg border border-border/60">
+            <div className="rounded-lg border border-border bg-elev-2">
               <button
                 type="button"
-                className="flex w-full items-center gap-2 px-3 py-2 text-left"
+                className="flex w-full items-center gap-2 px-3.5 py-2.5 text-left transition-colors duration-200 hover:text-foreground"
                 onClick={() => setCatalogOpen((v) => !v)}
               >
                 {catalogOpen ? (
-                  <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                  <ChevronDown className="size-3.5 text-fg-subtle" />
                 ) : (
-                  <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+                  <ChevronRight className="size-3.5 text-fg-subtle" />
                 )}
-                <span className="text-xs font-medium">
-                  What can I alert on? — {metricKeys.length} metrics on {service.name}
+                <span className="text-[13px] font-medium text-foreground">What can I alert on?</span>
+                <span className="ml-auto tabular-nums text-[11px] text-fg-subtle">
+                  {metricKeys.length} metrics on {service.name}
                 </span>
               </button>
               {catalogOpen && (
-                <div className="space-y-2 border-t border-border/60 px-3 py-3">
+                <div className="space-y-2 border-t border-border px-3.5 py-3">
                   {metricKeys.map((k) => {
                     const g = describeMetric(k, mapping[k], service);
                     const selected = k === draft.metric;
@@ -550,17 +550,17 @@ export function AlertRuleSheet({
                           setPreview(null);
                         }}
                         className={cn(
-                          "block w-full rounded-md border px-3 py-2 text-left",
+                          "block w-full rounded-md border px-3 py-2 text-left transition-colors duration-200",
                           selected
-                            ? "border-primary/40 bg-primary/5"
-                            : "border-border/60 hover:bg-muted/30",
+                            ? "border-border-strong bg-elev-3"
+                            : "border-border bg-card hover:bg-elev-3",
                         )}
                       >
                         <MetricGuideBody guide={g} agg={null} expr={mapping[k]?.expr} />
                       </button>
                     );
                   })}
-                  <p className="text-[11px] text-muted-foreground/70">
+                  <p className={helpCls}>
                     These are the metrics this service&apos;s scrape is configured to record. To
                     watch something else, add it under Edit metrics first.
                   </p>
@@ -587,19 +587,15 @@ export function AlertRuleSheet({
             autoResolveLabel="Auto-resolve when the metric returns below the threshold"
           />
 
-          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-            <Bell className="h-3 w-3" />
+          <div className="flex items-center gap-2 text-[11px] text-fg-subtle">
+            <Bell className="size-3.5 text-fg-subtle" />
             Tagged
-            <Badge variant="outline" className="h-5 text-[10px] border-border/60">
-              service={service.slug}
-            </Badge>
-            <Badge variant="outline" className={cn("h-5 text-[10px]", severityTone[draft.severity])}>
-              {draft.severity}
-            </Badge>
+            <Pill className="tabular-nums text-[11px]">service={service.slug}</Pill>
+            <StatusPill status={severityStatus[draft.severity]}>{draft.severity}</StatusPill>
           </div>
         </div>
 
-        <SheetFooter className="flex-row justify-end gap-2 border-t border-border/60 px-6 py-4">
+        <SheetFooter className="flex-row justify-end gap-2 border-t border-border px-6 py-4">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>

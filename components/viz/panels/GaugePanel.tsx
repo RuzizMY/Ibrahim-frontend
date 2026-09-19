@@ -12,9 +12,9 @@ import type { PanelRenderProps } from "@/components/viz/panel-types";
 import { PanelMessage, resolveMetric } from "./shared";
 
 const THRESHOLD_COLOR = {
-  ok: "var(--color-ok)",
-  warning: "var(--color-warn)",
-  critical: "var(--destructive)",
+  ok: "var(--ok)",
+  warning: "var(--warn)",
+  critical: "var(--error)",
 } as const;
 
 export function GaugePanel({ dataset, config, height, compact }: PanelRenderProps) {
@@ -38,11 +38,12 @@ export function GaugePanel({ dataset, config, height, compact }: PanelRenderProp
   }
 
   const fraction = Math.max(0, Math.min((value - min) / (max - min), 1));
-  // Highest crossed threshold wins; none crossed reads as the neutral primary.
+  // Highest crossed threshold wins; none crossed reads as the neutral primary —
+  // a status tone only appears when a threshold says the value IS a status.
   const crossed = (gauge.thresholds ?? [])
     .filter((t) => value >= t.value)
     .sort((a, b) => b.value - a.value)[0];
-  const stroke = crossed ? THRESHOLD_COLOR[crossed.color] : "var(--chart-1)";
+  const stroke = crossed ? THRESHOLD_COLOR[crossed.color] : "var(--primary)";
 
   // Half-donut: a 180° arc, drawn as one stroked path with a dash offset.
   const radius = 52;
@@ -55,7 +56,7 @@ export function GaugePanel({ dataset, config, height, compact }: PanelRenderProp
         <path
           d={`M 8 62 A ${radius} ${radius} 0 0 1 112 62`}
           fill="none"
-          stroke="var(--muted)"
+          stroke="var(--elev-3)"
           strokeWidth={10}
           strokeLinecap="round"
         />
@@ -66,17 +67,18 @@ export function GaugePanel({ dataset, config, height, compact }: PanelRenderProp
           strokeWidth={10}
           strokeLinecap="round"
           strokeDasharray={`${circumference * fraction} ${circumference}`}
+          className="transition-[stroke-dasharray] duration-700 ease-out-expo"
         />
       </svg>
       <div className="-mt-4 flex flex-col items-center">
-        <span className={cn("font-semibold tabular-nums text-foreground", compact ? "text-lg" : "text-2xl")}>
+        <span className={cn("font-semibold tracking-tight tabular-nums text-foreground", compact ? "text-lg" : "text-2xl")}>
           {formatValue(value, { field: metric, override: config.format })}
         </span>
-        <span className="text-[11px] text-muted-foreground">
+        <span className="text-[11px] text-fg-subtle">
           {crossed?.label ?? config.subtitle ?? metric.label}
         </span>
       </div>
-      <div className="flex w-full max-w-[220px] justify-between px-2 text-[10px] text-muted-foreground">
+      <div className="flex w-full max-w-[220px] justify-between px-2 tabular-nums text-[11px] text-fg-subtle">
         <span>{formatValue(min, { field: metric, override: config.format })}</span>
         <span>{formatValue(max, { field: metric, override: config.format })}</span>
       </div>

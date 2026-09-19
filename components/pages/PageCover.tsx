@@ -40,14 +40,14 @@ export function PageCover({
         <Button
           variant="ghost"
           size="sm"
-          className="text-muted-foreground"
+          className="text-fg-subtle"
           disabled={upload.isPending}
           onClick={() => inputRef.current?.click()}
         >
           <ImagePlus className="mr-2 h-3.5 w-3.5" />
           {upload.isPending ? "Uploading…" : "Add cover"}
         </Button>
-        {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
+        {error && <p className="mt-1 text-xs text-error">{error}</p>}
         <input
           ref={inputRef}
           type="file"
@@ -60,7 +60,7 @@ export function PageCover({
   }
 
   return (
-    <div className="group relative h-48 w-full overflow-hidden bg-muted">
+    <div className="group relative h-48 w-full overflow-hidden bg-elev-2">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={cover.url}

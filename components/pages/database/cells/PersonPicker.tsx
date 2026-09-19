@@ -63,7 +63,7 @@ export function PersonPicker({
                 key={id}
                 type="button"
                 onClick={() => toggle(id)}
-                className="rounded px-1 hover:bg-muted"
+                className="rounded px-1 hover:bg-elev-3"
                 aria-label={`Remove ${nameOf(id) ?? "user"}`}
               >
                 <PersonChip name={id === ME ? "Me" : (nameOf(id) ?? "Unknown user")} />

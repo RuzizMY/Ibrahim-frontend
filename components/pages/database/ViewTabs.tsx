@@ -82,8 +82,8 @@ export function ViewTabs({
           <div
             key={view.id}
             className={cn(
-              "flex shrink-0 items-center rounded-md border-b-2",
-              active ? "border-foreground/80 text-foreground" : "border-transparent text-muted-foreground",
+              "flex shrink-0 items-center rounded-md transition-colors",
+              active ? "bg-elev-3 text-foreground" : "text-fg-subtle",
             )}
           >
             <button
@@ -92,7 +92,7 @@ export function ViewTabs({
               aria-selected={active}
               onClick={() => onSelect(view.id)}
               onDoubleClick={() => editable && setRenaming(view.id)}
-              className="flex h-7 items-center gap-1.5 rounded-md px-2 text-sm hover:bg-muted hover:text-foreground"
+              className="flex h-7 items-center gap-1.5 rounded-md px-2 text-xs hover:text-foreground"
             >
               <Icon className="h-3.5 w-3.5" />
               {view.name}
@@ -104,7 +104,7 @@ export function ViewTabs({
                     <button
                       type="button"
                       aria-label={`${view.name} view options`}
-                      className="flex h-7 items-center rounded-md px-0.5 hover:bg-muted"
+                      className="flex h-7 items-center rounded-md px-0.5 text-fg-subtle hover:text-foreground"
                     />
                   }
                 >
@@ -169,7 +169,7 @@ export function ViewTabs({
                 type="button"
                 aria-label="Add a view"
                 disabled={create.isPending}
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-elev-3 hover:text-foreground"
               />
             }
           >

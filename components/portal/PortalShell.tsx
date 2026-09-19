@@ -13,6 +13,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { BookOpen, LifeBuoy, LogOut, Ticket } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { StatusPill, type Status } from "@/components/ops";
+import { cn } from "@/lib/utils";
 import { api, isApiError } from "@/lib/api";
 import type { PortalSessionInfo } from "@/lib/api/endpoints/portal";
 
@@ -121,14 +123,14 @@ export function PortalShell({
 
   if (sessionQuery.isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background text-muted-foreground">
+      <div className="flex min-h-screen items-center justify-center bg-background text-[13px] text-muted-foreground">
         Loading…
       </div>
     );
   }
   if (!session) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background text-muted-foreground">
+      <div className="flex min-h-screen items-center justify-center bg-background text-[13px] text-muted-foreground">
         Redirecting to sign in…
       </div>
     );
@@ -145,42 +147,41 @@ export function PortalShell({
       }}
     >
       <div className="min-h-screen bg-background text-foreground">
-        <header className="border-b border-border/60">
-          <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-6 py-4">
-            <div className="flex items-center gap-2">
-              <LifeBuoy className="h-5 w-5" style={accent ? { color: accent } : undefined} />
-              <span className="font-semibold tracking-tight">{brandName}</span>
+        <header className="border-b border-border bg-card">
+          <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-4 px-4 sm:px-6">
+            <div className="flex min-w-0 items-center gap-2">
+              <LifeBuoy
+                className={cn("size-5 shrink-0", !accent && "text-fg-subtle")}
+                style={accent ? { color: accent } : undefined}
+              />
+              <span className="truncate text-sm font-semibold tracking-tight text-foreground">{brandName}</span>
             </div>
             <nav className="flex items-center gap-1">
-              <Link href="/portal/support/cases">
-                <Button size="sm" variant={active === "cases" ? "default" : "ghost"} className="h-8">
-                  <Ticket className="h-4 w-4" />
-                  <span className="ml-1 hidden sm:inline">My cases</span>
-                </Button>
+              <Link href="/portal/support/cases" className={navClass(active === "cases")}>
+                <Ticket className="size-3.5" />
+                <span className="hidden sm:inline">My cases</span>
               </Link>
               {session.settings.knowledgeEnabled && (
-                <Link href="/portal/support/knowledge">
-                  <Button size="sm" variant={active === "knowledge" ? "default" : "ghost"} className="h-8">
-                    <BookOpen className="h-4 w-4" />
-                    <span className="ml-1 hidden sm:inline">Help articles</span>
-                  </Button>
+                <Link href="/portal/support/knowledge" className={navClass(active === "knowledge")}>
+                  <BookOpen className="size-3.5" />
+                  <span className="hidden sm:inline">Help articles</span>
                 </Link>
               )}
               <Button
                 size="sm"
                 variant="ghost"
-                className="h-8"
+                className="h-8 text-xs text-muted-foreground hover:text-foreground"
                 onClick={() => logout.mutate()}
                 disabled={logout.isPending}
               >
-                <LogOut className="h-4 w-4" />
-                <span className="ml-1 hidden sm:inline">Sign out</span>
+                <LogOut className="size-3.5" />
+                <span className="hidden sm:inline">Sign out</span>
               </Button>
             </nav>
           </div>
         </header>
-        <main className="mx-auto max-w-4xl px-6 py-8">{children}</main>
-        <footer className="mx-auto max-w-4xl px-6 pb-8 text-xs text-muted-foreground">
+        <main className="mx-auto max-w-4xl px-4 py-8 text-[13px] sm:px-6">{children}</main>
+        <footer className="mx-auto max-w-4xl px-4 pb-8 text-[11px] text-fg-subtle sm:px-6">
           Signed in as {session.identity.email}
         </footer>
       </div>
@@ -188,25 +189,35 @@ export function PortalShell({
   );
 }
 
+/** Portal nav entry — the filter-chip look: active = elev-3 fill, inactive = subtle text. */
+function navClass(active: boolean) {
+  return cn(
+    "inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs transition-colors",
+    active ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:bg-elev-2 hover:text-foreground",
+  );
+}
+
 /** Customer-facing status labels — the internal status set never reaches here. */
 export const PORTAL_STATUS_LABEL: Record<string, string> = {
-  received: "Received",
-  in_progress: "In progress",
-  waiting_on_you: "Waiting on you",
-  resolved: "Resolved",
-  closed: "Closed",
+  received: "received",
+  in_progress: "in progress",
+  waiting_on_you: "waiting on you",
+  resolved: "resolved",
+  closed: "closed",
 };
 
-export function PortalStatusBadge({ status }: { status: string }) {
-  const cls =
-    status === "resolved" || status === "closed"
-      ? "border-ok text-ok"
-      : status === "waiting_on_you"
-        ? "border-warn text-warn"
-        : "border-border/60 text-muted-foreground";
+const PORTAL_STATUS_TONE: Record<string, Status> = {
+  received: "neutral",
+  in_progress: "info",
+  waiting_on_you: "warn",
+  resolved: "ok",
+  closed: "ok",
+};
+
+export function PortalStatusBadge({ status, className }: { status: string; className?: string }) {
   return (
-    <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs ${cls}`}>
+    <StatusPill status={PORTAL_STATUS_TONE[status] ?? "neutral"} className={cn("w-[104px] shrink-0 justify-center", className)}>
       {PORTAL_STATUS_LABEL[status] ?? status}
-    </span>
+    </StatusPill>
   );
 }

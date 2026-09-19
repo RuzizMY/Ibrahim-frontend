@@ -61,9 +61,9 @@ export default function LoginPage() {
             />
           </div>
 
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && <p className="text-sm text-error">{error}</p>}
 
-          <Button type="submit" className="w-full" disabled={login.isPending}>
+          <Button type="submit" className="cta w-full" disabled={login.isPending}>
             {login.isPending && <Loader2 className="size-4 animate-spin" />}
             Sign in
           </Button>

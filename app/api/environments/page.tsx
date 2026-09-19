@@ -3,8 +3,7 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Eyebrow, Frame, Panel, StatusPill } from "@/components/ops";
 import {
   Select,
   SelectContent,
@@ -19,16 +18,14 @@ import {
   emptyVar,
   type Variable,
 } from "@/lib/api-variables";
+import { useAuthStore } from "@/lib/auth-store";
 import { cn } from "@/lib/utils";
 import {
   Check,
   Eye,
   EyeOff,
-  Globe,
-  Layers,
   Plus,
   Trash2,
-  Variable as VariableIcon,
 } from "lucide-react";
 
 // ─── Variable table ───────────────────────────────────────────────────────
@@ -41,30 +38,30 @@ function VarTable({ vars, onChange }: { vars: Variable[]; onChange: (v: Variable
   const add = () => onChange([...vars, emptyVar()]);
 
   return (
-    <div className="rounded-md border border-border overflow-hidden">
-      <div className="flex items-center px-3 py-1.5 border-b border-border bg-muted/20 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-        <span className="w-4 shrink-0 mr-2" />
-        <span className="flex-1">Key</span>
-        <span className="flex-1">Value</span>
-        <span className="w-16 text-center">Secret</span>
+    <div className="overflow-hidden rounded-lg border border-border bg-elev-2">
+      <div className="flex items-center border-b border-border px-3 py-2 text-[11px] text-fg-subtle">
+        <span className="mr-2 w-4 shrink-0" />
+        <span className="flex-1">key</span>
+        <span className="flex-1">value</span>
+        <span className="w-16 text-center">secret</span>
         <span className="w-6" />
       </div>
       {vars.length === 0 ? (
-        <div className="px-3 py-6 text-center text-xs text-muted-foreground/50">No variables</div>
+        <div className="px-3 py-6 text-center text-xs text-fg-subtle">No variables</div>
       ) : (
         vars.map((v, i) => (
-          <div key={i} className={cn("flex items-center gap-2 px-3 py-1.5 border-b border-border/30 last:border-0 group text-xs", !v.enabled && "opacity-40")}>
+          <div key={i} className={cn("group flex items-center gap-2 border-b border-border px-3 py-1 text-xs last:border-0", !v.enabled && "opacity-40")}>
             <input
               type="checkbox"
               checked={v.enabled}
               onChange={(e) => update(i, { enabled: e.target.checked })}
-              className="h-3.5 w-3.5 rounded accent-primary shrink-0 cursor-pointer"
+              className="size-3.5 shrink-0 cursor-pointer rounded accent-primary"
             />
             <Input
               value={v.key}
               onChange={(e) => update(i, { key: e.target.value })}
               placeholder="key"
-              className="h-7 flex-1 font-mono text-xs border-0 bg-transparent px-1 focus-visible:ring-0"
+              className="h-7 flex-1 border-0 bg-transparent px-1 text-xs text-foreground focus-visible:ring-0"
               spellCheck={false}
             />
             <Input
@@ -72,34 +69,34 @@ function VarTable({ vars, onChange }: { vars: Variable[]; onChange: (v: Variable
               onChange={(e) => update(i, { value: e.target.value })}
               placeholder="value"
               type={v.secret && !reveal[i] ? "password" : "text"}
-              className="h-7 flex-1 font-mono text-xs border-0 bg-transparent px-1 focus-visible:ring-0 text-muted-foreground"
+              className="h-7 flex-1 border-0 bg-transparent px-1 text-xs text-muted-foreground focus-visible:ring-0"
               spellCheck={false}
             />
-            <div className="w-16 flex items-center justify-center gap-1">
+            <div className="flex w-16 items-center justify-center gap-1">
               <input
                 type="checkbox"
                 checked={!!v.secret}
                 onChange={(e) => update(i, { secret: e.target.checked })}
-                className="h-3.5 w-3.5 rounded accent-primary cursor-pointer"
+                className="size-3.5 cursor-pointer rounded accent-primary"
               />
               {v.secret && (
-                <button onClick={() => setReveal((r) => ({ ...r, [i]: !r[i] }))} className="text-muted-foreground hover:text-foreground">
-                  {reveal[i] ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                <button onClick={() => setReveal((r) => ({ ...r, [i]: !r[i] }))} className="text-fg-subtle transition-colors hover:text-foreground">
+                  {reveal[i] ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
                 </button>
               )}
             </div>
             <button
               onClick={() => remove(i)}
-              className="w-6 opacity-0 group-hover:opacity-60 hover:!opacity-100 text-muted-foreground hover:text-destructive transition-opacity"
+              className="w-6 text-fg-subtle opacity-0 transition-opacity hover:text-error hover:!opacity-100 group-hover:opacity-60"
             >
-              <Trash2 className="h-3 w-3" />
+              <Trash2 className="size-3" />
             </button>
           </div>
         ))
       )}
-      <div className="p-1.5 border-t border-border/30 bg-muted/10">
-        <Button variant="ghost" size="sm" className="h-7 text-xs gap-1.5" onClick={add}>
-          <Plus className="h-3 w-3" />
+      <div className="border-t border-border p-1.5">
+        <Button variant="ghost" size="sm" className="h-7 gap-1.5 text-xs" onClick={add}>
+          <Plus className="size-3" />
           Add variable
         </Button>
       </div>
@@ -118,6 +115,8 @@ export default function ApiEnvironmentsPage() {
 
   const { data: collectionsPage } = useApiCollections();
   const collections = useMemo(() => apiCollectionsToUi(collectionsPage?.items ?? []), [collectionsPage]);
+  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
+  const ws = workspace?.slug ?? "workspace";
 
   const [newEnvName, setNewEnvName] = useState("");
   const [selectedColId, setSelectedColId] = useState<string>("");
@@ -125,122 +124,110 @@ export default function ApiEnvironmentsPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="p-6 space-y-6 max-w-4xl">
+      <div className="max-w-4xl space-y-6 p-6">
 
         {/* Header */}
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <VariableIcon className="h-3.5 w-3.5 text-primary" />
-            <span>API Variables</span>
-          </div>
-          <h1 className="text-lg font-semibold">Environments & Variables</h1>
-          <p className="text-xs text-muted-foreground">
-            Reference any variable as <code className="font-mono bg-muted px-1 rounded text-[11px]">{"{{key}}"}</code> in a request.
+        <div>
+          <Eyebrow>api · variables</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Environments & Variables</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            Reference any variable as <code className="rounded bg-elev-3 px-1 font-mono text-[11px] text-foreground">{"{{key}}"}</code> in a request.
             Precedence: <span className="text-foreground">environment</span> › <span className="text-foreground">collection</span> › <span className="text-foreground">global</span>.
           </p>
         </div>
 
         {/* Active environment */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm"><VariableIcon className="h-4 w-4 text-primary" />Environments</CardTitle>
-            <CardDescription className="text-xs">Named sets of variables (e.g. Local, Staging, Production). One is active at a time.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center gap-2 flex-wrap">
-              {environments.map((e) => (
-                <button
-                  key={e.id}
-                  onClick={() => setActiveEnv(e.id)}
-                  className={cn(
-                    "text-xs px-3 py-1.5 rounded border transition-colors flex items-center gap-1.5",
-                    activeEnvId === e.id ? "bg-primary/10 border-primary/30 text-primary font-medium" : "border-border text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {activeEnvId === e.id && <Check className="h-3 w-3" />}
-                  {e.name}
-                </button>
-              ))}
+        <Frame
+          crumbs={[ws, "api", "environments"]}
+          right={<span className="text-[11px] text-fg-subtle">One is active at a time</span>}
+        >
+          <p className="text-[13px] text-muted-foreground">Named sets of variables (e.g. Local, Staging, Production).</p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {environments.map((e) => (
               <button
-                onClick={() => setActiveEnv(null)}
+                key={e.id}
+                onClick={() => setActiveEnv(e.id)}
                 className={cn(
-                  "text-xs px-3 py-1.5 rounded border transition-colors",
-                  activeEnvId === null ? "bg-primary/10 border-primary/30 text-primary font-medium" : "border-border text-muted-foreground hover:text-foreground"
+                  "flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition-colors duration-200",
+                  activeEnvId === e.id ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground"
                 )}
               >
-                None
+                {activeEnvId === e.id && <Check className="size-3" />}
+                {e.name}
               </button>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Input
-                value={newEnvName}
-                onChange={(e) => setNewEnvName(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter" && newEnvName.trim()) { createEnvironment(newEnvName.trim()); setNewEnvName(""); } }}
-                placeholder="New environment name…"
-                className="h-8 text-xs w-64"
-              />
-              <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5" disabled={!newEnvName.trim()} onClick={() => { createEnvironment(newEnvName.trim()); setNewEnvName(""); }}>
-                <Plus className="h-3.5 w-3.5" />
-                Create
-              </Button>
-            </div>
-
-            {environments.map((env) => (
-              <div key={env.id} className="space-y-2 rounded-md border border-border/60 p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Input
-                      value={env.name}
-                      onChange={(e) => renameEnvironment(env.id, e.target.value)}
-                      className="h-7 text-xs font-medium w-48"
-                    />
-                    {activeEnvId === env.id && <Badge variant="outline" className="border-ok text-ok text-[10px] h-5">active</Badge>}
-                  </div>
-                  <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground hover:text-destructive gap-1.5" onClick={() => deleteEnvironment(env.id)}>
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Delete
-                  </Button>
-                </div>
-                <VarTable vars={env.values} onChange={(v) => setEnvValues(env.id, v)} />
-              </div>
             ))}
-          </CardContent>
-        </Card>
+            <button
+              onClick={() => setActiveEnv(null)}
+              className={cn(
+                "rounded-md px-2 py-1 text-xs transition-colors duration-200",
+                activeEnvId === null ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground"
+              )}
+            >
+              None
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Input
+              value={newEnvName}
+              onChange={(e) => setNewEnvName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && newEnvName.trim()) { createEnvironment(newEnvName.trim()); setNewEnvName(""); } }}
+              placeholder="New environment name…"
+              className="h-8 w-64 text-xs"
+            />
+            <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" disabled={!newEnvName.trim()} onClick={() => { createEnvironment(newEnvName.trim()); setNewEnvName(""); }}>
+              <Plus className="size-3.5" />
+              Create
+            </Button>
+          </div>
+
+          {environments.map((env) => (
+            <Panel key={env.id} className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Input
+                    value={env.name}
+                    onChange={(e) => renameEnvironment(env.id, e.target.value)}
+                    className="h-7 w-48 text-xs font-medium"
+                  />
+                  {activeEnvId === env.id && <StatusPill status="ok">active</StatusPill>}
+                </div>
+                <Button variant="ghost" size="sm" className="h-7 gap-1.5 text-xs text-muted-foreground hover:text-error" onClick={() => deleteEnvironment(env.id)}>
+                  <Trash2 className="size-3.5" />
+                  Delete
+                </Button>
+              </div>
+              <VarTable vars={env.values} onChange={(v) => setEnvValues(env.id, v)} />
+            </Panel>
+          ))}
+        </Frame>
 
         {/* Collection variables */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm"><Layers className="h-4 w-4 text-primary" />Collection variables</CardTitle>
-            <CardDescription className="text-xs">Scoped to one collection. Override globals but lose to the active environment.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <Select value={colId} onValueChange={(v) => setSelectedColId(v ?? "")}>
-              <SelectTrigger className="h-8 text-xs w-72"><SelectValue placeholder="Select a collection" /></SelectTrigger>
-              <SelectContent>
-                {collections.map((c) => (
-                  <SelectItem key={c.id} value={c.id} className="text-xs">{c.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {colId ? (
-              <VarTable vars={collectionVars[colId] ?? []} onChange={(v) => setCollectionVars(colId, v)} />
-            ) : (
-              <p className="text-xs text-muted-foreground/50">No collections yet.</p>
-            )}
-          </CardContent>
-        </Card>
+        <Frame
+          crumbs={[ws, "api", "collection variables"]}
+          right={<span className="hidden text-[11px] text-fg-subtle sm:inline">Override globals · lose to the active environment</span>}
+        >
+          <p className="text-[13px] text-muted-foreground">Scoped to one collection.</p>
+          <Select value={colId} onValueChange={(v) => setSelectedColId(v ?? "")}>
+            <SelectTrigger className="h-8 w-72 text-xs"><SelectValue placeholder="Select a collection" /></SelectTrigger>
+            <SelectContent>
+              {collections.map((c) => (
+                <SelectItem key={c.id} value={c.id} className="text-xs">{c.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {colId ? (
+            <VarTable vars={collectionVars[colId] ?? []} onChange={(v) => setCollectionVars(colId, v)} />
+          ) : (
+            <p className="text-xs text-fg-subtle">No collections yet.</p>
+          )}
+        </Frame>
 
         {/* Globals */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm"><Globe className="h-4 w-4 text-primary" />Global variables</CardTitle>
-            <CardDescription className="text-xs">Available in every request across all collections.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <VarTable vars={globals} onChange={setGlobals} />
-          </CardContent>
-        </Card>
+        <Frame crumbs={[ws, "api", "global variables"]}>
+          <p className="text-[13px] text-muted-foreground">Available in every request across all collections.</p>
+          <VarTable vars={globals} onChange={setGlobals} />
+        </Frame>
       </div>
     </div>
   );

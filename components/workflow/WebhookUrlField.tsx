@@ -37,7 +37,7 @@ export function WebhookUrlField({
           value={url}
           onFocus={(e) => e.currentTarget.select()}
           title={`POST here to start a run — ${url}`}
-          className="h-7 w-64 text-[11px] font-mono"
+          className="h-7 w-64 text-[11px]"
         />
         <Button
           variant="ghost"
@@ -46,11 +46,11 @@ export function WebhookUrlField({
           onClick={copy}
           title="Copy webhook URL"
         >
-          <Copy className="h-3.5 w-3.5" />
+          <Copy className="size-3.5" />
         </Button>
       </div>
     ) : (
-      <span className="text-[11px] text-muted-foreground whitespace-nowrap">
+      <span className="whitespace-nowrap text-[11px] text-fg-subtle">
         Save to generate the URL
       </span>
     );
@@ -58,7 +58,7 @@ export function WebhookUrlField({
 
   return (
     <div className="space-y-2">
-      <Label>Webhook URL</Label>
+      <Label className="text-xs">Webhook URL</Label>
       {url ? (
         <>
           <div className="flex gap-2">
@@ -66,19 +66,19 @@ export function WebhookUrlField({
               readOnly
               value={url}
               onFocus={(e) => e.currentTarget.select()}
-              className="font-mono text-xs"
+              className="text-xs"
             />
             <Button variant="outline" size="icon" onClick={copy} title="Copy webhook URL">
-              <Copy className="h-3.5 w-3.5" />
+              <Copy className="size-3.5" />
             </Button>
           </div>
-          <p className="text-[11px] text-muted-foreground">
-            <code>POST</code> here to start a run — the request body becomes the run context.
+          <p className="text-[11px] text-fg-subtle">
+            <code className="font-mono text-muted-foreground">POST</code> here to start a run — the request body becomes the run context.
             The token is a credential: anyone holding this URL can trigger the workflow.
           </p>
         </>
       ) : (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-[11px] text-fg-subtle">
           Save the workflow — the URL is generated with it.
         </p>
       )}

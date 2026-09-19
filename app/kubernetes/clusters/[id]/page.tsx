@@ -19,9 +19,17 @@ import { AccessBindings } from "@/components/k8s/AccessBindings";
 import { ClusterShell } from "@/components/k8s/ClusterShell";
 import { ResourceDetailPanel } from "@/components/k8s/ResourceDetailPanel";
 import { ResourceTable } from "@/components/k8s/ResourceTable";
-import { ClusterStatusBadge, formatBytes, relTime, StatusBadge } from "@/components/k8s/shared";
+import {
+  ClusterStatusBadge,
+  formatBytes,
+  FrameTable,
+  Notice,
+  relTime,
+  StatusBadge,
+  useWorkspaceSlug,
+} from "@/components/k8s/shared";
+import { Eyebrow, Frame, KpiRow, KpiTile, Meta } from "@/components/ops";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -66,26 +74,19 @@ const TAB_KINDS: Record<string, string[]> = {
 
 const CLUSTER_SCOPED = new Set(["nodes", "namespaces", "persistentvolumes", "storageclasses", "crds"]);
 
-function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
-  return (
-    <div className="rounded-lg border border-border/60 p-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-lg font-semibold tabular-nums">{value}</p>
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-    </div>
-  );
-}
-
 function ResourceBrowser({
   clusterId,
   kinds,
   namespaces,
   onSelect,
+  crumbs,
 }: {
   clusterId: string;
   kinds: string[];
   namespaces: string[];
   onSelect: (row: ResourceSummary) => void;
+  /** workspace / kubernetes / cluster — the kind is appended here */
+  crumbs: string[];
 }) {
   const [kind, setKind] = useState(kinds[0]!);
   const [namespace, setNamespace] = useState("");
@@ -101,10 +102,13 @@ function ResourceBrowser({
   const items = resources.data?.items ?? [];
 
   return (
-    <div className="space-y-3">
+    <Frame
+      crumbs={[...crumbs, kind]}
+      right={<Meta parts={[`${items.length} objects`, namespace || (clusterScoped ? "cluster-scoped" : "all namespaces")]} />}
+    >
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-52 space-y-1">
-          <Label className="text-xs text-muted-foreground">Kind</Label>
+          <Label className="text-[11px] font-normal text-fg-subtle">Kind</Label>
           <Select
             value={kind}
             onValueChange={(v) => {
@@ -127,7 +131,7 @@ function ResourceBrowser({
 
         {!clusterScoped && (
           <div className="w-52 space-y-1">
-            <Label className="text-xs text-muted-foreground">Namespace</Label>
+            <Label className="text-[11px] font-normal text-fg-subtle">Namespace</Label>
             <Select value={namespace} onValueChange={(v) => setNamespace(v ?? "")}>
               <SelectTrigger size="sm">
                 <SelectValue placeholder="All namespaces" />
@@ -145,7 +149,7 @@ function ResourceBrowser({
         )}
 
         <div className="w-64 space-y-1">
-          <Label className="text-xs text-muted-foreground">Label selector</Label>
+          <Label className="text-[11px] font-normal text-fg-subtle">Label selector</Label>
           <Input
             value={labelSelector}
             onChange={(e) => setLabelSelector(e.target.value)}
@@ -154,27 +158,27 @@ function ResourceBrowser({
           />
         </div>
 
-        <Button variant="ghost" size="icon" onClick={() => resources.refetch()} title="Refresh">
+        <Button variant="ghost" size="icon-sm" onClick={() => resources.refetch()} title="Refresh">
           {resources.isFetching ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Loader2 className="size-3.5 animate-spin" />
           ) : (
-            <RefreshCw className="h-4 w-4" />
+            <RefreshCw className="size-3.5" />
           )}
         </Button>
-
-        <span className="ml-auto text-xs text-muted-foreground tabular-nums">{items.length} objects</span>
       </div>
 
-      <ResourceTable
-        kind={kind}
-        items={items}
-        isLoading={resources.isLoading}
-        isError={resources.isError}
-        error={resources.error}
-        showNamespace={!clusterScoped && !namespace}
-        onSelect={onSelect}
-      />
-    </div>
+      <FrameTable>
+        <ResourceTable
+          kind={kind}
+          items={items}
+          isLoading={resources.isLoading}
+          isError={resources.isError}
+          error={resources.error}
+          showNamespace={!clusterScoped && !namespace}
+          onSelect={onSelect}
+        />
+      </FrameTable>
+    </Frame>
   );
 }
 
@@ -182,6 +186,7 @@ export default function ClusterDetailPage() {
   const params = useParams<{ id: string }>();
   const clusterId = params.id;
   const { setRightPanel } = useLayoutStore();
+  const workspaceSlug = useWorkspaceSlug();
   const [tab, setTab] = useState("overview");
   const [shellTarget, setShellTarget] = useState<{ namespace: string; pod: string; container?: string } | null>(null);
 
@@ -196,6 +201,8 @@ export default function ClusterDetailPage() {
 
   const namespaces = (overview.data?.items ?? []).map((n) => n.name);
   const latest = cluster.data?.health;
+  const clusterName = cluster.data?.name ?? "cluster";
+  const crumbs = [workspaceSlug, "kubernetes", clusterName];
 
   // opening a shell from a pod jumps to the Shell tab prefilled — the alternative
   // is retyping a namespace and pod name you are already looking at
@@ -230,60 +237,60 @@ export default function ClusterDetailPage() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <div className="space-y-1">
-          <Link
-            href="/kubernetes"
-            className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="h-3 w-3" />
-            All clusters
-          </Link>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-semibold">{cluster.data?.name ?? "Cluster"}</h1>
+    <div className="space-y-3 p-6">
+      <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
+        <div className="min-w-0">
+          <Eyebrow>
+            <Link href="/kubernetes" className="inline-flex items-center gap-1 hover:text-primary/80">
+              <ArrowLeft className="size-3" />
+              kubernetes
+            </Link>
+            <span className="text-fg-subtle">· cluster</span>
+          </Eyebrow>
+          <div className="mt-1.5 flex items-center gap-2.5">
+            <h1 className="truncate text-2xl font-semibold tracking-tight">{cluster.data?.name ?? "Cluster"}</h1>
             {cluster.data && <ClusterStatusBadge status={cluster.data.status} />}
           </div>
-          <p className="text-sm text-muted-foreground">
-            {cluster.data?.distribution} · {cluster.data?.provider}
-            {cluster.data?.region ? ` · ${cluster.data.region}` : ""}
-            {cluster.data?.version ? ` · ${cluster.data.version}` : ""}
-          </p>
+          <Meta
+            className="mt-1 block text-[13px] text-muted-foreground"
+            parts={[
+              cluster.data?.distribution,
+              cluster.data?.provider,
+              cluster.data?.region,
+              cluster.data?.version,
+            ]}
+          />
         </div>
         <div className="flex shrink-0 items-center gap-2">
-        {/* PLAN_9 N7 — read-only by construction: the cluster drawer can list objects
-            and read events, and has no operation to run */}
-        <ExplainWithAssistant
-          scope={{ kind: "cluster", id: clusterId, label: cluster.data?.name ?? "Cluster" }}
-          seed="What is unhealthy in this cluster?"
-        />
-        <Button
-          variant="outline"
-          onClick={async () => {
-            try {
-              await probe.mutateAsync(clusterId);
-              toast.success("Health refreshed");
-            } catch (err) {
-              toast.error(isApiError(err) ? err.message : "Probe failed");
-            }
-          }}
-          disabled={probe.isPending}
-        >
-          {probe.isPending ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <RefreshCw className="mr-2 h-4 w-4" />
-          )}
-          Probe
-        </Button>
+          {/* PLAN_9 N7 — read-only by construction: the cluster drawer can list objects
+              and read events, and has no operation to run */}
+          <ExplainWithAssistant
+            scope={{ kind: "cluster", id: clusterId, label: cluster.data?.name ?? "Cluster" }}
+            seed="What is unhealthy in this cluster?"
+          />
+          <Button
+            variant="outline"
+            onClick={async () => {
+              try {
+                await probe.mutateAsync(clusterId);
+                toast.success("Health refreshed");
+              } catch (err) {
+                toast.error(isApiError(err) ? err.message : "Probe failed");
+              }
+            }}
+            disabled={probe.isPending}
+          >
+            {probe.isPending ? (
+              <Loader2 className="mr-2 size-4 animate-spin" />
+            ) : (
+              <RefreshCw className="mr-2 size-4" />
+            )}
+            Probe
+          </Button>
         </div>
       </div>
 
-      {cluster.data?.lastError && (
-        <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-          {cluster.data.lastError}
-        </div>
-      )}
+      {cluster.data?.lastError && <Notice tone="error">{cluster.data.lastError}</Notice>}
 
       <Tabs value={tab} onValueChange={(v) => setTab(v ?? "overview")}>
         <TabsList>
@@ -299,15 +306,18 @@ export default function ClusterDetailPage() {
           <TabsTrigger value="access">Access</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="overview" className="space-y-4 pt-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat
+        <TabsContent value="overview" className="space-y-3 pt-3">
+          <KpiRow>
+            <KpiTile
               label="Nodes ready"
-              value={latest ? `${latest.nodeReady}/${latest.nodeCount}` : "—"}
+              status={latest ? (latest.nodeReady < latest.nodeCount ? "warn" : "ok") : undefined}
+              value={latest ? latest.nodeReady : "—"}
+              unit={latest ? `/ ${latest.nodeCount}` : undefined}
               hint={latest?.nodeVersions.join(", ")}
             />
-            <Stat
+            <KpiTile
               label="Pods"
+              status={latest ? (latest.podFailed > 0 ? "error" : latest.podPending > 0 ? "warn" : "ok") : undefined}
               value={latest?.podCount ?? "—"}
               hint={
                 latest
@@ -315,238 +325,224 @@ export default function ClusterDetailPage() {
                   : undefined
               }
             />
-            <Stat
+            <KpiTile
               label="Capacity"
-              value={latest ? `${Math.round(latest.capacity.cpuCores ?? 0)} cores` : "—"}
+              value={latest ? Math.round(latest.capacity.cpuCores ?? 0) : "—"}
+              unit={latest ? "cores" : undefined}
               hint={formatBytes(latest?.capacity.memoryBytes)}
             />
-            <Stat
+            <KpiTile
               label="API latency"
-              value={latest?.apiLatencyMs != null ? `${Math.round(latest.apiLatencyMs)} ms` : "—"}
+              value={latest?.apiLatencyMs != null ? Math.round(latest.apiLatencyMs) : "—"}
+              unit={latest?.apiLatencyMs != null ? "ms" : undefined}
               hint={latest ? `checked ${relTime(latest.checkedAt)} ago` : undefined}
             />
-          </div>
+          </KpiRow>
 
           {latest && latest.nodeVersions.length > 1 && (
-            <div className="rounded-lg border border-warn/40 bg-warn/10 p-3 text-sm text-warn">
-              Kubelet version skew across nodes: {latest.nodeVersions.join(", ")}
-            </div>
+            <Notice>Kubelet version skew across nodes: {latest.nodeVersions.join(", ")}</Notice>
           )}
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Namespaces</CardTitle>
-              <CardDescription>Workload and pod counts per namespace, live from the API server.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <QueryState
-                isLoading={overview.isLoading}
-                isError={overview.isError}
-                error={overview.error}
-                isEmpty={(overview.data?.items.length ?? 0) === 0}
-                emptyIcon={Boxes}
-                emptyTitle="No namespaces visible"
-                emptyText="The credential may not be allowed to list namespaces."
-              >
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Namespace</TableHead>
-                        <TableHead>Phase</TableHead>
-                        <TableHead>Deployments</TableHead>
-                        <TableHead>Pods</TableHead>
-                        <TableHead>Unhealthy</TableHead>
-                        <TableHead className="text-right">Age</TableHead>
+          <Frame
+            crumbs={[...crumbs, "namespaces"]}
+            right={<Meta parts={[`${overview.data?.items.length ?? 0} namespaces`, "live from the API server"]} />}
+          >
+            <p className="text-[13px] text-muted-foreground">
+              Workload and pod counts per namespace, live from the API server.
+            </p>
+            <QueryState
+              isLoading={overview.isLoading}
+              isError={overview.isError}
+              error={overview.error}
+              isEmpty={(overview.data?.items.length ?? 0) === 0}
+              emptyIcon={Boxes}
+              emptyTitle="No namespaces visible"
+              emptyText="The credential may not be allowed to list namespaces."
+            >
+              <FrameTable>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="pl-4">namespace</TableHead>
+                      <TableHead>phase</TableHead>
+                      <TableHead className="text-right">deployments</TableHead>
+                      <TableHead className="text-right">pods</TableHead>
+                      <TableHead className="text-right">unhealthy</TableHead>
+                      <TableHead className="pr-4 text-right">age</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {(overview.data?.items ?? []).map((ns) => (
+                      <TableRow key={ns.name}>
+                        <TableCell className="pl-4 text-xs text-foreground">{ns.name}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{ns.phase ?? "—"}</TableCell>
+                        <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
+                          {ns.deployments}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums text-xs text-muted-foreground">{ns.pods}</TableCell>
+                        <TableCell className="text-right tabular-nums text-xs">
+                          <span className={ns.unhealthy > 0 ? "text-warn" : "text-muted-foreground"}>
+                            {ns.unhealthy}
+                          </span>
+                        </TableCell>
+                        <TableCell className="pr-4 text-right tabular-nums text-[11px] text-fg-subtle">
+                          {relTime(ns.createdAt)}
+                        </TableCell>
                       </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {(overview.data?.items ?? []).map((ns) => (
-                        <TableRow key={ns.name}>
-                          <TableCell className="font-medium">{ns.name}</TableCell>
-                          <TableCell className="text-muted-foreground">{ns.phase ?? "—"}</TableCell>
-                          <TableCell className="tabular-nums">{ns.deployments}</TableCell>
-                          <TableCell className="tabular-nums">{ns.pods}</TableCell>
-                          <TableCell className="tabular-nums">
-                            <span className={ns.unhealthy > 0 ? "text-warn" : "text-muted-foreground"}>
-                              {ns.unhealthy}
-                            </span>
-                          </TableCell>
-                          <TableCell className="text-right text-muted-foreground tabular-nums">
-                            {relTime(ns.createdAt)}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              </QueryState>
-            </CardContent>
-          </Card>
+                    ))}
+                  </TableBody>
+                </Table>
+              </FrameTable>
+            </QueryState>
+          </Frame>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Probe history</CardTitle>
-              <CardDescription>Newest first. A failed probe is recorded, not skipped.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <QueryState
-                isLoading={health.isLoading}
-                isError={health.isError}
-                error={health.error}
-                isEmpty={(health.data?.items.length ?? 0) === 0}
-                emptyTitle="No probes yet"
-              >
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>When</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Nodes</TableHead>
-                        <TableHead>Pods</TableHead>
-                        <TableHead>Latency</TableHead>
-                        <TableHead>Error</TableHead>
+          <Frame crumbs={[...crumbs, "probe history"]} right={<Meta parts={["newest first"]} />}>
+            <p className="text-[13px] text-muted-foreground">A failed probe is recorded, not skipped.</p>
+            <QueryState
+              isLoading={health.isLoading}
+              isError={health.isError}
+              error={health.error}
+              isEmpty={(health.data?.items.length ?? 0) === 0}
+              emptyTitle="No probes yet"
+            >
+              <FrameTable>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="pl-4">when</TableHead>
+                      <TableHead>status</TableHead>
+                      <TableHead className="text-right">nodes</TableHead>
+                      <TableHead className="text-right">pods</TableHead>
+                      <TableHead className="text-right">latency</TableHead>
+                      <TableHead className="pr-4">error</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {(health.data?.items ?? []).map((h) => (
+                      <TableRow key={h.id}>
+                        <TableCell className="pl-4 tabular-nums text-[11px] text-fg-subtle">
+                          {relTime(h.checkedAt)} ago
+                        </TableCell>
+                        <TableCell>
+                          <ClusterStatusBadge status={h.status} fixed />
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
+                          {h.nodeReady}/{h.nodeCount}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums text-xs text-muted-foreground">{h.podCount}</TableCell>
+                        <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
+                          {h.apiLatencyMs != null ? `${Math.round(h.apiLatencyMs)} ms` : "—"}
+                        </TableCell>
+                        <TableCell className="max-w-xs truncate pr-4 text-[11px] text-error">{h.error ?? ""}</TableCell>
                       </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {(health.data?.items ?? []).map((h) => (
-                        <TableRow key={h.id}>
-                          <TableCell className="text-muted-foreground tabular-nums">
-                            {relTime(h.checkedAt)} ago
-                          </TableCell>
-                          <TableCell>
-                            <ClusterStatusBadge status={h.status} />
-                          </TableCell>
-                          <TableCell className="tabular-nums">
-                            {h.nodeReady}/{h.nodeCount}
-                          </TableCell>
-                          <TableCell className="tabular-nums">{h.podCount}</TableCell>
-                          <TableCell className="tabular-nums">
-                            {h.apiLatencyMs != null ? `${Math.round(h.apiLatencyMs)} ms` : "—"}
-                          </TableCell>
-                          <TableCell className="max-w-xs truncate text-xs text-destructive">{h.error ?? ""}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              </QueryState>
-            </CardContent>
-          </Card>
+                    ))}
+                  </TableBody>
+                </Table>
+              </FrameTable>
+            </QueryState>
+          </Frame>
         </TabsContent>
 
         {Object.entries(TAB_KINDS).map(([key, kinds]) => (
-          <TabsContent key={key} value={key} className="pt-4">
+          <TabsContent key={key} value={key} className="pt-3">
             <ResourceBrowser
               clusterId={clusterId}
               kinds={kinds}
               namespaces={namespaces}
               onSelect={openDetail}
+              crumbs={crumbs}
             />
           </TabsContent>
         ))}
 
-        <TabsContent value="operations" className="pt-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Operations</CardTitle>
-              <CardDescription>
-                Every mutating verb run against this cluster, successful or not. Also mirrored into the workspace audit
-                log.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <QueryState
-                isLoading={operations.isLoading}
-                isError={operations.isError}
-                error={operations.error}
-                isEmpty={(operations.data?.items.length ?? 0) === 0}
-                emptyTitle="No operations yet"
-                emptyText="Restart, scale, drain and the other verbs land here as they run."
-              >
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>When</TableHead>
-                        <TableHead>Verb</TableHead>
-                        <TableHead>Object</TableHead>
-                        <TableHead>Actor</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Took</TableHead>
-                        <TableHead>Error</TableHead>
+        <TabsContent value="operations" className="pt-3">
+          <Frame
+            crumbs={[...crumbs, "operations"]}
+            right={<Meta parts={[`${operations.data?.items.length ?? 0} recorded`]} />}
+          >
+            <p className="text-[13px] text-muted-foreground">
+              Every mutating verb run against this cluster, successful or not. Also mirrored into the workspace audit
+              log.
+            </p>
+            <QueryState
+              isLoading={operations.isLoading}
+              isError={operations.isError}
+              error={operations.error}
+              isEmpty={(operations.data?.items.length ?? 0) === 0}
+              emptyTitle="No operations yet"
+              emptyText="Restart, scale, drain and the other verbs land here as they run."
+            >
+              <FrameTable>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="pl-4">when</TableHead>
+                      <TableHead>verb</TableHead>
+                      <TableHead>object</TableHead>
+                      <TableHead>actor</TableHead>
+                      <TableHead>status</TableHead>
+                      <TableHead className="text-right">took</TableHead>
+                      <TableHead className="pr-4">error</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {(operations.data?.items ?? []).map((op) => (
+                      <TableRow key={op.id}>
+                        <TableCell className="pl-4 tabular-nums text-[11px] text-fg-subtle">
+                          {relTime(op.createdAt)} ago
+                        </TableCell>
+                        <TableCell className="text-xs text-foreground">{op.verb}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {op.kind}/{op.name}
+                          {op.namespace ? <span className="text-fg-subtle"> · {op.namespace}</span> : ""}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{op.actorType}</TableCell>
+                        <TableCell>
+                          <StatusBadge status={op.status === "ok" ? "Complete" : "Failed"} fixed />
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
+                          {op.durationMs != null ? `${op.durationMs} ms` : "—"}
+                        </TableCell>
+                        <TableCell className="max-w-xs truncate pr-4 text-[11px] text-error" title={op.error ?? ""}>
+                          {op.error ?? ""}
+                        </TableCell>
                       </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {(operations.data?.items ?? []).map((op) => (
-                        <TableRow key={op.id}>
-                          <TableCell className="text-muted-foreground tabular-nums">
-                            {relTime(op.createdAt)} ago
-                          </TableCell>
-                          <TableCell className="font-medium">{op.verb}</TableCell>
-                          <TableCell className="font-mono text-xs">
-                            {op.kind}/{op.name}
-                            {op.namespace ? ` · ${op.namespace}` : ""}
-                          </TableCell>
-                          <TableCell className="text-muted-foreground">{op.actorType}</TableCell>
-                          <TableCell>
-                            <StatusBadge status={op.status === "ok" ? "Complete" : "Failed"} />
-                          </TableCell>
-                          <TableCell className="tabular-nums text-muted-foreground">
-                            {op.durationMs != null ? `${op.durationMs} ms` : "—"}
-                          </TableCell>
-                          <TableCell className="max-w-xs truncate text-xs text-destructive" title={op.error ?? ""}>
-                            {op.error ?? ""}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              </QueryState>
-            </CardContent>
-          </Card>
+                    ))}
+                  </TableBody>
+                </Table>
+              </FrameTable>
+            </QueryState>
+          </Frame>
         </TabsContent>
 
-        <TabsContent value="access" className="pt-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Access</CardTitle>
-              <CardDescription>
-                Bindings narrow who may run which verb where. They sit on top of the workspace role, never instead of
-                it — a viewer can never be granted write.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <AccessBindings clusterId={clusterId} />
-            </CardContent>
-          </Card>
+        <TabsContent value="access" className="pt-3">
+          <Frame crumbs={[...crumbs, "access"]}>
+            <p className="text-[13px] text-muted-foreground">
+              Bindings narrow who may run which verb where. They sit on top of the workspace role, never instead of it
+              — a viewer can never be granted write.
+            </p>
+            <AccessBindings clusterId={clusterId} />
+          </Frame>
         </TabsContent>
 
-        <TabsContent value="shell" className="pt-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Shell</CardTitle>
-              <CardDescription>
-                A pod exec, or a server-side kubectl interpreter whose every mutating command is permission-checked and
-                logged. Type <span className="font-mono">help</span> for the command set.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ClusterShell
-                key={shellTarget ? `${shellTarget.namespace}/${shellTarget.pod}` : "default"}
-                clusterId={clusterId}
-                namespaces={namespaces}
-                {...(shellTarget ? { initial: shellTarget } : {})}
-              />
-            </CardContent>
-          </Card>
+        <TabsContent value="shell" className="pt-3">
+          <Frame crumbs={[...crumbs, "shell"]}>
+            <p className="text-[13px] text-muted-foreground">
+              A pod exec, or a server-side kubectl interpreter whose every mutating command is permission-checked and
+              logged. Type <code className="font-mono text-xs text-foreground">help</code> for the command set.
+            </p>
+            <ClusterShell
+              key={shellTarget ? `${shellTarget.namespace}/${shellTarget.pod}` : "default"}
+              clusterId={clusterId}
+              namespaces={namespaces}
+              {...(shellTarget ? { initial: shellTarget } : {})}
+            />
+          </Frame>
         </TabsContent>
       </Tabs>
 
       {nodeMetrics.data && !nodeMetrics.data.available && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-[11px] text-fg-subtle">
           metrics-server is not installed on this cluster — CPU and memory usage are unavailable.
         </p>
       )}

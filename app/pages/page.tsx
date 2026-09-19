@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { FileText, LayoutTemplate, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState, Eyebrow, Frame, Meta } from "@/components/ops";
 import { PageSearchDialog } from "@/components/pages/PageSearchDialog";
 import { TemplateGalleryDialog } from "@/components/pages/templates/TemplateGalleryDialog";
 import { useCreatePage, usePages } from "@/hooks/api";
@@ -35,8 +35,9 @@ export default function PagesIndex() {
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Pages</h1>
-          <p className="text-sm text-muted-foreground">
+          <Eyebrow>Knowledge</Eyebrow>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight">Pages</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
             Docs, runbooks and notes — block-based, searchable, versioned.
           </p>
         </div>
@@ -44,7 +45,7 @@ export default function PagesIndex() {
           <Button variant="outline" onClick={() => setSearchOpen(true)}>
             <Search className="mr-2 h-4 w-4" />
             Search
-            <kbd className="ml-2 rounded border border-border px-1 text-[10px] text-muted-foreground">
+            <kbd className="ml-2 rounded border border-border px-1 text-[11px] text-fg-subtle">
               ⌘K
             </kbd>
           </Button>
@@ -65,55 +66,53 @@ export default function PagesIndex() {
         </div>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Recently updated</CardTitle>
-          <CardDescription>Every page in this workspace, newest first.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
+      <Frame
+        crumbs={["pages", "recently updated"]}
+        right={<Meta parts={[recents.length > 0 && `${recents.length} pages`, "newest first"]} />}
+        bodyClassName="p-0 sm:p-0"
+      >
+        {isLoading && <p className="px-4 py-3 text-[13px] text-fg-subtle">Loading…</p>}
 
-          {!isLoading && recents.length === 0 && (
-            <div className="flex flex-col items-center gap-2 py-12 text-center">
-              <FileText className="h-8 w-8 text-muted-foreground" />
-              <p className="text-sm font-medium">No pages yet</p>
-              <p className="text-sm text-muted-foreground">
-                Create one to start writing. Type “/” in the editor for blocks.
-              </p>
-              <Button variant="outline" size="sm" className="mt-2" onClick={() => setGalleryOpen(true)}>
+        {!isLoading && recents.length === 0 && (
+          <EmptyState
+            icon={<FileText />}
+            title="No pages yet"
+            description="Create one to start writing. Type “/” in the editor for blocks."
+            action={
+              <Button variant="outline" size="sm" onClick={() => setGalleryOpen(true)}>
                 <LayoutTemplate className="mr-2 h-4 w-4" />
                 Start from a template
               </Button>
-            </div>
-          )}
+            }
+          />
+        )}
 
-          <ul className="divide-y divide-border/60">
+        {recents.length > 0 && (
+          <ul className="space-y-0.5 p-2">
             {recents.map((page) => (
               <li key={page.id}>
                 <Link
                   href={`/pages/${page.id}`}
-                  className="flex items-center gap-3 py-2.5 hover:bg-accent/40"
+                  className="flex h-9 items-center gap-3 rounded-md px-2.5 text-[13px] transition-colors hover:bg-elev-3"
                 >
-                  <span className="text-base leading-none">
+                  <span className="flex w-4 shrink-0 justify-center text-sm leading-none">
                     {page.icon?.kind === "emoji" ? (
                       page.icon.value
                     ) : (
-                      <FileText className="h-4 w-4 text-muted-foreground" />
+                      <FileText className="size-3.5 text-fg-subtle" />
                     )}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-sm">{page.title || "Untitled"}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {page.blockCount} blocks
-                  </span>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {new Date(page.updatedAt).toLocaleDateString()}
-                  </span>
+                  <span className="min-w-0 flex-1 truncate text-foreground">{page.title || "Untitled"}</span>
+                  <Meta
+                    className="shrink-0"
+                    parts={[`${page.blockCount} blocks`, new Date(page.updatedAt).toLocaleDateString()]}
+                  />
                 </Link>
               </li>
             ))}
           </ul>
-        </CardContent>
-      </Card>
+        )}
+      </Frame>
 
       <PageSearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
       {galleryOpen && <TemplateGalleryDialog open onOpenChange={setGalleryOpen} />}

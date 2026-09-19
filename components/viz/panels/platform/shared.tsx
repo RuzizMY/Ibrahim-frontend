@@ -8,36 +8,38 @@
 // reading of the same numbers, and two implementations would be two answers.
 
 import type { LucideIcon } from "lucide-react";
+import { StatusDot, type Status } from "@/components/ops";
+import { chartTooltip } from "@/lib/chart-theme";
 import type { PlatformRange, PlatformScope } from "@/lib/viz-types";
 
 export type Tone = "default" | "good" | "warn" | "bad";
 
-/** Status colours are reserved — never reused as a "series 4". */
+/**
+ * Status colours are reserved for series that ARE a status (healthy · failed ·
+ * in progress) — never reused as a "series 4". Categorical series (CPU vs
+ * memory vs disk) take `SERIES`, the `--chart-*` slots.
+ */
 export const C = {
-  ok: "var(--chart-2)",
-  fail: "var(--destructive)",
-  warn: "var(--chart-3)",
-  info: "var(--chart-1)",
-  muted: "var(--muted-foreground)",
+  ok: "var(--ok)",
+  fail: "var(--error)",
+  warn: "var(--warn)",
+  info: "var(--info)",
+  muted: "color-mix(in oklab, var(--fg-subtle) 40%, transparent)",
 } as const;
 
-export const TONE_TEXT: Record<Tone, string> = {
-  default: "",
-  good: "text-ok",
-  warn: "text-warn",
-  bad: "text-destructive",
+/** Categorical slots, in order — position, not meaning. */
+export const SERIES = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)"] as const;
+
+/** A rollup tone as one of the five status tones. */
+export const TONE_STATUS: Record<Tone, Status> = {
+  default: "neutral",
+  good: "ok",
+  warn: "warn",
+  bad: "error",
 };
 
-export const TOOLTIP = {
-  contentStyle: {
-    backgroundColor: "var(--card)",
-    borderColor: "var(--border)",
-    borderRadius: "8px",
-    fontSize: "12px",
-  },
-  itemStyle: { color: "var(--foreground)" },
-  labelStyle: { color: "var(--muted-foreground)" },
-} as const;
+/** The shared chart tooltip (lib/chart-theme.ts), kept under its old name. */
+export const TOOLTIP = chartTooltip;
 
 const DAY_MS = 86_400_000;
 
@@ -158,9 +160,12 @@ export function MiniStat({
   tone?: Tone;
 }) {
   return (
-    <div className="rounded-lg border border-border/60 bg-muted/30 p-3">
-      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className={`mt-1 text-xl font-bold tabular-nums ${TONE_TEXT[tone]}`}>{value}</p>
+    <div className="min-w-0 rounded-lg border border-border bg-elev-2 p-3">
+      <div className="flex items-center gap-2 text-[11px] text-fg-subtle">
+        {tone !== "default" && <StatusDot status={TONE_STATUS[tone]} />}
+        <span className="truncate">{label}</span>
+      </div>
+      <p className="mt-1.5 truncate text-xl font-semibold tracking-tight tabular-nums text-foreground">{value}</p>
     </div>
   );
 }
@@ -173,30 +178,20 @@ export function PanelRows({
   empty: string;
 }) {
   if (rows.length === 0) {
-    return <div className="py-10 text-center text-sm text-muted-foreground">{empty}</div>;
+    return <div className="py-10 text-center text-[13px] text-fg-subtle">{empty}</div>;
   }
   return (
-    <div className="divide-y divide-border/60">
+    <ul className="divide-y divide-border">
       {rows.map((row) => (
-        <div key={row.id} className="flex items-center justify-between gap-3 py-2.5">
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium">{row.label}</p>
-            <p className="mt-0.5 truncate text-xs text-muted-foreground">{row.meta}</p>
+        <li key={row.id} className="flex h-[44px] items-center gap-3">
+          <StatusDot status={TONE_STATUS[row.tone ?? "default"]} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs text-foreground">{row.label}</p>
+            <p className="mt-0.5 truncate tabular-nums text-[11px] text-fg-subtle">{row.meta}</p>
           </div>
-          <span
-            className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-              row.tone === "bad"
-                ? "bg-destructive"
-                : row.tone === "warn"
-                  ? "bg-warn"
-                  : row.tone === "good"
-                    ? "bg-ok"
-                    : "bg-muted-foreground"
-            }`}
-          />
-        </div>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
@@ -208,7 +203,7 @@ export function PanelRows({
 export function PanelUnavailable({ height, label }: { height: number; label: string }) {
   return (
     <div
-      className="flex items-center justify-center rounded-md bg-muted/50 px-4 text-center"
+      className="flex items-center justify-center rounded-md border border-dashed border-border bg-elev-2/50 px-4 text-center"
       style={{ height }}
     >
       <span className="text-xs text-muted-foreground">{label}</span>
@@ -217,7 +212,7 @@ export function PanelUnavailable({ height, label }: { height: number; label: str
 }
 
 export function PanelLoading({ height }: { height: number }) {
-  return <div className="animate-pulse rounded-md bg-muted/50" style={{ height }} />;
+  return <div className="animate-pulse rounded-md bg-elev-2" style={{ height }} />;
 }
 
 /** The shape every platform rollup is rendered through. */

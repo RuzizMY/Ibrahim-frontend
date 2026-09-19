@@ -49,11 +49,11 @@ function placement(dataset: Dataset | undefined, target: Dataset | undefined): "
 function PlacementBadge({ where }: { where: "statement" | "broker" | null }) {
   if (!where) return null;
   return where === "statement" ? (
-    <Badge variant="outline" className="gap-1 text-[10px]">
+    <Badge variant="outline" className="gap-1 text-[11px]">
       <Database className="h-3 w-3" /> one statement
     </Badge>
   ) : (
-    <Badge variant="outline" className="gap-1 border-warn text-[10px] text-warn">
+    <Badge variant="outline" className="gap-1 border-warn text-[11px] text-warn">
       <GitMerge className="h-3 w-3" /> analytics broker
     </Badge>
   );
@@ -84,7 +84,7 @@ function ColumnPicker({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-8 font-mono text-xs"
+        className="h-8 text-xs"
       />
     );
   }
@@ -229,10 +229,10 @@ export function DatasetJoinsPanel({ datasetId }: { datasetId: string }) {
                   const target = byId.get(join.targetDatasetId);
                   return (
                     <TableRow key={join.id}>
-                      <TableCell className="font-mono text-xs">{join.alias}</TableCell>
+                      <TableCell className="text-xs">{join.alias}</TableCell>
                       <TableCell className="text-sm">{target?.label ?? join.targetDatasetId}</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="text-[10px] uppercase">
+                        <Badge variant="outline" className="text-[11px]">
                           {join.kind}
                         </Badge>
                       </TableCell>

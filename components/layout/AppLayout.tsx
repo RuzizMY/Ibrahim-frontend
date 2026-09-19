@@ -100,7 +100,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             className="fixed inset-0 z-40 bg-black/50 animate-in fade-in duration-200"
             onClick={closeRightPanel}
           />
-          <div className={`fixed inset-y-0 right-0 z-50 ${rightPanelWidth} max-w-[92vw] overflow-hidden rounded-l-2xl border-l border-border/60 bg-card flex flex-col shadow-2xl animate-in slide-in-from-right-8 duration-200`}>
+          <div className={`fixed inset-y-0 right-0 z-50 ${rightPanelWidth} max-w-[92vw] overflow-hidden rounded-l-2xl border-l border-border bg-card flex flex-col animate-in slide-in-from-right-8 duration-200`}>
             <div className="p-4 border-b border-border/60 flex items-center justify-between bg-muted/40 shrink-0">
               <h2 className="text-sm font-semibold">{rightPanelTitle}</h2>
               <Button variant="ghost" size="icon" className="h-6 w-6 rounded-full" onClick={closeRightPanel}>

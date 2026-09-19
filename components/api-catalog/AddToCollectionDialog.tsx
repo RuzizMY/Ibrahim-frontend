@@ -169,21 +169,21 @@ export function AddToCollectionDialog({
           )}
 
           {server && (
-            <label className="flex cursor-pointer items-start gap-2.5 rounded-md border border-border/60 bg-muted/20 px-3 py-2.5">
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-md border border-border bg-elev-2 px-3 py-2.5">
               <input
                 type="checkbox"
                 checked={useVariable}
                 onChange={(e) => setUseVariable(e.target.checked)}
-                className="mt-0.5 h-3.5 w-3.5 shrink-0 cursor-pointer rounded accent-primary"
+                className="mt-0.5 size-3.5 shrink-0 cursor-pointer rounded accent-primary"
               />
               <span className="space-y-0.5">
                 <span className="block text-xs font-medium text-foreground">
-                  Write the server as <code className="font-mono">{"{{base_url}}"}</code>
+                  Write the server as <code className="rounded bg-elev-3 px-1 font-mono text-[11px]">{"{{base_url}}"}</code>
                 </span>
-                <span className="block text-[11px] text-muted-foreground">
+                <span className="block text-[11px] text-fg-subtle">
                   A collection outlives one revision&apos;s server list. Pointing every request at one variable is what
                   lets the same collection run against staging tomorrow without editing every URL.{" "}
-                  <code className="font-mono">{server}</code> is stored as its value.
+                  <code className="rounded bg-elev-3 px-1 font-mono text-[11px]">{server}</code> is stored as its value.
                 </span>
               </span>
             </label>
@@ -195,7 +195,7 @@ export function AddToCollectionDialog({
             Cancel
           </Button>
           <Button onClick={submit} disabled={pending || items.length === 0}>
-            {pending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Plus className="mr-1.5 h-3.5 w-3.5" />}
+            {pending ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
             Add
           </Button>
         </DialogFooter>
@@ -204,7 +204,7 @@ export function AddToCollectionDialog({
         <button
           type="button"
           onClick={() => router.push("/api/request")}
-          className="text-left text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+          className="text-left text-[11px] text-fg-subtle underline-offset-2 transition-colors hover:text-foreground hover:underline"
         >
           Open the API request tool
         </button>

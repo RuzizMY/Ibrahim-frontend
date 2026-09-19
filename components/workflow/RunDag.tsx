@@ -4,7 +4,7 @@
 //
 // Same layout maths as the builder canvas, but read-only: nodes cannot be moved,
 // created or rewired here. The colour IS the information, so status drives the
-// border, the icon and the badge; everything else is deliberately quiet.
+// left bar, the icon and the chip; everything else is deliberately quiet.
 
 import { useMemo } from "react";
 import ReactFlow, {
@@ -21,39 +21,75 @@ import ReactFlow, {
 } from "reactflow";
 import "reactflow/dist/style.css";
 import { Ban, CheckCircle2, CircleDashed, Loader2, MinusCircle, RotateCcw, XCircle } from "lucide-react";
+import { StatusPill, statusTone, type Status } from "@/components/ops";
 import { cn } from "@/lib/utils";
 import { levelsOf } from "./dag-utils";
 import { formatDuration } from "./run-format";
 import { TASK_KIND_LABEL } from "./TaskInspector";
 import type { TaskRunStatus, TaskSpec, WorkflowTaskRun } from "@/lib/api/endpoints/workflows";
 
+/**
+ * Run / task status → the five state tones (STYLING_WEB.md §2.2). Workflow words
+ * the generic `statusTone()` reads differently: `running` is in flight (deploy,
+ * not ok), `scheduled`/`queued` are waiting on a slot, and a `skipped` task is a
+ * decision rather than a warning.
+ */
+export function taskTone(status: string | null | undefined): Status {
+  switch (status) {
+    case "success":
+      return "ok";
+    case "running":
+      return "deploy";
+    case "queued":
+    case "scheduled":
+      return "info";
+    case "error":
+    case "upstream_failed":
+      return "error";
+    case "canceled":
+      return "warn";
+    case "pending":
+    case "skipped":
+    case "missing":
+      return "neutral";
+    default:
+      return statusTone(status);
+  }
+}
+
+/** `upstream_failed` → `upstream failed`: chips are short lowercase words. */
+export const statusWord = (status: string): string => status.replace(/_/g, " ");
+
 export const TASK_STATUS_ICON: Record<string, React.ReactNode> = {
-  success: <CheckCircle2 className="h-4 w-4 text-ok" />,
-  running: <Loader2 className="h-4 w-4 text-warn animate-spin" />,
-  error: <XCircle className="h-4 w-4 text-destructive" />,
-  upstream_failed: <XCircle className="h-4 w-4 text-destructive/70" />,
-  skipped: <MinusCircle className="h-4 w-4 text-muted-foreground" />,
-  canceled: <Ban className="h-4 w-4 text-muted-foreground" />,
-  pending: <CircleDashed className="h-4 w-4 text-muted-foreground" />,
-  scheduled: <CircleDashed className="h-4 w-4 text-sky-500" />,
+  success: <CheckCircle2 className="size-3.5 text-ok" />,
+  running: <Loader2 className="size-3.5 animate-spin text-deploy" />,
+  error: <XCircle className="size-3.5 text-error" />,
+  upstream_failed: <XCircle className="size-3.5 text-error/70" />,
+  skipped: <MinusCircle className="size-3.5 text-fg-subtle" />,
+  canceled: <Ban className="size-3.5 text-warn" />,
+  pending: <CircleDashed className="size-3.5 text-fg-subtle" />,
+  scheduled: <CircleDashed className="size-3.5 text-info" />,
 };
 
-export const TASK_STATUS_BORDER: Record<string, string> = {
-  success: "border-ok/70",
-  running: "border-warn",
-  error: "border-destructive",
-  upstream_failed: "border-destructive/50",
-  skipped: "border-border",
-  canceled: "border-border",
-  pending: "border-border/60",
-  scheduled: "border-sky-500/60",
+/** Left state bar on a run node — status is a bar, never a coloured card. */
+const TASK_STATUS_BAR: Record<Status, string> = {
+  ok: "bg-ok",
+  info: "bg-info",
+  warn: "bg-warn",
+  error: "bg-error",
+  deploy: "bg-deploy",
+  neutral: "bg-elev-3",
 };
+
+/** React Flow's zoom controls on the frame surfaces instead of its white default. */
+export const FLOW_CONTROLS_CLASS =
+  "overflow-hidden rounded-md border border-border !shadow-none [&>button]:!border-b-border [&>button]:!bg-card [&>button]:!fill-muted-foreground [&>button:hover]:!bg-elev-3";
 
 /** Edge colour tells you why a downstream task never started. */
 const EDGE_STROKE: Record<string, string> = {
-  success: "var(--color-ok)",
-  error: "var(--color-destructive)",
-  upstream_failed: "var(--color-destructive)",
+  success: "var(--ok)",
+  error: "var(--error)",
+  upstream_failed: "var(--error)",
 };
 
 type RunNodeData = {
@@ -66,37 +102,39 @@ type RunNodeData = {
 function RunNode({ data }: NodeProps<RunNodeData>) {
   const { task, status, attempt } = data;
   const manual = (attempt?.executor as { kind?: string } | null)?.kind === "manual";
+  const tone = taskTone(status);
   return (
     <div
       className={cn(
-        "rounded-lg border-2 bg-card px-3 py-2.5 w-56 shadow-sm transition-colors",
-        TASK_STATUS_BORDER[status] ?? "border-border",
-        data.selected && "ring-2 ring-primary",
+        "surface-highlight relative w-56 overflow-hidden rounded-lg border bg-card py-2.5 pl-4 pr-3 text-xs transition-colors duration-200",
+        data.selected ? "border-primary" : "border-border hover:border-border-strong",
       )}
     >
-      <Handle type="target" position={Position.Left} className="!h-2 !w-2 !bg-muted-foreground !border-background" />
+      <span aria-hidden className={cn("absolute inset-y-0 left-0 w-[3px]", TASK_STATUS_BAR[tone])} />
+      <Handle type="target" position={Position.Left} className="!size-2 !border-card !bg-fg-subtle" />
       <div className="flex items-center gap-2">
         {TASK_STATUS_ICON[status] ?? TASK_STATUS_ICON.pending}
-        <span className="text-xs font-semibold truncate flex-1">{task.name}</span>
+        <span className="flex-1 truncate font-medium text-foreground">{task.name}</span>
         {attempt && attempt.attempt > 1 && (
-          <span className="flex items-center gap-0.5 text-[10px] text-warn">
-            <RotateCcw className="h-3 w-3" />
+          <span className="flex items-center gap-0.5 tabular-nums text-[11px] text-warn">
+            <RotateCcw className="size-3" />
             {attempt.attempt}
           </span>
         )}
       </div>
-      <div className="mt-0.5 text-[10px] uppercase tracking-wider text-muted-foreground truncate">
-        {TASK_KIND_LABEL[task.run.kind]} · {status}
+      <div className="mt-1.5 flex items-center gap-2">
+        <StatusPill status={tone}>{statusWord(status)}</StatusPill>
+        <span className="truncate text-[11px] text-fg-subtle">{TASK_KIND_LABEL[task.run.kind]}</span>
       </div>
-      <div className="mt-1.5 flex items-center gap-2 text-[10px] font-mono text-muted-foreground">
+      <div className="mt-1.5 flex items-center gap-2 tabular-nums text-[11px] text-muted-foreground">
         <span>{formatDuration(attempt?.durationMs)}</span>
-        {attempt?.reusedFromRunId && <span className="text-sky-500">reused</span>}
+        {attempt?.reusedFromRunId && <span className="text-info">reused</span>}
         {manual && <span className="text-primary">manual</span>}
       </div>
       {attempt?.error && (
-        <div className="mt-1 text-[10px] text-destructive line-clamp-2 break-words">{attempt.error}</div>
+        <div className="mt-1 line-clamp-2 break-words text-[11px] text-error">{attempt.error}</div>
       )}
-      <Handle type="source" position={Position.Right} className="!h-2 !w-2 !bg-primary !border-background" />
+      <Handle type="source" position={Position.Right} className="!size-2 !border-card !bg-primary" />
     </div>
   );
 }
@@ -146,7 +184,7 @@ export function RunDag({
           .filter((need) => tasks.some((t) => t.id === need))
           .map((need) => {
             const upstream = statusOf(need);
-            const stroke = EDGE_STROKE[upstream] ?? "var(--border)";
+            const stroke = EDGE_STROKE[upstream] ?? "var(--border-strong)";
             return {
               id: `${need}->${task.id}`,
               source: need,
@@ -162,7 +200,7 @@ export function RunDag({
   );
 
   return (
-    <div className="h-[22rem] w-full rounded-md border border-border bg-muted/20">
+    <div className="h-[22rem] w-full overflow-hidden rounded-lg border border-border bg-elev-2">
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -174,8 +212,8 @@ export function RunDag({
         fitView
         proOptions={{ hideAttribution: true }}
       >
-        <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
-        <Controls showInteractive={false} />
+        <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="var(--border-strong)" />
+        <Controls showInteractive={false} className={FLOW_CONTROLS_CLASS} />
       </ReactFlow>
     </div>
   );

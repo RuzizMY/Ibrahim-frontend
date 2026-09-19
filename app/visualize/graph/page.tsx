@@ -9,7 +9,7 @@ import { useVisualizations } from "@/hooks/api";
 import { toVizDataset } from "@/lib/viz-adapt";
 import { ChartRenderer } from "@/components/viz/ChartRenderer";
 import { QueryState } from "@/components/api/QueryState";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Eyebrow, Frame } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -60,11 +60,12 @@ function VizGraphView() {
     ) : undefined;
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-3xl font-bold tracking-tight">Relationship Graph</h1>
-          <p className="text-muted-foreground">
+    <div className="space-y-6 p-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <Eyebrow>analytics · visualize</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Relationship graph</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
             Map how sources, indices, tables, services, and alerts connect — each dataset
             row becomes an edge.
           </p>
@@ -72,7 +73,7 @@ function VizGraphView() {
         {graphVizs.length > 0 && (
           <div className="flex items-center gap-2">
             <Select value={viz?.id ?? ""} onValueChange={(v) => setPicked(v ?? null)}>
-              <SelectTrigger className="w-56">
+              <SelectTrigger size="sm" className="w-56 text-xs">
                 <SelectValue placeholder="Select a graph" />
               </SelectTrigger>
               <SelectContent>
@@ -85,10 +86,11 @@ function VizGraphView() {
             </Select>
             {viz && (
               <Button
+                size="sm"
                 variant="outline"
                 onClick={() => router.push(`/visualize/builder?id=${viz.id}`)}
               >
-                <Pencil className="mr-2 h-4 w-4" />
+                <Pencil className="size-3.5" />
                 Edit in builder
               </Button>
             )}
@@ -107,12 +109,14 @@ function VizGraphView() {
         onRetry={() => list.refetch()}
       >
         {viz && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">{viz.name}</CardTitle>
-              {viz.description && <CardDescription>{viz.description}</CardDescription>}
-            </CardHeader>
-            <CardContent>
+          <Frame
+            crumbs={["visualize", "graphs", viz.name]}
+            right={
+              viz.description ? (
+                <span className="hidden max-w-[40ch] truncate text-[11px] text-fg-subtle md:inline">{viz.description}</span>
+              ) : undefined
+            }
+          >
               <QueryState
                 isLoading={dataQuery.isLoading || !vizDataset}
                 isError={dataQuery.isError}
@@ -132,8 +136,7 @@ function VizGraphView() {
                   />
                 )}
               </QueryState>
-            </CardContent>
-          </Card>
+          </Frame>
         )}
       </QueryState>
     </div>

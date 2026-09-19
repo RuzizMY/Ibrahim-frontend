@@ -10,14 +10,7 @@
 import { useState } from "react";
 import { Github, Gitlab, GitBranch, Link2, Loader2, Plus, Trash2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Frame, Meta, Pill, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,6 +31,8 @@ import {
 import { isApiError } from "@/lib/api";
 
 type Provider = "github" | "gitlab" | "bitbucket";
+
+const lbl = "text-[11px] font-normal text-fg-subtle";
 
 const PROVIDER_HINTS: Record<Provider, string> = {
   github: "ghp_… — needs repo and read:org",
@@ -87,182 +82,161 @@ export function GitConnectionsPanel() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-8">
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <CardTitle className="text-sm">Connected accounts</CardTitle>
-              <CardDescription>
-                Every repository each account can see is importable as an application — a
-                connection is the account, not one repo.
-              </CardDescription>
-            </div>
-            {connections.length > 0 && (
-              <Badge variant="outline" className="shrink-0">
-                {connections.length} connected
-              </Badge>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent>
-          <QueryState
-            isLoading={q.isLoading}
-            isError={q.isError}
-            error={q.error}
-            isEmpty={connections.length === 0}
-            emptyIcon={Github}
-            emptyTitle="No git connections"
-            emptyText="Add a personal access token below to import repositories."
-            onRetry={() => q.refetch()}
-          >
-            <div className="grid gap-3 md:grid-cols-2">
-              {connections.map((c) => {
-                const meta = PROVIDER_META[c.provider] ?? PROVIDER_META.github;
-                const Icon = meta.icon;
-                const confirming = confirmId === c.id;
-                return (
-                  <div
-                    key={c.id}
-                    className="flex flex-col gap-3 rounded-lg border border-border/60 bg-muted/20 p-4"
-                  >
-                    <div className="flex items-start gap-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border/60 bg-background">
-                        <Icon className="h-4 w-4 text-muted-foreground" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium" title={c.accountLogin}>
-                          {c.accountLogin}
-                        </div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                          <span>{meta.label}</span>
-                          <span aria-hidden>·</span>
-                          <span className="uppercase">{c.authType}</span>
-                          <span aria-hidden>·</span>
-                          <span>added {new Date(c.createdAt).toLocaleDateString()}</span>
-                        </div>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Remove ${c.accountLogin}`}
-                        className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
-                        disabled={deleteM.isPending}
-                        onClick={() => setConfirmId(confirming ? null : c.id)}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+    <div className="max-w-4xl space-y-3 p-6">
+      <Frame
+        crumbs={["workspace", "settings", "git"]}
+        right={
+          connections.length > 0 ? (
+            <span className="tabular-nums text-[11px] text-fg-subtle">{connections.length} connected</span>
+          ) : undefined
+        }
+      >
+        <div>
+          <p className="text-xs font-medium text-foreground">Connected accounts</p>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">
+            Every repository each account can see is importable as an application — a connection is the account, not
+            one repo.
+          </p>
+        </div>
+        <QueryState
+          isLoading={q.isLoading}
+          isError={q.isError}
+          error={q.error}
+          isEmpty={connections.length === 0}
+          emptyIcon={Github}
+          emptyTitle="No git connections"
+          emptyText="Add a personal access token below to import repositories."
+          onRetry={() => q.refetch()}
+        >
+          <ul className="divide-y divide-border rounded-lg border border-border bg-elev-2">
+            {connections.map((c) => {
+              const meta = PROVIDER_META[c.provider] ?? PROVIDER_META.github;
+              const Icon = meta.icon;
+              const confirming = confirmId === c.id;
+              return (
+                <li key={c.id} className="px-3 py-2.5 text-[13px] transition-colors duration-200 hover:bg-elev-3">
+                  <div className="flex items-center gap-3">
+                    <div className="flex size-7 shrink-0 items-center justify-center rounded-md border border-border bg-elev-3">
+                      <Icon className="size-3.5 text-fg-subtle" />
                     </div>
-
-                    {c.baseUrl && (
-                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Link2 className="h-3 w-3 shrink-0" />
-                        <span className="truncate font-mono" title={c.baseUrl}>
-                          {c.baseUrl}
-                        </span>
-                      </div>
-                    )}
-
-                    {c.scopes.length > 0 && (
-                      <div className="flex flex-wrap gap-1">
-                        {c.scopes.map((scope) => (
-                          <Badge
-                            key={scope}
-                            variant="outline"
-                            className="border-border/60 font-mono text-[10px] font-normal text-muted-foreground"
-                          >
-                            {scope}
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
-
-                    {confirming && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-2">
-                        <span className="text-xs text-muted-foreground">
-                          Remove this account? Applications already using it block the delete.
-                        </span>
-                        <div className="flex gap-2">
-                          <Button variant="ghost" size="sm" onClick={() => setConfirmId(null)}>
-                            Cancel
-                          </Button>
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            disabled={deleteM.isPending}
-                            onClick={() => remove(c.id)}
-                          >
-                            {deleteM.isPending ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              "Remove"
-                            )}
-                          </Button>
-                        </div>
-                      </div>
-                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-foreground" title={c.accountLogin}>
+                        {c.accountLogin}
+                      </p>
+                      <Meta
+                        parts={[meta.label, c.authType, `added ${new Date(c.createdAt).toLocaleDateString()}`]}
+                        className="block truncate"
+                      />
+                    </div>
+                    <StatusPill status="ok" className="hidden w-[74px] justify-center sm:inline-flex">
+                      connected
+                    </StatusPill>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Remove ${c.accountLogin}`}
+                      className="size-7 shrink-0 text-fg-subtle hover:text-error"
+                      disabled={deleteM.isPending}
+                      onClick={() => setConfirmId(confirming ? null : c.id)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
                   </div>
-                );
-              })}
-            </div>
-          </QueryState>
-        </CardContent>
-      </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">Add a connection</CardTitle>
-          <CardDescription>
+                  {(c.baseUrl || c.scopes.length > 0) && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-10">
+                      {c.baseUrl && (
+                        <span className="mr-1 inline-flex min-w-0 items-center gap-1.5 text-[11px] text-fg-subtle">
+                          <Link2 className="size-3 shrink-0" />
+                          <span className="truncate tabular-nums" title={c.baseUrl}>
+                            {c.baseUrl}
+                          </span>
+                        </span>
+                      )}
+                      {c.scopes.map((scope) => (
+                        <Pill key={scope} className="px-2 py-0 text-[11px]">
+                          {scope}
+                        </Pill>
+                      ))}
+                    </div>
+                  )}
+
+                  {confirming && (
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md bg-error/12 px-2.5 py-2 pl-3">
+                      <span className="text-xs text-error">
+                        Remove this account? Applications already using it block the delete.
+                      </span>
+                      <div className="flex gap-2">
+                        <Button variant="ghost" size="sm" onClick={() => setConfirmId(null)}>
+                          Cancel
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-error hover:bg-error/12 hover:text-error"
+                          disabled={deleteM.isPending}
+                          onClick={() => remove(c.id)}
+                        >
+                          {deleteM.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Remove"}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </QueryState>
+      </Frame>
+
+      <Frame crumbs={["workspace", "settings", "git", "new connection"]}>
+        <div>
+          <p className="text-xs font-medium text-foreground">Add a connection</p>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">
             The token is stored in the backend vault — it never reaches the browser again.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label className="text-xs">Provider</Label>
-              <Select value={provider} onValueChange={(v) => setProvider((v ?? "github") as Provider)}>
-                <SelectTrigger className="text-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="github">GitHub</SelectItem>
-                  <SelectItem value="gitlab">GitLab</SelectItem>
-                  <SelectItem value="bitbucket">Bitbucket</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">Base URL (self-hosted only)</Label>
-              <Input
-                value={baseUrl}
-                placeholder="https://git.internal"
-                className="font-mono text-xs"
-                onChange={(e) => setBaseUrl(e.target.value)}
-              />
-            </div>
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label className={lbl}>Provider</Label>
+            <Select value={provider} onValueChange={(v) => setProvider((v ?? "github") as Provider)}>
+              <SelectTrigger className="text-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="github">GitHub</SelectItem>
+                <SelectItem value="gitlab">GitLab</SelectItem>
+                <SelectItem value="bitbucket">Bitbucket</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-1.5">
-            <Label className="text-xs">Access token</Label>
+            <Label className={lbl}>Base URL (self-hosted only)</Label>
             <Input
-              value={token}
-              type="password"
-              placeholder={PROVIDER_HINTS[provider]}
-              className="font-mono text-xs"
-              onChange={(e) => setToken(e.target.value)}
+              value={baseUrl}
+              placeholder="https://git.internal"
+              className="text-xs"
+              onChange={(e) => setBaseUrl(e.target.value)}
             />
           </div>
-          <div className="flex justify-end">
-            <Button size="sm" disabled={!token.trim() || createM.isPending} onClick={connect}>
-              {createM.isPending ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Plus className="h-3.5 w-3.5" />
-              )}
-              Connect
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+        </div>
+        <div className="space-y-1.5">
+          <Label className={lbl}>Access token</Label>
+          <Input
+            value={token}
+            type="password"
+            placeholder={PROVIDER_HINTS[provider]}
+            className="font-mono text-xs"
+            onChange={(e) => setToken(e.target.value)}
+          />
+        </div>
+        <div className="flex justify-end">
+          <Button size="sm" disabled={!token.trim() || createM.isPending} onClick={connect}>
+            {createM.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+            Connect
+          </Button>
+        </div>
+      </Frame>
     </div>
   );
 }

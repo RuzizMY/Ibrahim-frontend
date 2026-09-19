@@ -8,7 +8,8 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { EmptyState, Meta, StatusPill } from "@/components/ops";
+import { DiscoverFrame } from "@/components/query/DiscoverFrame";
 import { Spreadsheet } from "@/components/sheet/Spreadsheet";
 import { cellRef } from "@/lib/sheet-formula";
 import {
@@ -20,7 +21,7 @@ import {
   type SheetDoc,
   type SheetPayload,
 } from "@/lib/sheet-transfer";
-import { Grid3x3, RotateCcw, Table2 } from "lucide-react";
+import { RotateCcw, Table2 } from "lucide-react";
 
 const EXTRA_ROWS = 30;
 const EXTRA_COLS = 4;
@@ -104,70 +105,69 @@ function SheetWorkspace() {
 
   if (missing) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-        <Table2 className="h-10 w-10 text-muted-foreground/30" />
-        <div className="space-y-1">
-          <p className="text-sm font-medium">This sheet is no longer available</p>
-          <p className="max-w-sm text-xs text-muted-foreground">
-            Imported results are kept locally and the oldest ones are dropped. Re-run the query and
-            open it in a sheet again.
-          </p>
-        </div>
-        <Link href="/sql/console">
-          <Button size="sm" variant="outline" className="h-8 text-xs">Back to SQL console</Button>
-        </Link>
+      <div className="flex h-full flex-col">
+        <DiscoverFrame crumbs={["sheets", "unavailable"]}>
+          <div className="flex flex-1 items-center justify-center">
+            <EmptyState
+              icon={<Table2 />}
+              title="This sheet is no longer available"
+              description="Imported results are kept locally and the oldest ones are dropped. Re-run the query and open it in a sheet again."
+              action={
+                <Link href="/sql/console">
+                  <Button size="sm" variant="outline" className="h-8 text-xs">Back to SQL console</Button>
+                </Link>
+              }
+            />
+          </div>
+        </DiscoverFrame>
       </div>
     );
   }
 
   if (!doc) {
-    return <div className="flex h-full items-center justify-center text-xs text-muted-foreground">Loading sheet…</div>;
+    return <div className="flex h-full items-center justify-center text-xs text-fg-subtle">Loading sheet…</div>;
   }
 
   const truncated = payload && payload.rows.length >= MAX_SHEET_ROWS;
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between gap-4 border-b border-border bg-card px-4 py-2.5 shrink-0">
-        <div className="flex min-w-0 items-center gap-3">
-          <Grid3x3 className="h-4 w-4 shrink-0 text-primary" />
-          <h1 className="truncate text-sm font-bold tracking-tight">{payload?.name ?? "Untitled sheet"}</h1>
-          {payload?.origin && (
-            <span className="hidden truncate font-mono text-[11px] text-muted-foreground md:block">
-              {payload.origin}
-            </span>
-          )}
-          {truncated && (
-            <Badge variant="outline" className="border-warn text-warn shrink-0">
-              first {MAX_SHEET_ROWS.toLocaleString()} rows
-            </Badge>
-          )}
+      {/* The sheet name is the page's object, so it is the last crumb rather than
+          a second heading above the frame (the h1 stays, visually hidden). */}
+      <DiscoverFrame
+        crumbs={["sheets", payload?.name ?? "Untitled sheet"]}
+        right={
+          <>
+            {payload?.origin && <Meta parts={[payload.origin]} className="hidden max-w-64 truncate md:inline" />}
+            {truncated && (
+              <StatusPill status="warn">first {MAX_SHEET_ROWS.toLocaleString()} rows</StatusPill>
+            )}
+            {payload && (
+              <Button variant="ghost" size="xs" className="gap-1.5" onClick={resetToResult}>
+                <RotateCcw className="size-3" />
+                Reset to result
+              </Button>
+            )}
+            <Link href={payload?.backHref ?? "/sql/console"}>
+              <Button variant="ghost" size="xs">
+                {payload?.backLabel ?? "SQL console"}
+              </Button>
+            </Link>
+          </>
+        }
+      >
+        <h1 className="sr-only">{payload?.name ?? "Untitled sheet"}</h1>
+        <div className="min-h-0 flex-1">
+          <Spreadsheet doc={doc} onChange={onChange} fileName={fileName} />
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {payload && (
-            <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={resetToResult}>
-              <RotateCcw className="h-3.5 w-3.5" />
-              Reset to result
-            </Button>
-          )}
-          <Link href={payload?.backHref ?? "/sql/console"}>
-            <Button variant="ghost" size="sm" className="h-7 text-xs">
-              {payload?.backLabel ?? "SQL console"}
-            </Button>
-          </Link>
-        </div>
-      </div>
-
-      <div className="min-h-0 flex-1">
-        <Spreadsheet doc={doc} onChange={onChange} fileName={fileName} />
-      </div>
+      </DiscoverFrame>
     </div>
   );
 }
 
 export default function SheetPage() {
   return (
-    <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-muted-foreground">Loading…</div>}>
+    <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-fg-subtle">Loading…</div>}>
       <SheetWorkspace />
     </Suspense>
   );

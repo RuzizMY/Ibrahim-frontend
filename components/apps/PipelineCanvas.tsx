@@ -12,7 +12,7 @@
 // not from a step: the gate covers every deploy path, so drawing it as a stored
 // step would be a lie about where it lives.
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import ReactFlow, {
   Background,
   Controls,
@@ -23,31 +23,34 @@ import ReactFlow, {
   type NodeProps,
 } from "reactflow";
 import "reactflow/dist/style.css";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  CircleDashed,
-  Clock,
-  Database,
-  Repeat,
-  RotateCcw,
-  ShieldCheck,
-  Timer,
-  XCircle,
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { AlertTriangle, Database, Repeat, RotateCcw, ShieldCheck, Timer } from "lucide-react";
+import { StatusDot, StatusPill, type Status } from "@/components/ops";
 import type { PipelineJobView, PipelineStepView } from "@/lib/api/endpoints/applications";
 import { cn } from "@/lib/utils";
 
-const STATUS_STYLE: Record<string, { border: string; text: string; icon: typeof CheckCircle2 }> = {
-  ready: { border: "border-ok/60", text: "text-ok", icon: CheckCircle2 },
-  success: { border: "border-ok/60", text: "text-ok", icon: CheckCircle2 },
-  error: { border: "border-destructive/60", text: "text-destructive", icon: XCircle },
-  failed: { border: "border-destructive/60", text: "text-destructive", icon: XCircle },
-  running: { border: "border-warn/60", text: "text-warn", icon: Clock },
-  building: { border: "border-warn/60", text: "text-warn", icon: Clock },
-  skipped: { border: "border-border", text: "text-muted-foreground", icon: CircleDashed },
+const STATUS_STYLE: Record<string, { tone: Status; label: string }> = {
+  ready: { tone: "ok", label: "passed" },
+  success: { tone: "ok", label: "passed" },
+  error: { tone: "error", label: "failed" },
+  failed: { tone: "error", label: "failed" },
+  running: { tone: "deploy", label: "running" },
+  building: { tone: "deploy", label: "running" },
+  skipped: { tone: "neutral", label: "skipped" },
 };
+
+/** Small neutral tag on a card — the canvas-sized sibling of `Pill`. */
+function Tag({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-[18px] items-center gap-1 rounded-full bg-elev-3 px-1.5 text-[11px] text-fg-subtle",
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
 
 interface StepNodeData {
   step: PipelineStepView;
@@ -62,33 +65,40 @@ interface ApprovalNodeData {
 const duration = (ms: number | null): string | null =>
   ms === null ? null : ms >= 60_000 ? `${Math.round(ms / 6000) / 10}m` : `${Math.round(ms / 100) / 10}s`;
 
+const HANDLE = "!h-1.5 !w-1.5 !border-0 !bg-fg-subtle";
+
 function StepNode({ data }: NodeProps<StepNodeData>) {
   const style = data.step.status ? (STATUS_STYLE[data.step.status] ?? STATUS_STYLE.skipped!) : null;
-  const Icon = style?.icon;
   const detail = data.step.run ?? (data.step.with?.tags as string | undefined) ?? data.step.uses ?? "";
 
   return (
     <div
       className={cn(
-        "w-56 rounded-lg border bg-card p-3 text-left shadow-sm transition-colors",
-        style?.border ?? "border-border/60",
-        data.selected && "ring-2 ring-primary",
+        "surface-highlight w-56 rounded-lg border bg-card p-3 text-left transition-colors duration-200 hover:border-border-strong",
+        data.selected ? "border-primary ring-1 ring-primary/40" : "border-border",
       )}
     >
-      <Handle type="target" position={Position.Top} className="!h-2 !w-2 !bg-muted-foreground" />
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-medium">{data.step.name}</p>
-        {Icon && <Icon className={cn("h-3.5 w-3.5 shrink-0", style?.text)} />}
+      <Handle type="target" position={Position.Top} className={HANDLE} />
+      <div className="flex items-center justify-between gap-2">
+        <p className="flex min-w-0 items-center gap-2 text-xs font-medium text-foreground">
+          <StatusDot status={style?.tone ?? "neutral"} pulse={style?.tone === "deploy"} />
+          <span className="truncate">{data.step.name}</span>
+        </p>
+        {style && (
+          <StatusPill status={style.tone} className="h-[18px] px-1.5">
+            {style.label}
+          </StatusPill>
+        )}
       </div>
-      {detail && <p className="mt-1 truncate font-mono text-[10px] text-muted-foreground">{detail}</p>}
+      {detail && <p className="mt-1 truncate font-mono text-[11px] text-fg-subtle">{detail}</p>}
 
       {/* PLAN_11 §17/§19 — a reporting step's card carries its own numbers, so
           the counts are on the canvas and not only in the run panel */}
       {data.step.tests && (
         <p
           className={cn(
-            "mt-1 text-[10px]",
-            data.step.tests.failed > 0 ? "text-destructive" : "text-ok",
+            "mt-1 tabular-nums text-[11px]",
+            data.step.tests.failed > 0 ? "text-error" : "text-ok",
           )}
         >
           {data.step.tests.failed > 0
@@ -100,8 +110,8 @@ function StepNode({ data }: NodeProps<StepNodeData>) {
       {data.step.checks && (
         <p
           className={cn(
-            "mt-1 text-[10px]",
-            data.step.checks.failed > 0 ? "text-destructive" : "text-ok",
+            "mt-1 tabular-nums text-[11px]",
+            data.step.checks.failed > 0 ? "text-error" : "text-ok",
           )}
         >
           {data.step.checks.passed}/{data.step.checks.total} checks passed
@@ -111,14 +121,14 @@ function StepNode({ data }: NodeProps<StepNodeData>) {
       {/* PLAN_11 R1 §43 — the number people actually want when they are hunting
           flakiness: not "it passed", but "it passed on the third try" */}
       {(data.step.attempts ?? 1) > 1 && (
-        <p className="mt-1 text-[10px] text-warn">
+        <p className="mt-1 tabular-nums text-[11px] text-warn">
           {data.step.status === "success"
             ? `passed on retry ${data.step.attempts! - 1}`
             : `failed after ${data.step.attempts} attempts`}
         </p>
       )}
       {data.step.tolerated && (
-        <p className="mt-1 text-[10px] text-warn">failed — allowed to continue</p>
+        <p className="mt-1 text-[11px] text-warn">failed — allowed to continue</p>
       )}
 
       {/* PLAN_11 R2 §12 — a scan's verdict on its own card. "Nothing found" is
@@ -126,9 +136,9 @@ function StepNode({ data }: NodeProps<StepNodeData>) {
       {data.step.scan && (
         <p
           className={cn(
-            "mt-1 text-[10px]",
+            "mt-1 tabular-nums text-[11px]",
             data.step.scan.critical > 0 || data.step.scan.high > 0
-              ? "text-destructive"
+              ? "text-error"
               : data.step.scan.medium > 0
                 ? "text-warn"
                 : "text-ok",
@@ -146,59 +156,60 @@ function StepNode({ data }: NodeProps<StepNodeData>) {
         </p>
       )}
 
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        {data.step.uses && (
-          <Badge variant="outline" className="text-[10px] text-muted-foreground">
-            {data.step.uses}
-          </Badge>
-        )}
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        {data.step.uses && <Tag>{data.step.uses}</Tag>}
         {data.step.always && (
-          <Badge variant="outline" className="border-border/60 text-[10px] text-muted-foreground">
-            <Repeat className="mr-1 h-2.5 w-2.5" />
+          <Tag>
+            <Repeat className="size-2.5" />
             always
-          </Badge>
+          </Tag>
         )}
         {/* PLAN_11 R1 §43 — the definition's own controls, so what the step is
             allowed to do is readable from the canvas and not only the inspector */}
         {(data.step.retry?.attempts ?? 1) > 1 && (
-          <Badge variant="outline" className="border-border/60 text-[10px] text-muted-foreground">
-            <RotateCcw className="mr-1 h-2.5 w-2.5" />
+          <Tag className="tabular-nums">
+            <RotateCcw className="size-2.5" />
             {data.step.retry!.attempts}×
-          </Badge>
+          </Tag>
         )}
         {data.step.timeoutSeconds && (
-          <Badge variant="outline" className="border-border/60 text-[10px] text-muted-foreground">
-            <Timer className="mr-1 h-2.5 w-2.5" />
+          <Tag className="tabular-nums">
+            <Timer className="size-2.5" />
             {data.step.timeoutSeconds}s
-          </Badge>
+          </Tag>
         )}
         {data.step.continueOnError && (
-          <Badge variant="outline" className="border-warn/60 text-[10px] text-warn">
-            <AlertTriangle className="mr-1 h-2.5 w-2.5" />
+          <Tag className="bg-warn/12 text-warn">
+            <AlertTriangle className="size-2.5" />
             may fail
-          </Badge>
+          </Tag>
         )}
         {duration(data.step.durationMs) && (
-          <span className="text-[10px] text-muted-foreground">{duration(data.step.durationMs)}</span>
+          <span className="ml-auto tabular-nums text-[11px] text-fg-subtle">{duration(data.step.durationMs)}</span>
         )}
       </div>
-      <Handle type="source" position={Position.Bottom} className="!h-2 !w-2 !bg-muted-foreground" />
+      <Handle type="source" position={Position.Bottom} className={HANDLE} />
     </div>
   );
 }
 
 function ApprovalNode({ data }: NodeProps<ApprovalNodeData>) {
   return (
-    <div className="w-56 rounded-lg border border-warn/60 bg-warn/5 p-3 shadow-sm">
-      <Handle type="target" position={Position.Top} className="!h-2 !w-2 !bg-warn" />
-      <div className="flex items-center gap-2">
-        <ShieldCheck className="h-3.5 w-3.5 text-warn" />
-        <p className="text-xs font-medium text-warn">Approval</p>
+    <div className="surface-highlight w-56 rounded-lg border border-border bg-card p-3">
+      <Handle type="target" position={Position.Top} className="!h-1.5 !w-1.5 !border-0 !bg-warn" />
+      <div className="flex items-center justify-between gap-2">
+        <p className="flex items-center gap-2 text-xs font-medium text-foreground">
+          <ShieldCheck className="size-3.5 text-warn" />
+          Approval
+        </p>
+        <StatusPill status="warn" className="h-[18px] px-1.5">
+          gate
+        </StatusPill>
       </div>
-      <p className="mt-1 text-[10px] text-muted-foreground">
+      <p className="mt-1 text-[11px] text-muted-foreground">
         A person approves before {data.environmentName} is released.
       </p>
-      <Handle type="source" position={Position.Bottom} className="!h-2 !w-2 !bg-warn" />
+      <Handle type="source" position={Position.Bottom} className="!h-1.5 !w-1.5 !border-0 !bg-warn" />
     </div>
   );
 }
@@ -211,25 +222,31 @@ interface ServicesNodeData {
 /** PLAN_11 §18 — what this job's steps can reach, and at which hostname. */
 function ServicesNode({ data }: NodeProps<ServicesNodeData>) {
   return (
-    <div className="w-56 rounded-lg border border-border/60 bg-muted/40 p-3 shadow-sm">
+    <div className="w-56 rounded-lg border border-border bg-elev-2 p-3">
       <div className="flex items-center gap-2">
-        <Database className="h-3.5 w-3.5 text-muted-foreground" />
-        <p className="text-xs font-medium">Services</p>
+        <Database className="size-3.5 text-fg-subtle" />
+        <p className="text-xs font-medium text-foreground">Services</p>
       </div>
       <div className="mt-1.5 space-y-1">
         {data.services.map((service) => (
-          <div key={service.id} className="truncate font-mono text-[10px] text-muted-foreground">
-            {service.id}
-            {service.ports.length > 0 ? `:${service.ports[0]}` : ""} — {service.image}
+          <div key={service.id} className="truncate tabular-nums text-[11px] text-fg-subtle">
+            <span className="text-muted-foreground">
+              {service.id}
+              {service.ports.length > 0 ? `:${service.ports[0]}` : ""}
+            </span>{" "}
+            — {service.image}
           </div>
         ))}
       </div>
-      <Handle type="source" position={Position.Bottom} className="!h-2 !w-2 !bg-muted-foreground" />
+      <Handle type="source" position={Position.Bottom} className={HANDLE} />
     </div>
   );
 }
 
 const nodeTypes = { step: StepNode, approval: ApprovalNode, services: ServicesNode };
+
+/** Hairline edges in the border-strong gray; the approval edge overrides with warn. */
+const EDGE_DEFAULTS = { style: { stroke: "var(--border-strong)", strokeWidth: 1.25 } };
 
 const COLUMN_WIDTH = 280;
 const ROW_HEIGHT = 140;
@@ -265,7 +282,7 @@ export function PipelineCanvas({
             id: `${job.id}:services->${job.id}:0`,
             source: `${job.id}:services`,
             target: `${job.id}:0`,
-            style: { strokeDasharray: "2 3" },
+            style: { ...EDGE_DEFAULTS.style, strokeDasharray: "2 3" },
           });
         }
       }
@@ -296,7 +313,7 @@ export function PipelineCanvas({
           id: `${need}->${job.id}`,
           source: `${need}:${dependency.steps.length - 1}`,
           target: `${job.id}:0`,
-          style: { strokeDasharray: "4 4" },
+          style: { ...EDGE_DEFAULTS.style, strokeDasharray: "4 4" },
         });
       }
     });
@@ -317,7 +334,7 @@ export function PipelineCanvas({
           id: `approval->${deployJob.id}:${deployIndex}`,
           source: "approval",
           target: `${deployJob.id}:${deployIndex}`,
-          style: { stroke: "#f59e0b" },
+          style: { stroke: "var(--warn)" },
         });
       }
     }
@@ -326,17 +343,18 @@ export function PipelineCanvas({
   }, [jobs, approval, selected]);
 
   return (
-    <div className="h-[520px] rounded-lg border border-border/60">
+    <div className="h-[520px] overflow-hidden rounded-lg border border-border bg-elev-2">
       <ReactFlow
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        defaultEdgeOptions={EDGE_DEFAULTS}
         fitView
         proOptions={{ hideAttribution: true }}
         onNodeClick={(_, node) => onSelect(node.type === "step" ? node.id : null)}
         onPaneClick={() => onSelect(null)}
       >
-        <Background gap={16} color="var(--border)" />
+        <Background gap={16} color="var(--grid-line)" />
         <Controls showInteractive={false} />
       </ReactFlow>
     </div>

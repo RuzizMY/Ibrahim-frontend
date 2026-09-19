@@ -13,12 +13,14 @@ const START = -135;
 const SWEEP = 270;
 
 /**
- * Green → amber → red by position. The hue runs 142 → 0 in HSL, which passes through
- * amber near 75%. Every tick keeps the colour of its POSITION, not of the value.
+ * ok → warn → error by position, mixed from the status tokens so the dial follows
+ * the theme (and light mode) instead of a hard-coded hue. warn is reached at 60%.
+ * Every tick keeps the colour of its POSITION, not of the value.
  */
 export function dialGradient(position: number): string {
   const t = Math.max(0, Math.min(1, position));
-  return `hsl(${Math.round(142 * (1 - t))} 72% 48%)`;
+  if (t <= 0.6) return `color-mix(in oklab, var(--warn) ${Math.round((t / 0.6) * 100)}%, var(--ok))`;
+  return `color-mix(in oklab, var(--error) ${Math.round(((t - 0.6) / 0.4) * 100)}%, var(--warn))`;
 }
 
 export function SegmentedDial({

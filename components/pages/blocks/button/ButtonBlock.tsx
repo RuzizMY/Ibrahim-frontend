@@ -15,18 +15,22 @@ import { usePageBlockContext } from "../context";
 import { inlineDatabaseIds } from "./DatabasePicker";
 import { ButtonSettings, type ButtonConfig } from "./ButtonSettings";
 
-/** Solid-ish button fills per option color; readable in dark mode first. */
+/**
+ * Solid-ish button fills per option color; readable in dark mode first. These are
+ * categorical, user-chosen colours (Notion-style), not status — green is not "ok"
+ * and red is not "error", so they deliberately do not use the status tokens.
+ */
 const FILL: Record<DbOptionColor, string> = {
-  default: "bg-primary text-primary-foreground hover:bg-primary/85",
+  default: "bg-foreground text-background hover:bg-foreground/90",
   gray: "bg-zinc-500/25 text-zinc-800 hover:bg-zinc-500/35 dark:text-zinc-200",
   brown: "bg-amber-800/25 text-amber-900 hover:bg-amber-800/35 dark:text-amber-200",
   orange: "bg-orange-500/25 text-orange-800 hover:bg-orange-500/35 dark:text-orange-200",
   yellow: "bg-yellow-500/25 text-yellow-800 hover:bg-yellow-500/35 dark:text-yellow-100",
-  green: "bg-ok/25 text-emerald-800 hover:bg-ok/35 dark:text-emerald-200",
+  green: "bg-emerald-500/25 text-emerald-800 hover:bg-emerald-500/35 dark:text-emerald-200",
   blue: "bg-sky-500/25 text-sky-800 hover:bg-sky-500/35 dark:text-sky-200",
   purple: "bg-violet-500/25 text-violet-800 hover:bg-violet-500/35 dark:text-violet-200",
   pink: "bg-pink-500/25 text-pink-800 hover:bg-pink-500/35 dark:text-pink-200",
-  red: "bg-error/25 text-red-800 hover:bg-error/35 dark:text-red-200",
+  red: "bg-red-500/25 text-red-800 hover:bg-red-500/35 dark:text-red-200",
 };
 
 const STATUS_MS = 4000;
@@ -153,7 +157,7 @@ export const ButtonBlock = createReactBlockSpec(
                   type="button"
                   aria-label="Button settings"
                   className={cn(
-                    "rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground",
+                    "rounded-md p-1 text-muted-foreground hover:bg-elev-3 hover:text-foreground",
                     !problem && !settingsOpen && "opacity-0 group-hover:opacity-100",
                   )}
                 >
@@ -174,7 +178,7 @@ export const ButtonBlock = createReactBlockSpec(
               role="status"
               className={cn(
                 "flex items-center gap-1 text-xs",
-                status.ok ? "text-ok" : "text-destructive",
+                status.ok ? "text-ok" : "text-error",
               )}
             >
               {status.ok ? <Check className="h-3.5 w-3.5" /> : <TriangleAlert className="h-3.5 w-3.5" />}

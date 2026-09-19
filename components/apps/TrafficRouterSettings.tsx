@@ -228,16 +228,16 @@ export function TrafficRouterSettings({
     onChange({ ...router, type: "aws_alb", strategy: "gradual", aws: { ...aws, ...patch } });
 
   return (
-    <div className="space-y-4 rounded-lg border border-border/60 p-3">
+    <div className="space-y-4 rounded-lg border border-border bg-elev-2 p-3.5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[13px] font-medium">Traffic rollout</p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs font-medium text-foreground">Traffic rollout</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Chosen once for {environment.name}. Every deploy reuses this unless the setup changes. Saved with
             the rest of the deploy rules.
           </p>
         </div>
-        {busy && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+        {busy && <Loader2 className="size-4 animate-spin text-fg-subtle" />}
       </div>
 
       <div className="grid gap-2 sm:grid-cols-3">
@@ -250,14 +250,17 @@ export function TrafficRouterSettings({
               type="button"
               disabled={busy}
               onClick={() => choose(option)}
+              aria-pressed={active}
               className={cn(
-                "rounded-lg border p-3 text-left transition-colors",
-                active ? "border-primary bg-primary/5" : "border-border/60 hover:bg-muted/50",
+                "rounded-lg border p-3 text-left transition-colors duration-200 disabled:opacity-50",
+                active
+                  ? "border-primary bg-elev-3"
+                  : "border-border bg-card hover:border-border-strong hover:bg-elev-3",
               )}
             >
               <div className="flex items-center gap-2">
-                <Icon className="h-3.5 w-3.5 text-muted-foreground" />
-                <span className="text-[13px] font-medium">{option.title}</span>
+                <Icon className={cn("size-3.5", active ? "text-primary" : "text-fg-subtle")} />
+                <span className="text-[13px] font-medium text-foreground">{option.title}</span>
               </div>
               <p className="mt-1 text-xs text-muted-foreground">{option.detail}</p>
             </button>
@@ -266,10 +269,10 @@ export function TrafficRouterSettings({
       </div>
 
       {router.strategy === "gradual" && (
-        <div className="space-y-4 rounded-lg border border-border/60 bg-muted/30 p-3">
+        <div className="space-y-4 rounded-lg border border-border bg-card p-3.5">
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-1.5">
-              <Label className="text-xs">Rollout pace</Label>
+              <Label className="text-[11px] font-normal text-fg-subtle">Rollout pace</Label>
               <Select
                 value={router.preset ?? "5-25-50-100"}
                 disabled={busy}
@@ -288,9 +291,9 @@ export function TrafficRouterSettings({
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Health path</Label>
+              <Label className="text-[11px] font-normal text-fg-subtle">Health path</Label>
               <Input
-                className="h-8 font-mono text-xs"
+                className="h-8 text-xs"
                 disabled={busy}
                 placeholder="/"
                 value={router.healthCheckPath ?? ""}
@@ -298,29 +301,30 @@ export function TrafficRouterSettings({
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Rollback</Label>
+              <Label className="text-[11px] font-normal text-fg-subtle">Rollback</Label>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 disabled={busy}
-                className={cn("w-full justify-start", router.autoRollback && "border-ok text-ok")}
+                aria-pressed={!!router.autoRollback}
+                className="w-full justify-start"
                 onClick={() => setRouter({ autoRollback: !router.autoRollback })}
               >
-                <ShieldCheck className="h-3.5 w-3.5" />
+                <ShieldCheck className={cn("size-3.5", router.autoRollback ? "text-ok" : "text-fg-subtle")} />
                 {router.autoRollback ? "Automatic" : "Manual"}
               </Button>
             </div>
           </div>
 
           <div className="space-y-3">
-            <div className="flex items-center gap-2 text-xs font-medium">
-              <Cloud className="h-3.5 w-3.5 text-muted-foreground" />
+            <div className="flex items-center gap-2 text-xs font-medium text-foreground">
+              <Cloud className="size-3.5 text-fg-subtle" />
               AWS load balancer
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="min-w-0 space-y-1.5">
-                <Label className="text-xs">AWS account</Label>
+                <Label className="text-[11px] font-normal text-fg-subtle">AWS account</Label>
                 <Select
                   value={aws.cloudAccountId ?? ""}
                   disabled={busy || cloudAccountsQuery.isLoading}
@@ -358,7 +362,7 @@ export function TrafficRouterSettings({
               {hasInventoryChoices && (
                 <>
                   <div className="min-w-0 space-y-1.5">
-                    <Label className="text-xs">Application load balancer</Label>
+                    <Label className="text-[11px] font-normal text-fg-subtle">Application load balancer</Label>
                     <Select
                       value={selectedAlb?.id ?? ""}
                       disabled={busy || resourcesQuery.isLoading}
@@ -388,7 +392,7 @@ export function TrafficRouterSettings({
                   </div>
                   {ruleChoices.length > 0 && (
                     <div className="min-w-0 space-y-1.5">
-                      <Label className="text-xs">Listener rule</Label>
+                      <Label className="text-[11px] font-normal text-fg-subtle">Listener rule</Label>
                       <Select
                         value={aws.ruleArn ?? ""}
                         disabled={busy}
@@ -462,12 +466,12 @@ export function TrafficRouterSettings({
                 </>
               )}
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-[11px] text-fg-subtle">
               The deploy starts a new version beside the current one, waits for this target group to become
               healthy, shifts weights, then drains the old version.
             </p>
             {router.type === "aws_alb" && !awsRouterReady(router) && (
-              <p className="text-xs text-amber-600">
+              <p className="text-xs text-warn">
                 Fill the AWS account, region, listener rule, and both target groups before saving.
               </p>
             )}
@@ -493,7 +497,7 @@ function TargetGroupSelect({
 }) {
   return (
     <div className="min-w-0 space-y-1.5">
-      <Label className="text-xs">{label}</Label>
+      <Label className="text-[11px] font-normal text-fg-subtle">{label}</Label>
       <Select value={value} disabled={disabled} onValueChange={(next) => next && onChange(next)}>
         <SelectTrigger className={selectTriggerClass}>
           <SelectValue className={selectValueClass} placeholder="Pick target group" />
@@ -525,9 +529,9 @@ function ArnField({
 }) {
   return (
     <div className="min-w-0 space-y-1.5">
-      <Label className="text-xs">{label}</Label>
+      <Label className="text-[11px] font-normal text-fg-subtle">{label}</Label>
       <Input
-        className="h-8 font-mono text-xs"
+        className="h-8 text-xs tabular-nums"
         disabled={disabled}
         value={value}
         placeholder={placeholder}

@@ -14,8 +14,8 @@
 // built-in overview rather than showing an error where an overview belongs.
 
 import { useEffect } from "react";
-import { Card } from "@/components/ui/card";
-import { Loader2 } from "lucide-react";
+import { EmptyState } from "@/components/ops";
+import { LayoutDashboard, Loader2 } from "lucide-react";
 import { DashboardFilterBar } from "./DashboardFilterBar";
 import { DashboardGrid } from "./DashboardGrid";
 import { DashboardInteractionProvider } from "./DashboardInteraction";
@@ -46,7 +46,7 @@ export function DashboardView({
   if (query.isLoading) {
     return (
       <div className="flex items-center justify-center py-24">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <Loader2 className="size-5 animate-spin text-fg-subtle" />
       </div>
     );
   }
@@ -55,7 +55,7 @@ export function DashboardView({
 
   return (
     <DashboardInteractionProvider filters={editor.filters}>
-      <div className="space-y-4">
+      <div className="space-y-3">
         <PageTabs
           pages={editor.pages}
           activePageId={editor.activePageId}
@@ -74,9 +74,9 @@ export function DashboardView({
         />
 
         {editor.panels.length === 0 ? (
-          <Card className="flex h-40 items-center justify-center border-2 border-dashed bg-transparent text-sm text-muted-foreground shadow-none">
-            This dashboard has no panels yet.
-          </Card>
+          <div className="surface-highlight rounded-xl border border-border bg-card">
+            <EmptyState icon={<LayoutDashboard />} title="This dashboard has no panels yet." />
+          </div>
         ) : (
           <DashboardGrid
             panels={editor.panels}

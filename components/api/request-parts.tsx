@@ -82,8 +82,8 @@ export function SearchBar({
   inputRef?: React.RefObject<HTMLInputElement | null>;
 }) {
   return (
-    <div className="absolute top-2 right-3 z-20 flex items-center gap-1 rounded-md border border-border bg-card/95 backdrop-blur px-1.5 py-1 shadow-lg">
-      <Search className="h-3 w-3 text-muted-foreground shrink-0" />
+    <div className="surface-highlight absolute right-3 top-2 z-20 flex items-center gap-1 rounded-md border border-border-strong bg-card/95 px-1.5 py-1 backdrop-blur">
+      <Search className="size-3 shrink-0 text-fg-subtle" />
       <input
         ref={inputRef}
         value={query}
@@ -93,20 +93,20 @@ export function SearchBar({
           if (e.key === "Escape") { e.preventDefault(); onClose(); }
         }}
         placeholder="Find"
-        className="w-32 bg-transparent text-xs outline-none placeholder:text-muted-foreground/40"
+        className="w-32 bg-transparent text-xs outline-none placeholder:text-fg-subtle"
         spellCheck={false}
       />
-      <span className="text-[10px] font-mono text-muted-foreground tabular-nums w-12 text-right shrink-0">
+      <span className="w-12 shrink-0 text-right text-[11px] tabular-nums text-fg-subtle">
         {count ? `${active + 1}/${count}` : "0/0"}
       </span>
-      <button onClick={onPrev} disabled={!count} className="text-muted-foreground hover:text-foreground disabled:opacity-30 shrink-0">
-        <ArrowUp className="h-3 w-3" />
+      <button onClick={onPrev} disabled={!count} className="shrink-0 text-fg-subtle hover:text-foreground disabled:opacity-30">
+        <ArrowUp className="size-3" />
       </button>
-      <button onClick={onNext} disabled={!count} className="text-muted-foreground hover:text-foreground disabled:opacity-30 shrink-0">
-        <ArrowDown className="h-3 w-3" />
+      <button onClick={onNext} disabled={!count} className="shrink-0 text-fg-subtle hover:text-foreground disabled:opacity-30">
+        <ArrowDown className="size-3" />
       </button>
-      <button onClick={onClose} className="text-muted-foreground hover:text-foreground shrink-0">
-        <X className="h-3 w-3" />
+      <button onClick={onClose} className="shrink-0 text-fg-subtle hover:text-foreground">
+        <X className="size-3" />
       </button>
     </div>
   );
@@ -160,55 +160,55 @@ export function BrowserBlockedNotice({
   };
 
   return (
-    <div className="flex shrink-0 items-start gap-2 border-b border-sky-500/25 bg-sky-500/5 px-4 py-2 text-[11px] text-sky-200">
-      <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400/80" />
+    <div className="flex shrink-0 items-start gap-2 border-b border-border bg-warn/12 px-4 py-2 text-[11px] text-warn">
+      <ShieldCheck className="mt-0.5 size-3.5 shrink-0" />
       <div className="min-w-0 space-y-1">
         <p>
           The request went through — only the browser would not let this page read the answer. Either add{" "}
           <code className="font-mono">Access-Control-Allow-Origin</code> to{" "}
-          <span className="font-mono">{bareHost}</span>, or have the server fetch it instead: the proxy has no origin,
+          <span>{bareHost}</span>, or have the server fetch it instead: the proxy has no origin,
           so CORS does not apply to it.
         </p>
         {!isPrivate ? (
           <button
             onClick={onSendFromServer}
-            className="rounded border border-sky-500/40 px-2 py-0.5 font-medium hover:bg-sky-500/15"
+            className="rounded border border-warn/40 px-2 py-0.5 font-medium transition-colors hover:bg-warn/15"
           >
             Send it from the server
           </button>
         ) : allowed ? (
           <div className="space-y-1">
-            <p className="text-sky-200/70">
-              <span className="font-mono">{bareHost}</span> is already allowed for server-side sends. It will still only
+            <p className="text-warn/80">
+              <span>{bareHost}</span> is already allowed for server-side sends. It will still only
               work if the server runs where that host resolves — its own <code className="font-mono">localhost</code> is
               not yours.
             </p>
             <button
               onClick={onSendFromServer}
-              className="rounded border border-sky-500/40 px-2 py-0.5 font-medium hover:bg-sky-500/15"
+              className="rounded border border-warn/40 px-2 py-0.5 font-medium transition-colors hover:bg-warn/15"
             >
               Send it from the server
             </button>
           </div>
         ) : canGovern ? (
           <div className="space-y-1">
-            <p className="text-sky-200/70">
+            <p className="text-warn/80">
               The server refuses private and loopback addresses by default. Allowing{" "}
-              <span className="font-mono">{bareHost}</span> lets anyone in this workspace have the server fetch it, so
+              <span>{bareHost}</span> lets anyone in this workspace have the server fetch it, so
               it is an admin decision — and it only helps when the server runs on the machine that host belongs to.
             </p>
             <button
               onClick={allowThenSend}
               disabled={allow.isPending}
-              className="inline-flex items-center gap-1.5 rounded border border-sky-500/40 px-2 py-0.5 font-medium hover:bg-sky-500/15 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded border border-warn/40 px-2 py-0.5 font-medium transition-colors hover:bg-warn/15 disabled:opacity-50"
             >
-              {allow.isPending && <Loader2 className="h-3 w-3 animate-spin" />}
+              {allow.isPending && <Loader2 className="size-3 animate-spin" />}
               Allow {bareHost} and send from the server
             </button>
           </div>
         ) : (
-          <p className="text-sky-200/70">
-            <span className="font-mono">{bareHost}</span> is a private address, which the server refuses unless a
+          <p className="text-warn/80">
+            <span>{bareHost}</span> is a private address, which the server refuses unless a
             workspace admin allows it — Settings → Server Egress.
           </p>
         )}
@@ -233,12 +233,12 @@ function KVRow({
   locked?: boolean;
 }) {
   return (
-    <div className={cn("flex items-center gap-2 px-3 py-2 border-b border-border/30 group text-xs", !row.enabled && "opacity-40")}>
+    <div className={cn("group flex h-9 items-center gap-2 border-b border-border px-3 text-xs", !row.enabled && "opacity-40")}>
       <input
         type="checkbox"
         checked={row.enabled}
         onChange={(e) => onChange(index, "enabled", e.target.checked)}
-        className="h-3.5 w-3.5 rounded accent-primary shrink-0 cursor-pointer"
+        className="size-3.5 rounded accent-primary shrink-0 cursor-pointer"
       />
       <input
         value={row.key}
@@ -247,17 +247,17 @@ function KVRow({
         readOnly={locked}
         title={locked ? "Declared by the specification" : undefined}
         className={cn(
-          "flex-1 bg-transparent text-xs font-mono outline-none placeholder:text-muted-foreground/40 min-w-0",
-          locked && "cursor-default text-foreground/70",
+          "min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-fg-subtle",
+          locked && "cursor-default text-muted-foreground",
         )}
         spellCheck={false}
       />
-      <span className="text-border shrink-0">:</span>
+      <span className="shrink-0 text-fg-subtle/60">:</span>
       <input
         value={row.value}
         onChange={(e) => onChange(index, "value", e.target.value)}
         placeholder={row.description || "Value"}
-        className="flex-1 bg-transparent text-xs font-mono outline-none placeholder:text-muted-foreground/40 min-w-0 text-muted-foreground"
+        className="flex-1 bg-transparent text-xs outline-none placeholder:text-fg-subtle min-w-0 text-muted-foreground"
         spellCheck={false}
       />
       {locked ? (
@@ -265,9 +265,9 @@ function KVRow({
       ) : (
         <button
           onClick={() => onDelete(index)}
-          className="opacity-0 group-hover:opacity-60 hover:!opacity-100 text-muted-foreground hover:text-destructive shrink-0 transition-opacity"
+          className="shrink-0 text-fg-subtle opacity-0 transition-opacity hover:text-error hover:!opacity-100 group-hover:opacity-60"
         >
-          <Trash2 className="h-3 w-3" />
+          <Trash2 className="size-3" />
         </button>
       )}
     </div>
@@ -292,17 +292,17 @@ export function KVTable({
 }) {
   return (
     <div className="flex flex-col h-full">
-      <div className="flex items-center px-3 py-1.5 border-b border-border/50 bg-muted/20 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-        <span className="w-4 shrink-0 mr-2" />
-        <span className="flex-1">Key</span>
-        <span className="w-2 mr-2" />
-        <span className="flex-1">Value</span>
+      <div className="flex items-center border-b border-border bg-elev-2 px-3 py-2 text-[11px] text-fg-subtle">
+        <span className="mr-2 w-4 shrink-0" />
+        <span className="flex-1">key</span>
+        <span className="mr-2 w-2" />
+        <span className="flex-1">value</span>
         <span className="w-5" />
       </div>
       <ScrollArea className="flex-1">
         {rows.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-10 text-muted-foreground/40 text-xs gap-2">
-            <List className="h-6 w-6" />
+          <div className="flex flex-col items-center justify-center gap-2 py-10 text-xs text-fg-subtle">
+            <List className="size-6" />
             <span>{placeholder ?? "No items"}</span>
           </div>
         ) : (
@@ -318,9 +318,9 @@ export function KVTable({
           ))
         )}
       </ScrollArea>
-      <div className="p-2 border-t border-border/30 shrink-0">
-        <Button variant="ghost" size="sm" className="h-7 text-xs gap-1.5" onClick={onAdd}>
-          <Plus className="h-3 w-3" />
+      <div className="shrink-0 border-t border-border p-2">
+        <Button variant="ghost" size="sm" className="h-7 gap-1.5 text-xs" onClick={onAdd}>
+          <Plus className="size-3" />
           Add
         </Button>
       </div>
@@ -356,13 +356,13 @@ export function FormBodyTable({
         onAdd={() => commit([...rows, { key: "", value: "", enabled: true }])}
         placeholder={body.mode === "form-data" ? "No form fields" : "No urlencoded fields"}
       />
-      <div className="shrink-0 border-t border-border/30 px-3 py-1.5 text-[11px] text-muted-foreground">
+      <div className="shrink-0 border-t border-border px-3 py-1.5 text-[11px] text-fg-subtle">
         {body.mode === "form-data" ? (
           <span>
             Sent as <code className="font-mono">multipart/form-data</code> — text values only, no file parts.
           </span>
         ) : serialized ? (
-          <span className="font-mono truncate block text-foreground/60">{serialized}</span>
+          <span className="block truncate font-mono text-muted-foreground">{serialized}</span>
         ) : (
           <span>
             Sent as <code className="font-mono">application/x-www-form-urlencoded</code>.
@@ -384,26 +384,26 @@ function HighlightedBody({ text, query, active }: { text: string; query: string;
     activeRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [active, query]);
 
-  if (!idxs.length) return <span className="text-foreground/80">{text}</span>;
+  if (!idxs.length) return <span className="text-foreground">{text}</span>;
 
   const nodes: React.ReactNode[] = [];
   let cursor = 0;
   idxs.forEach((start, n) => {
     const end = start + query.length;
-    if (start > cursor) nodes.push(<span key={`t${cursor}`} className="text-foreground/80">{text.slice(cursor, start)}</span>);
+    if (start > cursor) nodes.push(<span key={`t${cursor}`} className="text-foreground">{text.slice(cursor, start)}</span>);
     const isActive = n === active;
     nodes.push(
       <mark
         key={`m${start}`}
         ref={isActive ? (el) => { activeRef.current = el; } : undefined}
-        className={cn("rounded-sm", isActive ? "bg-warn text-black" : "bg-warn/30 text-foreground")}
+        className={cn("rounded-sm", isActive ? "bg-warn text-background" : "bg-warn/30 text-foreground")}
       >
         {text.slice(start, end)}
       </mark>
     );
     cursor = end;
   });
-  if (cursor < text.length) nodes.push(<span key={`t${cursor}`} className="text-foreground/80">{text.slice(cursor)}</span>);
+  if (cursor < text.length) nodes.push(<span key={`t${cursor}`} className="text-foreground">{text.slice(cursor)}</span>);
   return <>{nodes}</>;
 }
 
@@ -426,8 +426,8 @@ export function ResponseBody({
 
   if (!body) {
     return (
-      <div className="flex flex-col items-center justify-center h-full text-muted-foreground/40 text-xs gap-2">
-        <AlignLeft className="h-6 w-6" />
+      <div className="flex h-full flex-col items-center justify-center gap-2 text-xs text-fg-subtle">
+        <AlignLeft className="size-6" />
         <span>No response body</span>
       </div>
     );
@@ -448,17 +448,17 @@ export function ResponseBody({
     <div className="relative h-full">
       <button
         onClick={handleCopy}
-        className="absolute top-3 right-3 z-10 text-muted-foreground hover:text-foreground transition-colors"
+        className="absolute right-3 top-3 z-10 text-fg-subtle transition-colors hover:text-foreground"
       >
-        {copied ? <Check className="h-3.5 w-3.5 text-ok" /> : <Copy className="h-3.5 w-3.5" />}
+        {copied ? <Check className="size-3.5 text-ok" /> : <Copy className="size-3.5" />}
       </button>
       <ScrollArea className="h-full">
-        <pre className="p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all">
+        <pre className="whitespace-pre-wrap break-all p-4 font-mono text-xs leading-5">
           {searching
             ? <HighlightedBody text={body} query={search!.query} active={search!.active} />
             : mode === "pretty" && isJson
               ? formatJson(parsed, 0)
-              : <span className="text-foreground/80">{body}</span>
+              : <span className="text-muted-foreground">{body}</span>
           }
         </pre>
       </ScrollArea>
@@ -470,42 +470,42 @@ export function formatJson(value: unknown, depth: number): React.ReactNode {
   const indent = "  ".repeat(depth);
   const childIndent = "  ".repeat(depth + 1);
 
-  if (value === null) return <span className="text-muted-foreground">null</span>;
-  if (typeof value === "boolean") return <span className="text-warn">{String(value)}</span>;
-  if (typeof value === "number") return <span className="text-sky-400">{value}</span>;
+  if (value === null) return <span className="text-primary">null</span>;
+  if (typeof value === "boolean") return <span className="text-primary">{String(value)}</span>;
+  if (typeof value === "number") return <span className="text-foreground">{value}</span>;
   if (typeof value === "string") return <span className="text-ok">&quot;{value}&quot;</span>;
   if (Array.isArray(value)) {
-    if (value.length === 0) return <span className="text-muted-foreground">{"[]"}</span>;
+    if (value.length === 0) return <span className="text-fg-subtle">{"[]"}</span>;
     return (
       <>
-        <span className="text-muted-foreground">{"["}</span>
+        <span className="text-fg-subtle">{"["}</span>
         {"\n"}
         {value.map((v, i) => (
           <span key={i}>
-            {childIndent}{formatJson(v, depth + 1)}{i < value.length - 1 ? <span className="text-muted-foreground">,</span> : ""}{"\n"}
+            {childIndent}{formatJson(v, depth + 1)}{i < value.length - 1 ? <span className="text-fg-subtle">,</span> : ""}{"\n"}
           </span>
         ))}
-        {indent}<span className="text-muted-foreground">{"]"}</span>
+        {indent}<span className="text-fg-subtle">{"]"}</span>
       </>
     );
   }
   if (typeof value === "object" && value !== null) {
     const entries = Object.entries(value as Record<string, unknown>);
-    if (entries.length === 0) return <span className="text-muted-foreground">{"{}"}</span>;
+    if (entries.length === 0) return <span className="text-fg-subtle">{"{}"}</span>;
     return (
       <>
-        <span className="text-muted-foreground">{"{"}</span>
+        <span className="text-fg-subtle">{"{"}</span>
         {"\n"}
         {entries.map(([k, v], i) => (
           <span key={k}>
-            {childIndent}<span className="text-violet-300">&quot;{k}&quot;</span>
-            <span className="text-muted-foreground">: </span>
+            {childIndent}<span className="text-foreground">&quot;{k}&quot;</span>
+            <span className="text-fg-subtle">: </span>
             {formatJson(v, depth + 1)}
-            {i < entries.length - 1 ? <span className="text-muted-foreground">,</span> : ""}
+            {i < entries.length - 1 ? <span className="text-fg-subtle">,</span> : ""}
             {"\n"}
           </span>
         ))}
-        {indent}<span className="text-muted-foreground">{"}"}</span>
+        {indent}<span className="text-fg-subtle">{"}"}</span>
       </>
     );
   }
@@ -556,8 +556,8 @@ export function SendModeMenu({
         className={cn(
           "inline-flex h-9 shrink-0 cursor-pointer select-none items-center gap-1.5 rounded-md border px-2.5 text-xs outline-none transition-colors focus-visible:ring-1 focus-visible:ring-ring",
           effective === "browser"
-            ? "border-warn/40 bg-warn/10 text-warn"
-            : "border-border bg-muted/30 text-muted-foreground hover:text-foreground",
+            ? "border-transparent bg-warn/12 text-warn"
+            : "border-border bg-elev-3 text-muted-foreground hover:border-border-strong hover:text-foreground",
           className,
         )}
         title={
@@ -566,40 +566,40 @@ export function SendModeMenu({
             : "Where the request is sent from"
         }
       >
-        {effective === "browser" ? <MonitorSmartphone className="h-3.5 w-3.5" /> : <Server className="h-3.5 w-3.5" />}
+        {effective === "browser" ? <MonitorSmartphone className="size-3.5" /> : <Server className="size-3.5" />}
         {effective === "browser" ? "Browser" : "Server"}
-        {mode === "auto" && <span className="text-[10px] opacity-60">auto</span>}
-        <ChevronDown className="h-3 w-3 shrink-0" />
+        {mode === "auto" && <span className="text-[11px] opacity-60">auto</span>}
+        <ChevronDown className="size-3 shrink-0" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80">
         <DropdownMenuItem onClick={() => onChange("auto")} className="flex-col items-start gap-0.5 py-2 cursor-pointer">
           <span className="flex items-center gap-1.5 text-xs font-medium">
-            <Wand2 className="h-3.5 w-3.5" />
+            <Wand2 className="size-3.5" />
             Automatic
-            {mode === "auto" && <Check className="h-3 w-3 text-ok" />}
+            {mode === "auto" && <Check className="size-3 text-ok" />}
           </span>
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-[11px] text-fg-subtle">
             localhost and private addresses go from this browser, because nothing else can reach them.
             Everything else goes through the server.
           </span>
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onChange("server")} className="flex-col items-start gap-0.5 py-2 cursor-pointer">
           <span className="flex items-center gap-1.5 text-xs font-medium">
-            <Server className="h-3.5 w-3.5" />
+            <Server className="size-3.5" />
             Always the server
-            {mode === "server" && <Check className="h-3 w-3 text-ok" />}
+            {mode === "server" && <Check className="size-3 text-ok" />}
           </span>
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-[11px] text-fg-subtle">
             No CORS — the proxy has no origin. Cannot reach your own machine or a private network.
           </span>
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onChange("browser")} className="flex-col items-start gap-0.5 py-2 cursor-pointer">
           <span className="flex items-center gap-1.5 text-xs font-medium">
-            <MonitorSmartphone className="h-3.5 w-3.5" />
+            <MonitorSmartphone className="size-3.5" />
             Always this browser
-            {mode === "browser" && <Check className="h-3 w-3 text-ok" />}
+            {mode === "browser" && <Check className="size-3 text-ok" />}
           </span>
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-[11px] text-fg-subtle">
             Reaches localhost and your LAN. The target must allow this page with CORS headers.
           </span>
         </DropdownMenuItem>
@@ -613,7 +613,7 @@ export function SendModeMenu({
 function AuthRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-3">
-      <span className="text-xs text-muted-foreground w-24 shrink-0">{label}</span>
+      <span className="w-24 shrink-0 text-[11px] text-fg-subtle">{label}</span>
       {children}
     </div>
   );
@@ -632,19 +632,17 @@ export function AuthEditor({
   return (
     <ScrollArea className="flex-1">
       <div className="p-4 space-y-4">
-        {note && <div className="text-[11px] text-muted-foreground">{note}</div>}
+        {note && <div className="text-[11px] text-fg-subtle">{note}</div>}
         <div className="flex items-center gap-3">
-          <span className="text-xs text-muted-foreground w-24 shrink-0">Auth type</span>
-          <div className="flex gap-2 flex-wrap">
+          <span className="w-24 shrink-0 text-[11px] text-fg-subtle">Auth type</span>
+          <div className="flex flex-wrap gap-1.5">
             {AUTH_TYPES.map((t) => (
               <button
                 key={t.type}
                 onClick={() => onChange(authForType(t.type))}
                 className={cn(
-                  "text-xs px-3 py-1.5 rounded border transition-colors",
-                  auth.type === t.type
-                    ? "bg-primary/10 border-primary/30 text-primary font-medium"
-                    : "border-border text-muted-foreground hover:text-foreground"
+                  "rounded-md px-2 py-1 text-xs transition-colors duration-200",
+                  auth.type === t.type ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground"
                 )}
               >
                 {t.label}
@@ -654,18 +652,18 @@ export function AuthEditor({
         </div>
 
         {auth.type === "none" && (
-          <p className="text-xs text-muted-foreground/60">This request does not use authentication.</p>
+          <p className="text-xs text-fg-subtle">This request does not use authentication.</p>
         )}
 
         {auth.type === "bearer" && (
           <AuthRow label="Token">
             <div className="flex items-center gap-2 flex-1">
-              <Lock className="h-3 w-3 text-muted-foreground shrink-0" />
+              <Lock className="size-3 shrink-0 text-fg-subtle" />
               <Input
                 value={auth.token ?? ""}
                 onChange={(e) => onChange({ type: "bearer", token: e.target.value })}
                 placeholder="Bearer token or {{token}}"
-                className="font-mono text-xs h-8"
+                className="h-8 text-xs"
                 spellCheck={false}
               />
             </div>
@@ -679,7 +677,7 @@ export function AuthEditor({
                 value={auth.username ?? ""}
                 onChange={(e) => onChange({ ...auth, username: e.target.value })}
                 placeholder="username or {{user}}"
-                className="font-mono text-xs h-8"
+                className="h-8 text-xs"
                 spellCheck={false}
               />
             </AuthRow>
@@ -689,7 +687,7 @@ export function AuthEditor({
                 value={auth.password ?? ""}
                 onChange={(e) => onChange({ ...auth, password: e.target.value })}
                 placeholder="password or {{pass}}"
-                className="font-mono text-xs h-8"
+                className="h-8 text-xs"
                 spellCheck={false}
               />
             </AuthRow>
@@ -703,7 +701,7 @@ export function AuthEditor({
                 value={auth.key ?? ""}
                 onChange={(e) => onChange({ ...auth, key: e.target.value })}
                 placeholder="X-API-Key"
-                className="font-mono text-xs h-8"
+                className="h-8 text-xs"
                 spellCheck={false}
               />
             </AuthRow>
@@ -712,7 +710,7 @@ export function AuthEditor({
                 value={auth.value ?? ""}
                 onChange={(e) => onChange({ ...auth, value: e.target.value })}
                 placeholder="{{api_key}}"
-                className="font-mono text-xs h-8"
+                className="h-8 text-xs"
                 spellCheck={false}
               />
             </AuthRow>
@@ -735,7 +733,7 @@ export function AuthEditor({
                 value={auth.accessToken ?? ""}
                 onChange={(e) => onChange({ ...auth, accessToken: e.target.value })}
                 placeholder="{{access_token}}"
-                className="font-mono text-xs h-8"
+                className="h-8 text-xs"
                 spellCheck={false}
               />
             </AuthRow>
@@ -744,20 +742,20 @@ export function AuthEditor({
                 value={auth.tokenUrl ?? ""}
                 onChange={(e) => onChange({ ...auth, tokenUrl: e.target.value })}
                 placeholder="https://idp/oauth/token"
-                className="font-mono text-xs h-8"
+                className="h-8 text-xs"
                 spellCheck={false}
               />
             </AuthRow>
             <div className="grid grid-cols-2 gap-3">
               <AuthRow label="Client ID">
-                <Input value={auth.clientId ?? ""} onChange={(e) => onChange({ ...auth, clientId: e.target.value })} className="font-mono text-xs h-8" spellCheck={false} />
+                <Input value={auth.clientId ?? ""} onChange={(e) => onChange({ ...auth, clientId: e.target.value })} className="h-8 text-xs" spellCheck={false} />
               </AuthRow>
               <AuthRow label="Secret">
-                <Input type="password" value={auth.clientSecret ?? ""} onChange={(e) => onChange({ ...auth, clientSecret: e.target.value })} className="font-mono text-xs h-8" spellCheck={false} />
+                <Input type="password" value={auth.clientSecret ?? ""} onChange={(e) => onChange({ ...auth, clientSecret: e.target.value })} className="h-8 text-xs" spellCheck={false} />
               </AuthRow>
             </div>
             <AuthRow label="Scope">
-              <Input value={auth.scope ?? ""} onChange={(e) => onChange({ ...auth, scope: e.target.value })} placeholder="read write" className="font-mono text-xs h-8" spellCheck={false} />
+              <Input value={auth.scope ?? ""} onChange={(e) => onChange({ ...auth, scope: e.target.value })} placeholder="read write" className="h-8 text-xs" spellCheck={false} />
             </AuthRow>
           </>
         )}

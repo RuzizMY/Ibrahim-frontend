@@ -10,17 +10,16 @@
 // being blocked", while the per-request read is the expensive one and only answers
 // "why was *this* visitor blocked". Clicking a facet filters both.
 
-import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState, FilterChips, Frame, Panel, Pill } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { useCloudflareThreats } from "@/hooks/api/useCloudflare";
 import type { CfAnalyticsRange, CfThreatFacet, ThreatsQuery } from "@/lib/api/endpoints/cloudflare";
 import { ANALYTICS_RANGES } from "@/lib/api/endpoints/cloudflare";
 import { cn } from "@/lib/utils";
 import { AlertTriangle, ShieldCheck, X } from "lucide-react";
-import { CF_ACCENT, formatCount } from "./shared";
+import { INLINE_CHIPS, Notice, formatCount } from "./shared";
 
 /** Facet → the filter key it sets. `source` is informational only — Cloudflare's
  *  firewall filter has no product dimension, so those rows are not clickable. */
@@ -41,8 +40,8 @@ interface ThreatFilters {
 
 /** Cloudflare's actions, worst to mildest — a block and a log are not the same event. */
 const ACTION_TONE: Record<string, string> = {
-  block: "text-destructive",
-  drop: "text-destructive",
+  block: "text-error",
+  drop: "text-error",
   challenge: "text-warn",
   "managed challenge": "text-warn",
   managed_challenge: "text-warn",
@@ -67,10 +66,13 @@ export function ThreatsTable({
   accountId,
   zoneId,
   host,
+  crumbs,
 }: {
   accountId: string;
   zoneId: string;
   host?: string;
+  /** Frame breadcrumb; defaults to `cloudflare / threats`. */
+  crumbs?: ReactNode[];
 }) {
   const [range, setRange] = useState<CfAnalyticsRange>("24h");
   const [filters, setFilters] = useState<ThreatFilters>({});
@@ -96,40 +98,34 @@ export function ThreatsTable({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-0.5 rounded-md bg-muted p-0.5">
-          {ANALYTICS_RANGES.map((r) => (
-            <button
-              key={r}
-              onClick={() => setRange(r)}
-              className={cn(
-                "rounded px-2.5 py-1 text-xs transition-all",
-                range === r ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
-              )}
-            >
-              {r}
-            </button>
-          ))}
-        </div>
-        <Button size="sm" variant={showEvents ? "secondary" : "outline"} onClick={() => setShowEvents((v) => !v)}>
+    <Frame
+      crumbs={crumbs ?? ["cloudflare", host ?? "zone", "threats"]}
+      right={
+        <Button size="xs" variant={showEvents ? "secondary" : "outline"} onClick={() => setShowEvents((v) => !v)}>
           {showEvents ? "Hide individual events" : "Show individual events"}
         </Button>
-      </div>
+      }
+    >
+      <FilterChips
+        options={ANALYTICS_RANGES.map((r) => ({ value: r, label: r }))}
+        value={range}
+        onChange={setRange}
+        className={INLINE_CHIPS}
+      />
 
       {activeFilters.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-muted-foreground">Filtered by</span>
+          <span className="text-[11px] text-fg-subtle">Filtered by</span>
           {activeFilters.map(([key, value]) => (
-            <button key={key} onClick={() => setFilters((p) => ({ ...p, [key]: undefined }))}>
-              <Badge variant="outline" className="gap-1 border-border/60">
-                <span className="text-muted-foreground">{key}</span>
-                <span className="font-mono">{value}</span>
+            <button key={key} type="button" onClick={() => setFilters((p) => ({ ...p, [key]: undefined }))}>
+              <Pill className="gap-1 text-[11px] hover:border-border-strong">
+                <span className="text-fg-subtle">{key}</span>
+                <span className="text-foreground">{value}</span>
                 <X className="h-3 w-3" />
-              </Badge>
+              </Pill>
             </button>
           ))}
-          <Button size="sm" variant="ghost" onClick={() => setFilters({})}>
+          <Button size="xs" variant="ghost" onClick={() => setFilters({})}>
             Clear
           </Button>
         </div>
@@ -142,54 +138,47 @@ export function ThreatsTable({
         onRetry={() => query.refetch()}
       >
         {data && (
-          <div className="space-y-6">
+          <div className="space-y-3">
             {data.clamped && (
-              <div className="flex items-start gap-2 rounded-lg border border-warn/30 bg-warn/8 px-3 py-2 text-xs text-warn">
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>
-                  {data.clamped.plan} keeps {data.clamped.retentionDays} days of firewall events, so{" "}
-                  {data.clamped.requested} is not available — showing {data.clamped.granted}.
-                </span>
-              </div>
+              <Notice tone="warn" icon={<AlertTriangle />}>
+                {data.clamped.plan} keeps {data.clamped.retentionDays} days of firewall events, so{" "}
+                {data.clamped.requested} is not available — showing {data.clamped.granted}.
+              </Notice>
             )}
 
-            <Card>
-              <CardContent className="flex flex-wrap items-baseline gap-3 p-4">
-                <span className="text-2xl font-bold tracking-tight">{formatCount(data.total)}</span>
-                <span className="text-sm text-muted-foreground">
-                  firewall events in the last {data.range}
-                  {host ? ` on ${host}` : ""}
-                  {activeFilters.length > 0 ? " matching this filter" : ""}
-                </span>
-              </CardContent>
-            </Card>
+            <div className="flex flex-wrap items-baseline gap-2">
+              <span className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {formatCount(data.total)}
+              </span>
+              <span className="text-[13px] text-muted-foreground">
+                firewall events in the last {data.range}
+                {host ? ` on ${host}` : ""}
+                {activeFilters.length > 0 ? " matching this filter" : ""}
+              </span>
+            </div>
 
             {data.total === 0 ? (
-              <Card>
-                <CardContent className="flex flex-col items-center gap-2 py-14 text-center">
-                  <ShieldCheck className="h-7 w-7 text-ok" />
-                  <p className="text-sm font-medium">Nothing was challenged or blocked</p>
-                  <p className="max-w-sm text-xs text-muted-foreground">
+              <EmptyState
+                icon={<ShieldCheck />}
+                title="Nothing was challenged or blocked"
+                description={
+                  <>
                     Either {host ?? "this zone"} saw no hostile traffic in the window, or no firewall
                     rule matched. Rules are edited on the zone&apos;s Firewall tab.
-                  </p>
-                </CardContent>
-              </Card>
+                  </>
+                }
+              />
             ) : (
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {facetMeta.map((facet) => (
-                  <Card key={facet.id}>
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm">{facet.label}</CardTitle>
-                      {facet.filter === null && (
-                        <CardDescription className="text-[11px]">
-                          Which Cloudflare product acted.
-                        </CardDescription>
-                      )}
-                    </CardHeader>
-                    <CardContent className="space-y-1 pt-0">
+                  <Panel
+                    key={facet.id}
+                    title={facet.label}
+                    meta={facet.filter === null ? "which Cloudflare product acted" : undefined}
+                  >
+                    <div className="space-y-0.5">
                       {(data.facets[facet.id] ?? []).length === 0 && (
-                        <p className="py-3 text-xs text-muted-foreground">No data</p>
+                        <p className="py-3 text-xs text-fg-subtle">No data</p>
                       )}
                       {(data.facets[facet.id] ?? []).map((row) => {
                         const filterKey = facet.filter;
@@ -197,19 +186,19 @@ export function ThreatsTable({
                         const content = (
                           <>
                             <div
-                              className="absolute inset-y-0 left-0 rounded-sm"
-                              style={{ width: `${row.share * 100}%`, background: `${CF_ACCENT}1f` }}
+                              className="absolute inset-y-0 left-0 rounded-sm bg-elev-3"
+                              style={{ width: `${row.share * 100}%` }}
                             />
                             <span
                               className={cn(
                                 "relative flex-1 truncate px-2 py-1 text-xs",
-                                facet.id === "action" ? actionTone(row.key) : "",
-                                facet.id === "rule" || facet.id === "host" ? "font-mono" : "",
+                                facet.id === "action" ? actionTone(row.key) : "text-muted-foreground",
+                                isActive && facet.id !== "action" && "text-foreground",
                               )}
                             >
                               {row.label}
                             </span>
-                            <span className="relative shrink-0 px-2 text-xs font-medium">
+                            <span className="relative shrink-0 px-2 tabular-nums text-xs text-foreground">
                               {formatCount(row.count)}
                             </span>
                           </>
@@ -217,12 +206,12 @@ export function ThreatsTable({
                         return filterKey ? (
                           <button
                             key={row.key}
+                            type="button"
                             onClick={() => toggleFilter(filterKey, row.key)}
                             className={cn(
-                              "relative flex w-full items-center rounded-sm text-left",
-                              isActive && "ring-1 ring-inset",
+                              "relative flex w-full items-center rounded-sm text-left transition-colors duration-200 hover:bg-elev-3/60",
+                              isActive && "ring-1 ring-inset ring-primary/60",
                             )}
-                            style={isActive ? { borderColor: CF_ACCENT, color: CF_ACCENT } : undefined}
                           >
                             {content}
                           </button>
@@ -232,82 +221,74 @@ export function ThreatsTable({
                           </div>
                         );
                       })}
-                    </CardContent>
-                  </Card>
+                    </div>
+                  </Panel>
                 ))}
               </div>
             )}
 
             {showEvents && (
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">Events</CardTitle>
-                  <CardDescription className="text-xs">
-                    Newest first. The Ray ID is the handle Cloudflare support asks for.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
-                      <thead className="text-muted-foreground">
-                        <tr className="border-b border-border/60">
-                          <th className="px-4 py-2 text-left font-medium">When</th>
-                          <th className="px-4 py-2 text-left font-medium">Action</th>
-                          <th className="px-4 py-2 text-left font-medium">Client</th>
-                          <th className="px-4 py-2 text-left font-medium">Request</th>
-                          <th className="px-4 py-2 text-left font-medium">Rule</th>
+              <Panel
+                title="Events"
+                meta="newest first · the Ray ID is the handle Cloudflare support asks for"
+              >
+                <div className="-mx-3.5 -mb-3.5 overflow-x-auto border-t border-border">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-b border-border text-left text-[11px] text-fg-subtle">
+                        <th className="px-3 py-2 font-normal sm:px-4">when</th>
+                        <th className="px-3 py-2 font-normal sm:px-4">action</th>
+                        <th className="px-3 py-2 font-normal sm:px-4">client</th>
+                        <th className="px-3 py-2 font-normal sm:px-4">request</th>
+                        <th className="px-3 py-2 font-normal sm:px-4">rule</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {(data.events ?? []).map((e, i) => (
+                        <tr key={`${e.rayId ?? "ray"}-${i}`} className="align-top hover:bg-elev-3">
+                          <td className="whitespace-nowrap px-3 py-2 tabular-nums text-fg-subtle sm:px-4">
+                            {e.ts ? new Date(e.ts).toLocaleTimeString() : "—"}
+                          </td>
+                          <td className={cn("whitespace-nowrap px-3 py-2 sm:px-4", actionTone(e.action))}>
+                            {e.action.replace(/_/g, " ")}
+                          </td>
+                          <td className="px-3 py-2 sm:px-4">
+                            <span className="tabular-nums text-foreground">{e.clientIp || "—"}</span>
+                            {e.country && <span className="ml-1.5 text-fg-subtle">{e.country}</span>}
+                            {e.userAgent && (
+                              <p className="max-w-[22rem] truncate text-[11px] text-fg-subtle">{e.userAgent}</p>
+                            )}
+                          </td>
+                          <td className="px-3 py-2 sm:px-4">
+                            <span className="text-fg-subtle">{e.method ?? ""}</span>{" "}
+                            <span className="break-all text-foreground">
+                              {e.host ?? ""}
+                              {e.path ?? ""}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2 sm:px-4">
+                            <span className="tabular-nums text-muted-foreground">{e.ruleId ?? "—"}</span>
+                            <p className="text-[11px] text-fg-subtle">{e.source}</p>
+                          </td>
                         </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border/40">
-                        {(data.events ?? []).map((e, i) => (
-                          <tr key={`${e.rayId ?? "ray"}-${i}`} className="align-top">
-                            <td className="whitespace-nowrap px-4 py-2 text-muted-foreground">
-                              {e.ts ? new Date(e.ts).toLocaleTimeString() : "—"}
-                            </td>
-                            <td className={cn("whitespace-nowrap px-4 py-2", actionTone(e.action))}>
-                              {e.action.replace(/_/g, " ")}
-                            </td>
-                            <td className="px-4 py-2">
-                              <span className="font-mono">{e.clientIp || "—"}</span>
-                              {e.country && (
-                                <span className="ml-1.5 text-muted-foreground">{e.country}</span>
-                              )}
-                              {e.userAgent && (
-                                <p className="max-w-[22rem] truncate text-[11px] text-muted-foreground">
-                                  {e.userAgent}
-                                </p>
-                              )}
-                            </td>
-                            <td className="px-4 py-2">
-                              <span className="text-muted-foreground">{e.method ?? ""}</span>{" "}
-                              <span className="font-mono">{e.host ?? ""}{e.path ?? ""}</span>
-                            </td>
-                            <td className="px-4 py-2">
-                              <span className="font-mono text-muted-foreground">{e.ruleId ?? "—"}</span>
-                              <p className="text-[11px] text-muted-foreground">{e.source}</p>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    {(data.events ?? []).length === 0 && (
-                      <p className="px-4 py-6 text-center text-xs text-muted-foreground">
-                        No events matched.
-                      </p>
-                    )}
-                    {data.truncated && (
-                      <p className="px-4 py-3 text-[11px] text-muted-foreground">
-                        Showing the newest {(data.events ?? []).length} events — narrow the range or
-                        add a filter to see further back.
-                      </p>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
+                      ))}
+                    </tbody>
+                  </table>
+                  {(data.events ?? []).length === 0 && (
+                    <p className="px-4 py-6 text-center text-xs text-fg-subtle">No events matched.</p>
+                  )}
+                  {data.truncated && (
+                    <p className="border-t border-border px-3 py-2 tabular-nums text-[11px] text-fg-subtle sm:px-4">
+                      Showing the newest {(data.events ?? []).length} events — narrow the range or add a
+                      filter to see further back.
+                    </p>
+                  )}
+                </div>
+              </Panel>
             )}
           </div>
         )}
       </QueryState>
-    </div>
+    </Frame>
   );
 }

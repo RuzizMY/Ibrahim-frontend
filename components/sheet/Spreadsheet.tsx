@@ -437,50 +437,50 @@ export function Spreadsheet({
   return (
     <div className="flex flex-col h-full min-h-0">
       {/* Toolbar */}
-      <div className="flex items-center gap-1 border-b border-border bg-card px-2 py-1.5 shrink-0 overflow-x-auto">
-        <ToolBtn label="Insert row" onClick={() => shiftCells("row", sel.r, 1)} icon={<Rows3 className="h-3.5 w-3.5" />} />
-        <ToolBtn label="Delete row" onClick={() => shiftCells("row", sel.r, -1)} icon={<Trash2 className="h-3.5 w-3.5" />} />
+      <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-card px-2 py-1.5">
+        <ToolBtn label="Insert row" onClick={() => shiftCells("row", sel.r, 1)} icon={<Rows3 className="size-3.5" />} />
+        <ToolBtn label="Delete row" onClick={() => shiftCells("row", sel.r, -1)} icon={<Trash2 className="size-3.5" />} />
         <Sep />
-        <ToolBtn label="Insert column" onClick={() => shiftCells("col", sel.c, 1)} icon={<Columns3 className="h-3.5 w-3.5" />} />
+        <ToolBtn label="Insert column" onClick={() => shiftCells("col", sel.c, 1)} icon={<Columns3 className="size-3.5" />} />
         <ToolBtn
           label="Delete column"
           onClick={() => shiftCells("col", sel.c, -1)}
-          icon={<Trash2 className="h-3.5 w-3.5 rotate-90" />}
+          icon={<Trash2 className="size-3.5 rotate-90" />}
         />
         <Sep />
         <ToolBtn
           label="Bold"
           active={selFormat.bold}
           onClick={() => applyFormat({ bold: !selFormat.bold })}
-          icon={<Bold className="h-3.5 w-3.5" />}
+          icon={<Bold className="size-3.5" />}
         />
         <ToolBtn
           label="Italic"
           active={selFormat.italic}
           onClick={() => applyFormat({ italic: !selFormat.italic })}
-          icon={<Italic className="h-3.5 w-3.5" />}
+          icon={<Italic className="size-3.5" />}
         />
         <ToolBtn
           label="Align left"
           active={selFormat.align === "left"}
           onClick={() => applyFormat({ align: "left" })}
-          icon={<AlignLeft className="h-3.5 w-3.5" />}
+          icon={<AlignLeft className="size-3.5" />}
         />
         <ToolBtn
           label="Align center"
           active={selFormat.align === "center"}
           onClick={() => applyFormat({ align: "center" })}
-          icon={<AlignCenter className="h-3.5 w-3.5" />}
+          icon={<AlignCenter className="size-3.5" />}
         />
         <ToolBtn
           label="Align right"
           active={selFormat.align === "right"}
           onClick={() => applyFormat({ align: "right" })}
-          icon={<AlignRight className="h-3.5 w-3.5" />}
+          icon={<AlignRight className="size-3.5" />}
         />
         <Sep />
-        <ToolBtn label="Fill down (⌘D)" onClick={fillDown} icon={<ArrowDownToLine className="h-3.5 w-3.5" />} />
-        <ToolBtn label="Copy (⌘C)" onClick={copySelection} icon={<Copy className="h-3.5 w-3.5" />} />
+        <ToolBtn label="Fill down (⌘D)" onClick={fillDown} icon={<ArrowDownToLine className="size-3.5" />} />
+        <ToolBtn label="Copy (⌘C)" onClick={copySelection} icon={<Copy className="size-3.5" />} />
         <div className="ml-auto flex items-center gap-1 shrink-0">
           <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5" onClick={() => onChange({ ...doc, rowCount: doc.rowCount + 50 })}>
             +50 rows
@@ -488,18 +488,18 @@ export function Spreadsheet({
           <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5" onClick={() => onChange({ ...doc, colCount: doc.colCount + 5 })}>
             +5 cols
           </Button>
-          <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5" onClick={exportCsv}>
-            <Download className="h-3.5 w-3.5" /> CSV
+          <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={exportCsv}>
+            <Download className="size-3.5" /> CSV
           </Button>
         </div>
       </div>
 
       {/* Formula bar */}
-      <div className="flex items-center gap-2 border-b border-border bg-card px-2 py-1.5 shrink-0">
-        <span className="w-16 shrink-0 rounded border border-border bg-muted/40 px-2 py-0.5 text-center font-mono text-xs">
+      <div className="flex shrink-0 items-center gap-2 border-b border-border bg-card px-2 py-1.5">
+        <span className="w-16 shrink-0 rounded-md border border-border bg-elev-2 px-2 py-0.5 text-center tabular-nums text-xs text-foreground">
           {selRef}
         </span>
-        <span className="font-mono text-xs text-muted-foreground shrink-0">fx</span>
+        <span className="shrink-0 font-mono text-xs italic text-fg-subtle">fx</span>
         <Input
           key={`${selRef}-${editing ? "edit" : "view"}`}
           className="h-7 font-mono text-xs"
@@ -530,13 +530,13 @@ export function Spreadsheet({
         onPaste={onPaste}
         onScroll={(e) => setScrollTop((e.target as HTMLDivElement).scrollTop)}
         onMouseUp={() => setDragging(false)}
-        className="flex-1 min-h-0 overflow-auto outline-none select-none"
+        className="min-h-0 flex-1 select-none overflow-auto bg-card outline-none"
       >
         <div style={{ width: totalWidth }} className="relative">
           {/* Column headers */}
-          <div className="sticky top-0 z-20 flex bg-card" style={{ height: HEAD_H }}>
+          <div className="sticky top-0 z-20 flex bg-elev-2" style={{ height: HEAD_H }}>
             <div
-              className="sticky left-0 z-30 shrink-0 border-b border-r border-border bg-card"
+              className="sticky left-0 z-30 shrink-0 border-b border-r border-border bg-elev-2"
               style={{ width: NUM_W, height: HEAD_H }}
             />
             {cols.map((c) => (
@@ -547,15 +547,15 @@ export function Spreadsheet({
                   setAnchor({ r: doc.rowCount - 1, c });
                 }}
                 className={cn(
-                  "relative shrink-0 border-b border-r border-border bg-card text-center text-[11px] font-medium leading-[28px] cursor-pointer",
-                  c >= range.c1 && c <= range.c2 ? "text-primary bg-primary/10" : "text-muted-foreground",
+                  "relative shrink-0 cursor-pointer border-b border-r border-border text-center text-[11px] font-medium leading-[28px] transition-colors duration-200",
+                  c >= range.c1 && c <= range.c2 ? "bg-elev-3 text-foreground" : "bg-elev-2 text-fg-subtle hover:text-foreground",
                 )}
                 style={{ width: width(c), height: HEAD_H }}
               >
                 {colName(c)}
                 <div
                   onMouseDown={(e) => startResize(c, e)}
-                  className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize hover:bg-primary/40"
+                  className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize hover:bg-primary/50"
                 />
               </div>
             ))}
@@ -571,8 +571,8 @@ export function Spreadsheet({
                   setAnchor({ r, c: doc.colCount - 1 });
                 }}
                 className={cn(
-                  "sticky left-0 z-10 shrink-0 border-b border-r border-border bg-card text-center font-mono text-[11px] leading-[26px] tabular-nums cursor-pointer",
-                  r >= range.r1 && r <= range.r2 ? "text-primary bg-primary/10" : "text-muted-foreground/60",
+                  "sticky left-0 z-10 shrink-0 cursor-pointer border-b border-r border-border text-center text-[11px] leading-[26px] tabular-nums transition-colors duration-200",
+                  r >= range.r1 && r <= range.r2 ? "bg-elev-3 text-foreground" : "bg-elev-2 text-fg-subtle hover:text-foreground",
                 )}
                 style={{ width: NUM_W, height: ROW_H }}
               >
@@ -602,11 +602,11 @@ export function Spreadsheet({
                     }}
                     onDoubleClick={() => beginEdit({ r, c })}
                     className={cn(
-                      "relative shrink-0 border-b border-r border-border/60 px-1.5 font-mono text-xs leading-[26px] truncate",
-                      inRange && !isCursor && "bg-primary/10",
-                      isCursor && "outline outline-2 -outline-offset-1 outline-primary z-10 bg-background",
-                      cell.error && "text-destructive",
-                      fmt.bold && "font-bold",
+                      "relative shrink-0 truncate border-b border-r border-border px-1.5 text-xs leading-[26px] tabular-nums text-muted-foreground",
+                      inRange && !isCursor && "bg-primary/8 text-foreground",
+                      isCursor && "z-10 bg-elev-2 text-foreground outline outline-2 -outline-offset-1 outline-primary",
+                      cell.error && "text-error",
+                      fmt.bold && "font-semibold text-foreground",
                       fmt.italic && "italic",
                       fmt.align === "center" && "text-center",
                       fmt.align === "right" && "text-right",
@@ -634,7 +634,7 @@ export function Spreadsheet({
                             cancel();
                           }
                         }}
-                        className="absolute inset-0 z-20 w-full bg-background px-1.5 font-mono text-xs outline outline-2 -outline-offset-1 outline-primary"
+                        className="absolute inset-0 z-20 w-full bg-elev-2 px-1.5 text-xs tabular-nums text-foreground outline outline-2 -outline-offset-1 outline-primary"
                       />
                     ) : (
                       text
@@ -650,8 +650,8 @@ export function Spreadsheet({
       </div>
 
       {/* Status bar */}
-      <div className="flex items-center gap-4 border-t border-border bg-card px-3 py-1.5 text-[11px] text-muted-foreground shrink-0">
-        <span className="font-mono">
+      <div className="flex shrink-0 items-center gap-4 border-t border-border bg-card px-3 py-1.5 tabular-nums text-[11px] text-fg-subtle">
+        <span className="text-muted-foreground">
           {multi ? `${cellRef(range.r1, range.c1)}:${cellRef(range.r2, range.c2)}` : selRef}
         </span>
         {multi && (
@@ -690,7 +690,7 @@ function ToolBtn({
       size="icon"
       title={label}
       onClick={onClick}
-      className={cn("h-7 w-7 shrink-0", active && "bg-primary/15 text-primary")}
+      className={cn("size-7 shrink-0 text-fg-subtle hover:text-foreground", active && "bg-elev-3 text-foreground")}
     >
       {icon}
     </Button>

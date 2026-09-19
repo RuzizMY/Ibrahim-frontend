@@ -117,7 +117,7 @@ function ViewFrame({
                 convert.mutate(sourceId);
               }
             }}
-            className="flex shrink-0 items-center gap-1 rounded-md border border-border/60 px-2 py-0.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+            className="flex shrink-0 items-center gap-1 rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground hover:bg-elev-3 hover:text-foreground disabled:opacity-50"
           >
             {convert.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Database className="h-3.5 w-3.5" />}
             Convert to database
@@ -129,7 +129,7 @@ function ViewFrame({
             contentEditable={false}
             disabled={createPage.isPending}
             onClick={() => void onCreate()}
-            className="flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+            className="flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-xs text-muted-foreground hover:bg-elev-3 hover:text-foreground disabled:opacity-50"
           >
             <Plus className="h-3.5 w-3.5" />
             New
@@ -138,17 +138,17 @@ function ViewFrame({
       </div>
 
       {convert.error && (
-        <p contentEditable={false} className="text-xs text-destructive">
+        <p contentEditable={false} className="text-xs text-error">
           Could not convert: {convert.error.message}
         </p>
       )}
 
       {/* the body is UI, not document: keep ProseMirror's selection out of it */}
-      <div contentEditable={false} className="rounded-lg border border-border/60 bg-card/40 p-1">
+      <div contentEditable={false} className="rounded-lg border border-border bg-card p-1">
         {error ? (
-          <p className="px-3 py-6 text-center text-xs text-destructive">Could not load the pages for this view.</p>
+          <p className="px-3 py-6 text-center text-xs text-error">Could not load the pages for this view.</p>
         ) : isLoading ? (
-          <div className="h-24 animate-pulse rounded-md bg-muted/40" />
+          <div className="h-24 animate-pulse rounded-md bg-elev-2" />
         ) : (
           <Body
             config={config}

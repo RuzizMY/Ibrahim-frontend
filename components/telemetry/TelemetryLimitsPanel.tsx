@@ -16,25 +16,13 @@
 // Elasticsearch actually applied, since a retention that never reached a stream is a promise
 // nothing keeps — and what share of agentless traces this workspace keeps.
 
-import { useState } from "react";
-import {
-  AlertTriangle,
-  Archive,
-  BarChart3,
-  Filter,
-  Gauge,
-  Loader2,
-  Plus,
-  ShieldCheck,
-  Tags,
-  Trash2,
-} from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { AlertTriangle, BarChart3, ChevronDown, ChevronRight, Loader2, Plus, ShieldCheck, Trash2 } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
-import { Badge } from "@/components/ui/badge";
+import { EmptyState, Frame, KpiTile, Meta, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   usePutTelemetryDropLabels,
@@ -55,6 +43,7 @@ import type {
   TelemetrySignalName,
 } from "@/lib/api/endpoints/telemetry";
 import { useAuthStore } from "@/lib/auth-store";
+import { cn } from "@/lib/utils";
 
 const SIGNALS: TelemetrySignalName[] = ["logs", "traces", "metrics"];
 
@@ -87,7 +76,7 @@ function useIsWorkspaceAdmin(): boolean {
 
 export function TelemetryLimitsPanel() {
   return (
-    <div className="space-y-6 p-8">
+    <div className="max-w-4xl space-y-3 p-6">
       <UsageCard />
       <RetentionCard />
       <SamplingCard />
@@ -97,23 +86,61 @@ export function TelemetryLimitsPanel() {
   );
 }
 
-// ─── usage ────────────────────────────────────────────────────────────────────
+// ─── shared chrome ───────────────────────────────────────────────────────────
 
-function LimitSource({ limit }: { limit: ResolvedTelemetryLimit }) {
+/** Tinted notice — status is the tint, never a coloured card. */
+function Notice({ tone, children }: { tone: "warn" | "error"; children: ReactNode }) {
   return (
-    <span className="text-[10px] text-muted-foreground">
-      {limit.source === "workspace" ? "set for this workspace" : "deployment default"}
-    </span>
+    <p
+      className={cn(
+        "flex items-start gap-2 rounded-md px-2.5 py-2 text-xs",
+        tone === "warn" ? "bg-warn/12 text-warn" : "bg-error/12 text-error",
+      )}
+    >
+      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+      <span>{children}</span>
+    </p>
   );
 }
 
-function Meter({ used, limit }: { used: number; limit: number | null }) {
-  if (limit === null) return <div className="h-1.5 rounded-full bg-muted" />;
-  const pct = Math.min(100, (used / limit) * 100);
-  const tone = pct >= 100 ? "bg-destructive" : pct >= 80 ? "bg-warn" : "bg-primary";
+/** Full-bleed table inside a Frame body. */
+function FrameTable({ children }: { children: ReactNode }) {
   return (
-    <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-      <div className={`h-full ${tone}`} style={{ width: `${pct}%` }} />
+    <div className="-mx-3 overflow-x-auto border-t border-border sm:-mx-4">
+      <table className="w-full text-xs">{children}</table>
+    </div>
+  );
+}
+
+const th = "px-3 py-2 font-normal sm:px-4";
+const td = "px-3 py-2 sm:px-4";
+
+function AdminOnly({ what }: { what: string }) {
+  return (
+    <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
+      <ShieldCheck className="size-3.5 text-fg-subtle" />
+      Only a workspace admin can change {what}.
+    </p>
+  );
+}
+
+// ─── usage ────────────────────────────────────────────────────────────────────
+
+function limitSourceLabel(limit: ResolvedTelemetryLimit): string {
+  return limit.source === "workspace" ? "set for this workspace" : "deployment default";
+}
+
+/** Usage against a limit: bg-elev-3 track, ok → warn at 80% → error at 100%. */
+function Meter({ used, limit }: { used: number; limit: number | null }) {
+  if (limit === null) return <div className="h-1.5 rounded-full bg-elev-3" />;
+  const pct = Math.min(100, (used / limit) * 100);
+  const tone = pct >= 100 ? "bg-error" : pct >= 80 ? "bg-warn" : "bg-ok";
+  return (
+    <div className="h-1.5 overflow-hidden rounded-full bg-elev-3">
+      <div
+        className={cn("h-full rounded-full transition-[width] duration-700 ease-out-expo", tone)}
+        style={{ width: `${pct}%` }}
+      />
     </div>
   );
 }
@@ -128,124 +155,104 @@ function UsageCard() {
   return (
     <QueryState isLoading={q.isLoading} isError={q.isError} error={q.error} onRetry={() => q.refetch()}>
       {data && today && (
-        <Card className="max-w-4xl">
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle className="flex items-center gap-2 text-sm">
-                <Gauge className="h-4 w-4" />
-                Ingest today
-              </CardTitle>
-              {data.enforced ? (
-                <Badge variant="outline" className="border-ok text-ok">
-                  limits enforced
-                </Badge>
-              ) : (
-                <Badge variant="outline" className="border-warn text-warn">
-                  counting only — nothing is refused
-                </Badge>
-              )}
-            </div>
-            <CardDescription className="text-xs">
-              Decoded bytes and records across every ingest path — OTLP over HTTP or gRPC, and plain
-              log batches. The day resets at 00:00 UTC.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="space-y-1.5">
-              <div className="flex items-baseline justify-between text-xs">
-                <span className="font-medium">
-                  {formatBytes(today.bytes)}
-                  <span className="text-muted-foreground">
-                    {" "}
-                    of {data.limits.bytesPerDay.value === null ? "unlimited" : formatBytes(data.limits.bytesPerDay.value)}
-                  </span>
+        <Frame
+          crumbs={["telemetry", "ingest today"]}
+          right={
+            data.enforced ? (
+              <StatusPill status="ok">limits enforced</StatusPill>
+            ) : (
+              <StatusPill status="warn">counting only — nothing is refused</StatusPill>
+            )
+          }
+        >
+          <p className="text-[13px] text-muted-foreground">
+            Decoded bytes and records across every ingest path — OTLP over HTTP or gRPC, and plain log batches. The
+            day resets at 00:00 UTC.
+          </p>
+
+          <div className="space-y-1.5">
+            <div className="flex items-baseline justify-between gap-3 text-xs">
+              <span className="font-medium tabular-nums text-foreground">
+                {formatBytes(today.bytes)}
+                <span className="font-normal text-fg-subtle">
+                  {" "}
+                  of {data.limits.bytesPerDay.value === null ? "unlimited" : formatBytes(data.limits.bytesPerDay.value)}
                 </span>
-                <LimitSource limit={data.limits.bytesPerDay} />
-              </div>
-              <Meter used={today.bytes} limit={data.limits.bytesPerDay.value} />
+              </span>
+              <span className="text-[11px] text-fg-subtle">{limitSourceLabel(data.limits.bytesPerDay)}</span>
             </div>
+            <Meter used={today.bytes} limit={data.limits.bytesPerDay.value} />
+          </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
-              {SIGNALS.map((signal) => (
-                <div key={signal} className="rounded-md border border-border/60 p-3">
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{signal}</p>
-                  <p className="mt-1 text-lg font-semibold tabular-nums">{formatBytes(today.signals[signal].bytes)}</p>
-                  <p className="text-xs text-muted-foreground tabular-nums">
-                    {formatCount(today.signals[signal].records)} records
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            <div className="grid gap-3 text-xs sm:grid-cols-3">
-              <LimitLine
-                label="Records per second, per signal"
-                limit={data.limits.recordsPerSecond}
-                render={formatCount}
+          <div className="grid gap-3 sm:grid-cols-3">
+            {SIGNALS.map((signal) => (
+              <KpiTile
+                key={signal}
+                label={signal}
+                value={formatBytes(today.signals[signal].bytes)}
+                hint={`${formatCount(today.signals[signal].records)} records`}
               />
-              <LimitLine label="Bytes per second, per signal" limit={data.limits.bytesPerSecond} render={formatBytes} />
-              <LimitLine label="Metric series per day (soft)" limit={data.limits.metricSeriesPerDay} render={formatCount} />
-            </div>
+            ))}
+          </div>
 
-            {refusedToday > 0 && (
-              <p className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                {formatCount(refusedToday)} batch{refusedToday === 1 ? " was" : "es were"} refused today (
-                {describeCounts(today.refused)}). Shippers retry after the delay they were given.
-              </p>
-            )}
-            {wouldToday > 0 && (
-              <p className="flex items-start gap-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn">
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                {formatCount(wouldToday)} batch{wouldToday === 1 ? " was" : "es were"} over a limit today (
-                {describeCounts(today.wouldRefuse)}) and admitted because enforcement is off. Once it is on, these get
-                429.
-              </p>
-            )}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <LimitLine label="Records per second, per signal" limit={data.limits.recordsPerSecond} render={formatCount} />
+            <LimitLine label="Bytes per second, per signal" limit={data.limits.bytesPerSecond} render={formatBytes} />
+            <LimitLine label="Metric series per day (soft)" limit={data.limits.metricSeriesPerDay} render={formatCount} />
+          </div>
 
-            {data.days.length > 1 && (
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead className="text-left text-muted-foreground">
-                    <tr className="border-b border-border/60">
-                      <th className="py-1.5 font-medium">Day (UTC)</th>
+          {refusedToday > 0 && (
+            <Notice tone="error">
+              {formatCount(refusedToday)} batch{refusedToday === 1 ? " was" : "es were"} refused today (
+              {describeCounts(today.refused)}). Shippers retry after the delay they were given.
+            </Notice>
+          )}
+          {wouldToday > 0 && (
+            <Notice tone="warn">
+              {formatCount(wouldToday)} batch{wouldToday === 1 ? " was" : "es were"} over a limit today (
+              {describeCounts(today.wouldRefuse)}) and admitted because enforcement is off. Once it is on, these get
+              429.
+            </Notice>
+          )}
+
+          {data.days.length > 1 && (
+            <FrameTable>
+              <thead>
+                <tr className="border-b border-border text-left text-[11px] text-fg-subtle">
+                  <th className={th}>day (utc)</th>
+                  {SIGNALS.map((s) => (
+                    <th key={s} className={cn(th, "text-right")}>
+                      {s}
+                    </th>
+                  ))}
+                  <th className={cn(th, "text-right")}>total</th>
+                  <th className={cn(th, "text-right")}>over limit</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.days.map((day) => {
+                  const over = totalOf(day.refused) + totalOf(day.wouldRefuse);
+                  return (
+                    <tr key={day.day} className="border-b border-border last:border-b-0">
+                      <td className={cn(td, "tabular-nums text-foreground")}>{day.day}</td>
                       {SIGNALS.map((s) => (
-                        <th key={s} className="py-1.5 text-right font-medium capitalize">
-                          {s}
-                        </th>
+                        <td key={s} className={cn(td, "text-right tabular-nums text-muted-foreground")}>
+                          {formatBytes(day.signals[s].bytes)}
+                        </td>
                       ))}
-                      <th className="py-1.5 text-right font-medium">Total</th>
-                      <th className="py-1.5 text-right font-medium">Over limit</th>
+                      <td className={cn(td, "text-right tabular-nums text-foreground")}>{formatBytes(day.bytes)}</td>
+                      <td className={cn(td, "text-right tabular-nums", over ? "text-warn" : "text-muted-foreground")}>
+                        {formatCount(over)}
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {data.days.map((day) => {
-                      const over = totalOf(day.refused) + totalOf(day.wouldRefuse);
-                      return (
-                        <tr key={day.day} className="border-b border-border/40 last:border-0">
-                          <td className="py-1.5 font-mono">{day.day}</td>
-                          {SIGNALS.map((s) => (
-                            <td key={s} className="py-1.5 text-right tabular-nums text-muted-foreground">
-                              {formatBytes(day.signals[s].bytes)}
-                            </td>
-                          ))}
-                          <td className="py-1.5 text-right tabular-nums">{formatBytes(day.bytes)}</td>
-                          <td className={`py-1.5 text-right tabular-nums ${over ? "text-warn" : "text-muted-foreground"}`}>
-                            {formatCount(over)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
+                  );
+                })}
+              </tbody>
+            </FrameTable>
+          )}
 
-            <p className="text-[11px] text-muted-foreground">
-              Limits are set by whoever operates this deployment, not from this page.
-            </p>
-          </CardContent>
-        </Card>
+          <p className="text-[11px] text-fg-subtle">Limits are set by whoever operates this deployment, not from this page.</p>
+        </Frame>
       )}
     </QueryState>
   );
@@ -270,10 +277,12 @@ function LimitLine({
   render: (n: number) => string;
 }) {
   return (
-    <div className="rounded-md border border-border/60 px-3 py-2">
-      <p className="text-muted-foreground">{label}</p>
-      <p className="font-medium tabular-nums">{limit.value === null ? "unlimited" : render(limit.value)}</p>
-      <LimitSource limit={limit} />
+    <div className="rounded-lg border border-border bg-elev-2 px-3.5 py-2.5">
+      <p className="truncate text-[11px] text-fg-subtle">{label}</p>
+      <p className="mt-1 text-sm font-medium tabular-nums text-foreground">
+        {limit.value === null ? "unlimited" : render(limit.value)}
+      </p>
+      <p className="text-[11px] text-fg-subtle">{limitSourceLabel(limit)}</p>
     </div>
   );
 }
@@ -297,23 +306,15 @@ function formatRetention(value: string | null): string {
 
 function AppliedBadge({ configured, applied }: { configured: string | null; applied: AppliedLifecycle }) {
   if (!applied.exists) {
-    return (
-      <Badge variant="outline" className="border-border/60 text-[10px] text-muted-foreground">
-        stream not created yet
-      </Badge>
-    );
+    return <StatusPill status="neutral">stream not created yet</StatusPill>;
   }
   if (applied.managed && applied.retention === configured) {
-    return (
-      <Badge variant="outline" className="border-ok text-[10px] text-ok">
-        applied
-      </Badge>
-    );
+    return <StatusPill status="ok">applied</StatusPill>;
   }
   return (
-    <Badge variant="outline" className="border-warn text-[10px] text-warn">
+    <StatusPill status="warn">
       {applied.managed ? `cluster says ${formatRetention(applied.retention)}` : "not applied"}
-    </Badge>
+    </StatusPill>
   );
 }
 
@@ -324,89 +325,81 @@ function RetentionCard() {
   return (
     <QueryState isLoading={q.isLoading} isError={q.isError} error={q.error} onRetry={() => q.refetch()}>
       {data && (
-        <Card className="max-w-4xl">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <Archive className="h-4 w-4" />
-              Retention
-            </CardTitle>
-            <CardDescription className="text-xs">
-              How long each signal is kept before Elasticsearch deletes it. Set by whoever operates this deployment;
-              the right-hand column is what the cluster reports, not what was asked for.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {!data.reachable && (
-              <p className="flex items-start gap-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn">
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                Elasticsearch is unreachable, so what is actually applied cannot be read right now.
-              </p>
-            )}
-            {data.reachable && !data.supported && (
-              <p className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                Elasticsearch {data.esVersion ?? "(unknown version)"} has no data stream lifecycle — it needs{" "}
-                {data.minVersion} or later. Nothing below expires; documents are kept until deleted by hand.
-              </p>
-            )}
+        <Frame
+          crumbs={["telemetry", "retention"]}
+          right={data.esVersion ? <Meta parts={[`elasticsearch ${data.esVersion}`]} /> : undefined}
+        >
+          <p className="text-[13px] text-muted-foreground">
+            How long each signal is kept before Elasticsearch deletes it. Set by whoever operates this deployment; the
+            right-hand column is what the cluster reports, not what was asked for.
+          </p>
+          {!data.reachable && (
+            <Notice tone="warn">
+              Elasticsearch is unreachable, so what is actually applied cannot be read right now.
+            </Notice>
+          )}
+          {data.reachable && !data.supported && (
+            <Notice tone="error">
+              Elasticsearch {data.esVersion ?? "(unknown version)"} has no data stream lifecycle — it needs{" "}
+              {data.minVersion} or later. Nothing below expires; documents are kept until deleted by hand.
+            </Notice>
+          )}
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead className="text-left text-muted-foreground">
-                  <tr className="border-b border-border/60">
-                    <th className="py-1.5 font-medium">Signal</th>
-                    <th className="py-1.5 font-medium">Stream</th>
-                    <th className="py-1.5 font-medium">Kept for</th>
-                    <th className="py-1.5 text-right font-medium">In the cluster</th>
+          <FrameTable>
+            <thead>
+              <tr className="border-b border-border text-left text-[11px] text-fg-subtle">
+                <th className={th}>signal</th>
+                <th className={th}>stream</th>
+                <th className={th}>kept for</th>
+                <th className={cn(th, "text-right")}>in the cluster</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.signals.map((row) => {
+                // this workspace's logs may live in a tier stream rather than the default one
+                const tier =
+                  row.signal === "logs" && data.logs.stream !== row.stream
+                    ? data.tiers.find((t) => t.stream === data.logs.stream)
+                    : undefined;
+                const stream = tier?.stream ?? row.stream;
+                const configured = tier ? tier.tier : row.configured;
+                const applied = tier?.applied ?? row.applied;
+                return (
+                  <tr key={row.signal} className="border-b border-border last:border-b-0">
+                    <td className={cn(td, "capitalize text-foreground")}>{row.signal}</td>
+                    <td className={cn(td, "text-muted-foreground")}>{stream}</td>
+                    <td className={cn(td, "tabular-nums text-muted-foreground")}>{formatRetention(configured)}</td>
+                    <td className={cn(td, "text-right")}>
+                      {data.reachable && data.supported ? (
+                        <AppliedBadge configured={configured} applied={applied} />
+                      ) : (
+                        <span className="text-fg-subtle">—</span>
+                      )}
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {data.signals.map((row) => {
-                    // this workspace's logs may live in a tier stream rather than the default one
-                    const tier = row.signal === "logs" && data.logs.stream !== row.stream
-                      ? data.tiers.find((t) => t.stream === data.logs.stream)
-                      : undefined;
-                    const stream = tier?.stream ?? row.stream;
-                    const configured = tier ? tier.tier : row.configured;
-                    const applied = tier?.applied ?? row.applied;
-                    return (
-                      <tr key={row.signal} className="border-b border-border/40 last:border-0">
-                        <td className="py-1.5 capitalize">{row.signal}</td>
-                        <td className="py-1.5 font-mono text-muted-foreground">{stream}</td>
-                        <td className="py-1.5 tabular-nums">{formatRetention(configured)}</td>
-                        <td className="py-1.5 text-right">
-                          {data.reachable && data.supported ? (
-                            <AppliedBadge configured={configured} applied={applied} />
-                          ) : (
-                            <span className="text-muted-foreground">—</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                );
+              })}
+            </tbody>
+          </FrameTable>
 
-            {data.logs.tier && !data.logs.tierUnknown && (
-              <p className="text-[11px] text-muted-foreground">
-                This workspace is on the <span className="font-mono">{data.logs.tier}</span> log tier. A tier change
-                applies to logs written from then on; lines already stored expire on their old stream&apos;s schedule.
-              </p>
-            )}
-            {data.logs.tierUnknown && (
-              <p className="flex items-start gap-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn">
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                This workspace is assigned the log tier &ldquo;{data.logs.tier}&rdquo;, which this deployment does not
-                define ({data.tiers.map((t) => t.tier).join(", ") || "no tiers"}). Its logs go to the default stream
-                until the tier is corrected.
-              </p>
-            )}
-            <p className="text-[11px] text-muted-foreground">
-              Keeping data past these windows is an Elasticsearch snapshot to object storage, run by the operator.
+          {data.logs.tier && !data.logs.tierUnknown && (
+            <p className="text-[11px] text-fg-subtle">
+              This workspace is on the <span className="text-muted-foreground">{data.logs.tier}</span> log tier. A tier
+              change applies to logs written from then on; lines already stored expire on their old stream&apos;s
+              schedule.
             </p>
-          </CardContent>
-        </Card>
+          )}
+          {data.logs.tierUnknown && (
+            <Notice tone="warn">
+              This workspace is assigned the log tier &ldquo;{data.logs.tier}&rdquo;, which this deployment does not
+              define ({data.tiers.map((t) => t.tier).join(", ") || "no tiers"}). Its logs go to the default stream until
+              the tier is corrected.
+            </Notice>
+          )}
+          <p className="text-[11px] text-fg-subtle">
+            Keeping data past these windows is an Elasticsearch snapshot to object storage, run by the operator.
+          </p>
+        </Frame>
       )}
     </QueryState>
   );
@@ -440,77 +433,65 @@ function SamplingCard() {
   return (
     <QueryState isLoading={q.isLoading} isError={q.isError} error={q.error} onRetry={() => q.refetch()}>
       {q.data && (
-        <Card className="max-w-4xl">
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle className="flex items-center gap-2 text-sm">
-                <Filter className="h-4 w-4" />
-                Trace sampling — apps without an agent
-              </CardTitle>
-              {current === null || current >= 100 ? (
-                <Badge variant="outline" className="border-border/60 text-muted-foreground">
-                  every trace kept
-                </Badge>
-              ) : (
-                <Badge variant="outline" className="border-warn text-warn">
-                  keeping {current}% + errors
-                </Badge>
-              )}
-            </div>
-            <CardDescription className="text-xs">
-              Applies to spans an application sends straight to Ibrahim with a token. A trace is kept or left out as a
-              whole, and every span with an error status is always kept. Each stored span records the rate it was kept
-              at (<span className="font-mono">sample_rate</span>), so counts can be scaled back up.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {isAdmin ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <Input
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={value}
-                  onChange={(e) => setDraft(e.target.value)}
-                  placeholder="100"
-                  className="h-8 w-28 text-xs"
-                  aria-label="Percent of traces to keep"
-                />
-                <span className="text-xs text-muted-foreground">% of traces kept</span>
+        <Frame
+          crumbs={["telemetry", "trace sampling", "apps without an agent"]}
+          right={
+            current === null || current >= 100 ? (
+              <StatusPill status="neutral">every trace kept</StatusPill>
+            ) : (
+              <StatusPill status="warn">keeping {current}% + errors</StatusPill>
+            )
+          }
+        >
+          <p className="text-[13px] text-muted-foreground">
+            Applies to spans an application sends straight to Ibrahim with a token. A trace is kept or left out as a
+            whole, and every span with an error status is always kept. Each stored span records the rate it was kept
+            at (<code className="font-mono text-xs text-foreground">sample_rate</code>), so counts can be scaled back
+            up.
+          </p>
+          {isAdmin ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                value={value}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="100"
+                className="h-8 w-28 text-xs tabular-nums"
+                aria-label="Percent of traces to keep"
+              />
+              <span className="text-xs text-muted-foreground">% of traces kept</span>
+              <Button
+                size="sm"
+                className="h-8 text-xs"
+                disabled={!valid || pct === current || putSampling.isPending}
+                onClick={() => save(pct)}
+              >
+                {putSampling.isPending && <Loader2 className="size-3.5 animate-spin" />}
+                Save
+              </Button>
+              {current !== null && (
                 <Button
                   size="sm"
+                  variant="outline"
                   className="h-8 text-xs"
-                  disabled={!valid || pct === current || putSampling.isPending}
-                  onClick={() => save(pct)}
+                  disabled={putSampling.isPending}
+                  onClick={() => save(null)}
                 >
-                  {putSampling.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  Save
+                  Keep everything
                 </Button>
-                {current !== null && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8 text-xs"
-                    disabled={putSampling.isPending}
-                    onClick={() => save(null)}
-                  >
-                    Keep everything
-                  </Button>
-                )}
-              </div>
-            ) : (
-              <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Only a workspace admin can change sampling.
-              </p>
-            )}
-            <p className="text-[11px] text-muted-foreground">
-              What this cannot do: keep a whole trace because one of its spans was slow. That needs every span held
-              until the trace ends, and the plane does not buffer. Hosts running the agent sample on the host instead,
-              where slow traces can be kept — Infrastructure → a node → Collectors → Trace sampling.
-            </p>
-          </CardContent>
-        </Card>
+              )}
+            </div>
+          ) : (
+            <AdminOnly what="sampling" />
+          )}
+          <p className="text-[11px] text-fg-subtle">
+            What this cannot do: keep a whole trace because one of its spans was slow. That needs every span held until
+            the trace ends, and the plane does not buffer. Hosts running the agent sample on the host instead, where
+            slow traces can be kept — Infrastructure → a node → Collectors → Trace sampling.
+          </p>
+        </Frame>
       )}
     </QueryState>
   );
@@ -536,68 +517,60 @@ function CardinalityCard() {
   return (
     <QueryState isLoading={q.isLoading} isError={q.isError} error={q.error} onRetry={() => q.refetch()}>
       {data && (
-        <Card className="max-w-4xl">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <BarChart3 className="h-4 w-4" />
-              Metric cardinality
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Estimated distinct series today (UTC {data.day}). A label whose values are ids — a request, a
-              session, a user — turns one metric into one series per request. Estimates are within about 1%.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-1.5">
-              <div className="flex items-baseline justify-between text-xs">
-                <span className="font-medium tabular-nums">
-                  {formatCount(data.estimate)} series
-                  <span className="text-muted-foreground">
-                    {" "}
-                    · soft limit {data.limit === null ? "none" : formatCount(data.limit)}
-                  </span>
+        <Frame
+          crumbs={["telemetry", "metric cardinality"]}
+          right={<Meta parts={[`utc ${data.day}`, `${formatCount(data.trackedMetrics)} metrics`]} />}
+        >
+          <p className="text-[13px] text-muted-foreground">
+            Estimated distinct series today. A label whose values are ids — a request, a session, a user — turns one
+            metric into one series per request. Estimates are within about 1%.
+          </p>
+          <div className="space-y-1.5">
+            <div className="flex items-baseline justify-between gap-3 text-xs">
+              <span className="font-medium tabular-nums text-foreground">
+                {formatCount(data.estimate)} series
+                <span className="font-normal text-fg-subtle">
+                  {" "}
+                  · soft limit {data.limit === null ? "none" : formatCount(data.limit)}
                 </span>
-                <span className="text-[10px] text-muted-foreground">{formatCount(data.trackedMetrics)} metrics</span>
-              </div>
-              <Meter used={data.estimate} limit={data.limit} />
+              </span>
             </div>
+            <Meter used={data.estimate} limit={data.limit} />
+          </div>
 
-            {data.exceeded && (
-              <p className="flex items-start gap-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn">
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                Past the soft limit. Nothing is dropped automatically — an estimate cannot tell which series is the
-                new one. Drop a label below that should not be a dimension.
-              </p>
-            )}
-            {data.overflow && (
-              <p className="text-[11px] text-muted-foreground">
-                More metric names arrived today than are tracked individually; the rest share one estimate.
-              </p>
-            )}
+          {data.exceeded && (
+            <Notice tone="warn">
+              Past the soft limit. Nothing is dropped automatically — an estimate cannot tell which series is the new
+              one. Drop a label below that should not be a dimension.
+            </Notice>
+          )}
+          {data.overflow && (
+            <p className="text-[11px] text-fg-subtle">
+              More metric names arrived today than are tracked individually; the rest share one estimate.
+            </p>
+          )}
 
-            {data.metrics.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 rounded-md border border-dashed border-border/60 px-3 py-8 text-center">
-                <BarChart3 className="h-5 w-5 text-muted-foreground" />
-                <p className="text-sm font-medium">No metrics today</p>
-                <p className="text-xs text-muted-foreground">
-                  Series are counted as OTLP metrics arrive; host charts from the agent heartbeat are not included.
-                </p>
-              </div>
-            ) : (
-              <div className="divide-y divide-border/40 rounded-md border border-border/60">
-                {data.metrics.map((metric) => (
-                  <MetricRow
-                    key={metric.metric}
-                    metric={metric}
-                    canDrop={isAdmin}
-                    pending={putRules.isPending}
-                    onDrop={drop}
-                  />
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+          {data.metrics.length === 0 ? (
+            <EmptyState
+              icon={<BarChart3 />}
+              title="No metrics today"
+              description="Series are counted as OTLP metrics arrive; host charts from the agent heartbeat are not included."
+              className="py-10"
+            />
+          ) : (
+            <div className="-mx-3 divide-y divide-border border-t border-border sm:-mx-4">
+              {data.metrics.map((metric) => (
+                <MetricRow
+                  key={metric.metric}
+                  metric={metric}
+                  canDrop={isAdmin}
+                  pending={putRules.isPending}
+                  onDrop={drop}
+                />
+              ))}
+            </div>
+          )}
+        </Frame>
       )}
     </QueryState>
   );
@@ -618,50 +591,57 @@ function MetricRow({
   const [open, setOpen] = useState(suspects > 0);
 
   return (
-    <div className="px-3 py-2">
-      <button type="button" className="flex w-full items-center gap-3 text-left" onClick={() => setOpen((v) => !v)}>
-        <code className="flex-1 truncate font-mono text-xs">
-          {metric.metric === "__overflow__" ? "(untracked metric names)" : metric.metric}
-        </code>
-        {suspects > 0 && (
-          <Badge variant="outline" className="border-warn text-[10px] text-warn">
-            {suspects} id-like label{suspects === 1 ? "" : "s"}
-          </Badge>
+    <div>
+      <button
+        type="button"
+        className="flex h-9 w-full items-center gap-3 px-3 text-left text-xs transition-colors duration-200 hover:bg-elev-3 sm:px-4"
+        onClick={() => setOpen((v) => !v)}
+      >
+        {open ? (
+          <ChevronDown className="size-3.5 shrink-0 text-fg-subtle" />
+        ) : (
+          <ChevronRight className="size-3.5 shrink-0 text-fg-subtle" />
         )}
-        <span className="text-xs tabular-nums text-muted-foreground">{formatCount(metric.series)} series</span>
+        <span className="min-w-0 flex-1 truncate text-foreground">
+          {metric.metric === "__overflow__" ? "(untracked metric names)" : metric.metric}
+        </span>
+        {suspects > 0 && (
+          <StatusPill status="warn">
+            {suspects} id-like label{suspects === 1 ? "" : "s"}
+          </StatusPill>
+        )}
+        <span className="shrink-0 text-[11px] tabular-nums text-fg-subtle">{formatCount(metric.series)} series</span>
       </button>
 
       {open && metric.labels.length > 0 && (
-        <div className="mt-2 overflow-x-auto">
+        <div className="overflow-x-auto border-t border-border bg-elev-2">
           <table className="w-full text-xs">
-            <thead className="text-left text-muted-foreground">
-              <tr>
-                <th className="py-1 font-medium">Label</th>
-                <th className="py-1 text-right font-medium">Values</th>
-                <th className="py-1 pl-4 font-medium">Sample</th>
-                <th className="py-1" />
+            <thead>
+              <tr className="border-b border-border text-left text-[11px] text-fg-subtle">
+                <th className={th}>label</th>
+                <th className={cn(th, "text-right")}>values</th>
+                <th className={th}>sample</th>
+                <th className={th} />
               </tr>
             </thead>
             <tbody>
               {metric.labels.map((label) => (
-                <tr key={label.key} className="border-t border-border/30">
-                  <td className="py-1.5 font-mono">{label.key}</td>
-                  <td className="py-1.5 text-right tabular-nums">{formatCount(label.values)}</td>
-                  <td className="max-w-[16rem] truncate py-1.5 pl-4 font-mono text-muted-foreground" title={label.sample.join("\n")}>
+                <tr key={label.key} className="border-b border-border last:border-b-0">
+                  <td className={cn(td, "text-foreground")}>{label.key}</td>
+                  <td className={cn(td, "text-right tabular-nums text-muted-foreground")}>{formatCount(label.values)}</td>
+                  <td className={cn(td, "max-w-[16rem] truncate text-fg-subtle")} title={label.sample.join("\n")}>
                     {label.sample.slice(0, 2).join(", ")}
                   </td>
-                  <td className="py-1.5 text-right">
+                  <td className={cn(td, "text-right")}>
                     <div className="flex items-center justify-end gap-2">
                       {label.dropped ? (
-                        <Badge variant="outline" className="border-border/60 text-[10px] text-muted-foreground">
-                          dropped
-                        </Badge>
+                        <StatusPill status="neutral">dropped</StatusPill>
                       ) : (
                         <>
                           {label.suspect && (
-                            <Badge variant="outline" className="border-warn text-[10px] text-warn">
+                            <StatusPill status="warn">
                               {label.reason === "name" ? "id-shaped name" : "id-shaped values"}
-                            </Badge>
+                            </StatusPill>
                           )}
                           {canDrop && label.suspect && (
                             <Button
@@ -718,85 +698,88 @@ function DropRulesCard() {
 
   return (
     <QueryState isLoading={q.isLoading} isError={q.isError} error={q.error} onRetry={() => q.refetch()}>
-      <Card className="max-w-4xl">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <Tags className="h-4 w-4" />
-            Label drop rules
-          </CardTitle>
-          <CardDescription className="text-xs">
-            A matching label is removed at ingest, before the point is counted or stored — the metric keeps arriving,
-            aggregated over that label. It applies to new data only; nothing already stored changes.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {isAdmin ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                value={metric}
-                onChange={(e) => setMetric(e.target.value)}
-                placeholder="metric or glob — http.server.*"
-                className="h-8 min-w-[14rem] flex-1 font-mono text-xs"
-                spellCheck={false}
-              />
-              <Input
-                value={label}
-                onChange={(e) => setLabel(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    add();
-                  }
-                }}
-                placeholder="label — request_id"
-                className="h-8 w-48 font-mono text-xs"
-                spellCheck={false}
-              />
-              <Button size="sm" className="h-8 gap-1.5 text-xs" onClick={add} disabled={putRules.isPending}>
-                {putRules.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-                Add rule
-              </Button>
-            </div>
-          ) : (
-            <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Only a workspace admin can change drop rules.
-            </p>
-          )}
+      <Frame
+        crumbs={["telemetry", "label drop rules"]}
+        right={<Meta parts={[`${rules.length} rule${rules.length === 1 ? "" : "s"}`]} />}
+      >
+        <p className="text-[13px] text-muted-foreground">
+          A matching label is removed at ingest, before the point is counted or stored — the metric keeps arriving,
+          aggregated over that label. It applies to new data only; nothing already stored changes.
+        </p>
+        {isAdmin ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              value={metric}
+              onChange={(e) => setMetric(e.target.value)}
+              placeholder="metric or glob — http.server.*"
+              className="h-8 min-w-[14rem] flex-1 text-xs"
+              spellCheck={false}
+            />
+            <Input
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  add();
+                }
+              }}
+              placeholder="label — request_id"
+              className="h-8 w-48 text-xs"
+              spellCheck={false}
+            />
+            <Button size="sm" className="h-8 gap-1.5 text-xs" onClick={add} disabled={putRules.isPending}>
+              {putRules.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
+              Add rule
+            </Button>
+          </div>
+        ) : (
+          <AdminOnly what="drop rules" />
+        )}
 
-          {rules.length === 0 ? (
-            <p className="rounded-md border border-dashed border-border/60 px-3 py-6 text-center text-xs text-muted-foreground">
-              No rules — every label that arrives is kept.
-            </p>
-          ) : (
-            <div className="divide-y divide-border/40 rounded-md border border-border/60">
+        {rules.length === 0 ? (
+          <p className="rounded-md border border-dashed border-border px-3 py-6 text-center text-[13px] text-muted-foreground">
+            No rules — every label that arrives is kept.
+          </p>
+        ) : (
+          <FrameTable>
+            <thead>
+              <tr className="border-b border-border text-left text-[11px] text-fg-subtle">
+                <th className={th}>metric</th>
+                <th className={th}>drops label</th>
+                <th className={th} />
+              </tr>
+            </thead>
+            <tbody>
               {rules.map((rule) => (
-                <div key={`${rule.metric} ${rule.label}`} className="flex items-center gap-3 px-3 py-2 text-xs">
-                  <code className="flex-1 truncate font-mono">{rule.metric}</code>
-                  <span className="text-muted-foreground">drops</span>
-                  <code className="w-40 truncate font-mono">{rule.label}</code>
-                  {isAdmin && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Remove rule for ${rule.label} on ${rule.metric}`}
-                      disabled={putRules.isPending}
-                      onClick={() =>
-                        save(
-                          rules.filter((r) => r !== rule),
-                          `${rule.label} is kept on ${rule.metric} again.`,
-                        )
-                      }
-                    >
-                      <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />
-                    </Button>
-                  )}
-                </div>
+                <tr key={`${rule.metric} ${rule.label}`} className="border-b border-border last:border-b-0">
+                  <td className={cn(td, "max-w-0 truncate text-foreground")}>{rule.metric}</td>
+                  <td className={cn(td, "w-48 truncate text-muted-foreground")}>{rule.label}</td>
+                  <td className={cn(td, "w-10 py-1 text-right")}>
+                    {isAdmin && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-7"
+                        aria-label={`Remove rule for ${rule.label} on ${rule.metric}`}
+                        disabled={putRules.isPending}
+                        onClick={() =>
+                          save(
+                            rules.filter((r) => r !== rule),
+                            `${rule.label} is kept on ${rule.metric} again.`,
+                          )
+                        }
+                      >
+                        <Trash2 className="size-3.5 text-fg-subtle" />
+                      </Button>
+                    )}
+                  </td>
+                </tr>
               ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            </tbody>
+          </FrameTable>
+        )}
+      </Frame>
     </QueryState>
   );
 }

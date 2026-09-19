@@ -132,11 +132,11 @@ export function ImportSpecDialog({ open, onOpenChange, apiId, onImported }: Prop
           )}
 
           <Tabs value={mode} onValueChange={(v) => setMode((v as Mode) ?? "paste")}>
-            <TabsList variant="line" className="h-8">
-              <TabsTrigger value="paste" className="text-xs px-3">Paste</TabsTrigger>
-              <TabsTrigger value="file" className="text-xs px-3">File</TabsTrigger>
-              <TabsTrigger value="url" className="text-xs px-3">URL</TabsTrigger>
-              <TabsTrigger value="git" className="text-xs px-3">Git</TabsTrigger>
+            <TabsList className="group-data-horizontal/tabs:h-8">
+              <TabsTrigger value="paste" className="flex-none px-3 text-xs">Paste</TabsTrigger>
+              <TabsTrigger value="file" className="flex-none px-3 text-xs">File</TabsTrigger>
+              <TabsTrigger value="url" className="flex-none px-3 text-xs">URL</TabsTrigger>
+              <TabsTrigger value="git" className="flex-none px-3 text-xs">Git</TabsTrigger>
             </TabsList>
 
             <TabsContent value="paste" className="pt-3">
@@ -144,7 +144,7 @@ export function ImportSpecDialog({ open, onOpenChange, apiId, onImported }: Prop
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 placeholder={"openapi: 3.0.3\ninfo:\n  title: My API\n  version: 1.0.0\npaths: {}"}
-                className="h-56 font-mono text-xs"
+                className="h-56 font-mono text-xs leading-5"
               />
             </TabsContent>
 
@@ -162,13 +162,13 @@ export function ImportSpecDialog({ open, onOpenChange, apiId, onImported }: Prop
               <button
                 type="button"
                 onClick={() => fileInput.current?.click()}
-                className="flex w-full flex-col items-center gap-2 rounded-md border border-dashed border-border/60 px-4 py-10 text-center transition-colors hover:bg-muted/50"
+                className="flex w-full flex-col items-center gap-2 rounded-lg border border-dashed border-border-strong bg-elev-2 px-4 py-10 text-center transition-colors hover:bg-elev-3"
               >
-                <FileUp className="h-5 w-5 text-muted-foreground" />
-                <span className="text-sm text-foreground">
+                <FileUp className="size-5 text-fg-subtle" />
+                <span className="text-[13px] text-foreground">
                   {filename || "Choose a .json / .yaml specification"}
                 </span>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-[11px] text-fg-subtle">
                   {content ? `${(new Blob([content]).size / 1024).toFixed(1)} KB loaded` : "Up to 5 MB"}
                 </span>
               </button>
@@ -181,7 +181,7 @@ export function ImportSpecDialog({ open, onOpenChange, apiId, onImported }: Prop
                 onChange={(e) => setUrl(e.target.value)}
                 placeholder="https://api.example.com/openapi.json"
               />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[11px] text-fg-subtle">
                 Fetched server-side through the SSRF guard. Private-range hosts need an egress
                 allowlist entry.
               </p>
@@ -221,7 +221,7 @@ export function ImportSpecDialog({ open, onOpenChange, apiId, onImported }: Prop
                   placeholder="docs/openapi.yaml"
                 />
               </div>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[11px] text-fg-subtle">
                 Public repositories only in this phase — the raw file is fetched without credentials.
               </p>
             </TabsContent>
@@ -233,7 +233,7 @@ export function ImportSpecDialog({ open, onOpenChange, apiId, onImported }: Prop
             Cancel
           </Button>
           <Button onClick={submit} disabled={importSpec.isPending}>
-            {importSpec.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {importSpec.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
             Import
           </Button>
         </DialogFooter>

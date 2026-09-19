@@ -13,9 +13,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, Check, Loader2, ScrollText, Sparkles, TriangleAlert } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Panel, StatusDot, StatusPill } from "@/components/ops";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/api/toast";
@@ -95,54 +94,54 @@ export function FailureCard({
   };
 
   return (
-    <Card className={cn("border-destructive/50", className)}>
-      <CardHeader className="space-y-2">
+    <div className={cn("surface-highlight space-y-4 rounded-lg border border-border bg-card p-4 text-[13px]", className)}>
+      <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-destructive" />
-          <CardTitle className="text-sm text-destructive">Deployment failed</CardTitle>
-          <Badge variant="outline" className="border-destructive/60 text-destructive">
+          <StatusDot status="error" />
+          <span className="text-[13px] font-medium text-foreground">Deployment failed</span>
+          <StatusPill status="error">
             {CAUSE_LABEL[failure.cause] ?? failure.cause.replace(/_/g, " ")}
-          </Badge>
+          </StatusPill>
           {failure.confidence === 0 && (
-            <span className="inline-flex items-center gap-1 text-xs text-warn">
-              <TriangleAlert className="h-3.5 w-3.5" />
+            <span className="inline-flex items-center gap-1 text-[11px] text-warn">
+              <TriangleAlert className="size-3" />
               not recognised
             </span>
           )}
-          <span className="ml-auto text-xs text-muted-foreground">
+          <span className="ml-auto tabular-nums text-[11px] text-fg-subtle">
             {new Date(failure.createdAt).toLocaleString()}
           </span>
         </div>
-        <p className="text-base text-foreground">{failure.what}</p>
-      </CardHeader>
+        <p className="text-base font-semibold text-foreground">{failure.what}</p>
+      </div>
 
-      <CardContent className="space-y-5">
+      <div className="space-y-4">
         {failure.why && (
           <Section title="What happened">
-            <p className="text-sm text-muted-foreground">{failure.why}</p>
+            <p className="text-[13px] text-muted-foreground">{failure.why}</p>
           </Section>
         )}
 
         {fix?.text && (
           <Section title="Recommended fix">
-            <p className="text-sm text-muted-foreground">{fix.text}</p>
+            <p className="text-[13px] text-muted-foreground">{fix.text}</p>
           </Section>
         )}
 
         {resolved && (
-          <div className="flex items-start gap-2 rounded-lg border border-ok/40 bg-ok/5 p-3 text-xs text-ok">
-            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <div className="flex items-start gap-2 rounded-lg border border-border bg-elev-2 p-3 text-xs text-muted-foreground">
+            <Check className="mt-0.5 size-3.5 shrink-0 text-ok" />
             <span>
               {failure.resolvedBy?.result ?? "Fix applied."}{" "}
               {failure.resolvedAt && (
-                <span className="text-ok/70">({new Date(failure.resolvedAt).toLocaleString()})</span>
+                <span className="tabular-nums text-fg-subtle">({new Date(failure.resolvedAt).toLocaleString()})</span>
               )}
             </span>
           </div>
         )}
 
         {fix?.action && !resolved && (
-          <div className="space-y-3 rounded-lg border border-border/60 p-3">
+          <Panel className="space-y-3">
             {needsValue && (
               <div className="space-y-1.5">
                 <Label htmlFor={`fix-value-${failure.id}`} className="text-xs">
@@ -155,7 +154,7 @@ export function FailureCard({
                   placeholder="Value to store for this environment"
                   autoComplete="off"
                 />
-                <p className="text-xs text-muted-foreground">
+                <p className="text-[11px] text-fg-subtle">
                   Stored for {environment?.name ?? "this environment"}. Secret-looking names are written to the
                   vault and never shown again.
                 </p>
@@ -180,47 +179,47 @@ export function FailureCard({
             <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" disabled={!canFix || autofix.isPending} onClick={runFix}>
                 {autofix.isPending ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="size-3.5 animate-spin" />
                 ) : (
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <Sparkles className="size-3.5" />
                 )}
                 {fix.label ?? "Fix Automatically"}
               </Button>
               <Button variant="outline" size="sm" render={<Link href={logsHref} />}>
-                <ScrollText className="h-3.5 w-3.5" />
+                <ScrollText className="size-3.5" />
                 View technical logs
               </Button>
             </div>
-          </div>
+          </Panel>
         )}
 
         {!fix?.action && (
           <Button variant="outline" size="sm" render={<Link href={logsHref} />}>
-            <ScrollText className="h-3.5 w-3.5" />
+            <ScrollText className="size-3.5" />
             View technical logs
           </Button>
         )}
 
         {failure.logTail.length > 0 && (
-          <details className="group rounded-lg border border-border/60">
-            <summary className="flex cursor-pointer items-center gap-2 p-3 text-xs text-muted-foreground">
-              <AlertTriangle className="h-3.5 w-3.5" />
+          <details className="group rounded-lg border border-border bg-elev-2">
+            <summary className="flex cursor-pointer items-center gap-2 p-3 text-xs text-fg-subtle transition-colors hover:text-foreground">
+              <AlertTriangle className="size-3.5" />
               What we matched on ({failure.logTail.length} lines)
             </summary>
-            <pre className="max-h-64 overflow-auto border-t border-border/60 p-3 font-mono text-[11px] leading-relaxed text-muted-foreground">
+            <pre className="max-h-64 overflow-auto border-t border-border p-3 font-mono text-[11px] leading-relaxed text-muted-foreground">
               {failure.logTail.join("\n")}
             </pre>
           </details>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{title}</h4>
+      <h4 className="text-xs font-medium text-fg-subtle">{title}</h4>
       {children}
     </div>
   );

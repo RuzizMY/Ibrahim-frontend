@@ -12,6 +12,7 @@ import { useMemo } from "react";
 import { Area, AreaChart, ResponsiveContainer } from "recharts";
 import { ArrowDown, ArrowUp, Minus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { chartLine } from "@/lib/chart-theme";
 import { deltaPercent, formatDelta, formatValue, toNumber } from "@/lib/viz-format";
 import type { PanelRenderProps } from "@/components/viz/panel-types";
 import { PanelMessage, colorAt, resolveMetric } from "./shared";
@@ -44,39 +45,44 @@ export function KpiPanel({ dataset, config, height, compact }: PanelRenderProps)
 
   return (
     <div className="flex h-full flex-col justify-center gap-2" style={{ minHeight: Math.min(height, 96) }}>
+      <p className="truncate text-[11px] text-fg-subtle">
+        {config.subtitle || metric.label}
+        {wantsCompare && previous === null && series.length === 1 && (
+          <span className="ml-1 text-fg-subtle/80">· no earlier period to compare</span>
+        )}
+      </p>
+
       <div className="flex items-baseline gap-2">
-        <span className={cn("font-semibold tabular-nums text-foreground", compact ? "text-2xl" : "text-3xl")}>
+        <span
+          className={cn(
+            "font-semibold tracking-tight tabular-nums text-foreground",
+            compact ? "text-2xl" : "text-3xl",
+          )}
+        >
           {formatValue(current, { field: metric, override: config.format })}
         </span>
         {delta !== null && (
           <span
             className={cn(
-              "flex items-center gap-0.5 text-xs font-medium",
-              good === null ? "text-muted-foreground" : good ? "text-ok" : "text-destructive",
+              "flex items-center gap-0.5 text-xs font-medium tabular-nums",
+              good === null ? "text-fg-subtle" : good ? "text-ok" : "text-error",
             )}
           >
-            {delta > 0 ? <ArrowUp className="h-3 w-3" /> : delta < 0 ? <ArrowDown className="h-3 w-3" /> : <Minus className="h-3 w-3" />}
+            {delta > 0 ? <ArrowUp className="size-3" /> : delta < 0 ? <ArrowDown className="size-3" /> : <Minus className="size-3" />}
             {formatDelta(delta)}
           </span>
         )}
       </div>
 
-      <p className="truncate text-xs text-muted-foreground">
-        {config.subtitle || metric.label}
-        {wantsCompare && previous === null && series.length === 1 && (
-          <span className="ml-1 text-muted-foreground/70">· no earlier period to compare</span>
-        )}
-      </p>
-
       {target !== undefined && targetPct !== null && (
         <div className="space-y-1">
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-elev-3">
             <div
-              className="h-full rounded-full bg-primary transition-[width]"
+              className="h-full rounded-full bg-primary transition-[width] duration-700 ease-out-expo"
               style={{ width: `${Math.max(0, Math.min(targetPct, 100))}%` }}
             />
           </div>
-          <p className="text-[10px] text-muted-foreground">
+          <p className="tabular-nums text-[11px] text-fg-subtle">
             {Math.round(targetPct)}% of target {formatValue(target, { field: metric, override: config.format })}
           </p>
         </div>
@@ -92,9 +98,8 @@ export function KpiPanel({ dataset, config, height, compact }: PanelRenderProps)
                 stroke={colorAt(0, config.colors)}
                 fill={colorAt(0, config.colors)}
                 fillOpacity={0.15}
-                strokeWidth={1.5}
+                {...chartLine}
                 isAnimationActive={false}
-                dot={false}
               />
             </AreaChart>
           </ResponsiveContainer>

@@ -9,11 +9,15 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CheckCircle2, Circle, Loader2, MessageSquare, ThumbsDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { api, isApiError } from "@/lib/api";
+import { StatusDot } from "@/components/ops";
 import { PortalShell, PortalStatusBadge, usePortal } from "@/components/portal/PortalShell";
 import { timeAgo } from "@/components/support/shared";
+
+/** Plain hairline card — white-label, no window chrome. */
+const CARD = "surface-highlight rounded-lg border border-border bg-card p-4 sm:p-5";
+const CARD_TITLE = "text-sm font-semibold text-foreground";
 
 function CaseDetail({ id }: { id: string }) {
   const qc = useQueryClient();
@@ -56,8 +60,8 @@ function CaseDetail({ id }: { id: string }) {
 
   if (caseQuery.isLoading) {
     return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+      <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+        <Loader2 className="size-4 animate-spin" /> Loading…
       </div>
     );
   }
@@ -65,7 +69,7 @@ function CaseDetail({ id }: { id: string }) {
   if (!c) {
     return (
       <div className="space-y-4">
-        <p className="text-sm text-muted-foreground">This case is not available.</p>
+        <p className="text-[13px] text-muted-foreground">This case is not available.</p>
         <Link href="/portal/support/cases">
           <Button variant="outline">Back to your cases</Button>
         </Link>
@@ -79,39 +83,36 @@ function CaseDetail({ id }: { id: string }) {
     <div className="space-y-6">
       <Link
         href="/portal/support/cases"
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        className="inline-flex items-center gap-1 text-xs text-fg-subtle transition-colors hover:text-foreground"
       >
-        <ArrowLeft className="h-4 w-4" /> Your cases
+        <ArrowLeft className="size-3.5" /> Your cases
       </Link>
 
       <div>
         <div className="flex flex-wrap items-center gap-3">
-          <span className="font-mono text-sm text-muted-foreground">{c.key}</span>
+          <span className="text-xs tabular-nums text-fg-subtle">{c.key}</span>
           <PortalStatusBadge status={c.status} />
         </div>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight">{c.title}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Opened {timeAgo(c.createdAt)}</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-balance text-foreground">{c.title}</h1>
+        <p className="mt-1 text-[13px] text-muted-foreground">Opened {timeAgo(c.createdAt)}</p>
       </div>
 
       {c.description && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm">What you told us</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="whitespace-pre-wrap text-sm text-muted-foreground">{c.description}</p>
-          </CardContent>
-        </Card>
+        <section className={CARD}>
+          <h2 className={CARD_TITLE}>What you told us</h2>
+          <p className="mt-3 whitespace-pre-wrap text-[13px] text-muted-foreground">{c.description}</p>
+        </section>
       )}
 
       {c.status === "resolved" && (
-        <Card className="border-ok/30 bg-ok/5">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Is this resolved?</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
+        <section className={CARD}>
+          <h2 className={`${CARD_TITLE} flex items-center gap-2`}>
+            <StatusDot status="ok" />
+            Is this resolved?
+          </h2>
+          <div className="mt-3 space-y-3">
             {c.resolutionSummary && (
-              <p className="whitespace-pre-wrap text-sm text-muted-foreground">{c.resolutionSummary}</p>
+              <p className="whitespace-pre-wrap text-[13px] text-muted-foreground">{c.resolutionSummary}</p>
             )}
             {rejecting ? (
               <div className="space-y-2">
@@ -141,95 +142,89 @@ function CaseDetail({ id }: { id: string }) {
                   onClick={() => confirm.mutate({ confirmed: true })}
                   disabled={confirm.isPending}
                 >
-                  <CheckCircle2 className="h-4 w-4" />
-                  <span className="ml-1">Yes, close it</span>
+                  <CheckCircle2 className="size-4" />
+                  Yes, close it
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => setRejecting(true)}>
-                  <ThumbsDown className="h-4 w-4" />
-                  <span className="ml-1">No, it is still happening</span>
+                  <ThumbsDown className="size-4" />
+                  No, it is still happening
                 </Button>
               </div>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       )}
 
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <MessageSquare className="h-4 w-4" />
-            Conversation
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <section className={CARD}>
+        <h2 className={`${CARD_TITLE} flex items-center gap-2`}>
+          <MessageSquare className="size-4 text-fg-subtle" />
+          Conversation
+        </h2>
+        <div className="mt-3 space-y-4">
           {c.messages.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No replies yet — we will be in touch.</p>
+            <p className="text-[13px] text-muted-foreground">No replies yet — we will be in touch.</p>
           ) : (
             <div className="space-y-3">
               {c.messages.map((m) => (
                 <div
                   key={m.id}
-                  className={`rounded-lg border p-3 ${
-                    m.author === "you"
-                      ? "border-border/60 bg-muted/40"
-                      : "border-primary/30 bg-primary/5"
+                  className={`rounded-lg border border-border p-3 ${
+                    m.author === "you" ? "ml-6 bg-elev-3 sm:ml-12" : "mr-6 bg-elev-2 sm:mr-12"
                   }`}
                 >
                   <div className="mb-1 flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium">{m.author === "you" ? "You" : brandName}</span>
-                    <span className="text-xs text-muted-foreground">{timeAgo(m.createdAt)}</span>
+                    <span className="text-xs font-medium text-foreground">{m.author === "you" ? "You" : brandName}</span>
+                    <span className="text-[11px] tabular-nums text-fg-subtle">{timeAgo(m.createdAt)}</span>
                   </div>
-                  <p className="whitespace-pre-wrap text-sm">{m.body}</p>
+                  <p className="whitespace-pre-wrap text-[13px] text-muted-foreground">{m.body}</p>
                 </div>
               ))}
             </div>
           )}
 
           {closed ? (
-            <p className="border-t border-border/60 pt-4 text-sm text-muted-foreground">
+            <p className="border-t border-border pt-4 text-[13px] text-muted-foreground">
               This case is closed. Open a new one if the problem comes back.
             </p>
           ) : (
-            <div className="space-y-2 border-t border-border/60 pt-4">
+            <div className="space-y-2 border-t border-border pt-4">
               <Textarea
                 rows={3}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder="Add anything that might help…"
               />
-              {error && <p className="text-sm text-destructive">{error}</p>}
+              {error && <p className="text-[13px] text-error">{error}</p>}
               <div className="flex justify-end">
                 <Button
                   size="sm"
                   onClick={() => draft.trim() && reply.mutate(draft.trim())}
                   disabled={reply.isPending || !draft.trim()}
                 >
-                  {reply.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Send reply"}
+                  {reply.isPending ? <Loader2 className="size-4 animate-spin" /> : "Send reply"}
                 </Button>
               </div>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       {showTasks && c.tasks.length > 0 && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Progress</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-1">
+        <section className={CARD}>
+          <h2 className={CARD_TITLE}>Progress</h2>
+          <ul className="mt-3 space-y-1.5">
             {c.tasks.map((task) => (
-              <div key={task.id} className="flex items-center gap-2 py-1 text-sm">
+              <li key={task.id} className="flex items-center gap-2 text-[13px]">
                 {task.done ? (
-                  <CheckCircle2 className="h-4 w-4 text-ok" />
+                  <CheckCircle2 className="size-3.5 shrink-0 text-ok" />
                 ) : (
-                  <Circle className="h-4 w-4 text-muted-foreground" />
+                  <Circle className="size-3.5 shrink-0 text-fg-subtle" />
                 )}
-                <span className={task.done ? "text-muted-foreground line-through" : ""}>{task.title}</span>
-              </div>
+                <span className={task.done ? "text-fg-subtle line-through" : "text-foreground"}>{task.title}</span>
+              </li>
             ))}
-          </CardContent>
-        </Card>
+          </ul>
+        </section>
       )}
     </div>
   );

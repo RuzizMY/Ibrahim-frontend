@@ -30,20 +30,20 @@ export function TemplateTree({
     <div>
       <div
         style={{ paddingLeft: depth * 16 + 8 }}
-        className="flex items-center gap-2 rounded-md py-1 pr-2 text-sm hover:bg-accent/30"
+        className="flex items-center gap-2 rounded-md py-1 pr-2 text-[13px] transition-colors hover:bg-elev-3"
       >
         <TemplateGlyph icon={node.icon} className="text-sm" />
         <span className="min-w-0 truncate text-foreground">{substitute(node.title, vars) || "Untitled"}</span>
         {node.isDatabase && (
-          <span className="flex shrink-0 items-center gap-1 rounded border border-primary/40 px-1.5 py-0.5 text-[10px] text-primary">
+          <span className="flex shrink-0 items-center gap-1 rounded-full border border-border bg-elev-2 px-1.5 py-0.5 text-[11px] text-muted-foreground">
             <Database className="h-3 w-3" />
             Database
           </span>
         )}
         {notable.length > 0 && (
-          <span className="shrink-0 truncate text-[10px] text-muted-foreground">{notable.join(" · ")}</span>
+          <span className="shrink-0 truncate text-[11px] text-fg-subtle">{notable.join(" · ")}</span>
         )}
-        <span className="ml-auto shrink-0 text-[10px] text-muted-foreground/70">
+        <span className="ml-auto shrink-0 text-[11px] tabular-nums text-fg-subtle">
           {node.blockCount} {node.blockCount === 1 ? "block" : "blocks"}
         </span>
       </div>

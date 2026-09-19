@@ -10,7 +10,6 @@
 import { useState } from "react";
 import { CalendarRange, Loader2, Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
@@ -23,7 +22,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "@/components/api/toast";
+import { Meta, Panel, StatusDot, StatusPill } from "@/components/ops";
 import { isApiError } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { IntervalCoverage } from "@/components/workflow/IntervalCoverage";
 import {
   useBackfills,
@@ -96,12 +97,12 @@ export function BackfillDialog({
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <CalendarRange className="h-4 w-4" />
+            <CalendarRange className="size-4 text-fg-subtle" />
             Backfill {workflowName}
           </DialogTitle>
           <DialogDescription>
             Each interval in the window becomes its own run, carrying the window of data it is
-            responsible for — so a task written against <span className="font-mono">run.interval</span> loads
+            responsible for — so a task written against <span>run.interval</span> loads
             the right day, not today.
           </DialogDescription>
         </DialogHeader>
@@ -115,7 +116,7 @@ export function BackfillDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-xs">From</Label>
+              <Label className="text-xs text-fg-subtle">From</Label>
               <Input
                 type="datetime-local"
                 value={from}
@@ -123,11 +124,11 @@ export function BackfillDialog({
                   setFrom(e.target.value);
                   setPlan(null);
                 }}
-                className="h-8 text-xs font-mono"
+                className="h-8 text-xs tabular-nums"
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">To</Label>
+              <Label className="text-xs text-fg-subtle">To</Label>
               <Input
                 type="datetime-local"
                 value={to}
@@ -135,28 +136,28 @@ export function BackfillDialog({
                   setTo(e.target.value);
                   setPlan(null);
                 }}
-                className="h-8 text-xs font-mono"
+                className="h-8 text-xs tabular-nums"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-xs">Runs at once</Label>
+              <Label className="text-xs text-fg-subtle">Runs at once</Label>
               <Input
                 type="number"
                 min={1}
                 max={32}
                 value={maxParallel}
                 onChange={(e) => setMaxParallel(Math.min(32, Math.max(1, Number(e.target.value) || 1)))}
-                className="h-8 text-xs font-mono"
+                className="h-8 text-xs tabular-nums"
               />
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[11px] text-fg-subtle">
                 The backfill&apos;s own throttle, not the workflow&apos;s.
               </p>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Order</Label>
+              <Label className="text-xs text-fg-subtle">Order</Label>
               <Button
                 variant="outline"
                 size="sm"
@@ -165,10 +166,10 @@ export function BackfillDialog({
               >
                 {newestFirst ? "Newest first" : "Oldest first"}
               </Button>
-              <p className="text-[11px] text-muted-foreground">Repair the recent data first.</p>
+              <p className="text-[11px] text-fg-subtle">Repair the recent data first.</p>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Already covered</Label>
+              <Label className="text-xs text-fg-subtle">Already covered</Label>
               <Button
                 variant="outline"
                 size="sm"
@@ -180,46 +181,50 @@ export function BackfillDialog({
               >
                 {skipExisting ? "Skip them" : "Re-run them"}
               </Button>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[11px] text-fg-subtle">
                 Intervals with a successful run.
               </p>
             </div>
           </div>
 
           {plan && (
-            <div className="rounded-md border border-border/60 bg-muted/30 p-3 space-y-2">
-              <div className="flex items-center gap-2 flex-wrap">
-                <Badge variant="outline" className="text-[10px]">
-                  {plan.totalRuns} run{plan.totalRuns === 1 ? "" : "s"}
-                </Badge>
-                {plan.alreadyCovered > 0 && (
-                  <Badge variant="outline" className="border-ok text-ok text-[10px]">
-                    {plan.alreadyCovered} already covered
-                  </Badge>
-                )}
-                {plan.truncated && (
-                  <Badge variant="outline" className="border-warn text-warn text-[10px]">
-                    capped — narrow the window
-                  </Badge>
-                )}
-              </div>
-              <div className="max-h-32 overflow-y-auto font-mono text-[11px] text-muted-foreground space-y-0.5">
+            <Panel
+              title={
+                <span className="text-2xl font-semibold tracking-tight tabular-nums">
+                  {plan.totalRuns}
+                  <span className="ml-1 text-xs font-normal text-fg-subtle">
+                    run{plan.totalRuns === 1 ? "" : "s"}
+                  </span>
+                </span>
+              }
+              meta={
+                <span className="flex items-center gap-1.5">
+                  {plan.alreadyCovered > 0 && (
+                    <StatusPill status="ok">{plan.alreadyCovered} already covered</StatusPill>
+                  )}
+                  {plan.truncated && <StatusPill status="warn">capped — narrow the window</StatusPill>}
+                </span>
+              }
+            >
+              <div className="max-h-32 space-y-0.5 overflow-y-auto tabular-nums text-[11px] text-muted-foreground">
                 {plan.intervals.slice(0, 12).map((i) => (
                   <div key={i.end}>
-                    {i.start.slice(0, 16).replace("T", " ")} → {i.end.slice(0, 16).replace("T", " ")}
+                    {i.start.slice(0, 16).replace("T", " ")}
+                    <span className="text-fg-subtle"> → </span>
+                    {i.end.slice(0, 16).replace("T", " ")}
                   </div>
                 ))}
-                {plan.totalRuns > 12 && <div>… and {plan.totalRuns - 12} more</div>}
+                {plan.totalRuns > 12 && <div className="text-fg-subtle">… and {plan.totalRuns - 12} more</div>}
               </div>
-            </div>
+            </Panel>
           )}
 
           {backfills.data && backfills.data.items.length > 0 && (
             <>
               <Separator />
               <div className="space-y-2">
-                <Label className="text-xs text-muted-foreground">Recent backfills</Label>
-                <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                <Label className="text-xs text-fg-subtle">Recent backfills</Label>
+                <div className="max-h-48 space-y-1.5 overflow-y-auto">
                   {backfills.data.items.map((b) => (
                     <BackfillRow key={b.id} workflowId={workflowId} backfill={b} />
                   ))}
@@ -234,14 +239,14 @@ export function BackfillDialog({
             Close
           </Button>
           <Button variant="outline" size="sm" onClick={handlePlan} disabled={planBackfill.isPending}>
-            {planBackfill.isPending && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
+            {planBackfill.isPending && <Loader2 className="size-3.5 animate-spin" />}
             Preview
           </Button>
           <Button size="sm" onClick={handleRun} disabled={!plan || createBackfill.isPending}>
             {createBackfill.isPending ? (
-              <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="size-3.5 animate-spin" />
             ) : (
-              <Play className="mr-2 h-3.5 w-3.5" />
+              <Play className="size-3.5" />
             )}
             {plan ? `Run ${plan.totalRuns}` : "Preview first"}
           </Button>
@@ -258,31 +263,30 @@ function BackfillRow({ workflowId, backfill }: { workflowId: string; backfill: W
   const total = Math.max(1, p?.total ?? backfill.totalRuns);
   const done = (p?.success ?? 0) + (p?.error ?? 0) + (p?.skipped ?? 0) + (p?.canceled ?? 0);
 
+  const successPct = Math.round(((p?.success ?? 0) / total) * 100);
+
   return (
-    <div className="rounded-md border border-border/60 p-2 space-y-1.5">
+    <div className="space-y-1.5 rounded-lg border border-border bg-elev-2 p-2.5">
       <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0 flex items-center gap-2">
-          <Badge
-            variant="outline"
-            className={
-              backfill.status === "running"
-                ? "border-sky-500 text-sky-500 text-[10px]"
-                : backfill.status === "done"
-                  ? "border-ok text-ok text-[10px]"
-                  : "border-border text-muted-foreground text-[10px]"
-            }
+        <div className="flex min-w-0 items-center gap-2">
+          <StatusPill
+            status={backfill.status === "running" ? "deploy" : backfill.status === "done" ? "ok" : "neutral"}
+            className="w-[74px] justify-center"
           >
             {backfill.status}
-          </Badge>
-          <span className="truncate font-mono text-[11px] text-muted-foreground">
-            {backfill.from.slice(0, 10)} → {backfill.to.slice(0, 10)}
+          </StatusPill>
+          <span className="truncate tabular-nums text-[11px] text-muted-foreground">
+            {backfill.from.slice(0, 10)}
+            <span className="text-fg-subtle"> → </span>
+            {backfill.to.slice(0, 10)}
           </span>
         </div>
         {backfill.status === "running" && (
           <Button
             variant="ghost"
             size="icon"
-            className="h-6 w-6 shrink-0"
+            className="size-6 shrink-0 text-fg-subtle hover:text-foreground"
+            aria-label="Cancel backfill"
             disabled={cancel.isPending}
             onClick={() =>
               void cancel
@@ -291,23 +295,34 @@ function BackfillRow({ workflowId, backfill }: { workflowId: string; backfill: W
                 .catch((e) => toast.error(isApiError(e) ? e.message : "Could not cancel"))
             }
           >
-            <X className="h-3 w-3" />
+            <X className="size-3" />
           </Button>
         )}
       </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-elev-3">
         <div
-          className="h-full bg-ok transition-all"
-          style={{ width: `${Math.round(((p?.success ?? 0) / total) * 100)}%` }}
+          className={cn(
+            "h-full rounded-full transition-[width] duration-700 ease-out-expo",
+            backfill.status === "running" ? "bg-deploy" : "bg-ok",
+          )}
+          style={{ width: `${successPct}%` }}
         />
       </div>
-      <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
-        <span>
-          {done}/{total} settled
-        </span>
-        {(p?.error ?? 0) > 0 && <span className="text-destructive">{p!.error} failed</span>}
-        {(p?.running ?? 0) > 0 && <span className="text-sky-500">{p!.running} running</span>}
-        {(p?.pending ?? 0) > 0 && <span>{p!.pending} not released yet</span>}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-fg-subtle">
+        <Meta parts={[`${done}/${total} settled`]} />
+        {(p?.error ?? 0) > 0 && (
+          <span className="inline-flex items-center gap-1.5 tabular-nums text-error">
+            <StatusDot status="error" />
+            {p!.error} failed
+          </span>
+        )}
+        {(p?.running ?? 0) > 0 && (
+          <span className="inline-flex items-center gap-1.5 tabular-nums text-deploy">
+            <StatusDot status="deploy" pulse />
+            {p!.running} running
+          </span>
+        )}
+        {(p?.pending ?? 0) > 0 && <span className="tabular-nums">{p!.pending} not released yet</span>}
       </div>
     </div>
   );

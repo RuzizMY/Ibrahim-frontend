@@ -14,7 +14,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Globe, Link2, RefreshCw, Trash2, Users } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -157,15 +157,15 @@ export function ShareDialog({
         <Tabs defaultValue="people" className="space-y-4">
           <TabsList>
             <TabsTrigger value="people">
-              <Users className="mr-2 h-3.5 w-3.5" />
+              <Users className="mr-2 size-3.5" />
               People
             </TabsTrigger>
             <TabsTrigger value="link">
-              <Link2 className="mr-2 h-3.5 w-3.5" />
+              <Link2 className="mr-2 size-3.5" />
               Public link
             </TabsTrigger>
             <TabsTrigger value="embed">
-              <Globe className="mr-2 h-3.5 w-3.5" />
+              <Globe className="mr-2 size-3.5" />
               Embed
             </TabsTrigger>
           </TabsList>
@@ -174,7 +174,7 @@ export function ShareDialog({
           <TabsContent value="people" className="space-y-3">
             <div className="flex flex-wrap items-end gap-2">
               <div className="min-w-48 flex-1 space-y-1.5">
-                <Label className="text-xs">Teammate</Label>
+                <Label className="text-[11px] font-normal text-fg-subtle">Teammate</Label>
                 <Select value={subjectId || null} onValueChange={(v) => setSubjectId(v ?? "")}>
                   <SelectTrigger className="h-8 w-full text-xs">
                     <SelectValue placeholder="Pick a member" />
@@ -191,7 +191,7 @@ export function ShareDialog({
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs">Access</Label>
+                <Label className="text-[11px] font-normal text-fg-subtle">Access</Label>
                 <Select value={access} onValueChange={(v) => setAccess((v as DashboardAccess) ?? "view")}>
                   <SelectTrigger className="h-8 w-36 text-xs">
                     <SelectValue />
@@ -214,7 +214,7 @@ export function ShareDialog({
               </Button>
             </div>
 
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[11px] text-fg-subtle">
               A share never grants more than someone&apos;s workspace role already allows — giving a
               viewer &ldquo;can edit&rdquo; still leaves them a viewer.
             </p>
@@ -233,23 +233,23 @@ export function ShareDialog({
                   return (
                     <div
                       key={grant.id}
-                      className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2"
+                      className="flex items-center justify-between gap-3 rounded-md border border-border bg-elev-2 px-3 py-2"
                     >
                       <div className="min-w-0">
-                        <p className="truncate text-sm">
+                        <p className="truncate text-xs text-foreground">
                           {grant.subjectType === "workspace"
                             ? "Everyone in this workspace"
                             : (member?.name ?? member?.email ?? grant.subjectId)}
                         </p>
-                        <p className="text-[11px] text-muted-foreground">{ACCESS_LABEL[grant.access]}</p>
+                        <p className="text-[11px] text-fg-subtle">{ACCESS_LABEL[grant.access]}</p>
                       </div>
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="text-destructive"
+                        className="text-error"
                         onClick={() => removeGrant.mutate(grant.id)}
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="size-3.5" />
                       </Button>
                     </div>
                   );
@@ -273,27 +273,27 @@ export function ShareDialog({
 
           {/* ── public link ───────────────────────────────────────────────── */}
           <TabsContent value="link" className="space-y-3">
-            <p className="text-xs text-muted-foreground">
+            <p className="text-[13px] text-muted-foreground">
               Anyone with this URL can read the dashboard, without signing in. Rotating it revokes
               the old one.
             </p>
             {shareUrl ? (
               <div className="flex flex-wrap items-center gap-2">
-                <code className="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1.5 text-xs">
+                <code className="min-w-0 flex-1 truncate rounded-md border border-border bg-elev-2 px-2 py-1.5 text-xs">
                   {shareUrl}
                 </code>
                 <Button variant="outline" size="sm" onClick={() => copy(shareUrl, "Link")}>
-                  <Copy className="mr-2 h-3.5 w-3.5" />
+                  <Copy className="mr-2 size-3.5" />
                   Copy
                 </Button>
                 <Button variant="ghost" size="sm" disabled={sharing} onClick={() => onShare(true)}>
-                  <RefreshCw className="mr-2 h-3.5 w-3.5" />
+                  <RefreshCw className="mr-2 size-3.5" />
                   Rotate
                 </Button>
               </div>
             ) : (
               <Button size="sm" disabled={sharing} onClick={() => onShare(false)}>
-                <Link2 className="mr-2 h-3.5 w-3.5" />
+                <Link2 className="mr-2 size-3.5" />
                 Create a public link
               </Button>
             )}
@@ -301,14 +301,14 @@ export function ShareDialog({
 
           {/* ── embed ─────────────────────────────────────────────────────── */}
           <TabsContent value="embed" className="space-y-3">
-            <p className="text-xs text-muted-foreground">
+            <p className="text-[13px] text-muted-foreground">
               Your application signs a short-lived token with the embed&apos;s key and drops it into
               an iframe. We never see who your viewer is, and they never hold a credential of ours.
             </p>
 
             <div className="flex items-end gap-2">
               <div className="flex-1 space-y-1.5">
-                <Label className="text-xs">Name</Label>
+                <Label className="text-[11px] font-normal text-fg-subtle">Name</Label>
                 <Input
                   value={embedName}
                   onChange={(e) => setEmbedName(e.target.value)}
@@ -326,15 +326,15 @@ export function ShareDialog({
             </div>
 
             {newKey && (
-              <div className="space-y-2 rounded-md border border-warn/50 bg-warn/5 p-3">
+              <div className="space-y-2 rounded-md bg-warn/12 p-3">
                 <p className="text-xs font-medium text-warn">
                   Copy this signing key now — it is not shown again.
                 </p>
-                <code className="block break-all rounded bg-muted px-2 py-1.5 text-[11px]">
+                <code className="block break-all rounded-md border border-border bg-elev-2 px-2 py-1.5 text-[11px] text-foreground">
                   {newKey.key}
                 </code>
                 <Button variant="outline" size="sm" onClick={() => copy(newKey.key, "Signing key")}>
-                  <Copy className="mr-2 h-3.5 w-3.5" />
+                  <Copy className="mr-2 size-3.5" />
                   Copy key
                 </Button>
               </div>
@@ -350,17 +350,17 @@ export function ShareDialog({
                 emptyText="Create one to put this dashboard inside your own product."
               >
                 {embedItems.map((embed) => (
-                  <div key={embed.id} className="space-y-2 rounded-md border border-border px-3 py-2">
+                  <div key={embed.id} className="space-y-2 rounded-md border border-border bg-elev-2 px-3 py-2">
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="truncate text-sm">{embed.name}</p>
-                        <p className="truncate text-[11px] text-muted-foreground">{embed.id}</p>
+                        <p className="truncate text-xs text-foreground">{embed.name}</p>
+                        <p className="truncate tabular-nums text-[11px] text-fg-subtle">{embed.id}</p>
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
                         {embed.revokedAt ? (
-                          <Badge variant="outline" className="border-destructive text-destructive">
+                          <StatusPill status="error" className="w-[74px] justify-center">
                             revoked
-                          </Badge>
+                          </StatusPill>
                         ) : (
                           <>
                             <Button
@@ -374,7 +374,7 @@ export function ShareDialog({
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="text-destructive"
+                              className="text-error"
                               onClick={() => {
                                 if (
                                   window.confirm(
@@ -385,16 +385,16 @@ export function ShareDialog({
                                 }
                               }}
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <Trash2 className="size-3.5" />
                             </Button>
                           </>
                         )}
                       </div>
                     </div>
                     {!embed.revokedAt && (
-                      <details className="text-[11px] text-muted-foreground">
-                        <summary className="cursor-pointer">How to embed it</summary>
-                        <pre className="mt-2 overflow-x-auto rounded bg-muted p-2 text-[10px] leading-relaxed">
+                      <details className="text-[11px] text-fg-subtle">
+                        <summary className="cursor-pointer hover:text-foreground">How to embed it</summary>
+                        <pre className="mt-2 overflow-x-auto rounded-md border border-border bg-card p-2 font-mono text-[11px] leading-relaxed text-muted-foreground">
 {`<script src="${typeof window === "undefined" ? "" : window.location.origin}/embed/embed.js"></script>
 <div id="report"></div>
 <script>
@@ -423,7 +423,7 @@ export function ShareDialog({
                 >
                   Open the preview
                 </a>
-                <span className="text-[11px] text-muted-foreground">expires in 15 minutes</span>
+                <span className="text-[11px] text-fg-subtle">expires in 15 minutes</span>
               </div>
             )}
           </TabsContent>

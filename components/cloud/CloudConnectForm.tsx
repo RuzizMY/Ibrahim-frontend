@@ -80,12 +80,14 @@ export function CloudConnectForm({
         {CLOUD_PROVIDERS.map((p) => (
           <button
             key={p.key}
+            type="button"
+            aria-pressed={provider === p.key}
             onClick={() => selectProvider(p.key)}
             className={cn(
-              "px-2 py-1.5 rounded-md text-[11px] font-medium border transition-colors",
+              "rounded-md border px-2 py-1.5 text-xs transition-colors duration-200",
               provider === p.key
-                ? "bg-primary/10 text-primary border-primary/30"
-                : "border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/50",
+                ? "border-border-strong bg-elev-3 text-foreground"
+                : "border-border text-fg-subtle hover:border-border-strong hover:text-foreground",
             )}
           >
             {p.label}
@@ -122,39 +124,39 @@ export function CloudConnectForm({
         f.textarea ? (
           <div key={f.key} className="space-y-1.5">
             <span className="text-xs text-muted-foreground">
-              {f.label}{f.optional && <span className="text-muted-foreground/60"> (optional)</span>}
+              {f.label}{f.optional && <span className="text-fg-subtle"> (optional)</span>}
             </span>
             <textarea
               value={secrets[f.key] ?? ""}
               onChange={(e) => setSecrets((prev) => ({ ...prev, [f.key]: e.target.value }))}
               placeholder={f.placeholder}
               rows={4}
-              className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-xs font-mono outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+              className="w-full rounded-md border border-input bg-elev-3 px-3 py-2 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
             />
           </div>
         ) : (
           <div key={f.key} className="space-y-1.5">
             <span className="text-xs text-muted-foreground">
-              {f.label}{f.optional && <span className="text-muted-foreground/60"> (optional)</span>}
+              {f.label}{f.optional && <span className="text-fg-subtle"> (optional)</span>}
             </span>
             <Input
               type="password"
               value={secrets[f.key] ?? ""}
               onChange={(e) => setSecrets((prev) => ({ ...prev, [f.key]: e.target.value }))}
               placeholder={f.placeholder}
-              className="h-8 text-xs font-mono"
+              className="h-8 text-xs"
             />
           </div>
         ),
       )}
 
-      {error && <div className="text-[11px] text-destructive">{error}</div>}
+      {error && <div className="rounded-md bg-error/12 px-2.5 py-1.5 text-[11px] text-error">{error}</div>}
 
       <Button size="sm" className="w-full h-8 gap-1.5 text-xs" disabled={!canSave} onClick={handleSave}>
-        {createM.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+        {createM.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
         Connect account
       </Button>
-      <div className="text-[10px] text-muted-foreground leading-relaxed">
+      <div className="text-[11px] leading-relaxed text-fg-subtle">
         Credentials are stored encrypted in the vault and never returned in plaintext except via an audited reveal (admin only).
       </div>
     </div>

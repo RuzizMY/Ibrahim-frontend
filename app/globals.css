@@ -75,28 +75,33 @@
     --card-foreground: oklch(0.17 0.02 264);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.145 0 0);
-    --primary: #0D9488;
+    /* teal-700: 5.5:1 on white. teal-600 (#0D9488) was 3.7:1 — fine for a fill,
+       not for the links and eyebrows that also read --primary. */
+    --primary: #0F766E;
     --primary-foreground: #FFFFFF;
     --secondary: oklch(0.97 0.005 264);
     --secondary-foreground: oklch(0.205 0 0);
     --muted: oklch(0.965 0.006 264);
-    --muted-foreground: oklch(0.52 0.02 264);
+    --muted-foreground: oklch(0.48 0.02 264);
     --accent: oklch(0.955 0.015 264);
     --accent-foreground: oklch(0.3 0.06 264);
     --destructive: oklch(0.577 0.245 27.325);
     --border: oklch(0.9 0.012 264);
     --input: oklch(0.9 0.012 264);
-    --ring: #0D9488;
-    /* Mock-frame extras — light */
+    --ring: #0F766E;
+    /* Mock-frame extras — light. Status inks are the -700 step: the -600 step
+       (§2.2's first proposal) put ok and warn near 3:1 on white — below AA for
+       the 11px chip text they are used for. Every value here is ≥ 4.25:1 on its
+       own 12% tint and ≥ 4.6:1 on elev-2. */
     --elev-2: #F4F5F7;
     --elev-3: #ECEEF1;
     --border-strong: oklch(0.85 0.012 264);
-    --fg-subtle: #6B7280;
+    --fg-subtle: #5F6672;
     --grid-line: rgb(0 0 0 / 0.04);
-    --ok: #16A34A;
-    --info: #2563EB;
-    --warn: #D97706;
-    --error: #E11D48;
+    --ok: #15803D;
+    --info: #1D4ED8;
+    --warn: #B45309;
+    --error: #BE123C;
     --deploy: #7C3AED;
     /* Categorical palette — fixed slot order is the CVD-safety mechanism, do not reorder */
     --chart-1: #2a78d6;
@@ -108,23 +113,15 @@
     --chart-7: #e87ba4;
     --chart-8: #eb6834;
     --radius: 0.75rem;
-    --chrome: oklch(0.265 0.032 264);
-    /* Accent triad the canvas gradient is mixed from, and how strongly each
-       lands on this theme's surface. */
-    --canvas-a: 16%;
-    --canvas-b: 12%;
-    --canvas-c: 10%;
-    --chrome-blue: oklch(0.66 0.16 254);
-    --chrome-green: oklch(0.72 0.15 158);
-    --chrome-yellow: oklch(0.82 0.15 92);
-    --sidebar: var(--chrome);
-    --sidebar-foreground: oklch(0.97 0.005 264);
-    --sidebar-primary: #2DD4BF;
-    --sidebar-primary-foreground: #04201C;
-    --sidebar-accent: oklch(0.37 0.05 264);
-    --sidebar-accent-foreground: oklch(0.98 0.005 264);
-    --sidebar-border: oklch(1 0 0 / 12%);
-    --sidebar-ring: #2DD4BF;
+    --chrome: oklch(1 0 0);
+    --sidebar: oklch(1 0 0);
+    --sidebar-foreground: oklch(0.48 0.02 264);
+    --sidebar-primary: #0F766E;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: #ECEEF1;
+    --sidebar-accent-foreground: oklch(0.17 0.02 264);
+    --sidebar-border: oklch(0.9 0.012 264);
+    --sidebar-ring: #0F766E;
 }
 
 .dark {
@@ -157,11 +154,6 @@
     --chart-6: #e66767;
     --chart-7: #d55181;
     --chart-8: #d95926;
-    /* The coloured wash fights the flat black look; dark uses one teal glow
-       instead (see .app-canvas below). */
-    --canvas-a: 0%;
-    --canvas-b: 0%;
-    --canvas-c: 0%;
     --chrome: #0D0F12;
     --sidebar: #0D0F12;
     --sidebar-foreground: #A1A7B3;
@@ -186,34 +178,18 @@
 
 @layer components {
   /* ── The canvas ────────────────────────────────────────────────────────────
-     The accent gradient lives on the PAGE now, not on the sidebar: the topbar,
-     the main scroller and the gaps around the floating rail all cut the same
-     image, so the shell reads as one continuous field. `fixed` attachment keeps
-     it pinned to the viewport, so nothing shifts when the rail resizes or main
-     scrolls. Strengths are per-theme (see --canvas-*): a wash strong enough to
-     see on white would drown a dark surface, and vice versa. */
+     Flat surface with one faint teal glow at the top (STYLING_WEB.md §8) — the
+     old blue/green/yellow wash fought the control-room look on both themes.
+     `fixed` attachment keeps it pinned while main scrolls. */
   .app-canvas {
     background-color: var(--background);
-    background-image:
-      radial-gradient(
-        85% 55% at 6% -8%,
-        color-mix(in oklab, var(--chrome-blue) var(--canvas-a), transparent),
-        transparent 70%
-      ),
-      radial-gradient(
-        65% 50% at 96% 4%,
-        color-mix(in oklab, var(--chrome-green) var(--canvas-b), transparent),
-        transparent 72%
-      ),
-      radial-gradient(
-        70% 45% at 55% 112%,
-        color-mix(in oklab, var(--chrome-yellow) var(--canvas-c), transparent),
-        transparent 70%
-      );
+    background-image: radial-gradient(
+      60% 40% at 50% -12%,
+      color-mix(in oklab, var(--primary) 6%, transparent),
+      transparent 70%
+    );
     background-attachment: fixed;
   }
-  /* Dark: flat black with a single faint teal glow at the top — the triad
-     wash is too loud for the control-room look (STYLING_WEB.md §8). */
   .dark .app-canvas {
     background-image: radial-gradient(
       60% 40% at 50% -12%,
@@ -222,12 +198,8 @@
     );
   }
 
-  /* ── The rail ──────────────────────────────────────────────────────────────
-     Glass, not paint. It borrows the canvas underneath through a blur instead
-     of carrying a gradient of its own, which is what lets the same component
-     read correctly on both themes without rebinding every theme token. */
   /* ── Chrome type ───────────────────────────────────────────────────────────
-     Interface type, not content type: Inter at 13px with the tabular figures
+     Interface type, not content type: Figtree at 13px with the tabular figures
      and slightly tightened tracking that keep a dense nav from reading as prose.
      Scoped to the chrome, so page content keeps the reading face. */
   .app-type {
@@ -260,20 +232,24 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* A source-type tag beside a connection name (es · sql · mongo). Same face as
-     the rest of the rail — a monospace stamp here read as a different product. */
+  /* A source-type tag beside a connection name (es · sql · mongo). Same face and
+     plain case as the rest of the rail — a stamped caps tag read as a different
+     product (STYLING_WEB.md §10). */
   .rail-tag {
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: 11px;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
 
+  /* ── The rail ──────────────────────────────────────────────────────────────
+     The rail is a frame like any other (§5.1): elev-1 surface, one hairline, the
+     1px top highlight — not glass over the canvas. */
   .app-rail {
-    background-color: transparent;
-    border-radius: var(--radius-2xl);
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
   }
+  .dark .app-rail { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06); }
 
   /* A hairline that fades out at both ends — a separator that does not read as
      a box edge inside a rounded glass panel. */
@@ -287,80 +263,71 @@
     );
   }
 
-  /* ── Nav orbs ──────────────────────────────────────────────────────────────
-     One circle per menu. At rest it is a ring, not a fill: colour in the rail is
-     reserved for state, so exactly one orb is ever tinted. */
+  /* ── Nav buttons ───────────────────────────────────────────────────────────
+     One square per menu, shaped like a toolbar button (§5.11 ghost): no fill at
+     rest, elev-3 on hover. Colour in the rail is reserved for where you are. */
   .nav-orb {
     position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 9999px;
-    color: var(--muted-foreground);
-    background-color: color-mix(in oklab, var(--foreground) 4%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--border) 85%, transparent);
+    border-radius: var(--radius-md);
+    color: var(--fg-subtle);
+    background-color: transparent;
     transition:
-      color 140ms ease,
-      background-color 140ms ease,
-      box-shadow 180ms ease,
-      transform 140ms ease;
+      color 200ms ease,
+      background-color 200ms ease,
+      box-shadow 200ms ease;
   }
   .nav-orb:hover {
     color: var(--foreground);
-    background-color: color-mix(in oklab, var(--foreground) 9%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 22%, transparent);
+    background-color: var(--elev-3);
   }
-  .nav-orb:active { transform: scale(0.94); }
 
   /* Open (flyout showing) — held state, distinct from the routed one. */
   .nav-orb[data-popup-open],
   .nav-orb[aria-expanded="true"] {
     color: var(--foreground);
-    background-color: color-mix(in oklab, var(--foreground) 10%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary) 45%, transparent);
+    background-color: var(--elev-3);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
   }
 
-  /* Where you are. Filled core, soft halo, and a tick on the rail edge — three
-     encodings, so the active item survives a colourblind reader and a glare. */
+  /* Where you are: the active-chip surface (elev-3 + fg), a teal icon and a teal
+     tick on the rail edge — three encodings, no halo, no glow. */
   .nav-orb-active,
   .nav-orb-active:hover {
-    color: var(--primary-foreground);
-    background-color: var(--primary);
-    box-shadow:
-      inset 0 0 0 1px color-mix(in oklab, var(--primary) 70%, transparent),
-      0 0 0 4px color-mix(in oklab, var(--primary) 14%, transparent),
-      0 6px 18px -8px color-mix(in oklab, var(--primary) 85%, transparent);
+    color: var(--primary);
+    background-color: var(--elev-3);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
   }
   .nav-orb-active::before {
     content: "";
     position: absolute;
-    left: -11px;
+    left: -14px;
     top: 50%;
     translate: 0 -50%;
     width: 2px;
-    height: 18px;
+    height: 16px;
     border-radius: 2px;
     background-color: var(--primary);
-    box-shadow: 0 0 10px color-mix(in oklab, var(--primary) 80%, transparent);
   }
 
-  /* The flyout a rail orb opens: same glass as the rail, hairline, no shadow
-     theatre. */
+  /* The flyout a rail button opens: the rail's own surface, hairline, no shadow. */
   .rail-flyout {
-    background-color: color-mix(in oklab, var(--popover) 88%, transparent);
-    backdrop-filter: blur(18px) saturate(150%);
-    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    background-color: var(--popover);
+    box-shadow: none;
   }
 
-  /* Active nav row in the expanded sidebar — a tinted pill with a leading rail,
-     matching the orb's three-encoding logic without repeating its halo. */
+  /* Active nav row in the expanded sidebar — the selected-row surface (§5.6:
+     elev-3 + fg) with a teal leading tick. Teal stays off the fill, so the one
+     CTA on the page is still the only teal block on screen. */
   .nav-pill-active {
     position: relative;
-    color: var(--primary);
+    color: var(--foreground);
     font-weight: 500;
-    background-color: color-mix(in oklab, var(--primary) 12%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary) 22%, transparent);
+    background-color: var(--elev-3);
   }
+  .nav-pill-active svg { color: var(--primary); }
   .nav-pill-active::before {
     content: "";
     position: absolute;
@@ -371,33 +338,6 @@
     border-radius: 2px;
     background-color: var(--primary);
   }
-}
-
-/* Auth split-screen marquee — two copies of the row sit side by side, so
-   travelling exactly -50% lands on the seam and loops with no jump. */
-@keyframes auth-marquee-left {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
-}
-@keyframes auth-marquee-right {
-  from { transform: translateX(-50%); }
-  to { transform: translateX(0); }
-}
-
-@layer components {
-  .auth-marquee-track {
-    display: flex;
-    width: max-content;
-    animation-duration: var(--auth-marquee-duration, 28s);
-    animation-timing-function: linear;
-    animation-iteration-count: infinite;
-  }
-  .auth-marquee-ltr { animation-name: auth-marquee-right; }
-  .auth-marquee-rtl { animation-name: auth-marquee-left; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .auth-marquee-track { animation: none; }
 }
 
 @layer base {

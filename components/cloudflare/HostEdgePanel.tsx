@@ -19,9 +19,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { FilterChips, Frame, Panel, Pill } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import {
   useCloudflareDns,
@@ -31,13 +30,13 @@ import {
 import { isApiError } from "@/lib/api";
 import type { CfCertificatePack, CfDnsRecord } from "@/lib/api/endpoints/cloudflare";
 import { cn } from "@/lib/utils";
-import { ExternalLink, Loader2, Trash2 } from "lucide-react";
+import { ExternalLink, Info, Loader2, Trash2 } from "lucide-react";
 import { AnalyticsCharts, ZoneTrafficTiles } from "./AnalyticsCharts";
 import { CachePanel } from "./CachePanel";
 import { DnsTable } from "./DnsTable";
 import { SslPanel } from "./SslPanel";
 import { ThreatsTable } from "./ThreatsTable";
-import { CF_ACCENT, CapabilityGate, CloudflareMark, PlanBadge } from "./shared";
+import { CapabilityGate, CloudflareMark, INLINE_CHIPS, Notice, PlanBadge } from "./shared";
 
 const TABS = [
   { id: "overview", label: "Overview" },
@@ -99,29 +98,24 @@ export function HostEdgePanel({
   const pack = sslQuery.data?.certificatePacks?.filter((p) => covers(p, host))[0] ?? null;
   const sslMode = sslQuery.data?.mode ?? null;
 
+  const crumbs = (section: string) => ["cloudflare", zoneName, host, section];
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* ── Identity strip ── */}
-      <div className="flex flex-wrap items-center gap-2 rounded-md border border-border/60 bg-muted/20 px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2">
         <CloudflareMark className="h-4 w-4" />
-        <span className="text-sm font-medium">{zoneName}</span>
+        <span className="text-[13px] font-medium text-foreground">{zoneName}</span>
         {plan && <PlanBadge plan={plan} />}
-        <Badge variant="outline" className="border-border/60 font-mono text-[11px] text-muted-foreground">
-          {host}
-        </Badge>
+        <Pill className="text-[11px]">{host}</Pill>
         {record && (
-          <Badge
-            variant="outline"
-            className={record.proxied ? "" : "border-border/60 text-muted-foreground"}
-            style={record.proxied ? { borderColor: CF_ACCENT, color: CF_ACCENT } : undefined}
-          >
+          <Pill className={cn("text-[11px]", record.proxied && "text-foreground")}>
             {record.proxied ? "proxied" : "DNS only"}
-          </Badge>
+          </Pill>
         )}
         <Link
           href={`/cloudflare/${zoneId}`}
-          className="ml-auto inline-flex items-center gap-1 text-xs"
-          style={{ color: CF_ACCENT }}
+          className="ml-auto inline-flex items-center gap-1 text-xs text-primary hover:underline"
         >
           Manage zone
           <ExternalLink className="h-3 w-3" />
@@ -129,46 +123,33 @@ export function HostEdgePanel({
       </div>
 
       {/* ── Tabs ── */}
-      <div className="flex w-fit flex-wrap items-center gap-1 rounded-lg border border-border/60 p-0.5">
-        {TABS.map((t) => (
-          <Button
-            key={t.id}
-            variant={tab === t.id ? "secondary" : "ghost"}
-            size="sm"
-            className="h-7 text-xs"
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-          </Button>
-        ))}
-      </div>
+      <FilterChips
+        options={TABS.map((t) => ({ value: t.id, label: t.label }))}
+        value={tab}
+        onChange={setTab}
+        className={INLINE_CHIPS}
+      />
 
       {tab === "overview" && (
-        <div className="space-y-4">
+        <Frame crumbs={crumbs("overview")}>
           <CapabilityGate accountId={accountId} zoneId={zoneId} capability="analytics">
             <ZoneTrafficTiles accountId={accountId} zoneId={zoneId} host={host} />
           </CapabilityGate>
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm">How this hostname resolves</CardTitle>
-                <CardDescription className="text-xs">
-                  The DNS record Cloudflare answers with. Editing it is the DNS tab.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-2 text-xs">
-                {dnsQuery.isLoading && <p className="text-muted-foreground">Reading DNS…</p>}
+          <div className="grid gap-3 lg:grid-cols-2">
+            <Panel title="How this hostname resolves" meta="editing it is the DNS tab">
+              <div className="space-y-2 text-xs">
+                {dnsQuery.isLoading && <p className="text-fg-subtle">Reading DNS…</p>}
                 {!dnsQuery.isLoading && !record && (
-                  <p className="text-warn">
+                  <Notice tone="warn">
                     No record in {zoneName} names {host}. The probe may be reaching this host through
                     a CNAME elsewhere, or through a record this token cannot read.
-                  </p>
+                  </Notice>
                 )}
                 {record && (
-                  <dl className="space-y-2">
-                    <Row label="Record" value={`${record.type} ${record.name}`} mono />
-                    <Row label="Points at" value={record.content} mono />
+                  <dl className="divide-y divide-border">
+                    <Row label="Record" value={`${record.type} ${record.name}`} />
+                    <Row label="Points at" value={record.content} />
                     <Row label="TTL" value={record.ttl === 1 ? "automatic" : `${record.ttl}s`} />
                     <Row
                       label="Edge"
@@ -182,65 +163,60 @@ export function HostEdgePanel({
                     )}
                   </dl>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </Panel>
 
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm">TLS</CardTitle>
-                <CardDescription className="text-xs">
-                  Zone SSL mode, and the certificate covering {host}.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-2 text-xs">
-                {sslQuery.isLoading && <p className="text-muted-foreground">Reading certificates…</p>}
-                {sslMode && (
-                  <Row
-                    label="SSL mode"
-                    value={SSL_MODE_LABEL[sslMode] ?? sslMode}
-                    tone={sslMode === "off" || sslMode === "flexible" ? "text-destructive" : undefined}
-                  />
-                )}
-                {pack ? (
-                  <>
-                    <Row label="Certificate" value={pack.hosts.join(", ")} mono />
+            <Panel title="TLS" meta={`zone SSL mode · certificate for ${host}`}>
+              <div className="space-y-2 text-xs">
+                {sslQuery.isLoading && <p className="text-fg-subtle">Reading certificates…</p>}
+                <dl className="divide-y divide-border">
+                  {sslMode && (
                     <Row
-                      label="Expires"
-                      value={
-                        pack.daysToExpiry !== null
-                          ? pack.daysToExpiry < 0
-                            ? `expired ${Math.abs(pack.daysToExpiry)}d ago`
-                            : `in ${pack.daysToExpiry} days`
-                          : pack.status
-                      }
-                      tone={
-                        pack.daysToExpiry !== null && pack.daysToExpiry <= 14
-                          ? "text-warn"
-                          : undefined
-                      }
+                      label="SSL mode"
+                      value={SSL_MODE_LABEL[sslMode] ?? sslMode}
+                      tone={sslMode === "off" || sslMode === "flexible" ? "text-error" : undefined}
                     />
-                  </>
-                ) : (
-                  !sslQuery.isLoading && (
-                    <p className="text-muted-foreground">
-                      No certificate pack in this zone covers {host}
-                      {sslQuery.data?.unavailable?.length
-                        ? " — parts of the SSL configuration are not readable with this token."
-                        : "."}
-                    </p>
-                  )
+                  )}
+                  {pack && (
+                    <>
+                      <Row label="Certificate" value={pack.hosts.join(", ")} />
+                      <Row
+                        label="Expires"
+                        value={
+                          pack.daysToExpiry !== null
+                            ? pack.daysToExpiry < 0
+                              ? `expired ${Math.abs(pack.daysToExpiry)}d ago`
+                              : `in ${pack.daysToExpiry} days`
+                            : pack.status
+                        }
+                        tone={
+                          pack.daysToExpiry !== null && pack.daysToExpiry <= 14
+                            ? "text-warn"
+                            : undefined
+                        }
+                      />
+                    </>
+                  )}
+                </dl>
+                {!pack && !sslQuery.isLoading && (
+                  <p className="text-muted-foreground">
+                    No certificate pack in this zone covers {host}
+                    {sslQuery.data?.unavailable?.length
+                      ? " — parts of the SSL configuration are not readable with this token."
+                      : "."}
+                  </p>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </Panel>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/60 px-3 py-2">
-            <p className="text-[11px] text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-elev-2 p-3">
+            <p className="text-[11px] text-fg-subtle">
               Purging drops this hostname&apos;s cached responses only — the rest of {zoneName} keeps
               serving from cache. Useful when a probe is failing on a stale asset.
             </p>
             <Button
-              size="sm"
+              size="xs"
               variant="outline"
               className="gap-1.5"
               disabled={purgeM.isPending}
@@ -263,31 +239,37 @@ export function HostEdgePanel({
               Purge cache for {host}
             </Button>
           </div>
-        </div>
+        </Frame>
       )}
 
       {tab === "analytics" && (
         <CapabilityGate accountId={accountId} zoneId={zoneId} capability="analytics">
-          <AnalyticsCharts accountId={accountId} zoneId={zoneId} host={host} />
+          <AnalyticsCharts accountId={accountId} zoneId={zoneId} host={host} crumbs={crumbs("analytics")} />
         </CapabilityGate>
       )}
 
       {tab === "threats" && (
         <CapabilityGate accountId={accountId} zoneId={zoneId} capability="analytics">
-          <ThreatsTable accountId={accountId} zoneId={zoneId} host={host} />
+          <ThreatsTable accountId={accountId} zoneId={zoneId} host={host} crumbs={crumbs("threats")} />
         </CapabilityGate>
       )}
 
       {(tab === "dns" || tab === "ssl" || tab === "cache") && (
-        <p className="text-[11px] text-muted-foreground">
+        <Notice tone="neutral" icon={<Info />}>
           Zone-wide — these are objects of {zoneName}, not of {host}, so a change here affects every
           hostname in the zone.
-        </p>
+        </Notice>
       )}
 
-      {tab === "dns" && <DnsTable accountId={accountId} zoneId={zoneId} />}
-      {tab === "ssl" && <SslPanel accountId={accountId} zoneId={zoneId} />}
-      {tab === "cache" && <CachePanel accountId={accountId} zoneId={zoneId} />}
+      {tab === "dns" && (
+        <DnsTable accountId={accountId} zoneId={zoneId} crumbs={["cloudflare", zoneName, "dns"]} />
+      )}
+      {tab === "ssl" && (
+        <SslPanel accountId={accountId} zoneId={zoneId} crumbs={["cloudflare", zoneName, "ssl"]} />
+      )}
+      {tab === "cache" && (
+        <CachePanel accountId={accountId} zoneId={zoneId} crumbs={["cloudflare", zoneName, "cache & settings"]} />
+      )}
     </div>
   );
 }
@@ -295,18 +277,16 @@ export function HostEdgePanel({
 function Row({
   label,
   value,
-  mono,
   tone,
 }: {
   label: string;
   value: string;
-  mono?: boolean;
   tone?: string;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4">
-      <dt className="shrink-0 text-muted-foreground">{label}</dt>
-      <dd className={cn("min-w-0 break-all text-right", mono && "font-mono", tone)}>{value}</dd>
+    <div className="flex items-start justify-between gap-4 py-1.5">
+      <dt className="shrink-0 text-fg-subtle">{label}</dt>
+      <dd className={cn("min-w-0 break-all text-right tabular-nums text-foreground", tone)}>{value}</dd>
     </div>
   );
 }

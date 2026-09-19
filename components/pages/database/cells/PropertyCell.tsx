@@ -51,10 +51,10 @@ export function PropertyCell({
   const shell = cn(
     "flex min-h-8 w-full min-w-0 items-center rounded-sm px-2 text-left text-sm outline-none",
     variant === "table" ? "h-full" : "py-1",
-    !readOnly && "cursor-pointer hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50",
+    !readOnly && "cursor-pointer hover:bg-elev-3 focus-visible:ring-2 focus-visible:ring-ring/50",
     className,
   );
-  const empty = variant === "panel" && !readOnly ? <span className="text-muted-foreground/70">Empty</span> : null;
+  const empty = variant === "panel" && !readOnly ? <span className="text-fg-subtle">Empty</span> : null;
   const rendered = (
     <CellValue property={property} value={value} schema={schema} relatedPages={relatedPages} wrap={variant === "panel"} />
   );

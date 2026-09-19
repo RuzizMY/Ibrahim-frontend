@@ -3,10 +3,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import {
+  EmptyState,
+  Eyebrow,
+  Frame,
+  GlowCard,
+  KpiRow,
+  KpiTile,
+  Meta,
+  Panel,
+  Pill,
+  StatusDot,
+  StatusPill,
+  type Status,
+} from "@/components/ops";
+import { useAuthStore } from "@/lib/auth-store";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -68,12 +81,52 @@ const THIRD_PARTY_ICON: Record<string, React.ElementType> = {
   whatsapp: MessageCircle,
 };
 
-const INSTALL_STATUS_BADGE: Record<AppInstall["status"], string> = {
-  installed: "border-ok text-ok",
-  installing: "border-warn text-warn",
-  failed: "border-destructive text-destructive",
-  removed: "border-border text-muted-foreground",
+const INSTALL_STATUS_TONE: Record<AppInstall["status"], Status> = {
+  installed: "ok",
+  installing: "deploy",
+  failed: "error",
+  removed: "neutral",
 };
+
+/** Neutral icon tile on a marketplace card: subtle until hovered, then brand. */
+function IconTile({ icon: Icon }: { icon: React.ElementType }) {
+  return (
+    <div className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-elev-2">
+      <Icon className="size-4 text-fg-subtle transition-colors duration-300 group-hover/glow:text-primary" />
+    </div>
+  );
+}
+
+/** Card head: icon tile, name + subtitle, optional state chip on the right. */
+function CardHead({
+  icon,
+  title,
+  subtitle,
+  chip,
+}: {
+  icon: React.ElementType;
+  title: React.ReactNode;
+  subtitle?: React.ReactNode;
+  chip?: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <div className="flex min-w-0 items-center gap-3">
+        <IconTile icon={icon} />
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium text-foreground">{title}</p>
+          {subtitle != null && <p className="truncate text-[11px] tabular-nums text-fg-subtle">{subtitle}</p>}
+        </div>
+      </div>
+      {chip}
+    </div>
+  );
+}
+
+// GlowCard wraps its children in one `.relative` div; stretch it so the card's
+// action row can sit on the bottom edge in a grid of unequal descriptions.
+const CARD_CLASS =
+  "flex h-full flex-col p-4 [&>div.relative]:flex [&>div.relative]:flex-1 [&>div.relative]:flex-col [&>div.relative]:gap-3.5";
 
 // ─── Page ───────────────────────────────────────────────────────────────────
 
@@ -85,6 +138,7 @@ export default function ApplicationsPage() {
   const [fineractServerOpen, setFineractServerOpen] = useState(false);
   const [connectApp, setConnectApp] = useState<ThirdPartyApp | null>(null);
 
+  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
   const catalog = useAppCatalog();
   const installsQuery = useAppInstalls();
 
@@ -101,87 +155,113 @@ export default function ApplicationsPage() {
   );
 
   const isInstalled = (appId: string) => installs.some((i) => i.appId === appId);
+  const connectedCount = Object.values(connected).filter(Boolean).length;
+  const failedCount = installs.filter((i) => i.status === "failed").length;
+
+  const crumbs = (leaf: string) => [workspace?.slug ?? "workspace", "marketplace", leaf];
+  const shown = (visible: number, total: number, noun: string) =>
+    visible === total ? `${total} ${noun}` : `${visible} of ${total} shown`;
 
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-3xl font-bold tracking-tight">Marketplace</h1>
-          <p className="text-muted-foreground">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <Eyebrow>platform · marketplace</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Marketplace</h1>
+          <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
             Install open-source integrations such as Apache Fineract core banking, or connect
             third-party services. For software you deploy yourself, see My Apps.
           </p>
         </div>
         <div className="relative w-64">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
           <Input
-            placeholder="Search applications..."
-            className="pl-8 h-9"
+            placeholder="Search applications…"
+            className="h-8 pl-7 text-xs"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
       </div>
 
+      <KpiRow>
+        <KpiTile label="In the catalog" value={catalog.isLoading ? "—" : apps.length} unit="apps" />
+        <KpiTile
+          label="Installed"
+          status={activeCount > 0 ? "ok" : "neutral"}
+          value={installsQuery.isLoading ? "—" : activeCount}
+          hint={failedCount > 0 ? `${failedCount} failed` : undefined}
+        />
+        <KpiTile label="Third-party services" value={thirdPartyApps.length} />
+        <KpiTile
+          label="Connected"
+          status={connectedCount > 0 ? "ok" : "neutral"}
+          value={connectedCount}
+          unit={`/ ${thirdPartyApps.length}`}
+        />
+      </KpiRow>
+
       <Tabs value={tab} onValueChange={(v) => setTab(v ?? "store")}>
         <TabsList>
-          <TabsTrigger value="store">App Store</TabsTrigger>
-          <TabsTrigger value="third-party">Third-Party</TabsTrigger>
+          <TabsTrigger value="store">
+            <LayoutGrid className="size-3.5" />
+            App Store
+          </TabsTrigger>
+          <TabsTrigger value="third-party">
+            <Plug className="size-3.5" />
+            Third-Party
+          </TabsTrigger>
           <TabsTrigger value="installed">
+            <Package className="size-3.5" />
             Installed
             {activeCount > 0 && (
-              <span className="ml-1.5 rounded-full bg-primary/15 text-primary px-1.5 text-[10px] tabular-nums">
-                {activeCount}
-              </span>
+              <span className="ml-0.5 tabular-nums text-[11px] text-fg-subtle">{activeCount}</span>
             )}
           </TabsTrigger>
         </TabsList>
 
         {/* ── App Store ── */}
-        <TabsContent value="store" className="mt-4">
-          <QueryState
-            isLoading={catalog.isLoading}
-            isError={catalog.isError}
-            error={catalog.error}
-            isEmpty={filteredApps.length === 0}
-            onRetry={() => catalog.refetch()}
-            emptyIcon={LayoutGrid}
-            emptyTitle="No apps in the catalog"
+        <TabsContent value="store">
+          <Frame
+            crumbs={crumbs("app store")}
+            right={<Meta parts={[shown(filteredApps.length, apps.length, "apps")]} />}
           >
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {filteredApps.map((app) => {
-                const Icon = CATEGORY_ICON[app.category.toLowerCase()] ?? Package;
-                const installedFlag = isInstalled(app.id);
-                return (
-                  <Card key={app.id} className="flex flex-col">
-                    <CardHeader className="pb-4">
-                      <div className="flex items-start justify-between">
-                        <div className="flex items-center gap-3">
-                          <div className="p-2.5 bg-primary/10 rounded-lg">
-                            <Icon className="h-6 w-6 text-primary" />
-                          </div>
-                          <div>
-                            <CardTitle className="text-base">{app.name}</CardTitle>
-                            <CardDescription>{app.category}</CardDescription>
-                          </div>
-                        </div>
-                        {installedFlag && (
-                          <Badge variant="outline" className="border-ok text-ok">
-                            installed
-                          </Badge>
-                        )}
-                      </div>
-                    </CardHeader>
-                    <CardContent className="flex-1 flex flex-col gap-4">
-                      <p className="text-sm text-muted-foreground flex-1">{app.description}</p>
-                      <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            <QueryState
+              isLoading={catalog.isLoading}
+              isError={catalog.isError}
+              error={catalog.error}
+              isEmpty={filteredApps.length === 0}
+              onRetry={() => catalog.refetch()}
+              emptyIcon={LayoutGrid}
+              emptyTitle="No apps in the catalog"
+            >
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {filteredApps.map((app) => {
+                  const Icon = CATEGORY_ICON[app.category.toLowerCase()] ?? Package;
+                  const installedFlag = isInstalled(app.id);
+                  return (
+                    <GlowCard key={app.id} className={CARD_CLASS}>
+                      <CardHead
+                        icon={Icon}
+                        title={app.name}
+                        subtitle={app.category}
+                        chip={
+                          installedFlag && (
+                            <StatusPill status="ok" className="w-[74px] justify-center">
+                              installed
+                            </StatusPill>
+                          )
+                        }
+                      />
+                      <p className="flex-1 text-[13px] text-muted-foreground">{app.description}</p>
+                      <div className="flex items-center gap-3 tabular-nums text-[11px] text-fg-subtle">
                         <span className="flex items-center gap-1">
-                          <Table2 className="h-3 w-3" />
+                          <Table2 className="size-3" />
                           {app.tables.length} tables
                         </span>
                         <span className="flex items-center gap-1">
-                          <Webhook className="h-3 w-3" />
+                          <Webhook className="size-3" />
                           {(app.endpoints ?? []).length} endpoints
                         </span>
                         <span>v{app.version}</span>
@@ -202,103 +282,105 @@ export default function ApplicationsPage() {
                             className="flex-1"
                             onClick={() => setFineractServerOpen(true)}
                           >
-                            <Rocket className="h-3.5 w-3.5 mr-1.5" />
+                            <Rocket className="size-3.5" />
                             Deploy server
                           </Button>
                         )}
                       </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-          </QueryState>
+                    </GlowCard>
+                  );
+                })}
+              </div>
+            </QueryState>
+          </Frame>
         </TabsContent>
 
         {/* ── Third-Party ── */}
-        <TabsContent value="third-party" className="mt-4">
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {filteredThirdParty.map((app) => {
-              const Icon = THIRD_PARTY_ICON[app.id] ?? Plug;
-              const isConnected = !!connected[app.id];
-              return (
-                <Card key={app.id} className="flex flex-col">
-                  <CardHeader className="pb-4">
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="p-2.5 bg-muted rounded-lg">
-                          <Icon className="h-6 w-6 text-muted-foreground" />
-                        </div>
-                        <div>
-                          <CardTitle className="text-base">{app.name}</CardTitle>
-                          <CardDescription>{app.category}</CardDescription>
-                        </div>
+        <TabsContent value="third-party">
+          <Frame
+            crumbs={crumbs("third-party")}
+            right={<Meta parts={[shown(filteredThirdParty.length, thirdPartyApps.length, "services")]} />}
+          >
+            {filteredThirdParty.length === 0 ? (
+              <EmptyState icon={<Plug />} title="Nothing matches that search" />
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {filteredThirdParty.map((app) => {
+                  const Icon = THIRD_PARTY_ICON[app.id] ?? Plug;
+                  const isConnected = !!connected[app.id];
+                  return (
+                    <GlowCard key={app.id} className={CARD_CLASS}>
+                      <CardHead
+                        icon={Icon}
+                        title={app.name}
+                        subtitle={app.category}
+                        chip={
+                          <StatusPill
+                            status={isConnected ? "ok" : "neutral"}
+                            className="w-[92px] justify-center"
+                          >
+                            {isConnected ? "connected" : "not connected"}
+                          </StatusPill>
+                        }
+                      />
+                      <p className="flex-1 text-[13px] text-muted-foreground">{app.description}</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {app.capabilities.map((cap) => (
+                          <Pill key={cap} className="px-2 text-[11px]">
+                            {cap}
+                          </Pill>
+                        ))}
                       </div>
-                      <Badge
-                        variant="outline"
-                        className={
+                      <Button
+                        variant={isConnected ? "outline" : "default"}
+                        size="sm"
+                        onClick={() =>
                           isConnected
-                            ? "border-ok text-ok"
-                            : "border-border text-muted-foreground"
+                            ? setConnected((p) => ({ ...p, [app.id]: false }))
+                            : setConnectApp(app)
                         }
                       >
-                        {isConnected ? "connected" : "not connected"}
-                      </Badge>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="flex-1 flex flex-col gap-4">
-                    <p className="text-sm text-muted-foreground flex-1">{app.description}</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {app.capabilities.map((cap) => (
-                        <Badge key={cap} variant="outline" className="text-[10px] font-normal">
-                          {cap}
-                        </Badge>
-                      ))}
-                    </div>
-                    <Button
-                      variant={isConnected ? "outline" : "default"}
-                      size="sm"
-                      onClick={() =>
-                        isConnected
-                          ? setConnected((p) => ({ ...p, [app.id]: false }))
-                          : setConnectApp(app)
-                      }
-                    >
-                      {isConnected ? "Disconnect" : "Connect"}
-                    </Button>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
+                        {isConnected ? "Disconnect" : "Connect"}
+                      </Button>
+                    </GlowCard>
+                  );
+                })}
+              </div>
+            )}
+          </Frame>
         </TabsContent>
 
         {/* ── Installed ── */}
-        <TabsContent value="installed" className="mt-4">
-          <QueryState
-            isLoading={installsQuery.isLoading}
-            isError={installsQuery.isError}
-            error={installsQuery.error}
-            isEmpty={installs.length === 0}
-            onRetry={() => installsQuery.refetch()}
-            emptyIcon={LayoutGrid}
-            emptyTitle="No applications installed"
-            emptyText="Install an app from the App Store to provision its schema on one of your SQL data sources."
+        <TabsContent value="installed">
+          <Frame
+            crumbs={crumbs("installed")}
+            right={<Meta parts={[`${installs.length} installed`]} />}
           >
-            <div className="grid gap-4 md:grid-cols-2">
-              {installs.map((inst) => {
-                const app = apps.find((a) => a.id === inst.appId);
-                return (
-                  <InstalledCard
-                    key={inst.id}
-                    install={inst}
-                    appName={app?.name ?? inst.appId}
-                    endpoints={app?.endpoints ?? []}
-                  />
-                );
-              })}
-            </div>
-          </QueryState>
+            <QueryState
+              isLoading={installsQuery.isLoading}
+              isError={installsQuery.isError}
+              error={installsQuery.error}
+              isEmpty={installs.length === 0}
+              onRetry={() => installsQuery.refetch()}
+              emptyIcon={LayoutGrid}
+              emptyTitle="No applications installed"
+              emptyText="Install an app from the App Store to provision its schema on one of your SQL data sources."
+            >
+              <div className="grid gap-3 lg:grid-cols-2">
+                {installs.map((inst) => {
+                  const app = apps.find((a) => a.id === inst.appId);
+                  return (
+                    <InstalledCard
+                      key={inst.id}
+                      install={inst}
+                      appName={app?.name ?? inst.appId}
+                      endpoints={app?.endpoints ?? []}
+                    />
+                  );
+                })}
+              </div>
+            </QueryState>
+          </Frame>
         </TabsContent>
       </Tabs>
 
@@ -330,12 +412,14 @@ export default function ApplicationsPage() {
 
 // ─── Endpoint list (generated API routes) ────────────────────────────────────
 
-const METHOD_BADGE: Record<string, string> = {
-  GET: "border-sky-500 text-sky-500",
-  POST: "border-ok text-ok",
-  PUT: "border-warn text-warn",
-  PATCH: "border-warn text-warn",
-  DELETE: "border-destructive text-destructive",
+// HTTP verbs read as state (safe read → info, create → ok, change → warn,
+// destroy → error).
+const METHOD_TONE: Record<string, Status> = {
+  GET: "info",
+  POST: "ok",
+  PUT: "warn",
+  PATCH: "warn",
+  DELETE: "error",
 };
 
 // Renders the app's seeded endpoints. `basePath` prefixes each route (e.g.
@@ -349,7 +433,7 @@ function EndpointList({
   basePath?: string;
 }) {
   if (endpoints.length === 0) {
-    return <p className="text-xs text-muted-foreground">This app seeds no API endpoints.</p>;
+    return <p className="text-[11px] text-fg-subtle">This app seeds no API endpoints.</p>;
   }
   return (
     <div className="space-y-1">
@@ -358,26 +442,20 @@ function EndpointList({
         return (
           <div
             key={`${ep.method} ${ep.path}`}
-            className="flex items-start gap-2 rounded border border-border bg-muted/50 px-2 py-1.5"
+            className="flex items-start gap-2.5 rounded-md border border-border bg-elev-2 px-2.5 py-1.5"
           >
-            <Badge
-              variant="outline"
-              className={cn(
-                "shrink-0 text-[10px] font-mono tabular-nums",
-                METHOD_BADGE[ep.method] ?? "border-border text-muted-foreground",
-              )}
-            >
+            <StatusPill status={METHOD_TONE[ep.method] ?? "neutral"} className="w-[52px] justify-center">
               {ep.method}
-            </Badge>
+            </StatusPill>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
-                <code className="truncate text-xs text-foreground">
+                <code className="truncate font-mono text-xs text-foreground">
                   {basePath ? `${basePath}${ep.path}` : ep.path}
                 </code>
                 <span
                   className={cn(
-                    "shrink-0 text-[10px]",
-                    ep.mode === "write" ? "text-warn" : "text-muted-foreground",
+                    "shrink-0 text-[11px]",
+                    ep.mode === "write" ? "text-warn" : "text-fg-subtle",
                   )}
                 >
                   {ep.mode}
@@ -385,7 +463,7 @@ function EndpointList({
               </div>
               <p className="truncate text-[11px] text-muted-foreground">{ep.summary}</p>
               {bodyParams.length > 0 && (
-                <p className="truncate text-[10px] font-mono text-muted-foreground">
+                <p className="truncate text-[11px] text-fg-subtle">
                   body: {bodyParams.map((p) => (p.required ? p.name : `${p.name}?`)).join(", ")}
                 </p>
               )}
@@ -436,69 +514,73 @@ function InstalledCard({
   };
 
   return (
-    <Card>
-      <CardHeader className="pb-4">
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-primary/10 rounded-lg">
-              <Package className="h-6 w-6 text-primary" />
-            </div>
-            <div>
-              <CardTitle className="text-base">{appName}</CardTitle>
-              <CardDescription>
-                v{install.appVersion}
-                {install.installedAt ? ` · installed ${install.installedAt.slice(0, 10)}` : ""}
-              </CardDescription>
-            </div>
-          </div>
-          <Badge variant="outline" className={INSTALL_STATUS_BADGE[install.status]}>
+    <GlowCard className={CARD_CLASS}>
+      <CardHead
+        icon={Package}
+        title={appName}
+        subtitle={
+          <Meta
+            parts={[
+              `v${install.appVersion}`,
+              install.installedAt ? `installed ${install.installedAt.slice(0, 10)}` : null,
+            ]}
+          />
+        }
+        chip={
+          <StatusPill status={INSTALL_STATUS_TONE[install.status]} className="w-[74px] justify-center">
             {install.status}
-          </Badge>
+          </StatusPill>
+        }
+      />
+      {install.error && (
+        <div className="flex items-start gap-2 rounded-md bg-error/12 px-2.5 py-2 text-xs text-error">
+          <StatusDot status="error" className="mt-1" />
+          <span className="min-w-0 break-words">{install.error}</span>
         </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {install.error && <p className="text-xs text-destructive">{install.error}</p>}
-        <div className="text-xs font-mono text-muted-foreground bg-muted/50 p-2 rounded border border-border">
+      )}
+      <div className="flex items-center gap-1.5 rounded-md border border-border bg-elev-2 px-2.5 py-1.5 tabular-nums text-xs text-muted-foreground">
+        <Database className="size-3.5 shrink-0 text-fg-subtle" />
+        <span className="truncate">
           {install.dataSourceName} · schema <span className="text-foreground">{install.schemaName}</span>
-        </div>
-        {install.status === "installed" && endpoints.length > 0 && (
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Webhook className="h-3.5 w-3.5" />
-              Generated API ·{" "}
-              <code className="text-foreground">/x/{install.schemaName}/</code>
-            </div>
-            <EndpointList endpoints={endpoints} basePath={`/x/${install.schemaName}/`} />
-          </div>
-        )}
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            className="flex-1"
-            disabled={upgrade.isPending || install.status !== "installed"}
-            onClick={handleUpgrade}
-          >
-            {upgrade.isPending ? (
-              <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-            ) : (
-              <ArrowUpCircle className="h-3.5 w-3.5 mr-1.5" />
-            )}
-            Upgrade
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="flex-1 text-destructive hover:text-destructive"
-            disabled={uninstall.isPending}
-            onClick={handleUninstall}
-          >
-            <Trash2 className="h-3.5 w-3.5 mr-1.5" />
-            Uninstall
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+        </span>
+      </div>
+      {install.status === "installed" && endpoints.length > 0 && (
+        <Panel
+          icon={<Webhook />}
+          title="Generated API"
+          meta={<code className="font-mono">/x/{install.schemaName}/</code>}
+          className="p-3"
+        >
+          <EndpointList endpoints={endpoints} basePath={`/x/${install.schemaName}/`} />
+        </Panel>
+      )}
+      <div className="mt-auto flex gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          className="flex-1"
+          disabled={upgrade.isPending || install.status !== "installed"}
+          onClick={handleUpgrade}
+        >
+          {upgrade.isPending ? (
+            <Loader2 className="size-3.5 animate-spin" />
+          ) : (
+            <ArrowUpCircle className="size-3.5" />
+          )}
+          Upgrade
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className="flex-1 text-error hover:text-error"
+          disabled={uninstall.isPending}
+          onClick={handleUninstall}
+        >
+          <Trash2 className="size-3.5" />
+          Uninstall
+        </Button>
+      </div>
+    </GlowCard>
   );
 }
 
@@ -556,15 +638,15 @@ function InstallDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {app.name}
-            <span className="text-xs font-normal text-muted-foreground">v{app.version}</span>
+            <span className="tabular-nums text-xs font-normal text-fg-subtle">v{app.version}</span>
           </DialogTitle>
         </DialogHeader>
 
-        <p className="text-sm text-muted-foreground">{app.description}</p>
+        <p className="text-[13px] text-muted-foreground">{app.description}</p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <span className="text-xs text-muted-foreground">Target data source (SQL)</span>
+            <span className="text-[11px] text-fg-subtle">Target data source (SQL)</span>
             <Select value={targetId} onValueChange={(v) => setTargetId(v ?? "")}>
               <SelectTrigger className="h-8 text-xs w-full">
                 <SelectValue placeholder={sqlSources.length ? "Select…" : "No SQL sources"} />
@@ -579,20 +661,20 @@ function InstallDialog({
             </Select>
           </div>
           <div className="space-y-1.5">
-            <span className="text-xs text-muted-foreground">Schema name</span>
+            <span className="text-[11px] text-fg-subtle">Schema name</span>
             <Input
               value={schemaName}
               onChange={(e) => setSchemaName(e.target.value.replace(/[^a-z0-9_]/gi, "_").toLowerCase())}
-              className="h-8 text-xs font-mono"
+              className="h-8 text-xs"
             />
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <span className="text-xs text-muted-foreground">
+          <span className="tabular-nums text-[11px] text-fg-subtle">
             SQL preview ({dialect}, {app.tables.length} tables)
           </span>
-          <pre className="h-64 overflow-auto rounded-md border border-border bg-muted/50 p-3 font-mono text-xs whitespace-pre">
+          <pre className="h-64 overflow-auto rounded-lg border border-border bg-elev-2 p-3 font-mono text-xs leading-5 whitespace-pre text-muted-foreground">
             {ddl.isLoading
               ? "Loading DDL…"
               : ddl.isError
@@ -603,9 +685,9 @@ function InstallDialog({
 
         {(app.endpoints ?? []).length > 0 && (
           <div className="space-y-1.5">
-            <span className="text-xs text-muted-foreground">
+            <span className="tabular-nums text-[11px] text-fg-subtle">
               Generated API ({(app.endpoints ?? []).length} endpoints, served at{" "}
-              <code className="text-foreground">/x/{schemaName || "<schema>"}/</code>)
+              <code className="font-mono text-foreground">/x/{schemaName || "<schema>"}/</code>)
             </span>
             <div className="max-h-48 overflow-auto pr-1">
               <EndpointList endpoints={app.endpoints ?? []} />
@@ -617,7 +699,9 @@ function InstallDialog({
           <p
             className={cn(
               "text-xs",
-              fineractConnectors.length === 0 ? "text-warn" : "text-muted-foreground",
+              fineractConnectors.length === 0
+                ? "rounded-md bg-warn/12 px-2.5 py-2 text-warn"
+                : "text-muted-foreground",
             )}
           >
             {fineractConnectors.length === 0 ? (
@@ -639,7 +723,7 @@ function InstallDialog({
         )}
 
         {sqlSources.length === 0 && !sourcesQuery.isLoading && (
-          <p className="text-xs text-warn">
+          <p className="rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
             No PostgreSQL or MySQL data source connected. Add one in Settings first.
           </p>
         )}
@@ -654,9 +738,9 @@ function InstallDialog({
             disabled={!targetId || !schemaName || install.isPending}
           >
             {install.isPending ? (
-              <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+              <Loader2 className="size-3.5 animate-spin" />
             ) : (
-              <Database className="h-3.5 w-3.5 mr-1.5" />
+              <Database className="size-3.5" />
             )}
             Install{target ? ` to ${target.name}` : ""}
           </Button>
@@ -701,29 +785,29 @@ function ConnectDialog({
           <DialogTitle>Connect {app.name}</DialogTitle>
         </DialogHeader>
 
-        <p className="text-sm text-muted-foreground">{app.description}</p>
+        <p className="text-[13px] text-muted-foreground">{app.description}</p>
 
         <div className="space-y-3">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <KeyRound className="h-3.5 w-3.5" />
+            <KeyRound className="size-3.5 text-fg-subtle" />
             Authentication: <span className="text-foreground">{app.authType}</span>
           </div>
 
           {isOAuth ? (
-            <div className="rounded-md border border-border bg-muted/50 p-3 text-xs text-muted-foreground">
+            <div className="rounded-lg border border-border bg-elev-2 p-3 text-xs text-muted-foreground">
               You will be redirected to {app.name} to authorize Ibrahim. Granted scopes:{" "}
               {app.capabilities.join(", ").toLowerCase()}.
             </div>
           ) : (
             <div className="space-y-1.5">
-              <span className="text-xs text-muted-foreground">{app.authType}</span>
+              <span className="text-[11px] text-fg-subtle">{app.authType}</span>
               <Input
                 autoFocus
                 type="password"
                 value={credential}
                 onChange={(e) => setCredential(e.target.value)}
                 placeholder={app.authType === "Bot Token" ? "123456:ABC-DEF..." : "sk_live_..."}
-                className="h-8 text-xs font-mono"
+                className="h-8 text-xs"
               />
             </div>
           )}
@@ -735,9 +819,9 @@ function ConnectDialog({
           </Button>
           <Button size="sm" onClick={handleConnect} disabled={!canConnect || connecting}>
             {connecting ? (
-              <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+              <Loader2 className="size-3.5 animate-spin" />
             ) : (
-              <Plug className="h-3.5 w-3.5 mr-1.5" />
+              <Plug className="size-3.5" />
             )}
             {isOAuth ? `Authorize with ${app.name}` : "Connect"}
           </Button>

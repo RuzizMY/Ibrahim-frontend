@@ -8,7 +8,7 @@
 // should say which.
 
 import { useEffect, useState } from "react";
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 import { toast } from "@/components/api/toast";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useK8sOperation } from "@/hooks/api/useK8s";
 import { isApiError } from "@/lib/api";
+
+import { Notice } from "./shared";
 import type { K8sVerb, OperationInput } from "@/lib/api/endpoints/k8s";
 
 export interface OperationTarget {
@@ -130,20 +132,20 @@ export function OperationDialog({
         </DialogHeader>
 
         <div className="space-y-3">
-          <div className="rounded-lg border border-border/60 bg-muted/30 p-3 font-mono text-xs">
+          <div className="rounded-lg border border-border bg-elev-2 px-3.5 py-2.5 text-xs text-foreground">
             {target.kind}/{target.name}
-            {target.namespace ? ` · ${target.namespace}` : ""}
+            {target.namespace ? <span className="text-fg-subtle"> · {target.namespace}</span> : ""}
           </div>
 
           {target.verb === "scale" && (
             <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">Replicas</Label>
+              <Label className="text-[11px] font-normal text-fg-subtle">Replicas</Label>
               <Input
                 type="number"
                 min={0}
                 value={replicas}
                 onChange={(e) => setReplicas(e.target.value)}
-                className="w-32"
+                className="w-32 tabular-nums"
               />
               {Number(replicas) === 0 && (
                 <p className="text-xs text-warn">Scaling to zero stops the workload entirely.</p>
@@ -157,20 +159,19 @@ export function OperationDialog({
                 type="checkbox"
                 checked={deleteEmptyDirData}
                 onChange={(e) => setDeleteEmptyDirData(e.target.checked)}
-                className="mt-0.5"
+                className="mt-0.5 accent-primary"
               />
               <span className="text-muted-foreground">
-                Evict pods with <span className="font-mono">emptyDir</span> volumes. Their data does not survive the
+                Evict pods with <code className="font-mono">emptyDir</code> volumes. Their data does not survive the
                 move — skipped unless you say so.
               </span>
             </label>
           )}
 
           {copy.destructive && (
-            <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>This changes a live cluster. The operation is recorded with your name either way.</span>
-            </div>
+            <Notice tone="error">
+              This changes a live cluster. The operation is recorded with your name either way.
+            </Notice>
           )}
         </div>
 
@@ -179,7 +180,7 @@ export function OperationDialog({
             Cancel
           </Button>
           <Button variant={copy.destructive ? "destructive" : "default"} onClick={submit} disabled={run.isPending}>
-            {run.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {run.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
             {copy.title}
           </Button>
         </DialogFooter>

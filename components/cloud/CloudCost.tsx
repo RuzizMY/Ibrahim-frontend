@@ -11,6 +11,7 @@ import { useCloudAccounts, useCloudCost } from "@/hooks/api/useCloudAccounts";
 import type { CloudAccount } from "@/lib/api/endpoints/cloud-accounts";
 import { AccountPicker, fmtMoney, NoCloudAccounts } from "@/components/cloud/shared";
 import { ServiceBreakdown } from "@/components/cloud/CostDetail";
+import { Meta, Panel } from "@/components/ops";
 import { CostAnalysisPanel, CostExtrasPanel, CostSignalsPanel } from "@/components/cloud/CostInsights";
 
 // ── Billing date range ──
@@ -49,27 +50,29 @@ export function BillingRangeControl({ value, onChange }: { value: CostRange; onC
         {presets.map((p) => (
           <button
             key={p.key}
+            type="button"
+            aria-pressed={!custom && value.key === p.key}
             onClick={() => { setCustom(false); onChange(p); }}
             className={cn(
-              "px-2 py-1 rounded text-[11px] font-medium border transition-colors",
+              "rounded-md px-2 py-1 text-xs transition-colors duration-200",
               !custom && value.key === p.key
-                ? "bg-primary/10 text-primary border-primary/30"
-                : "border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/50",
+                ? "bg-elev-3 text-foreground"
+                : "text-fg-subtle hover:text-foreground",
             )}
           >
             {p.label}
           </button>
         ))}
         <button
+          type="button"
+          aria-pressed={custom}
           onClick={() => setCustom((c) => !c)}
           className={cn(
-            "px-2 py-1 rounded text-[11px] font-medium border transition-colors flex items-center gap-1",
-            custom
-              ? "bg-primary/10 text-primary border-primary/30"
-              : "border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/50",
+            "flex items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors duration-200",
+            custom ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
           )}
         >
-          <Calendar className="h-3 w-3" /> Custom
+          <Calendar className="size-3" /> Custom
         </button>
       </div>
       {custom && (
@@ -78,14 +81,14 @@ export function BillingRangeControl({ value, onChange }: { value: CostRange; onC
             type="date"
             value={from}
             onChange={(e) => setFrom(e.target.value)}
-            className="h-7 rounded-md border border-input bg-transparent px-2 text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+            className="h-7 rounded-md border border-input bg-elev-3 px-2 tabular-nums text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
           />
-          <span className="text-[11px] text-muted-foreground">→</span>
+          <span className="text-[11px] text-fg-subtle">→</span>
           <input
             type="date"
             value={to}
             onChange={(e) => setTo(e.target.value)}
-            className="h-7 rounded-md border border-input bg-transparent px-2 text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+            className="h-7 rounded-md border border-input bg-elev-3 px-2 tabular-nums text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
           />
           <Button
             size="sm"
@@ -112,19 +115,19 @@ export function AccountCostView({ account }: { account: CloudAccount }) {
       <BillingRangeControl value={range} onChange={setRange} />
 
       {cost.isLoading ? (
-        <div className="flex items-center justify-center h-32 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" />
+        <div className="flex h-32 items-center justify-center text-fg-subtle">
+          <Loader2 className="size-5 animate-spin" />
         </div>
       ) : cost.isError || !cost.data ? (
         (() => {
           const msg = cost.error instanceof Error ? cost.error.message : "Failed to load cost";
           const scopeHint = /billing_scope_missing/i.test(msg);
           return (
-            <div className="rounded-lg border border-warn/30 bg-warn/5 p-3 space-y-1.5">
-              <div className="flex items-center gap-1.5 text-xs text-warn font-semibold">
-                <AlertTriangle className="h-3.5 w-3.5" /> Cost unavailable
+            <div className="space-y-1.5 rounded-md bg-warn/12 p-3">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-warn">
+                <AlertTriangle className="size-3.5" /> Cost unavailable
               </div>
-              <div className="text-[11px] text-muted-foreground leading-relaxed">
+              <div className="text-[11px] leading-relaxed text-muted-foreground">
                 {scopeHint
                   ? "This provider exposes no live cost API for these credentials (Cloudflare and GCP require a BigQuery billing export)."
                   : msg}
@@ -167,32 +170,36 @@ export function AccountCostBody({
       <ServiceBreakdown accountId={accountId} period={period} summary={data} />
 
       {budgets && budgets.length > 0 && (
-        <div className="space-y-2">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Budgets</div>
-          {budgets.map((b) => {
-            const pct = b.limit > 0 ? Math.min(100, (b.actual / b.limit) * 100) : 0;
-            const over = b.actual > b.limit;
-            return (
-              <div key={b.name} className="rounded-md border border-border/60 bg-muted/20 p-2 space-y-1">
-                <div className="flex justify-between text-[11px]">
-                  <span className="font-medium truncate">{b.name}</span>
-                  <span className={cn(over ? "text-destructive" : "text-muted-foreground")}>
-                    {fmtMoney(b.actual, b.currency)} / {fmtMoney(b.limit, b.currency)}
-                  </span>
+        <Panel title="Budgets" meta={`${budgets.length}`}>
+          <div className="space-y-3">
+            {budgets.map((b) => {
+              const pct = b.limit > 0 ? Math.min(100, (b.actual / b.limit) * 100) : 0;
+              const over = b.actual > b.limit;
+              return (
+                <div key={b.name} className="space-y-1">
+                  <div className="flex justify-between gap-2 text-xs">
+                    <span className="truncate text-foreground">{b.name}</span>
+                    <span className={cn("tabular-nums", over ? "text-error" : "text-muted-foreground")}>
+                      {fmtMoney(b.actual, b.currency)} / {fmtMoney(b.limit, b.currency)}
+                    </span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-elev-3">
+                    <div
+                      className={cn("h-full rounded-full transition-[width] duration-700 ease-out-expo", over ? "bg-error" : "bg-primary")}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                  <Meta parts={[`forecast ${fmtMoney(b.forecast, b.currency)}`, b.timeUnit.toLowerCase()]} />
                 </div>
-                <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-                  <div className={cn("h-full rounded-full", over ? "bg-destructive" : "bg-primary")} style={{ width: `${pct}%` }} />
-                </div>
-                <div className="text-[10px] text-muted-foreground">Forecast {fmtMoney(b.forecast, b.currency)} · {b.timeUnit.toLowerCase()}</div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        </Panel>
       )}
 
-      <div className="text-[10px] text-muted-foreground leading-relaxed">
+      <p className="tabular-nums text-[11px] leading-relaxed text-fg-subtle">
         Live from provider billing API · {data.period.from.slice(0, 10)} → {data.period.to.slice(0, 10)}
-      </div>
+      </p>
     </div>
   );
 }
@@ -207,8 +214,8 @@ export function CloudBillingPanel({ onConnect }: { onConnect?: () => void }) {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-40 text-muted-foreground">
-        <Loader2 className="h-5 w-5 animate-spin" />
+      <div className="flex h-40 items-center justify-center text-fg-subtle">
+        <Loader2 className="size-5 animate-spin" />
       </div>
     );
   }
@@ -218,10 +225,10 @@ export function CloudBillingPanel({ onConnect }: { onConnect?: () => void }) {
   }
 
   return (
-    <div className="p-4 space-y-4">
+    <div className="space-y-4 p-4">
       <div>
-        <div className="text-sm font-semibold">Cloud Billing</div>
-        <div className="text-xs text-muted-foreground">Live cost per connected account</div>
+        <div className="text-sm font-semibold text-foreground">Cloud billing</div>
+        <div className="text-[13px] text-muted-foreground">Live cost per connected account</div>
       </div>
       <AccountPicker accounts={accounts} selectedId={selectedId} onSelect={setSelId} />
       {selected && <AccountCostView account={selected} />}

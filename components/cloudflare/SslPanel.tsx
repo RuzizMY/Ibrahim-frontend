@@ -11,270 +11,224 @@
 // Cache & Settings tab (C2) is where settings are written — including the
 // acknowledgement flow for downgrades like Flexible SSL.
 
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { ReactNode } from "react";
+import { EmptyState, Frame, Panel, StatusPill, type Status } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { useCloudflareSsl } from "@/hooks/api/useCloudflare";
 import type { CfCertificatePack } from "@/lib/api/endpoints/cloudflare";
-import { cn } from "@/lib/utils";
-import { AlertTriangle, EyeOff, ShieldCheck } from "lucide-react";
+import { EyeOff, ShieldCheck } from "lucide-react";
+import { Notice } from "./shared";
 
 /** Cloudflare's SSL modes, worst to best — `flexible` is insecure and should say so. */
-const MODE_META: Record<string, { label: string; cls: string; note: string }> = {
+const MODE_META: Record<string, { label: string; status: Status; note: string }> = {
   off: {
-    label: "Off",
-    cls: "border-destructive text-destructive",
+    label: "off",
+    status: "error",
     note: "Traffic is served over plain HTTP.",
   },
   flexible: {
-    label: "Flexible",
-    cls: "border-destructive text-destructive",
+    label: "flexible",
+    status: "error",
     note: "Cloudflare→origin is unencrypted. Anyone on the path can read the traffic.",
   },
   full: {
-    label: "Full",
-    cls: "border-warn text-warn",
+    label: "full",
+    status: "warn",
     note: "Encrypted to the origin, but the origin certificate is not validated.",
   },
   strict: {
-    label: "Full (strict)",
-    cls: "border-ok text-ok",
+    label: "full (strict)",
+    status: "ok",
     note: "Encrypted and the origin certificate is validated.",
   },
   full_strict: {
-    label: "Full (strict)",
-    cls: "border-ok text-ok",
+    label: "full (strict)",
+    status: "ok",
     note: "Encrypted and the origin certificate is validated.",
   },
 };
 
 function expiryBadge(pack: CfCertificatePack) {
   const days = pack.daysToExpiry;
-  if (days === null) return <span className="text-xs text-muted-foreground">—</span>;
-  const cls =
-    days < 0
-      ? "border-destructive text-destructive"
-      : days <= 14
-        ? "border-warn text-warn"
-        : "border-border/60 text-muted-foreground";
+  if (days === null) return <span className="text-xs text-fg-subtle">—</span>;
+  const status: Status = days < 0 ? "error" : days <= 14 ? "warn" : "neutral";
   return (
-    <Badge variant="outline" className={cls}>
+    <StatusPill status={status} className="w-[92px] justify-center">
       {days < 0 ? `expired ${Math.abs(days)}d ago` : `${days}d left`}
-    </Badge>
+    </StatusPill>
   );
 }
 
 function statusBadge(status: string) {
-  const cls =
-    status === "active"
-      ? "border-ok text-ok"
-      : status.includes("pending")
-        ? "border-warn text-warn"
-        : "border-destructive text-destructive";
+  const tone: Status = status === "active" ? "ok" : status.includes("pending") ? "warn" : "error";
   return (
-    <Badge variant="outline" className={cls}>
+    <StatusPill status={tone} className="justify-center">
       {status.replace(/_/g, " ")}
-    </Badge>
+    </StatusPill>
   );
 }
 
 /** A part the token could not read. Never rendered as an empty result. */
 function Unreadable({ what }: { what: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+    <span className="inline-flex items-center gap-1.5 text-xs text-fg-subtle">
       <EyeOff className="h-3 w-3" />
       {what}
     </span>
   );
 }
 
-export function SslPanel({ accountId, zoneId }: { accountId: string; zoneId: string }) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-[11px] text-fg-subtle">{label}</dt>
+      <dd className="mt-1.5 text-xs">{children}</dd>
+    </div>
+  );
+}
+
+export function SslPanel({
+  accountId,
+  zoneId,
+  crumbs,
+}: {
+  accountId: string;
+  zoneId: string;
+  /** Frame breadcrumb; defaults to `cloudflare / ssl`. */
+  crumbs?: ReactNode[];
+}) {
   const query = useCloudflareSsl(accountId, zoneId);
 
   return (
-    <QueryState
-      isLoading={query.isLoading}
-      isError={query.isError}
-      error={query.error}
-      onRetry={() => query.refetch()}
-    >
-      {query.data && (
-        <div className="space-y-6">
-          {query.data.unavailable.length > 0 && (
-            <div className="rounded-lg border border-border/60 bg-muted/20 px-4 py-3 space-y-1.5">
-              <p className="text-sm font-medium">Some of this could not be read</p>
-              {query.data.unavailable.map((u) => (
-                <p key={u.part} className="text-xs text-muted-foreground">
-                  <span className="text-foreground">{u.part}</span> — {u.reason}
-                </p>
-              ))}
-            </div>
-          )}
+    <Frame crumbs={crumbs ?? ["cloudflare", "ssl"]}>
+      <QueryState
+        isLoading={query.isLoading}
+        isError={query.isError}
+        error={query.error}
+        onRetry={() => query.refetch()}
+      >
+        {query.data && (
+          <div className="space-y-3">
+            {query.data.unavailable.length > 0 && (
+              <Notice tone="neutral" icon={<EyeOff />}>
+                <p className="font-medium text-foreground">Some of this could not be read</p>
+                {query.data.unavailable.map((u) => (
+                  <p key={u.part} className="mt-0.5">
+                    <span className="text-foreground">{u.part}</span> — {u.reason}
+                  </p>
+                ))}
+              </Notice>
+            )}
 
-          {/* TLS posture */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Encryption</CardTitle>
-              <CardDescription>How Cloudflare talks to visitors and to your origin.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <dt className="text-xs uppercase tracking-wider text-muted-foreground">SSL mode</dt>
-                  <dd className="mt-1.5">
-                    {query.data.mode === null ? (
-                      <Unreadable what="not readable with this token" />
-                    ) : (
-                      <>
-                        <Badge
-                          variant="outline"
-                          className={MODE_META[query.data.mode]?.cls ?? "border-border/60"}
-                        >
-                          {MODE_META[query.data.mode]?.label ?? query.data.mode}
-                        </Badge>
-                        <p className="mt-1.5 text-xs text-muted-foreground">
-                          {MODE_META[query.data.mode]?.note ?? ""}
-                        </p>
-                      </>
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs uppercase tracking-wider text-muted-foreground">
-                    Minimum TLS
-                  </dt>
-                  <dd className="mt-1.5">
-                    {query.data.minTlsVersion === null ? (
-                      <Unreadable what="not readable with this token" />
-                    ) : (
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          Number(query.data.minTlsVersion) >= 1.2
-                            ? "border-ok text-ok"
-                            : "border-warn text-warn",
-                        )}
-                      >
-                        TLS {query.data.minTlsVersion}
-                      </Badge>
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs uppercase tracking-wider text-muted-foreground">
-                    Always use HTTPS
-                  </dt>
-                  <dd className="mt-1.5 text-sm">
-                    {query.data.alwaysUseHttps === null ? (
-                      <Unreadable what="not readable with this token" />
-                    ) : query.data.alwaysUseHttps ? (
-                      <span className="text-ok">On</span>
-                    ) : (
-                      <span className="text-warn">Off — HTTP is not redirected</span>
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs uppercase tracking-wider text-muted-foreground">
-                    Universal SSL
-                  </dt>
-                  <dd className="mt-1.5 text-sm">
-                    {query.data.universalSslEnabled === null ? (
-                      <Unreadable what="not readable with this token" />
-                    ) : query.data.universalSslEnabled ? (
-                      <span className="text-ok">Enabled</span>
-                    ) : (
-                      <span className="text-warn">Disabled</span>
-                    )}
-                  </dd>
-                </div>
+            {/* TLS posture */}
+            <Panel title="Encryption" meta="how Cloudflare talks to visitors and to your origin">
+              <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field label="SSL mode">
+                  {query.data.mode === null ? (
+                    <Unreadable what="not readable with this token" />
+                  ) : (
+                    <>
+                      <StatusPill status={MODE_META[query.data.mode]?.status ?? "neutral"}>
+                        {MODE_META[query.data.mode]?.label ?? query.data.mode}
+                      </StatusPill>
+                      <p className="mt-1.5 text-muted-foreground">{MODE_META[query.data.mode]?.note ?? ""}</p>
+                    </>
+                  )}
+                </Field>
+                <Field label="Minimum TLS">
+                  {query.data.minTlsVersion === null ? (
+                    <Unreadable what="not readable with this token" />
+                  ) : (
+                    <StatusPill status={Number(query.data.minTlsVersion) >= 1.2 ? "ok" : "warn"}>
+                      TLS {query.data.minTlsVersion}
+                    </StatusPill>
+                  )}
+                </Field>
+                <Field label="Always use HTTPS">
+                  {query.data.alwaysUseHttps === null ? (
+                    <Unreadable what="not readable with this token" />
+                  ) : query.data.alwaysUseHttps ? (
+                    <StatusPill status="ok">on</StatusPill>
+                  ) : (
+                    <span className="inline-flex flex-wrap items-center gap-2">
+                      <StatusPill status="warn">off</StatusPill>
+                      <span className="text-muted-foreground">HTTP is not redirected</span>
+                    </span>
+                  )}
+                </Field>
+                <Field label="Universal SSL">
+                  {query.data.universalSslEnabled === null ? (
+                    <Unreadable what="not readable with this token" />
+                  ) : query.data.universalSslEnabled ? (
+                    <StatusPill status="ok">enabled</StatusPill>
+                  ) : (
+                    <StatusPill status="warn">disabled</StatusPill>
+                  )}
+                </Field>
               </dl>
-              <p className="mt-4 text-[11px] text-muted-foreground">
+              <p className="mt-4 text-[11px] text-fg-subtle">
                 These are zone settings — change them on the Cache &amp; Settings tab.
               </p>
-            </CardContent>
-          </Card>
+            </Panel>
 
-          {/* Certificates */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Certificates</CardTitle>
-              <CardDescription>Soonest to expire first.</CardDescription>
-            </CardHeader>
-            <CardContent>
+            {/* Certificates */}
+            <Panel title="Certificates" meta="soonest to expire first">
               {query.data.certificatePacks === null && (
                 <Unreadable what="Certificates are not readable with this token — add Zone:SSL and Certificates:Read." />
               )}
 
               {query.data.certificatePacks?.length === 0 && (
-                <div className="py-8 text-center">
-                  <ShieldCheck className="mx-auto h-7 w-7 text-muted-foreground" />
-                  <p className="mt-2 text-sm">No certificate packs on this zone.</p>
-                </div>
+                <EmptyState icon={<ShieldCheck />} title="No certificate packs on this zone" className="py-8" />
               )}
 
-              <div className="space-y-3">
+              <ul className="-mx-1 divide-y divide-border">
                 {query.data.certificatePacks?.map((pack) => (
-                  <div
-                    key={pack.id}
-                    className="rounded-lg border border-border/60 px-4 py-3 flex items-start gap-4"
-                  >
+                  <li key={pack.id} className="flex items-start gap-3 px-1 py-2.5">
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-medium capitalize">{pack.type}</span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[13px] text-foreground">{pack.type}</span>
                         {statusBadge(pack.status)}
                         {pack.authority && (
-                          <span className="text-[11px] text-muted-foreground">
+                          <span className="text-[11px] text-fg-subtle">
                             {pack.authority.replace(/_/g, " ")}
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 font-mono text-[11px] text-muted-foreground break-all">
+                      <p className="mt-1 break-all text-[11px] text-muted-foreground">
                         {pack.hosts.join(", ")}
                       </p>
                       {pack.expiresOn && (
-                        <p className="mt-1 text-[11px] text-muted-foreground">
+                        <p className="mt-0.5 tabular-nums text-[11px] text-fg-subtle">
                           expires {new Date(pack.expiresOn).toLocaleDateString()}
                           {pack.validityDays ? ` · ${pack.validityDays}-day certificate` : ""}
                         </p>
                       )}
                     </div>
-                    <div className="shrink-0 flex items-center gap-2">
-                      {pack.daysToExpiry !== null && pack.daysToExpiry <= 14 && (
-                        <AlertTriangle className="h-4 w-4 text-warn" />
-                      )}
-                      {expiryBadge(pack)}
-                    </div>
-                  </div>
+                    <div className="shrink-0">{expiryBadge(pack)}</div>
+                  </li>
                 ))}
-              </div>
-            </CardContent>
-          </Card>
+              </ul>
+            </Panel>
 
-          {/* Validation */}
-          {query.data.verification && query.data.verification.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Validation</CardTitle>
-                <CardDescription>Per-hostname certificate validation state.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                {query.data.verification.map((v) => (
-                  <div key={v.hostname} className="flex items-center justify-between gap-4">
-                    <span className="font-mono text-xs truncate">{v.hostname}</span>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {v.method && (
-                        <span className="text-[11px] text-muted-foreground uppercase">{v.method}</span>
-                      )}
-                      {statusBadge(v.status)}
-                    </div>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          )}
-        </div>
-      )}
-    </QueryState>
+            {/* Validation */}
+            {query.data.verification && query.data.verification.length > 0 && (
+              <Panel title="Validation" meta="per-hostname certificate validation state">
+                <ul className="-mx-1 divide-y divide-border">
+                  {query.data.verification.map((v) => (
+                    <li key={v.hostname} className="flex h-9 items-center justify-between gap-4 px-1 text-xs">
+                      <span className="truncate text-foreground">{v.hostname}</span>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {v.method && <span className="text-[11px] text-fg-subtle">{v.method.toLowerCase()}</span>}
+                        {statusBadge(v.status)}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            )}
+          </div>
+        )}
+      </QueryState>
+    </Frame>
   );
 }

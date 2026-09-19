@@ -24,14 +24,7 @@ import {
   Scale,
   TriangleAlert,
 } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { FilterChips, Frame, KpiTile, StatusDot } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -122,18 +115,14 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
 
       <AppTabs appId={id} />
 
-      <div className="flex flex-wrap items-center gap-2">
-        {environments.map((env) => (
-          <Button
-            key={env.id}
-            variant={env.id === (envId ?? environment?.id) ? "default" : "outline"}
-            size="sm"
-            onClick={() => setEnvId(env.id)}
-          >
-            {env.name}
-          </Button>
-        ))}
-      </div>
+      {environments.length > 0 && (
+        <FilterChips
+          className="rounded-lg border border-border bg-card px-2 sm:px-2"
+          value={envId ?? environment?.id ?? ""}
+          onChange={(v) => setEnvId(v)}
+          options={environments.map((env) => ({ value: env.id, label: env.name }))}
+        />
+      )}
 
       <QueryState
         isLoading={scalingQuery.isLoading}
@@ -143,131 +132,136 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
       >
         {intent && environment && (
           <div className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-sm">How many copies run</CardTitle>
-                <CardDescription>
+            <Frame
+              crumbs={[appQuery.data?.name ?? "application", environment.name, "scaling"]}
+              bodyClassName="space-y-4"
+            >
+              <div>
+                <p className="text-xs font-medium text-foreground">How many copies run</p>
+                <p className="mt-0.5 text-[13px] text-muted-foreground">
                   More copies handle more traffic and survive one dying. {environment.name} decides its own.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-5">
-                <div className="flex flex-wrap items-center gap-6">
-                  <div className="space-y-2">
-                    <Label className="text-xs">Instances</Label>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        disabled={intent.autoscale || intent.instances <= 0}
-                        onClick={() => setIntent({ ...intent, instances: Math.max(0, intent.instances - 1) })}
-                      >
-                        <Minus className="h-3.5 w-3.5" />
-                      </Button>
-                      <span className="w-12 text-center text-2xl font-semibold tabular-nums">
-                        {intent.autoscale ? `${intent.minInstances}–${intent.maxInstances}` : intent.instances}
-                      </span>
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        disabled={intent.autoscale || intent.instances >= 100}
-                        onClick={() => setIntent({ ...intent, instances: Math.min(100, intent.instances + 1) })}
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label className="text-xs">Running now</Label>
-                    <p className="text-sm">
-                      {live ? (
-                        <span className="tabular-nums">
-                          <span className="text-lg font-semibold">{live.readyReplicas ?? 0}</span>
-                          <span className="text-muted-foreground"> of {live.replicas ?? 0} ready</span>
-                        </span>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">Not readable from this target</span>
-                      )}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border/60 p-3">
-                  <div className="space-y-0.5">
-                    <p className="text-sm">Add and remove copies automatically</p>
-                    <p className="text-xs text-muted-foreground">
-                      Traffic decides the count, between a floor and a ceiling you set.
-                    </p>
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className={cn(intent.autoscale && "border-ok text-ok")}
-                    onClick={() => setIntent({ ...intent, autoscale: !intent.autoscale })}
-                  >
-                    {intent.autoscale ? "on" : "off"}
-                  </Button>
-                </div>
-
-                {intent.autoscale && (
-                  <div className="flex flex-wrap items-end gap-3">
-                    <NumberField
-                      label="Minimum"
-                      value={intent.minInstances}
-                      min={1}
-                      onChange={(v) => setIntent({ ...intent, minInstances: v })}
-                    />
-                    <NumberField
-                      label="Maximum"
-                      value={intent.maxInstances}
-                      min={1}
-                      onChange={(v) => setIntent({ ...intent, maxInstances: v })}
-                    />
-                    <NumberField
-                      label="Target CPU %"
-                      value={intent.cpuTargetPct}
-                      min={1}
-                      max={100}
-                      onChange={(v) => setIntent({ ...intent, cpuTargetPct: v })}
-                    />
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button disabled={!dirty || save.isPending} onClick={submit}>
-                    {save.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-                    Apply
-                  </Button>
-                  {server?.appliedAt && (
-                    <span className="text-xs text-muted-foreground">
-                      last applied {new Date(server.appliedAt).toLocaleString()}
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-2 rounded-lg border border-border bg-elev-2 p-3.5">
+                  <Label className="text-[11px] font-normal text-fg-subtle">Instances</Label>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      disabled={intent.autoscale || intent.instances <= 0}
+                      onClick={() => setIntent({ ...intent, instances: Math.max(0, intent.instances - 1) })}
+                    >
+                      <Minus className="h-3.5 w-3.5" />
+                    </Button>
+                    <span className="min-w-12 text-center text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                      {intent.autoscale ? `${intent.minInstances}–${intent.maxInstances}` : intent.instances}
                     </span>
-                  )}
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      disabled={intent.autoscale || intent.instances >= 100}
+                      onClick={() => setIntent({ ...intent, instances: Math.min(100, intent.instances + 1) })}
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
                 </div>
 
-                {server?.lastError && (
-                  <p className="flex items-start gap-1.5 text-xs text-destructive">
-                    <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                    {server.lastError}
+                <KpiTile
+                  label="Running now"
+                  status={
+                    live
+                      ? (live.readyReplicas ?? 0) >= (live.replicas ?? 0) && (live.replicas ?? 0) > 0
+                        ? "ok"
+                        : "warn"
+                      : "neutral"
+                  }
+                  value={live ? (live.readyReplicas ?? 0) : "—"}
+                  unit={live ? `of ${live.replicas ?? 0} ready` : undefined}
+                  hint={live ? undefined : "Not readable from this target"}
+                />
+              </div>
+
+              <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border bg-elev-2 p-3.5">
+                <div className="space-y-0.5">
+                  <p className="text-[13px] text-foreground">Add and remove copies automatically</p>
+                  <p className="text-[11px] text-fg-subtle">
+                    Traffic decides the count, between a floor and a ceiling you set.
                   </p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className={cn("w-16", intent.autoscale ? "text-ok" : "text-muted-foreground")}
+                  onClick={() => setIntent({ ...intent, autoscale: !intent.autoscale })}
+                >
+                  <StatusDot status={intent.autoscale ? "ok" : "neutral"} />
+                  {intent.autoscale ? "on" : "off"}
+                </Button>
+              </div>
+
+              {intent.autoscale && (
+                <div className="flex flex-wrap items-end gap-3">
+                  <NumberField
+                    label="Minimum"
+                    value={intent.minInstances}
+                    min={1}
+                    onChange={(v) => setIntent({ ...intent, minInstances: v })}
+                  />
+                  <NumberField
+                    label="Maximum"
+                    value={intent.maxInstances}
+                    min={1}
+                    onChange={(v) => setIntent({ ...intent, maxInstances: v })}
+                  />
+                  <NumberField
+                    label="Target CPU %"
+                    value={intent.cpuTargetPct}
+                    min={1}
+                    max={100}
+                    onChange={(v) => setIntent({ ...intent, cpuTargetPct: v })}
+                  />
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-3">
+                <Button disabled={!dirty || save.isPending} onClick={submit}>
+                  {save.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                  Apply
+                </Button>
+                {server?.appliedAt && (
+                  <span className="tabular-nums text-[11px] text-fg-subtle">
+                    last applied {new Date(server.appliedAt).toLocaleString()}
+                  </span>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+
+              {server?.lastError && (
+                <p className="flex items-start gap-1.5 rounded-md bg-error/12 px-2.5 py-2 text-xs text-error">
+                  <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  {server.lastError}
+                </p>
+              )}
+            </Frame>
 
             {/* §3 — the same row, the operator's rendering of it */}
-            <Card>
-              <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
-                <div>
-                  <CardTitle className="text-sm">Advanced</CardTitle>
-                  <CardDescription>The same settings, in cluster terms</CardDescription>
-                </div>
-                <Button variant="ghost" size="sm" onClick={() => setAdvanced(!advanced)}>
+            <Frame
+              crumbs={[appQuery.data?.name ?? "application", environment.name, "advanced"]}
+              right={
+                <Button variant="ghost" size="xs" onClick={() => setAdvanced(!advanced)}>
                   {advanced ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                   {advanced ? "Hide" : "Show"}
                 </Button>
-              </CardHeader>
+              }
+              bodyClassName="space-y-4"
+            >
+              <div>
+                <p className="text-xs font-medium text-foreground">Advanced</p>
+                <p className="mt-0.5 text-[13px] text-muted-foreground">The same settings, in cluster terms</p>
+              </div>
               {advanced && (
-                <CardContent className="space-y-4">
+                <>
                   <div className="flex flex-wrap items-end gap-3">
                     <NumberField
                       label="Target CPU %"
@@ -286,14 +280,14 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
                     />
                   </div>
 
-                  <div className="space-y-1 rounded-lg border border-border/60 bg-muted/30 p-3 text-xs">
+                  <div className="space-y-1 rounded-lg border border-border bg-elev-2 p-3.5 text-xs">
                     <p className="text-muted-foreground">
                       {intent.autoscale
                         ? "Rendered as a HorizontalPodAutoscaler on the app's Deployment."
                         : "Rendered as a replica count on the app's Deployment. Any autoscaler we created is removed first."}
                     </p>
                     {live?.hpa && (
-                      <p className="font-mono">
+                      <p className="tabular-nums text-[11px] text-foreground">
                         hpa: min={live.hpa.min} max={live.hpa.max} current={live.hpa.current ?? "—"} desired=
                         {live.hpa.desired ?? "—"}
                         {live.hpa.cpuTargetPct !== null ? ` cpu=${live.hpa.cpuTargetPct}%` : ""}
@@ -305,22 +299,23 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
                       without it: Kubernetes removes the pod from the Service and
                       sends SIGTERM at the same moment, and those two propagate at
                       different speeds. */}
-                  <div className="space-y-3 rounded-lg border border-border/60 p-3">
+                  <div className="space-y-3 rounded-lg border border-border bg-elev-2 p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <p className="text-xs font-medium">Finish in-flight requests before shutting down</p>
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-xs font-medium text-foreground">Finish in-flight requests before shutting down</p>
+                        <p className="text-[11px] text-fg-subtle">
                           Applies to every environment of this application, from the next deploy on.
                         </p>
                       </div>
                       <Button
                         variant="outline"
                         size="xs"
-                        className={cn(drain && "border-ok text-ok")}
+                        className={cn("w-14", drain ? "text-ok" : "text-muted-foreground")}
                         onClick={() =>
                           setDrain(drain ? null : { gracePeriodSeconds: 30, preStopSleepSeconds: 5 })
                         }
                       >
+                        <StatusDot status={drain ? "ok" : "neutral"} />
                         {drain ? "on" : "off"}
                       </Button>
                     </div>
@@ -344,14 +339,14 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
                             onChange={(v) => setDrain({ ...drain, gracePeriodSeconds: v })}
                           />
                         </div>
-                        <p className="text-[11px] text-muted-foreground">
-                          Rendered as <span className="font-mono">terminationGracePeriodSeconds</span> and a{" "}
-                          <span className="font-mono">preStop</span> hook on the app&apos;s Deployment.
+                        <p className="text-[11px] text-fg-subtle">
+                          Rendered as <span>terminationGracePeriodSeconds</span> and a{" "}
+                          <span>preStop</span> hook on the app&apos;s Deployment.
                         </p>
                       </>
                     )}
                     {!drain && (
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-[11px] text-fg-subtle">
                         Off means the cluster&apos;s own defaults, which cut requests off mid-response during a
                         rolling deploy.
                       </p>
@@ -368,9 +363,9 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
                       Where &amp; how it runs
                     </Button>
                   </div>
-                </CardContent>
+                </>
               )}
-            </Card>
+            </Frame>
 
             <ConfirmEnvironmentDialog
               environment={environment}
@@ -410,7 +405,7 @@ function NumberField({
 }) {
   return (
     <div className="space-y-1.5">
-      <Label className="text-xs">{label}</Label>
+      <Label className="text-[11px] font-normal text-fg-subtle">{label}</Label>
       <Input
         type="number"
         value={value}
@@ -422,7 +417,7 @@ function NumberField({
           if (Number.isFinite(next)) onChange(next);
         }}
       />
-      {hint && <p className="text-[10px] text-muted-foreground">{hint}</p>}
+      {hint && <p className="max-w-40 text-[11px] text-fg-subtle">{hint}</p>}
     </div>
   );
 }

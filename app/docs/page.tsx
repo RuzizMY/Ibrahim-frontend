@@ -11,7 +11,7 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { Button } from "@/components/ui/button";
 import { BookMarked, ChevronDown, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { Eyebrow, Pill, StatusPill } from "@/components/ops";
 import { cn } from "@/lib/utils";
 import { API_BASE } from "@/lib/api/config";
 import {
@@ -555,7 +555,7 @@ function OtelExamples() {
   ];
   return (
     <div className="space-y-3">
-      <div role="tablist" className="inline-flex gap-1 rounded-lg border border-border/60 bg-muted/40 p-1">
+      <div role="tablist" className="inline-flex gap-1 rounded-lg border border-border bg-elev-2 p-1">
         {options.map((o) => (
           <button
             key={o.id}
@@ -565,7 +565,7 @@ function OtelExamples() {
             onClick={() => setMode(o.id)}
             className={cn(
               "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-              mode === o.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+              mode === o.id ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
             )}
           >
             {o.label}
@@ -573,12 +573,12 @@ function OtelExamples() {
         ))}
       </div>
       {mode === "direct" ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           Sends straight to <Kbd>{OTLP_ENDPOINT}</Kbd>. Create a write-only token in{" "}
           <strong>Add data → Direct OTLP</strong> and put it where the examples say <Kbd>{"<ingest token>"}</Kbd>.
         </p>
       ) : (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           Sends to the Fleet Agent on the same host (<Kbd>127.0.0.1:4318</Kbd>), so no token lives in your app.
         </p>
       )}
@@ -641,14 +641,14 @@ function TocNav({
   );
 
   if (groups.length === 0) {
-    return <p className="px-2 py-4 text-xs text-muted-foreground">No topic matches “{filter}”.</p>;
+    return <p className="px-2 py-4 text-xs text-fg-subtle">No topic matches “{filter}”.</p>;
   }
 
   return (
-    <nav className="space-y-5">
+    <nav className="space-y-4">
       {groups.map((g) => (
         <div key={g.group}>
-          <p className="mb-1.5 px-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+          <p className="mb-1 px-2 text-xs font-medium text-fg-subtle">
             {g.group}
           </p>
           <ul className="space-y-0.5">
@@ -662,10 +662,10 @@ function TocNav({
                     onNavigate?.();
                   }}
                   className={cn(
-                    "block rounded-md border-l-2 px-2 py-1 text-sm transition-colors",
+                    "flex h-9 items-center truncate rounded-md px-2 text-[13px] transition-colors",
                     active === item.id
-                      ? "border-primary bg-primary/10 font-medium text-primary"
-                      : "border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                      ? "bg-elev-3 text-foreground"
+                      : "text-muted-foreground hover:bg-elev-3 hover:text-foreground",
                   )}
                 >
                   {item.title}
@@ -688,9 +688,9 @@ function JumpCard({ id, title, body }: { id: string; title: string; body: string
         e.preventDefault();
         scrollToSection(id);
       }}
-      className="block rounded-xl border border-border/60 bg-card p-4 transition-colors hover:border-primary/50 hover:bg-primary/5"
+      className="surface-highlight block rounded-lg border border-border bg-card p-4 transition-colors hover:border-border-strong hover:bg-elev-2"
     >
-      <p className="font-medium text-foreground">{title}</p>
+      <p className="text-[13px] font-medium text-foreground">{title}</p>
       <p className="mt-1 text-xs text-muted-foreground">{body}</p>
     </a>
   );
@@ -707,12 +707,12 @@ export default function DocsPage() {
   return (
     <>
     {!isAuthenticated && (
-      <header className="border-b border-border/60 bg-card/60 px-6 py-3">
+      <header className="border-b border-border bg-card px-4 py-3 sm:px-6">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
           <Link href="/docs" className="flex items-center gap-2.5">
             <Image src="/logo_ibrahim.png" alt="Ibrahim" width={28} height={28} className="rounded-md" />
-            <span className="font-semibold">Ibrahim</span>
-            <span className="text-sm text-muted-foreground">Docs</span>
+            <span className="text-sm font-semibold text-foreground">Ibrahim</span>
+            <span className="text-[13px] text-fg-subtle">Docs</span>
           </Link>
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="sm" render={<Link href="/login" />}>
@@ -726,21 +726,26 @@ export default function DocsPage() {
       </header>
     )}
     <div className="p-6">
+      <div className="mx-auto mb-8 max-w-6xl">
+        <Eyebrow>
+          <BookMarked className="size-3.5" /> Docs
+        </Eyebrow>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">Documentation</h1>
+        <p className="mt-1 text-[13px] text-muted-foreground">
+          Every topic a new user needs — set up, ship, observe and automate — on one page.
+        </p>
+      </div>
       <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[230px_minmax(0,1fr)]">
         {/* Table of contents — sticky on desktop */}
         <aside className="hidden lg:block">
           <div className="sticky top-0 max-h-[calc(100vh-7rem)] space-y-4 overflow-y-auto pb-6 pr-1">
-            <div className="flex items-center gap-2 px-2">
-              <BookMarked className="h-4 w-4 text-primary" />
-              <span className="text-sm font-semibold">Documentation</span>
-            </div>
             <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
               <Input
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
                 placeholder="Filter topics"
-                className="h-8 pl-8 text-sm"
+                className="h-8 pl-8 text-[13px]"
               />
             </div>
             <TocNav active={active} filter={filter} />
@@ -749,16 +754,16 @@ export default function DocsPage() {
 
         <div className="min-w-0">
           {/* Table of contents — collapsible on small screens */}
-          <div className="sticky top-0 z-10 -mx-6 mb-6 border-b border-border/60 bg-background/90 px-6 py-2 backdrop-blur lg:hidden">
+          <div className="sticky top-0 z-10 -mx-6 mb-6 border-b border-border bg-background px-6 py-2 lg:hidden">
             <button
               type="button"
               onClick={() => setMobileOpen((o) => !o)}
-              className="flex w-full items-center justify-between text-sm"
+              className="flex h-9 w-full items-center justify-between text-[13px]"
             >
-              <span className="text-muted-foreground">
+              <span className="text-fg-subtle">
                 On this page: <span className="font-medium text-foreground">{activeTitle}</span>
               </span>
-              <ChevronDown className={cn("h-4 w-4 transition-transform", mobileOpen && "rotate-180")} />
+              <ChevronDown className={cn("size-4 text-fg-subtle transition-transform", mobileOpen && "rotate-180")} />
             </button>
             {mobileOpen && (
               <div className="max-h-[60vh] overflow-y-auto py-3">
@@ -1002,7 +1007,7 @@ sudo ibrahim-agent status`}
                   />
                 </Step>
                 <Step title="Confirm it is online">
-                  <p>The host appears in <strong>Fleet Agents</strong> as <Badge variant="outline" className="border-ok text-ok">online</Badge> and the wizard moves on to “telemetry arriving”.</p>
+                  <p>The host appears in <strong>Fleet Agents</strong> as <StatusPill status="ok">online</StatusPill> and the wizard moves on to “telemetry arriving”.</p>
                   <DocImage alt="Fleet Agents list with a new online node" file="fleet-online.png" />
                 </Step>
               </Steps>
@@ -1031,7 +1036,7 @@ sudo ibrahim-agent status`}
               />
               <Steps>
                 <Step title="Add a connection">Choose a type and fill in the form — host and database for Postgres, node URL and API key for Elasticsearch, a bot token for Telegram.</Step>
-                <Step title="Press Test">Ibrahim reaches the source with those credentials and marks it <Badge variant="outline" className="border-ok text-ok">connected</Badge> or <Badge variant="outline" className="border-destructive text-destructive">error</Badge>.</Step>
+                <Step title="Press Test">Ibrahim reaches the source with those credentials and marks it <StatusPill status="ok">connected</StatusPill> or <StatusPill status="error">error</StatusPill>.</Step>
                 <Step title="Use it everywhere">
                   The same connection powers the query consoles, datasets and dashboards, SQL-backed API endpoints, alert
                   channels, workflow tasks and support channels — you never enter the credentials twice.
@@ -1234,9 +1239,7 @@ ORDER BY 1;`}
                   "Blackbox uptime probe",
                   "App metrics from Elasticsearch",
                 ].map((t) => (
-                  <Badge key={t} variant="outline" className="font-normal">
-                    {t}
-                  </Badge>
+                  <Pill key={t}>{t}</Pill>
                 ))}
               </div>
 
@@ -2265,12 +2268,12 @@ tasks:
             </DocSection>
 
             <DocSection id="troubleshooting" eyebrow="Reference" title="Troubleshooting">
-              <div className="overflow-x-auto rounded-lg border border-border/60">
-                <table className="w-full text-sm">
-                  <thead className="bg-muted/40 text-left text-xs uppercase tracking-wider text-muted-foreground">
-                    <tr>
-                      <th className="px-3 py-2">Symptom</th>
-                      <th className="px-3 py-2">Fix</th>
+              <div className="overflow-x-auto rounded-lg border border-border bg-elev-2">
+                <table className="w-full text-[13px]">
+                  <thead className="text-left text-[11px] text-fg-subtle">
+                    <tr className="border-b border-border">
+                      <th className="px-3 py-2 font-normal">symptom</th>
+                      <th className="px-3 py-2 font-normal">fix</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -2285,8 +2288,8 @@ tasks:
                       ["Telemetry rejected with 429", "The workspace hit its ingest rate or daily quota. See Settings → Telemetry."],
                       ["Assistant ignores tools or forgets context on Ollama", "Raise OLLAMA_NUM_CTX on the API — the default context is too small."],
                     ].map(([s, f]) => (
-                      <tr key={s} className="border-t border-border/60">
-                        <td className="px-3 py-2 align-top font-medium text-foreground">{s}</td>
+                      <tr key={s} className="border-b border-border last:border-b-0">
+                        <td className="px-3 py-2 align-top text-foreground">{s}</td>
                         <td className="px-3 py-2 align-top text-muted-foreground">{f}</td>
                       </tr>
                     ))}
@@ -2303,10 +2306,10 @@ tasks:
                 ["Can I use my existing Elasticsearch?", "Yes — connect it as a data source and use Elasticsearch Discover. Platform logs and traces use Ibrahim’s own store."],
                 ["Is my data shared between workspaces?", "No. Every object belongs to exactly one workspace."],
               ].map(([q, a]) => (
-                <details key={q} className="group rounded-lg border border-border/60 bg-card px-4 py-3">
-                  <summary className="flex cursor-pointer list-none items-center justify-between font-medium text-foreground">
+                <details key={q} className="group surface-highlight rounded-lg border border-border bg-card px-4 py-3">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-medium text-foreground">
                     {q}
-                    <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
+                    <ChevronDown className="size-4 shrink-0 text-fg-subtle transition-transform group-open:rotate-180" />
                   </summary>
                   <p className="mt-2 text-muted-foreground">{a}</p>
                 </details>

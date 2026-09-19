@@ -9,7 +9,7 @@ import { usePageBlockContext } from "./context";
 // (views, property editors, pickers) is heavy.
 const DatabaseView = dynamic(() => import("@/components/pages/database/DatabaseView"), {
   ssr: false,
-  loading: () => <div className="h-40 w-full animate-pulse rounded-lg bg-muted/50" />,
+  loading: () => <div className="h-40 w-full animate-pulse rounded-lg bg-elev-2" />,
 });
 
 /** An inline M3 database — the block only holds the id; everything else is the database's own. */
@@ -30,7 +30,7 @@ export const DatabaseBlock = createReactBlockSpec(
       const { databaseId, viewId } = block.props;
       if (!databaseId) {
         return (
-          <div className="flex w-full items-center gap-2 rounded-lg border border-dashed border-border/60 px-3 py-4 text-sm text-muted-foreground">
+          <div className="flex w-full items-center gap-2 rounded-lg border border-dashed border-border px-3 py-4 text-sm text-muted-foreground">
             <Database className="h-4 w-4" />
             This database block is not linked to a database.
           </div>

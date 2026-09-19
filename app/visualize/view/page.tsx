@@ -3,8 +3,8 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { EmptyState, Eyebrow, Pill } from "@/components/ops";
 import { fieldLabel } from "@/components/viz/ChartRenderer";
 import { PanelRenderer } from "@/components/viz/PanelRenderer";
 import { getVizType } from "@/components/viz/registry";
@@ -78,20 +78,25 @@ function ViewContent() {
 
   if (metaLoading) {
     return (
-      <div className="flex h-full items-center justify-center text-muted-foreground">
-        <Loader2 className="h-6 w-6 animate-spin" />
+      <div className="flex h-full items-center justify-center text-fg-subtle">
+        <Loader2 className="size-5 animate-spin" />
       </div>
     );
   }
 
   if (metaError || !viz) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
-        <AlertCircle className="h-6 w-6" />
-        <p className="text-sm">Visualization not found.</p>
-        <Button variant="outline" size="sm" onClick={() => router.push("/visualize")}>
-          Back to gallery
-        </Button>
+      <div className="flex h-full items-center justify-center p-6">
+        <EmptyState
+          icon={<AlertCircle />}
+          title="Visualization not found"
+          description="It may have been deleted, or the link points at another workspace."
+          action={
+            <Button variant="outline" size="sm" onClick={() => router.push("/visualize")}>
+              Back to gallery
+            </Button>
+          }
+        />
       </div>
     );
   }
@@ -102,14 +107,15 @@ function ViewContent() {
 
   return (
     <div ref={pageRef} className="flex h-full flex-col">
-      <div className="flex items-center justify-between gap-4 border-b border-border px-6 py-3 shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
+      <div className="flex shrink-0 items-center justify-between gap-4 border-b border-border bg-card px-6 py-3">
+        <div className="flex min-w-0 items-center gap-3">
           <Button variant="ghost" size="icon" onClick={() => router.push("/visualize")}>
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="size-4" />
           </Button>
           <div className="min-w-0">
+            <Eyebrow>visualize · view</Eyebrow>
             <h1 className="truncate text-lg font-semibold tracking-tight">{viz.name}</h1>
-            <p className="truncate text-xs text-muted-foreground">
+            <p className="truncate text-[13px] text-muted-foreground">
               {viz.description || viz.name}
               {isGraph && vizDataset && viz.graph && (
                 <> · {fieldLabel(vizDataset, viz.graph.sourceKey)} → {fieldLabel(vizDataset, viz.graph.targetKey)}</>
@@ -117,25 +123,25 @@ function ViewContent() {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <Badge variant="outline" className="capitalize text-xs">{viz.type.replace("-", " ")}</Badge>
+        <div className="flex shrink-0 items-center gap-2">
+          <Pill className="text-[11px]">{viz.type.replace("-", " ")}</Pill>
           {viz.sourceId && (
-            <span className="text-xs text-muted-foreground">{viz.sourceId}</span>
+            <span className="hidden tabular-nums text-[11px] text-fg-subtle sm:inline">{viz.sourceId}</span>
           )}
           <Button variant="outline" size="sm" onClick={() => router.push(`/visualize/builder?id=${viz.id}`)}>
-            <Pencil className="mr-1.5 h-3.5 w-3.5" />
+            <Pencil className="size-3.5" />
             Edit
           </Button>
           <Button variant="outline" size="icon" onClick={toggleFullscreen} title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}>
-            {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            {isFullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
           </Button>
         </div>
       </div>
 
-      <div ref={bodyRef} className={cn("flex-1 min-h-0", isGraph ? "p-3" : "p-6")}>
+      <div ref={bodyRef} className={cn("min-h-0 flex-1 bg-background", isGraph ? "p-3" : "p-6")}>
         {readsData && dataLoading ? (
-          <div className="flex h-full items-center justify-center text-muted-foreground">
-            <Loader2 className="h-6 w-6 animate-spin" />
+          <div className="flex h-full items-center justify-center text-fg-subtle">
+            <Loader2 className="size-5 animate-spin" />
           </div>
         ) : (
           bodyHeight > 0 &&

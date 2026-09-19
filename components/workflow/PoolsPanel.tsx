@@ -10,10 +10,9 @@
 import { useState } from "react";
 import { Gauge, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Meta, Widget } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { QueryState } from "@/components/api/QueryState";
 import { useCreatePool, useDeletePool, useUpdatePool, useWorkflowPools } from "@/hooks/api/useWorkflows";
@@ -53,48 +52,40 @@ export function PoolsPanel() {
   }
 
   return (
-    <div className="space-y-4">
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm flex items-center gap-2">
-            <Plus className="h-4 w-4" />
-            New pool
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-            <div className="space-y-2">
-              <Label className="text-xs">Name</Label>
-              <Input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="warehouse"
-                className="h-8 text-xs font-mono"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label className="text-xs">Slots</Label>
-              <Input
-                value={slots}
-                onChange={(e) => setSlots(e.target.value)}
-                className="h-8 text-xs font-mono"
-              />
-            </div>
-            <div className="space-y-2 md:col-span-1">
-              <Label className="text-xs">Description</Label>
-              <Input
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="What this protects"
-                className="h-8 text-xs"
-              />
-            </div>
-            <Button size="sm" disabled={!name.trim() || create.isPending} onClick={handleCreate}>
-              Create pool
-            </Button>
+    <div className="space-y-3">
+      <Widget title="New pool" icon={<Plus />}>
+        <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-4">
+          <div className="space-y-1.5">
+            <Label className="text-xs text-fg-subtle">Name</Label>
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="warehouse"
+              className="h-8 text-xs"
+            />
           </div>
-        </CardContent>
-      </Card>
+          <div className="space-y-1.5">
+            <Label className="text-xs text-fg-subtle">Slots</Label>
+            <Input
+              value={slots}
+              onChange={(e) => setSlots(e.target.value)}
+              className="h-8 text-xs tabular-nums"
+            />
+          </div>
+          <div className="space-y-1.5 md:col-span-1">
+            <Label className="text-xs text-fg-subtle">Description</Label>
+            <Input
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="What this protects"
+              className="h-8 text-xs"
+            />
+          </div>
+          <Button size="sm" disabled={!name.trim() || create.isPending} onClick={handleCreate}>
+            Create pool
+          </Button>
+        </div>
+      </Widget>
 
       <QueryState
         isLoading={q.isLoading}
@@ -106,57 +97,65 @@ export function PoolsPanel() {
         emptyText="A pool caps how many tasks touch one shared thing at a time — across every workflow that names it."
         onRetry={() => q.refetch()}
       >
-        <Card>
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Pool</TableHead>
-                  <TableHead>In use</TableHead>
-                  <TableHead className="w-40">Slots</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead className="w-10" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+        <div className="surface-highlight overflow-hidden rounded-lg border border-border bg-card">
+          <div className="flex items-center justify-between gap-3 px-3 py-2.5 sm:px-4">
+            <span className="flex items-center gap-2 text-[13px] font-medium text-foreground">
+              <Gauge className="size-4 text-fg-subtle" /> Pools
+            </span>
+            <Meta parts={[`${pools.length} pool${pools.length === 1 ? "" : "s"}`, "shared across workflows"]} />
+          </div>
+          <div className="overflow-x-auto border-t border-border bg-elev-2">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="border-b border-border text-left text-[11px] text-fg-subtle">
+                  <th className="px-3 py-2 font-normal sm:px-4">pool</th>
+                  <th className="px-3 py-2 font-normal sm:px-4">in use</th>
+                  <th className="w-40 px-3 py-2 font-normal sm:px-4">slots</th>
+                  <th className="px-3 py-2 font-normal sm:px-4">description</th>
+                  <th className="w-10 px-3 py-2 sm:px-4" />
+                </tr>
+              </thead>
+              <tbody>
                 {pools.map((pool) => {
                   const used = pool.used ?? 0;
                   const pct = Math.min(100, (used / Math.max(1, pool.slots)) * 100);
+                  const full = pct >= 100;
                   return (
-                    <TableRow key={pool.id}>
-                      <TableCell className="font-mono text-xs">{pool.name}</TableCell>
-                      <TableCell>
+                    <tr key={pool.id} className="border-b border-border last:border-b-0">
+                      <td className="px-3 py-2 text-foreground sm:px-4">{pool.name}</td>
+                      <td className="px-3 py-2 sm:px-4">
                         <div className="flex items-center gap-2">
-                          <div className="h-1.5 w-24 rounded-full bg-muted overflow-hidden">
+                          <div className="h-1.5 w-24 overflow-hidden rounded-full bg-elev-3">
                             <div
                               className={cn(
-                                "h-full rounded-full transition-all",
-                                pct >= 100 ? "bg-warn" : "bg-ok",
+                                "h-full rounded-full transition-[width] duration-700 ease-out-expo",
+                                full ? "bg-warn" : "bg-ok",
                               )}
                               style={{ width: `${pct}%` }}
                             />
                           </div>
-                          <span className="font-mono text-xs text-muted-foreground">
+                          <span className="tabular-nums text-muted-foreground">
                             {used}/{pool.slots}
                           </span>
                         </div>
-                      </TableCell>
-                      <TableCell>
+                      </td>
+                      <td className="px-3 py-2 sm:px-4">
                         <Input
                           defaultValue={String(pool.slots)}
-                          className="h-7 w-20 text-xs font-mono"
+                          className="h-7 w-20 text-xs tabular-nums"
                           onBlur={(e) => {
                             const next = Number(e.target.value);
                             if (next && next !== pool.slots) void handleSlots(pool.id, next);
                           }}
                         />
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{pool.description || "—"}</TableCell>
-                      <TableCell>
+                      </td>
+                      <td className="px-3 py-2 text-muted-foreground sm:px-4">{pool.description || "—"}</td>
+                      <td className="px-3 py-2 sm:px-4">
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-7 w-7 text-destructive"
+                          className="size-7 text-fg-subtle hover:text-error"
+                          aria-label={`Delete pool ${pool.name}`}
                           onClick={() => {
                             void remove
                               .mutateAsync(pool.id)
@@ -165,16 +164,16 @@ export function PoolsPanel() {
                               );
                           }}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className="size-3.5" />
                         </Button>
-                      </TableCell>
-                    </TableRow>
+                      </td>
+                    </tr>
                   );
                 })}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </QueryState>
     </div>
   );

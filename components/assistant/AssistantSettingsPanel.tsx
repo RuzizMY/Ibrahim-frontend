@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AlertTriangle, Check, Loader2, ServerCog, Cloud, Minus, Plus, Wrench } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Pill, StatusPill, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   useAssistantContextStatus,
@@ -101,15 +101,15 @@ export function AssistantSettingsPanel() {
   };
 
   return (
-    <div className="space-y-5 p-4 text-sm">
+    <div className="space-y-5 p-4 text-[13px]">
       <section className="space-y-2">
         <header className="flex items-center justify-between">
-          <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Assistant model</h4>
-          {(models.isLoading || providers.isLoading) && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+          <h4 className="text-xs font-medium text-foreground">Assistant model</h4>
+          {(models.isLoading || providers.isLoading) && <Loader2 className="size-3.5 animate-spin" />}
         </header>
 
         {eligible.length === 0 && !models.isLoading && (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-fg-subtle">
             No chat-capable model is registered. Add an Ollama or OpenAI-compatible model in the model registry
             first — the assistant reuses that row, its endpoint and its vaulted key.
           </p>
@@ -131,16 +131,15 @@ export function AssistantSettingsPanel() {
 
       <section className="space-y-2">
         <header className="flex items-center justify-between">
-          <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Embedding model</h4>
+          <h4 className="text-xs font-medium text-foreground">Embedding model</h4>
           {context.data && (
-            <Badge
-              variant="outline"
-              className={
+            <StatusPill
+              status={
                 context.data.retrieval === "vector"
-                  ? "border-ok text-ok"
+                  ? "ok"
                   : context.data.retrieval === "lexical"
-                    ? "border-warn text-warn"
-                    : "border-border/60 text-muted-foreground"
+                    ? "warn"
+                    : "neutral"
               }
             >
               {context.data.retrieval === "vector"
@@ -148,10 +147,10 @@ export function AssistantSettingsPanel() {
                 : context.data.retrieval === "lexical"
                   ? "keyword only"
                   : "retrieval off"}
-            </Badge>
+            </StatusPill>
           )}
         </header>
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-[11px] text-fg-subtle">
           Turns your documentation into vectors so the assistant can find the right passage. Without one it
           falls back to keyword matching — usable, but it misses anything phrased differently.
         </p>
@@ -170,7 +169,7 @@ export function AssistantSettingsPanel() {
             />
           ))}
           {embedders.length === 0 && !models.isLoading && (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-fg-subtle">
               No embeddings-capable model is registered. `nomic-embed-text` or `mxbai-embed-large` on your
               Ollama host is the usual choice.
             </p>
@@ -178,8 +177,8 @@ export function AssistantSettingsPanel() {
         </div>
         {/* a swap invalidates every stored vector — say so before the answers get worse */}
         {(context.data?.dimensions.length ?? 0) > 1 && (
-          <p className="flex items-start gap-2 rounded-md border border-warn/60 bg-warn/10 p-2 text-[11px] text-warn">
-            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <p className="flex items-start gap-2 rounded-md bg-warn/12 px-2.5 py-2 text-[11px] text-warn">
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
             The index holds vectors of {context.data!.dimensions.join(" and ")} dimensions. Re-index so every
             document is searchable with the model you picked.
           </p>
@@ -195,7 +194,7 @@ export function AssistantSettingsPanel() {
       </section>
 
       <section className="space-y-2">
-        <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Data boundary</h4>
+        <h4 className="text-xs font-medium text-foreground">Data boundary</h4>
         <Toggle
           label="Allow hosted models"
           description="Off keeps every prompt on providers that run on your own infrastructure."
@@ -206,7 +205,7 @@ export function AssistantSettingsPanel() {
       </section>
 
       <section className="space-y-2">
-        <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Tools</h4>
+        <h4 className="text-xs font-medium text-foreground">Tools</h4>
         <Stepper
           label="Reads per answer"
           description="How many tool calls one turn may make. Zero turns tools off entirely."
@@ -215,27 +214,23 @@ export function AssistantSettingsPanel() {
           disabled={update.isPending}
           onChange={(v) => set("maxToolCallsPerTurn", v)}
         />
-        <div className="space-y-1 rounded-md border border-border/60 p-2">
-          <p className="text-[11px] text-muted-foreground">
+        <div className="space-y-1 rounded-lg border border-border bg-elev-2 p-2.5">
+          <p className="text-[11px] text-fg-subtle">
             {(tools.data?.items.length ?? 0)} read-only tools available — nothing here can change state.
           </p>
           <div className="flex flex-wrap gap-1">
             {(tools.data?.items ?? []).map((tool) => (
-              <span
-                key={tool.name}
-                title={tool.description}
-                className="inline-flex items-center gap-1 rounded border border-border/60 px-1.5 py-0.5 text-[11px]"
-              >
-                <Wrench className="h-2.5 w-2.5 text-muted-foreground" />
+              <Pill key={tool.name} title={tool.description} className="gap-1 px-2 text-[11px]">
+                <Wrench className="size-2.5 text-fg-subtle" />
                 {tool.name}
-              </span>
+              </Pill>
             ))}
           </div>
         </div>
       </section>
 
       <section className="space-y-2">
-        <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <h4 className="text-xs font-medium text-foreground">
           How much of a result the model sees
         </h4>
         {/* These three were deployment-wide env values only. They are still the
@@ -279,7 +274,7 @@ export function AssistantSettingsPanel() {
       </section>
 
       <section className="space-y-2">
-        <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Availability</h4>
+        <h4 className="text-xs font-medium text-foreground">Availability</h4>
         <Toggle
           label="Assistant enabled"
           description="Off closes every assistant route in this workspace except these settings and its health numbers."
@@ -290,30 +285,35 @@ export function AssistantSettingsPanel() {
       </section>
 
       <section className="space-y-2">
-        <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Retention</h4>
-        <p className="text-[11px] text-muted-foreground">
+        <h4 className="text-xs font-medium text-foreground">Retention</h4>
+        <p className="text-[11px] text-fg-subtle">
           Conversations and their tool calls are kept forever unless you set a window. A sweep deletes
           anything older, and empties out the sessions it leaves behind.
         </p>
         <div className="flex flex-wrap gap-1">
           {RETENTION_CHOICES.map((choice) => (
-            <Button
+            <button
               key={choice.days}
-              size="sm"
-              variant={(value("retentionDays") ?? 0) === choice.days ? "default" : "outline"}
-              className="h-7 px-2 text-[11px]"
+              type="button"
+              aria-pressed={(value("retentionDays") ?? 0) === choice.days}
+              className={cn(
+                "rounded-md px-2 py-1 text-xs transition-colors duration-200 disabled:opacity-50",
+                (value("retentionDays") ?? 0) === choice.days
+                  ? "bg-elev-3 text-foreground"
+                  : "text-fg-subtle hover:text-foreground",
+              )}
               disabled={update.isPending}
               onClick={() => set("retentionDays", choice.days)}
             >
               {choice.label}
-            </Button>
+            </button>
           ))}
         </div>
       </section>
 
       {error && (
-        <p className="flex items-start gap-2 rounded-md border border-destructive/60 bg-destructive/10 p-2 text-xs text-destructive">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+        <p className="flex items-start gap-2 rounded-md bg-error/12 px-2.5 py-2 text-xs text-error">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
           {error}
         </p>
       )}
@@ -322,8 +322,8 @@ export function AssistantSettingsPanel() {
           made at the top must not need a scroll to find the button that commits
           it. It only appears once there is something to commit. */}
       {dirty && (
-        <div className="sticky bottom-0 -mx-4 -mb-4 flex items-center gap-2 border-t border-border bg-background/95 px-4 py-3 backdrop-blur">
-          <span className="flex-1 text-[11px] text-muted-foreground">
+        <div className="sticky bottom-0 -mx-4 -mb-4 flex items-center gap-2 border-t border-border bg-card/95 px-4 py-3 backdrop-blur">
+          <span className="flex-1 text-[11px] text-fg-subtle">
             {Object.keys(draft).length} unsaved change{Object.keys(draft).length === 1 ? "" : "s"}
           </span>
           <Button
@@ -336,13 +336,13 @@ export function AssistantSettingsPanel() {
             Discard
           </Button>
           <Button size="sm" className="h-7 text-[11px]" disabled={update.isPending} onClick={save}>
-            {update.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Save changes"}
+            {update.isPending ? <Loader2 className="size-3.5 animate-spin" /> : "Save changes"}
           </Button>
         </div>
       )}
       {saved && !dirty && (
         <p className="flex items-center gap-2 text-[11px] text-ok">
-          <Check className="h-3.5 w-3.5" />
+          <Check className="size-3.5" />
           Settings saved.
         </p>
       )}
@@ -370,24 +370,21 @@ function ModelRow({
       onClick={onSelect}
       disabled={disabled}
       className={cn(
-        "w-full rounded-md border p-2 text-left transition-colors disabled:opacity-60",
-        selected ? "border-primary/60 bg-primary/10" : "border-border/60 hover:bg-muted/50",
+        "w-full rounded-lg border p-2.5 text-left transition-colors duration-200 disabled:opacity-60",
+        selected ? "border-border-strong bg-elev-3" : "border-border bg-elev-2 hover:border-border-strong",
       )}
     >
       <div className="flex items-center gap-2">
-        <span className="truncate text-xs font-medium">{model.name}</span>
-        {selected && <Check className="h-3.5 w-3.5 text-primary" />}
+        <span className="truncate text-xs font-medium text-foreground">{model.name}</span>
+        {selected && <Check className="ml-auto size-3.5 text-primary" />}
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-1.5">
-        <Badge
-          variant="outline"
-          className={selfHosted ? "border-ok text-ok" : "border-warn text-warn"}
-        >
-          {selfHosted ? <ServerCog className="mr-1 h-3 w-3" /> : <Cloud className="mr-1 h-3 w-3" />}
+        <StatusPill status={(selfHosted ? "ok" : "warn") satisfies Status} className="gap-1">
+          {selfHosted ? <ServerCog className="size-3" /> : <Cloud className="size-3" />}
           {meta?.label ?? (model.source.kind === "provider" ? model.source.provider : model.source.kind)}
-        </Badge>
+        </StatusPill>
         {model.source.kind === "provider" && (
-          <span className="truncate text-[11px] text-muted-foreground">{model.source.modelId}</span>
+          <span className="truncate text-[11px] text-fg-subtle">{model.source.modelId}</span>
         )}
       </div>
     </button>
@@ -441,11 +438,11 @@ function OverrideField({
   };
 
   return (
-    <div className="space-y-1.5 rounded-md border border-border/60 p-2">
+    <div className="space-y-1.5 rounded-lg border border-border bg-elev-2 p-2.5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-0.5">
-          <p className="text-xs font-medium">{label}</p>
-          <p className="text-[11px] text-muted-foreground">{description}</p>
+          <p className="text-xs font-medium text-foreground">{label}</p>
+          <p className="text-[11px] text-fg-subtle">{description}</p>
         </div>
         {inherited ? (
           <Button
@@ -474,10 +471,10 @@ function OverrideField({
       </div>
       <div className="flex items-center gap-2">
         {inherited ? (
-          <Badge variant="outline" className="text-[11px] font-normal text-muted-foreground">
-            <ServerCog className="mr-1 h-3 w-3" />
+          <Pill className="gap-1 px-2 tabular-nums text-[11px]">
+            <ServerCog className="size-3 text-fg-subtle" />
             {shown === undefined ? "server default" : `${shown.toLocaleString()} ${unit} · server default`}
-          </Badge>
+          </Pill>
         ) : (
           <>
             <input
@@ -491,9 +488,9 @@ function OverrideField({
               onKeyDown={(e) => {
                 if (e.key === "Enter") e.currentTarget.blur();
               }}
-              className="h-7 w-28 rounded-md border border-border bg-background px-2 text-xs"
+              className="h-7 w-28 rounded-md border border-border bg-elev-3 px-2 tabular-nums text-xs"
             />
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-[11px] text-fg-subtle">
               {unit} · {min.toLocaleString()}–{max.toLocaleString()}
               {fallback !== undefined && ` · server uses ${fallback.toLocaleString()}`}
             </span>
@@ -520,30 +517,30 @@ function Stepper({
   onChange: (value: number) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-md border border-border/60 p-2">
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-elev-2 p-2.5">
       <div className="space-y-0.5">
-        <p className="text-xs font-medium">{label}</p>
-        <p className="text-[11px] text-muted-foreground">{description}</p>
+        <p className="text-xs font-medium text-foreground">{label}</p>
+        <p className="text-[11px] text-fg-subtle">{description}</p>
       </div>
       <div className="flex items-center gap-1">
         <Button
           size="icon"
           variant="outline"
-          className="h-7 w-7"
+          className="size-7"
           disabled={disabled || value <= 0}
           onClick={() => onChange(Math.max(0, value - 1))}
         >
-          <Minus className="h-3 w-3" />
+          <Minus className="size-3" />
         </Button>
-        <span className="w-6 text-center text-xs font-medium">{value}</span>
+        <span className="w-6 text-center tabular-nums text-xs font-medium text-foreground">{value}</span>
         <Button
           size="icon"
           variant="outline"
-          className="h-7 w-7"
+          className="size-7"
           disabled={disabled || value >= max}
           onClick={() => onChange(Math.min(max, value + 1))}
         >
-          <Plus className="h-3 w-3" />
+          <Plus className="size-3" />
         </Button>
       </div>
     </div>
@@ -564,19 +561,30 @@ function Toggle({
   onChange: (value: boolean) => void;
 }) {
   return (
-    <div className="flex items-start justify-between gap-3 rounded-md border border-border/60 p-2">
+    <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-elev-2 p-2.5">
       <div className="space-y-0.5">
-        <p className="text-xs font-medium">{label}</p>
-        <p className="text-[11px] text-muted-foreground">{description}</p>
+        <p className="text-xs font-medium text-foreground">{label}</p>
+        <p className="text-[11px] text-fg-subtle">{description}</p>
       </div>
-      <Button
-        size="sm"
-        variant={value ? "default" : "outline"}
-        disabled={disabled}
-        onClick={() => onChange(!value)}
-      >
-        {value ? "On" : "Off"}
-      </Button>
+      <div className="flex shrink-0 items-center gap-0.5 rounded-md border border-border bg-elev-2 p-0.5">
+        {[true, false].map((option) => (
+          <button
+            key={String(option)}
+            type="button"
+            aria-pressed={value === option}
+            disabled={disabled}
+            onClick={() => {
+              if (value !== option) onChange(!value);
+            }}
+            className={cn(
+              "rounded px-2 py-0.5 text-[11px] transition-colors duration-200 disabled:opacity-50",
+              value === option ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
+            )}
+          >
+            {option ? "On" : "Off"}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

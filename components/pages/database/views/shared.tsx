@@ -67,7 +67,7 @@ export function TitleCell({ row, editable, className }: { row: DbRow; editable: 
           if (e.key === "Enter") e.currentTarget.blur();
           if (e.key === "Escape") setDraft(null);
         }}
-        className="h-full min-h-8 w-full rounded-sm bg-background px-2 text-sm font-medium outline-none ring-2 ring-ring/60"
+        className="h-full min-h-8 w-full rounded-sm bg-background px-2 text-[13px] outline-none ring-2 ring-ring/60"
       />
     );
   }
@@ -77,11 +77,11 @@ export function TitleCell({ row, editable, className }: { row: DbRow; editable: 
       <RowIcon icon={row.icon} />
       <button
         type="button"
-        className="min-w-0 flex-1 truncate text-left text-sm font-medium outline-none focus-visible:underline"
+        className="min-w-0 flex-1 truncate text-left text-[13px] text-foreground outline-none focus-visible:underline"
         onClick={() => (editable ? setDraft(row.title) : openRow(row.id))}
         title={row.title || "Untitled"}
       >
-        {row.title || <span className="text-muted-foreground">Untitled</span>}
+        {row.title || <span className="text-fg-subtle">Untitled</span>}
       </button>
       <Button
         variant="outline"
@@ -137,7 +137,7 @@ export function useCardSelect(rowId: string) {
 
 export function EmptyRows({ filtered }: { filtered: boolean }) {
   return (
-    <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+    <p className="px-3 py-6 text-center text-[13px] text-fg-subtle">
       {filtered ? "No rows match this view’s filters." : "No rows yet."}
     </p>
   );

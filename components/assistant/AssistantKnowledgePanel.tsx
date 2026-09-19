@@ -13,7 +13,7 @@ import {
   Globe,
   Trash2,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { EmptyState, StatusPill, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -40,7 +40,6 @@ import type {
   AssistantContextSourceKind,
   AssistantMemoryTier,
 } from "@/lib/api/endpoints/assistant";
-import { cn } from "@/lib/utils";
 
 /**
  * PLAN_9 N4 — what the assistant has read.
@@ -180,43 +179,43 @@ export function AssistantKnowledgePanel() {
   };
 
   return (
-    <div className="space-y-5 p-4 text-sm">
+    <div className="space-y-5 p-4 text-[13px]">
       <section className="space-y-2">
         <header className="flex items-center justify-between">
-          <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Retrieval</h4>
-          {status.isLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+          <h4 className="text-xs font-medium text-foreground">Retrieval</h4>
+          {status.isLoading && <Loader2 className="size-3.5 animate-spin" />}
         </header>
 
-        <div className="space-y-2 rounded-md border border-border/60 p-2">
+        <div className="space-y-2 rounded-lg border border-border bg-elev-2 p-2.5">
           <div className="flex items-center justify-between gap-2">
             <RetrievalBadge mode={data?.retrieval ?? "off"} />
             <Button size="sm" variant="outline" disabled={running || reindex.isPending} onClick={() => reindex.mutate()}>
               {running || reindex.isPending ? (
-                <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                <Loader2 className="mr-1 size-3 animate-spin" />
               ) : (
-                <RefreshCw className="mr-1 h-3 w-3" />
+                <RefreshCw className="mr-1 size-3" />
               )}
               {running ? "Indexing…" : "Re-index"}
             </Button>
           </div>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[11px] text-fg-subtle">
             {data?.totalChunks ?? 0} passages indexed, {data?.embeddedChunks ?? 0} with vectors
             {data?.lastIndexedAt ? ` · updated ${new Date(data.lastIndexedAt).toLocaleString()}` : ""}
           </p>
           {data?.docRoots.length === 0 && (
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[11px] text-fg-subtle">
               This deployment has no legacy env roots. Add DB-managed sources below, or keep{" "}
-              <code className="rounded bg-muted px-1">ASSISTANT_DOCS_DIR</code> only as a fallback.
+              <code className="rounded bg-elev-3 px-1 font-mono">ASSISTANT_DOCS_DIR</code> only as a fallback.
             </p>
           )}
           {data?.lastRun?.error && (
             <p className="flex items-start gap-2 text-[11px] text-warn">
-              <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+              <AlertTriangle className="mt-0.5 size-3 shrink-0" />
               {data.lastRun.error}
             </p>
           )}
           {data?.lastRun?.status === "succeeded" && data.lastRun.report && (
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[11px] text-fg-subtle">
               Last run: {data.lastRun.report.documents} documents · {data.lastRun.report.embedded} embedded ·{" "}
               {data.lastRun.report.unchanged} unchanged · {data.lastRun.report.removed} removed
             </p>
@@ -226,21 +225,21 @@ export function AssistantKnowledgePanel() {
 
       <section className="space-y-2">
         <header className="flex items-center justify-between">
-          <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <h4 className="text-xs font-medium text-foreground">
             Sources ({sources.data?.items.length ?? data?.sources.length ?? 0})
           </h4>
           <Button size="sm" variant="outline" onClick={() => setSourceOpen((open) => !open)}>
-            <Plus className="mr-1 h-3 w-3" />
+            <Plus className="mr-1 size-3" />
             {sourceOpen ? "Cancel" : "Add source"}
           </Button>
         </header>
 
         {sourceOpen && (
-          <div className="space-y-2 rounded-md border border-border/60 p-2">
+          <div className="space-y-2 rounded-lg border border-border bg-elev-2 p-2.5">
             <Input value={sourceName} placeholder="Source name" onChange={(e) => setSourceName(e.target.value)} />
             <div className="grid grid-cols-2 gap-2">
               <select
-                className="h-9 rounded-md border border-input bg-background px-2 text-xs"
+                className="h-9 rounded-md border border-border bg-elev-3 px-2 text-xs text-foreground"
                 value={sourceKind}
                 onChange={(e) => setSourceKind(e.target.value as AssistantContextSourceKind)}
               >
@@ -250,7 +249,7 @@ export function AssistantKnowledgePanel() {
                 <option value="minio">MinIO</option>
               </select>
               <select
-                className="h-9 rounded-md border border-input bg-background px-2 text-xs"
+                className="h-9 rounded-md border border-border bg-elev-3 px-2 text-xs text-foreground"
                 value={sourceTier}
                 onChange={(e) => setSourceTier(e.target.value as AssistantMemoryTier)}
               >
@@ -262,7 +261,7 @@ export function AssistantKnowledgePanel() {
             </div>
             <div className="grid grid-cols-2 gap-2">
               <select
-                className="h-9 rounded-md border border-input bg-background px-2 text-xs"
+                className="h-9 rounded-md border border-border bg-elev-3 px-2 text-xs text-foreground"
                 value={sourceVisibility}
                 onChange={(e) => setSourceVisibility(e.target.value as "internal" | "portal")}
               >
@@ -275,7 +274,7 @@ export function AssistantKnowledgePanel() {
               <Input value={sourceStaleDays} type="number" min={1} placeholder="stale after days" onChange={(e) => setSourceStaleDays(e.target.value)} />
               <Input value={sourceReindexHours} type="number" min={1} placeholder="reindex hours" onChange={(e) => setSourceReindexHours(e.target.value)} />
             </div>
-            <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
+            <label className="flex items-center gap-2 text-[11px] text-fg-subtle">
               <input checked={sourcePinned} type="checkbox" onChange={(e) => setSourcePinned(e.target.checked)} />
               Pin this source in retrieval ranking
             </label>
@@ -296,7 +295,7 @@ export function AssistantKnowledgePanel() {
               }
               onClick={() => void submitSource()}
             >
-              {createSource.isPending && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+              {createSource.isPending && <Loader2 className="mr-1 size-3 animate-spin" />}
               Save source
             </Button>
           </div>
@@ -304,11 +303,11 @@ export function AssistantKnowledgePanel() {
 
         <div className="space-y-1">
           {(sources.data?.items ?? data?.sources ?? []).map((source) => (
-            <div key={source.id} className="group flex items-start gap-2 rounded-md border border-border/60 p-2">
-              <Database className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            <div key={source.id} className="group flex items-start gap-2 rounded-lg border border-border bg-elev-2 p-2.5">
+              <Database className="mt-0.5 size-3.5 shrink-0 text-fg-subtle" />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-medium">{source.name}</p>
-                <p className="truncate text-[11px] text-muted-foreground">
+                <p className="truncate text-xs font-medium text-foreground">{source.name}</p>
+                <p className="truncate text-[11px] text-fg-subtle">
                   {source.kind} · {source.memoryTier} · {source.visibility} · priority {source.priority}
                   {source.pinned ? " · pinned" : ""}
                   {source.staleAfterDays ? ` · stale after ${source.staleAfterDays}d` : ""}
@@ -322,17 +321,17 @@ export function AssistantKnowledgePanel() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-6 w-6 opacity-0 group-hover:opacity-100"
+                className="size-6 opacity-0 group-hover:opacity-100"
                 title="Remove source and its indexed documents"
                 disabled={removeSource.isPending}
                 onClick={() => removeSource.mutate(source.id)}
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="size-3.5" />
               </Button>
             </div>
           ))}
           {(sources.data?.items.length ?? data?.sources.length ?? 0) === 0 && (
-            <div className="rounded-md border border-dashed border-border/60 p-3 text-[11px] text-muted-foreground">
+            <div className="rounded-lg border border-dashed border-border p-3 text-[11px] text-fg-subtle">
               Add DB-managed sources for mounted docs, S3, R2, or MinIO. Legacy env roots still work as a fallback.
             </div>
           )}
@@ -340,7 +339,7 @@ export function AssistantKnowledgePanel() {
       </section>
 
       <section className="space-y-2">
-        <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Try a question</h4>
+        <h4 className="text-xs font-medium text-foreground">Try a question</h4>
         <div className="flex gap-2">
           <Input
             value={query}
@@ -356,7 +355,7 @@ export function AssistantKnowledgePanel() {
             disabled={!query.trim() || search.isPending}
             onClick={() => search.mutate({ query: query.trim(), limit: 5 })}
           >
-            {search.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+            {search.isPending ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
           </Button>
         </div>
         {search.data && (
@@ -365,24 +364,24 @@ export function AssistantKnowledgePanel() {
               <p className="text-[11px] text-warn">Degraded: {search.data.reason ?? "keyword matching only"}</p>
             )}
             {search.data.chunks.length === 0 && (
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[11px] text-fg-subtle">
                 Nothing matched — the assistant would answer this without documentation.
               </p>
             )}
             {search.data.chunks.map((chunk) => (
-              <div key={chunk.id} className="rounded-md border border-border/60 p-2">
+              <div key={chunk.id} className="rounded-lg border border-border bg-elev-2 p-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-xs font-medium">{chunk.title}</span>
-                  <span className="shrink-0 text-[11px] text-muted-foreground">{chunk.score.toFixed(3)}</span>
+                  <span className="truncate text-xs font-medium text-foreground">{chunk.title}</span>
+                  <span className="shrink-0 tabular-nums text-[11px] text-fg-subtle">{chunk.score.toFixed(3)}</span>
                 </div>
-                <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                <p className="mt-0.5 truncate text-[11px] text-fg-subtle">
                   {chunk.memoryTier ?? "semantic"}
                   {chunk.skillId ? " · skill" : ""}
                   {chunk.pinned ? " · pinned" : ""}
                   {typeof chunk.priority === "number" ? ` · priority ${chunk.priority}` : ""}
                   {chunk.stale ? " · stale" : ""}
                 </p>
-                <p className="mt-1 line-clamp-3 text-[11px] text-muted-foreground">{chunk.content}</p>
+                <p className="mt-1 line-clamp-3 text-[11px] text-fg-subtle">{chunk.content}</p>
               </div>
             ))}
           </div>
@@ -391,17 +390,17 @@ export function AssistantKnowledgePanel() {
 
       <section className="space-y-2">
         <header className="flex items-center justify-between">
-          <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <h4 className="text-xs font-medium text-foreground">
             Skills ({skills.data?.items.length ?? 0})
           </h4>
           <Button size="sm" variant="outline" onClick={() => setSkillOpen((open) => !open)}>
-            <Plus className="mr-1 h-3 w-3" />
+            <Plus className="mr-1 size-3" />
             {skillOpen ? "Cancel" : "Add skill"}
           </Button>
         </header>
 
         {skillOpen && (
-          <div className="space-y-2 rounded-md border border-border/60 p-2">
+          <div className="space-y-2 rounded-lg border border-border bg-elev-2 p-2.5">
             <Input value={skillTitle} placeholder="Skill title" onChange={(e) => setSkillTitle(e.target.value)} />
             <Textarea
               value={skillTrigger}
@@ -421,7 +420,7 @@ export function AssistantKnowledgePanel() {
               disabled={!skillTitle.trim() || !skillSteps.trim() || createSkill.isPending}
               onClick={() => void submitSkill()}
             >
-              {createSkill.isPending && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+              {createSkill.isPending && <Loader2 className="mr-1 size-3 animate-spin" />}
               Save draft
             </Button>
           </div>
@@ -429,14 +428,14 @@ export function AssistantKnowledgePanel() {
 
         <div className="space-y-1">
           {(skills.data?.items ?? []).map((skill) => (
-            <div key={skill.id} className="group flex items-start gap-2 rounded-md border border-border/60 p-2">
-              <BookOpen className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            <div key={skill.id} className="group flex items-start gap-2 rounded-lg border border-border bg-elev-2 p-2.5">
+              <BookOpen className="mt-0.5 size-3.5 shrink-0 text-fg-subtle" />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-medium">{skill.title}</p>
-                <p className="truncate text-[11px] text-muted-foreground">
+                <p className="truncate text-xs font-medium text-foreground">{skill.title}</p>
+                <p className="truncate text-[11px] text-fg-subtle">
                   v{skill.version} · {skill.status} · {skill.steps.length} step{skill.steps.length === 1 ? "" : "s"} · {skill.confidence}% confidence · {skill.uses} use{skill.uses === 1 ? "" : "s"}
                 </p>
-                {skill.trigger && <p className="line-clamp-2 text-[11px] text-muted-foreground">{skill.trigger}</p>}
+                {skill.trigger && <p className="line-clamp-2 text-[11px] text-fg-subtle">{skill.trigger}</p>}
               </div>
               {skill.status === "draft" && (
                 <Button
@@ -463,17 +462,17 @@ export function AssistantKnowledgePanel() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-6 w-6 opacity-0 group-hover:opacity-100"
+                className="size-6 opacity-0 group-hover:opacity-100"
                 title="Delete skill"
                 disabled={removeSkill.isPending}
                 onClick={() => removeSkill.mutate(skill.id)}
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="size-3.5" />
               </Button>
             </div>
           ))}
           {(skills.data?.items.length ?? 0) === 0 && !skills.isLoading && (
-            <div className="rounded-md border border-dashed border-border/60 p-3 text-[11px] text-muted-foreground">
+            <div className="rounded-lg border border-dashed border-border p-3 text-[11px] text-fg-subtle">
               Draft reusable playbooks here; publishing indexes them as procedural memory.
             </div>
           )}
@@ -482,7 +481,7 @@ export function AssistantKnowledgePanel() {
 
       <section className="space-y-2">
         <header className="flex items-center justify-between">
-          <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <h4 className="text-xs font-medium text-foreground">
             Documents ({byDocument.size})
           </h4>
           <Button size="sm" variant="outline" onClick={() => setNoteOpen((open) => !open)}>
@@ -491,7 +490,7 @@ export function AssistantKnowledgePanel() {
         </header>
 
         {noteOpen && (
-          <div className="space-y-2 rounded-md border border-border/60 p-2">
+          <div className="space-y-2 rounded-lg border border-border bg-elev-2 p-2.5">
             <Input value={title} placeholder="Runbook title" onChange={(e) => setTitle(e.target.value)} />
             <Textarea
               value={body}
@@ -504,7 +503,7 @@ export function AssistantKnowledgePanel() {
               disabled={!title.trim() || !body.trim() || addDocument.isPending}
               onClick={() => void submitNote()}
             >
-              {addDocument.isPending && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+              {addDocument.isPending && <Loader2 className="mr-1 size-3 animate-spin" />}
               Save and index
             </Button>
           </div>
@@ -512,11 +511,11 @@ export function AssistantKnowledgePanel() {
 
         <div className="space-y-1">
           {[...byDocument.values()].map(({ doc, chunks, embedded }) => (
-            <div key={doc.path ?? doc.id} className="group flex items-start gap-2 rounded-md border border-border/60 p-2">
-              <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            <div key={doc.path ?? doc.id} className="group flex items-start gap-2 rounded-lg border border-border bg-elev-2 p-2.5">
+              <FileText className="mt-0.5 size-3.5 shrink-0 text-fg-subtle" />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-medium">{doc.title}</p>
-                <p className="truncate text-[11px] text-muted-foreground">
+                <p className="truncate text-xs font-medium text-foreground">{doc.title}</p>
+                <p className="truncate text-[11px] text-fg-subtle">
                   {doc.source} · {chunks} passage{chunks === 1 ? "" : "s"}
                   {embedded < chunks ? ` · ${chunks - embedded} without vectors` : ""}
                   {doc.path && !doc.path.startsWith("note:") ? ` · ${doc.path}` : ""}
@@ -532,7 +531,7 @@ export function AssistantKnowledgePanel() {
                     variant="ghost"
                     size="sm"
                     className={`h-6 shrink-0 px-2 text-[11px] ${
-                      isPortal ? "text-ok" : "text-muted-foreground opacity-0 group-hover:opacity-100"
+                      isPortal ? "bg-ok/12 text-ok hover:bg-ok/20" : "text-fg-subtle opacity-0 group-hover:opacity-100"
                     }`}
                     title={
                       isPortal
@@ -547,7 +546,7 @@ export function AssistantKnowledgePanel() {
                       })
                     }
                   >
-                    <Globe className="mr-1 h-3 w-3" />
+                    <Globe className="mr-1 size-3" />
                     {isPortal ? "portal" : "internal"}
                   </Button>
                 );
@@ -555,30 +554,29 @@ export function AssistantKnowledgePanel() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-6 w-6 opacity-0 group-hover:opacity-100"
+                className="size-6 opacity-0 group-hover:opacity-100"
                 title="Remove from the index"
                 disabled={removeDocument.isPending}
                 onClick={() => removeDocument.mutate(doc.id)}
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="size-3.5" />
               </Button>
             </div>
           ))}
           {byDocument.size === 0 && !documents.isLoading && (
-            <div className="flex flex-col items-center gap-2 rounded-md border border-dashed border-border/60 p-6 text-center">
-              <BookOpen className="h-6 w-6 text-muted-foreground" />
-              <p className="text-xs font-medium">Nothing indexed yet</p>
-              <p className="text-[11px] text-muted-foreground">
-                Re-index to pull in project documentation, or add a runbook by hand.
-              </p>
-            </div>
+            <EmptyState
+              icon={<BookOpen />}
+              title="Nothing indexed yet"
+              description="Re-index to pull in project documentation, or add a runbook by hand."
+              className="py-8"
+            />
           )}
         </div>
       </section>
 
       {error && (
-        <p className="flex items-start gap-2 rounded-md border border-destructive/60 bg-destructive/10 p-2 text-xs text-destructive">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+        <p className="flex items-start gap-2 rounded-md bg-error/12 px-2.5 py-2 text-xs text-error">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
           {error}
         </p>
       )}
@@ -596,17 +594,6 @@ function RetrievalBadge({ mode }: { mode: "vector" | "lexical" | "hybrid" | "off
         : mode === "lexical"
           ? "keyword only"
           : "retrieval off";
-  return (
-    <Badge
-      variant="outline"
-      className={cn(
-        mode === "hybrid" && "border-ok text-ok",
-        mode === "vector" && "border-ok text-ok",
-        mode === "lexical" && "border-warn text-warn",
-        mode === "off" && "border-border/60 text-muted-foreground",
-      )}
-    >
-      {label}
-    </Badge>
-  );
+  const tone: Status = mode === "hybrid" || mode === "vector" ? "ok" : mode === "lexical" ? "warn" : "neutral";
+  return <StatusPill status={tone}>{label}</StatusPill>;
 }

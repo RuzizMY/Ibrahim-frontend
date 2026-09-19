@@ -48,9 +48,9 @@ export const toast = {
 
 const VARIANT_ICON = { error: AlertCircle, success: CheckCircle2, info: Info } as const;
 const VARIANT_ACCENT: Record<ToastVariant, string> = {
-  error: "text-destructive",
+  error: "text-error",
   success: "text-ok",
-  info: "text-primary",
+  info: "text-info",
 };
 
 export function Toaster() {
@@ -66,18 +66,18 @@ export function Toaster() {
         return (
           <div
             key={t.id}
-            className="flex items-start gap-3 rounded-lg border border-border bg-card p-3 shadow-lg animate-in slide-in-from-bottom-4 duration-200"
+            className="flex items-start gap-3 rounded-lg border border-border bg-card p-3 surface-highlight animate-in slide-in-from-bottom-4 duration-200"
           >
-            <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", VARIANT_ACCENT[t.variant])} />
+            <Icon className={cn("mt-0.5 size-4 shrink-0", VARIANT_ACCENT[t.variant])} />
             <div className="min-w-0 flex-1">
-              {t.title && <p className="text-sm font-medium text-foreground">{t.title}</p>}
-              <p className="text-sm text-muted-foreground break-words">{t.message}</p>
+              {t.title && <p className="text-xs font-medium text-foreground">{t.title}</p>}
+              <p className="text-[13px] text-muted-foreground break-words">{t.message}</p>
             </div>
             <button
               onClick={() => dismiss(t.id)}
-              className="shrink-0 text-muted-foreground hover:text-foreground"
+              className="shrink-0 text-fg-subtle transition-colors hover:text-foreground"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="size-3.5" />
             </button>
           </div>
         );

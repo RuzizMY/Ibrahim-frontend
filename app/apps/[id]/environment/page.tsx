@@ -8,15 +8,8 @@
 
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRightLeft, GitBranch, Loader2, Save, ShieldCheck } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { ArrowLeft, ArrowRightLeft, GitBranch, Layers, Loader2, Save, ShieldCheck } from "lucide-react";
+import { EmptyState, FilterChips, Frame, StatusDot } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -89,57 +82,58 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
       >
         {environments.length > 0 && environment && (
           <div className="space-y-6">
-            <div className="flex flex-wrap items-center gap-2">
-              {environments.map((env) => (
-                <Button
-                  key={env.id}
-                  variant={env.id === envId ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setEnvId(env.id)}
-                >
-                  {env.name}
-                  {env.slot === "production" && <ShieldCheck className="h-3.5 w-3.5" />}
-                </Button>
-              ))}
-            </div>
+            <FilterChips
+              className="rounded-lg border border-border bg-card px-2 sm:px-2"
+              value={selectedEnvId ?? ""}
+              onChange={(v) => setEnvId(v)}
+              options={environments.map((env) => ({
+                value: env.id,
+                label: (
+                  <>
+                    {env.name}
+                    {env.slot === "production" && <ShieldCheck className="size-3 text-fg-subtle" />}
+                  </>
+                ),
+              }))}
+            />
 
-            <Card>
-              <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
-                <div>
-                  <CardTitle className="text-sm">Variables and secrets</CardTitle>
-                  <CardDescription>
-                    Configuration {environment.name} runs with. Secrets are stored in the vault and never shown again.
-                  </CardDescription>
-                </div>
+            <Frame
+              crumbs={[appQuery.data?.name ?? "application", environment.name, "variables"]}
+              right={
                 <Button
                   variant="outline"
-                  size="sm"
+                  size="xs"
                   disabled={environments.length < 2}
                   onClick={() => setPromoting(true)}
                 >
                   <ArrowRightLeft className="h-3.5 w-3.5" />
                   Copy from…
                 </Button>
-              </CardHeader>
-              <CardContent>
-                <QueryState
-                  isLoading={varsQuery.isLoading}
-                  isError={varsQuery.isError}
-                  error={varsQuery.error}
-                  onRetry={() => varsQuery.refetch()}
-                  className="py-8"
-                >
-                  <EnvVarEditor
-                    appId={id}
-                    environment={environment}
-                    vars={varsQuery.data?.items ?? []}
-                    pendingRestart={varsQuery.data?.pendingRestart ?? false}
-                    onDeploy={deploy}
-                    deploying={deployM.isPending}
-                  />
-                </QueryState>
-              </CardContent>
-            </Card>
+              }
+            >
+              <div>
+                <p className="text-xs font-medium text-foreground">Variables and secrets</p>
+                <p className="mt-0.5 text-[13px] text-muted-foreground">
+                  Configuration {environment.name} runs with. Secrets are stored in the vault and never shown again.
+                </p>
+              </div>
+              <QueryState
+                isLoading={varsQuery.isLoading}
+                isError={varsQuery.isError}
+                error={varsQuery.error}
+                onRetry={() => varsQuery.refetch()}
+                className="py-8"
+              >
+                <EnvVarEditor
+                  appId={id}
+                  environment={environment}
+                  vars={varsQuery.data?.items ?? []}
+                  pendingRestart={varsQuery.data?.pendingRestart ?? false}
+                  onDeploy={deploy}
+                  deploying={deployM.isPending}
+                />
+              </QueryState>
+            </Frame>
 
             <EnvironmentSettings
               key={environment.id}
@@ -160,9 +154,7 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
         )}
 
         {environments.length === 0 && (
-          <p className="py-12 text-center text-sm text-muted-foreground">
-            This application has no environments yet.
-          </p>
+          <EmptyState icon={<Layers />} title="This application has no environments yet." />
         )}
       </QueryState>
     </div>
@@ -271,87 +263,87 @@ function EnvironmentSettings({
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-sm">Deploy rules</CardTitle>
-        <CardDescription>What reaches {environment.name}, and how. Nothing changes until you press Save.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="space-y-1.5">
-            <Label className="text-xs">Branch</Label>
-            <div className="flex items-center gap-2">
-              <GitBranch className="h-3.5 w-3.5 text-muted-foreground" />
-              <Input
-                value={rules.branchPattern}
-                className="w-48 font-mono text-xs"
-                disabled={saving}
-                onChange={(e) => setRules({ ...rules, branchPattern: e.target.value })}
-              />
-            </div>
-            {branchEmpty && <p className="text-xs text-destructive">A branch pattern is required.</p>}
+    <Frame crumbs={[application?.name ?? "application", environment.name, "deploy rules"]} bodyClassName="space-y-4">
+      <div>
+        <p className="text-xs font-medium text-foreground">Deploy rules</p>
+        <p className="mt-0.5 text-[13px] text-muted-foreground">
+          What reaches {environment.name}, and how. Nothing changes until you press Save.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="space-y-1.5">
+          <Label className="text-[11px] font-normal text-fg-subtle">Branch</Label>
+          <div className="flex items-center gap-2">
+            <GitBranch className="h-3.5 w-3.5 text-fg-subtle" />
+            <Input
+              value={rules.branchPattern}
+              className="w-48 tabular-nums text-xs"
+              disabled={saving}
+              onChange={(e) => setRules({ ...rules, branchPattern: e.target.value })}
+            />
           </div>
+          {branchEmpty && <p className="text-[11px] text-error">A branch pattern is required.</p>}
         </div>
+      </div>
 
-        {/* PLAN_13 S1 — where it runs AND what runs there, the two halves of one
-            question. Until the app is provisioned this is the answer the first
-            Deploy needs; with no target it fails outright. Once provisioned the
-            deploy service holds the target, so the note says so rather than
-            letting the picker imply it can move a live deployment. */}
-        <Placement
-          application={application}
-          environment={environment}
-          provisioned={provisioned}
-          value={{ targetId: rules.targetId, config }}
-          onChange={(next) => {
-            if (next.targetId !== rules.targetId) setRules({ ...rules, targetId: next.targetId });
-            setConfig(next.config);
-          }}
-          busy={saving}
-        />
+      {/* PLAN_13 S1 — where it runs AND what runs there, the two halves of one
+          question. Until the app is provisioned this is the answer the first
+          Deploy needs; with no target it fails outright. Once provisioned the
+          deploy service holds the target, so the note says so rather than
+          letting the picker imply it can move a live deployment. */}
+      <Placement
+        application={application}
+        environment={environment}
+        provisioned={provisioned}
+        value={{ targetId: rules.targetId, config }}
+        onChange={(next) => {
+          if (next.targetId !== rules.targetId) setRules({ ...rules, targetId: next.targetId });
+          setConfig(next.config);
+        }}
+        busy={saving}
+      />
 
-        <TrafficRouterSettings
-          environment={environment}
-          targetType={target?.type ?? null}
-          busy={saving}
-          value={rules.trafficRouter}
-          onChange={(trafficRouter) => setRules({ ...rules, trafficRouter })}
-        />
+      <TrafficRouterSettings
+        environment={environment}
+        targetType={target?.type ?? null}
+        busy={saving}
+        value={rules.trafficRouter}
+        onChange={(trafficRouter) => setRules({ ...rules, trafficRouter })}
+      />
 
-        <Toggle
-          label="Deploy automatically on push"
-          hint={`Every push to ${rules.branchPattern || "the branch"} builds and deploys into ${environment.name}.`}
-          value={rules.autoDeploy}
-          disabled={saving}
-          onChange={(v) => setRules({ ...rules, autoDeploy: v })}
-        />
-        <Toggle
-          label="Require approval before deploying"
-          hint="A deploy waits until someone approves it. Use this on the environment your users see."
-          value={rules.requiresApproval}
-          disabled={saving}
-          onChange={(v) => setRules({ ...rules, requiresApproval: v })}
-        />
+      <Toggle
+        label="Deploy automatically on push"
+        hint={`Every push to ${rules.branchPattern || "the branch"} builds and deploys into ${environment.name}.`}
+        value={rules.autoDeploy}
+        disabled={saving}
+        onChange={(v) => setRules({ ...rules, autoDeploy: v })}
+      />
+      <Toggle
+        label="Require approval before deploying"
+        hint="A deploy waits until someone approves it. Use this on the environment your users see."
+        value={rules.requiresApproval}
+        disabled={saving}
+        onChange={(v) => setRules({ ...rules, requiresApproval: v })}
+      />
 
-        <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-4">
-          <Button size="sm" disabled={!dirty || blocked || saving} onClick={save}>
-            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-            Save changes
-          </Button>
-          <Button size="sm" variant="ghost" disabled={!dirty || saving} onClick={discard}>
-            Discard
-          </Button>
-          {dirty && !blocked && (
-            <span className="text-xs text-muted-foreground">Unsaved changes</span>
-          )}
-          {routerIncomplete && (
-            <span className="text-xs text-warn">
-              Finish the AWS load balancer fields before saving.
-            </span>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+      <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
+        <Button size="sm" disabled={!dirty || blocked || saving} onClick={save}>
+          {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+          Save changes
+        </Button>
+        <Button size="sm" variant="ghost" disabled={!dirty || saving} onClick={discard}>
+          Discard
+        </Button>
+        {dirty && !blocked && (
+          <span className="text-[11px] text-fg-subtle">Unsaved changes</span>
+        )}
+        {routerIncomplete && (
+          <span className="text-[11px] text-warn">
+            Finish the AWS load balancer fields before saving.
+          </span>
+        )}
+      </div>
+    </Frame>
   );
 }
 
@@ -380,7 +372,7 @@ function Placement({
   busy?: boolean;
 }) {
   return (
-    <div className="space-y-3 rounded-lg border border-border/60 p-3">
+    <div className="space-y-3 rounded-lg border border-border bg-elev-2 p-3.5">
       <RunPlacement
         slug={application?.slug ?? "app"}
         value={value}
@@ -388,13 +380,13 @@ function Placement({
         disabled={busy}
       />
       {!value.targetId && (
-        <p className="text-xs text-warn">
+        <p className="rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
           {environment.name} has no deploy target. Deploying will fail with
           &ldquo;target_required&rdquo; until one is picked.
         </p>
       )}
       {provisioned && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-[11px] text-fg-subtle">
           This application is already provisioned, so its deploys keep running on the target its deploy service
           was created with. Changing where it runs moves environment-scoped operations (scaling, domains,
           shell), not a live deployment.
@@ -418,21 +410,20 @@ function Toggle({
   onChange: (value: boolean) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border/60 p-3">
+    <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border bg-elev-2 p-3.5">
       <div className="space-y-0.5">
-        <p className="text-sm">{label}</p>
-        <p className="text-xs text-muted-foreground">{hint}</p>
+        <p className="text-[13px] text-foreground">{label}</p>
+        <p className="text-[11px] text-fg-subtle">{hint}</p>
       </div>
       <Button
         variant="outline"
         size="sm"
         disabled={disabled}
-        className={cn(value && "border-ok text-ok")}
+        className={cn("w-16", value ? "text-ok" : "text-muted-foreground")}
         onClick={() => onChange(!value)}
       >
-        <Badge variant="outline" className={cn("border-none px-0", value ? "text-ok" : "text-muted-foreground")}>
-          {value ? "on" : "off"}
-        </Badge>
+        <StatusDot status={value ? "ok" : "neutral"} />
+        {value ? "on" : "off"}
       </Button>
     </div>
   );

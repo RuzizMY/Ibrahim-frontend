@@ -13,7 +13,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Download, Loader2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,6 +36,7 @@ import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
 import { useImportWorkflow } from "@/hooks/api/useWorkflows";
 import type { ImportFormat, WorkflowImportResult } from "@/lib/api/endpoints/workflows";
+import { Pill, StatusPill } from "@/components/ops";
 
 const FORMATS: Array<{ value: ImportFormat; label: string; hint: string }> = [
   { value: "airflow", label: "Airflow DAG", hint: "Operators, dependencies, schedule and catchup are read from the file." },
@@ -89,8 +89,8 @@ export function ImportWorkflowDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Download className="h-4 w-4" />
+          <DialogTitle className="flex items-center gap-2 text-base font-semibold tracking-tight">
+            <Download className="size-4 text-fg-subtle" />
             Import a workflow
           </DialogTitle>
           <DialogDescription>
@@ -121,12 +121,14 @@ export function ImportWorkflowDialog({
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[11px] text-fg-subtle">
                 {FORMATS.find((f) => f.value === format)?.hint}
               </p>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Name (optional)</Label>
+              <Label className="text-xs">
+                Name <span className="font-normal text-fg-subtle">(optional)</span>
+              </Label>
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -157,32 +159,32 @@ export function ImportWorkflowDialog({
           </div>
 
           {result && (
-            <div className="rounded-md border border-border/60 bg-muted/30 p-3 space-y-2">
+            <div className="space-y-2 rounded-lg border border-border bg-elev-2 p-3.5">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="outline" className="text-[10px]">
+                <Pill className="px-2 py-0 text-[11px] tabular-nums">
                   {result.stats.tasks} task{result.stats.tasks === 1 ? "" : "s"}
-                </Badge>
-                <Badge variant="outline" className="text-[10px]">
+                </Pill>
+                <Pill className="px-2 py-0 text-[11px] tabular-nums">
                   {result.stats.edges} dependenc{result.stats.edges === 1 ? "y" : "ies"}
-                </Badge>
+                </Pill>
                 {result.stats.stubs > 0 && (
-                  <Badge variant="outline" className="border-warn text-warn text-[10px]">
+                  <StatusPill status="warn" className="tabular-nums">
                     {result.stats.stubs} stub{result.stats.stubs === 1 ? "" : "s"} to fill in
-                  </Badge>
+                  </StatusPill>
                 )}
               </div>
               {result.warnings.length > 0 && (
-                <div className="space-y-1 max-h-40 overflow-y-auto">
+                <div className="max-h-40 space-y-1 overflow-y-auto">
                   {result.warnings.map((w) => (
                     <p key={w} className="flex items-start gap-1.5 text-[11px] text-warn">
-                      <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+                      <AlertTriangle className="mt-0.5 size-3 shrink-0" />
                       {w}
                     </p>
                   ))}
                 </div>
               )}
-              <p className="text-[11px] text-muted-foreground">
-                It will be created <span className="font-medium">paused</span> — a translation of someone
+              <p className="text-[11px] text-fg-subtle">
+                It will be created <span className="font-medium text-muted-foreground">paused</span> — a translation of someone
                 else&apos;s DAG should not start firing on a schedule the moment it lands.
               </p>
             </div>
@@ -199,7 +201,7 @@ export function ImportWorkflowDialog({
             onClick={preview}
             disabled={!source.trim() || runImport.isPending}
           >
-            {runImport.isPending && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
+            {runImport.isPending && <Loader2 className="mr-2 size-3.5 animate-spin" />}
             Preview
           </Button>
           <Button size="sm" onClick={create} disabled={!result || runImport.isPending}>

@@ -11,7 +11,7 @@
 // back is worse than no number.
 
 import { Activity, ShieldQuestion, TriangleAlert } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { StatusPill } from "@/components/ops";
 import type { AppDeployEvent } from "@/lib/api/endpoints/applications";
 import { cn } from "@/lib/utils";
 
@@ -72,25 +72,25 @@ export function canarySteps(events: AppDeployEvent[]): CanaryStep[] {
 function OutcomeBadge({ outcome }: { outcome: CanaryStep["analysis"] extends null ? never : "pass" | "fail" | "inconclusive" }) {
   if (outcome === "pass") {
     return (
-      <Badge variant="outline" className="border-ok text-ok">
-        <Activity className="mr-1 h-3 w-3" />
+      <StatusPill status="ok" className="gap-1">
+        <Activity className="size-3" />
         healthy
-      </Badge>
+      </StatusPill>
     );
   }
   if (outcome === "fail") {
     return (
-      <Badge variant="outline" className="border-destructive text-destructive">
-        <TriangleAlert className="mr-1 h-3 w-3" />
+      <StatusPill status="error" className="gap-1">
+        <TriangleAlert className="size-3" />
         rolled back
-      </Badge>
+      </StatusPill>
     );
   }
   return (
-    <Badge variant="outline" className="border-warn text-warn">
-      <ShieldQuestion className="mr-1 h-3 w-3" />
+    <StatusPill status="warn" className="gap-1">
+      <ShieldQuestion className="size-3" />
       inconclusive
-    </Badge>
+    </StatusPill>
   );
 }
 
@@ -99,22 +99,25 @@ export function CanaryStrip({ events, className }: { events: AppDeployEvent[]; c
   if (steps.length === 0) return null;
 
   return (
-    <div className={cn("space-y-2 rounded-lg border border-border/60 p-3", className)}>
+    <div className={cn("space-y-2 rounded-lg border border-border bg-card p-3", className)}>
       <div className="flex items-center gap-2">
-        <p className="text-xs font-medium">Canary</p>
-        <span className="text-[11px] text-muted-foreground">
+        <p className="text-xs font-medium text-foreground">Canary</p>
+        <span className="tabular-nums text-[11px] text-fg-subtle">
           {steps.length} step{steps.length === 1 ? "" : "s"}
         </span>
       </div>
 
       {/* the weight bar. A weight the cluster is genuinely honouring is solid;
           an approximation is hatched, so the difference is visible at a glance */}
-      <div className="flex h-2 overflow-hidden rounded-full bg-muted">
+      <div className="flex h-1.5 overflow-hidden rounded-full bg-elev-3">
         {(() => {
           const last = steps[steps.length - 1]!;
           return (
             <div
-              className={cn("h-full transition-all", last.analysis?.outcome === "fail" ? "bg-destructive" : "bg-primary")}
+              className={cn(
+                "h-full rounded-full text-card/40 transition-[width,background-color] duration-700 ease-out-expo",
+                last.analysis?.outcome === "fail" ? "bg-error" : last.weightPct >= 100 ? "bg-ok" : "bg-deploy",
+              )}
               style={{
                 width: `${Math.min(100, Math.max(0, last.weightPct))}%`,
                 ...(last.honored
@@ -133,29 +136,29 @@ export function CanaryStrip({ events, className }: { events: AppDeployEvent[]; c
         {steps.map((step, i) => (
           <div key={`${step.at}-${i}`} className="space-y-0.5">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
-              <span className="font-medium tabular-nums">{step.weightPct}%</span>
+              <span className="font-medium tabular-nums text-foreground">{step.weightPct}%</span>
               {step.honored ? (
-                <span className="text-muted-foreground">of traffic</span>
+                <span className="text-fg-subtle">of traffic</span>
               ) : (
                 // never claim a share of requests the cluster is not splitting
                 <span className="text-warn">approximate — {step.detail || "by instance count"}</span>
               )}
               {step.analysis && <OutcomeBadge outcome={step.analysis.outcome} />}
               {step.analysis && (
-                <span className="text-muted-foreground">
+                <span className="tabular-nums text-fg-subtle">
                   {step.analysis.samples} req ({step.analysis.source})
                 </span>
               )}
-              <span className="ml-auto text-muted-foreground/70">
+              <span className="ml-auto tabular-nums text-fg-subtle">
                 {new Date(step.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
               </span>
             </div>
             {step.analysis && step.analysis.checks.length > 0 && (
-              <div className="flex flex-wrap gap-x-4 gap-y-0.5 pl-1 text-[11px] text-muted-foreground">
+              <div className="flex flex-wrap gap-x-4 gap-y-0.5 pl-1 text-[11px] text-fg-subtle">
                 {step.analysis.checks.map((check) => (
-                  <span key={check.name} className={cn(!check.ok && "text-destructive")}>
+                  <span key={check.name} className={cn(!check.ok && "text-error")}>
                     {check.name} <span className="tabular-nums">{check.value ?? "—"}</span>
-                    <span className="text-muted-foreground/60"> / {check.limit ?? "—"}</span>
+                    <span className="tabular-nums text-fg-subtle/60"> / {check.limit ?? "—"}</span>
                   </span>
                 ))}
               </div>

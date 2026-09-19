@@ -3,8 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import SpriteText from "three-spritetext";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
+import { Pill } from "@/components/ops";
 import { useLayoutStore } from "@/lib/store";
 import type { GraphMapping, VizDataset } from "@/lib/viz-types";
 import { AlertCircle, Box, Loader2 } from "lucide-react";
@@ -12,8 +11,8 @@ import { AlertCircle, Box, Loader2 } from "lucide-react";
 const ForceGraph3D = dynamic(() => import("react-force-graph-3d"), {
   ssr: false,
   loading: () => (
-    <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-      <Loader2 className="h-5 w-5 animate-spin" />
+    <div className="flex h-full w-full items-center justify-center text-fg-subtle">
+      <Loader2 className="size-4 animate-spin" />
     </div>
   ),
 });
@@ -70,6 +69,8 @@ function deriveGraph(dataset: VizDataset, mapping: GraphMapping) {
 // ─── Theme colors for WebGL ─────────────────────────────────────────────────
 // The 3D canvas can't consume CSS variables, so resolve them to hex at mount
 // via a 2D canvas (fillStyle round-trips any CSS color to a serialized form).
+// Node roles are categories, not states: they take the `--chart-*` slots, never
+// a status tone. The literal fallbacks only apply if a token fails to resolve.
 
 interface GraphPalette {
   root: string;
@@ -77,6 +78,7 @@ interface GraphPalette {
   mid: string;
   link: string;
   text: string;
+  plate: string;
 }
 
 function resolveCssColor(value: string, fallback: string): string {
@@ -94,11 +96,12 @@ function usePalette(): GraphPalette | null {
     const v = (name: string, fallback: string) =>
       resolveCssColor(style.getPropertyValue(name), fallback);
     setPalette({
-      root: v("--chart-2", "#22c55e"),
-      leaf: v("--chart-3", "#f59e0b"),
-      mid: v("--chart-1", "#6366f1"),
-      link: v("--muted-foreground", "#71717a"),
-      text: v("--foreground", "#fafafa"),
+      root: v("--chart-2", "#199e70"),
+      leaf: v("--chart-3", "#c98500"),
+      mid: v("--chart-1", "#3987e5"),
+      link: v("--fg-subtle", "#818894"),
+      text: v("--foreground", "#f4f5f7"),
+      plate: v("--card", "#0d0f12"),
     });
   }, []);
   return palette;
@@ -112,40 +115,39 @@ function NodeDetail({ node, edges }: { node: DerivedNode; edges: DerivedEdge[] }
   return (
     <div className="space-y-4 p-4">
       <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 shrink-0">
-          <Box className="h-5 w-5 text-primary" />
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-elev-2">
+          <Box className="size-4 text-fg-subtle" />
         </div>
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium">{node.label}</p>
-          <p className="text-xs text-muted-foreground">Graph node</p>
+          <p className="truncate text-[13px] font-medium text-foreground">{node.label}</p>
+          <p className="text-[11px] text-fg-subtle">Graph node</p>
         </div>
       </div>
-      <div className="flex items-center gap-2">
-        <Badge variant="outline" className="text-xs">{node.inDegree} upstream</Badge>
-        <Badge variant="outline" className="text-xs">{node.outDegree} downstream</Badge>
+      <div className="flex items-center gap-2 border-b border-border pb-4">
+        <Pill className="tabular-nums">{node.inDegree} upstream</Pill>
+        <Pill className="tabular-nums">{node.outDegree} downstream</Pill>
       </div>
-      <Separator />
       <div className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Upstream ({inbound.length})
+        <p className="text-xs font-medium text-foreground">
+          Upstream <span className="tabular-nums text-[11px] font-normal text-fg-subtle">{inbound.length}</span>
         </p>
-        {inbound.length === 0 && <p className="text-xs text-muted-foreground">No upstream nodes.</p>}
+        {inbound.length === 0 && <p className="text-xs text-fg-subtle">No upstream nodes.</p>}
         {inbound.map((e) => (
-          <div key={e.id} className="rounded-md border border-border/60 px-2.5 py-1.5 text-xs">
+          <div key={e.id} className="rounded-md border border-border bg-elev-2 px-2.5 py-1.5 text-xs">
             <span className="text-foreground">{e.source}</span>
-            {e.label && <span className="ml-1 text-muted-foreground">· {e.label}</span>}
+            {e.label && <span className="ml-1 text-fg-subtle">· {e.label}</span>}
           </div>
         ))}
       </div>
       <div className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Downstream ({outbound.length})
+        <p className="text-xs font-medium text-foreground">
+          Downstream <span className="tabular-nums text-[11px] font-normal text-fg-subtle">{outbound.length}</span>
         </p>
-        {outbound.length === 0 && <p className="text-xs text-muted-foreground">No downstream nodes.</p>}
+        {outbound.length === 0 && <p className="text-xs text-fg-subtle">No downstream nodes.</p>}
         {outbound.map((e) => (
-          <div key={e.id} className="rounded-md border border-border/60 px-2.5 py-1.5 text-xs">
+          <div key={e.id} className="rounded-md border border-border bg-elev-2 px-2.5 py-1.5 text-xs">
             <span className="text-foreground">{e.target}</span>
-            {e.label && <span className="ml-1 text-muted-foreground">· {e.label}</span>}
+            {e.label && <span className="ml-1 text-fg-subtle">· {e.label}</span>}
           </div>
         ))}
       </div>
@@ -201,7 +203,7 @@ export function GraphRenderer({ dataset, mapping, height = 420, compact = false 
 
   const nodeColor = useCallback(
     (n: DerivedNode) => {
-      if (!palette) return "#888888";
+      if (!palette) return "#818894";
       if (n.inDegree === 0) return palette.root;
       if (n.outDegree === 0) return palette.leaf;
       return palette.mid;
@@ -221,11 +223,11 @@ export function GraphRenderer({ dataset, mapping, height = 420, compact = false 
   if (derivedEdges.length === 0) {
     return (
       <div
-        className="flex w-full flex-col items-center justify-center gap-2 text-muted-foreground"
+        className="flex w-full flex-col items-center justify-center gap-2 text-fg-subtle"
         style={{ height }}
       >
-        <AlertCircle className="h-6 w-6" />
-        <p className="text-sm">No edges — pick source and target columns with linked values.</p>
+        <AlertCircle className="size-5" />
+        <p className="text-[13px] text-muted-foreground">No edges — pick source and target columns with linked values.</p>
       </div>
     );
   }
@@ -234,7 +236,7 @@ export function GraphRenderer({ dataset, mapping, height = 420, compact = false 
     <div
       ref={containerRef}
       style={{ height }}
-      className="relative w-full overflow-hidden rounded-lg border border-border/60 bg-card"
+      className="relative w-full overflow-hidden rounded-lg border border-border bg-card"
     >
       {width > 0 && palette && (
         <ForceGraph3D
@@ -262,7 +264,7 @@ export function GraphRenderer({ dataset, mapping, height = 420, compact = false 
             const sprite = new SpriteText(n.label);
             sprite.color = palette.text;
             sprite.textHeight = compact ? 4 : 3.2;
-            sprite.backgroundColor = "rgba(0,0,0,0.25)";
+            sprite.backgroundColor = palette.plate;
             sprite.padding = 1.5;
             sprite.borderRadius = 2;
             // Anchor below sprite so the text floats above the node sphere.
@@ -292,17 +294,17 @@ export function GraphRenderer({ dataset, mapping, height = 420, compact = false 
         />
       )}
       {!compact && (
-        <div className="pointer-events-none absolute bottom-2 left-2 flex items-center gap-3 rounded-md bg-card/80 px-2 py-1 text-[10px] text-muted-foreground backdrop-blur">
+        <div className="pointer-events-none absolute bottom-2 left-2 flex items-center gap-3 rounded-md border border-border bg-card/90 px-2 py-1 text-[11px] text-fg-subtle backdrop-blur-sm">
           {palette && (
             <>
-              <span className="flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: palette.root }} /> root
+              <span className="flex items-center gap-1.5">
+                <span className="size-1.5 rounded-full" style={{ backgroundColor: palette.root }} /> root
               </span>
-              <span className="flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: palette.mid }} /> intermediate
+              <span className="flex items-center gap-1.5">
+                <span className="size-1.5 rounded-full" style={{ backgroundColor: palette.mid }} /> intermediate
               </span>
-              <span className="flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: palette.leaf }} /> leaf
+              <span className="flex items-center gap-1.5">
+                <span className="size-1.5 rounded-full" style={{ backgroundColor: palette.leaf }} /> leaf
               </span>
             </>
           )}

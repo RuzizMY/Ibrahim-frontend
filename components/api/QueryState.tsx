@@ -12,6 +12,8 @@ import type { ReactNode } from "react";
 import { AlertCircle, Inbox, Loader2, type LucideIcon } from "lucide-react";
 import { isApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { EmptyState } from "@/components/ops";
+import { Button } from "@/components/ui/button";
 
 interface QueryStateProps {
   isLoading: boolean;
@@ -56,8 +58,8 @@ export function QueryState({
     if (skeleton) return <>{skeleton}</>;
     return (
       <Centered className={className}>
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <Loader2 className="size-5 animate-spin text-fg-subtle" />
+        <p className="text-[13px] text-muted-foreground">Loading…</p>
       </Centered>
     );
   }
@@ -69,38 +71,31 @@ export function QueryState({
         ? error.message
         : "Something went wrong.";
     return (
-      <Centered className={className}>
-        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-destructive/10">
-          <AlertCircle className="h-5 w-5 text-destructive" />
-        </div>
-        <div className="space-y-1">
-          <p className="text-sm font-medium text-foreground">Could not load this</p>
-          <p className="max-w-sm text-sm text-muted-foreground">{message}</p>
-        </div>
-        {onRetry && (
-          <button
-            onClick={onRetry}
-            className="mt-1 text-sm text-primary hover:underline"
-          >
-            Try again
-          </button>
-        )}
-      </Centered>
+      <EmptyState
+        className={cn("py-16", className)}
+        icon={<AlertCircle className="text-error" />}
+        title="Could not load this"
+        description={message}
+        action={
+          onRetry && (
+            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={onRetry}>
+              Try again
+            </Button>
+          )
+        }
+      />
     );
   }
 
   if (isEmpty) {
     return (
-      <Centered className={className}>
-        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-muted">
-          <EmptyIcon className="h-5 w-5 text-muted-foreground" />
-        </div>
-        <div className="space-y-1">
-          <p className="text-sm font-medium text-foreground">{emptyTitle}</p>
-          {emptyText && <p className="max-w-sm text-sm text-muted-foreground">{emptyText}</p>}
-        </div>
-        {emptyAction}
-      </Centered>
+      <EmptyState
+        className={cn("py-16", className)}
+        icon={<EmptyIcon />}
+        title={emptyTitle}
+        description={emptyText}
+        action={emptyAction}
+      />
     );
   }
 

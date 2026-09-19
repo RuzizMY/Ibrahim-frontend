@@ -9,9 +9,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BookOpen, ChevronLeft, Loader2, Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
+import { EmptyState } from "@/components/ops";
 import { api } from "@/lib/api";
 import { PortalShell } from "@/components/portal/PortalShell";
 
@@ -34,23 +33,23 @@ function Knowledge() {
       <div className="space-y-4">
         <button
           onClick={() => setOpenId(null)}
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          className="inline-flex items-center gap-1 text-xs text-fg-subtle transition-colors hover:text-foreground"
         >
-          <ChevronLeft className="h-4 w-4" /> All articles
+          <ChevronLeft className="size-3.5" /> All articles
         </button>
         {article.isLoading ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+          <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" /> Loading…
           </div>
         ) : article.data ? (
-          <article className="space-y-3">
-            <h1 className="text-2xl font-bold tracking-tight">{article.data.title}</h1>
-            <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
+          <article className="surface-highlight space-y-3 rounded-lg border border-border bg-card p-4 sm:p-6">
+            <h1 className="text-2xl font-semibold tracking-tight text-balance text-foreground">{article.data.title}</h1>
+            <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-muted-foreground">
               {article.data.content}
             </p>
           </article>
         ) : (
-          <p className="text-sm text-muted-foreground">This article is not available.</p>
+          <p className="text-[13px] text-muted-foreground">This article is not available.</p>
         )}
       </div>
     );
@@ -61,14 +60,14 @@ function Knowledge() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Help articles</h1>
-        <p className="text-sm text-muted-foreground">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Help articles</h1>
+        <p className="mt-1 text-[13px] text-muted-foreground">
           Answers our team has written up. Search before opening a case — it is often faster.
         </p>
       </div>
 
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-subtle" />
         <Input
           className="pl-9"
           value={q}
@@ -78,34 +77,42 @@ function Knowledge() {
       </div>
 
       {list.isLoading && (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Searching…
+        <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" /> Searching…
         </div>
       )}
 
       {!list.isLoading && items.length === 0 && (
-        <div className="flex flex-col items-center gap-2 rounded-lg border border-border/60 py-16 text-center">
-          <BookOpen className="h-6 w-6 text-muted-foreground" />
-          <p className="font-medium">Nothing here yet</p>
-          <p className="text-sm text-muted-foreground">
-            {q ? "No article matched that search." : "Published help articles will appear here."}
-          </p>
+        <div className="rounded-lg border border-border bg-card">
+          <EmptyState
+            icon={<BookOpen />}
+            title="Nothing here yet"
+            description={q ? "No article matched that search." : "Published help articles will appear here."}
+          />
         </div>
       )}
 
-      <div className="space-y-2">
-        {items.map((item) => (
-          <Card key={item.id} className="cursor-pointer transition-colors hover:bg-muted/30">
-            <CardContent className="pt-6" onClick={() => setOpenId(item.id)}>
-              <p className="font-medium">{item.title}</p>
-              <p className="mt-1 line-clamp-3 text-sm text-muted-foreground">{item.excerpt}</p>
-              <Button variant="ghost" size="sm" className="mt-2 h-7 px-0">
-                Read
-              </Button>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      {items.length > 0 && (
+        <ul className="surface-highlight overflow-hidden rounded-lg border border-border bg-card">
+          {items.map((item) => (
+            <li key={item.id} className="border-b border-border last:border-b-0">
+              <button
+                type="button"
+                onClick={() => setOpenId(item.id)}
+                className="group flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-elev-3"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13px] font-medium text-foreground">{item.title}</p>
+                  <p className="mt-1 line-clamp-3 text-xs text-muted-foreground">{item.excerpt}</p>
+                </div>
+                <span className="shrink-0 text-[11px] text-fg-subtle transition-colors group-hover:text-foreground">
+                  Read
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

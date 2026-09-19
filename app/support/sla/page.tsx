@@ -3,9 +3,7 @@
 // PLAN_10 Phase 1 — SLA policies: per-priority first-response / resolution targets.
 import { useState } from "react";
 import { Plus, Timer, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -25,6 +23,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { QueryState } from "@/components/api/QueryState";
+import { Frame, Meta, StatusPill } from "@/components/ops";
+import { PriorityBadge, SupportHeader, useWorkspaceSlug } from "@/components/support/shared";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
 import type { CasePriority, SlaTarget, SupportSlaPolicy } from "@/lib/api/endpoints/support";
@@ -62,6 +62,7 @@ export default function SupportSlaPage() {
   const [pendingDelete, setPendingDelete] = useState<SupportSlaPolicy | null>(null);
 
   const items = policies.data?.items ?? [];
+  const slug = useWorkspaceSlug();
 
   const setTarget = (p: CasePriority, field: keyof SlaTarget, value: string) => {
     const n = Number(value);
@@ -109,78 +110,71 @@ export default function SupportSlaPage() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">SLA</h1>
-          <p className="text-sm text-muted-foreground">
-            Response and resolution targets stamped onto new cases by priority.
-          </p>
-        </div>
-        <Button size="sm" onClick={() => setCreateOpen(true)}>
-          <Plus className="mr-1.5 h-4 w-4" />
-          New policy
-        </Button>
-      </div>
+    <div className="space-y-3 p-6">
+      <SupportHeader
+        eyebrow="support · sla"
+        title="SLA"
+        description="Response and resolution targets stamped onto new cases by priority."
+        actions={
+          <Button size="sm" className="cta" onClick={() => setCreateOpen(true)}>
+            <Plus className="size-4" />
+            New policy
+          </Button>
+        }
+      />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Policies</CardTitle>
-          <CardDescription>
-            The default policy applies to every new case without an explicit one. Editing a policy
-            never rewrites SLA clocks already stamped on open cases.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <QueryState
-            isLoading={policies.isLoading}
-            isError={policies.isError}
-            error={policies.error}
-            isEmpty={items.length === 0}
-            emptyIcon={Timer}
-            emptyTitle="No SLA policies"
-            emptyText="Create a policy to start tracking first-response and resolution targets."
-            onRetry={() => policies.refetch()}
-          >
+      <Frame
+        crumbs={[slug, "support", "sla policies"]}
+        right={<Meta parts={[policies.isLoading ? null : `${items.length} policies`, "resp / resolve"]} />}
+      >
+        <p className="text-[13px] text-muted-foreground">
+          The default policy applies to every new case without an explicit one. Editing a policy never
+          rewrites SLA clocks already stamped on open cases.
+        </p>
+        <QueryState
+          isLoading={policies.isLoading}
+          isError={policies.isError}
+          error={policies.error}
+          isEmpty={items.length === 0}
+          emptyIcon={Timer}
+          emptyTitle="No SLA policies"
+          emptyText="Create a policy to start tracking first-response and resolution targets."
+          onRetry={() => policies.refetch()}
+        >
+          <div className="-mx-3 overflow-x-auto border-t border-border sm:-mx-4">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Policy</TableHead>
+                  <TableHead className="pl-4">policy</TableHead>
                   {CASE_PRIORITIES.map((p) => (
-                    <TableHead key={p}>{p} (resp / resolve)</TableHead>
+                    <TableHead key={p} className="text-right">
+                      {p} resp / resolve
+                    </TableHead>
                   ))}
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead className="pr-4 text-right">actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {items.map((policy) => (
                   <TableRow key={policy.id}>
-                    <TableCell>
+                    <TableCell className="pl-4">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium">{policy.name}</span>
-                        {policy.isDefault && (
-                          <Badge variant="outline" className="border-ok text-ok">
-                            default
-                          </Badge>
-                        )}
-                        {!policy.enabled && (
-                          <Badge variant="outline" className="border-border/60 text-muted-foreground">
-                            disabled
-                          </Badge>
-                        )}
+                        <span className="text-[13px] text-foreground">{policy.name}</span>
+                        {policy.isDefault && <StatusPill status="ok">default</StatusPill>}
+                        {!policy.enabled && <StatusPill status="neutral">disabled</StatusPill>}
                       </div>
                     </TableCell>
                     {CASE_PRIORITIES.map((p) => {
                       const t = policy.targets[p];
                       return (
-                        <TableCell key={p} className="text-sm text-muted-foreground">
+                        <TableCell key={p} className="text-right tabular-nums text-xs text-muted-foreground">
                           {t
                             ? `${formatMinutes(t.firstResponseMinutes)} / ${formatMinutes(t.resolutionMinutes)}`
                             : "—"}
                         </TableCell>
                       );
                     })}
-                    <TableCell className="text-right">
+                    <TableCell className="pr-4 text-right">
                       <div className="flex items-center justify-end gap-1">
                         {!policy.isDefault && (
                           <Button
@@ -196,7 +190,7 @@ export default function SupportSlaPage() {
                           size="icon"
                           onClick={() => setPendingDelete(policy)}
                         >
-                          <Trash2 className="h-4 w-4 text-muted-foreground hover:text-destructive" />
+                          <Trash2 className="size-4 text-fg-subtle hover:text-error" />
                         </Button>
                       </div>
                     </TableCell>
@@ -204,9 +198,9 @@ export default function SupportSlaPage() {
                 ))}
               </TableBody>
             </Table>
-          </QueryState>
-        </CardContent>
-      </Card>
+          </div>
+        </QueryState>
+      </Frame>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="max-w-lg">
@@ -226,20 +220,20 @@ export default function SupportSlaPage() {
             <div className="space-y-2">
               {CASE_PRIORITIES.map((p) => (
                 <div key={p} className="grid grid-cols-[3rem_1fr_1fr] items-center gap-2">
-                  <span className="text-sm font-medium">{p}</span>
+                  <PriorityBadge priority={p} />
                   <div className="space-y-1">
-                    <Label className="text-xs text-muted-foreground">First response (min)</Label>
+                    <Label className="text-[11px] text-fg-subtle">First response (min)</Label>
                     <Input
-                      className="h-8"
+                      className="h-8 tabular-nums"
                       type="number"
                       value={targets[p].firstResponseMinutes}
                       onChange={(e) => setTarget(p, "firstResponseMinutes", e.target.value)}
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs text-muted-foreground">Resolution (min)</Label>
+                    <Label className="text-[11px] text-fg-subtle">Resolution (min)</Label>
                     <Input
-                      className="h-8"
+                      className="h-8 tabular-nums"
                       type="number"
                       value={targets[p].resolutionMinutes}
                       onChange={(e) => setTarget(p, "resolutionMinutes", e.target.value)}

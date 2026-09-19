@@ -203,7 +203,7 @@ function FieldDialog({
                 value={draft.key}
                 onChange={(e) => set("key", e.target.value)}
                 placeholder="revenue"
-                className="h-8 font-mono text-xs"
+                className="h-8 text-xs"
               />
             </div>
             <div className="space-y-1.5">
@@ -439,16 +439,16 @@ export function SemanticFieldsPanel({ datasetId }: { datasetId: string }) {
               <TableBody>
                 {items.map((field) => (
                   <TableRow key={field.key}>
-                    <TableCell className="font-mono text-xs">
+                    <TableCell className="text-xs">
                       <div className="flex items-center gap-2">
                         {field.key}
                         {field.derived && (
-                          <Badge variant="outline" className="text-[10px]">
+                          <Badge variant="outline" className="text-[11px]">
                             derived
                           </Badge>
                         )}
                         {field.sensitive && (
-                          <Badge variant="outline" className="border-warn text-[10px] text-warn">
+                          <Badge variant="outline" className="border-warn text-[11px] text-warn">
                             sensitive
                           </Badge>
                         )}
@@ -456,7 +456,7 @@ export function SemanticFieldsPanel({ datasetId }: { datasetId: string }) {
                     </TableCell>
                     <TableCell className="text-xs">{field.label}</TableCell>
                     <TableCell>
-                      <Badge variant="outline" className="text-[10px]">
+                      <Badge variant="outline" className="text-[11px]">
                         {field.kind}
                       </Badge>
                     </TableCell>

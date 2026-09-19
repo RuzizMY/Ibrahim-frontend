@@ -25,7 +25,7 @@ import {
   Loader2,
   Upload,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Pill, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -147,10 +147,10 @@ export function ConfigImportDialog({
         <DialogHeader>
           <DialogTitle>Import from a config file</DialogTitle>
           <DialogDescription>
-            Drop a <span className="font-mono">.env</span>,{" "}
-            <span className="font-mono">application.properties</span>,{" "}
-            <span className="font-mono">application.yml</span> or{" "}
-            <span className="font-mono">appsettings.json</span>. It is read here in your browser —
+            Drop a <span>.env</span>,{" "}
+            <span>application.properties</span>,{" "}
+            <span>application.yml</span> or{" "}
+            <span>appsettings.json</span>. It is read here in your browser —
             nothing is sent until you press Import.
           </DialogDescription>
         </DialogHeader>
@@ -171,15 +171,15 @@ export function ConfigImportDialog({
               }}
               onClick={() => fileRef.current?.click()}
               className={cn(
-                "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-8 text-center transition-colors",
-                dragging ? "border-primary bg-primary/5" : "border-border hover:border-primary/50 hover:bg-muted/40",
+                "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-8 text-center transition-colors duration-200",
+                dragging ? "border-primary bg-elev-3" : "border-border-strong bg-elev-2 hover:border-primary/50 hover:bg-elev-3",
               )}
             >
-              <FileUp className="h-6 w-6 text-muted-foreground" />
-              <p className="text-sm">Drop a config file, or click to choose one</p>
-              <p className="text-xs text-muted-foreground">
+              <FileUp className="size-6 text-fg-subtle" />
+              <p className="text-[13px] font-medium text-foreground">Drop a config file, or click to choose one</p>
+              <p className="text-[11px] text-fg-subtle">
                 .env · .properties · .yml · .yaml · .json — dotted keys become{" "}
-                <span className="font-mono">UPPER_SNAKE_CASE</span>
+                <span>UPPER_SNAKE_CASE</span>
               </p>
               <input
                 ref={fileRef}
@@ -195,7 +195,7 @@ export function ConfigImportDialog({
             </div>
 
             <div className="space-y-1.5">
-              <p className="text-xs text-muted-foreground">or paste the contents</p>
+              <p className="text-[11px] text-fg-subtle">or paste the contents</p>
               <Textarea
                 value={paste}
                 onChange={(e) => setPaste(e.target.value)}
@@ -208,14 +208,14 @@ export function ConfigImportDialog({
                 disabled={paste.trim().length === 0}
                 onClick={() => ingest("pasted", paste)}
               >
-                <Upload className="h-3.5 w-3.5" />
+                <Upload className="size-3.5" />
                 Read what I pasted
               </Button>
             </div>
 
             {error && (
-              <p className="flex items-start gap-2 text-xs text-destructive">
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <p className="flex items-start gap-2 text-xs text-error">
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                 {error}
               </p>
             )}
@@ -224,15 +224,15 @@ export function ConfigImportDialog({
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2">
-                <Badge variant="outline">{result ? FORMAT_LABEL[result.format] : "config"}</Badge>
-                <span className="font-mono text-muted-foreground">{filename}</span>
-                <span className="text-muted-foreground">
+                <Pill className="px-2 py-0 text-[11px]">{result ? FORMAT_LABEL[result.format] : "config"}</Pill>
+                <span className="text-muted-foreground">{filename}</span>
+                <span className="tabular-nums text-fg-subtle">
                   {rows.length} value{rows.length === 1 ? "" : "s"} found
                 </span>
               </div>
               <div className="flex items-center gap-1">
                 <Button variant="ghost" size="xs" onClick={() => setReveal((v) => !v)}>
-                  {reveal ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  {reveal ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
                   {reveal ? "Hide secrets" : "Show secrets"}
                 </Button>
                 <Button
@@ -255,7 +255,7 @@ export function ConfigImportDialog({
               </div>
             </div>
 
-            <div className="max-h-[46vh] divide-y divide-border/50 overflow-y-auto rounded-lg border border-border/60">
+            <div className="max-h-[46vh] divide-y divide-border overflow-y-auto rounded-lg border border-border bg-elev-2">
               {rows.map((row, index) => {
                 const replaces = existing.has(row.key);
                 return (
@@ -264,29 +264,27 @@ export function ConfigImportDialog({
                       type="checkbox"
                       checked={row.include}
                       onChange={(e) => setRow(index, { include: e.target.checked })}
-                      className="h-3.5 w-3.5 accent-[var(--primary)]"
+                      className="size-3.5 accent-[var(--primary)]"
                       aria-label={`Import ${row.key}`}
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <span className="truncate font-mono text-xs">{row.key}</span>
+                        <span className="truncate text-xs text-foreground">{row.key}</span>
                         {replaces && (
-                          <Badge variant="outline" className="border-warn text-[10px] text-warn">
-                            replaces
-                          </Badge>
+                          <StatusPill status="warn">replaces</StatusPill>
                         )}
                       </div>
                       {/* The file's own spelling, when it differs — so a reader
                           can see WHY `spring.datasource.url` became a shouty name. */}
                       {row.sourceKey !== row.key && (
-                        <span className="truncate font-mono text-[10px] text-muted-foreground">
+                        <span className="truncate text-[11px] tabular-nums text-fg-subtle">
                           {row.sourceKey}
                         </span>
                       )}
                     </div>
                     <span
                       className={cn(
-                        "hidden max-w-[40%] flex-1 truncate font-mono text-xs text-muted-foreground sm:block",
+                        "hidden max-w-[40%] flex-1 truncate text-xs tabular-nums text-muted-foreground sm:block",
                         !row.include && "opacity-40",
                       )}
                       title={row.secret && !reveal ? undefined : row.value}
@@ -297,7 +295,7 @@ export function ConfigImportDialog({
                       variant={row.secret ? "outline" : "ghost"}
                       size="xs"
                       disabled={alwaysSecret}
-                      className={cn(row.secret && "border-warn text-warn")}
+                      className={cn(row.secret && "border-warn/40 text-warn")}
                       onClick={() => setRow(index, { secret: !row.secret })}
                       title={row.secret ? "Stored in the vault" : "Stored in plain text"}
                     >
@@ -309,13 +307,13 @@ export function ConfigImportDialog({
             </div>
 
             {result && result.warnings.length > 0 && (
-              <div className="space-y-1 rounded-lg border border-warn/40 bg-warn/5 p-3">
+              <div className="space-y-1 rounded-lg border border-border bg-elev-2 p-3">
                 <p className="flex items-center gap-2 text-xs text-warn">
-                  <AlertTriangle className="h-3.5 w-3.5" />
+                  <AlertTriangle className="size-3.5" />
                   {result.warnings.length} line{result.warnings.length === 1 ? "" : "s"} could not be read as a
                   variable and {result.warnings.length === 1 ? "was" : "were"} left out
                 </p>
-                <ul className="max-h-24 space-y-0.5 overflow-y-auto pl-5 text-[11px] text-muted-foreground">
+                <ul className="max-h-24 space-y-0.5 overflow-y-auto pl-5 text-[11px] text-fg-subtle">
                   {result.warnings.slice(0, 20).map((w, i) => (
                     <li key={i} className="list-disc">
                       {w}
@@ -328,7 +326,7 @@ export function ConfigImportDialog({
         )}
 
         <DialogFooter className="items-center gap-2 sm:justify-between">
-          <span className="text-xs text-muted-foreground">
+          <span className="tabular-nums text-[11px] text-fg-subtle">
             {rows.length > 0
               ? `${selected.length} of ${rows.length} → ${destination}${replacing > 0 ? ` · ${replacing} replace an existing key` : ""}`
               : "Values are parsed in your browser."}
@@ -338,7 +336,7 @@ export function ConfigImportDialog({
               Cancel
             </Button>
             <Button size="sm" disabled={selected.length === 0 || pending} onClick={commit}>
-              {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+              {pending ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
               Import {selected.length > 0 ? selected.length : ""}
             </Button>
           </div>

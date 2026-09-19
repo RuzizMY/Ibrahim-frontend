@@ -9,6 +9,7 @@ import { CaseListView } from "@/components/support/CaseListView";
 export default function IncidentsPage() {
   return (
     <CaseListView
+      eyebrow="reliability · incidents"
       title="Incidents"
       description="Support cases of type incident — opened by alert rules or by hand."
       fixedType="incident"

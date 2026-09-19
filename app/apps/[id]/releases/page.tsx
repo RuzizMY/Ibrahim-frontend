@@ -14,21 +14,9 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  Ban,
-  CheckCircle2,
-  CircleSlash,
-  Container,
-  GitCommitHorizontal,
-  Loader2,
-  Package,
-  Rocket,
-  ShieldCheck,
-} from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ArrowLeft, Ban, Container, GitCommitHorizontal, Loader2, Package, Rocket } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { EmptyState, Eyebrow, Frame, Meta, StatusPill } from "@/components/ops";
 import {
   Dialog,
   DialogContent,
@@ -48,6 +36,7 @@ import { useReleases, useRevokeRelease } from "@/hooks/api/usePipelines";
 import { useTriggerDeploy } from "@/hooks/api/useDeployments";
 import type { Release } from "@/lib/api/endpoints/pipelines";
 import type { Environment } from "@/lib/api/types";
+import { useAuthStore } from "@/lib/auth-store";
 import { cn } from "@/lib/utils";
 
 const SLOT_LABEL: Record<string, string> = {
@@ -63,6 +52,7 @@ export default function ApplicationReleasesPage({ params }: { params: Promise<{ 
   const [target, setTarget] = useState<Environment>("production");
 
   const appQuery = useApplication(id);
+  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
   const app = appQuery.data;
   const releasesQuery = useReleases(app?.projectId ? { projectId: app.projectId, limit: 50 } : undefined);
   const deployM = useTriggerDeploy();
@@ -93,68 +83,67 @@ export default function ApplicationReleasesPage({ params }: { params: Promise<{ 
     <div className="p-6 space-y-6">
       <Link
         href={`/apps/${id}`}
-        className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+        className="inline-flex items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"
       >
-        <ArrowLeft className="h-3.5 w-3.5" />
+        <ArrowLeft className="size-3.5" />
         {app?.name ?? "Application"}
       </Link>
 
       <AppTabs appId={id} />
 
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Releases</h1>
-        <p className="text-sm text-muted-foreground">
+      <div>
+        <Eyebrow>{app?.name ?? "application"} · releases</Eyebrow>
+        <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Releases</h1>
+        <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
           Every successful build produces one. Promoting a release deploys that exact image again — it is never
           rebuilt for a second environment.
         </p>
       </div>
 
       {!app?.projectId ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-2 py-12 text-center">
-            <Package className="h-8 w-8 text-muted-foreground" />
-            <p className="text-sm font-medium">This application has no repository</p>
-            <p className="text-xs text-muted-foreground">
-              Releases come from builds. An application deployed from a container image you push yourself has
-              no build to produce one.
-            </p>
-          </CardContent>
-        </Card>
+        <Frame crumbs={[workspace?.slug ?? "workspace", "apps", app?.name ?? "application", "releases"]}>
+          <EmptyState
+            icon={<Package />}
+            title="This application has no repository"
+            description="Releases come from builds. An application deployed from a container image you push yourself has no build to produce one."
+          />
+        </Frame>
       ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">Available releases</CardTitle>
-            <CardDescription>Newest first — a release is immutable once created</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <QueryState
-              isLoading={releasesQuery.isLoading}
-              isError={releasesQuery.isError}
-              error={releasesQuery.error}
-              isEmpty={releases.length === 0}
-              emptyIcon={Package}
-              emptyTitle="No releases yet"
-              emptyText="The next successful build will create one."
-              className="py-8"
-            >
-              <div className="space-y-2">
-                {releases.map((release) => (
-                  <ReleaseRow
-                    key={release.id}
-                    appId={id}
-                    release={release}
-                    canPromote={Boolean(app?.serviceId)}
-                    onPromote={() => {
-                      setTarget(environments[environments.length - 1] ?? "production");
-                      setPromoting(release);
-                    }}
-                    onRevoke={() => setRevoking(release)}
-                  />
-                ))}
-              </div>
-            </QueryState>
-          </CardContent>
-        </Card>
+        <Frame
+          crumbs={[workspace?.slug ?? "workspace", "apps", app?.name ?? "application", "releases"]}
+          right={
+            <Meta
+              parts={[releases.length > 0 ? `${releases.length} releases` : null, "newest first", "immutable once created"]}
+            />
+          }
+        >
+          <QueryState
+            isLoading={releasesQuery.isLoading}
+            isError={releasesQuery.isError}
+            error={releasesQuery.error}
+            isEmpty={releases.length === 0}
+            emptyIcon={Package}
+            emptyTitle="No releases yet"
+            emptyText="The next successful build will create one."
+            className="py-8"
+          >
+            <ul className="-mx-1">
+              {releases.map((release) => (
+                <ReleaseRow
+                  key={release.id}
+                  appId={id}
+                  release={release}
+                  canPromote={Boolean(app?.serviceId)}
+                  onPromote={() => {
+                    setTarget(environments[environments.length - 1] ?? "production");
+                    setPromoting(release);
+                  }}
+                  onRevoke={() => setRevoking(release)}
+                />
+              ))}
+            </ul>
+          </QueryState>
+        </Frame>
       )}
 
       {/* Promote — the whole point of the entity */}
@@ -169,18 +158,18 @@ export default function ApplicationReleasesPage({ params }: { params: Promise<{ 
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 text-xs">
-            <div className="flex items-center justify-between gap-3 rounded-md border border-border/60 p-3">
-              <span className="text-muted-foreground">Version</span>
-              <span className="font-mono">{promoting?.version}</span>
+            <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-elev-2 p-3">
+              <span className="text-fg-subtle">Version</span>
+              <span className="tabular-nums text-foreground">{promoting?.version}</span>
             </div>
             {promoting?.testSummary && (
-              <div className="flex items-center justify-between gap-3 rounded-md border border-border/60 p-3">
-                <span className="text-muted-foreground">Tests</span>
+              <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-elev-2 p-3">
+                <span className="text-fg-subtle">Tests</span>
                 <TestSummaryBadge summary={promoting.testSummary} />
               </div>
             )}
             <div className="space-y-1.5">
-              <label className="text-muted-foreground">Environment</label>
+              <label className="text-fg-subtle">Environment</label>
               <Select value={target} onValueChange={(v) => setTarget((v ?? "production") as Environment)}>
                 <SelectTrigger>
                   <SelectValue />
@@ -201,9 +190,9 @@ export default function ApplicationReleasesPage({ params }: { params: Promise<{ 
             </Button>
             <Button size="sm" disabled={deployM.isPending} onClick={promote}>
               {deployM.isPending ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="size-3.5 animate-spin" />
               ) : (
-                <Rocket className="h-3.5 w-3.5" />
+                <Rocket className="size-3.5" />
               )}
               Deploy
             </Button>
@@ -244,7 +233,7 @@ export default function ApplicationReleasesPage({ params }: { params: Promise<{ 
                 )
               }
             >
-              {revokeM.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Ban className="h-3.5 w-3.5" />}
+              {revokeM.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Ban className="size-3.5" />}
               Revoke
             </Button>
           </DialogFooter>
@@ -273,69 +262,58 @@ function ReleaseRow({
   // unable to see it at a glance is the part that was wrong.
   const critical = !revoked && (release.scanSummary?.critical ?? 0) > 0;
   return (
-    <div
+    <li
       className={cn(
-        "flex flex-wrap items-start justify-between gap-3 rounded-lg border p-3 text-xs",
-        revoked ? "border-border/40 opacity-60" : critical ? "border-destructive/60 bg-destructive/5" : "border-border/60",
+        "flex flex-wrap items-start gap-3 rounded-md border-b border-border px-2 py-3 text-xs transition-colors duration-200 last:border-b-0 hover:bg-elev-3",
+        revoked && "opacity-60",
       )}
     >
-      <div className="min-w-0 space-y-1.5">
+      <StatusPill
+        status={revoked ? "error" : "ok"}
+        className="mt-0.5 w-[74px] shrink-0 justify-center"
+      >
+        {revoked ? "revoked" : "available"}
+      </StatusPill>
+
+      <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline" className="border-primary/50 text-primary">
-            #{release.number}
-          </Badge>
-          <span className="font-mono text-sm">{release.version}</span>
-          {revoked ? (
-            <Badge variant="outline" className="border-destructive text-destructive">
-              <CircleSlash className="mr-1 h-3 w-3" />
-              revoked
-            </Badge>
-          ) : (
-            <Badge variant="outline" className="border-ok text-ok">
-              <CheckCircle2 className="mr-1 h-3 w-3" />
-              available
-            </Badge>
-          )}
+          <span className="tabular-nums text-fg-subtle">#{release.number}</span>
+          <span className="tabular-nums text-[13px] font-medium text-foreground">{release.version}</span>
           {release.testSummary && <TestSummaryBadge summary={release.testSummary} />}
           {release.scanSummary && <ScanSummaryBadge summary={release.scanSummary} />}
-          {release.signature && (
-            <Badge variant="outline" className="border-ok text-ok">
-              <ShieldCheck className="mr-1 h-3 w-3" />
-              signed
-            </Badge>
-          )}
+          {release.signature && <StatusPill status="ok">signed</StatusPill>}
         </div>
 
         {critical && (
-          <p className="text-[11px] text-destructive">
+          <p className="tabular-nums text-[11px] text-error">
             {release.scanSummary!.critical} critical finding
             {release.scanSummary!.critical === 1 ? "" : "s"} at build time
             {worstSeverity(release.scanSummary!) === "critical" ? " — review before promoting" : ""}
           </p>
         )}
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-fg-subtle">
           {release.shortSha && (
             <span className="inline-flex items-center gap-1">
-              <GitCommitHorizontal className="h-3 w-3" />
-              <span className="font-mono">{release.shortSha}</span>
+              <GitCommitHorizontal className="size-3" />
+              <span className="tabular-nums text-muted-foreground">{release.shortSha}</span>
               {release.branch && <span>on {release.branch}</span>}
             </span>
           )}
           <Link href={`/apps/${appId}/pipeline?run=${release.runId}`} className="hover:text-foreground hover:underline">
             from its build
           </Link>
-          <span>{new Date(release.createdAt).toLocaleString()}</span>
+          <span className="tabular-nums">{new Date(release.createdAt).toLocaleString()}</span>
         </div>
 
         {release.imageRef && (
-          <div className="flex items-start gap-1.5 text-muted-foreground">
-            <Container className="mt-0.5 h-3 w-3 shrink-0" />
-            <span className="break-all font-mono">
-              {release.imageRef}
+          <div className="flex items-start gap-1.5 text-[11px] text-fg-subtle">
+            <Container className="mt-0.5 size-3 shrink-0" />
+            <span className="break-all tabular-nums">
+              <span className="text-muted-foreground">{release.imageRef}</span>
               {release.imageDigest && (
                 // the digest is the artifact's real identity; the tag is a name
-                <span className="text-muted-foreground/60"> @ {release.imageDigest.slice(0, 19)}…</span>
+                <span> @ {release.imageDigest.slice(0, 19)}…</span>
               )}
             </span>
           </div>
@@ -346,15 +324,15 @@ function ReleaseRow({
         {!revoked && (
           <>
             <Button variant="outline" size="xs" disabled={!canPromote} onClick={onPromote}>
-              <Rocket className="h-3 w-3" />
+              <Rocket className="size-3" />
               Deploy
             </Button>
-            <Button variant="ghost" size="xs" onClick={onRevoke}>
-              <Ban className="h-3 w-3" />
+            <Button variant="ghost" size="icon-xs" aria-label="Revoke release" onClick={onRevoke}>
+              <Ban className="size-3" />
             </Button>
           </>
         )}
       </div>
-    </div>
+    </li>
   );
 }

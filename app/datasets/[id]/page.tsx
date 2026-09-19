@@ -12,8 +12,6 @@ import {
   HardDrive,
   Database,
   Eye,
-  GitFork,
-  Layers,
   Loader2,
   Lock,
   Pencil,
@@ -22,11 +20,20 @@ import {
   Trash2,
   Workflow,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  EmptyState,
+  Eyebrow,
+  FilterChips,
+  Frame,
+  KpiRow,
+  KpiTile,
+  Meta,
+  Panel,
+  Pill,
+  StatusPill,
+} from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { DatasetJoinsPanel } from "@/components/analytics/DatasetJoinsPanel";
 import { QueryExplorer } from "@/components/analytics/QueryExplorer";
@@ -46,7 +53,47 @@ import { DatasetEditorDialog } from "@/components/datasets/DatasetEditorDialog";
 import { useDataset, useDeleteDataset, useRunDataset } from "@/hooks/api/useDatasets";
 import { useDataSource } from "@/hooks/api/useDataSources";
 import { isApiError } from "@/lib/api";
+import { useAuthStore } from "@/lib/auth-store";
 import type { Dataset, DatasetField } from "@/lib/api/endpoints/datasets";
+
+type DatasetTab =
+  | "overview"
+  | "schema"
+  | "fields"
+  | "explore"
+  | "preview"
+  | "versions"
+  | "quality"
+  | "lineage"
+  | "processing"
+  | "access";
+
+const TABS: { value: DatasetTab; label: string }[] = [
+  { value: "overview", label: "Overview" },
+  { value: "schema", label: "Schema" },
+  // PLAN_12 D0 — what the columns mean, and asking a question of them
+  { value: "fields", label: "Fields" },
+  { value: "explore", label: "Explore" },
+  { value: "preview", label: "Preview" },
+  { value: "versions", label: "Versions" },
+  { value: "quality", label: "Quality" },
+  { value: "lineage", label: "Lineage" },
+  { value: "processing", label: "Processing" },
+  { value: "access", label: "Access" },
+];
+
+/** Label over value — the overview's metadata cells. */
+function DetailCell({ label, children, icon }: { label: string; children: React.ReactNode; icon?: React.ReactNode }) {
+  return (
+    <div className="rounded-md border border-border bg-elev-2 px-3 py-2.5">
+      <p className="flex items-center gap-1.5 text-[11px] text-fg-subtle [&_svg]:size-3.5">
+        {icon}
+        {label}
+      </p>
+      <div className="mt-1 truncate tabular-nums text-[13px] text-foreground">{children}</div>
+    </div>
+  );
+}
 
 function asId(v: string | string[] | undefined): string {
   return Array.isArray(v) ? v[0] ?? "" : v ?? "";
@@ -106,41 +153,51 @@ function PreviewTable({ rows }: { rows: unknown[] }) {
   }, [rows]);
 
   if (rows.length === 0) {
-    return <p className="text-sm text-muted-foreground">No preview rows returned.</p>;
+    return <EmptyState icon={<Table2 />} title="No preview rows returned" />;
   }
 
   if (columns.length === 0) {
     return (
-      <pre className="max-h-[26rem] overflow-auto rounded-md border border-border bg-muted/30 p-3 text-xs">
+      <pre className="max-h-[26rem] overflow-auto rounded-md border border-border bg-elev-2 p-3 font-mono text-xs leading-5 text-muted-foreground">
         {JSON.stringify(rows.slice(0, 20), null, 2)}
       </pre>
     );
   }
 
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          {columns.map((column) => (
-            <TableHead key={column}>{column}</TableHead>
-          ))}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.slice(0, 20).map((row, index) => {
-          const obj = row as Record<string, unknown>;
-          return (
-            <TableRow key={index}>
-              {columns.map((column) => (
-                <TableCell key={column} className="max-w-56 truncate">
-                  {typeof obj[column] === "object" ? JSON.stringify(obj[column]) : String(obj[column] ?? "")}
-                </TableCell>
-              ))}
-            </TableRow>
-          );
-        })}
-      </TableBody>
-    </Table>
+    <div className="overflow-hidden rounded-md border border-border bg-elev-2">
+      <Table className="text-xs">
+        <TableHeader>
+          <TableRow className="border-border hover:bg-transparent">
+            {columns.map((column) => (
+              <TableHead key={column} className="h-8 text-[11px] font-normal text-fg-subtle">
+                {column}
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.slice(0, 20).map((row, index) => {
+            const obj = row as Record<string, unknown>;
+            return (
+              <TableRow key={index} className="border-border">
+                {columns.map((column, ci) => (
+                  <TableCell
+                    key={column}
+                    className={`max-w-56 truncate py-1.5 tabular-nums ${ci === 0 ? "text-foreground" : "text-muted-foreground"}`}
+                  >
+                    {typeof obj[column] === "object" ? JSON.stringify(obj[column]) : String(obj[column] ?? "")}
+                  </TableCell>
+                ))}
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+      <p className="border-t border-border px-3 py-2 tabular-nums text-[11px] text-fg-subtle">
+        {Math.min(rows.length, 20)} of {rows.length} rows · {columns.length} columns
+      </p>
+    </div>
   );
 }
 
@@ -157,6 +214,8 @@ export default function DatasetDetailPage() {
   const [editing, setEditing] = useState(false);
   const [alertTarget, setAlertTarget] = useState<AlertTarget | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [tab, setTab] = useState<DatasetTab>("overview");
+  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
   // A dataset a chart is built on cannot be deleted: the server answers 409 with
   // what still points at it, and naming them is more use than the status code.
   const [blockedBy, setBlockedBy] = useState<string[]>([]);
@@ -210,19 +269,25 @@ export default function DatasetDetailPage() {
       >
         {dataset && (
           <>
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h1 className="text-3xl font-bold tracking-tight">{dataset.label}</h1>
-                  <Badge variant="outline">v1</Badge>
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="min-w-0">
+                <Eyebrow>
+                  <Link href="/datasets" className="hover:underline">
+                    analytics · datasets
+                  </Link>
+                </Eyebrow>
+                <div className="mt-1.5 flex items-center gap-2">
+                  <h1 className="truncate text-2xl font-semibold tracking-tight">{dataset.label}</h1>
+                  <Pill className="px-2 text-[11px]">v1</Pill>
                 </div>
-                <p className="mt-2 text-muted-foreground">
+                <p className="mt-1 text-[13px] tabular-nums text-muted-foreground">
                   {sourceQuery.data?.name ?? sourceTitle(dataset)} · {dataset.fields.length} fields
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button
                   variant="outline"
+                  size="sm"
                   onClick={() =>
                     setAlertTarget({
                       analytics: true,
@@ -234,270 +299,201 @@ export default function DatasetDetailPage() {
                     })
                   }
                 >
-                  <Bell className="mr-2 h-4 w-4" />
+                  <Bell className="size-3.5" />
                   Alert
                 </Button>
-                <Button variant="outline" onClick={() => setEditing(true)}>
-                  <Pencil className="mr-2 h-4 w-4" />
+                <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                  <Pencil className="size-3.5" />
                   Edit
                 </Button>
                 <Button
                   variant="outline"
-                  className="text-destructive"
+                  size="sm"
+                  className="hover:text-error"
                   onClick={() => {
                     setBlockedBy([]);
                     setConfirmDelete(true);
                   }}
                 >
-                  <Trash2 className="mr-2 h-4 w-4" />
+                  <Trash2 className="size-3.5" />
                   Delete
                 </Button>
-                <Button variant="outline" disabled={run.isPending} onClick={handlePreview}>
-                  {run.isPending ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <Eye className="mr-2 h-4 w-4" />
-                  )}
+                <Button variant="outline" size="sm" disabled={run.isPending} onClick={handlePreview}>
+                  {run.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Eye className="size-3.5" />}
                   Preview
                 </Button>
                 <Link href="/workflows">
-                  <Button>
-                    <Workflow className="mr-2 h-4 w-4" />
+                  <Button size="sm">
+                    <Workflow className="size-3.5" />
                     Process
                   </Button>
                 </Link>
               </div>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-              <Card>
-                <CardContent className="p-4">
-                  <p className="text-xs text-muted-foreground">Source</p>
-                  <p className="mt-1 truncate text-2xl font-bold">
-                    {sourceQuery.data?.type ?? sourceKind(dataset)}
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-4">
-                  <p className="text-xs text-muted-foreground">Version</p>
-                  <p className="mt-1 text-2xl font-bold">1</p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-4">
-                  <p className="text-xs text-muted-foreground">Quality</p>
-                  <p className="mt-1 text-2xl font-bold">Pending</p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-4">
-                  <p className="text-xs text-muted-foreground">Refreshed</p>
-                  <p className="mt-1 truncate text-2xl font-bold">{dataset.refreshedAt ? "Yes" : "No"}</p>
-                </CardContent>
-              </Card>
-            </div>
+            <KpiRow>
+              <KpiTile label="Source" value={<span className="block truncate">{sourceQuery.data?.type ?? sourceKind(dataset)}</span>} />
+              <KpiTile label="Version" value={1} />
+              <KpiTile label="Quality" status="neutral" value="Pending" />
+              <KpiTile
+                label="Refreshed"
+                status={dataset.refreshedAt ? "ok" : "neutral"}
+                value={dataset.refreshedAt ? "Yes" : "No"}
+                hint={dataset.refreshedAt ? fmtDate(dataset.refreshedAt) : undefined}
+              />
+            </KpiRow>
 
-            <Tabs defaultValue="overview" className="space-y-4">
-              <TabsList className="flex w-full flex-wrap justify-start">
-                <TabsTrigger value="overview">Overview</TabsTrigger>
-                <TabsTrigger value="schema">Schema</TabsTrigger>
-                {/* PLAN_12 D0 — what the columns mean, and asking a question of them */}
-                <TabsTrigger value="fields">Fields</TabsTrigger>
-                <TabsTrigger value="explore">Explore</TabsTrigger>
-                <TabsTrigger value="preview">Preview</TabsTrigger>
-                <TabsTrigger value="versions">Versions</TabsTrigger>
-                <TabsTrigger value="quality">Quality</TabsTrigger>
-                <TabsTrigger value="lineage">Lineage</TabsTrigger>
-                <TabsTrigger value="processing">Processing</TabsTrigger>
-                <TabsTrigger value="access">Access</TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="overview">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base">Dataset Asset</CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid gap-4 lg:grid-cols-2">
+            <Frame
+              crumbs={[workspace?.slug ?? "workspace", "datasets", dataset.label, tab]}
+              right={<Meta parts={[`${dataset.fields.length} fields`, dataset.cache ? `${dataset.cache.ttlSeconds}s cache` : "live"]} />}
+              bodyClassName="space-y-0 p-0 sm:p-0"
+            >
+              <FilterChips className="flex-wrap" value={tab} onChange={setTab} options={TABS} />
+              <div className="space-y-4 p-3 sm:p-4">
+                {tab === "overview" && (
+                  <div className="grid gap-3 lg:grid-cols-2">
                     <div className="space-y-3">
-                      <div>
-                        <p className="text-xs text-muted-foreground">Query</p>
-                        <pre className="mt-2 overflow-auto rounded-md border border-border bg-muted/30 p-3 text-xs">
+                      <Panel title="Query" icon={<Database />}>
+                        <pre className="overflow-auto rounded-md border border-border bg-card p-3 font-mono text-xs leading-5 text-muted-foreground">
                           {dataset.source?.kind === "connection" ? dataset.source.query : dataset.query}
                         </pre>
-                      </div>
+                      </Panel>
                       {dataset.source?.kind === "file" && (
-                        <div className="rounded-md border border-border p-3">
-                          <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                            <Table2 className="h-3.5 w-3.5" />
-                            Uploaded file
-                          </p>
-                          <p className="mt-1 truncate text-sm">{dataset.source.filename}</p>
-                        </div>
+                        <DetailCell label="Uploaded file" icon={<Table2 />}>
+                          {dataset.source.filename}
+                        </DetailCell>
                       )}
                       {dataset.source?.kind === "google_drive" && (
-                        <div className="rounded-md border border-border p-3">
-                          <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                            <HardDrive className="h-3.5 w-3.5" />
-                            Google Drive
-                            {dataset.source.sheet ? ` · ${dataset.source.sheet}` : ""}
-                          </p>
-                          <p className="mt-1 truncate text-sm">{dataset.source.fileName}</p>
-                        </div>
+                        <DetailCell
+                          label={`Google Drive${dataset.source.sheet ? ` · ${dataset.source.sheet}` : ""}`}
+                          icon={<HardDrive />}
+                        >
+                          {dataset.source.fileName}
+                        </DetailCell>
                       )}
                       {dataset.source?.kind === "object_storage" && (
-                        <div className="rounded-md border border-border p-3">
-                          <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                            <Cloud className="h-3.5 w-3.5" />
-                            Object storage
-                          </p>
-                          <p className="mt-1 truncate font-mono text-sm">{dataset.source.uri}</p>
-                        </div>
+                        <DetailCell label="Object storage" icon={<Cloud />}>
+                          {dataset.source.uri}
+                        </DetailCell>
                       )}
-                      <div>
-                        <p className="text-xs text-muted-foreground">Cache</p>
-                        <p className="mt-1 text-sm">
-                          {dataset.cache ? `${dataset.cache.ttlSeconds} seconds` : "Live query, no cache"}
-                        </p>
-                      </div>
+                      <DetailCell label="Cache">
+                        {dataset.cache ? `${dataset.cache.ttlSeconds} seconds` : "Live query, no cache"}
+                      </DetailCell>
                     </div>
                     <div className="space-y-3">
-                      <div className="rounded-md border border-border p-3">
-                        <p className="text-xs text-muted-foreground">Created</p>
-                        <p className="mt-1 text-sm">{fmtDate(dataset.createdAt)}</p>
-                      </div>
-                      <div className="rounded-md border border-border p-3">
-                        <p className="text-xs text-muted-foreground">Updated</p>
-                        <p className="mt-1 text-sm">{fmtDate(dataset.updatedAt)}</p>
-                      </div>
-                      <div className="rounded-md border border-border p-3">
-                        <p className="text-xs text-muted-foreground">Last refreshed</p>
-                        <p className="mt-1 text-sm">{fmtDate(dataset.refreshedAt)}</p>
-                      </div>
+                      <DetailCell label="Created">{fmtDate(dataset.createdAt)}</DetailCell>
+                      <DetailCell label="Updated">{fmtDate(dataset.updatedAt)}</DetailCell>
+                      <DetailCell label="Last refreshed">{fmtDate(dataset.refreshedAt)}</DetailCell>
                     </div>
-                  </CardContent>
-                </Card>
-              </TabsContent>
+                  </div>
+                )}
 
-              <TabsContent value="schema">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <Table2 className="h-4 w-4 text-primary" />
-                      Schema
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    {dataset.fields.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">No schema fields have been saved yet.</p>
-                    ) : (
-                      <Table>
+                {tab === "schema" &&
+                  (dataset.fields.length === 0 ? (
+                    <EmptyState icon={<Table2 />} title="No schema fields have been saved yet" />
+                  ) : (
+                    <div className="overflow-hidden rounded-md border border-border bg-elev-2">
+                      <Table className="text-xs">
                         <TableHeader>
-                          <TableRow>
-                            <TableHead>Key</TableHead>
-                            <TableHead>Label</TableHead>
-                            <TableHead>Kind</TableHead>
-                            <TableHead className="w-20"></TableHead>
+                          <TableRow className="border-border hover:bg-transparent">
+                            <TableHead className="h-8 text-[11px] font-normal text-fg-subtle">key</TableHead>
+                            <TableHead className="h-8 text-[11px] font-normal text-fg-subtle">label</TableHead>
+                            <TableHead className="h-8 text-[11px] font-normal text-fg-subtle">kind</TableHead>
+                            <TableHead className="h-8 w-20"></TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
                           {dataset.fields.map((field) => (
-                            <TableRow key={field.key}>
-                              <TableCell className="font-mono">{field.key}</TableCell>
-                              <TableCell>{field.label}</TableCell>
-                              <TableCell>
-                                <Badge variant="outline">{field.kind}</Badge>
+                            <TableRow key={field.key} className="border-border">
+                              <TableCell className="py-1.5 text-foreground">{field.key}</TableCell>
+                              <TableCell className="py-1.5 text-muted-foreground">{field.label}</TableCell>
+                              <TableCell className="py-1.5">
+                                <StatusPill
+                                  status={field.kind === "metric" ? "info" : "neutral"}
+                                  className="w-[74px] justify-center"
+                                >
+                                  {field.kind}
+                                </StatusPill>
                               </TableCell>
-                              <TableCell className="text-right">
+                              <TableCell className="py-1.5 text-right">
                                 <Button
                                   variant="ghost"
                                   size="icon-sm"
+                                  className="text-fg-subtle hover:text-foreground"
                                   title={`Create alert for ${field.label}`}
                                   onClick={() => setAlertTarget(fieldAlertPreset(dataset, field))}
                                 >
-                                  <Bell className="h-3.5 w-3.5" />
+                                  <Bell className="size-3.5" />
                                 </Button>
                               </TableCell>
                             </TableRow>
                           ))}
                         </TableBody>
                       </Table>
-                    )}
-                  </CardContent>
-                </Card>
-              </TabsContent>
+                      <p className="border-t border-border px-3 py-2 tabular-nums text-[11px] text-fg-subtle">
+                        {dataset.fields.length} fields ·{" "}
+                        {dataset.fields.filter((f) => f.kind === "metric").length} metrics
+                      </p>
+                    </div>
+                  ))}
 
-              <TabsContent value="fields" className="space-y-6">
-                <SemanticFieldsPanel datasetId={dataset.id} />
-                <DatasetJoinsPanel datasetId={dataset.id} />
-              </TabsContent>
+                {tab === "fields" && (
+                  <div className="space-y-6">
+                    <SemanticFieldsPanel datasetId={dataset.id} />
+                    <DatasetJoinsPanel datasetId={dataset.id} />
+                  </div>
+                )}
 
-              <TabsContent value="explore">
-                <QueryExplorer datasetId={dataset.id} />
-              </TabsContent>
+                {tab === "explore" && <QueryExplorer datasetId={dataset.id} />}
 
-              <TabsContent value="preview">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <Eye className="h-4 w-4 text-primary" />
-                      Preview
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    {previewRows == null ? (
-                      <div className="flex flex-col items-center justify-center gap-3 rounded-md border border-dashed border-border p-10 text-center">
-                        <Play className="h-6 w-6 text-muted-foreground" />
-                        <p className="text-sm text-muted-foreground">Run a preview to inspect current rows.</p>
-                        <Button variant="outline" disabled={run.isPending} onClick={handlePreview}>
-                          {run.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {tab === "preview" &&
+                  (previewRows == null ? (
+                    <EmptyState
+                      icon={<Play />}
+                      title="No preview yet"
+                      description="Run a preview to inspect current rows."
+                      action={
+                        <Button variant="outline" size="sm" disabled={run.isPending} onClick={handlePreview}>
+                          {run.isPending && <Loader2 className="size-3.5 animate-spin" />}
                           Run Preview
                         </Button>
-                      </div>
-                    ) : (
-                      <PreviewTable rows={previewRows} />
-                    )}
-                  </CardContent>
-                </Card>
-              </TabsContent>
+                      }
+                    />
+                  ) : (
+                    <PreviewTable rows={previewRows} />
+                  ))}
 
-              <TabsContent value="versions">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <Layers className="h-4 w-4 text-primary" />
-                      Versions
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="rounded-md border border-border p-4">
-                      <div className="flex items-center justify-between gap-3">
-                        <div>
-                          <p className="font-medium">v1</p>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            Seed version from the current saved source query.
-                          </p>
-                        </div>
-                        <Badge variant="outline">current</Badge>
+                {tab === "versions" && (
+                  <ul className="rounded-md border border-border bg-elev-2">
+                    <li className="flex h-[52px] items-center gap-3 px-3 text-[13px]">
+                      <StatusPill status="ok" className="w-[74px] justify-center">
+                        current
+                      </StatusPill>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-foreground">v1</p>
+                        <p className="truncate text-[11px] text-fg-subtle">
+                          Seed version from the current saved source query.
+                        </p>
                       </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              </TabsContent>
+                      <Meta parts={[fmtDate(dataset.createdAt)]} className="hidden sm:inline" />
+                    </li>
+                  </ul>
+                )}
 
-              <TabsContent value="quality">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <CheckCircle2 className="h-4 w-4 text-ok" />
-                      Quality
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid gap-3 md:grid-cols-3">
+                {tab === "quality" && (
+                  <div className="grid gap-3 md:grid-cols-3">
                     {["Schema validation", "Null checks", "Freshness"].map((rule) => (
-                      <div key={rule} className="rounded-md border border-border p-4">
-                        <p className="font-medium">{rule}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">No report yet</p>
+                      <Panel
+                        key={rule}
+                        title={rule}
+                        icon={<CheckCircle2 />}
+                        meta={
+                          <StatusPill status="neutral" className="w-[74px] justify-center">
+                            no report
+                          </StatusPill>
+                        }
+                      >
+                        <p className="text-xs text-fg-subtle">No report yet</p>
                         {rule === "Freshness" && (
                           <Button
                             variant="outline"
@@ -519,87 +515,69 @@ export default function DatasetDetailPage() {
                               })
                             }
                           >
-                            <Bell className="mr-1.5 h-3.5 w-3.5" />
+                            <Bell className="size-3.5" />
                             Alert
                           </Button>
                         )}
-                      </div>
+                      </Panel>
                     ))}
-                  </CardContent>
-                </Card>
-              </TabsContent>
+                  </div>
+                )}
 
-              <TabsContent value="lineage">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <GitFork className="h-4 w-4 text-primary" />
-                      Lineage
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="grid gap-3 md:grid-cols-3">
-                      <div className="rounded-md border border-border p-4">
-                        <Database className="h-4 w-4 text-primary" />
-                        <p className="mt-3 truncate font-medium">{sourceQuery.data?.name ?? sourceTitle(dataset)}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">{sourceKind(dataset)}</p>
-                      </div>
-                      <div className="rounded-md border border-primary/40 bg-primary/5 p-4">
-                        <Table2 className="h-4 w-4 text-primary" />
-                        <p className="mt-3 font-medium">{dataset.label}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">Dataset asset</p>
-                      </div>
-                      <div className="rounded-md border border-dashed border-border p-4">
-                        <AlertCircle className="h-4 w-4 text-muted-foreground" />
-                        <p className="mt-3 font-medium">No downstream use yet</p>
-                        <p className="mt-1 text-xs text-muted-foreground">Workflows and models will appear here.</p>
-                      </div>
+                {tab === "lineage" && (
+                  <div className="grid gap-3 md:grid-cols-3">
+                    <Panel>
+                      <Database className="size-4 text-fg-subtle" />
+                      <p className="mt-3 truncate text-[13px] font-medium text-foreground">
+                        {sourceQuery.data?.name ?? sourceTitle(dataset)}
+                      </p>
+                      <p className="mt-1 text-[11px] text-fg-subtle">{sourceKind(dataset)}</p>
+                    </Panel>
+                    <Panel className="border-border-strong">
+                      <Table2 className="size-4 text-primary" />
+                      <p className="mt-3 truncate text-[13px] font-medium text-foreground">{dataset.label}</p>
+                      <p className="mt-1 text-[11px] text-fg-subtle">Dataset asset</p>
+                    </Panel>
+                    <div className="rounded-lg border border-dashed border-border p-3.5">
+                      <AlertCircle className="size-4 text-fg-subtle" />
+                      <p className="mt-3 text-[13px] font-medium text-foreground">No downstream use yet</p>
+                      <p className="mt-1 text-[11px] text-fg-subtle">Workflows and models will appear here.</p>
                     </div>
-                  </CardContent>
-                </Card>
-              </TabsContent>
+                  </div>
+                )}
 
-              <TabsContent value="processing">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <Workflow className="h-4 w-4 text-primary" />
-                      Processing
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                    <p className="text-sm text-muted-foreground">
-                      Use Workflows to transform this dataset, validate it and write the next immutable version.
-                    </p>
-                    <Link href="/workflows">
-                      <Button>
-                        <Workflow className="mr-2 h-4 w-4" />
-                        Open Workflows
-                      </Button>
-                    </Link>
-                  </CardContent>
-                </Card>
-              </TabsContent>
+                {tab === "processing" && (
+                  <Panel title="Processing" icon={<Workflow />}>
+                    <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                      <p className="text-[13px] text-muted-foreground">
+                        Use Workflows to transform this dataset, validate it and write the next immutable version.
+                      </p>
+                      <Link href="/workflows">
+                        <Button size="sm">
+                          <Workflow className="size-3.5" />
+                          Open Workflows
+                        </Button>
+                      </Link>
+                    </div>
+                  </Panel>
+                )}
 
-              {/* PLAN_12 D5 — who reads which rows and which columns of this
-                  dataset. Workspace membership still decides who can open it at
-                  all; a policy only ever narrows what they see once inside. */}
-              <TabsContent value="access" className="space-y-6">
-                <Card>
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <Lock className="h-4 w-4 text-primary" />
-                      Access
-                    </CardTitle>
-                    <p className="text-sm text-muted-foreground">
-                      Who can open this dataset is the workspace role. What they see once open is the
-                      policies below.
-                    </p>
-                  </CardHeader>
-                </Card>
-                <DatasetPoliciesPanel datasetId={dataset.id} />
-              </TabsContent>
-            </Tabs>
+                {/* PLAN_12 D5 — who reads which rows and which columns of this
+                    dataset. Workspace membership still decides who can open it at
+                    all; a policy only ever narrows what they see once inside. */}
+                {tab === "access" && (
+                  <div className="space-y-6">
+                    <Panel title="Access" icon={<Lock />}>
+                      <p className="text-[13px] text-muted-foreground">
+                        Who can open this dataset is the workspace role. What they see once open is the
+                        policies below.
+                      </p>
+                    </Panel>
+                    <DatasetPoliciesPanel datasetId={dataset.id} />
+                  </div>
+                )}
+              </div>
+            </Frame>
 
             <DatasetEditorDialog
               open={editing}
@@ -634,7 +612,7 @@ export default function DatasetDetailPage() {
                 </DialogHeader>
 
                 {blockedBy.length > 0 && (
-                  <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
+                  <div className="rounded-md bg-error/12 px-3 py-2.5 text-xs text-error">
                     <p className="font-medium">Still in use — nothing was deleted.</p>
                     <p className="mt-1">
                       Remove or repoint these first: {blockedBy.join(", ")}.
@@ -648,14 +626,14 @@ export default function DatasetDetailPage() {
                   </Button>
                   <Button
                     size="sm"
-                    className="bg-destructive text-white hover:bg-destructive/90"
+                    variant="destructive"
                     disabled={remove.isPending || blockedBy.length > 0}
                     onClick={handleDelete}
                   >
                     {remove.isPending ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      <Loader2 className="size-3.5 animate-spin" />
                     ) : (
-                      <Trash2 className="mr-2 h-4 w-4" />
+                      <Trash2 className="size-3.5" />
                     )}
                     Delete dataset
                   </Button>

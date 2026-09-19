@@ -5,9 +5,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Eyebrow, Frame, GlowCard, KpiRow, KpiTile, Meta, Pill, StatusDot, StatusPill } from "@/components/ops";
+import { useAuthStore } from "@/lib/auth-store";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { ImportSpecDialog } from "@/components/api-catalog/ImportSpecDialog";
@@ -29,6 +29,7 @@ export default function ApiCatalogPage() {
   const [importOpen, setImportOpen] = useState(false);
 
   const apis = query.data?.items ?? [];
+  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
 
   const handleDelete = async (api: CatalogApi) => {
     if (!window.confirm(`Delete "${api.name}" and every stored revision? This cannot be undone.`)) {
@@ -42,22 +43,38 @@ export default function ApiCatalogPage() {
     }
   };
 
+  const linked = apis.filter((a) => a.observeServiceId).length;
+  const withoutSpec = apis.filter((a) => !a.currentVersionId).length;
+
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-3xl font-bold tracking-tight">API Catalog</h1>
-          <p className="text-muted-foreground">
+    <div className="space-y-6 p-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <Eyebrow>api · catalog</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">API Catalog</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
             Specifications become data: import once, then browse endpoints, models and live traffic
             from one place.
           </p>
         </div>
-        <Button onClick={() => setImportOpen(true)}>
-          <Upload className="mr-2 h-4 w-4" />
+        {/* The one brand CTA on this screen. */}
+        <Button size="sm" className="cta" onClick={() => setImportOpen(true)}>
+          <Upload className="size-3.5" />
           Import spec
         </Button>
       </div>
 
+      <KpiRow>
+        <KpiTile label="APIs" value={query.isLoading ? "…" : apis.length} />
+        <KpiTile label="Metrics linked" status={linked > 0 ? "ok" : "neutral"} value={linked} unit={`/ ${apis.length}`} />
+        <KpiTile label="Awaiting a specification" status={withoutSpec > 0 ? "warn" : "neutral"} value={withoutSpec} />
+        <KpiTile label="Tags" value={new Set(apis.flatMap((a) => a.tags)).size} />
+      </KpiRow>
+
+      <Frame
+        crumbs={[workspace?.slug ?? "workspace", "api", "catalog"]}
+        right={<Meta parts={[`${apis.length} ${apis.length === 1 ? "API" : "APIs"}`]} />}
+      >
       <QueryState
         isLoading={query.isLoading}
         isError={query.isError}
@@ -68,52 +85,42 @@ export default function ApiCatalogPage() {
         emptyTitle="No APIs in the catalog"
         emptyText="Import an OpenAPI 3 or Swagger 2 document — paste it, upload a file, point at a URL, or pull it from git."
       >
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {apis.map((api) => (
-            <Card key={api.id} className="flex flex-col">
-              <CardHeader className="pb-3">
+            <GlowCard key={api.id} className="flex flex-col p-4 [&>div.relative]:flex [&>div.relative]:flex-1 [&>div.relative]:flex-col">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 space-y-1">
-                    <CardTitle className="truncate text-base">
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="truncate text-sm font-semibold text-foreground">
                       <Link href={`/api-catalog/${api.slug}`} className="hover:underline">
                         {api.name}
                       </Link>
-                    </CardTitle>
-                    <CardDescription className="truncate font-mono text-xs">{api.slug}</CardDescription>
+                    </p>
+                    <p className="truncate text-[11px] text-fg-subtle">{api.slug}</p>
                   </div>
-                  <Badge variant="outline" className="border-border/60 text-muted-foreground">
-                    {KIND_LABEL[api.kind]}
-                  </Badge>
+                  <Pill className="shrink-0 text-[11px]">{KIND_LABEL[api.kind]}</Pill>
                 </div>
-              </CardHeader>
-              <CardContent className="flex flex-1 flex-col justify-between gap-4">
+              <div className="mt-3 flex flex-1 flex-col justify-between gap-4">
                 <div className="space-y-3">
                   {api.description && (
-                    <p className="line-clamp-2 text-sm text-muted-foreground">{api.description}</p>
+                    <p className="line-clamp-2 text-[13px] text-muted-foreground">{api.description}</p>
                   )}
                   <div className="flex flex-wrap items-center gap-1.5">
                     {api.observeServiceId ? (
-                      <Badge variant="outline" className="border-ok text-ok">
-                        <Radio className="mr-1 h-3 w-3" />
+                      <StatusPill status="ok" className="gap-1">
+                        <Radio className="size-3" />
                         metrics linked
-                      </Badge>
+                      </StatusPill>
                     ) : (
-                      <Badge variant="outline" className="border-border/60 text-muted-foreground">
-                        no metrics link
-                      </Badge>
+                      <StatusPill status="neutral">no metrics link</StatusPill>
                     )}
                     {api.tags.map((tag) => (
-                      <Badge
-                        key={tag}
-                        variant="outline"
-                        className="border-border/60 text-muted-foreground"
-                      >
+                      <Pill key={tag} className="text-[11px]">
                         {tag}
-                      </Badge>
+                      </Pill>
                     ))}
                   </div>
                   {!api.currentVersionId && (
-                    <p className="text-xs text-warn">No specification imported yet.</p>
+                    <p className="flex items-center gap-2 text-xs text-warn"><StatusDot status="warn" />No specification imported yet.</p>
                   )}
                 </div>
                 <div className="flex items-center gap-2">
@@ -128,14 +135,15 @@ export default function ApiCatalogPage() {
                     aria-label={`Delete ${api.name}`}
                     onClick={() => handleDelete(api)}
                   >
-                    <Trash2 className="h-4 w-4 text-muted-foreground" />
+                    <Trash2 className="size-4 text-fg-subtle" />
                   </Button>
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </GlowCard>
           ))}
         </div>
       </QueryState>
+      </Frame>
 
       <ImportSpecDialog open={importOpen} onOpenChange={setImportOpen} />
     </div>

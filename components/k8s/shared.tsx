@@ -4,7 +4,10 @@
 // formatters (bytes, relative time) that would otherwise be re-hand-rolled in
 // each table.
 
-import { Badge } from "@/components/ui/badge";
+import type { ComponentProps, ReactNode } from "react";
+import { AlertTriangle } from "lucide-react";
+
+import { Notice as OpsNotice, StatusPill, type Status } from "@/components/ops";
 import { cn } from "@/lib/utils";
 import type { K8sClusterStatus } from "@/lib/api/endpoints/k8s";
 
@@ -62,30 +65,33 @@ const WARN = new Set([
   "Unknown",
 ]);
 
-export function statusTone(status: string): "good" | "warn" | "bad" | "muted" {
-  if (GOOD.has(status)) return "good";
-  if (BAD.has(status)) return "bad";
+/** Kubernetes status word → one of the kit's state tones. */
+export function k8sTone(status: string): Status {
+  if (GOOD.has(status)) return "ok";
+  if (BAD.has(status)) return "error";
   if (WARN.has(status)) return "warn";
-  return "muted";
+  return "neutral";
 }
 
-const TONE_CLASS: Record<ReturnType<typeof statusTone>, string> = {
-  good: "border-ok text-ok",
-  warn: "border-warn text-warn",
-  bad: "border-destructive text-destructive",
-  muted: "border-border/60 text-muted-foreground",
-};
-
-export function StatusBadge({ status, className }: { status: string; className?: string }) {
+/**
+ * Status chip. Kubernetes reasons are identifiers (`CrashLoopBackOff`), so they
+ * render as written. Pass `fixed` in a list so the column lines up — a min width
+ * rather than a fixed one, because a reason like `ImagePullBackOff` must not clip.
+ */
+export function StatusBadge({ status, className, fixed }: { status: string; className?: string; fixed?: boolean }) {
   return (
-    <Badge variant="outline" className={cn(TONE_CLASS[statusTone(status)], "font-normal", className)}>
+    <StatusPill
+      status={k8sTone(status)}
+      title={status}
+      className={cn(fixed && "min-w-[74px] justify-center", className)}
+    >
       {status}
-    </Badge>
+    </StatusPill>
   );
 }
 
-export function ClusterStatusBadge({ status }: { status: K8sClusterStatus }) {
-  return <StatusBadge status={status} />;
+export function ClusterStatusBadge({ status, fixed }: { status: K8sClusterStatus; fixed?: boolean }) {
+  return <StatusBadge status={status} fixed={fixed} />;
 }
 
 export function formatBytes(bytes: number | undefined | null): string {
@@ -115,10 +121,23 @@ export function relTime(iso: string | null | undefined): string {
 
 /** `2/3` style ratio text with a tone — the shape every workload table needs. */
 export function ReadyRatio({ ready, want }: { ready: number; want: number }) {
-  const tone = want === 0 ? "text-muted-foreground" : ready >= want ? "text-ok" : "text-warn";
+  const tone = want === 0 ? "text-fg-subtle" : ready >= want ? "text-ok" : "text-warn";
   return (
     <span className={cn("tabular-nums", tone)}>
       {ready}/{want}
     </span>
   );
+}
+
+/** Active workspace slug — the first crumb of every Kubernetes frame. */
+export { useWorkspaceSlug } from "@/lib/auth-store";
+
+/** The ops `Notice`, defaulting to a warning icon — every k8s notice is a caution. */
+export function Notice({ icon, ...props }: ComponentProps<typeof OpsNotice>) {
+  return <OpsNotice icon={icon ?? <AlertTriangle />} {...props} />;
+}
+
+/** Bleeds a table to the Frame's edges, below a hairline. */
+export function FrameTable({ className, children }: { className?: string; children: ReactNode }) {
+  return <div className={cn("-mx-3 overflow-x-auto border-t border-border sm:-mx-4", className)}>{children}</div>;
 }

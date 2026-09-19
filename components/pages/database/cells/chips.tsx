@@ -62,7 +62,7 @@ export function Initials({ name, className }: { name: string; className?: string
     <span
       aria-hidden
       className={cn(
-        "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[10px] font-medium text-primary",
+        "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-elev-3 text-[11px] font-medium text-foreground",
         className,
       )}
     >
@@ -96,7 +96,7 @@ export function RelationChip({ id, title, icon }: { id: string; title: string; i
     <NextLink
       href={`/pages/${id}`}
       onClick={(e) => e.stopPropagation()}
-      className="inline-flex max-w-full items-center gap-1 truncate rounded px-1 text-sm underline decoration-muted-foreground/40 underline-offset-2 hover:bg-muted"
+      className="inline-flex max-w-full items-center gap-1 truncate rounded px-1 text-sm underline decoration-muted-foreground/40 underline-offset-2 hover:bg-elev-3"
     >
       <RowIcon icon={icon} />
       <span className="truncate">{title || "Untitled"}</span>

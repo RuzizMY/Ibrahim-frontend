@@ -10,7 +10,7 @@
 // would never read.
 
 import { useMemo, useState } from "react";
-import { Badge } from "@/components/ui/badge";
+import { Pill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -185,7 +185,7 @@ export function AddPanelDialog({
           <TabsContent value="chart" className="flex min-h-0 flex-1 flex-col gap-4">
             <div className="grid shrink-0 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-xs">Title</Label>
+                <Label className="text-[11px] font-normal text-fg-subtle">Title</Label>
                 <Input
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
@@ -195,7 +195,7 @@ export function AddPanelDialog({
               </div>
               {needsDataset ? (
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Data</Label>
+                  <Label className="text-[11px] font-normal text-fg-subtle">Data</Label>
                   <Tabs
                     value={queryMode}
                     onValueChange={(v) => setQueryMode((v as QueryMode | null) ?? "dataset")}
@@ -212,8 +212,8 @@ export function AddPanelDialog({
                 </div>
               ) : (
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Data</Label>
-                  <div className="flex h-9 items-center rounded-md border border-border px-3 text-sm text-muted-foreground">
+                  <Label className="text-[11px] font-normal text-fg-subtle">Data</Label>
+                  <div className="flex h-9 items-center rounded-md border border-border bg-elev-2 px-3 text-[13px] text-muted-foreground">
                     Not needed
                   </div>
                 </div>
@@ -223,7 +223,7 @@ export function AddPanelDialog({
             {needsSavedDataset ? (
               <div className="grid shrink-0 gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Dataset</Label>
+                  <Label className="text-[11px] font-normal text-fg-subtle">Dataset</Label>
                   <Select value={datasetId || null} onValueChange={(v) => setDatasetId(v ?? "")}>
                     <SelectTrigger className="h-9 w-full text-sm">
                       <SelectValue placeholder="Pick a dataset" />
@@ -241,7 +241,7 @@ export function AddPanelDialog({
             ) : needsQuerySource ? (
               <div className="grid shrink-0 gap-3 lg:grid-cols-3">
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Data source</Label>
+                  <Label className="text-[11px] font-normal text-fg-subtle">Data source</Label>
                   <Select
                     value={sourceId || null}
                     onValueChange={(v) => {
@@ -265,13 +265,13 @@ export function AddPanelDialog({
                     </SelectContent>
                   </Select>
                   {source ? (
-                    <p className="truncate text-[11px] text-muted-foreground">
+                    <p className="truncate text-[11px] text-fg-subtle">
                       {source.type} / {source.statusMessage ?? source.status}
                     </p>
                   ) : null}
                 </div>
                 <div className="space-y-1.5 lg:col-span-2">
-                  <Label className="text-xs">Query</Label>
+                  <Label className="text-[11px] font-normal text-fg-subtle">Query</Label>
                   <Textarea
                     value={customQuery}
                     onChange={(e) => setCustomQuery(e.target.value)}
@@ -289,7 +289,7 @@ export function AddPanelDialog({
                   choose a form and then choose again. */}
               {VIZ_GROUPS.filter((group) => group !== "platform").map((group) => (
                 <div key={group} className="space-y-1.5">
-                  <Label className="text-xs">{VIZ_GROUP_LABEL[group]}</Label>
+                  <Label className="text-[11px] font-normal text-fg-subtle">{VIZ_GROUP_LABEL[group]}</Label>
                   <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-7">
                     {vizTypesInGroup(group).map((entry) => {
                       const Icon = entry.icon;
@@ -300,13 +300,13 @@ export function AddPanelDialog({
                           title={entry.hint}
                           onClick={() => setVizType(entry.type)}
                           className={cn(
-                            "flex cursor-pointer flex-col items-center gap-2 rounded-lg border px-3 py-4 transition-colors",
+                            "flex cursor-pointer flex-col items-center gap-2 rounded-lg border px-3 py-4 transition-colors duration-200",
                             vizType === entry.type
-                              ? "border-primary bg-primary/10 text-primary"
-                              : "border-border text-muted-foreground hover:bg-muted",
+                              ? "border-border-strong bg-elev-3 text-foreground"
+                              : "border-border text-fg-subtle hover:text-foreground",
                           )}
                         >
-                          <Icon className="h-5 w-5" />
+                          <Icon className="size-5" />
                           <span className="text-[11px] leading-tight">{entry.label}</span>
                         </button>
                       );
@@ -316,16 +316,16 @@ export function AddPanelDialog({
               ))}
             </div>
 
-            <p className="shrink-0 text-xs text-muted-foreground">{def.hint}</p>
+            <p className="shrink-0 text-[13px] text-muted-foreground">{def.hint}</p>
 
             {needsDataset && datasets.length === 0 && !datasetsQuery.isLoading && (
-              <p className="shrink-0 text-xs text-muted-foreground">
+              <p className="shrink-0 text-[13px] text-muted-foreground">
                 No datasets yet — create one under Build → Datasets, then chart it here.
               </p>
             )}
 
             {needsQuerySource && sources.length === 0 && !sourcesQuery.isLoading && (
-              <p className="shrink-0 text-xs text-muted-foreground">
+              <p className="shrink-0 text-[13px] text-muted-foreground">
                 No queryable data sources yet — connect PostgreSQL, MySQL or Elasticsearch first.
               </p>
             )}
@@ -345,7 +345,7 @@ export function AddPanelDialog({
           </TabsContent>
 
           <TabsContent value="platform" className="flex min-h-0 flex-1 flex-col gap-4">
-            <p className="shrink-0 text-xs text-muted-foreground">
+            <p className="shrink-0 text-[13px] text-muted-foreground">
               These read this workspace directly — no dataset and no connection. Each one shows what the
               matching screen shows, with your own access, so a panel can never reveal more than you could
               already open. A rollup that reads one application, host or service picks a sensible subject
@@ -360,7 +360,7 @@ export function AddPanelDialog({
                 if (ids.length === 0) return null;
                 return (
                   <div key={sourceName} className="space-y-1.5">
-                    <Label className="text-xs">{sourceName}</Label>
+                    <Label className="text-[11px] font-normal text-fg-subtle">{sourceName}</Label>
                     <div className="grid gap-2 sm:grid-cols-2">
                       {ids.map((id) => {
                         const entry = PLATFORM_PANEL_CATALOG[id];
@@ -372,28 +372,28 @@ export function AddPanelDialog({
                             type="button"
                             onClick={() => setPlatformPanel(id)}
                             className={cn(
-                              "flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-3 text-left transition-colors",
+                              "flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-3 text-left transition-colors duration-200",
                               active
-                                ? "border-primary bg-primary/10"
-                                : "border-border hover:bg-muted",
+                                ? "border-border-strong bg-elev-3"
+                                : "border-border hover:border-border-strong hover:bg-elev-2",
                             )}
                           >
                             <Icon
                               className={cn(
-                                "mt-0.5 h-4 w-4 shrink-0",
-                                active ? "text-primary" : "text-muted-foreground",
+                                "mt-0.5 size-4 shrink-0",
+                                active ? "text-foreground" : "text-fg-subtle",
                               )}
                             />
                             <div className="min-w-0">
                               <p
                                 className={cn(
-                                  "truncate text-sm font-medium",
-                                  active ? "text-primary" : "text-foreground",
+                                  "truncate text-[13px] font-medium",
+                                  active ? "text-foreground" : "text-muted-foreground",
                                 )}
                               >
                                 {entry.label}
                               </p>
-                              <p className="text-[11px] leading-snug text-muted-foreground">{entry.hint}</p>
+                              <p className="text-[11px] leading-snug text-fg-subtle">{entry.hint}</p>
                             </div>
                           </button>
                         );
@@ -406,7 +406,7 @@ export function AddPanelDialog({
 
             <div className="grid shrink-0 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-xs">Title</Label>
+                <Label className="text-[11px] font-normal text-fg-subtle">Title</Label>
                 <Input
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
@@ -427,7 +427,7 @@ export function AddPanelDialog({
           </TabsContent>
 
           <TabsContent value="templates" className="flex min-h-0 flex-1 flex-col gap-4">
-            <p className="shrink-0 text-xs text-muted-foreground">
+            <p className="shrink-0 text-[13px] text-muted-foreground">
               A set of platform panels, added to this page in one step. Everything stays editable
               afterwards — a template is a starting arrangement, not a linked object.
             </p>
@@ -436,16 +436,16 @@ export function AddPanelDialog({
               {PANEL_TEMPLATES.map((template) => (
                 <div
                   key={template.id}
-                  className="flex items-start justify-between gap-3 rounded-lg border border-border px-3 py-3"
+                  className="flex items-start justify-between gap-3 rounded-lg border border-border bg-elev-2 p-3.5"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">{template.label}</p>
-                    <p className="text-[11px] leading-snug text-muted-foreground">{template.description}</p>
+                    <p className="truncate text-xs font-medium text-foreground">{template.label}</p>
+                    <p className="mt-0.5 text-[11px] leading-snug text-fg-subtle">{template.description}</p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {template.panels.map((id) => (
-                        <Badge key={id} variant="outline" className="text-[10px]">
+                        <Pill key={id} className="text-[11px]">
                           {PLATFORM_PANEL_CATALOG[id].label}
-                        </Badge>
+                        </Pill>
                       ))}
                     </div>
                   </div>
@@ -479,17 +479,15 @@ export function AddPanelDialog({
                   <button
                     key={viz.id}
                     onClick={() => addSaved(viz.id, viz.name)}
-                    className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-left transition-colors hover:bg-muted"
+                    className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-left transition-colors duration-200 hover:border-border-strong hover:bg-elev-3"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-foreground">{viz.name}</p>
+                      <p className="truncate text-xs font-medium text-foreground">{viz.name}</p>
                       {viz.description && (
-                        <p className="truncate text-xs text-muted-foreground">{viz.description}</p>
+                        <p className="truncate text-[11px] text-fg-subtle">{viz.description}</p>
                       )}
                     </div>
-                    <Badge variant="outline" className="shrink-0 text-xs capitalize">
-                      {viz.type.replace("-", " ")}
-                    </Badge>
+                    <Pill className="shrink-0 text-[11px]">{viz.type.replace("-", " ")}</Pill>
                   </button>
                 ))}
               </QueryState>

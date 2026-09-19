@@ -22,11 +22,10 @@ import { useMemo } from "react";
 import {
   Bar,
   BarChart,
+  CartesianGrid,
   Cell,
   ComposedChart,
   Line,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -48,11 +47,14 @@ import { useAppInstalls } from "@/hooks/api/useApps";
 import { useSupportCases, useSupportOverview } from "@/hooks/api/useSupport";
 import { useAllWorkflowRuns, useWorkflowsMetrics } from "@/hooks/api/useWorkflows";
 import type { MonitoredService } from "@/lib/api/endpoints/observe";
+import { StatusMix } from "@/components/ops";
+import { chartAxis, chartBar, chartGrid, chartLine, chartSeam } from "@/lib/chart-theme";
 import type { PlatformPanelId } from "@/lib/viz-types";
 import { INFRA_PLATFORM_PANELS } from "./infra-rollups";
 import {
   C,
   MiniStat,
+  SERIES,
   PanelLoading,
   PanelRows,
   PanelUnavailable,
@@ -95,11 +97,11 @@ function ServiceHealth({ height }: PlatformPanelProps) {
   const healthy = items.filter((s) => s.status === "healthy").length;
   const down = items.filter((s) => statusRank(s.status) === 0).length;
   const degraded = Math.max(items.length - healthy - down, 0);
-  const donut = [
-    { name: "Healthy", value: healthy, color: C.ok },
-    { name: "Degraded", value: degraded, color: C.warn },
-    { name: "Down", value: down, color: C.fail },
-  ];
+  // A status mix is a bar and a dot legend, not a donut — colour is a dot, a
+  // chip or a bar. The worst services follow, since that is why it was opened.
+  const worst = [...items].sort(
+    (a, b) => statusRank(a.status) - statusRank(b.status) || a.name.localeCompare(b.name),
+  );
 
   return (
     <div>
@@ -109,29 +111,29 @@ function ServiceHealth({ height }: PlatformPanelProps) {
         <MiniStat label="Down" value={String(down)} tone={down > 0 ? "bad" : "default"} />
       </div>
       {items.length === 0 ? (
-        <div className="py-8 text-center text-sm text-muted-foreground">No monitored services yet.</div>
+        <div className="py-8 text-center text-[13px] text-fg-subtle">No monitored services yet.</div>
       ) : (
-        <div className="mt-4 w-full" style={{ height: chartHeight(height, 1) }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Tooltip {...TOOLTIP} />
-              <Pie
-                data={donut}
-                dataKey="value"
-                nameKey="name"
-                innerRadius="45%"
-                outerRadius="72%"
-                paddingAngle={2}
-                stroke="var(--card)"
-                strokeWidth={2}
-              >
-                {donut.map((s) => (
-                  <Cell key={s.name} fill={s.color} />
-                ))}
-              </Pie>
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
+        <>
+          <StatusMix
+            className="mt-4"
+            segments={[
+              { status: "ok", label: "healthy", value: healthy },
+              { status: "warn", label: "degraded", value: degraded },
+              { status: "error", label: "down", value: down },
+            ]}
+          />
+          <div className="mt-3 overflow-hidden" style={{ maxHeight: Math.max(chartHeight(height, 1) - 40, 44) }}>
+            <PanelRows
+              empty="No monitored services yet."
+              rows={worst.slice(0, 5).map((svc) => ({
+                id: svc.id,
+                label: svc.name,
+                meta: `${svc.env} · ${svc.status} · ${relTime(svc.lastScrapeAt)}`,
+                tone: statusTone(svc.status),
+              }))}
+            />
+          </div>
+        </>
       )}
     </div>
   );
@@ -163,7 +165,7 @@ function ServiceFocus({ height, options }: PlatformPanelProps) {
 
   return (
     <div>
-      <p className="mb-2 truncate text-xs text-muted-foreground">
+      <p className="mb-2 truncate tabular-nums text-[11px] text-fg-subtle">
         {focus.name} · {focus.env} · {focus.status}
       </p>
       <div className="grid grid-cols-2 gap-3">
@@ -185,7 +187,7 @@ function ServiceFocus({ height, options }: PlatformPanelProps) {
           rows={ranked.slice(0, 4).map((svc) => ({
             id: svc.id,
             label: svc.name,
-            meta: `${svc.env} / ${svc.status} / ${relTime(svc.lastScrapeAt)}`,
+            meta: `${svc.env} · ${svc.status} · ${relTime(svc.lastScrapeAt)}`,
             tone: statusTone(svc.status),
           }))}
         />
@@ -220,7 +222,7 @@ function AppInstalls({ height }: PlatformPanelProps) {
           rows={items.slice(0, 6).map((app) => ({
             id: app.id,
             label: app.schemaName || app.appId,
-            meta: `${app.appId} / ${app.status}${app.error ? ` / ${app.error}` : ""}`,
+            meta: `${app.appId} · ${app.status}${app.error ? ` · ${app.error}` : ""}`,
             tone: (app.status === "failed" ? "bad" : app.status === "installed" ? "good" : "default") as Tone,
           }))}
         />
@@ -268,12 +270,13 @@ function Deployments({ height }: PlatformPanelProps) {
       <div className="mt-4 w-full" style={{ height: chartHeight(height, 1) }}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={series} margin={{ top: 8, right: 10, bottom: 0, left: 0 }} barSize={16}>
-            <XAxis dataKey="label" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} />
-            <YAxis stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} width={26} allowDecimals={false} />
+            <CartesianGrid {...chartGrid} />
+            <XAxis dataKey="label" {...chartAxis} />
+            <YAxis {...chartAxis} width={26} allowDecimals={false} />
             <Tooltip {...TOOLTIP} />
-            <Bar dataKey="healthy" stackId="d" fill={C.ok} />
-            <Bar dataKey="in_progress" stackId="d" fill={C.info} />
-            <Bar dataKey="failed" stackId="d" fill={C.fail} radius={[4, 4, 0, 0]} />
+            <Bar dataKey="healthy" stackId="d" fill={C.ok} {...chartSeam} />
+            <Bar dataKey="in_progress" stackId="d" fill={C.info} {...chartSeam} />
+            <Bar dataKey="failed" stackId="d" fill={C.fail} {...chartSeam} radius={chartBar.radius} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -317,13 +320,15 @@ function WorkflowRuns({ height }: PlatformPanelProps) {
     <div className="w-full" style={{ height: Math.max(height - 8, 120) }}>
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={series} margin={{ top: 8, right: 10, bottom: 0, left: 0 }} barSize={16}>
-          <XAxis dataKey="label" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} />
-          <YAxis stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} width={26} allowDecimals={false} />
+          <CartesianGrid {...chartGrid} />
+          <XAxis dataKey="label" {...chartAxis} />
+          <YAxis {...chartAxis} width={26} allowDecimals={false} />
           <Tooltip {...TOOLTIP} />
-          <Bar dataKey="success" stackId="r" fill={C.ok} />
-          <Bar dataKey="other" stackId="r" fill={C.muted} />
-          <Bar dataKey="error" stackId="r" fill={C.fail} radius={[4, 4, 0, 0]} />
-          <Line type="monotone" dataKey="p50Min" stroke={C.warn} strokeWidth={2} dot={false} />
+          <Bar dataKey="success" stackId="r" fill={C.ok} {...chartSeam} />
+          <Bar dataKey="other" stackId="r" fill={C.muted} {...chartSeam} />
+          <Bar dataKey="error" stackId="r" fill={C.fail} {...chartSeam} radius={chartBar.radius} />
+          {/* Duration is not a state — a categorical slot, not the warn tone. */}
+          <Line type="monotone" dataKey="p50Min" stroke={SERIES[0]} {...chartLine} />
         </ComposedChart>
       </ResponsiveContainer>
     </div>
@@ -365,7 +370,7 @@ function WorkflowKpis({ height }: PlatformPanelProps) {
           rows={items.slice(0, 4).map((r) => ({
             id: r.id,
             label: r.workflowName ?? r.workflowId,
-            meta: `${r.status}${r.durationMs ? ` / ${duration(r.durationMs)}` : ""} / ${relTime(r.createdAt)}`,
+            meta: `${r.status}${r.durationMs ? ` · ${duration(r.durationMs)}` : ""} · ${relTime(r.createdAt)}`,
             tone: (r.status === "error" ? "bad" : r.status === "success" ? "good" : "default") as Tone,
           }))}
         />
@@ -402,8 +407,8 @@ function SupportInbox({ height }: PlatformPanelProps) {
           empty="No open cases."
           rows={items.slice(0, 6).map((c) => ({
             id: c.id,
-            label: `${c.key} / ${c.title}`,
-            meta: `${c.priority} / ${c.status} / ${relTime(c.createdAt)}`,
+            label: `${c.key} · ${c.title}`,
+            meta: `${c.priority} · ${c.status} · ${relTime(c.createdAt)}`,
             tone: (c.sla.resolution === "breached" || c.priority === "P1"
               ? "bad"
               : c.sla.resolution === "at_risk"
@@ -443,10 +448,11 @@ function SupportSla({ height }: PlatformPanelProps) {
       <div className="mt-4 w-full" style={{ height: chartHeight(height, 2) }}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={bars} margin={{ top: 8, right: 10, bottom: 0, left: 0 }} barSize={26}>
-            <XAxis dataKey="label" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} />
-            <YAxis stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} width={26} allowDecimals={false} />
+            <CartesianGrid {...chartGrid} />
+            <XAxis dataKey="label" {...chartAxis} />
+            <YAxis {...chartAxis} width={26} allowDecimals={false} />
             <Tooltip {...TOOLTIP} />
-            <Bar dataKey="value" radius={[4, 4, 0, 0]}>
+            <Bar dataKey="value" {...chartBar}>
               {bars.map((entry) => (
                 <Cell key={entry.label} fill={entry.fill} />
               ))}

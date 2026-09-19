@@ -7,9 +7,10 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState, Eyebrow, Frame, KpiRow, KpiTile, Panel, Pill, StatusDot, StatusPill } from "@/components/ops";
+import { MethodChip, MethodLabel } from "@/components/api/method";
+import { useWorkspaceSlug } from "@/lib/auth-store";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -38,7 +39,6 @@ import {
   DASH,
   groupByTag,
   matchesFilter,
-  methodClass,
   type RangeOption,
 } from "@/lib/api-catalog";
 import { endpointsToItems } from "@/lib/api-catalog-request";
@@ -77,6 +77,7 @@ const NO_METRICS: EndpointMetrics = {
 
 export default function ApiCatalogExplorerPage() {
   const params = useParams<{ ref: string }>();
+  const wsSlug = useWorkspaceSlug();
   const ref = params.ref;
 
   const [versionId, setVersionId] = useState<string>(CURRENT);
@@ -189,7 +190,7 @@ export default function ApiCatalogExplorerPage() {
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-6 p-6">
       <QueryState
         isLoading={apiQuery.isLoading}
         isError={apiQuery.isError}
@@ -202,30 +203,31 @@ export default function ApiCatalogExplorerPage() {
             <div className="space-y-4">
               <Link
                 href="/api-catalog"
-                className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+                className="inline-flex items-center gap-1 text-xs text-fg-subtle transition-colors hover:text-foreground"
               >
-                <ChevronLeft className="h-4 w-4" />
+                <ChevronLeft className="size-3.5" />
                 API Catalog
               </Link>
 
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-2xl font-bold tracking-tight">{api.name}</h1>
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div className="min-w-0">
+                  <Eyebrow>api · catalog</Eyebrow>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                    <h1 className="text-2xl font-semibold tracking-tight">{api.name}</h1>
                     {activeVersion && (
-                      <Badge variant="outline" className="border-border/60 text-muted-foreground">
+                      <Pill className="tabular-nums">
                         v{activeVersion.version}
-                      </Badge>
+                      </Pill>
                     )}
                     {api.observeServiceId ? (
-                      <Badge variant="outline" className="border-ok text-ok">
-                        <Radio className="mr-1 h-3 w-3" />
+                      <StatusPill status="ok" className="gap-1">
+                        <Radio className="size-3" />
                         {overlay?.serviceName ?? "metrics linked"}
-                      </Badge>
+                      </StatusPill>
                     ) : null}
                   </div>
                   {api.description && (
-                    <p className="max-w-2xl text-sm text-muted-foreground">{api.description}</p>
+                    <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">{api.description}</p>
                   )}
                 </div>
 
@@ -253,7 +255,7 @@ export default function ApiCatalogExplorerPage() {
                   )}
                   {activeVersion && activeVersion.sourceKind !== "upload" && (
                     <Button variant="outline" size="sm" onClick={handleResync} disabled={resync.isPending}>
-                      <RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", resync.isPending && "animate-spin")} />
+                      <RefreshCw className={cn("size-3.5", resync.isPending && "animate-spin")} />
                       Re-sync
                     </Button>
                   )}
@@ -269,12 +271,12 @@ export default function ApiCatalogExplorerPage() {
                           : "This revision declares no server, so there is nothing to send requests against"
                       }
                     >
-                      <FolderPlus className="mr-1.5 h-3.5 w-3.5" />
+                      <FolderPlus className="size-3.5" />
                       Add to collection
                     </Button>
                   )}
                   <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
-                    <Upload className="mr-1.5 h-3.5 w-3.5" />
+                    <Upload className="size-3.5" />
                     New revision
                   </Button>
                   {activeVersion && (
@@ -284,15 +286,15 @@ export default function ApiCatalogExplorerPage() {
                       aria-label="Delete revision"
                       onClick={handleDeleteVersion}
                     >
-                      <Trash2 className="h-4 w-4 text-muted-foreground" />
+                      <Trash2 className="size-4 text-fg-subtle" />
                     </Button>
                   )}
                 </div>
               </div>
 
               {activeVersion && activeVersion.warnings.length > 0 && (
-                <div className="flex items-start gap-2 rounded-md border border-warn/40 bg-warn/5 px-3 py-2.5">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
+                <div className="flex items-start gap-2 rounded-md bg-warn/12 px-3 py-2.5">
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warn" />
                   <div className="space-y-0.5">
                     <p className="text-xs font-medium text-warn">
                       {activeVersion.warnings.length} parser warning
@@ -309,24 +311,36 @@ export default function ApiCatalogExplorerPage() {
             </div>
 
             {!api.currentVersionId ? (
-              <div className="flex flex-col items-center gap-3 rounded-md border border-dashed border-border/60 py-16 text-center">
-                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-muted">
-                  <FileJson className="h-5 w-5 text-muted-foreground" />
-                </div>
-                <div className="space-y-1">
-                  <p className="text-sm font-medium text-foreground">No specification yet</p>
-                  <p className="max-w-sm text-sm text-muted-foreground">
-                    Import an OpenAPI 3 or Swagger 2 document to populate this catalog entry.
-                  </p>
-                </div>
-                <Button size="sm" onClick={() => setImportOpen(true)}>
-                  <Upload className="mr-1.5 h-3.5 w-3.5" />
-                  Import spec
-                </Button>
-              </div>
+              <Frame crumbs={[wsSlug, "api catalog", api.slug]}>
+                <EmptyState
+                  icon={<FileJson />}
+                  title="No specification yet"
+                  description="Import an OpenAPI 3 or Swagger 2 document to populate this catalog entry."
+                  action={
+                    <Button size="sm" className="cta" onClick={() => setImportOpen(true)}>
+                      <Upload className="size-3.5" />
+                      Import spec
+                    </Button>
+                  }
+                />
+              </Frame>
             ) : (
               /* ---- explorer ---- */
-              <div className="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+              <Frame
+                crumbs={[
+                  wsSlug,
+                  "api catalog",
+                  api.slug,
+                  selection.kind === "overview"
+                    ? "overview"
+                    : selection.kind === "endpoint"
+                      ? selectedEndpoint
+                        ? `${selectedEndpoint.method} ${selectedEndpoint.path}`
+                        : "endpoint"
+                      : selectedSchema?.name ?? "schema",
+                ]}
+              >
+              <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
                 {/* tree */}
                 <div className="space-y-3">
                   <Input
@@ -335,17 +349,17 @@ export default function ApiCatalogExplorerPage() {
                     placeholder="Filter operations and models"
                     className="h-8 text-xs"
                   />
-                  <ScrollArea className="h-[calc(100vh-18rem)] rounded-md border border-border/60">
+                  <ScrollArea className="h-[calc(100vh-18rem)] rounded-lg border border-border bg-elev-2">
                     <div className="space-y-4 p-2">
                       <button
                         type="button"
                         onClick={() => setSelection({ kind: "overview" })}
                         className={cn(
-                          "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted",
-                          selection.kind === "overview" && "bg-muted text-foreground",
+                          "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-xs text-muted-foreground transition-colors duration-200 hover:bg-elev-3",
+                          selection.kind === "overview" && "bg-elev-3 text-foreground",
                         )}
                       >
-                        <Zap className="h-3.5 w-3.5 text-muted-foreground" />
+                        <Zap className="size-3.5 text-fg-subtle" />
                         Overview
                       </button>
 
@@ -357,7 +371,7 @@ export default function ApiCatalogExplorerPage() {
                       >
                         {groups.map((group) => (
                           <div key={group.tag} className="space-y-0.5">
-                            <p className="px-2 pt-1.5 text-[10px] uppercase tracking-wide text-muted-foreground">
+                            <p className="px-2 pt-1.5 text-[11px] text-fg-subtle">
                               {group.tag}
                             </p>
                             {group.endpoints.map((endpoint) => (
@@ -385,10 +399,10 @@ export default function ApiCatalogExplorerPage() {
                             type="button"
                             onClick={() => setSelection({ kind: "schema", id: schema.id })}
                             className={cn(
-                              "block w-full truncate rounded-md px-2 py-1 text-left font-mono text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                              "block h-8 w-full truncate rounded-md px-2 text-left text-xs text-muted-foreground transition-colors duration-200 hover:bg-elev-3 hover:text-foreground",
                               selection.kind === "schema" &&
                                 selection.id === schema.id &&
-                                "bg-muted text-foreground",
+                                "bg-elev-3 text-foreground",
                             )}
                           >
                             {schema.name}
@@ -401,7 +415,7 @@ export default function ApiCatalogExplorerPage() {
                           {events.map((event) => (
                             <div
                               key={event.id}
-                              className="truncate px-2 py-1 font-mono text-xs text-muted-foreground"
+                              className="truncate px-2 py-1 text-xs text-muted-foreground"
                             >
                               {event.channel}
                             </div>
@@ -411,7 +425,7 @@ export default function ApiCatalogExplorerPage() {
                     </div>
                   </ScrollArea>
                   {truncated && (
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-[11px] tabular-nums text-fg-subtle">
                       Showing the first {CHILD_LIMIT} of each — this revision is larger than one page.
                     </p>
                   )}
@@ -445,9 +459,7 @@ export default function ApiCatalogExplorerPage() {
                         onRangeChange={setRange}
                       />
                     ) : (
-                      <p className="text-sm text-muted-foreground">
-                        That operation is not part of this revision.
-                      </p>
+                      <EmptyState icon={<Route />} title="That operation is not part of this revision." />
                     ))}
 
                   {selection.kind === "schema" &&
@@ -459,12 +471,11 @@ export default function ApiCatalogExplorerPage() {
                         usedBy={schemasReferencing(selectedSchema.ref, schemas)}
                       />
                     ) : (
-                      <p className="text-sm text-muted-foreground">
-                        That model is not part of this revision.
-                      </p>
+                      <EmptyState icon={<Braces />} title="That model is not part of this revision." />
                     ))}
                 </div>
               </div>
+              </Frame>
             )}
 
             <ImportSpecDialog open={importOpen} onOpenChange={setImportOpen} apiId={api.id} />
@@ -502,12 +513,12 @@ function TreeSection({
   return (
     <div className="space-y-1">
       <div className="flex items-center gap-2 px-2">
-        <Icon className="h-3.5 w-3.5 text-muted-foreground" />
+        <Icon className="size-3.5 text-fg-subtle" />
         <span className="text-xs font-medium text-foreground">{title}</span>
-        <span className="ml-auto text-[10px] text-muted-foreground">{count}</span>
+        <span className="ml-auto text-[11px] tabular-nums text-fg-subtle">{count}</span>
       </div>
       {count === 0 && empty ? (
-        <p className="px-2 py-1 text-xs text-muted-foreground">{empty}</p>
+        <p className="px-2 py-1 text-xs text-fg-subtle">{empty}</p>
       ) : (
         children
       )}
@@ -531,21 +542,14 @@ function EndpointRow({
       type="button"
       onClick={onSelect}
       className={cn(
-        "flex w-full items-center gap-2 rounded-md px-2 py-1 text-left transition-colors hover:bg-muted",
-        active && "bg-muted",
+        "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left transition-colors duration-200 hover:bg-elev-3",
+        active && "bg-elev-3",
       )}
     >
+      <MethodLabel method={endpoint.method} className="w-11" />
       <span
         className={cn(
-          "shrink-0 font-mono text-[10px] font-semibold",
-          methodClass(endpoint.method).split(" ")[1],
-        )}
-      >
-        {endpoint.method}
-      </span>
-      <span
-        className={cn(
-          "truncate font-mono text-xs",
+          "truncate text-xs",
           endpoint.deprecated ? "text-muted-foreground line-through" : "text-muted-foreground",
           active && "text-foreground",
         )}
@@ -553,7 +557,7 @@ function EndpointRow({
         {endpoint.path}
       </span>
       {/* a filled dot means this operation is carrying real traffic right now */}
-      {measured && <span className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-ok" />}
+      {measured && <StatusDot status="ok" className="ml-auto" />}
     </button>
   );
 }
@@ -585,7 +589,7 @@ function OverviewPanel({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold tracking-tight">Overview</h2>
+        <h2 className="text-base font-semibold">Overview</h2>
         <Select value={range} onValueChange={(v) => onRangeChange((v as RangeOption) ?? "24h")}>
           <SelectTrigger className="h-8 w-28 text-xs">
             <SelectValue />
@@ -600,51 +604,49 @@ function OverviewPanel({
         </Select>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatBox label="Operations" value={String(endpoints.length)} />
-        <StatBox label="Models" value={String(schemaCount)} />
-        <StatBox
+      <KpiRow>
+        <KpiTile label="Operations" value={endpoints.length} />
+        <KpiTile label="Models" value={schemaCount} />
+        <KpiTile
           label="Measured"
-          value={coverage ? String(coverage.deployed + coverage.service) : DASH}
+          status={coverage && coverage.deployed + coverage.service > 0 ? "ok" : undefined}
+          value={coverage ? coverage.deployed + coverage.service : DASH}
           hint={coverage ? `of ${coverage.total} documented` : undefined}
         />
-        <StatBox
+        <KpiTile
           label="Undocumented routes"
-          value={String(undocumented.length)}
+          status={undocumented.length > 0 ? "warn" : undefined}
+          value={undocumented.length}
           hint="carrying traffic"
-          tone={undocumented.length > 0 ? "warn" : undefined}
         />
-      </div>
+      </KpiRow>
 
       {undocumented.length > 0 && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Undocumented routes</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-1">
-            <p className="pb-1 text-xs text-muted-foreground">
-              These paths are serving traffic but no operation in this revision matches them.
-            </p>
+        <Panel title="Undocumented routes" meta="serving traffic · no matching operation">
+            <ul className="divide-y divide-border">
             {undocumented.slice(0, 10).map((u) => (
-              <div key={u.path} className="flex items-center justify-between gap-3 text-xs">
-                <code className="truncate font-mono text-muted-foreground">{u.path}</code>
-                <span className="shrink-0 tabular-nums text-muted-foreground">
+              <li key={u.path} className="flex h-9 items-center justify-between gap-3 text-xs">
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <StatusDot status="warn" />
+                  <span className="truncate text-foreground">{u.path}</span>
+                </span>
+                <span className="shrink-0 text-[11px] tabular-nums text-fg-subtle">
                   {u.samples.toLocaleString()} samples
                 </span>
-              </div>
+              </li>
             ))}
-          </CardContent>
-        </Card>
+            </ul>
+        </Panel>
       )}
 
-      <div className="rounded-md border border-border/60">
-        <Table>
+      <div className="overflow-hidden rounded-lg border border-border bg-elev-2">
+        <Table className="text-xs">
           <TableHeader>
-            <TableRow>
-              <TableHead className="w-[12%]">Method</TableHead>
-              <TableHead>Path</TableHead>
-              <TableHead className="w-[35%] text-right">
-                {isLoading ? "Loading metrics…" : "Live"}
+            <TableRow className="text-[11px]">
+              <TableHead className="w-[12%] font-normal text-fg-subtle">method</TableHead>
+              <TableHead className="font-normal text-fg-subtle">path</TableHead>
+              <TableHead className="w-[35%] text-right font-normal text-fg-subtle">
+                {isLoading ? "loading metrics…" : "live"}
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -652,18 +654,16 @@ function OverviewPanel({
             {endpoints.map((endpoint) => (
               <TableRow
                 key={endpoint.id}
-                className="cursor-pointer"
+                className="cursor-pointer transition-colors hover:bg-elev-3"
                 onClick={() => onSelect(endpoint.id)}
               >
                 <TableCell>
-                  <Badge variant="outline" className={cn("font-mono", methodClass(endpoint.method))}>
-                    {endpoint.method}
-                  </Badge>
+                  <MethodChip method={endpoint.method} className="w-16" />
                 </TableCell>
                 <TableCell className="min-w-0">
-                  <p className="truncate font-mono text-xs text-foreground">{endpoint.path}</p>
+                  <p className="truncate text-xs text-foreground">{endpoint.path}</p>
                   {endpoint.summary && (
-                    <p className="truncate text-xs text-muted-foreground">{endpoint.summary}</p>
+                    <p className="truncate text-[11px] text-fg-subtle">{endpoint.summary}</p>
                   )}
                 </TableCell>
                 <TableCell className="text-right">
@@ -676,33 +676,6 @@ function OverviewPanel({
           </TableBody>
         </Table>
       </div>
-    </div>
-  );
-}
-
-function StatBox({
-  label,
-  value,
-  hint,
-  tone,
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-  tone?: "warn";
-}) {
-  return (
-    <div className="rounded-md border border-border/60 bg-muted/30 px-3 py-2.5">
-      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p
-        className={cn(
-          "mt-1 text-xl font-semibold tabular-nums text-foreground",
-          tone === "warn" && "text-warn",
-        )}
-      >
-        {value}
-      </p>
-      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
     </div>
   );
 }

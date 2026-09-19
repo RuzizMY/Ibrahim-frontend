@@ -9,9 +9,9 @@ const STATUSES = ["proposed", "accepted", "rejected"] as const;
 type DecisionStatus = (typeof STATUSES)[number];
 
 const PILL: Record<DecisionStatus, string> = {
-  proposed: "border-warn/60 text-warn",
-  accepted: "border-ok/60 text-ok",
-  rejected: "border-destructive/60 text-destructive",
+  proposed: "bg-warn/12 text-warn",
+  accepted: "bg-ok/12 text-ok",
+  rejected: "bg-error/12 text-error",
 };
 
 /** A decision record: status pill (click to cycle when editable) + inline text. */
@@ -32,9 +32,9 @@ export const DecisionBlock = createReactBlockSpec(
         editor.updateBlock(block, { props: { status: next } });
       };
       return (
-        <div className="flex w-full items-start gap-3 rounded-lg border border-border/60 bg-muted/30 px-4 py-3">
+        <div className="flex w-full items-start gap-3 rounded-lg border border-border bg-elev-2 px-4 py-3">
           <span contentEditable={false} className="mt-0.5 shrink-0">
-            <Scale className="h-4 w-4 text-muted-foreground" />
+            <Scale className="h-4 w-4 text-fg-subtle" />
           </span>
           <div ref={contentRef} className="min-w-0 flex-1 text-foreground" />
           <button
@@ -44,9 +44,9 @@ export const DecisionBlock = createReactBlockSpec(
             onClick={cycle}
             title={editable ? "Click to change status" : undefined}
             className={cn(
-              "shrink-0 select-none rounded-full border px-2 py-0.5 text-xs font-medium capitalize",
+              "inline-flex h-5 w-[74px] shrink-0 select-none items-center justify-center rounded-full px-2 text-[11px] font-medium transition-opacity",
               PILL[status],
-              editable ? "cursor-pointer hover:bg-accent/60" : "cursor-default",
+              editable ? "cursor-pointer hover:opacity-80" : "cursor-default",
             )}
           >
             {status}

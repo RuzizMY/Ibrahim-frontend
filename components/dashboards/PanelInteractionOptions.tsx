@@ -80,10 +80,11 @@ export function PanelInteractionOptions({
 
   return (
     <div className="space-y-3 border-t border-border pt-3">
+      <p className="text-xs font-medium text-foreground">Interaction</p>
       {canDrill && (
         <div className="space-y-1.5">
-          <Label className="text-xs">Drill path</Label>
-          <p className="text-[11px] text-muted-foreground">
+          <Label className="text-[11px] font-normal text-fg-subtle">Drill path</Label>
+          <p className="text-[11px] text-fg-subtle">
             {hasQueryModel
               ? "Outermost first. Clicking a mark swaps the grouping to the next level and keeps what was clicked as a filter."
               : "Drilling needs the query model — turn on “Aggregate in the database” first."}
@@ -94,7 +95,7 @@ export function PanelInteractionOptions({
             const isDate = DATE_TYPES.has(semantic?.semanticType ?? "");
             return (
               <div key={`${level.field}-${index}`} className="flex items-center gap-1">
-                <span className="w-4 shrink-0 text-[11px] text-muted-foreground">{index + 1}</span>
+                <span className="w-4 shrink-0 text-[11px] text-fg-subtle">{index + 1}</span>
                 <span className="min-w-0 flex-1 truncate text-[11px]">{semantic?.label ?? level.field}</span>
                 {isDate && (
                   <Select
@@ -123,24 +124,24 @@ export function PanelInteractionOptions({
                   type="button"
                   disabled={index === 0}
                   onClick={() => moveLevel(index, -1)}
-                  className="cursor-pointer text-muted-foreground hover:text-foreground disabled:opacity-30"
+                  className="cursor-pointer text-fg-subtle hover:text-foreground disabled:opacity-30"
                 >
-                  <ArrowUp className="h-3 w-3" />
+                  <ArrowUp className="size-3" />
                 </button>
                 <button
                   type="button"
                   disabled={index === levels.length - 1}
                   onClick={() => moveLevel(index, 1)}
-                  className="cursor-pointer text-muted-foreground hover:text-foreground disabled:opacity-30"
+                  className="cursor-pointer text-fg-subtle hover:text-foreground disabled:opacity-30"
                 >
-                  <ArrowDown className="h-3 w-3" />
+                  <ArrowDown className="size-3" />
                 </button>
                 <button
                   type="button"
                   onClick={() => setLevels(levels.filter((_, i) => i !== index))}
-                  className="cursor-pointer text-muted-foreground hover:text-destructive"
+                  className="cursor-pointer text-fg-subtle hover:text-error"
                 >
-                  <X className="h-3 w-3" />
+                  <X className="size-3" />
                 </button>
               </div>
             );
@@ -162,7 +163,7 @@ export function PanelInteractionOptions({
       )}
 
       <div className="space-y-1.5">
-        <Label className="text-xs">Clicking a mark</Label>
+        <Label className="text-[11px] font-normal text-fg-subtle">Clicking a mark</Label>
         <Select
           value={interaction.onClick ?? "filter"}
           onValueChange={(v) => onChange({ interaction: { ...interaction, onClick: (v ?? "filter") as never } })}
@@ -217,7 +218,7 @@ export function PanelInteractionOptions({
             placeholder="https://…"
             className="h-8 text-xs"
           />
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[11px] text-fg-subtle">
             https only, and it opens in a new tab — a dashboard never navigates this one away.
           </p>
         </div>
@@ -225,7 +226,7 @@ export function PanelInteractionOptions({
 
       {(interaction.onClick ?? "filter") === "filter" && (
         <div className="space-y-1.5">
-          <Label className="text-xs">Which panels it narrows</Label>
+          <Label className="text-[11px] font-normal text-fg-subtle">Which panels it narrows</Label>
           <div className="flex flex-wrap gap-1.5">
             {(["all", "none"] as const).map((mode) => (
               <button
@@ -233,10 +234,10 @@ export function PanelInteractionOptions({
                 type="button"
                 onClick={() => onChange({ interaction: { ...interaction, emit: mode } })}
                 className={cn(
-                  "cursor-pointer rounded-md border px-2 py-1 text-[11px] transition-colors",
+                  "cursor-pointer rounded-md border px-2 py-1 text-[11px] transition-colors duration-200",
                   (interaction.emit ?? "all") === mode
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-border text-muted-foreground hover:bg-muted",
+                    ? "border-border-strong bg-elev-3 text-foreground"
+                    : "border-border text-fg-subtle hover:text-foreground",
                 )}
               >
                 {mode === "all" ? "Every panel" : "No panel"}
@@ -261,8 +262,8 @@ export function PanelInteractionOptions({
                       })
                     }
                     className={cn(
-                      "cursor-pointer rounded-md border px-2 py-1 text-[11px] transition-colors",
-                      on ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted",
+                      "cursor-pointer rounded-md border px-2 py-1 text-[11px] transition-colors duration-200",
+                      on ? "border-border-strong bg-elev-3 text-foreground" : "border-border text-fg-subtle hover:text-foreground",
                     )}
                   >
                     {panel.title || panel.id.slice(0, 6)}
@@ -277,10 +278,10 @@ export function PanelInteractionOptions({
         type="button"
         onClick={() => onChange({ interaction: { ...interaction, receive: interaction.receive === false } })}
         className={cn(
-          "cursor-pointer rounded-md border px-2 py-1 text-[11px] transition-colors",
+          "cursor-pointer rounded-md border px-2 py-1 text-[11px] transition-colors duration-200",
           interaction.receive !== false
-            ? "border-primary bg-primary/10 text-primary"
-            : "border-border text-muted-foreground hover:bg-muted",
+            ? "border-border-strong bg-elev-3 text-foreground"
+            : "border-border text-fg-subtle hover:text-foreground",
         )}
       >
         Responds to other panels

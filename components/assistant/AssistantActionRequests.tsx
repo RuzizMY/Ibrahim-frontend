@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, Check, Loader2, ShieldAlert, X } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { AlertTriangle, Check, GitPullRequest, Loader2, ShieldAlert, X } from "lucide-react";
+import { EmptyState, FilterChips, StatusPill, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -46,14 +46,14 @@ export function ActionRequestCard({
   return (
     <div
       className={cn(
-        "space-y-2 rounded-md border p-3",
-        pending ? "border-warn/60 bg-warn/5" : "border-border/60",
+        "space-y-2.5 rounded-lg border bg-elev-2 p-3.5",
+        pending ? "border-border-strong" : "border-border",
       )}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
-          <p className="text-xs font-medium">{request.title}</p>
-          {!compact && <p className="text-[11px] text-muted-foreground">{request.description}</p>}
+          <p className="text-xs font-medium text-foreground">{request.title}</p>
+          {!compact && <p className="text-[11px] text-fg-subtle">{request.description}</p>}
         </div>
         <StatusBadge request={request} />
       </div>
@@ -84,21 +84,21 @@ export function ActionRequestCard({
                 disabled={busy}
                 onClick={() => reject.mutate({ request, reason: reason || undefined })}
               >
-                {reject.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : "Reject"}
+                {reject.isPending ? <Loader2 className="size-3 animate-spin" /> : "Reject"}
               </Button>
             </div>
           ) : (
             <div className="flex gap-2">
               <Button size="sm" disabled={busy} onClick={() => approve.mutate(request)}>
                 {approve.isPending ? (
-                  <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                  <Loader2 className="mr-1 size-3 animate-spin" />
                 ) : (
-                  <Check className="mr-1 h-3 w-3" />
+                  <Check className="mr-1 size-3" />
                 )}
                 Approve and run
               </Button>
               <Button size="sm" variant="outline" disabled={busy} onClick={() => setRejecting(true)}>
-                <X className="mr-1 h-3 w-3" />
+                <X className="mr-1 size-3" />
                 Reject
               </Button>
             </div>
@@ -109,8 +109,8 @@ export function ActionRequestCard({
       )}
 
       {failure && (
-        <p className="flex items-start gap-2 text-[11px] text-destructive">
-          <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+        <p className="flex items-start gap-2 rounded-md bg-error/12 px-2.5 py-1.5 text-[11px] text-error">
+          <AlertTriangle className="mt-0.5 size-3 shrink-0" />
           {failure}
         </p>
       )}
@@ -121,27 +121,18 @@ export function ActionRequestCard({
 function StatusBadge({ request }: { request: AssistantActionRequest }) {
   if (request.status === "pending") {
     return (
-      <Badge
-        variant="outline"
-        className={
-          request.risk === "dangerous" ? "border-destructive text-destructive" : "border-warn text-warn"
-        }
-      >
-        {request.risk === "dangerous" && <ShieldAlert className="mr-1 h-3 w-3" />}
+      <StatusPill status={request.risk === "dangerous" ? "error" : "warn"} className="gap-1">
+        {request.risk === "dangerous" && <ShieldAlert className="size-3" />}
         needs approval
-      </Badge>
+      </StatusPill>
     );
   }
-  const tone =
-    request.status === "approved"
-      ? "border-ok text-ok"
-      : request.status === "failed"
-        ? "border-destructive text-destructive"
-        : "border-border/60 text-muted-foreground";
+  const tone: Status =
+    request.status === "approved" ? "ok" : request.status === "failed" ? "error" : "neutral";
   return (
-    <Badge variant="outline" className={tone}>
+    <StatusPill status={tone} className="w-[74px] justify-center">
       {request.status}
-    </Badge>
+    </StatusPill>
   );
 }
 
@@ -153,13 +144,13 @@ function Outcome({ request }: { request: AssistantActionRequest }) {
   }
   if (request.status === "failed") {
     return (
-      <p className="text-[11px] text-destructive">
+      <p className="text-[11px] text-error">
         Approved but refused by the module — nothing was created. {request.error}
       </p>
     );
   }
   return (
-    <p className="text-[11px] text-muted-foreground">
+    <p className="text-[11px] text-fg-subtle">
       Rejected{request.reason ? `: ${request.reason}` : ""}. Nothing was changed.
     </p>
   );
@@ -175,7 +166,7 @@ export function SessionActionRequests({ sessionId }: { sessionId: string | null 
   const pending = (requests.data?.items ?? []).filter((request) => request.status === "pending");
   if (pending.length === 0) return null;
   return (
-    <div className="space-y-2 border-t border-border/60 px-6 py-3">
+    <div className="max-h-[40%] space-y-2 overflow-y-auto border-t border-border px-4 py-3 sm:px-6">
       {pending.map((request) => (
         <ActionRequestCard key={request.id} request={request} />
       ))}
@@ -190,26 +181,32 @@ export function AssistantActionRequestsPanel() {
   const items = requests.data?.items ?? [];
 
   return (
-    <div className="space-y-3 p-4 text-sm">
-      <header className="flex items-center justify-between">
-        <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Proposed changes</h4>
-        <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]" onClick={() => setOnlyPending((v) => !v)}>
-          {onlyPending ? "Show all" : "Pending only"}
-        </Button>
-      </header>
+    <div className="text-[13px]">
+      <FilterChips
+        options={[
+          { value: "pending", label: "Pending" },
+          { value: "all", label: "All" },
+        ]}
+        value={onlyPending ? "pending" : "all"}
+        onChange={(v) => setOnlyPending(v === "pending")}
+      />
 
-      {requests.isLoading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+      <div className="space-y-3 p-4">
+      {requests.isLoading && <Loader2 className="size-4 animate-spin text-fg-subtle" />}
 
       {items.length === 0 && !requests.isLoading && (
-        <p className="rounded-md border border-dashed border-border/60 p-6 text-center text-[11px] text-muted-foreground">
-          {onlyPending ? "Nothing is waiting for a decision." : "The assistant has not proposed any changes yet."}
-        </p>
+        <EmptyState
+          icon={<GitPullRequest />}
+          title={onlyPending ? "Nothing is waiting for a decision." : "The assistant has not proposed any changes yet."}
+          className="py-10"
+        />
       )}
 
       <div className="space-y-2">
         {items.map((request) => (
           <ActionRequestCard key={request.id} request={request} />
         ))}
+      </div>
       </div>
     </div>
   );

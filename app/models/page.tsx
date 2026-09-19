@@ -1,17 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import {
+  Eyebrow,
+  Frame,
+  GlowCard,
+  KpiRow,
+  KpiTile,
+  Meta,
+  Pill,
+  StatusPill,
+  statusTone,
+  type Status,
+} from "@/components/ops";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { QueryState } from "@/components/api/QueryState";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
 import { toast } from "@/components/api/toast";
 import { useLayoutStore } from "@/lib/store";
+import { useAuthStore } from "@/lib/auth-store";
 import { api, isApiError } from "@/lib/api";
 import { queryKeys } from "@/hooks/api/queryKeys";
 import {
@@ -32,14 +43,13 @@ import {
   sourceSummary,
   taskLabel,
   hasBinaryInput,
-  stageClass,
   DEPLOY_POLICY_LABEL,
   FIELD_TYPE_LABEL,
   FRAMEWORK_LABEL,
+  stageTone,
   RISK_LABEL,
   SECURITY_LABEL,
   SOURCE_KIND_LABEL,
-  STAGE_LABEL,
   type Model,
   type ModelRegistryMetadata,
 } from "@/lib/models";
@@ -60,16 +70,16 @@ import {
   ExternalLink,
 } from "lucide-react";
 
-const STATUS_BADGE: Record<string, string> = {
-  ready: "border-ok text-ok",
-  active: "border-ok text-ok",
-  deploying: "border-warn text-warn",
-  pending: "border-warn text-warn",
-  error: "border-destructive text-destructive",
-  failed: "border-destructive text-destructive",
-};
-
-const statusClass = (status: string) => STATUS_BADGE[status] ?? "border-warn text-warn";
+/** Production is the one stage that should read as "live" at a glance. */
+/** Plain-case section label inside the API drawer. */
+function SectionLabel({ children, icon }: { children: ReactNode; icon?: ReactNode }) {
+  return (
+    <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+      {icon && <span className="text-fg-subtle [&_svg]:size-3">{icon}</span>}
+      {children}
+    </div>
+  );
+}
 
 const SOURCE_ICON = {
   upload: UploadCloud,
@@ -84,6 +94,10 @@ export default function ModelsPage() {
   const { setRightPanel } = useLayoutStore();
 
   const models = query.data?.items ?? [];
+  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
+  const apiLive = models.filter((m) => m.apiEnabled).length;
+  const inProduction = models.filter((m) => m.registry?.stage === "production").length;
+  const fromProviders = models.filter((m) => m.source.kind === "provider").length;
 
   const openApiPanel = (model: Model) => {
     setRightPanel(`API — ${model.name}`, <ModelApiPanel model={model} />, { width: "w-[42rem]" });
@@ -109,96 +123,104 @@ export default function ModelsPage() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-3xl font-bold tracking-tight">Model Registry</h1>
-          <p className="text-muted-foreground">
+    <div className="space-y-6 p-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <Eyebrow>ml · models</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Model Registry</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
             Register model families from file uploads, storage paths, or external providers — then expose approved versions as prediction APIs.
           </p>
         </div>
         <Link href="/models/new">
-          <Button>
-            <Plus className="mr-2 h-4 w-4" />
+          <Button className="cta" size="sm">
+            <Plus className="size-3.5" />
             Add Model
           </Button>
         </Link>
       </div>
 
-      <QueryState
-        isLoading={query.isLoading}
-        isError={query.isError}
-        error={query.error}
-        isEmpty={models.length === 0}
-        onRetry={() => query.refetch()}
-        emptyIcon={BrainCircuit}
-        emptyTitle="No models registered"
-        emptyText="Upload a model file, point to weights on storage, or connect a hosted provider."
+      <KpiRow>
+        <KpiTile label="Models" value={query.isLoading ? "…" : models.length} />
+        <KpiTile
+          label="API live"
+          status={apiLive > 0 ? "ok" : "neutral"}
+          value={query.isLoading ? "…" : apiLive}
+        />
+        <KpiTile
+          label="In production"
+          status={inProduction > 0 ? "ok" : "neutral"}
+          value={query.isLoading ? "…" : inProduction}
+        />
+        <KpiTile label="External providers" value={query.isLoading ? "…" : fromProviders} />
+      </KpiRow>
+
+      <Frame
+        crumbs={[workspace?.slug ?? "workspace", "ml", "models"]}
+        right={<Meta parts={[`${models.length} ${models.length === 1 ? "model" : "models"}`]} />}
       >
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {models.map((model) => {
-            const SourceIcon = SOURCE_ICON[model.source.kind];
-            return (
-              <Card key={model.id} className="flex flex-col">
-                <CardHeader className="pb-4">
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="p-2 bg-muted rounded-md">
-                        <SourceIcon className="h-5 w-5 text-primary" />
+        <QueryState
+          isLoading={query.isLoading}
+          isError={query.isError}
+          error={query.error}
+          isEmpty={models.length === 0}
+          onRetry={() => query.refetch()}
+          emptyIcon={BrainCircuit}
+          emptyTitle="No models registered"
+          emptyText="Upload a model file, point to weights on storage, or connect a hosted provider."
+        >
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {models.map((model) => {
+              const SourceIcon = SOURCE_ICON[model.source.kind];
+              return (
+                <GlowCard key={model.id} className="flex h-full flex-col p-4 [&>div.relative]:flex [&>div.relative]:flex-1 [&>div.relative]:flex-col">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-elev-2">
+                        <SourceIcon className="size-4 text-fg-subtle transition-colors duration-300 group-hover/glow:text-primary" />
                       </div>
-                      <div>
-                        <CardTitle className="text-base">{model.name}</CardTitle>
-                        <CardDescription>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-foreground">{model.name}</p>
+                        <p className="truncate tabular-nums text-[11px] text-fg-subtle">
                           {SOURCE_KIND_LABEL[model.source.kind]} · v{model.version}
-                        </CardDescription>
+                        </p>
                       </div>
                     </div>
-                    <Badge variant="outline" className={statusClass(model.status)}>
-                      {model.status}
-                    </Badge>
+                    <StatusPill status={statusTone(model.status)}>{model.status}</StatusPill>
                   </div>
-                </CardHeader>
-                <CardContent className="flex-1 flex flex-col gap-3">
-                  <p className="text-xs text-muted-foreground line-clamp-2">
+
+                  <p className="mt-3 line-clamp-2 text-xs text-muted-foreground">
                     {model.description || "No description."}
                   </p>
 
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="mt-3 flex flex-wrap gap-1.5">
                     {model.registry?.stage && (
-                      <Badge variant="outline" className={`text-[10px] ${stageClass(model.registry.stage)}`}>
-                        {STAGE_LABEL[model.registry.stage]}
-                      </Badge>
+                      <StatusPill status={stageTone(model.registry.stage)}>{model.registry.stage}</StatusPill>
                     )}
-                    <Badge variant="outline" className="text-[10px]">{taskLabel(model.task)}</Badge>
-                    <Badge variant="outline" className="text-[10px]">
+                    <Pill className="px-2 text-[11px]">{taskLabel(model.task)}</Pill>
+                    <Pill className="px-2 text-[11px] tabular-nums">
                       {model.inputs.length} in / {model.outputs.length} out
-                    </Badge>
+                    </Pill>
                     {model.registry?.framework && (
-                      <Badge variant="outline" className="text-[10px]">
-                        {FRAMEWORK_LABEL[model.registry.framework]}
-                      </Badge>
+                      <Pill className="px-2 text-[11px]">{FRAMEWORK_LABEL[model.registry.framework]}</Pill>
                     )}
-                    {model.apiEnabled && (
-                      <Badge variant="outline" className="text-[10px] border-ok text-ok">
-                        API live
-                      </Badge>
-                    )}
+                    {model.apiEnabled && <StatusPill status="ok">api live</StatusPill>}
                   </div>
 
-                  <div className="text-xs font-mono text-muted-foreground bg-muted/50 p-2 rounded border border-border truncate">
+                  <div className="mt-3 truncate rounded-md border border-border bg-elev-2 px-2.5 py-1.5 text-xs text-muted-foreground">
                     {sourceSummary(model.source)}
                   </div>
 
                   {model.apiEnabled && (
-                    <div className="text-xs font-mono text-muted-foreground bg-muted/50 p-2 rounded border border-border truncate">
+                    <div className="mt-2 truncate rounded-md border border-border bg-elev-2 px-2.5 py-1.5 text-xs text-muted-foreground">
                       POST {endpointPath(model.slug)}
                     </div>
                   )}
 
-                  <div className="flex gap-2 mt-auto pt-2">
+                  <div className="mt-auto flex gap-2 pt-4">
                     <Link href={`/models/${model.id}`} className="flex-1">
                       <Button variant="outline" size="sm" className="w-full">
-                        <BrainCircuit className="mr-1.5 h-3.5 w-3.5" />
+                        <BrainCircuit className="size-3.5" />
                         Details
                       </Button>
                     </Link>
@@ -207,7 +229,7 @@ export default function ModelsPage() {
                       size="sm"
                       onClick={() => openApiPanel(model)}
                     >
-                      <Globe className="mr-1.5 h-3.5 w-3.5" />
+                      <Globe className="size-3.5" />
                       API
                     </Button>
                     <Button
@@ -215,14 +237,14 @@ export default function ModelsPage() {
                       size="icon"
                       className={
                         model.apiEnabled
-                          ? "h-8 w-8 text-ok"
-                          : "h-8 w-8 text-muted-foreground"
+                          ? "size-8 text-ok"
+                          : "size-8 text-fg-subtle"
                       }
                       title={model.apiEnabled ? "Disable API" : "Enable API"}
                       disabled={toggle.isPending}
                       onClick={() => handleToggle(model)}
                     >
-                      <Power className="h-3.5 w-3.5" />
+                      <Power className="size-3.5" />
                     </Button>
                     {/* PLAN_9 N7 — the model drawer: traffic and stage read first, and
                         promoting or opening the API becomes a proposal, not an act */}
@@ -236,19 +258,19 @@ export default function ModelsPage() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                      className="size-8 text-fg-subtle hover:text-error"
                       disabled={del.isPending}
                       onClick={() => handleDelete(model)}
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="size-3.5" />
                     </Button>
                   </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      </QueryState>
+                </GlowCard>
+              );
+            })}
+          </div>
+        </QueryState>
+      </Frame>
     </div>
   );
 }
@@ -265,15 +287,13 @@ function ModelApiPanel({ model }: { model: Model }) {
   return (
     <div className="p-4 space-y-4 text-sm">
       <div className="space-y-1.5">
-        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Endpoint</div>
+        <SectionLabel>Endpoint</SectionLabel>
         <div className="flex items-center gap-2">
-          <Badge variant="outline" className="border-ok text-ok font-mono text-[10px]">
-            POST
-          </Badge>
-          <span className="font-mono text-xs break-all">{endpointPath(model.slug)}</span>
+          <StatusPill status="ok">POST</StatusPill>
+          <span className="text-xs break-all">{endpointPath(model.slug)}</span>
         </div>
         <p className="text-xs text-muted-foreground">
-          Authenticated with <span className="font-mono">Authorization: Bearer &lt;key&gt;</span>.
+          Authenticated with <span>Authorization: Bearer &lt;key&gt;</span>.
         </p>
         {!model.apiEnabled && (
           <p className="text-xs text-warn">API is disabled — enable it to serve predictions.</p>
@@ -288,10 +308,10 @@ function ModelApiPanel({ model }: { model: Model }) {
         <>
           <Separator />
           <div className="space-y-1.5">
-            <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Stats (24h)</div>
+            <SectionLabel>Stats (24h)</SectionLabel>
             {stats.isLoading ? (
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading…
+                <Loader2 className="size-3.5 animate-spin" /> Loading…
               </div>
             ) : stats.isError ? (
               <p className="text-xs text-muted-foreground">Stats unavailable.</p>
@@ -319,14 +339,11 @@ function ModelApiPanel({ model }: { model: Model }) {
       <Separator />
 
       <div className="space-y-1.5">
-        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-          <ArrowRightLeft className="h-3 w-3" />
-          Inputs
-        </div>
+        <SectionLabel icon={<ArrowRightLeft />}>Inputs</SectionLabel>
         {model.inputs.map((f, i) => (
-          <div key={`${f.name}-${i}`} className="flex items-center justify-between text-xs bg-muted/50 rounded border border-border px-2 py-1.5">
-            <span className="font-mono truncate">{f.name}</span>
-            <span className="text-muted-foreground shrink-0 ml-2">
+          <div key={`${f.name}-${i}`} className="flex items-center justify-between text-xs rounded-md border border-border bg-elev-2 px-2 py-1.5">
+            <span className="truncate text-foreground">{f.name}</span>
+            <span className="ml-2 shrink-0 text-fg-subtle">
               {FIELD_TYPE_LABEL[f.type ?? "string"]}{f.required ? "" : " · optional"}
             </span>
           </div>
@@ -334,11 +351,11 @@ function ModelApiPanel({ model }: { model: Model }) {
       </div>
 
       <div className="space-y-1.5">
-        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Outputs</div>
+        <SectionLabel>Outputs</SectionLabel>
         {model.outputs.map((f, i) => (
-          <div key={`${f.name}-${i}`} className="flex items-center justify-between text-xs bg-muted/50 rounded border border-border px-2 py-1.5">
-            <span className="font-mono truncate">{f.name}</span>
-            <span className="text-muted-foreground shrink-0 ml-2">{FIELD_TYPE_LABEL[f.type ?? "string"]}</span>
+          <div key={`${f.name}-${i}`} className="flex items-center justify-between text-xs rounded-md border border-border bg-elev-2 px-2 py-1.5">
+            <span className="truncate text-foreground">{f.name}</span>
+            <span className="ml-2 shrink-0 text-fg-subtle">{FIELD_TYPE_LABEL[f.type ?? "string"]}</span>
           </div>
         ))}
       </div>
@@ -348,22 +365,22 @@ function ModelApiPanel({ model }: { model: Model }) {
       <Separator />
 
       <div className="space-y-1.5">
-        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">cURL</div>
-        <pre className="text-[10px] font-mono bg-muted/50 border border-border rounded p-2 overflow-x-auto whitespace-pre">
+        <SectionLabel>cURL</SectionLabel>
+        <pre className="text-[11px] font-mono rounded-md border border-border bg-elev-2 p-2 overflow-x-auto whitespace-pre">
           {curlSnippet({ slug: model.slug, inputs: model.inputs })}
         </pre>
       </div>
 
       <div className="space-y-1.5">
-        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Sample request</div>
-        <pre className="text-[10px] font-mono bg-muted/50 border border-border rounded p-2 overflow-x-auto whitespace-pre">
+        <SectionLabel>Sample request</SectionLabel>
+        <pre className="text-[11px] font-mono rounded-md border border-border bg-elev-2 p-2 overflow-x-auto whitespace-pre">
           {sampleRequestJson(model.inputs)}
         </pre>
       </div>
 
       <div className="space-y-1.5">
-        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Sample response</div>
-        <pre className="text-[10px] font-mono bg-muted/50 border border-border rounded p-2 overflow-x-auto whitespace-pre">
+        <SectionLabel>Sample response</SectionLabel>
+        <pre className="text-[11px] font-mono rounded-md border border-border bg-elev-2 p-2 overflow-x-auto whitespace-pre">
           {sampleResponseJson(model.outputs)}
         </pre>
       </div>
@@ -381,22 +398,16 @@ function RegistryPanel({ registry }: { registry: ModelRegistryMetadata }) {
     <>
       <Separator />
       <div className="space-y-2">
-        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Registry</div>
+        <SectionLabel>Registry</SectionLabel>
         <div className="flex flex-wrap gap-1.5">
           {registry.stage && (
-            <Badge variant="outline" className={`text-[10px] ${stageClass(registry.stage)}`}>
-              {STAGE_LABEL[registry.stage]}
-            </Badge>
+            <StatusPill status={stageTone(registry.stage)}>{registry.stage}</StatusPill>
           )}
           {registry.framework && (
-            <Badge variant="outline" className="text-[10px]">
-              {FRAMEWORK_LABEL[registry.framework]}
-            </Badge>
+            <Pill className="px-2 text-[11px]">{FRAMEWORK_LABEL[registry.framework]}</Pill>
           )}
           {registry.runtime && (
-            <Badge variant="outline" className="text-[10px]">
-              {registry.runtime}
-            </Badge>
+            <Pill className="px-2 text-[11px]">{registry.runtime}</Pill>
           )}
         </div>
 
@@ -410,7 +421,7 @@ function RegistryPanel({ registry }: { registry: ModelRegistryMetadata }) {
 
         {lineageRows.length > 0 && (
           <div className="space-y-1 pt-1">
-            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Lineage</div>
+            <div className="text-[11px] text-fg-subtle">Lineage</div>
             {lineageRows.map(([key, value]) => (
               <Row key={key} label={LINEAGE_LABEL[key] ?? key} value={String(value)} mono />
             ))}
@@ -419,7 +430,7 @@ function RegistryPanel({ registry }: { registry: ModelRegistryMetadata }) {
 
         {metricRows.length > 0 && (
           <div className="space-y-1 pt-1">
-            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Evaluation</div>
+            <div className="text-[11px] text-fg-subtle">Evaluation</div>
             <div className="grid grid-cols-3 gap-2">
               {metricRows.map(([key, value]) => (
                 <Stat key={key} label={key} value={String(value)} />
@@ -430,7 +441,7 @@ function RegistryPanel({ registry }: { registry: ModelRegistryMetadata }) {
 
         {governance && (
           <div className="space-y-1 pt-1">
-            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Governance</div>
+            <div className="text-[11px] text-fg-subtle">Governance</div>
             {governance.owner && <Row label="Owner" value={governance.owner} />}
             {governance.riskLevel && <Row label="Risk" value={RISK_LABEL[governance.riskLevel]} />}
             {governance.securityStatus && (
@@ -440,7 +451,7 @@ function RegistryPanel({ registry }: { registry: ModelRegistryMetadata }) {
               <Row label="Policy" value={DEPLOY_POLICY_LABEL[governance.deploymentPolicy]} />
             )}
             {governance.approvalRequired && (
-              <p className="text-[10px] text-warn">
+              <p className="text-[11px] text-warn">
                 Promotion to production requires an approval.
               </p>
             )}
@@ -461,9 +472,9 @@ const LINEAGE_LABEL: Record<string, string> = {
 
 function Row({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
-    <div className="flex items-center justify-between gap-2 text-xs bg-muted/50 rounded border border-border px-2 py-1.5">
-      <span className="text-muted-foreground shrink-0">{label}</span>
-      <span className={`truncate ${mono ? "font-mono" : ""}`} title={value}>
+    <div className="flex items-center justify-between gap-2 text-xs rounded-md border border-border bg-elev-2 px-2 py-1.5">
+      <span className="shrink-0 text-fg-subtle">{label}</span>
+      <span className={`truncate text-foreground ${mono ? "tabular-nums" : ""}`} title={value}>
         {value}
       </span>
     </div>
@@ -481,12 +492,12 @@ function ProviderHealth({ model }: { model: Model }) {
     <>
       <Separator />
       <div className="space-y-1.5">
-        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Upstream</div>
-        <div className="flex items-center justify-between gap-2 text-xs bg-muted/50 rounded border border-border px-2 py-1.5">
+        <SectionLabel>Upstream</SectionLabel>
+        <div className="flex items-center justify-between gap-2 text-xs rounded-md border border-border bg-elev-2 px-2 py-1.5">
           <span className="truncate">{providerLabel(source.provider)}</span>
-          <span className="font-mono text-muted-foreground truncate">{source.modelId}</span>
+          <span className="truncate text-muted-foreground">{source.modelId}</span>
         </div>
-        <p className="text-[10px] text-muted-foreground font-mono break-all">
+        <p className="break-all text-[11px] text-fg-subtle">
           {source.baseUrl ?? source.resolvedBaseUrl ?? "platform default endpoint"}
         </p>
         <Button
@@ -496,11 +507,11 @@ function ProviderHealth({ model }: { model: Model }) {
           onClick={() => test.mutate(model.id)}
           disabled={test.isPending}
         >
-          {test.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plug className="h-3 w-3" />}
+          {test.isPending ? <Loader2 className="size-3 animate-spin" /> : <Plug className="size-3" />}
           Test connection
         </Button>
         {test.isError && (
-          <p className="text-[10px] text-destructive">
+          <p className="text-[11px] text-error">
             {isApiError(test.error) ? test.error.message : "Connection test failed."}
           </p>
         )}
@@ -508,10 +519,10 @@ function ProviderHealth({ model }: { model: Model }) {
           <p
             className={
               probe.status === "ok"
-                ? "text-[10px] text-ok"
+                ? "text-[11px] text-ok"
                 : probe.status === "error"
-                  ? "text-[10px] text-destructive"
-                  : "text-[10px] text-warn"
+                  ? "text-[11px] text-error"
+                  : "text-[11px] text-warn"
             }
           >
             {probe.status === "ok"
@@ -551,10 +562,7 @@ function MonitorPanel({ model }: { model: Model }) {
     <>
       <Separator />
       <div className="space-y-1.5">
-        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-          <Activity className="h-3 w-3" />
-          Monitoring
-        </div>
+        <SectionLabel icon={<Activity />}>Monitoring</SectionLabel>
         {serviceId ? (
           <>
             <p className="text-[11px] text-muted-foreground">
@@ -562,7 +570,7 @@ function MonitorPanel({ model }: { model: Model }) {
             </p>
             <Link href={`/observe/${serviceId}`}>
               <Button variant="outline" size="sm" className="h-7 w-full text-xs">
-                <ExternalLink className="mr-1.5 h-3 w-3" />
+                <ExternalLink className="size-3" />
                 Open in Observe
               </Button>
             </Link>
@@ -581,9 +589,9 @@ function MonitorPanel({ model }: { model: Model }) {
               disabled={create.isPending || monitor.isLoading}
             >
               {create.isPending ? (
-                <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />
+                <Loader2 className="size-3 animate-spin" />
               ) : (
-                <Activity className="mr-1.5 h-3 w-3" />
+                <Activity className="size-3" />
               )}
               Monitor this model
             </Button>
@@ -596,9 +604,9 @@ function MonitorPanel({ model }: { model: Model }) {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="bg-muted/50 border border-border rounded p-2">
-      <div className="text-[10px] text-muted-foreground uppercase tracking-wider">{label}</div>
-      <div className="text-sm font-mono font-semibold">{value}</div>
+    <div className="rounded-md border border-border bg-elev-2 p-2">
+      <div className="truncate text-[11px] text-fg-subtle">{label}</div>
+      <div className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">{value}</div>
     </div>
   );
 }
@@ -630,28 +638,28 @@ function TryItPanel({ model }: { model: Model }) {
     <>
       <Separator />
       <div className="space-y-1.5">
-        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Try it</div>
+        <SectionLabel>Try it</SectionLabel>
         {binary && (
-          <p className="text-[10px] text-warn">
+          <p className="text-[11px] text-warn">
             This model takes binary inputs — the JSON runner only supports base64/JSON fields.
           </p>
         )}
         <Textarea
           value={body}
           onChange={(e) => setBody(e.target.value)}
-          className="text-[10px] font-mono min-h-24"
+          className="min-h-24 font-mono text-[11px]"
           spellCheck={false}
         />
         <Button size="sm" className="w-full" onClick={run} disabled={predict.isPending}>
           {predict.isPending ? (
-            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+            <Loader2 className="size-3.5 animate-spin" />
           ) : (
-            <Play className="mr-1.5 h-3.5 w-3.5" />
+            <Play className="size-3.5" />
           )}
           Run prediction
         </Button>
         {result && (
-          <pre className="text-[10px] font-mono bg-muted/50 border border-border rounded p-2 overflow-x-auto whitespace-pre">
+          <pre className="text-[11px] font-mono rounded-md border border-border bg-elev-2 p-2 overflow-x-auto whitespace-pre">
             {result}
           </pre>
         )}

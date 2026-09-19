@@ -150,7 +150,7 @@ export function PropertyEditor({
         />
       )}
 
-      {update.isError && <p className="px-1 text-xs text-destructive">{update.error.message}</p>}
+      {update.isError && <p className="px-1 text-xs text-error">{update.error.message}</p>}
 
       <div className="h-px bg-border" />
       {onHide && (

@@ -87,7 +87,7 @@ export function AssistantDock() {
   return (
     <div
       className={cn(
-        "fixed bottom-4 right-4 z-30 flex flex-col overflow-hidden rounded-2xl border border-border/60 bg-card shadow-2xl",
+        "surface-highlight fixed bottom-4 right-4 z-30 flex flex-col overflow-hidden rounded-xl border border-border-strong bg-card",
         "animate-in fade-in slide-in-from-bottom-4 duration-200",
         expanded
           ? "h-[min(46rem,calc(100vh-5rem))] w-[min(44rem,calc(100vw-2rem))]"
@@ -99,7 +99,7 @@ export function AssistantDock() {
       {moved && (
         <button
           type="button"
-          className="shrink-0 border-b border-border/60 bg-primary/10 px-3 py-2 text-left text-[11px] text-primary hover:bg-primary/15"
+          className="shrink-0 border-b border-border bg-info/12 px-3 py-2 text-left text-[11px] text-info transition-colors duration-200 hover:bg-info/20"
           onClick={() => setPinned(here)}
         >
           You moved to <span className="font-medium">{here.title}</span> — ask about this instead
@@ -127,14 +127,14 @@ export function AssistantDock() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-7 w-7"
+                className="size-7"
                 title={expanded ? "Shrink" : "Expand"}
                 onClick={() => setExpanded((v) => !v)}
               >
-                {expanded ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+                {expanded ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
               </Button>
-              <Button variant="ghost" size="icon" className="h-7 w-7" title="Close" onClick={close}>
-                <X className="h-3.5 w-3.5" />
+              <Button variant="ghost" size="icon" className="size-7" title="Close" onClick={close}>
+                <X className="size-3.5" />
               </Button>
             </>
           }

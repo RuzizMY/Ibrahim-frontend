@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent } from "@/components/ui/card";
+import { EmptyState } from "@/components/ops";
 import { api, isApiError } from "@/lib/api";
 import { PortalShell, PortalStatusBadge, usePortal } from "@/components/portal/PortalShell";
 import { timeAgo } from "@/components/support/shared";
@@ -37,8 +37,7 @@ function NewCaseForm({ onDone }: { onDone: () => void }) {
   });
 
   return (
-    <Card>
-      <CardContent className="space-y-4 pt-6">
+    <div className="surface-highlight space-y-4 rounded-lg border border-border bg-card p-4 sm:p-6">
         <div className="space-y-1.5">
           <Label htmlFor="case-title">What is happening?</Label>
           <Input
@@ -62,8 +61,9 @@ function NewCaseForm({ onDone }: { onDone: () => void }) {
           <Label>How urgent is it?</Label>
           <div className="flex flex-col gap-1">
             {URGENCIES.map((option) => (
-              <label key={option.value} className="flex items-center gap-2 text-sm">
+              <label key={option.value} className="flex items-center gap-2 text-[13px] text-muted-foreground">
                 <input
+                  className="accent-foreground"
                   type="radio"
                   name="urgency"
                   value={option.value}
@@ -75,7 +75,7 @@ function NewCaseForm({ onDone }: { onDone: () => void }) {
             ))}
           </div>
         </div>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && <p className="text-[13px] text-error">{error}</p>}
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={onDone}>
             Cancel
@@ -84,11 +84,10 @@ function NewCaseForm({ onDone }: { onDone: () => void }) {
             onClick={() => create.mutate()}
             disabled={create.isPending || !title.trim() || !description.trim()}
           >
-            {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Submit"}
+            {create.isPending ? <Loader2 className="size-4 animate-spin" /> : "Submit"}
           </Button>
         </div>
-      </CardContent>
-    </Card>
+    </div>
   );
 }
 
@@ -101,17 +100,17 @@ function Cases() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Your cases</h1>
-          <p className="text-sm text-muted-foreground">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Your cases</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
             Everything you have raised with us, and where each one stands.
           </p>
         </div>
         {session?.settings.allowCaseCreation && !creating && (
           <Button onClick={() => setCreating(true)}>
-            <Plus className="h-4 w-4" />
-            <span className="ml-1">New case</span>
+            <Plus className="size-4" />
+            New case
           </Button>
         )}
       </div>
@@ -119,42 +118,43 @@ function Cases() {
       {creating && <NewCaseForm onDone={() => setCreating(false)} />}
 
       {cases.isLoading && (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+        <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" /> Loading…
         </div>
       )}
 
       {!cases.isLoading && items.length === 0 && !creating && (
-        <div className="flex flex-col items-center gap-2 rounded-lg border border-border/60 py-16 text-center">
-          <Ticket className="h-6 w-6 text-muted-foreground" />
-          <p className="font-medium">No cases yet</p>
-          <p className="text-sm text-muted-foreground">
-            When you raise something with us, it will show up here.
-          </p>
+        <div className="rounded-lg border border-border bg-card">
+          <EmptyState
+            icon={<Ticket />}
+            title="No cases yet"
+            description="When you raise something with us, it will show up here."
+          />
         </div>
       )}
 
-      <div className="space-y-2">
-        {items.map((row) => (
-          <Link key={row.id} href={`/portal/support/cases/${row.id}`}>
-            <div className="rounded-lg border border-border/60 p-4 transition-colors hover:border-border hover:bg-muted/30">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="truncate font-medium">{row.title}</p>
-                  <p className="text-xs text-muted-foreground">
+      {items.length > 0 && (
+        <ul className="surface-highlight overflow-hidden rounded-lg border border-border bg-card">
+          {items.map((row) => (
+            <li key={row.id} className="border-b border-border last:border-b-0">
+              <Link
+                href={`/portal/support/cases/${row.id}`}
+                className="flex min-h-[52px] items-center gap-3 px-4 py-2 transition-colors hover:bg-elev-3"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] text-foreground">{row.title}</p>
+                  <p className="truncate text-[11px] tabular-nums text-fg-subtle">
                     {row.key} · opened {timeAgo(row.createdAt)}
                     {row.answered ? "" : " · awaiting our first reply"}
+                    {row.awaitingYou && <span className="text-warn"> · We are waiting on your reply.</span>}
                   </p>
                 </div>
                 <PortalStatusBadge status={row.status} />
-              </div>
-              {row.awaitingYou && (
-                <p className="mt-2 text-xs text-warn">We are waiting on your reply.</p>
-              )}
-            </div>
-          </Link>
-        ))}
-      </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

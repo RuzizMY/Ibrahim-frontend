@@ -16,12 +16,12 @@ import { useEffect, useMemo, useState } from "react";
 import Editor from "@monaco-editor/react";
 import { AlertTriangle, GitBranch, Loader2, RefreshCw, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
 import { useGitSync, useSaveWorkflowSource, useWorkflowSource } from "@/hooks/api/useWorkflows";
 import type { Workflow } from "@/lib/api/endpoints/workflows";
 import { IBRAHIM_MONACO_THEME, defineIbrahimTheme } from "@/lib/monaco-theme";
+import { StatusPill } from "@/components/ops";
 
 export function DslEditor({
   workflow,
@@ -80,36 +80,37 @@ export function DslEditor({
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0">
-      <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2 shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <Badge variant="outline" className="text-[10px]">
-            YAML · v{source.data?.version ?? workflow.version}
-          </Badge>
-          <span className="text-[11px] text-muted-foreground">{lineCount} lines</span>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-3 py-2 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2 tabular-nums text-[11px] text-fg-subtle">
+          <span>workflow.yaml</span>
+          <span className="text-fg-subtle/60">·</span>
+          <span>v{source.data?.version ?? workflow.version}</span>
+          <span className="text-fg-subtle/60">·</span>
+          <span>{lineCount} lines</span>
           {readOnly && (
-            <Badge variant="outline" className="border-warn text-warn text-[10px]">
-              <GitBranch className="mr-1 h-3 w-3" />
+            <StatusPill status="warn" className="gap-1">
+              <GitBranch className="size-3" />
               {(workflow.gitSource?.repo ?? "repo")}@{workflow.gitSource?.ref ?? "main"}
-            </Badge>
+            </StatusPill>
           )}
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex shrink-0 items-center gap-2">
           {readOnly ? (
             <Button variant="outline" size="sm" className="h-7" onClick={handleGitSync} disabled={gitSync.isPending}>
               {gitSync.isPending ? (
-                <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="mr-2 size-3.5 animate-spin" />
               ) : (
-                <RefreshCw className="mr-2 h-3.5 w-3.5" />
+                <RefreshCw className="mr-2 size-3.5" />
               )}
               Pull from repo
             </Button>
           ) : (
             <Button size="sm" className="h-7" onClick={handleSave} disabled={!changed || save.isPending}>
               {save.isPending ? (
-                <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="mr-2 size-3.5 animate-spin" />
               ) : (
-                <Save className="mr-2 h-3.5 w-3.5" />
+                <Save className="mr-2 size-3.5" />
               )}
               {changed ? "Apply to workflow" : "No changes"}
             </Button>
@@ -120,7 +121,7 @@ export function DslEditor({
       {/* The code pane reads the SAVED definition. Saying so beats silently
           showing a stale document while the canvas holds newer edits. */}
       {dirty && (
-        <div className="flex items-center justify-between gap-3 border-b border-warn/40 bg-warn/5 px-4 py-2 shrink-0">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-warn/12 px-3 py-2 sm:px-4">
           <p className="text-xs text-warn">
             The canvas has unsaved changes. This is the last saved definition.
           </p>
@@ -136,9 +137,9 @@ export function DslEditor({
       )}
 
       {readOnly && (
-        <div className="border-b border-border/60 bg-muted/30 px-4 py-2 text-[11px] text-muted-foreground shrink-0">
+        <div className="shrink-0 border-b border-border bg-elev-2 px-3 py-2 text-[11px] text-fg-subtle sm:px-4">
           This definition lives in{" "}
-          <span className="font-mono">
+          <span className="text-muted-foreground">
             {workflow.gitSource?.repo}:{workflow.gitSource?.path}
           </span>
           . Change it there and pull — the repository is the source of truth, so edits here would be
@@ -147,20 +148,20 @@ export function DslEditor({
       )}
 
       {warnings.length > 0 && (
-        <div className="border-b border-warn/40 bg-warn/5 px-4 py-2 shrink-0">
+        <div className="shrink-0 border-b border-border bg-warn/12 px-3 py-2 sm:px-4">
           {warnings.slice(0, 4).map((w) => (
-            <p key={w} className="text-[11px] text-warn flex items-start gap-1.5">
-              <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+            <p key={w} className="flex items-start gap-1.5 text-[11px] text-warn">
+              <AlertTriangle className="mt-0.5 size-3 shrink-0" />
               {w}
             </p>
           ))}
         </div>
       )}
 
-      <div className="flex-1 min-h-0">
+      <div className="min-h-0 flex-1 bg-card">
         {source.isLoading ? (
-          <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          <div className="flex h-full items-center justify-center text-xs text-fg-subtle">
+            <Loader2 className="mr-2 size-4 animate-spin" />
             Loading the definition…
           </div>
         ) : (
@@ -168,7 +169,7 @@ export function DslEditor({
             height="100%"
             defaultLanguage="yaml"
             theme={IBRAHIM_MONACO_THEME}
-              beforeMount={defineIbrahimTheme}
+            beforeMount={defineIbrahimTheme}
             value={value}
             onChange={(next) => setDraft(next ?? "")}
             options={{

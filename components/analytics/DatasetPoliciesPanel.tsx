@@ -415,7 +415,7 @@ export function DatasetPoliciesPanel({ datasetId }: { datasetId: string }) {
                   </p>
                   {simulate.data.rowFilter.length > 0 && (
                     <div className="space-y-1">
-                      <p className="text-xs uppercase text-muted-foreground">Rows</p>
+                      <p className="text-xs text-muted-foreground">Rows</p>
                       {simulate.data.rowFilter.map((filter, i) => (
                         <code key={i} className="block text-xs">
                           {describeFilter(filter as PolicyFilter)}
@@ -425,7 +425,7 @@ export function DatasetPoliciesPanel({ datasetId }: { datasetId: string }) {
                   )}
                   {simulate.data.maskedFields.length > 0 && (
                     <div>
-                      <p className="text-xs uppercase text-muted-foreground">Hidden columns</p>
+                      <p className="text-xs text-muted-foreground">Hidden columns</p>
                       <p className="text-xs">{simulate.data.maskedFields.join(", ")}</p>
                     </div>
                   )}

@@ -59,7 +59,7 @@ export function RelationTargetPicker({
       {value !== currentDatabaseId && (
         <button
           type="button"
-          className="rounded-md px-2 py-1 text-left text-sm hover:bg-muted"
+          className="rounded-md px-2 py-1 text-left text-sm hover:bg-elev-3"
           onClick={() => onChange(currentDatabaseId)}
         >
           Relate to this database
@@ -80,7 +80,7 @@ export function RelationTargetPicker({
                 type="button"
                 disabled={resolving !== null}
                 onClick={() => void pick(hit.id)}
-                className="flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-sm hover:bg-muted disabled:opacity-60"
+                className="flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-sm hover:bg-elev-3 disabled:opacity-60"
               >
                 <RowIcon icon={hit.icon} />
                 <span className="truncate">{hit.title || "Untitled"}</span>
@@ -93,7 +93,7 @@ export function RelationTargetPicker({
           )}
         </ul>
       )}
-      {error && <p className="px-1 text-xs text-destructive">{error}</p>}
+      {error && <p className="px-1 text-xs text-error">{error}</p>}
     </div>
   );
 }

@@ -202,7 +202,7 @@ export function TimelineView() {
       <div className="flex gap-3">
         <div
           className={cn(
-            "min-w-0 flex-1 overflow-auto rounded-md border border-border/60",
+            "min-w-0 flex-1 overflow-auto rounded-md border border-border",
             inline ? "max-h-[28rem]" : "max-h-[calc(100vh-16rem)]",
           )}
         >
@@ -220,8 +220,8 @@ export function TimelineView() {
             }}
           >
             {/* header */}
-            <div className="sticky top-0 z-20 flex border-b border-border/60 bg-background">
-              <div className="sticky left-0 z-10 shrink-0 border-r border-border/60 bg-background px-2 py-1.5 text-xs font-medium text-muted-foreground" style={{ width: NAME_W }}>
+            <div className="sticky top-0 z-20 flex border-b border-border bg-background">
+              <div className="sticky left-0 z-10 shrink-0 border-r border-border bg-background px-2 py-1.5 text-xs font-medium text-muted-foreground" style={{ width: NAME_W }}>
                 Name
               </div>
               <div className="relative h-8" style={{ width: trackWidth }}>
@@ -230,7 +230,7 @@ export function TimelineView() {
                     key={t.key}
                     className={cn(
                       "absolute top-0 flex h-full items-end border-l pb-1 pl-1 text-[11px] whitespace-nowrap",
-                      t.major ? "border-border text-foreground/80" : "border-border/40 text-muted-foreground",
+                      t.major ? "border-border text-foreground/80" : "border-border text-muted-foreground",
                     )}
                     style={{ left: t.offset * pxPerDay, width: zoom === "day" ? pxPerDay : undefined }}
                   >
@@ -257,9 +257,9 @@ export function TimelineView() {
               const span = spanOf(row);
               const geo = span ? barGeometry(span, start, days, pxPerDay) : null;
               return (
-                <div key={row.id} className="group/tl flex border-b border-border/30" style={{ height: ROW_H }}>
+                <div key={row.id} className="group/tl flex border-b border-border" style={{ height: ROW_H }}>
                   <div
-                    className="sticky left-0 z-10 flex shrink-0 items-center gap-1.5 truncate border-r border-border/60 bg-background px-2 text-sm"
+                    className="sticky left-0 z-10 flex shrink-0 items-center gap-1.5 truncate border-r border-border bg-background px-2 text-sm"
                     style={{ width: NAME_W }}
                   >
                     <RowIcon icon={row.icon} />
@@ -331,7 +331,7 @@ export function TimelineView() {
                 }}
                 onDragEnd={() => setDropping(null)}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-md border border-border/60 bg-card px-2 py-1 text-sm",
+                  "flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 text-sm",
                   editable && "cursor-grab",
                 )}
               >

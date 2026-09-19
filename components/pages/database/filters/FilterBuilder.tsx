@@ -114,7 +114,7 @@ function GroupBody({
         <div key={i} className="grid grid-cols-[3.75rem_1fr] items-start gap-1.5">
           <div className="pt-0.5">{lead(i)}</div>
           {isGroup(node) ? (
-            <div className="rounded-md border border-border/70 bg-muted/20 p-1.5">
+            <div className="rounded-md border border-border bg-elev-2 p-1.5">
               <GroupBody
                 databaseId={databaseId}
                 root={root}

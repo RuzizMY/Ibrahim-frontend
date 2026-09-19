@@ -8,8 +8,8 @@
 // carries a value and nothing else.
 
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Filter, Plus, Trash2 } from "lucide-react";
+import { EmptyState } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -77,10 +77,10 @@ function FilterForm({
   const set = (patch: Partial<DashboardFilter>) => onChange({ ...value, ...patch });
 
   return (
-    <div className="space-y-3 rounded-md border border-border p-3">
+    <div className="space-y-3 rounded-lg border border-border bg-elev-2 p-3.5">
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label className="text-xs">Label</Label>
+          <Label className="text-[11px] font-normal text-fg-subtle">Label</Label>
           <Input
             value={value.label}
             onChange={(e) => set({ label: e.target.value })}
@@ -89,7 +89,7 @@ function FilterForm({
           />
         </div>
         <div className="space-y-1.5">
-          <Label className="text-xs">Dataset</Label>
+          <Label className="text-[11px] font-normal text-fg-subtle">Dataset</Label>
           <Select
             value={value.datasetId || null}
             onValueChange={(v) => set({ datasetId: v ?? "", field: "" })}
@@ -110,7 +110,7 @@ function FilterForm({
 
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label className="text-xs">Field</Label>
+          <Label className="text-[11px] font-normal text-fg-subtle">Field</Label>
           <Select
             value={value.field || null}
             onValueChange={(v) => {
@@ -137,7 +137,7 @@ function FilterForm({
           </Select>
         </div>
         <div className="space-y-1.5">
-          <Label className="text-xs">Control</Label>
+          <Label className="text-[11px] font-normal text-fg-subtle">Control</Label>
           <Select value={value.kind} onValueChange={(v) => set({ kind: (v as FilterKind) ?? "dropdown" })}>
             <SelectTrigger className="h-8 w-full text-xs">
               <SelectValue />
@@ -154,7 +154,7 @@ function FilterForm({
       </div>
 
       <div className="space-y-1.5">
-        <Label className="text-xs">Applies to</Label>
+        <Label className="text-[11px] font-normal text-fg-subtle">Applies to</Label>
         <Select
           value={value.scope.type}
           onValueChange={(v) => {
@@ -217,8 +217,8 @@ function FilterForm({
                       })
                     }
                     className={cn(
-                      "cursor-pointer rounded-md border px-2 py-1 text-[11px] transition-colors",
-                      on ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted",
+                      "cursor-pointer rounded-md border px-2 py-1 text-[11px] transition-colors duration-200",
+                      on ? "border-border-strong bg-elev-3 text-foreground" : "border-border text-fg-subtle hover:text-foreground",
                     )}
                   >
                     {panel.title || panel.id.slice(0, 6)}
@@ -230,7 +230,7 @@ function FilterForm({
         )}
       </div>
 
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-[11px] text-fg-subtle">
         Values come from the field itself — the control lists what the data actually contains, so it
         stays right as the data changes.
       </p>
@@ -288,23 +288,26 @@ export function FilterEditor({
 
         <div className="max-h-[55vh] space-y-3 overflow-y-auto pr-1">
           {draft.length === 0 && (
-            <p className="py-6 text-center text-xs text-muted-foreground">
-              No filters yet. Add one to let readers narrow this dashboard without editing it.
-            </p>
+            <EmptyState
+              className="py-8"
+              icon={<Filter />}
+              title="No filters yet"
+              description="Add one to let readers narrow this dashboard without editing it."
+            />
           )}
           {draft.map((filter, index) => (
             <div key={filter.id} className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <Badge variant="outline" className="text-[10px]">
+                <p className="truncate text-xs font-medium text-foreground">
                   {filter.label || "Untitled filter"}
-                </Badge>
+                </p>
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="text-destructive"
+                  className="text-error"
                   onClick={() => setDraft((current) => current.filter((_, i) => i !== index))}
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="size-3.5" />
                 </Button>
               </div>
               <FilterForm
@@ -317,14 +320,14 @@ export function FilterEditor({
             </div>
           ))}
           <Button variant="outline" size="sm" onClick={add}>
-            <Plus className="mr-2 h-4 w-4" />
+            <Plus className="mr-2 size-4" />
             Add filter
           </Button>
         </div>
 
         <DialogFooter>
           {incomplete.length > 0 && (
-            <span className="mr-auto text-[11px] text-warn">
+            <span className="mr-auto tabular-nums text-[11px] text-warn">
               {incomplete.length} filter{incomplete.length > 1 ? "s" : ""} still needs a dataset and a field
             </span>
           )}

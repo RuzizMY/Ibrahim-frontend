@@ -5,18 +5,20 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Inbox, Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { QueryState } from "@/components/api/QueryState";
+import { FilterChips, Frame, Meta, StatusDot } from "@/components/ops";
 import { useSupportCases } from "@/hooks/api/useSupport";
 import {
   CaseFormSheet,
   CaseStatusBadge,
   PriorityBadge,
   SlaBadge,
+  STATUS_TONE,
+  SupportHeader,
   TYPE_LABEL,
   timeAgo,
   useMemberNames,
+  useWorkspaceSlug,
   worstSla,
 } from "@/components/support/shared";
 import type { CaseListFilters, SupportCase } from "@/lib/api/endpoints/support";
@@ -42,6 +44,7 @@ export default function SupportInboxPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const userId = useAuthStore((s) => s.user?.id);
   const names = useMemberNames();
+  const slug = useWorkspaceSlug();
 
   // one open-cases fetch, filtered client-side per queue — the queues are views
   // over the same working set, not separate searches. Search, column filters and
@@ -84,81 +87,87 @@ export default function SupportInboxPage() {
   }, [items, userId]);
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Inbox</h1>
-          <p className="text-sm text-muted-foreground">Open cases across every channel.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => void cases.refetch()}>
-            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${cases.isFetching ? "animate-spin" : ""}`} />
-            Refresh
-          </Button>
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus className="mr-1.5 h-4 w-4" />
-            New case
-          </Button>
-        </div>
-      </div>
+    <div className="space-y-3 p-6">
+      <SupportHeader
+        eyebrow="support · inbox"
+        title="Inbox"
+        description="Open cases across every channel."
+        actions={
+          <>
+            <Button variant="outline" size="sm" onClick={() => void cases.refetch()}>
+              <RefreshCw className={`size-3.5 ${cases.isFetching ? "animate-spin" : ""}`} />
+              Refresh
+            </Button>
+            <Button size="sm" className="cta" onClick={() => setCreateOpen(true)}>
+              <Plus className="size-4" />
+              New case
+            </Button>
+          </>
+        }
+      />
 
       <CaseSearchBar query={query} />
 
-      <Tabs value={queue} onValueChange={(v) => setQueue((v as QueueKey) ?? "all")}>
-        <TabsList>
-          {QUEUES.map((q) => (
-            <TabsTrigger key={q.key} value={q.key}>
-              {q.label}
-              <span className="ml-1.5 text-xs text-muted-foreground">{counts[q.key] ?? 0}</span>
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-
-      <Card>
-        <CardContent className="p-0">
-          <QueryState
-            isLoading={cases.isLoading}
-            isError={cases.isError}
-            error={cases.error}
-            isEmpty={filtered.length === 0}
-            emptyIcon={Inbox}
-            emptyTitle="Queue is clear"
-            emptyText="No cases match this view."
-            onRetry={() => cases.refetch()}
-            className="p-6"
-          >
-            <div className="divide-y divide-border/60">
-              {filtered.map((c: SupportCase) => (
+      <Frame
+        crumbs={[slug, "support", "inbox"]}
+        right={<Meta parts={[`${filtered.length} shown`, "newest first"]} />}
+        bodyClassName="p-0 sm:p-0 space-y-0"
+      >
+        <FilterChips<QueueKey>
+          className="flex-wrap"
+          value={queue}
+          onChange={setQueue}
+          options={QUEUES.map((q) => ({ value: q.key, label: q.label, count: counts[q.key] ?? 0 }))}
+        />
+        <QueryState
+          isLoading={cases.isLoading}
+          isError={cases.isError}
+          error={cases.error}
+          isEmpty={filtered.length === 0}
+          emptyIcon={Inbox}
+          emptyTitle="Queue is clear"
+          emptyText="No cases match this view."
+          onRetry={() => cases.refetch()}
+          className="p-6"
+        >
+          <ul className="p-2">
+            {filtered.map((c: SupportCase) => (
+              <li key={c.id}>
                 <Link
-                  key={c.id}
                   href={`/support/cases/${c.id}`}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 hover:bg-muted/50"
+                  className="group flex min-h-[52px] items-center gap-3 rounded-md px-2 py-1.5 transition-colors duration-200 hover:bg-elev-3"
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs text-muted-foreground">{c.key}</span>
-                      <span className="truncate text-sm font-medium">{c.title}</span>
-                    </div>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {TYPE_LABEL[c.type]} · opened {timeAgo(c.createdAt)} ·{" "}
-                      {c.assigneeId ? (names.get(c.assigneeId) ?? "assigned") : "unassigned"}
-                      {c.firstResponseDueAt && !c.firstResponseAt
-                        ? ` · first response due ${timeAgo(c.firstResponseDueAt)}`
-                        : ""}
+                  <StatusDot status={STATUS_TONE[c.status] ?? "neutral"} />
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-center gap-2">
+                      <span className="shrink-0 tabular-nums text-[11px] text-fg-subtle">{c.key}</span>
+                      <span className="truncate text-[13px] text-foreground transition-colors group-hover:text-primary">
+                        {c.title}
+                      </span>
                     </p>
+                    <Meta
+                      className="block truncate"
+                      parts={[
+                        TYPE_LABEL[c.type],
+                        `opened ${timeAgo(c.createdAt)}`,
+                        c.assigneeId ? (names.get(c.assigneeId) ?? "assigned") : "unassigned",
+                        c.firstResponseDueAt && !c.firstResponseAt
+                          ? `first response due ${timeAgo(c.firstResponseDueAt)}`
+                          : null,
+                      ]}
+                    />
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="hidden shrink-0 items-center gap-2 sm:flex">
                     <SlaBadge state={worstSla(c)} />
                     <PriorityBadge priority={c.priority} />
-                    <CaseStatusBadge status={c.status} />
                   </div>
+                  <CaseStatusBadge status={c.status} className="shrink-0" />
                 </Link>
-              ))}
-            </div>
-          </QueryState>
-        </CardContent>
-      </Card>
+              </li>
+            ))}
+          </ul>
+        </QueryState>
+      </Frame>
 
       <CaseFormSheet open={createOpen} onOpenChange={setCreateOpen} />
     </div>

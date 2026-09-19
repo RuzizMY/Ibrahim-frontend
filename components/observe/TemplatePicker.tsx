@@ -5,7 +5,7 @@
 // twenty PromQL expressions and pointing at a Prometheus URL.
 
 import { useMemo, useState } from "react";
-import { Badge } from "@/components/ui/badge";
+import { Pill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { QueryState } from "@/components/api/QueryState";
@@ -80,10 +80,10 @@ export function TemplatePicker({
   return (
     <div className={cn("space-y-3", className)}>
       <div className="relative">
-        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+        <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
         <Input
           placeholder="Search templates..."
-          className="pl-8 h-8 bg-muted/50 text-xs"
+          className="h-8 pl-7 text-xs"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -99,24 +99,24 @@ export function TemplatePicker({
         emptyText="No dashboard templates are available."
         onRetry={() => q.refetch()}
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {allowNone && (
             <button
               type="button"
               onClick={() => onSelect(null)}
               className={cn(
-                "text-left rounded-lg border p-3 transition-colors",
+                "rounded-lg border p-3 text-left transition-colors duration-200",
                 value === null
-                  ? "border-primary bg-primary/5"
-                  : "border-border/60 hover:border-border",
+                  ? "border-primary/60 bg-elev-3"
+                  : "border-border bg-elev-2 hover:border-border-strong hover:bg-elev-3",
               )}
             >
               <div className="flex items-center gap-2">
-                <LayoutTemplate className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm font-semibold">Start from scratch</span>
-                {value === null && <Check className="h-3.5 w-3.5 text-primary ml-auto" />}
+                <LayoutTemplate className="size-4 text-fg-subtle" />
+                <span className="text-xs font-medium text-foreground">Start from scratch</span>
+                {value === null && <Check className="ml-auto size-3.5 text-primary" />}
               </div>
-              <p className="text-[11px] text-muted-foreground mt-1">
+              <p className="mt-1 text-[11px] text-fg-subtle">
                 Define your own metrics and build panels by hand.
               </p>
             </button>
@@ -131,35 +131,22 @@ export function TemplatePicker({
                 type="button"
                 onClick={() => onSelect(t.id)}
                 className={cn(
-                  "text-left rounded-lg border p-3 transition-colors",
-                  selected ? "border-primary bg-primary/5" : "border-border/60 hover:border-border",
+                  "rounded-lg border p-3 text-left transition-colors duration-200",
+                  selected
+                    ? "border-primary/60 bg-elev-3"
+                    : "border-border bg-elev-2 hover:border-border-strong hover:bg-elev-3",
                 )}
               >
                 <div className="flex items-center gap-2">
-                  <Icon className="h-4 w-4 text-muted-foreground shrink-0" />
-                  <span className="text-sm font-semibold truncate">{t.name}</span>
-                  {selected && <Check className="h-3.5 w-3.5 text-primary ml-auto shrink-0" />}
+                  <Icon className="size-4 shrink-0 text-fg-subtle" />
+                  <span className="truncate text-xs font-medium text-foreground">{t.name}</span>
+                  {selected && <Check className="ml-auto size-3.5 shrink-0 text-primary" />}
                 </div>
-                <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">{t.description}</p>
-                <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-                  <Badge
-                    variant="outline"
-                    className="text-[10px] h-4 px-1.5 border-border/60 text-muted-foreground"
-                  >
-                    {DRIVER_LABEL[t.driver]}
-                  </Badge>
-                  <Badge
-                    variant="outline"
-                    className="text-[10px] h-4 px-1.5 border-border/60 text-muted-foreground"
-                  >
-                    {t.metricCount} metrics
-                  </Badge>
-                  <Badge
-                    variant="outline"
-                    className="text-[10px] h-4 px-1.5 border-border/60 text-muted-foreground"
-                  >
-                    {t.panelCount} panels
-                  </Badge>
+                <p className="mt-1 line-clamp-2 text-[11px] text-fg-subtle">{t.description}</p>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <Pill className="px-2 py-0 text-[11px] tabular-nums">{DRIVER_LABEL[t.driver]}</Pill>
+                  <Pill className="px-2 py-0 text-[11px] tabular-nums">{t.metricCount} metrics</Pill>
+                  <Pill className="px-2 py-0 text-[11px] tabular-nums">{t.panelCount} panels</Pill>
                 </div>
               </button>
             );
@@ -167,7 +154,7 @@ export function TemplatePicker({
         </div>
 
         {items.length === 0 && (
-          <p className="text-xs text-muted-foreground py-4 text-center">
+          <p className="py-4 text-center text-xs text-fg-subtle">
             No template matches {search ? `"${search}"` : "this source type"}.
           </p>
         )}

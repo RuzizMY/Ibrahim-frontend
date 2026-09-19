@@ -4,10 +4,7 @@
 // Credentials are written to the backend vault; responses are masked.
 
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
 import {
   Cloud,
   Eye,
@@ -25,7 +22,8 @@ import {
   useRevealCloudAccount,
 } from "@/hooks/api/useCloudAccounts";
 import type { CloudAccount } from "@/lib/api/endpoints/cloud-accounts";
-import { CLOUD_PROVIDERS, CLOUD_STATUS_DOT } from "@/components/cloud/shared";
+import { CLOUD_PROVIDERS } from "@/components/cloud/shared";
+import { EmptyState, Pill, StatusDot, StatusPill, statusTone } from "@/components/ops";
 import { CloudConnectForm } from "@/components/cloud/CloudConnectForm";
 
 export function CloudAccountRow({ account }: { account: CloudAccount }) {
@@ -42,12 +40,15 @@ export function CloudAccountRow({ account }: { account: CloudAccount }) {
   };
 
   return (
-    <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-2">
-      <div className="flex items-center gap-2">
-        <div className={cn("h-2 w-2 rounded-full shrink-0", CLOUD_STATUS_DOT[account.status] ?? "bg-warn")} />
-        <span className="text-xs font-semibold text-foreground truncate">{account.name}</span>
-        <Badge className={cn("text-[10px] border shrink-0", spec?.badge)}>{spec?.label ?? account.provider}</Badge>
+    <div className="space-y-2.5 rounded-lg border border-border bg-elev-2 p-3.5">
+      <div className="flex items-center gap-2.5">
+        <StatusDot status={statusTone(account.status)} />
+        <span className="truncate text-[13px] font-medium text-foreground">{account.name}</span>
+        <Pill className="shrink-0 px-2 py-0 text-[11px]">{spec?.label ?? account.provider}</Pill>
         <div className="ml-auto flex items-center gap-1">
+          <StatusPill status={statusTone(account.status)} className="mr-1 hidden w-[74px] justify-center sm:inline-flex">
+            {account.status}
+          </StatusPill>
           <Button
             variant="ghost"
             size="sm"
@@ -55,54 +56,55 @@ export function CloudAccountRow({ account }: { account: CloudAccount }) {
             disabled={testM.isPending}
             onClick={() => testM.mutate(account.id)}
           >
-            {testM.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : "Test"}
+            {testM.isPending ? <Loader2 className="size-3 animate-spin" /> : "Test"}
           </Button>
           <Button
             variant="ghost"
             size="sm"
-            className="h-6 px-2 text-[11px] gap-1"
+            className="h-6 gap-1 px-2 text-[11px]"
             disabled={revealM.isPending}
             onClick={handleReveal}
           >
-            {revealM.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : show ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+            {revealM.isPending ? <Loader2 className="size-3 animate-spin" /> : show ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
             {show ? "Hide" : "Reveal"}
           </Button>
           <Button
             variant="ghost"
             size="icon"
-            className="h-6 w-6 text-muted-foreground hover:text-destructive"
+            className="size-6 text-fg-subtle hover:bg-error/12 hover:text-error"
+            aria-label="Delete account"
             onClick={() => {
               if (window.confirm(`Delete cloud account "${account.name}"? Stored credentials are removed from the vault.`)) {
                 deleteM.mutate(account.id);
               }
             }}
           >
-            <Trash2 className="h-3 w-3" />
+            <Trash2 className="size-3" />
           </Button>
         </div>
       </div>
 
       {account.statusMessage && (
-        <div className="text-[10px] text-muted-foreground">{account.statusMessage}</div>
+        <p className="text-[11px] text-fg-subtle">{account.statusMessage}</p>
       )}
 
       {/* Masked secret keys */}
       <div className="flex flex-wrap gap-1">
         {Object.keys(account.secrets).map((k) => (
-          <span key={k} className="text-[10px] font-mono bg-muted px-1.5 py-0.5 rounded text-muted-foreground flex items-center gap-1">
-            <KeyRound className="h-2.5 w-2.5" /> {k}: ••••
+          <span key={k} className="inline-flex items-center gap-1 rounded-md bg-elev-3 px-1.5 py-0.5 text-[11px] text-muted-foreground">
+            <KeyRound className="size-3 text-fg-subtle" /> {k}: ••••
           </span>
         ))}
       </div>
 
       {/* Revealed plaintext */}
       {show && revealed && (
-        <div className="rounded-md border border-warn/30 bg-warn/5 p-2 space-y-1">
-          <div className="flex items-center gap-1 text-[10px] text-warn font-semibold uppercase tracking-wider">
-            <ShieldCheck className="h-3 w-3" /> Revealed credentials
+        <div className="space-y-1 rounded-md bg-warn/12 p-2.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-warn">
+            <ShieldCheck className="size-3" /> Revealed credentials
           </div>
           {Object.entries(revealed).map(([k, v]) => (
-            <div key={k} className="text-[11px] font-mono break-all">
+            <div key={k} className="break-all font-mono text-[11px]">
               <span className="text-muted-foreground">{k}:</span>{" "}
               <span className="text-foreground">{v}</span>
             </div>
@@ -119,42 +121,40 @@ export function CloudAccountsModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/60 backdrop-blur-sm">
-      <Card className="w-[760px] max-h-[86vh] flex flex-col bg-card border border-border shadow-2xl overflow-hidden">
+      <div className="surface-highlight flex max-h-[86vh] w-[760px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border border-border bg-card">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
-          <div className="flex items-center gap-2">
-            <Cloud className="h-4 w-4 text-primary" />
+        <div className="flex shrink-0 items-center justify-between border-b border-border px-5 py-4">
+          <div className="flex items-center gap-2.5">
+            <Cloud className="size-4 text-fg-subtle" />
             <div>
-              <div className="text-sm font-semibold">Cloud Accounts</div>
-              <div className="text-xs text-muted-foreground">Connect provider credentials to view resources &amp; billing</div>
+              <div className="text-sm font-semibold text-foreground">Cloud accounts</div>
+              <div className="text-[13px] text-muted-foreground">Connect provider credentials to view resources &amp; billing</div>
             </div>
           </div>
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onClose}>
-            <X className="h-4 w-4" />
+          <Button variant="ghost" size="icon" className="size-7" aria-label="Close" onClick={onClose}>
+            <X className="size-4" />
           </Button>
         </div>
 
-        <div className="flex flex-1 min-h-0 overflow-hidden">
+        <div className="flex min-h-0 flex-1 overflow-hidden">
           {/* Connect form */}
-          <div className="w-[380px] shrink-0 border-r border-border overflow-y-auto p-4 space-y-4">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Connect new</div>
+          <div className="w-[380px] shrink-0 space-y-4 overflow-y-auto border-r border-border p-4">
+            <div className="text-xs font-medium text-foreground">Connect new</div>
             <CloudConnectForm />
           </div>
 
           {/* Connected list */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-2">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-              Connected ({accounts.length})
+          <div className="flex-1 space-y-2 overflow-y-auto p-4">
+            <div className="mb-1 flex items-center justify-between text-xs">
+              <span className="font-medium text-foreground">Connected</span>
+              <span className="tabular-nums text-[11px] text-fg-subtle">{accounts.length}</span>
             </div>
             {isLoading ? (
-              <div className="flex items-center justify-center h-40 text-muted-foreground">
-                <Loader2 className="h-5 w-5 animate-spin" />
+              <div className="flex h-40 items-center justify-center text-fg-subtle">
+                <Loader2 className="size-5 animate-spin" />
               </div>
             ) : accounts.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-40 text-muted-foreground">
-                <Cloud className="h-8 w-8 mb-2 opacity-30" />
-                <div className="text-xs">No cloud accounts connected yet</div>
-              </div>
+              <EmptyState icon={<Cloud />} title="No cloud accounts connected yet" className="py-10" />
             ) : (
               accounts.map((acc) => <CloudAccountRow key={acc.id} account={acc} />)
             )}
@@ -162,10 +162,10 @@ export function CloudAccountsModal({ onClose }: { onClose: () => void }) {
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end px-5 py-3 border-t border-border shrink-0 bg-muted/20">
+        <div className="flex shrink-0 items-center justify-end border-t border-border bg-elev-2 px-5 py-3">
           <Button size="sm" className="h-7 text-xs" onClick={onClose}>Done</Button>
         </div>
-      </Card>
+      </div>
     </div>
   );
 }

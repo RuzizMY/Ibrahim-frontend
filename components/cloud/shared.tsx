@@ -3,7 +3,6 @@
 // Shared cloud-account primitives used by /cloud, /cost and /topology.
 // Extracted from the old monolithic /architecture page.
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Cloud, Plus } from "lucide-react";
@@ -15,6 +14,8 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
+import { areaStops, chartLine, chartTooltip } from "@/lib/chart-theme";
+import { EmptyState } from "@/components/ops";
 import type {
   CloudAccount,
   CloudAccountProvider,
@@ -31,11 +32,17 @@ export type CloudProviderSpec = {
   secrets: CloudField[];
 };
 
+/**
+ * A provider is not a state, so its tag is neutral (STYLING_WEB.md §2.2) — the
+ * `badge` field stays so callers keep one place to read it from.
+ */
+const PROVIDER_TAG = "border-border bg-elev-2 text-muted-foreground";
+
 export const CLOUD_PROVIDERS: CloudProviderSpec[] = [
   {
     key: "aws",
     label: "AWS",
-    badge: "border-warn/50 text-warn bg-warn/10",
+    badge: PROVIDER_TAG,
     config: [{ key: "region", label: "Default Region", placeholder: "us-east-1" }],
     secrets: [
       { key: "accessKeyId", label: "Access Key ID", placeholder: "AKIA…" },
@@ -46,14 +53,14 @@ export const CLOUD_PROVIDERS: CloudProviderSpec[] = [
   {
     key: "gcp",
     label: "Google Cloud",
-    badge: "border-sky-500/50 text-sky-400 bg-sky-500/10",
+    badge: PROVIDER_TAG,
     config: [{ key: "projectId", label: "Project ID", placeholder: "my-project-123" }],
     secrets: [{ key: "serviceAccountJson", label: "Service Account JSON", placeholder: '{ "type": "service_account", … }', textarea: true }],
   },
   {
     key: "azure",
     label: "Azure",
-    badge: "border-blue-500/50 text-blue-400 bg-blue-500/10",
+    badge: PROVIDER_TAG,
     config: [{ key: "subscriptionId", label: "Subscription ID", placeholder: "0000-0000-…" }],
     secrets: [
       { key: "tenantId", label: "Tenant ID" },
@@ -64,21 +71,21 @@ export const CLOUD_PROVIDERS: CloudProviderSpec[] = [
   {
     key: "digitalocean",
     label: "DigitalOcean",
-    badge: "border-cyan-500/50 text-cyan-400 bg-cyan-500/10",
+    badge: PROVIDER_TAG,
     config: [],
     secrets: [{ key: "token", label: "API Token", placeholder: "dop_v1_…" }],
   },
   {
     key: "linode",
     label: "Linode",
-    badge: "border-green-500/50 text-green-400 bg-green-500/10",
+    badge: PROVIDER_TAG,
     config: [],
     secrets: [{ key: "token", label: "API Token" }],
   },
   {
     key: "cloudflare",
     label: "Cloudflare",
-    badge: "border-orange-500/50 text-orange-400 bg-orange-500/10",
+    badge: PROVIDER_TAG,
     config: [{ key: "accountId", label: "Account ID" }],
     secrets: [{ key: "apiToken", label: "API Token" }],
   },
@@ -86,7 +93,7 @@ export const CLOUD_PROVIDERS: CloudProviderSpec[] = [
 
 export const CLOUD_STATUS_DOT: Record<string, string> = {
   connected: "bg-ok",
-  error: "bg-destructive",
+  error: "bg-error",
   unknown: "bg-warn",
 };
 
@@ -94,23 +101,21 @@ export const CLOUD_STATUS_DOT: Record<string, string> = {
 // ─── Primitives ───────────────────────────────────────────────────────────────
 
 export function MiniChart({ data, color }: { data: { t: string; v: number }[]; color: string }) {
+  const gradId = `grad-${color.replace(/[^a-z0-9]/gi, "")}`;
   return (
     <ResponsiveContainer width="100%" height={60}>
       <AreaChart data={data} margin={{ top: 2, right: 2, left: -20, bottom: 0 }}>
         <defs>
-          <linearGradient id={`grad-${color.replace(/[^a-z0-9]/gi, "")}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor={color} stopOpacity={0.3} />
-            <stop offset="95%" stopColor={color} stopOpacity={0} />
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            {areaStops(color).map((s) => (
+              <stop key={s.offset} offset={s.offset} stopColor={s.color} stopOpacity={s.opacity} />
+            ))}
           </linearGradient>
         </defs>
         <XAxis dataKey="t" hide />
         <YAxis hide domain={[0, 100]} />
-        <Tooltip
-          contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)", fontSize: 10, borderRadius: 6 }}
-          itemStyle={{ color: "var(--foreground)" }}
-          labelStyle={{ color: "var(--muted-foreground)" }}
-        />
-        <Area type="monotone" dataKey="v" stroke={color} strokeWidth={1.5} fill={`url(#grad-${color.replace(/[^a-z0-9]/gi, "")})`} dot={false} />
+        <Tooltip {...chartTooltip} />
+        <Area type="monotone" dataKey="v" stroke={color} {...chartLine} fill={`url(#${gradId})`} />
       </AreaChart>
     </ResponsiveContainer>
   );
@@ -144,17 +149,17 @@ export function AccountPicker({
         return (
           <button
             key={a.id}
+            type="button"
+            aria-pressed={active}
             onClick={() => onSelect(a.id)}
             className={cn(
-              "flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium border transition-colors",
-              active
-                ? "bg-primary/10 text-primary border-primary/30"
-                : "border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/50",
+              "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition-colors duration-200",
+              active ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
             )}
           >
-            <span className={cn("h-1.5 w-1.5 rounded-full", CLOUD_STATUS_DOT[a.status] ?? "bg-warn")} />
-            <span className="truncate max-w-[120px]">{a.name}</span>
-            <Badge className={cn("text-[9px] border px-1 py-0", spec?.badge)}>{spec?.label ?? a.provider}</Badge>
+            <span className={cn("size-1.5 shrink-0 rounded-full", CLOUD_STATUS_DOT[a.status] ?? "bg-warn")} />
+            <span className="max-w-[120px] truncate">{a.name}</span>
+            <span className="text-[11px] text-fg-subtle">{spec?.label ?? a.provider}</span>
           </button>
         );
       })}
@@ -164,17 +169,17 @@ export function AccountPicker({
 
 export function NoCloudAccounts({ hint, onConnect }: { hint: string; onConnect?: () => void }) {
   return (
-    <div className="p-4">
-      <div className="flex flex-col items-center justify-center h-48 text-center text-muted-foreground">
-        <Cloud className="h-9 w-9 mb-3 opacity-30" />
-        <div className="text-sm font-medium text-foreground">No cloud account connected</div>
-        <div className="text-[11px] mt-1 max-w-[220px] leading-relaxed">{hint}</div>
-        {onConnect && (
-          <Button size="sm" className="mt-3 h-7 gap-1.5 text-xs" onClick={onConnect}>
-            <Plus className="h-3.5 w-3.5" /> Connect cloud account
+    <EmptyState
+      icon={<Cloud />}
+      title="No cloud account connected"
+      description={hint}
+      action={
+        onConnect && (
+          <Button size="sm" onClick={onConnect}>
+            <Plus className="size-3.5" /> Connect cloud account
           </Button>
-        )}
-      </div>
-    </div>
+        )
+      }
+    />
   );
 }

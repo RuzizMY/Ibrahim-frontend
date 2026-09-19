@@ -16,10 +16,8 @@
 //   - **Managed rulesets are never edited, only overridden.** They belong to
 //     Cloudflare; the panel exposes on/off and an action override, nothing else.
 
-import { useMemo, useState } from "react";
-import { Badge } from "@/components/ui/badge";
+import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -38,6 +36,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { EmptyState, FilterChips, Frame, Meta, Pill, StatusPill, type Status } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import {
@@ -71,7 +70,7 @@ import {
   Shield,
   Trash2,
 } from "lucide-react";
-import { CF_ACCENT } from "./shared";
+import { INLINE_CHIPS, Notice } from "./shared";
 
 /** What each action does, in the words a user needs before choosing it. */
 const ACTION_HELP: Record<string, string> = {
@@ -84,7 +83,7 @@ const ACTION_HELP: Record<string, string> = {
 };
 
 const ACTION_TONE: Record<string, string> = {
-  block: "text-destructive",
+  block: "text-error",
   challenge: "text-warn",
   js_challenge: "text-warn",
   managed_challenge: "text-warn",
@@ -125,66 +124,80 @@ function toDraft(rule: CfRule): RuleWrite {
   };
 }
 
-export function FirewallPanel({ accountId, zoneId }: { accountId: string; zoneId: string }) {
+export function FirewallPanel({
+  accountId,
+  zoneId,
+  crumbs,
+}: {
+  accountId: string;
+  zoneId: string;
+  /** Frame breadcrumb prefix; defaults to `cloudflare / firewall`. */
+  crumbs?: ReactNode[];
+}) {
   const query = useCloudflareRules(accountId, zoneId);
   const [phaseId, setPhaseId] = useState<CfRulePhaseId>("http_request_firewall_custom");
 
   const phases = query.data?.phases ?? [];
   const phase = phases.find((p) => p.phase === phaseId);
+  const base = crumbs ?? ["cloudflare", "firewall"];
 
   return (
-    <div className="space-y-6">
-      <QueryState
-        isLoading={query.isLoading}
-        isError={query.isError}
-        error={query.error}
-        onRetry={() => query.refetch()}
-      >
-        {phases.length > 0 && (
-          <div className="space-y-6">
-            <div className="flex flex-wrap gap-0.5 rounded-md bg-muted p-0.5 w-fit">
-              {phases.map((p) => (
-                <button
-                  key={p.phase}
-                  onClick={() => setPhaseId(p.phase)}
-                  className={cn(
-                    "rounded px-2.5 py-1 text-xs transition-all",
-                    phaseId === p.phase
-                      ? "bg-background text-foreground shadow-sm"
-                      : "text-muted-foreground",
-                  )}
-                >
-                  {p.label}
-                  {p.rules.length > 0 && (
-                    <span className="ml-1.5 text-muted-foreground">{p.rules.length}</span>
-                  )}
-                </button>
-              ))}
-            </div>
-
-            {phase?.unavailable ? (
-              <Card>
-                <CardContent className="flex flex-col items-center gap-2 py-14 text-center">
-                  <EyeOff className="h-7 w-7 text-muted-foreground" />
-                  <p className="text-sm font-medium">{phase.label} could not be read</p>
-                  <p className="max-w-md text-xs text-muted-foreground">{phase.unavailable}</p>
-                </CardContent>
-              </Card>
-            ) : phase?.replaceable ? (
-              <RuleEditor
-                key={`${phase.phase}:${phase.version ?? "new"}`}
-                accountId={accountId}
-                zoneId={zoneId}
-                phase={phase}
+    <div className="space-y-3">
+      <Frame crumbs={[...base, phase?.label.toLowerCase() ?? "rules"]}>
+        <QueryState
+          isLoading={query.isLoading}
+          isError={query.isError}
+          error={query.error}
+          onRetry={() => query.refetch()}
+        >
+          {phases.length > 0 && (
+            <div className="space-y-3">
+              <FilterChips
+                options={phases.map((p) => ({
+                  value: p.phase,
+                  label: p.label,
+                  count: p.rules.length > 0 ? p.rules.length : undefined,
+                }))}
+                value={phaseId}
+                onChange={setPhaseId}
+                className={INLINE_CHIPS}
               />
-            ) : phase ? (
-              <ManagedRulesets accountId={accountId} zoneId={zoneId} phase={phase} />
-            ) : null}
-          </div>
-        )}
-      </QueryState>
 
-      <AccessRulesCard accountId={accountId} zoneId={zoneId} />
+              {phase?.unavailable ? (
+                <EmptyState
+                  icon={<EyeOff />}
+                  title={`${phase.label} could not be read`}
+                  description={phase.unavailable}
+                />
+              ) : phase?.replaceable ? (
+                <RuleEditor
+                  key={`${phase.phase}:${phase.version ?? "new"}`}
+                  accountId={accountId}
+                  zoneId={zoneId}
+                  phase={phase}
+                />
+              ) : phase ? (
+                <ManagedRulesets accountId={accountId} zoneId={zoneId} phase={phase} />
+              ) : null}
+            </div>
+          )}
+        </QueryState>
+      </Frame>
+
+      <AccessRulesCard accountId={accountId} zoneId={zoneId} crumbs={[...base, "ip access rules"]} />
+    </div>
+  );
+}
+
+/** Section title + description inside a frame body, action on the right. */
+function SectionHead({ title, description, action }: { title: ReactNode; description?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <div className="min-w-0">
+        <p className="text-xs font-medium text-foreground">{title}</p>
+        {description && <p className="mt-0.5 text-[13px] text-muted-foreground">{description}</p>}
+      </div>
+      {action && <div className="shrink-0">{action}</div>}
     </div>
   );
 }
@@ -305,41 +318,40 @@ function RuleEditor({
   };
 
   return (
-    <div className="space-y-4">
-      <Card>
-        <CardHeader className="flex-row items-start justify-between gap-4 space-y-0">
-          <div>
-            <CardTitle className="text-base">{phase.label}</CardTitle>
-            <CardDescription>{phase.description}</CardDescription>
-          </div>
-          <Button size="sm" variant="outline" className="gap-1.5 shrink-0" onClick={addRule}>
-            <Plus className="h-3.5 w-3.5" />
+    <div className="space-y-3">
+      <SectionHead
+        title={phase.label}
+        description={phase.description}
+        action={
+          <Button size="xs" variant="outline" className="gap-1.5" onClick={addRule}>
+            <Plus className="h-3 w-3" />
             Add rule
           </Button>
-        </CardHeader>
-        <CardContent className="space-y-3">
+        }
+      />
+      <div className="space-y-2">
           {draft.length === 0 && (
-            <div className="py-10 text-center">
-              <Shield className="mx-auto h-7 w-7 text-muted-foreground" />
-              <p className="mt-2 text-sm">No rules in this phase.</p>
-              <p className="text-xs text-muted-foreground">
-                Requests pass straight through to the next phase.
-              </p>
-            </div>
+            <EmptyState
+              icon={<Shield />}
+              title="No rules in this phase"
+              description="Requests pass straight through to the next phase."
+              className="py-10"
+            />
           )}
 
           {draft.map((rule, index) => (
             <div
               key={rule.id ?? `new-${index}`}
               className={cn(
-                "rounded-lg border px-3 py-3 space-y-2",
-                blocksEverything(rule) ? "border-destructive/40 bg-destructive/5" : "border-border/60",
+                "space-y-2 rounded-lg border bg-elev-2 p-3",
+                blocksEverything(rule) ? "border-error/40" : "border-border",
+                (rule.enabled ?? true) ? "" : "opacity-70",
               )}
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span className="w-6 text-xs text-muted-foreground">{index + 1}</span>
+                <span className="w-6 tabular-nums text-xs text-fg-subtle">{index + 1}</span>
 
-                <label className="flex items-center gap-1.5 text-xs">
+                <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <input
                     type="checkbox"
                     checked={rule.enabled ?? true}
@@ -393,7 +405,7 @@ function RuleEditor({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8 text-destructive"
+                    className="h-8 w-8 text-fg-subtle hover:text-error"
                     onClick={() => setDraft((prev) => prev.filter((_, i) => i !== index))}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -409,41 +421,37 @@ function RuleEditor({
                 onChange={(e) => update(index, { expression: e.target.value })}
               />
 
-              <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-3 text-[11px] text-fg-subtle">
                 <span>{ACTION_HELP[rule.action] ?? ""}</span>
                 {rule.ratelimit && (
-                  <Badge variant="outline" className="border-border/60">
+                  <Pill className="tabular-nums text-[11px]">
                     {String(rule.ratelimit.requests_per_period ?? "?")} req /{" "}
                     {String(rule.ratelimit.period ?? "?")}s per client
-                  </Badge>
+                  </Pill>
                 )}
                 {rule.actionParameters && !rule.ratelimit && (
-                  <Badge variant="outline" className="border-border/60">
-                    carries parameters — preserved on save
-                  </Badge>
+                  <Pill className="text-[11px]">carries parameters — preserved on save</Pill>
                 )}
               </div>
 
               {blocksEverything(rule) && (
-                <p className="flex items-start gap-1.5 text-[11px] text-destructive">
-                  <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+                <Notice tone="error" icon={<AlertTriangle />}>
                   This expression matches every request. Saving it {rule.action}s all traffic to the
                   zone.
-                </p>
+                </Notice>
               )}
             </div>
           ))}
-        </CardContent>
-      </Card>
+      </div>
 
       {dirty && (
-        <div className="sticky bottom-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 bg-card px-4 py-3 shadow-lg">
-          <span className="text-sm">
+        <div className="surface-highlight sticky bottom-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border-strong bg-card px-4 py-3">
+          <span className="tabular-nums text-[13px] text-foreground">
             {diff.added.length + diff.removed.length + diff.changed.length} rule change
             {diff.added.length + diff.removed.length + diff.changed.length === 1 ? "" : "s"}
             {diff.reordered && " · reordered"}
             {newCatchAlls.length > 0 && (
-              <span className="ml-2 text-destructive">· blocks all traffic</span>
+              <span className="ml-2 text-error">· blocks all traffic</span>
             )}
           </span>
           <div className="flex items-center gap-2">
@@ -483,7 +491,7 @@ function RuleEditor({
               <DiffGroup title="Added" tone="text-ok" rules={diff.added} />
             )}
             {diff.removed.length > 0 && (
-              <DiffGroup title="Removed" tone="text-destructive" rules={diff.removed} />
+              <DiffGroup title="Removed" tone="text-error" rules={diff.removed} />
             )}
             {diff.changed.length > 0 && (
               <DiffGroup title="Changed" tone="text-warn" rules={diff.changed} />
@@ -496,7 +504,7 @@ function RuleEditor({
           </div>
 
           {newCatchAlls.length > 0 && (
-            <label className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/8 px-3 py-2.5 text-xs text-destructive">
+            <label className="flex cursor-pointer items-start gap-2 rounded-md bg-error/12 px-2.5 py-2 text-xs text-error">
               <input
                 type="checkbox"
                 className="mt-0.5"
@@ -569,26 +577,22 @@ function ManagedRulesets({
     );
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{phase.label}</CardTitle>
-        <CardDescription>{phase.description}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <div className="space-y-3">
+      <SectionHead title={phase.label} description={phase.description} />
+      <div className="space-y-2">
         {phase.rules.length === 0 && (
-          <div className="py-10 text-center">
-            <Shield className="mx-auto h-7 w-7 text-muted-foreground" />
-            <p className="mt-2 text-sm">No managed rulesets are deployed on this zone.</p>
-            <p className="text-xs text-muted-foreground">
-              Deploy one in the Cloudflare dashboard; it can be tuned from here afterwards.
-            </p>
-          </div>
+          <EmptyState
+            icon={<Shield />}
+            title="No managed rulesets are deployed on this zone"
+            description="Deploy one in the Cloudflare dashboard; it can be tuned from here afterwards."
+            className="py-10"
+          />
         )}
 
         {phase.rules.map((rule) => (
-          <div key={rule.id} className="rounded-lg border border-border/60 px-3 py-3">
+          <div key={rule.id} className="rounded-lg border border-border bg-elev-2 p-3">
             <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-1.5 text-xs">
+              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <input
                   type="checkbox"
                   checked={rule.enabled}
@@ -599,16 +603,16 @@ function ManagedRulesets({
               </label>
 
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm">
+                <p className="truncate text-[13px] text-foreground">
                   {rule.managed?.rulesetName ?? rule.description ?? "Managed ruleset"}
                 </p>
-                <p className="truncate font-mono text-[11px] text-muted-foreground">
+                <p className="truncate tabular-nums text-[11px] text-fg-subtle">
                   {rule.managed?.rulesetId ?? rule.id}
                 </p>
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="text-[11px] text-muted-foreground">Override action</span>
+                <span className="text-[11px] text-fg-subtle">Override action</span>
                 <Select
                   value={rule.managed?.overrides?.action ?? "default"}
                   onValueChange={(v) =>
@@ -636,7 +640,7 @@ function ManagedRulesets({
             </div>
 
             {rule.managed?.overrides?.rules && rule.managed.overrides.rules.length > 0 && (
-              <p className="mt-2 text-[11px] text-muted-foreground">
+              <p className="mt-2 text-[11px] text-fg-subtle">
                 {rule.managed.overrides.rules.length} individual rule override
                 {rule.managed.overrides.rules.length === 1 ? "" : "s"} set in Cloudflare — kept as-is.
               </p>
@@ -644,23 +648,23 @@ function ManagedRulesets({
           </div>
         ))}
 
-        <p className="text-[11px] text-muted-foreground">
-          These rulesets are maintained by Cloudflare. This screen turns them on or off and
-          overrides what they do — it never rewrites their rules.
-        </p>
-      </CardContent>
-    </Card>
+      </div>
+      <p className="text-[11px] text-fg-subtle">
+        These rulesets are maintained by Cloudflare. This screen turns them on or off and
+        overrides what they do — it never rewrites their rules.
+      </p>
+    </div>
   );
 }
 
 // ─── IP access rules ─────────────────────────────────────────────────────────
 
-const MODE_TONE: Record<string, string> = {
-  block: "border-destructive text-destructive",
-  challenge: "border-warn text-warn",
-  js_challenge: "border-warn text-warn",
-  managed_challenge: "border-warn text-warn",
-  whitelist: "border-ok text-ok",
+const MODE_TONE: Record<string, Status> = {
+  block: "error",
+  challenge: "warn",
+  js_challenge: "warn",
+  managed_challenge: "warn",
+  whitelist: "ok",
 };
 
 const TARGET_PLACEHOLDER: Record<CfAccessTarget, string> = {
@@ -671,7 +675,15 @@ const TARGET_PLACEHOLDER: Record<CfAccessTarget, string> = {
   country: "MY",
 };
 
-function AccessRulesCard({ accountId, zoneId }: { accountId: string; zoneId: string }) {
+function AccessRulesCard({
+  accountId,
+  zoneId,
+  crumbs,
+}: {
+  accountId: string;
+  zoneId: string;
+  crumbs: ReactNode[];
+}) {
   const query = useCloudflareAccessRules(accountId, zoneId);
   const createM = useCreateAccessRule(accountId, zoneId);
   const deleteM = useDeleteAccessRule(accountId, zoneId);
@@ -709,17 +721,17 @@ function AccessRulesCard({ accountId, zoneId }: { accountId: string; zoneId: str
   const items = query.data?.items ?? [];
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">IP access rules</CardTitle>
-        <CardDescription>
-          Allow or block by address, range, ASN or country. Evaluated before the rules above.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <Frame
+      crumbs={crumbs}
+      right={query.data ? <Meta parts={[`${items.length} rule${items.length === 1 ? "" : "s"}`]} /> : undefined}
+    >
+        <SectionHead
+          title="IP access rules"
+          description="Allow or block by address, range, ASN or country. Evaluated before the rules above."
+        />
         <div className="flex flex-wrap items-end gap-2">
           <div className="space-y-1">
-            <Label className="text-[11px] text-muted-foreground">Action</Label>
+            <Label className="text-[11px] font-normal text-fg-subtle">Action</Label>
             <Select value={mode} onValueChange={(v) => setMode((v ?? "block") as CfAccessMode)}>
               <SelectTrigger className="h-8 w-44">
                 <SelectValue />
@@ -735,7 +747,7 @@ function AccessRulesCard({ accountId, zoneId }: { accountId: string; zoneId: str
           </div>
 
           <div className="space-y-1">
-            <Label className="text-[11px] text-muted-foreground">Match</Label>
+            <Label className="text-[11px] font-normal text-fg-subtle">Match</Label>
             <Select value={target} onValueChange={(v) => setTarget((v ?? "ip") as CfAccessTarget)}>
               <SelectTrigger className="h-8 w-36">
                 <SelectValue />
@@ -751,9 +763,9 @@ function AccessRulesCard({ accountId, zoneId }: { accountId: string; zoneId: str
           </div>
 
           <div className="space-y-1 flex-1 min-w-[10rem]">
-            <Label className="text-[11px] text-muted-foreground">Value</Label>
+            <Label className="text-[11px] font-normal text-fg-subtle">Value</Label>
             <Input
-              className="h-8 font-mono"
+              className="h-8 tabular-nums"
               placeholder={TARGET_PLACEHOLDER[target]}
               value={value}
               onChange={(e) => setValue(e.target.value)}
@@ -761,7 +773,7 @@ function AccessRulesCard({ accountId, zoneId }: { accountId: string; zoneId: str
           </div>
 
           <div className="space-y-1 flex-1 min-w-[10rem]">
-            <Label className="text-[11px] text-muted-foreground">Note</Label>
+            <Label className="text-[11px] font-normal text-fg-subtle">Note</Label>
             <Input
               className="h-8"
               placeholder="why this rule exists"
@@ -795,24 +807,23 @@ function AccessRulesCard({ accountId, zoneId }: { accountId: string; zoneId: str
           emptyText="Nothing is allowed or blocked by address on this zone."
           onRetry={() => query.refetch()}
         >
-          <div className="divide-y divide-border/40">
+          <div className="-mx-1 divide-y divide-border">
             {items.map((rule) => (
-              <div key={rule.id} className="flex flex-wrap items-center gap-3 py-2.5">
-                <Badge variant="outline" className={MODE_TONE[rule.mode] ?? "border-border/60"}>
+              <div key={rule.id} className="flex min-h-9 flex-wrap items-center gap-3 px-1 py-1.5 text-xs">
+                <StatusPill
+                  status={MODE_TONE[rule.mode] ?? "neutral"}
+                  className="w-[112px] justify-center"
+                >
                   {rule.mode === "whitelist" ? "allow" : rule.mode.replace(/_/g, " ")}
-                </Badge>
-                <span className="font-mono text-xs">{rule.value}</span>
-                <span className="text-[11px] text-muted-foreground">{rule.target.replace(/_/g, " ")}</span>
-                {rule.notes && <span className="text-xs text-muted-foreground">{rule.notes}</span>}
-                {!rule.editable && (
-                  <Badge variant="outline" className="border-border/60 text-muted-foreground">
-                    {rule.scope}-wide
-                  </Badge>
-                )}
+                </StatusPill>
+                <span className="tabular-nums text-foreground">{rule.value}</span>
+                <span className="text-[11px] text-fg-subtle">{rule.target.replace(/_/g, " ")}</span>
+                {rule.notes && <span className="text-muted-foreground">{rule.notes}</span>}
+                {!rule.editable && <Pill className="text-[11px]">{rule.scope}-wide</Pill>}
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="ml-auto h-8 w-8 text-destructive"
+                  className="ml-auto h-8 w-8 text-fg-subtle hover:text-error"
                   disabled={!rule.editable || deleteM.isPending}
                   onClick={() =>
                     deleteM.mutate(rule.id, {
@@ -828,7 +839,6 @@ function AccessRulesCard({ accountId, zoneId }: { accountId: string; zoneId: str
             ))}
           </div>
         </QueryState>
-      </CardContent>
 
       {/* Self-lockout confirmation */}
       <Dialog open={!!selfBlock} onOpenChange={(open) => !open && setSelfBlock(null)}>
@@ -842,14 +852,9 @@ function AccessRulesCard({ accountId, zoneId }: { accountId: string; zoneId: str
               this network.
             </DialogDescription>
           </DialogHeader>
-          <div
-            className="rounded-lg border px-3 py-2.5 text-xs"
-            style={{ borderColor: `${CF_ACCENT}40` }}
-          >
-            <span className="font-mono">
-              {mode} {target} {value}
-            </span>
-          </div>
+          <Notice tone="warn" icon={<AlertTriangle />}>
+            {mode} {target} {value}
+          </Notice>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setSelfBlock(null)}>
               Cancel
@@ -860,6 +865,6 @@ function AccessRulesCard({ accountId, zoneId }: { accountId: string; zoneId: str
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Card>
+    </Frame>
   );
 }

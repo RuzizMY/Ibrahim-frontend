@@ -13,11 +13,11 @@ import type { VizDataset, VizField } from "@/lib/viz-types";
 export function PanelMessage({ text, height }: { text: string; height?: number }) {
   return (
     <div
-      className="flex w-full flex-col items-center justify-center gap-2 text-muted-foreground"
+      className="flex w-full flex-col items-center justify-center gap-2 text-fg-subtle"
       style={{ height: height ?? "100%", minHeight: 80 }}
     >
-      <AlertCircle className="h-5 w-5" />
-      <p className="px-4 text-center text-xs">{text}</p>
+      <AlertCircle className="size-4" />
+      <p className="max-w-sm px-4 text-center text-xs text-muted-foreground">{text}</p>
     </div>
   );
 }

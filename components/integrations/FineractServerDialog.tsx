@@ -26,6 +26,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { Notice, StatusPill } from "@/components/ops";
 import { useAuthStore } from "@/lib/auth-store";
 import type { FineractDeployResult, FineractStackOptions } from "@/lib/api/endpoints/apps";
 import { useDeployFineract, useFineractHealth, useFineractManual } from "@/hooks/api/useApps";
@@ -33,10 +34,10 @@ import { useInfraNodes, useNodePolicy } from "@/hooks/api/useInfra";
 import { useMembers } from "@/hooks/api/useWorkspaces";
 
 const Label = ({ children }: { children: React.ReactNode }) => (
-  <span className="text-xs text-muted-foreground">{children}</span>
+  <span className="text-[11px] text-fg-subtle">{children}</span>
 );
 
-function CopyBlock({ text, className }: { text: string; className?: string }) {
+function CopyBlock({ text, label, className }: { text: string; label?: React.ReactNode; className?: string }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -48,24 +49,28 @@ function CopyBlock({ text, className }: { text: string; className?: string }) {
     }
   };
   return (
-    <div className="relative min-w-0">
+    <div className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-elev-2">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-3 py-1.5">
+        <span className="min-w-0 truncate tabular-nums text-[11px] text-fg-subtle">{label}</span>
+        <Button
+          variant="ghost"
+          size="xs"
+          onClick={copy}
+          title="Copy"
+          className={cn("shrink-0", copied ? "text-ok" : "text-fg-subtle hover:text-foreground")}
+        >
+          {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
+          {copied ? "Copied" : "Copy"}
+        </Button>
+      </div>
       <pre
         className={cn(
-          "overflow-auto rounded-md border border-border bg-muted/50 p-3 pr-10 font-mono text-xs whitespace-pre",
+          "overflow-auto whitespace-pre p-3 font-mono text-xs leading-5 text-muted-foreground",
           className,
         )}
       >
         {text}
       </pre>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="absolute right-1 top-1 h-7 w-7"
-        onClick={copy}
-        title="Copy"
-      >
-        {copied ? <Check className="h-3.5 w-3.5 text-ok" /> : <Copy className="h-3.5 w-3.5" />}
-      </Button>
     </div>
   );
 }
@@ -105,7 +110,7 @@ function StackOptions({
           min={1024}
           max={65535}
           onChange={(e) => onChange({ ...value, port: Number(e.target.value) || 8080 })}
-          className="h-8 text-xs font-mono"
+          className="h-8 text-xs tabular-nums"
           disabled={disabled}
         />
       </div>
@@ -114,7 +119,7 @@ function StackOptions({
         <Input
           value={value.imageTag}
           onChange={(e) => onChange({ ...value, imageTag: e.target.value.replace(/[^A-Za-z0-9._-]/g, "") })}
-          className="h-8 text-xs font-mono"
+          className="h-8 text-xs"
           disabled={disabled}
         />
       </div>
@@ -170,7 +175,7 @@ function FleetDeploy({ opts, setOpts }: { opts: FineractStackOptions; setOpts: (
   if (result) {
     const h = health.data;
     return (
-      <div className="space-y-3 text-sm">
+      <div className="space-y-3 text-[13px]">
         <Step done label={`Stack started on ${node?.name ?? "node"} (docker compose, detached)`} />
         <Step done label={`Connector "${result.dataSource.name}" created → ${result.baseUrl}`} />
         <Step
@@ -186,22 +191,22 @@ function FleetDeploy({ opts, setOpts }: { opts: FineractStackOptions; setOpts: (
           }
         />
         {h?.status === "blocked" && (
-          <p className="text-xs text-warn pl-6">
+          <Notice tone="warn" className="ml-6">
             {result.baseUrl} is a private address. Add it under{" "}
             <Link href="/settings?tab=egress" className="underline underline-offset-2">
               Settings → Server Egress
             </Link>
             , or redeploy with a public host.
-          </p>
+          </Notice>
         )}
         {h && !h.ready && h.status !== "blocked" && h.error && (
-          <p className="text-xs text-muted-foreground pl-6 break-all">Last probe: {h.error}</p>
+          <p className="pl-6 text-[11px] text-fg-subtle break-all">Last probe: {h.error}</p>
         )}
         {result.warnings.length > 0 && (
-          <ul className="space-y-1 rounded-md border border-warn/30 bg-warn/5 p-3 text-xs text-amber-600 dark:text-warn">
+          <ul className="space-y-1 rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
             {result.warnings.map((w) => (
               <li key={w} className="flex gap-2">
-                <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                 <span>{w}</span>
               </li>
             ))}
@@ -239,7 +244,7 @@ function FleetDeploy({ opts, setOpts }: { opts: FineractStackOptions; setOpts: (
             value={publicHost}
             onChange={(e) => setPublicHost(e.target.value.trim())}
             placeholder={node?.ssh?.host ?? "defaults to the node's IP"}
-            className="h-8 text-xs font-mono"
+            className="h-8 text-xs"
           />
         </div>
       </div>
@@ -247,30 +252,33 @@ function FleetDeploy({ opts, setOpts }: { opts: FineractStackOptions; setOpts: (
       <StackOptions value={opts} onChange={setOpts} disabled={deploy.isPending} />
 
       {nodesQuery.isSuccess && nodes.length === 0 && (
-        <p className="text-xs text-warn">
+        <Notice tone="warn">
           No enrolled, online server. Onboard one under{" "}
           <Link href="/infrastructure" className="underline underline-offset-2">
             Fleet Agents
           </Link>{" "}
           or use the Manual tab.
-        </p>
+        </Notice>
       )}
 
       {node && policy && !scriptAllowed && (
-        <p className="text-xs text-warn">
-          {node.name}&apos;s command policy does not allow <code>run-script</code>. Allow it in the node&apos;s
-          policy (Admin), or use the Manual tab.
-        </p>
+        <Notice tone="warn">
+          {node.name}&apos;s command policy does not allow <code className="font-mono">run-script</code>. Allow it in
+          the node&apos;s policy (Admin), or use the Manual tab.
+        </Notice>
       )}
 
       {node && scriptAllowed && needsApproval && (
-        <div className="space-y-2 rounded-md border border-destructive/40 bg-destructive/5 p-3">
-          <div className="flex items-center gap-2">
-            <ShieldAlert className="h-4 w-4 text-destructive" />
-            <span className="text-xs font-semibold text-destructive">Dual control — run-script needs a second admin</span>
+        <div className="space-y-2.5 rounded-lg border border-border bg-elev-2 p-3.5">
+          <div className="flex items-center justify-between gap-3">
+            <span className="flex items-center gap-2 text-xs font-medium text-foreground">
+              <ShieldAlert className="size-4 text-fg-subtle" />
+              Dual control — run-script needs a second admin
+            </span>
+            <StatusPill status="warn">approval</StatusPill>
           </div>
           {approvers.length === 0 ? (
-            <p className="text-xs text-warn">No other admin in this workspace — add one, or use the Manual tab.</p>
+            <Notice tone="warn">No other admin in this workspace — add one, or use the Manual tab.</Notice>
           ) : (
             <Select value={approvedBy} onValueChange={(v) => setApprovedBy(v ?? "")}>
               <SelectTrigger className="h-8 text-xs w-full">
@@ -288,7 +296,7 @@ function FleetDeploy({ opts, setOpts }: { opts: FineractStackOptions; setOpts: (
         </div>
       )}
 
-      <div className="rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground space-y-1">
+      <div className="space-y-1 rounded-lg border border-border bg-elev-2 p-3 text-xs text-muted-foreground">
         <p>
           Runs <code>docker compose</code> in <code>/opt/ibrahim/fineract</code> on the node and creates an{" "}
           <code>apache_fineract</code> connector. The host needs Docker with the compose plugin, 2 GB+ RAM, an agent
@@ -303,9 +311,9 @@ function FleetDeploy({ opts, setOpts }: { opts: FineractStackOptions; setOpts: (
       <div className="flex justify-end">
         <Button size="sm" onClick={handleDeploy} disabled={!canDeploy}>
           {deploy.isPending ? (
-            <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+            <Loader2 className="size-3.5 animate-spin" />
           ) : (
-            <Rocket className="h-3.5 w-3.5 mr-1.5" />
+            <Rocket className="size-3.5" />
           )}
           Deploy{node ? ` to ${node.name}` : ""}
         </Button>
@@ -318,15 +326,15 @@ function Step({ label, done, failed, pending }: { label: string; done?: boolean;
   return (
     <div className="flex items-start gap-2">
       {failed ? (
-        <XCircle className="h-4 w-4 shrink-0 text-destructive mt-0.5" />
+        <XCircle className="mt-0.5 size-4 shrink-0 text-error" />
       ) : done ? (
-        <CheckCircle2 className="h-4 w-4 shrink-0 text-ok mt-0.5" />
+        <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-ok" />
       ) : pending ? (
-        <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground mt-0.5" />
+        <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin text-deploy" />
       ) : (
-        <Server className="h-4 w-4 shrink-0 text-muted-foreground mt-0.5" />
+        <Server className="mt-0.5 size-4 shrink-0 text-fg-subtle" />
       )}
-      <span className="min-w-0 break-words">{label}</span>
+      <span className={cn("min-w-0 break-words", done ? "text-foreground" : "text-muted-foreground")}>{label}</span>
     </div>
   );
 }
@@ -339,31 +347,37 @@ function ManualInstall({ opts, setOpts }: { opts: FineractStackOptions; setOpts:
   return (
     <div className="space-y-4">
       <StackOptions value={opts} onChange={setOpts} />
-      {bundle.isLoading && <p className="text-xs text-muted-foreground">Generating…</p>}
-      {bundle.isError && (
-        <p className="text-xs text-destructive">
-          {isApiError(bundle.error) ? bundle.error.message : "Could not generate the stack."}
+      {bundle.isLoading && (
+        <p className="flex items-center gap-2 text-xs text-fg-subtle">
+          <Loader2 className="size-3.5 animate-spin" />
+          Generating…
         </p>
+      )}
+      {bundle.isError && (
+        <Notice tone="error">
+          {isApiError(bundle.error) ? bundle.error.message : "Could not generate the stack."}
+        </Notice>
       )}
       {b && (
         <>
-          <ul className="list-disc pl-5 text-xs text-muted-foreground">
+          <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground marker:text-fg-subtle">
             {b.requirements.map((r) => (
               <li key={r}>{r}</li>
             ))}
           </ul>
           {b.files.map((f) => (
-            <div key={f.path} className="space-y-1.5">
-              <Label>
-                {b.installDir}/{f.path} <span className="opacity-70">(mode {f.mode})</span>
-              </Label>
-              <CopyBlock text={f.content} className="max-h-56" />
-            </div>
+            <CopyBlock
+              key={f.path}
+              label={
+                <>
+                  {b.installDir}/{f.path} <span className="text-fg-subtle/70">· mode {f.mode}</span>
+                </>
+              }
+              text={f.content}
+              className="max-h-56"
+            />
           ))}
-          <div className="space-y-1.5">
-            <Label>Then run</Label>
-            <CopyBlock text={b.commands.join("\n")} />
-          </div>
+          <CopyBlock label="Then run" text={b.commands.join("\n")} />
           <p className="text-xs text-muted-foreground">
             When it answers, add an Apache Fineract connector in{" "}
             <Link href="/settings?tab=sources" className="underline underline-offset-2">
@@ -392,7 +406,7 @@ export function FineractServerDialog({ onClose }: { onClose: () => void }) {
         <DialogHeader>
           <DialogTitle>Deploy Apache Fineract server</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           Runs Fineract with its own database. The staging schema (<em>View &amp; Install</em>) is a separate step that
           queues events for it.
         </p>

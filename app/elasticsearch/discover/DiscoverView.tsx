@@ -125,13 +125,13 @@ const DocDetails = ({
       <div className="space-y-4 flex-1 overflow-y-auto">
         <div>
           <div className="mb-1.5 tabular-nums text-[11px] font-medium text-fg-subtle">Index</div>
-          <div className="rounded-md border border-border bg-elev-2 px-2 py-1.5 font-mono text-xs text-foreground break-all">
+          <div className="rounded-md border border-border bg-elev-2 px-2 py-1.5 tabular-nums text-xs text-foreground break-all">
             {doc.index || "—"}
           </div>
         </div>
         <div>
           <div className="mb-1.5 tabular-nums text-[11px] font-medium text-fg-subtle">ID</div>
-          <div className="rounded-md border border-border bg-elev-2 px-2 py-1.5 font-mono text-xs text-foreground break-all">
+          <div className="rounded-md border border-border bg-elev-2 px-2 py-1.5 tabular-nums text-xs text-foreground break-all">
             {doc.id}
           </div>
         </div>

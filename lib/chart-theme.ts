@@ -77,3 +77,13 @@ export const chartLegend = {
 
 /** Stacked bars: a 1px card-coloured seam between segments. */
 export const chartSeam = { stroke: "var(--card)", strokeWidth: 1 } as const;
+
+/** Value / axis-title text drawn inside the plot: 11px subtle. Spread into a
+ *  `label={{ value, position, ...chartLabel }}` or a `<LabelList style={chartLabel} />`. */
+export const chartLabel = { fontSize: 11, fill: "var(--fg-subtle)" } as const;
+
+/** Radar axes: the cartesian axis voice, with a hairline radius spoke. */
+export const chartPolarAxis = {
+  tick: { fontSize: 11, fill: "var(--fg-subtle)" },
+  stroke: "var(--border)",
+} as const;

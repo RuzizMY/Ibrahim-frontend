@@ -12,8 +12,8 @@
 //     offers the deploy rather than pretending it already happened.
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, Eye, EyeOff, FileUp, Loader2, Plus, Rocket, Save, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { AlertCircle, Eye, EyeOff, FileUp, KeyRound, Loader2, Plus, Rocket, Save, Trash2 } from "lucide-react";
+import { EmptyState } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/api/toast";
@@ -180,7 +180,7 @@ export function EnvVarEditor({
   return (
     <div className="space-y-4">
       {pendingRestart && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warn/40 bg-warn/5 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warn/12 p-3">
           <div className="flex items-center gap-2 text-xs text-warn">
             <AlertCircle className="h-3.5 w-3.5" />
             Saved, but not running yet — {environment.name} still uses the values from its last deploy.
@@ -202,7 +202,7 @@ export function EnvVarEditor({
                 placeholder="DATABASE_URL"
                 className={cn(
                   "w-56 font-mono text-xs",
-                  draft.key.trim() && !KEY_RE.test(draft.key.trim()) && "border-destructive",
+                  draft.key.trim() && !KEY_RE.test(draft.key.trim()) && "border-error",
                 )}
                 onChange={(e) => update(index, { key: e.target.value })}
               />
@@ -216,7 +216,7 @@ export function EnvVarEditor({
               <Button
                 variant={draft.isSecret ? "outline" : "ghost"}
                 size="xs"
-                className={cn(draft.isSecret && "border-warn text-warn")}
+                className={cn("w-14", draft.isSecret && "border-transparent bg-warn/12 text-warn hover:bg-warn/20 hover:text-warn")}
                 onClick={() => update(index, { isSecret: !draft.isSecret })}
                 title={draft.isSecret ? "Stored in the vault" : "Stored in plain text"}
               >
@@ -234,7 +234,7 @@ export function EnvVarEditor({
               <Button
                 variant="ghost"
                 size="icon"
-                className="text-muted-foreground hover:text-destructive"
+                className="text-fg-subtle hover:text-error"
                 disabled={remove.isPending}
                 onClick={() => requestDelete(draft, index)}
               >
@@ -245,9 +245,12 @@ export function EnvVarEditor({
         })}
 
         {drafts.length === 0 && (
-          <p className="py-6 text-center text-xs text-muted-foreground">
-            No variables in {environment.name} yet. Add one, or copy them from another environment.
-          </p>
+          <EmptyState
+            icon={<KeyRound />}
+            title={`No variables in ${environment.name} yet`}
+            description="Add one, or copy them from another environment."
+            className="py-8"
+          />
         )}
       </div>
 
@@ -268,10 +271,13 @@ export function EnvVarEditor({
         </Button>
         <Button size="sm" disabled={changed.length === 0 || put.isPending} onClick={submit}>
           {put.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-          Save {changed.length > 0 && <Badge variant="outline">{changed.length}</Badge>}
+          Save{" "}
+          {changed.length > 0 && (
+            <span className="rounded-full bg-background/15 px-1.5 text-[11px] tabular-nums">{changed.length}</span>
+          )}
         </Button>
         {needsConfirmation(environment) && changed.length > 0 && (
-          <span className="text-xs text-muted-foreground">This is production — you will be asked to confirm.</span>
+          <span className="text-[11px] text-fg-subtle">This is production — you will be asked to confirm.</span>
         )}
       </div>
 

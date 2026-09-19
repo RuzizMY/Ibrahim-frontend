@@ -193,7 +193,7 @@ export const XTermView = forwardRef<XTermHandle, XTermViewProps>(function XTermV
       ref={containerRef}
       className={
         className ??
-        "h-72 overflow-hidden rounded-lg border border-border/60 bg-[#09090b] p-2"
+        "h-72 overflow-hidden rounded-lg border border-border/60 bg-[#0D0F12] p-2"
       }
     />
   );

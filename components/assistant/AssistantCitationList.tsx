@@ -13,6 +13,7 @@ import {
   ScrollText,
   Waypoints,
 } from "lucide-react";
+import { Pill } from "@/components/ops";
 import type { AssistantCitation } from "@/lib/api/endpoints/assistant";
 
 /** Each citation opens the page the claim came from — the answer stays checkable. */
@@ -36,10 +37,10 @@ export function AssistantCitationList({ citations }: { citations: AssistantCitat
       {citations.map((citation, index) => {
         const Icon = ICONS[citation.kind] ?? FileText;
         const body = (
-          <span className="inline-flex max-w-72 items-center gap-1.5 rounded-md border border-border/60 px-2 py-1 text-[11px] hover:bg-muted/50">
-            <Icon className="h-3 w-3 shrink-0 text-muted-foreground" />
+          <Pill className="max-w-72 gap-1.5 px-2 text-[11px] transition-colors duration-200 hover:border-border-strong hover:text-foreground">
+            <Icon className="size-3 shrink-0 text-fg-subtle" />
             <span className="truncate">{citation.label}</span>
-          </span>
+          </Pill>
         );
         return citation.href ? (
           <Link key={`${citation.kind}-${citation.resourceId ?? index}`} href={citation.href} title={citation.excerpt}>

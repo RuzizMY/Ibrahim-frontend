@@ -8,8 +8,7 @@
 
 import { Loader2 } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
+import { Meta, Panel, Pill, StatusPill } from "@/components/ops";
 import { StatusBadge } from "@/components/remediation/KillSwitch";
 import { useRemediationExecution } from "@/hooks/api/useRemediation";
 import type { StepRecord } from "@/lib/api/endpoints/remediation";
@@ -27,37 +26,37 @@ function StepRow({ step }: { step: StepRecord }) {
   const commandId = step.detail.commandId as string | undefined;
 
   return (
-    <div className="rounded-lg border border-border/60 p-3 space-y-2">
+    <Panel className="space-y-2 text-[13px]">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+        <span className="inline-flex size-5 items-center justify-center rounded-md bg-elev-3 tabular-nums text-[11px] text-muted-foreground">
           {step.index + 1}
         </span>
-        <Badge variant="outline">{step.type}</Badge>
+        <Pill className="px-2 py-0 text-[11px]">{step.type}</Pill>
         {step.branch === "escalation" && (
-          <Badge variant="outline" className="border-warn text-warn">
-            escalation
-          </Badge>
+          <StatusPill status="warn">escalation</StatusPill>
         )}
         <StatusBadge status={step.status} />
-        <span className="ml-auto text-[11px] text-muted-foreground">
+        <span className="ml-auto tabular-nums text-[11px] text-fg-subtle">
           {duration(step.startedAt, step.finishedAt)}
         </span>
       </div>
 
       {wouldIssue && (
-        <p className="font-mono text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           would issue{" "}
           <span className="text-foreground">{wouldIssue.action}</span>{" "}
-          {JSON.stringify(wouldIssue.params ?? {})}
+          <code className="font-mono text-[11px]">
+            {JSON.stringify(wouldIssue.params ?? {})}
+          </code>
         </p>
       )}
       {wouldSend && (
-        <p className="font-mono text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           would send: {wouldSend.text}
         </p>
       )}
       {commandId && (
-        <p className="font-mono text-[11px] text-muted-foreground">
+        <p className="tabular-nums text-[11px] text-fg-subtle">
           command {commandId.slice(0, 8)} · {String(step.detail.status ?? "")}
           {step.detail.exitCode !== null && step.detail.exitCode !== undefined
             ? ` · exit ${String(step.detail.exitCode)}`
@@ -65,32 +64,32 @@ function StepRow({ step }: { step: StepRecord }) {
         </p>
       )}
       {Boolean(step.detail.halted) && (
-        <p className="text-xs text-destructive">
+        <p className="text-xs text-error">
           Halted mid-execution by the kill-switch.
         </p>
       )}
       {Boolean(step.detail.error) && (
-        <p className="font-mono text-xs text-destructive">
+        <p className="text-xs text-error">
           {String(step.detail.error)}
         </p>
       )}
       {Boolean(step.detail.stderr) && (
-        <pre className="max-h-32 overflow-auto rounded bg-muted/50 p-2 font-mono text-[11px] text-destructive">
+        <pre className="max-h-32 overflow-auto rounded-md border border-border bg-card p-2 font-mono text-[11px] leading-5 text-error">
           {String(step.detail.stderr)}
         </pre>
       )}
       {Boolean(step.detail.stdout) && (
-        <pre className="max-h-32 overflow-auto rounded bg-muted/50 p-2 font-mono text-[11px]">
+        <pre className="max-h-32 overflow-auto rounded-md border border-border bg-card p-2 font-mono text-[11px] leading-5 text-muted-foreground">
           {String(step.detail.stdout)}
         </pre>
       )}
       {Array.isArray(step.detail.attempts) &&
         (step.detail.attempts as unknown[]).length > 1 && (
-          <p className="text-[11px] text-muted-foreground">
+          <p className="tabular-nums text-[11px] text-fg-subtle">
             {(step.detail.attempts as unknown[]).length} attempts
           </p>
         )}
-    </div>
+    </Panel>
   );
 }
 
@@ -99,55 +98,56 @@ export function ExecutionDetail({ executionId }: { executionId: string }) {
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" /> Loading execution…
+      <div className="flex items-center gap-2 p-4 text-[13px] text-muted-foreground">
+        <Loader2 className="size-4 animate-spin text-fg-subtle" /> Loading execution…
       </div>
     );
   }
   if (!data)
     return (
-      <p className="p-4 text-sm text-muted-foreground">Execution not found.</p>
+      <p className="p-4 text-[13px] text-muted-foreground">Execution not found.</p>
     );
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-3 p-1 text-[13px]">
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={data.status} />
-          {data.dryRun && (
-            <Badge variant="outline" className="border-primary text-primary">
-              shadow
-            </Badge>
-          )}
-          <span className="text-xs text-muted-foreground">
-            {new Date(data.startedAt).toLocaleString()} ·{" "}
-            {duration(data.startedAt, data.finishedAt)}
-          </span>
+          {data.dryRun && <StatusPill status="info">shadow</StatusPill>}
+          <Meta
+            parts={[
+              new Date(data.startedAt).toLocaleString(),
+              duration(data.startedAt, data.finishedAt),
+            ]}
+          />
         </div>
-        <p className="font-mono text-[11px] text-muted-foreground">
+        <p className="break-all text-[11px] text-fg-subtle">
           node {data.nodeId.slice(0, 8)} · trigger{" "}
-          {JSON.stringify(data.trigger)}
+          <code className="font-mono">{JSON.stringify(data.trigger)}</code>
         </p>
       </div>
 
       {data.skipReason && (
-        <div className="rounded-lg border border-border/60 bg-muted/30 p-3">
-          <p className="text-xs font-medium">Guard refused this run</p>
-          <p className="mt-1 font-mono text-xs text-muted-foreground">
-            {data.skipReason}
-          </p>
-        </div>
+        <Panel title="Guard refused this run">
+          <p className="text-xs text-muted-foreground">{data.skipReason}</p>
+        </Panel>
       )}
       {data.error && (
-        <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-3">
-          <p className="font-mono text-xs text-destructive">{data.error}</p>
-        </div>
+        <Panel
+          title={
+            <span className="flex items-center gap-2">
+              <StatusPill status="error">error</StatusPill>
+              Run failed
+            </span>
+          }
+        >
+          <p className="text-xs text-error">{data.error}</p>
+        </Panel>
       )}
 
       {data.steps.length > 0 && (
         <>
-          <Separator />
-          <div className="space-y-2">
+          <div className="space-y-2 border-t border-border pt-3">
             {data.steps.map((step, i) => (
               <StepRow key={`${step.branch}-${step.index}-${i}`} step={step} />
             ))}
@@ -156,7 +156,7 @@ export function ExecutionDetail({ executionId }: { executionId: string }) {
       )}
 
       {data.commandIds.length > 0 && (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-[11px] text-fg-subtle">
           Issued {data.commandIds.length} command
           {data.commandIds.length === 1 ? "" : "s"} — see the node&apos;s
           command history for their full transcripts.

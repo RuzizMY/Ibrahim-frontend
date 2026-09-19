@@ -1,10 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   Plus,
   Database,
@@ -17,6 +15,17 @@ import {
   Trash2,
   Zap,
 } from "lucide-react";
+import {
+  Eyebrow,
+  FilterChips,
+  Frame,
+  GlowCard,
+  KpiRow,
+  KpiTile,
+  Meta,
+  StatusPill,
+  statusTone,
+} from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
 import { toast } from "@/components/api/toast";
@@ -25,25 +34,30 @@ import {
   useDeleteDataSource,
   useTestDataSource,
 } from "@/hooks/api/useDataSources";
+import { useAuthStore } from "@/lib/auth-store";
 import type { Source } from "@/lib/api/endpoints/data-sources";
 import type { ConnectorType, SourceStatus } from "@/lib/api/types";
 import { isApiError } from "@/lib/api";
-import { cn } from "@/lib/utils";
 
-const TYPE_ICON: Partial<Record<ConnectorType, { icon: React.ElementType; color: string }>> = {
-  elasticsearch: { icon: Database, color: "text-warn" },
-  postgresql: { icon: Server, color: "text-blue-500" },
-  mysql: { icon: Server, color: "text-orange-500" },
-  mongodb: { icon: Database, color: "text-ok" },
-  bearer: { icon: Globe, color: "text-violet-500" },
-  telegram: { icon: Bell, color: "text-sky-500" },
+// Colour means state only (STYLING_WEB.md §1) — the connector type is told by
+// its icon and name, not by a hue.
+const TYPE_ICON: Partial<Record<ConnectorType, React.ElementType>> = {
+  elasticsearch: Database,
+  postgresql: Server,
+  mysql: Server,
+  mongodb: Database,
+  bearer: Globe,
+  telegram: Bell,
 };
 
-const STATUS_STYLE: Record<SourceStatus, string> = {
-  connected: "border-ok text-ok",
-  error: "border-destructive text-destructive",
-  unknown: "border-warn text-warn",
-};
+type StatusFilter = "all" | SourceStatus;
+
+const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "connected", label: "Connected" },
+  { value: "error", label: "Error" },
+  { value: "unknown", label: "Untested" },
+];
 
 /** Human-readable endpoint pulled from the source config. */
 function endpointOf(source: Source): string {
@@ -70,8 +84,7 @@ function SourceCard({ source }: { source: Source }) {
   const router = useRouter();
   const test = useTestDataSource();
   const del = useDeleteDataSource();
-  const meta = TYPE_ICON[source.type] ?? { icon: Globe, color: "text-muted-foreground" };
-  const Icon = meta.icon;
+  const Icon = TYPE_ICON[source.type] ?? Globe;
 
   const [testResult, setTestResult] = useState<"ok" | "fail" | null>(null);
 
@@ -99,31 +112,30 @@ function SourceCard({ source }: { source: Source }) {
   };
 
   return (
-    <Card className="flex flex-col">
-      <CardHeader className="pb-4">
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-2">
-            <div className="p-2 bg-muted rounded-md">
-              <Icon className={cn("h-5 w-5", meta.color)} />
-            </div>
-            <div>
-              <CardTitle className="text-base">{source.name}</CardTitle>
-              <CardDescription className="capitalize">{source.type}</CardDescription>
-            </div>
+    <GlowCard className="flex h-full flex-col p-4 [&>div.relative]:flex [&>div.relative]:flex-1 [&>div.relative]:flex-col">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-elev-2">
+            <Icon className="size-4 text-fg-subtle transition-colors duration-300 group-hover/glow:text-primary" />
           </div>
-          <Badge variant="outline" className={STATUS_STYLE[source.status]}>
-            {source.status}
-          </Badge>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium text-foreground">{source.name}</p>
+            <p className="text-[11px] capitalize text-fg-subtle">{source.type}</p>
+          </div>
         </div>
-      </CardHeader>
-      <CardContent className="flex-1 flex flex-col justify-end">
-        <div className="text-xs font-mono text-muted-foreground bg-muted/50 p-2 rounded border border-border truncate">
+        <StatusPill status={statusTone(source.status)} className="w-[74px] justify-center">
+          {source.status}
+        </StatusPill>
+      </div>
+
+      <div className="mt-4 flex flex-1 flex-col justify-end">
+        <div className="truncate rounded-md border border-border bg-elev-2 px-2.5 py-1.5 text-xs tabular-nums text-muted-foreground">
           {endpointOf(source) || "—"}
         </div>
         {source.statusMessage && source.status !== "connected" && (
-          <p className="mt-2 text-xs text-muted-foreground truncate">{source.statusMessage}</p>
+          <p className="mt-2 truncate text-[11px] text-fg-subtle">{source.statusMessage}</p>
         )}
-        <div className="flex gap-2 mt-4">
+        <div className="mt-4 flex gap-2">
           <Button
             variant="outline"
             size="sm"
@@ -132,13 +144,13 @@ function SourceCard({ source }: { source: Source }) {
             disabled={test.isPending}
           >
             {test.isPending ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="size-3.5 animate-spin" />
             ) : testResult === "ok" ? (
-              <CheckCircle2 className="h-3.5 w-3.5 text-ok" />
+              <CheckCircle2 className="size-3.5 text-ok" />
             ) : testResult === "fail" ? (
-              <XCircle className="h-3.5 w-3.5 text-destructive" />
+              <XCircle className="size-3.5 text-error" />
             ) : (
-              <Zap className="h-3.5 w-3.5" />
+              <Zap className="size-3.5" />
             )}
             Test
           </Button>
@@ -162,53 +174,101 @@ function SourceCard({ source }: { source: Source }) {
           <Button
             variant="ghost"
             size="icon"
-            className="text-muted-foreground hover:text-destructive"
+            className="text-fg-subtle hover:text-error"
             onClick={handleDelete}
             disabled={del.isPending}
             title="Delete"
           >
-            <Trash2 className="h-4 w-4" />
+            <Trash2 className="size-4" />
           </Button>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </GlowCard>
   );
 }
 
 export default function DataSourcesPage() {
   const router = useRouter();
   const query = useDataSources();
-  const sources = query.data?.items ?? [];
+  const sources = useMemo(() => query.data?.items ?? [], [query.data]);
+  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+
+  const counts = useMemo(() => {
+    const acc: Record<StatusFilter, number> = { all: sources.length, connected: 0, error: 0, unknown: 0 };
+    for (const s of sources) acc[s.status] = (acc[s.status] ?? 0) + 1;
+    return acc;
+  }, [sources]);
+  const types = useMemo(() => new Set(sources.map((s) => s.type)).size, [sources]);
+
+  const visible = statusFilter === "all" ? sources : sources.filter((s) => s.status === statusFilter);
 
   return (
     <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-3xl font-bold tracking-tight">Data Sources</h1>
-          <p className="text-muted-foreground">Manage connections to your databases and APIs.</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <Eyebrow>platform · connectors</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Data Sources</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            Manage connections to your databases and APIs.
+          </p>
         </div>
-        <Button onClick={() => router.push("/settings")}>
-          <Plus className="mr-2 h-4 w-4" />
+        {/* The one brand CTA on this screen. */}
+        <Button size="sm" className="cta" onClick={() => router.push("/settings")}>
+          <Plus className="size-3.5" />
           Add Data Source
         </Button>
       </div>
 
-      <QueryState
-        isLoading={query.isLoading}
-        isError={query.isError}
-        error={query.error}
-        isEmpty={sources.length === 0}
-        emptyIcon={Database}
-        emptyTitle="No data sources yet"
-        emptyText="Connect a database, search cluster, or API to get started."
-        onRetry={() => query.refetch()}
+      {sources.length > 0 && (
+        <KpiRow>
+          <KpiTile label="Connections" value={counts.all} hint={`${types} ${types === 1 ? "type" : "types"}`} />
+          <KpiTile label="Connected" status="ok" value={counts.connected} unit={`/ ${counts.all}`} />
+          <KpiTile label="Failing" status={counts.error > 0 ? "error" : "neutral"} value={counts.error} />
+          <KpiTile label="Untested" status="neutral" value={counts.unknown} />
+        </KpiRow>
+      )}
+
+      <Frame
+        crumbs={[workspace?.slug ?? "workspace", "data sources"]}
+        right={
+          <Meta
+            parts={[
+              visible.length === sources.length
+                ? `${sources.length} connections`
+                : `${visible.length} of ${sources.length} shown`,
+            ]}
+          />
+        }
+        bodyClassName="space-y-0 p-0 sm:p-0"
       >
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {sources.map((source) => (
-            <SourceCard key={source.id} source={source} />
-          ))}
+        <FilterChips
+          className="flex-wrap"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={STATUS_FILTERS.map((f) => ({ value: f.value, label: f.label, count: counts[f.value] }))}
+        />
+        <div className="p-3 sm:p-4">
+          <QueryState
+            isLoading={query.isLoading}
+            isError={query.isError}
+            error={query.error}
+            isEmpty={visible.length === 0}
+            emptyIcon={Database}
+            emptyTitle={sources.length === 0 ? "No data sources yet" : "Nothing matches that filter"}
+            emptyText={
+              sources.length === 0 ? "Connect a database, search cluster, or API to get started." : undefined
+            }
+            onRetry={() => query.refetch()}
+          >
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {visible.map((source) => (
+                <SourceCard key={source.id} source={source} />
+              ))}
+            </div>
+          </QueryState>
         </div>
-      </QueryState>
+      </Frame>
     </div>
   );
 }

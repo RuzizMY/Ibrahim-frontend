@@ -18,15 +18,20 @@ import {
   TriangleAlert,
   Zap,
 } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import {
+  Eyebrow,
+  Frame,
+  Meta,
+  PanelHeader,
+  Pill,
+  StatusDot,
+  StatusPill,
+  Widget,
+  statusTone,
+  type Status,
+} from "@/components/ops";
+import { useAuthStore } from "@/lib/auth-store";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
@@ -46,23 +51,13 @@ import {
   useDeployApplication,
 } from "@/hooks/api/useApplications";
 import type { AppStatus } from "@/lib/api/endpoints/applications";
-import type { DeploymentStatus } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
-const STATUS_META: Record<AppStatus, { dot: string; label: string; text: string }> = {
-  healthy: { dot: "bg-ok", label: "Running", text: "text-ok" },
-  deploying: { dot: "bg-warn animate-pulse", label: "Deploying", text: "text-warn" },
-  failed: { dot: "bg-destructive", label: "Failed", text: "text-destructive" },
-  never_deployed: { dot: "bg-muted-foreground/40", label: "Not deployed", text: "text-muted-foreground" },
-};
-
-const DEPLOY_BADGE: Record<DeploymentStatus, string> = {
-  healthy: "border-ok text-ok",
-  in_progress: "border-warn text-warn",
-  pending: "border-warn text-warn",
-  unhealthy: "border-destructive text-destructive",
-  failed: "border-destructive text-destructive",
-  rolled_back: "border-muted-foreground text-muted-foreground",
+const STATUS_META: Record<AppStatus, { tone: Status; label: string }> = {
+  healthy: { tone: "ok", label: "running" },
+  deploying: { tone: "deploy", label: "deploying" },
+  failed: { tone: "error", label: "failed" },
+  never_deployed: { tone: "neutral", label: "not deployed" },
 };
 
 export default function ApplicationOverviewPage({ params }: { params: Promise<{ id: string }> }) {
@@ -72,6 +67,7 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
   // which is what makes the server's own default (the project's default branch)
   // reachable from the picker instead of being shadowed by it.
   const [branch, setBranch] = useState<string>(DEFAULT_BRANCH);
+  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
   const appQuery = useApplication(id);
   const deploymentsQuery = useApplicationDeployments(id, 10);
   const timelineQuery = useAppTimeline(id);
@@ -122,13 +118,15 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
     );
   };
 
+  const crumbRoot = workspace?.slug ?? "workspace";
+
   return (
     <div className="p-6 space-y-6">
       <Link
         href="/apps"
-        className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+        className="inline-flex items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"
       >
-        <ArrowLeft className="h-3.5 w-3.5" />
+        <ArrowLeft className="size-3.5" />
         Applications
       </Link>
 
@@ -141,24 +139,20 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
         onRetry={() => appQuery.refetch()}
       >
         {app && (
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-3">
-                  <h1 className="text-2xl font-semibold tracking-tight">{app.name}</h1>
-                  <span className="inline-flex items-center gap-2">
-                    <span className={cn("h-2 w-2 rounded-full", status.dot)} />
-                    <span className={cn("text-xs", status.text)}>{status.label}</span>
-                  </span>
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-end justify-between gap-4 pb-3">
+              <div className="min-w-0">
+                <Eyebrow>delivery · application</Eyebrow>
+                <div className="mt-1.5 flex items-center gap-3">
+                  <h1 className="truncate text-2xl font-semibold tracking-tight">{app.name}</h1>
+                  <StatusPill status={status.tone}>{status.label}</StatusPill>
                 </div>
-                <p className="text-sm text-muted-foreground">
+                <p className="mt-1 truncate text-[13px] text-muted-foreground">
                   {app.repo?.repo ?? app.description ?? app.slug}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
-                <Badge variant="outline" className="capitalize">
-                  {app.kind}
-                </Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                <Pill className="px-2 py-0 text-[11px]">{app.kind}</Pill>
                 {/* PLAN_9 N7 — scoped to this application: the drawer reads its
                     failures, timeline and build log itself */}
                 <ExplainWithAssistant
@@ -166,7 +160,7 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                   seed={app.status === "failed" ? "Why did the last deploy fail?" : undefined}
                 />
                 <Button variant="outline" size="sm" render={<Link href={`/apps/${app.id}/logs`} />}>
-                  <ScrollText className="h-3.5 w-3.5" />
+                  <ScrollText className="size-3.5" />
                   Logs
                 </Button>
                 {app.projectId && (
@@ -178,33 +172,32 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                     disabled={busy}
                   />
                 )}
-                <Button size="sm" disabled={busy || needsTarget} onClick={() => deploy()}>
-                  {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Rocket className="h-3.5 w-3.5" />}
+                {/* The one brand CTA on this screen. */}
+                <Button size="sm" className="cta" disabled={busy || needsTarget} onClick={() => deploy()}>
+                  {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Rocket className="size-3.5" />}
                   {app.status === "never_deployed" ? "Deploy" : "Redeploy"}
                 </Button>
               </div>
             </div>
 
             {needsTarget && deployEnvironment && (
-              <Card className="border-warn/40 bg-warn/5">
-                <CardContent className="flex flex-wrap items-start justify-between gap-3 p-4">
-                  <div className="flex items-start gap-2 text-xs">
-                    <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" />
-                    <span className="text-muted-foreground">
-                      <span className="text-foreground">{deployEnvironment.name} has nowhere to run.</span>{" "}
-                      Pick the cluster, host or platform this deploys onto — a deploy target — and Deploy
-                      works from then on.
-                    </span>
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    render={<Link href={`/apps/${app.id}/environment`} />}
-                  >
-                    Pick a deploy target
-                  </Button>
-                </CardContent>
-              </Card>
+              <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border bg-elev-2 px-3.5 py-3">
+                <div className="flex items-start gap-2.5 text-xs">
+                  <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warn" />
+                  <span className="text-muted-foreground">
+                    <span className="text-foreground">{deployEnvironment.name} has nowhere to run.</span>{" "}
+                    Pick the cluster, host or platform this deploys onto — a deploy target — and Deploy
+                    works from then on.
+                  </span>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  render={<Link href={`/apps/${app.id}/environment`} />}
+                >
+                  Pick a deploy target
+                </Button>
+              </div>
             )}
 
             {/* A7 §11 — a release waiting on a person comes before everything */}
@@ -222,130 +215,113 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
             )}
 
             {/* A2 §13 — what it is doing right now */}
-            <Card>
-              <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
-                <div>
-                  <CardTitle className="text-sm">Activity</CardTitle>
-                  <CardDescription>Build, package and deploy, live</CardDescription>
+            <Frame crumbs={[crumbRoot, app.slug, "activity"]} right={<PhaseBadge phase={phase} />}>
+              <PanelHeader title="Activity" meta="build, package and deploy, live" />
+              <QueryState
+                isLoading={timelineQuery.isLoading}
+                isError={timelineQuery.isError}
+                error={timelineQuery.error}
+                className="py-8"
+              >
+                <DeployTimeline
+                  attempts={timeline?.attempts ?? []}
+                  max={1}
+                  emptyText="Press Deploy and this fills in as it happens."
+                />
+              </QueryState>
+              {(timeline?.attempts.length ?? 0) > 1 && (
+                <div className="pt-1">
+                  <Link
+                    href={`/apps/${app.id}/deployments`}
+                    className="text-xs text-fg-subtle transition-colors hover:text-foreground"
+                  >
+                    See all deployments →
+                  </Link>
                 </div>
-                <PhaseBadge phase={phase} />
-              </CardHeader>
-              <CardContent>
-                <QueryState
-                  isLoading={timelineQuery.isLoading}
-                  isError={timelineQuery.isError}
-                  error={timelineQuery.error}
-                  className="py-8"
-                >
-                  <DeployTimeline
-                    attempts={timeline?.attempts ?? []}
-                    max={1}
-                    emptyText="Press Deploy and this fills in as it happens."
-                  />
-                </QueryState>
-                {(timeline?.attempts.length ?? 0) > 1 && (
-                  <div className="pt-3">
-                    <Link
-                      href={`/apps/${app.id}/deployments`}
-                      className="text-xs text-muted-foreground hover:text-foreground"
-                    >
-                      See all deployments →
-                    </Link>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+              )}
+            </Frame>
 
             {/* Source + build config, as reviewed. A1 fills detection in; until
                 then an app created by hand shows what it does not know yet. */}
-            <div className="grid gap-4 md:grid-cols-3">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-sm">Source</CardTitle>
-                  <CardDescription>
-                    {app.projectId ? "Connected repository" : "No repository connected yet"}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-2 text-sm">
-                  {app.repo ? (
-                    <>
-                      <div className="font-mono text-xs">{app.repo.repo}</div>
-                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <GitBranch className="h-3.5 w-3.5" />
-                        {branch === DEFAULT_BRANCH ? app.repo.defaultBranch : branch}
-                        {app.repo.framework && <span className="ml-2 font-mono">{app.repo.framework}</span>}
-                      </div>
-                    </>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">
-                      Connect a repository to build and deploy from source.
-                    </p>
-                  )}
-                </CardContent>
-              </Card>
+            <div className="grid gap-3 md:grid-cols-3">
+              <Widget
+                title="Source"
+                icon={<GitBranch />}
+                meta={app.projectId ? "connected repository" : "no repository yet"}
+              >
+                {app.repo ? (
+                  <div className="space-y-1.5">
+                    <div className="truncate text-xs text-foreground">{app.repo.repo}</div>
+                    <Meta
+                      className="block truncate"
+                      parts={[
+                        branch === DEFAULT_BRANCH ? app.repo.defaultBranch : branch,
+                        app.repo.framework,
+                      ]}
+                    />
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Connect a repository to build and deploy from source.
+                  </p>
+                )}
+              </Widget>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-sm">Last deployment</CardTitle>
-                  <CardDescription>
-                    {app.lastDeployedAt ? new Date(app.lastDeployedAt).toLocaleString() : "Never deployed"}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-1 text-sm">
-                  <div className="font-mono text-xs">
+              <Widget
+                title="Last deployment"
+                icon={<Rocket />}
+                meta={app.lastDeployedAt ? new Date(app.lastDeployedAt).toLocaleString() : "never deployed"}
+              >
+                <div className="space-y-1.5">
+                  <div className="tabular-nums text-xs text-foreground">
                     {app.commitSha ? app.commitSha.slice(0, 7) : app.version ?? "—"}
                   </div>
                   {app.lastEnvironment && (
-                    <div className="text-xs text-muted-foreground">to {app.lastEnvironment}</div>
+                    <div className="text-[11px] text-fg-subtle">to {app.lastEnvironment}</div>
                   )}
-                </CardContent>
-              </Card>
+                </div>
+              </Widget>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-sm">Build configuration</CardTitle>
-                  <CardDescription>Used when this application is provisioned</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-1 text-xs">
-                  <ConfigRow label="Build" value={app.config.buildCommand} />
-                  <ConfigRow label="Start" value={app.config.startCommand} />
+              <Widget title="Build configuration" icon={<Settings2 />} meta="used at provisioning">
+                <div className="space-y-1 text-xs">
+                  <ConfigRow label="Build" value={app.config.buildCommand} code />
+                  <ConfigRow label="Start" value={app.config.startCommand} code />
                   <ConfigRow label="Port" value={app.config.port ? String(app.config.port) : null} />
                   <ConfigRow label="Root" value={app.config.rootDir} />
-                </CardContent>
-              </Card>
+                </div>
+              </Widget>
             </div>
 
             {/* Environments */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-sm">Environments</CardTitle>
-                <CardDescription>
-                  Which branch deploys automatically. A manual Deploy uses the branch picked above
-                  {branch === DEFAULT_BRANCH ? "" : ` — currently ${branch}`}.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-2">
+            <Frame
+              crumbs={[crumbRoot, app.slug, "environments"]}
+              right={<Meta parts={[`${(app.environments ?? []).length} environments`]} />}
+            >
+              <p className="text-xs text-muted-foreground">
+                Which branch deploys automatically. A manual Deploy uses the branch picked above
+                {branch === DEFAULT_BRANCH ? "" : ` — currently ${branch}`}.
+              </p>
+              <ul className="-mx-1">
                 {(app.environments ?? []).map((env) => (
-                  <div
+                  <li
                     key={env.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 p-3"
+                    className="flex min-h-[52px] flex-wrap items-center justify-between gap-3 border-b border-border px-1 py-2 last:border-b-0"
                   >
-                    <div className="flex items-center gap-3">
-                      <span className="text-sm">{env.name}</span>
-                      <Badge variant="outline" className="text-[10px] uppercase">
-                        {env.slot}
-                      </Badge>
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <StatusDot status={env.autoDeploy ? "ok" : "neutral"} />
+                      <span className="truncate text-[13px] text-foreground">{env.name}</span>
+                      <Pill className="px-2 py-0 text-[11px]">{env.slot}</Pill>
                     </div>
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-3 text-[11px] text-fg-subtle">
                       <span className="inline-flex items-center gap-1.5">
-                        <GitBranch className="h-3.5 w-3.5" />
+                        <GitBranch className="size-3" />
                         {env.branchPattern}
                       </span>
                       {env.autoDeploy ? (
                         <span className="text-ok">auto-deploy</span>
                       ) : (
                         <span className="inline-flex items-center gap-1">
-                          <CircleSlash className="h-3 w-3" />
+                          <CircleSlash className="size-3" />
                           manual
                         </span>
                       )}
@@ -359,13 +335,13 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                         Deploy
                       </Button>
                     </div>
-                  </div>
+                  </li>
                 ))}
-                {(app.environments ?? []).length === 0 && (
-                  <p className="text-xs text-muted-foreground">No environments configured.</p>
-                )}
-              </CardContent>
-            </Card>
+              </ul>
+              {(app.environments ?? []).length === 0 && (
+                <p className="text-xs text-fg-subtle">No environments configured.</p>
+              )}
+            </Frame>
 
             {/* A7 §12 — what changed, and whether it is live */}
             <LatestChanges
@@ -376,79 +352,69 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
             />
 
             {/* Recent deployments — read straight off the shipped deployments table */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-sm">Recent deployments</CardTitle>
-                <CardDescription>
-                  {app.serviceId ? "Newest first" : "Nothing deploys this application yet"}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <QueryState
-                  isLoading={deploymentsQuery.isLoading}
-                  isError={deploymentsQuery.isError}
-                  error={deploymentsQuery.error}
-                  isEmpty={deployments.length === 0}
-                  emptyIcon={Rocket}
-                  emptyTitle="No deployments yet"
-                  className="py-8"
-                >
-                  <div className="space-y-2">
-                    {deployments.map((d) => (
-                      <div
-                        key={d.id}
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 p-3 text-xs"
-                      >
-                        <div className="flex items-center gap-3">
-                          <Badge variant="outline" className={DEPLOY_BADGE[d.status]}>
-                            {d.status}
-                          </Badge>
-                          <span className="font-mono">{d.version}</span>
-                          <span className="text-muted-foreground">{d.environment}</span>
-                        </div>
-                        <span className="text-muted-foreground">
-                          {new Date(d.createdAt).toLocaleString()}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </QueryState>
-              </CardContent>
-            </Card>
+            <Frame
+              crumbs={[crumbRoot, app.slug, "deployments"]}
+              right={<Meta parts={[app.serviceId ? "newest first" : "nothing deploys this application yet"]} />}
+            >
+              <QueryState
+                isLoading={deploymentsQuery.isLoading}
+                isError={deploymentsQuery.isError}
+                error={deploymentsQuery.error}
+                isEmpty={deployments.length === 0}
+                emptyIcon={Rocket}
+                emptyTitle="No deployments yet"
+                className="py-8"
+              >
+                <ul className="-mx-1">
+                  {deployments.map((d) => (
+                    <li
+                      key={d.id}
+                      className="flex h-9 items-center gap-3 border-b border-border px-1 text-xs last:border-b-0"
+                    >
+                      <StatusPill status={statusTone(d.status)} className="w-[74px] justify-center">
+                        {d.status.replace(/_/g, " ")}
+                      </StatusPill>
+                      <span className="truncate tabular-nums text-foreground">{d.version}</span>
+                      <span className="hidden text-fg-subtle sm:inline">{d.environment}</span>
+                      <span className="ml-auto whitespace-nowrap tabular-nums text-[11px] text-fg-subtle">
+                        {new Date(d.createdAt).toLocaleString()}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </QueryState>
+            </Frame>
 
             {/* §32 — the dense tools stay reachable, one hop away, unchanged */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-sm">Advanced</CardTitle>
-                <CardDescription>The full operator surfaces for this application</CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-wrap gap-2">
+            <Widget title="Advanced" icon={<Settings2 />}>
+              <p className="-mt-2 mb-3 text-[11px] text-fg-subtle">The full operator surfaces for this application</p>
+              <div className="flex flex-wrap gap-2">
                 <Button
                   variant="outline"
                   size="sm"
                   disabled={!app.projectId}
                   render={<Link href={`/apps/${app.id}/pipeline`} />}
                 >
-                  <Zap className="h-3.5 w-3.5" />
+                  <Zap className="size-3.5" />
                   Pipeline &amp; builds
                 </Button>
                 {/* PLAN_13 — the deploy service is this application's, so its editor
                     is this application's Environment tab and not a workspace page
                     listing everybody's services. */}
                 <Button variant="outline" size="sm" render={<Link href={`/apps/${app.id}/environment`} />}>
-                  <Rocket className="h-3.5 w-3.5" />
+                  <Rocket className="size-3.5" />
                   Where &amp; how it runs
                 </Button>
                 <Button variant="outline" size="sm" render={<Link href="/kubernetes" />}>
-                  <Boxes className="h-3.5 w-3.5" />
+                  <Boxes className="size-3.5" />
                   Kubernetes
                 </Button>
                 <Button variant="outline" size="sm" render={<Link href="/infrastructure" />}>
-                  <Settings2 className="h-3.5 w-3.5" />
+                  <Settings2 className="size-3.5" />
                   Infrastructure
                 </Button>
-              </CardContent>
-            </Card>
+              </div>
+            </Widget>
           </div>
         )}
       </QueryState>
@@ -456,11 +422,13 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
   );
 }
 
-function ConfigRow({ label, value }: { label: string; value?: string | null }) {
+function ConfigRow({ label, value, code }: { label: string; value?: string | null; code?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="truncate font-mono">{value || "—"}</span>
+      <span className="text-fg-subtle">{label}</span>
+      <span className={cn("truncate text-foreground", code ? "text-[11px] tabular-nums" : "tabular-nums")}>
+        {value || "—"}
+      </span>
     </div>
   );
 }

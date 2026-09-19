@@ -18,8 +18,9 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState, KpiRow, KpiTile, Panel, StatusPill, type Status } from "@/components/ops";
+import { httpStatusTone } from "@/components/api/method";
+import { areaStops, chartAxis, chartGrid, chartLine, chartTooltip } from "@/lib/chart-theme";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import {
@@ -30,31 +31,27 @@ import {
   formatPercent,
   formatSeriesTime,
   formatVolume,
-  sourceClass,
-  statusClass,
   type RangeOption,
 } from "@/lib/api-catalog";
 import type { EndpointOverlayDetail } from "@/lib/api/endpoints/api-catalog";
 import { Activity, Gauge } from "lucide-react";
 
 /**
- * Validated against the six data-viz checks in both modes (OKLCH band, chroma
- * floor, protan/deutan ΔE, normal-vision ΔE, contrast vs surface).
+ * Requests are the brand line; errors ARE a status, so they take the error
+ * token. Latency sits alone on its own chart, so it takes the brand line too.
  */
 const SERIES = {
-  requests: { color: "#0284c7", label: "Requests" },
-  errors: { color: "#e11d48", label: "Errors" },
-  latency: { color: "#8b5cf6", label: "p95 latency" },
+  requests: { color: "var(--primary)", label: "Requests" },
+  errors: { color: "var(--error)", label: "Errors" },
+  latency: { color: "var(--primary)", label: "p95 latency" },
 } as const;
 
-const axisProps = {
-  stroke: "var(--muted-foreground)",
-  fontSize: 11,
-  tickLine: false,
-  axisLine: false,
-} as const;
-
-const gridProps = { strokeDasharray: "3 3", stroke: "var(--border)", vertical: false } as const;
+/** Where the numbers came from: self-hosted ok, a linked service info, nothing neutral. */
+const SOURCE_TONE: Record<EndpointOverlayDetail["metrics"]["source"], Status> = {
+  deployed: "ok",
+  service: "info",
+  none: "neutral",
+};
 
 interface TooltipRow {
   key: keyof typeof SERIES;
@@ -77,16 +74,16 @@ function ChartTooltip({
     .map((p) => ({ key: p.dataKey as keyof typeof SERIES, value: p.value ?? null }))
     .filter((r) => r.key in SERIES);
   return (
-    <div className="rounded-md border border-border/60 bg-card px-3 py-2 shadow-md">
-      <p className="mb-1 text-xs text-muted-foreground">{label}</p>
+    <div className="rounded-md border border-border bg-card px-2 py-1.5">
+      <p className="mb-1 text-[11px] tabular-nums text-fg-subtle">{label}</p>
       {rows.map((r) => (
         <div key={r.key} className="flex items-center gap-2 text-xs">
           <span
-            className="h-2 w-2 shrink-0 rounded-full"
+            className="size-1.5 shrink-0 rounded-full"
             style={{ backgroundColor: SERIES[r.key].color }}
           />
           <span className="text-muted-foreground">{SERIES[r.key].label}</span>
-          <span className="ml-auto font-medium text-foreground">
+          <span className="ml-auto font-medium tabular-nums text-foreground">
             {r.value == null ? "no data" : unit === "ms" ? formatMs(r.value) : r.value.toLocaleString()}
           </span>
         </div>
@@ -100,38 +97,10 @@ function Legend({ keys }: { keys: (keyof typeof SERIES)[] }) {
     <div className="flex items-center gap-4">
       {keys.map((key) => (
         <div key={key} className="flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: SERIES[key].color }} />
-          <span className="text-xs text-muted-foreground">{SERIES[key].label}</span>
+          <span className="size-1.5 rounded-full" style={{ backgroundColor: SERIES[key].color }} />
+          <span className="text-[11px] text-fg-subtle">{SERIES[key].label}</span>
         </div>
       ))}
-    </div>
-  );
-}
-
-function StatTile({
-  label,
-  value,
-  hint,
-  tone,
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-  tone?: "warn" | "bad";
-}) {
-  return (
-    <div className="rounded-md border border-border/60 bg-muted/30 px-3 py-2.5">
-      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p
-        className={cn(
-          "mt-1 text-xl font-semibold tabular-nums text-foreground",
-          tone === "bad" && "text-destructive",
-          tone === "warn" && "text-warn",
-        )}
-      >
-        {value}
-      </p>
-      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -161,29 +130,29 @@ function TrendChart({
         <defs>
           {keys.map((key) => (
             <linearGradient key={key} id={`cat-${id}-${key}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor={SERIES[key].color} stopOpacity={0.35} />
-              <stop offset="95%" stopColor={SERIES[key].color} stopOpacity={0} />
+              {areaStops(SERIES[key].color).map((st) => (
+                <stop key={st.offset} offset={st.offset} stopColor={st.color} stopOpacity={st.opacity} />
+              ))}
             </linearGradient>
           ))}
         </defs>
-        <CartesianGrid {...gridProps} />
-        <XAxis dataKey="time" {...axisProps} minTickGap={28} />
+        <CartesianGrid {...chartGrid} />
+        <XAxis dataKey="time" {...chartAxis} minTickGap={28} />
         <YAxis
-          {...axisProps}
+          {...chartAxis}
           width={52}
           tickFormatter={(v: number) => (unit === "ms" ? formatMs(v) : v.toLocaleString())}
         />
-        <Tooltip content={<ChartTooltip unit={unit} />} cursor={{ stroke: "var(--border)" }} />
+        <Tooltip content={<ChartTooltip unit={unit} />} cursor={chartTooltip.cursor} />
         {keys.map((key) => (
           <Area
             key={key}
             type="monotone"
             dataKey={key}
             name={SERIES[key].label}
+            {...chartLine}
             stroke={SERIES[key].color}
-            strokeWidth={2}
             fill={`url(#cat-${id}-${key})`}
-            dot={false}
             // a null bucket is missing coverage, not a measured zero — leave the gap
             connectNulls={false}
             isAnimationActive={false}
@@ -223,10 +192,10 @@ export function MetricsOverlay({ detail, range, onRangeChange, isFetching }: Pro
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Badge variant="outline" className={sourceClass(metrics.source)}>
+          <StatusPill status={SOURCE_TONE[metrics.source]}>
             {SOURCE_LABEL[metrics.source]}
-          </Badge>
-          {isFetching && <span className="text-xs text-muted-foreground">refreshing…</span>}
+          </StatusPill>
+          {isFetching && <span className="text-[11px] text-fg-subtle">refreshing…</span>}
         </div>
         <Select value={range} onValueChange={(v) => onRangeChange((v as RangeOption) ?? "24h")}>
           <SelectTrigger className="h-8 w-28 text-xs">
@@ -243,34 +212,27 @@ export function MetricsOverlay({ detail, range, onRangeChange, isFetching }: Pro
       </div>
 
       {metrics.source === "none" ? (
-        <div className="flex flex-col items-center gap-3 rounded-md border border-dashed border-border/60 py-12 text-center">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-muted">
-            <Activity className="h-5 w-5 text-muted-foreground" />
-          </div>
-          <div className="space-y-1">
-            <p className="text-sm font-medium text-foreground">No metrics for this operation</p>
-            <p className="max-w-md text-sm text-muted-foreground">
-              Link this API to a monitored service, or deploy the same method and path as an endpoint,
-              and its live latency and error rate appear here.
-            </p>
-          </div>
-        </div>
+        <EmptyState
+          icon={<Activity />}
+          title="No metrics for this operation"
+          description="Link this API to a monitored service, or deploy the same method and path as an endpoint, and its live latency and error rate appear here."
+        />
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatTile label="Volume" value={volume.value} hint={volume.unit} />
-            <StatTile
+          <KpiRow>
+            <KpiTile label="Volume" value={volume.value} hint={volume.unit} />
+            <KpiTile
               label="Error rate"
               value={formatPercent(metrics.errorRate)}
-              tone={
+              status={
                 metrics.errorRate != null && metrics.errorRate >= 5
-                  ? "bad"
+                  ? "error"
                   : metrics.errorRate != null && metrics.errorRate >= 1
                     ? "warn"
                     : undefined
               }
             />
-            <StatTile
+            <KpiTile
               label="Latency p95"
               value={formatMs(metrics.latencyMs?.p95)}
               hint={
@@ -279,67 +241,52 @@ export function MetricsOverlay({ detail, range, onRangeChange, isFetching }: Pro
                   : undefined
               }
             />
-            <StatTile
+            <KpiTile
               label="Coverage"
               value={formatPercent(metrics.availability, 1)}
               hint="sampling windows with traffic"
             />
-          </div>
+          </KpiRow>
 
-          <Card>
-            <CardHeader className="flex-row items-center justify-between gap-3 space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">
-                Traffic{metrics.requests == null ? " (avg req/s)" : ""}
-              </CardTitle>
-              <Legend keys={["requests", "errors"]} />
-            </CardHeader>
-            <CardContent>
+          <Panel
+            title={`Traffic${metrics.requests == null ? " (avg req/s)" : ""}`}
+            meta={<Legend keys={["requests", "errors"]} />}
+          >
               {hasTraffic ? (
                 <TrendChart rows={rows} keys={["requests", "errors"]} unit="" />
               ) : (
-                <p className="py-10 text-center text-sm text-muted-foreground">
+                <p className="py-10 text-center text-xs text-fg-subtle">
                   No traffic samples in this window.
                 </p>
               )}
-            </CardContent>
-          </Card>
+          </Panel>
 
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">p95 latency</CardTitle>
-            </CardHeader>
-            <CardContent>
+          <Panel title="p95 latency">
               {hasLatency ? (
                 <TrendChart rows={rows} keys={["latency"]} unit="ms" />
               ) : (
-                <p className="py-10 text-center text-sm text-muted-foreground">
+                <p className="py-10 text-center text-xs text-fg-subtle">
                   No latency samples in this window.
                 </p>
               )}
-            </CardContent>
-          </Card>
+          </Panel>
 
           {statusCodes.length > 0 && (
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium">Response codes</CardTitle>
-              </CardHeader>
-              <CardContent className="flex flex-wrap gap-2">
+            <Panel title="Response codes" className="[&>div:last-child]:flex [&>div:last-child]:flex-wrap [&>div:last-child]:gap-2">
                 {statusCodes.map((s) => (
                   <div
                     key={s.status}
-                    className="flex items-center gap-2 rounded-md border border-border/60 px-2.5 py-1.5"
+                    className="flex items-center gap-2 rounded-md border border-border bg-card px-2.5 py-1.5"
                   >
-                    <Badge variant="outline" className={statusClass(String(s.status))}>
+                    <StatusPill status={httpStatusTone(s.status)} className="tabular-nums">
                       {s.status}
-                    </Badge>
+                    </StatusPill>
                     <span className="text-xs tabular-nums text-muted-foreground">
                       {s.count.toLocaleString()}
                     </span>
                   </div>
                 ))}
-              </CardContent>
-            </Card>
+            </Panel>
           )}
         </>
       )}
@@ -350,13 +297,13 @@ export function MetricsOverlay({ detail, range, onRangeChange, isFetching }: Pro
 /** Compact one-line overlay for a list row — no chart, just the headline numbers. */
 export function MetricsInline({ metrics }: { metrics: EndpointOverlayDetail["metrics"] }) {
   if (metrics.source === "none") {
-    return <span className="text-xs text-muted-foreground">{DASH}</span>;
+    return <span className="text-xs text-fg-subtle">{DASH}</span>;
   }
   const volume = formatVolume(metrics);
   return (
     <span className="flex items-center gap-3 text-xs tabular-nums text-muted-foreground">
       <span className="inline-flex items-center gap-1">
-        <Gauge className="h-3 w-3" />
+        <Gauge className="size-3" />
         {formatMs(metrics.latencyMs?.p95)}
       </span>
       <span

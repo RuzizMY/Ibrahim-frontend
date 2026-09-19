@@ -68,6 +68,7 @@ import {
   chartAxis,
   chartBar,
   chartGrid,
+  chartLabel,
   chartLegend,
   chartLine,
   chartSeam,
@@ -912,7 +913,7 @@ function DefaultOverview() {
                                 y={slo.p95LatencyMs}
                                 stroke={C.fail}
                                 strokeDasharray="3 3"
-                                label={{ value: "p95 target", fill: "var(--fg-subtle)", fontSize: 10, position: "insideTopRight" }}
+                                label={{ value: "p95 target", ...chartLabel, position: "insideTopRight" }}
                               />
                             ) : null}
                             <Line type="monotone" dataKey="p50" name="p50" stroke="var(--primary)" connectNulls {...chartLine} />

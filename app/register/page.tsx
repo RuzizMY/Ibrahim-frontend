@@ -71,12 +71,12 @@ export default function RegisterPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-            <p className="text-xs text-muted-foreground">At least 8 characters.</p>
+            <p className="text-[11px] text-fg-subtle">At least 8 characters.</p>
           </div>
 
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && <p className="text-sm text-error">{error}</p>}
 
-          <Button type="submit" className="w-full" disabled={register.isPending}>
+          <Button type="submit" className="cta w-full" disabled={register.isPending}>
             {register.isPending && <Loader2 className="size-4 animate-spin" />}
             Create account
           </Button>

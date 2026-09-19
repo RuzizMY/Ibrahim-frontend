@@ -9,8 +9,17 @@ import { useEffect, useMemo, useState, use } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import {
+  EmptyState,
+  Frame,
+  KpiRow,
+  KpiTile,
+  Meta,
+  Pill,
+  StatusDot,
+  StatusPill,
+  type Status,
+} from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -50,8 +59,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   Bell,
-  CheckCircle2,
-  Gauge,
   LayoutTemplate,
   MoreVertical,
   Pencil,
@@ -60,11 +67,7 @@ import {
   Settings2,
   SlidersHorizontal,
   Trash2,
-  TrendingDown,
-  TrendingUp,
   X,
-  XCircle,
-  Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, isApiError } from "@/lib/api";
@@ -166,32 +169,16 @@ function normalizeStatus(s: string | undefined): ServiceStatus {
   return "healthy";
 }
 
-function eventTone(level: string): string {
-  if (["critical", "error", "down", "failed", "fail"].some((k) => level.includes(k)))
-    return "border-destructive text-destructive";
-  if (["warn", "degrad"].some((k) => level.includes(k))) return "border-warn text-warn";
-  return "border-ok text-ok";
+function eventTone(level: string): Status {
+  if (["critical", "error", "down", "failed", "fail"].some((k) => level.includes(k))) return "error";
+  if (["warn", "degrad"].some((k) => level.includes(k))) return "warn";
+  return "ok";
 }
 
-const STATUS_CONFIG = {
-  healthy: {
-    label: "Healthy",
-    icon: CheckCircle2,
-    badge: "border-ok text-ok",
-    dot: "bg-ok",
-  },
-  degraded: {
-    label: "Degraded",
-    icon: AlertTriangle,
-    badge: "border-warn text-warn",
-    dot: "bg-warn animate-pulse",
-  },
-  critical: {
-    label: "Critical",
-    icon: XCircle,
-    badge: "border-destructive text-destructive",
-    dot: "bg-destructive animate-pulse",
-  },
+const STATUS_CONFIG: Record<ServiceStatus, { label: string; tone: Status }> = {
+  healthy: { label: "healthy", tone: "ok" },
+  degraded: { label: "degraded", tone: "warn" },
+  critical: { label: "critical", tone: "error" },
 };
 
 const DRIVER_LABEL: Record<MonitoredService["scrape"]["type"], string> = {
@@ -235,43 +222,6 @@ const REFRESH_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "60", label: "1m" },
   { value: "300", label: "5m" },
 ];
-
-// ─── Stat card ────────────────────────────────────────────────────────────────
-
-function StatCard({
-  label,
-  value,
-  sub,
-  icon: Icon,
-  trend,
-  color,
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-  icon: React.ElementType;
-  trend?: "up" | "down" | "neutral";
-  color?: string;
-}) {
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
-        <Icon className={cn("h-4 w-4 text-muted-foreground", color)} />
-      </CardHeader>
-      <CardContent>
-        <div className={cn("text-2xl font-bold tabular-nums", color)}>{value}</div>
-        {sub && (
-          <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
-            {trend === "up" && <TrendingUp className="h-3 w-3 text-ok" />}
-            {trend === "down" && <TrendingDown className="h-3 w-3 text-destructive" />}
-            {sub}
-          </p>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
 
 // ─── Metrics sheet (edit the service's mapping) ───────────────────────────────
 
@@ -353,7 +303,7 @@ function MetricsSheet({
         side="right"
         className="w-full gap-0 p-0 sm:max-w-2xl data-[side=right]:sm:max-w-2xl"
       >
-        <SheetHeader className="border-b border-border/60 px-6 py-4 pr-12">
+        <SheetHeader className="border-b border-border px-6 py-4 pr-12">
           <SheetTitle>Metrics</SheetTitle>
           <SheetDescription>
             What this service collects on every scrape. Removing a metric also removes it from any
@@ -369,7 +319,7 @@ function MetricsSheet({
             optional={!metricsRequired}
           />
         </div>
-        <SheetFooter className="flex-row justify-end gap-2 border-t border-border/60 px-6 py-4">
+        <SheetFooter className="flex-row justify-end gap-2 border-t border-border px-6 py-4">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
@@ -427,7 +377,7 @@ function ApplyTemplateDialog({
             allowNone={false}
           />
           {preview.data && (
-            <p className="text-[11px] text-muted-foreground mt-3">
+            <p className="mt-3 text-[11px] tabular-nums text-fg-subtle">
               Seeds {Object.keys(preview.data.mapping).length} metrics and{" "}
               {preview.data.panels.length} panels. Requires {preview.data.requires}.
             </p>
@@ -492,8 +442,8 @@ function DeleteServiceDialog({
         </DialogHeader>
 
         <div className="space-y-1.5">
-          <Label className="text-xs font-semibold text-muted-foreground">
-            Type <span className="font-mono text-foreground">{service.name}</span> to confirm
+          <Label className="text-xs font-medium text-muted-foreground">
+            Type <span className="text-foreground">{service.name}</span> to confirm
           </Label>
           <Input
             value={confirmText}
@@ -671,7 +621,7 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
   if (!mounted) return null;
 
   return (
-    <div className="flex-1 flex flex-col h-full overflow-y-auto">
+    <div className="flex h-full flex-1 flex-col overflow-y-auto">
       <QueryState
         isLoading={serviceQuery.isLoading}
         isError={serviceQuery.isError}
@@ -687,7 +637,6 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
           (() => {
             const status = normalizeStatus(service.status);
             const statusCfg = STATUS_CONFIG[status];
-            const StatusIcon = statusCfg.icon;
             const uptime = pickNum(summary, ["uptime", "uptimePct", "uptime30d"]) ?? service.slo.uptimePct;
             const errorRate = pickNum(summary, ["errorRate", "errorRatePct"]) ?? 0;
             const p95 = pickNum(summary, ["p95Latency", "p95", "latencyP95"]) ?? service.slo.p95LatencyMs;
@@ -695,59 +644,52 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
               pickStr(summary, ["requestRate"]) ?? formatRate(pickNum(summary, ["requestRate", "rps"]));
             const panels = sortPanels(effective.panels);
 
+            const uptimeTone: Status =
+              uptime >= service.slo.uptimePct ? "ok" : uptime >= 99 ? "warn" : "error";
+            const errorTone: Status =
+              errorRate > service.slo.errorRatePct ? "error" : errorRate > 0 ? "warn" : "ok";
+            const p95Tone: Status = p95 > service.slo.p95LatencyMs ? "error" : "ok";
+
             return (
               <>
                 {/* ── Topbar ── */}
-                <div className="sticky top-0 z-10 border-b border-border bg-transparent backdrop-blur px-6 py-4 shrink-0">
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <Link href="/observe">
-                        <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0">
-                          <ArrowLeft className="h-4 w-4" />
-                        </Button>
-                      </Link>
-                      <div className={cn("h-2.5 w-2.5 rounded-full shrink-0", statusCfg.dot)} />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h1 className="text-lg font-bold tracking-tight truncate">{service.name}</h1>
-                          <Badge variant="outline" className={cn("text-[10px] h-5", statusCfg.badge)}>
-                            <StatusIcon className="h-2.5 w-2.5 mr-1" />
-                            {statusCfg.label}
-                          </Badge>
-                          <Badge
-                            variant="outline"
-                            className={cn(
-                              "text-[10px] h-5",
-                              service.env === "production"
-                                ? "border-primary/40 text-primary"
-                                : "border-muted-foreground/40 text-muted-foreground",
-                            )}
-                          >
-                            {service.env}
-                          </Badge>
-                          {saved.templateId && !editing && (
-                            <Badge
-                              variant="outline"
-                              className="text-[10px] h-5 border-border/60 text-muted-foreground"
-                            >
-                              <LayoutTemplate className="h-2.5 w-2.5 mr-1" />
-                              {saved.templateId}
-                            </Badge>
-                          )}
-                        </div>
-                        <p className="text-xs text-muted-foreground truncate">
-                          {scrapeDescription(service)}
-                        </p>
+                <div className="sticky top-0 z-10 shrink-0 border-b border-border bg-background/80 px-6 pb-3 pt-4 backdrop-blur">
+                  {/* breadcrumb — services / service, in the frame's voice */}
+                  <nav className="flex items-center text-xs text-fg-subtle" aria-label="Breadcrumb">
+                    <Link
+                      href="/observe"
+                      className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
+                    >
+                      <ArrowLeft className="size-3.5" />
+                      services
+                    </Link>
+                    <span className="px-1.5 text-fg-subtle/60">/</span>
+                    <span className="truncate text-muted-foreground">{service.name}</span>
+                  </nav>
+
+                  <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <StatusDot status={statusCfg.tone} pulse={status !== "healthy"} className="size-2" />
+                        <h1 className="truncate text-2xl font-semibold tracking-tight">{service.name}</h1>
+                        <StatusPill status={statusCfg.tone}>{statusCfg.label}</StatusPill>
+                        <Pill className="px-2 py-0 text-[11px]">{service.env}</Pill>
+                        {saved.templateId && !editing && (
+                          <Pill className="gap-1 px-2 py-0 text-[11px]">
+                            <LayoutTemplate className="size-3 text-fg-subtle" />
+                            {saved.templateId}
+                          </Pill>
+                        )}
                       </div>
+                      <Meta className="block truncate pl-[18px]" parts={[scrapeDescription(service)]} />
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
                       {editing ? (
                         <>
                           <Button
                             variant="outline"
                             size="sm"
-                            className="h-8 text-xs"
                             onClick={() => {
                               setEditingPanel(
                                 emptyPanel(effective.panels, Object.keys(mapping)[0] ?? ""),
@@ -756,51 +698,44 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                             }}
                             disabled={Object.keys(mapping).length === 0}
                           >
-                            <Plus className="h-3.5 w-3.5 mr-1" />
+                            <Plus className="size-3.5" />
                             Add panel
                           </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-8 text-xs"
-                            onClick={() => setMetricsOpen(true)}
-                          >
-                            <SlidersHorizontal className="h-3.5 w-3.5 mr-1" />
+                          <Button variant="outline" size="sm" onClick={() => setMetricsOpen(true)}>
+                            <SlidersHorizontal className="size-3.5" />
                             Metrics
                           </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-8 text-xs"
-                            onClick={() => setTemplateOpen(true)}
-                          >
-                            <LayoutTemplate className="h-3.5 w-3.5 mr-1" />
+                          <Button variant="outline" size="sm" onClick={() => setTemplateOpen(true)}>
+                            <LayoutTemplate className="size-3.5" />
                             Template
                           </Button>
-                          <Button size="sm" className="h-8 text-xs" onClick={saveDashboard} disabled={update.isPending}>
+                          {/* The one brand CTA while editing — teal via `cta`. */}
+                          <Button size="sm" className="cta" onClick={saveDashboard} disabled={update.isPending}>
                             {update.isPending ? "Saving…" : "Save dashboard"}
                           </Button>
-                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={cancelEditing}>
-                            <X className="h-4 w-4" />
+                          <Button variant="ghost" size="icon-sm" onClick={cancelEditing} aria-label="Cancel editing">
+                            <X className="size-4" />
                           </Button>
                         </>
                       ) : (
                         <>
                           <div
                             className={cn(
-                              "flex items-center gap-1 bg-muted/50 rounded-md p-1",
+                              "flex items-center gap-0.5 rounded-md border border-border bg-elev-2 p-0.5",
                               tab !== "dashboard" && "hidden",
                             )}
                           >
                             {OBSERVE_RANGES.map((r) => (
                               <button
                                 key={r}
+                                type="button"
+                                aria-pressed={activeRange === r}
                                 onClick={() => setRange(r)}
                                 className={cn(
-                                  "px-2.5 py-1 text-xs rounded font-medium transition-all",
+                                  "rounded-[5px] px-2 py-1 text-xs tabular-nums transition-colors duration-200",
                                   activeRange === r
-                                    ? "bg-background text-foreground shadow-sm"
-                                    : "text-muted-foreground hover:text-foreground",
+                                    ? "bg-elev-3 text-foreground"
+                                    : "text-fg-subtle hover:text-foreground",
                                 )}
                               >
                                 {r}
@@ -812,7 +747,7 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                               value={activeRefresh ? String(activeRefresh) : "off"}
                               onValueChange={(v) => setRefreshSeconds(!v || v === "off" ? null : Number(v))}
                             >
-                              <SelectTrigger className="h-8 w-24 text-xs">
+                              <SelectTrigger size="sm" className="h-8 w-24 text-xs">
                                 <SelectValue placeholder="Refresh" />
                               </SelectTrigger>
                               <SelectContent>
@@ -831,42 +766,40 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                             seed="Is this service healthy?"
                             className="h-8 text-xs"
                           />
-                          <Button variant="outline" size="icon" className="h-8 w-8" onClick={refetchAll}>
-                            <RefreshCw
-                              className={cn("h-3.5 w-3.5", metricsQuery.isFetching && "animate-spin")}
-                            />
+                          <Button variant="outline" size="icon-sm" onClick={refetchAll} aria-label="Refresh">
+                            <RefreshCw className={cn("size-3.5", metricsQuery.isFetching && "animate-spin")} />
                           </Button>
                           {tab === "dashboard" && (
-                            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={startEditing}>
-                              <Pencil className="h-3.5 w-3.5 mr-1" />
+                            <Button variant="outline" size="sm" onClick={startEditing}>
+                              <Pencil className="size-3.5" />
                               Edit dashboard
                             </Button>
                           )}
                           <DropdownMenu>
                             <DropdownMenuTrigger
-                              render={<Button variant="outline" size="icon" className="h-8 w-8" />}
+                              render={<Button variant="outline" size="icon-sm" aria-label="More actions" />}
                             >
-                              <MoreVertical className="h-3.5 w-3.5" />
+                              <MoreVertical className="size-3.5" />
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-52">
                               <DropdownMenuItem onClick={() => setSettingsOpen(true)}>
-                                <Settings2 className="h-3.5 w-3.5 mr-2" />
+                                <Settings2 className="mr-2 size-3.5" />
                                 Service settings
                               </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => setMetricsOpen(true)}>
-                                <SlidersHorizontal className="h-3.5 w-3.5 mr-2" />
+                                <SlidersHorizontal className="mr-2 size-3.5" />
                                 Edit metrics
                               </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => setTemplateOpen(true)}>
-                                <LayoutTemplate className="h-3.5 w-3.5 mr-2" />
+                                <LayoutTemplate className="mr-2 size-3.5" />
                                 Apply template
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
                                 onClick={() => setDeleteOpen(true)}
-                                className="text-destructive data-highlighted:text-destructive"
+                                className="text-error data-highlighted:text-error"
                               >
-                                <Trash2 className="h-3.5 w-3.5 mr-2" />
+                                <Trash2 className="mr-2 size-3.5" />
                                 Delete service
                               </DropdownMenuItem>
                             </DropdownMenuContent>
@@ -882,37 +815,25 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                       onValueChange={(v) => setTab((v as ServiceTab) ?? "dashboard")}
                       className="mt-3"
                     >
-                      <TabsList variant="line" className="h-8">
-                        <TabsTrigger value="dashboard" className="text-xs px-3">
-                          Dashboard
-                        </TabsTrigger>
-                        <TabsTrigger value="alerts" className="text-xs px-3">
-                          <Bell className="h-3 w-3 mr-1" />
+                      <TabsList>
+                        <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
+                        <TabsTrigger value="alerts">
+                          <Bell className="size-3.5" />
                           Alerts
-                          {ruleCount > 0 && (
-                            <Badge
-                              variant="outline"
-                              className={cn(
-                                "ml-1.5 h-4 px-1 text-[10px]",
-                                firingRules > 0
-                                  ? "border-destructive text-destructive"
-                                  : "border-border/60 text-muted-foreground",
-                              )}
-                            >
-                              {firingRules > 0 ? `${firingRules} firing` : ruleCount}
-                            </Badge>
-                          )}
+                          {ruleCount > 0 &&
+                            (firingRules > 0 ? (
+                              <StatusPill status="error" className="ml-1">
+                                {firingRules} firing
+                              </StatusPill>
+                            ) : (
+                              <span className="ml-1 text-[11px] tabular-nums text-fg-subtle">{ruleCount}</span>
+                            ))}
                         </TabsTrigger>
                         {hasEdge && edgeZone && (
-                          <TabsTrigger value="domain" className="text-xs px-3">
-                            <CloudflareMark className="h-3 w-3 mr-1" />
+                          <TabsTrigger value="domain">
+                            <CloudflareMark className="size-3.5" />
                             Domain
-                            <Badge
-                              variant="outline"
-                              className="ml-1.5 h-4 px-1 text-[10px] border-border/60 text-muted-foreground"
-                            >
-                              {edgeZone.name}
-                            </Badge>
+                            <span className="ml-1 text-[11px] text-fg-subtle">{edgeZone.name}</span>
                           </TabsTrigger>
                         )}
                       </TabsList>
@@ -935,48 +856,36 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                     />
                   </div>
                 ) : (
-                <div className="p-6 space-y-6">
+                <div className="space-y-3 p-6">
                   {/* ── SLO summary ── */}
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <StatCard
+                  <KpiRow>
+                    <KpiTile
                       label="Uptime (30d)"
-                      value={`${uptime}%`}
-                      sub={uptime >= service.slo.uptimePct ? "SLO met" : "SLO at risk"}
-                      icon={Activity}
-                      color={
-                        uptime >= service.slo.uptimePct
-                          ? "text-ok"
-                          : uptime >= 99
-                            ? "text-warn"
-                            : "text-destructive"
-                      }
+                      status={uptimeTone}
+                      value={uptime}
+                      unit="%"
+                      hint={uptime >= service.slo.uptimePct ? "SLO met" : "SLO at risk"}
                     />
-                    <StatCard label="Request Rate" value={requestRate} sub="over the window" icon={Zap} />
-                    <StatCard
-                      label="Error Rate"
-                      value={`${errorRate}%`}
-                      sub={errorRate > 0 ? "errors detected" : "no errors"}
-                      icon={AlertTriangle}
-                      color={
-                        errorRate > service.slo.errorRatePct
-                          ? "text-destructive"
-                          : errorRate > 0
-                            ? "text-warn"
-                            : "text-ok"
-                      }
+                    <KpiTile label="Request rate" status="neutral" value={requestRate} hint="over the window" />
+                    <KpiTile
+                      label="Error rate"
+                      status={errorTone}
+                      value={errorRate}
+                      unit="%"
+                      hint={errorRate > 0 ? "errors detected" : "no errors"}
                     />
-                    <StatCard
-                      label="P95 Latency"
-                      value={`${p95} ms`}
-                      sub={p95 <= service.slo.p95LatencyMs ? "within SLO" : "exceeding SLO"}
-                      icon={Gauge}
-                      color={p95 > service.slo.p95LatencyMs ? "text-destructive" : ""}
+                    <KpiTile
+                      label="P95 latency"
+                      status={p95Tone}
+                      value={p95}
+                      unit="ms"
+                      hint={p95 <= service.slo.p95LatencyMs ? "within SLO" : "exceeding SLO"}
                     />
-                  </div>
+                  </KpiRow>
 
                   {editing && (
-                    <div className="flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2">
-                      <Pencil className="h-3.5 w-3.5 text-primary shrink-0" />
+                    <div className="flex items-center gap-2 rounded-md border border-border bg-elev-2 px-2.5 py-2">
+                      <Pencil className="size-3.5 shrink-0 text-primary" />
                       <p className="text-xs text-muted-foreground">
                         Editing layout — reorder with the arrows, resize from a panel&apos;s editor.
                         Nothing is stored until you save.
@@ -986,31 +895,31 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
 
                   {/* ── Panel grid ── */}
                   {panels.length === 0 ? (
-                    <Card>
-                      <CardContent className="flex flex-col items-center justify-center py-16 text-center gap-3">
-                        <LayoutTemplate className="h-10 w-10 text-muted-foreground/30" />
-                        <div>
-                          <p className="font-medium">No panels yet</p>
-                          <p className="text-sm text-muted-foreground/70 mt-1">
-                            {Object.keys(mapping).length === 0
-                              ? "Map a metric first, then build panels from it."
-                              : "Apply a template or add a panel to start building this dashboard."}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Button variant="outline" size="sm" onClick={() => setTemplateOpen(true)}>
-                            <LayoutTemplate className="h-3.5 w-3.5 mr-1" />
-                            Use a template
-                          </Button>
-                          <Button size="sm" onClick={() => setMetricsOpen(true)}>
-                            <SlidersHorizontal className="h-3.5 w-3.5 mr-1" />
-                            Edit metrics
-                          </Button>
-                        </div>
-                      </CardContent>
-                    </Card>
+                    <Frame crumbs={[service.name, "dashboard"]}>
+                      <EmptyState
+                        icon={<LayoutTemplate />}
+                        title="No panels yet"
+                        description={
+                          Object.keys(mapping).length === 0
+                            ? "Map a metric first, then build panels from it."
+                            : "Apply a template or add a panel to start building this dashboard."
+                        }
+                        action={
+                          <div className="flex items-center gap-2">
+                            <Button variant="outline" size="sm" onClick={() => setTemplateOpen(true)}>
+                              <LayoutTemplate className="size-3.5" />
+                              Use a template
+                            </Button>
+                            <Button size="sm" onClick={() => setMetricsOpen(true)}>
+                              <SlidersHorizontal className="size-3.5" />
+                              Edit metrics
+                            </Button>
+                          </div>
+                        }
+                      />
+                    </Frame>
                   ) : (
-                    <div className="grid grid-cols-12 gap-4">
+                    <div className="grid grid-cols-12 gap-3">
                       {panels.map((panel) => (
                         <div
                           key={panel.id}
@@ -1042,147 +951,142 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                   )}
 
                   {metricsQuery.isError && (
-                    <p className="text-xs text-destructive">
+                    <p className="flex items-center gap-2 rounded-md bg-error/12 px-2.5 py-2 text-xs text-error">
+                      <AlertTriangle className="size-3.5 shrink-0" />
                       {(metricsQuery.error as Error)?.message ?? "Failed to load metrics."}
                     </p>
                   )}
 
                   {/* ── Recent events ── */}
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="text-sm font-semibold">Recent Events</CardTitle>
-                      <CardDescription>Deployments and alerts touching {service.name}</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <QueryState
-                        isLoading={eventsQuery.isLoading}
-                        isError={eventsQuery.isError}
-                        error={eventsQuery.error}
-                        isEmpty={eventItems.length === 0}
-                        emptyIcon={Activity}
-                        emptyTitle="No recent events"
-                        onRetry={() => eventsQuery.refetch()}
-                      >
-                        <div className="space-y-2">
-                          {eventItems.map((ev, i) => {
-                            const o = (ev ?? {}) as Record<string, unknown>;
-                            const when = formatDateTime(
-                              o.timestamp ?? o.time ?? o.at ?? o.createdAt ?? o.ts,
-                            );
-                            const message =
-                              pickStr(o, ["message", "title", "description", "event", "kind"]) ?? "event";
-                            const level = (pickStr(o, ["level", "severity", "status"]) ?? "").toLowerCase();
-                            const key =
-                              (typeof o.id === "string" || typeof o.id === "number"
-                                ? String(o.id)
-                                : null) ?? `evt-${i}`;
-                            return (
-                              <div
-                                key={key}
-                                className="flex items-center gap-3 p-3 rounded-lg border border-border/60 bg-muted/20"
-                              >
-                                {level && (
-                                  <Badge
-                                    variant="outline"
-                                    className={cn("text-[10px] h-5 shrink-0", eventTone(level))}
-                                  >
-                                    {level}
-                                  </Badge>
-                                )}
-                                <span className="text-sm font-medium truncate flex-1">{message}</span>
-                                <span className="text-xs text-muted-foreground tabular-nums shrink-0">
-                                  {when}
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </QueryState>
-                    </CardContent>
-                  </Card>
+                  <Frame
+                    crumbs={[service.name, "recent events"]}
+                    right={<Meta parts={[`${eventItems.length} in ${activeRange}`]} />}
+                  >
+                    <p className="text-[13px] text-muted-foreground">
+                      Deployments and alerts touching {service.name}
+                    </p>
+                    <QueryState
+                      isLoading={eventsQuery.isLoading}
+                      isError={eventsQuery.isError}
+                      error={eventsQuery.error}
+                      isEmpty={eventItems.length === 0}
+                      emptyIcon={Activity}
+                      emptyTitle="No recent events"
+                      onRetry={() => eventsQuery.refetch()}
+                    >
+                      <ul className="-mx-1">
+                        {eventItems.map((ev, i) => {
+                          const o = (ev ?? {}) as Record<string, unknown>;
+                          const when = formatDateTime(
+                            o.timestamp ?? o.time ?? o.at ?? o.createdAt ?? o.ts,
+                          );
+                          const message =
+                            pickStr(o, ["message", "title", "description", "event", "kind"]) ?? "event";
+                          const level = (pickStr(o, ["level", "severity", "status"]) ?? "").toLowerCase();
+                          const key =
+                            (typeof o.id === "string" || typeof o.id === "number"
+                              ? String(o.id)
+                              : null) ?? `evt-${i}`;
+                          return (
+                            <li
+                              key={key}
+                              className="flex h-9 items-center gap-3 border-b border-border px-1 text-xs last:border-b-0"
+                            >
+                              {level && (
+                                <StatusPill status={eventTone(level)} className="w-[74px] justify-center">
+                                  {level}
+                                </StatusPill>
+                              )}
+                              <span className="flex-1 truncate text-foreground">{message}</span>
+                              <span className="shrink-0 tabular-nums text-[11px] text-fg-subtle">{when}</span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </QueryState>
+                  </Frame>
 
                   {/* ── Service info + mapping ── */}
-                  <Card>
-                    <CardHeader className="flex flex-row items-start justify-between space-y-0">
-                      <div>
-                        <CardTitle className="text-sm font-semibold">Service Information</CardTitle>
-                        <CardDescription>Scrape configuration for {service.name}</CardDescription>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setMetricsOpen(true)}>
-                          <SlidersHorizontal className="h-3 w-3 mr-1" />
+                  <Frame
+                    crumbs={[service.name, "scrape configuration"]}
+                    right={
+                      <>
+                        <Button variant="outline" size="xs" onClick={() => setMetricsOpen(true)}>
+                          <SlidersHorizontal className="size-3" />
                           Edit metrics
                         </Button>
-                        <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setSettingsOpen(true)}>
-                          <Settings2 className="h-3 w-3 mr-1" />
+                        <Button variant="outline" size="xs" onClick={() => setSettingsOpen(true)}>
+                          <Settings2 className="size-3" />
                           Edit service
                         </Button>
-                      </div>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                        {[
-                          { label: "Team", value: service.team ?? "—" },
-                          { label: "Environment", value: service.env },
-                          { label: "Source Type", value: DRIVER_LABEL[service.scrape?.type] ?? "—" },
-                          { label: "Auth", value: scrapeAuthLabel(service.scrape) },
-                          { label: "Scrape Interval", value: `${service.scrape?.intervalSeconds ?? 60}s` },
-                          { label: "Retention", value: `${service.retentionDays} days` },
-                          { label: "Last Scraped", value: formatDateTime(service.lastScrapeAt) },
-                          { label: "Metrics Mapped", value: String(Object.keys(mapping).length) },
-                          // probe-only settings, shown when they apply
-                          ...(service.scrape?.type === "http"
-                            ? [
-                                { label: "Expected Status", value: service.scrape.expectStatus ?? "2xx" },
-                                {
-                                  label: "Body Must Contain",
-                                  value: service.scrape.contentMatch ?? "—",
-                                },
-                              ]
-                            : []),
-                        ].map((item) => (
-                          <div key={item.label} className="p-3 rounded-lg border border-border/60 bg-muted/20">
-                            <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">
-                              {item.label}
-                            </div>
-                            <div className="text-sm font-medium">{item.value}</div>
-                          </div>
-                        ))}
-                      </div>
-
-                      {service.lastScrapeError && (
-                        <p className="mt-4 text-xs text-destructive break-all">
-                          Last scrape error: {service.lastScrapeError}
-                        </p>
-                      )}
-
-                      <div className="mt-4 pt-4 border-t border-border/60">
-                        <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-                          Metric Mapping
+                      </>
+                    }
+                  >
+                    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                      {[
+                        { label: "Team", value: service.team ?? "—" },
+                        { label: "Environment", value: service.env },
+                        { label: "Source type", value: DRIVER_LABEL[service.scrape?.type] ?? "—" },
+                        { label: "Auth", value: scrapeAuthLabel(service.scrape) },
+                        { label: "Scrape interval", value: `${service.scrape?.intervalSeconds ?? 60}s` },
+                        { label: "Retention", value: `${service.retentionDays} days` },
+                        { label: "Last scraped", value: formatDateTime(service.lastScrapeAt) },
+                        { label: "Metrics mapped", value: String(Object.keys(mapping).length) },
+                        // probe-only settings, shown when they apply
+                        ...(service.scrape?.type === "http"
+                          ? [
+                              { label: "Expected status", value: service.scrape.expectStatus ?? "2xx" },
+                              {
+                                label: "Body must contain",
+                                value: service.scrape.contentMatch ?? "—",
+                              },
+                            ]
+                          : []),
+                      ].map((item) => (
+                        <div key={item.label} className="min-w-0 rounded-lg border border-border bg-elev-2 p-3">
+                          <div className="text-[11px] text-fg-subtle">{item.label}</div>
+                          <div className="mt-1 truncate text-xs tabular-nums text-foreground">{item.value}</div>
                         </div>
-                        {Object.keys(mapping).length === 0 ? (
-                          <p className="text-xs text-warn">
-                            No metrics mapped — this service records nothing on each scrape.
-                          </p>
-                        ) : (
-                          <div className="space-y-1">
-                            {Object.entries(mapping).map(([key, def]) => (
-                              <div key={key} className="grid grid-cols-[8rem_1fr_5rem_3rem] items-start gap-2">
-                                <span className="text-[11px] uppercase tracking-wider font-semibold text-muted-foreground">
-                                  {key}
-                                </span>
-                                <code className="text-xs font-mono break-all text-foreground/90">
-                                  {def.expr}
-                                </code>
-                                <span className="text-[11px] text-muted-foreground">{def.unit}</span>
-                                <span className="text-[11px] text-muted-foreground">{def.agg}</span>
-                              </div>
-                            ))}
+                      ))}
+                    </div>
+
+                    {service.lastScrapeError && (
+                      <p className="flex items-start gap-2 break-all rounded-md bg-error/12 px-2.5 py-2 text-xs text-error">
+                        <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                        Last scrape error: {service.lastScrapeError}
+                      </p>
+                    )}
+
+                    <div className="border-t border-border pt-3">
+                      <div className="mb-2 text-xs font-medium text-foreground">Metric mapping</div>
+                      {Object.keys(mapping).length === 0 ? (
+                        <p className="flex items-center gap-2 rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
+                          <AlertTriangle className="size-3.5 shrink-0" />
+                          No metrics mapped — this service records nothing on each scrape.
+                        </p>
+                      ) : (
+                        <div className="-mx-1 divide-y divide-border">
+                          <div className="grid grid-cols-[8rem_1fr_5rem_3rem] gap-2 px-1 pb-1.5 text-[11px] text-fg-subtle">
+                            <span>key</span>
+                            <span>expression</span>
+                            <span>unit</span>
+                            <span>agg</span>
                           </div>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
+                          {Object.entries(mapping).map(([key, def]) => (
+                            <div
+                              key={key}
+                              className="grid grid-cols-[8rem_1fr_5rem_3rem] items-start gap-2 px-1 py-1.5"
+                            >
+                              <span className="truncate text-xs text-foreground">{key}</span>
+                              <code className="break-all font-mono text-xs text-muted-foreground">{def.expr}</code>
+                              <span className="text-[11px] text-fg-subtle">{def.unit}</span>
+                              <span className="text-[11px] text-fg-subtle">{def.agg}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </Frame>
                 </div>
                 )}
 

@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState, Panel, StatusPill } from "@/components/ops";
+import { DiscoverFrame } from "@/components/query/DiscoverFrame";
+import { MethodLabel, httpStatusTone, methodTextClass } from "@/components/api/method";
 import {
   Select,
   SelectContent,
@@ -22,8 +23,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/api/toast";
 import {
-  METHOD_BG,
-  METHOD_COLOR,
   type HttpMethod,
   type KeyValue,
 } from "@/lib/api-collections";
@@ -154,15 +153,27 @@ export default function MockServerPage() {
   const fullUrl = !server || !route ? "" : isSql ? route.deployedUrl ?? "" : `${server.baseUrl}${route.path}`;
 
   return (
-    <div className="flex h-full overflow-hidden">
+    <div className="flex h-full flex-col overflow-hidden">
+      <DiscoverFrame
+        crumbs={["api", "mock servers", server?.name ?? "no server", ...(route ? [route.name || route.path] : [])]}
+        right={
+          route ? (
+            <span className="hidden items-center gap-2 text-[11px] text-fg-subtle sm:inline-flex">
+              {isSql ? <DatabaseZap className="size-3" /> : <FileJson className="size-3" />}
+              {isSql ? "SQL endpoint" : "Mock route"}
+            </span>
+          ) : undefined
+        }
+      >
+      <div className="flex min-h-0 flex-1">
 
       {/* ── Left: servers + routes ── */}
-      <div className="w-72 border-r border-border bg-card flex flex-col shrink-0">
+      <div className="flex w-72 shrink-0 flex-col border-r border-border">
         {/* Server bar */}
-        <div className="p-3 border-b border-border space-y-2 shrink-0">
+        <div className="shrink-0 space-y-2 border-b border-border p-3">
           <div className="flex items-center gap-2">
             <Select value={serverId} onValueChange={(v) => select(v ?? null, null)}>
-              <SelectTrigger className="h-8 text-xs flex-1"><SelectValue placeholder="Select a mock server" /></SelectTrigger>
+              <SelectTrigger className="h-8 flex-1 text-xs"><SelectValue placeholder="Select a mock server" /></SelectTrigger>
               <SelectContent>
                 {servers.map((s) => (
                   <SelectItem key={s.id} value={s.id} className="text-xs">{s.name}</SelectItem>
@@ -170,25 +181,25 @@ export default function MockServerPage() {
               </SelectContent>
             </Select>
             <DropdownMenu>
-              <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" />}>
-                <MoreHorizontal className="h-4 w-4" />
+              <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-8 shrink-0" />}>
+                <MoreHorizontal className="size-4" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-44">
                 <DropdownMenuItem className="text-xs cursor-pointer" onClick={() => createServer("New Mock Server")}>
-                  <Plus className="h-3.5 w-3.5" /> New server
+                  <Plus className="size-3.5" /> New server
                 </DropdownMenuItem>
                 <DropdownMenuItem className="text-xs cursor-pointer" onClick={() => { if (server) { setServerName(server.name); setRenaming(true); } }}>
-                  <Pencil className="h-3.5 w-3.5" /> Rename server
+                  <Pencil className="size-3.5" /> Rename server
                 </DropdownMenuItem>
                 <DropdownMenuItem className="text-xs cursor-pointer" onClick={() => openApiRef.current?.click()}>
-                  <Upload className="h-3.5 w-3.5" /> Import OpenAPI
+                  <Upload className="size-3.5" /> Import OpenAPI
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  className="text-xs cursor-pointer text-destructive"
+                  className="cursor-pointer text-xs text-error"
                   onClick={() => { if (server && window.confirm(`Delete "${server.name}"?`)) deleteServer(server.id); }}
                 >
-                  <Trash2 className="h-3.5 w-3.5" /> Delete server
+                  <Trash2 className="size-3.5" /> Delete server
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -204,15 +215,15 @@ export default function MockServerPage() {
                 onKeyDown={(e) => { if (e.key === "Enter") { renameServer(server.id, serverName.trim() || server.name); setRenaming(false); } if (e.key === "Escape") setRenaming(false); }}
                 className="h-7 text-xs"
               />
-              <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => { renameServer(server.id, serverName.trim() || server.name); setRenaming(false); }}>
-                <Check className="h-3.5 w-3.5" />
+              <Button size="icon" variant="ghost" className="size-7" onClick={() => { renameServer(server.id, serverName.trim() || server.name); setRenaming(false); }}>
+                <Check className="size-3.5" />
               </Button>
             </div>
           )}
 
           {server && (
-            <div className="flex items-center gap-1.5 text-[10px] font-mono text-muted-foreground truncate">
-              <Server className="h-3 w-3 shrink-0 text-primary/60" />
+            <div className="flex items-center gap-1.5 truncate text-[11px] text-fg-subtle">
+              <Server className="size-3 shrink-0" />
               <span className="truncate">{server.baseUrl}</span>
             </div>
           )}
@@ -221,20 +232,20 @@ export default function MockServerPage() {
             <Button
               variant="outline"
               size="sm"
-              className="h-7 flex-1 text-xs gap-1.5"
+              className="h-7 flex-1 gap-1.5 text-xs"
               disabled={!server}
               onClick={() => { if (server) addRoute(server.id); }}
             >
-              <Plus className="h-3 w-3" /> Mock route
+              <Plus className="size-3" /> Mock route
             </Button>
             <Button
               variant="outline"
               size="sm"
-              className="h-7 flex-1 text-xs gap-1.5"
+              className="h-7 flex-1 gap-1.5 text-xs"
               disabled={!server}
               onClick={() => { if (server) addRoute(server.id, newSqlRoute()); }}
             >
-              <DatabaseZap className="h-3 w-3" /> SQL endpoint
+              <DatabaseZap className="size-3" /> SQL endpoint
             </Button>
           </div>
         </div>
@@ -242,132 +253,129 @@ export default function MockServerPage() {
         {/* Route list */}
         <div className="flex-1 overflow-y-auto">
           {!server || server.routes.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-muted-foreground/40 text-xs gap-2 px-4 text-center">
-              <FileJson className="h-6 w-6" />
-              <span>No routes. Add one or import OpenAPI.</span>
-            </div>
+            <EmptyState icon={<FileJson />} title="No routes" description="Add one or import OpenAPI." className="py-12" />
           ) : (
-            server.routes.map((r) => (
+            <div className="space-y-0.5 p-1.5">
+            {server.routes.map((r) => (
               <button
                 key={r.id}
                 onClick={() => select(server.id, r.id)}
                 className={cn(
-                  "w-full flex items-center gap-2 px-3 py-2 text-xs border-b border-border/30 text-left",
-                  route?.id === r.id ? "bg-primary/10" : "hover:bg-muted",
+                  "flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-xs transition-colors duration-200",
+                  route?.id === r.id ? "bg-elev-3 text-foreground" : "text-muted-foreground hover:bg-elev-3",
                   !r.enabled && "opacity-40",
                 )}
               >
-                <span className={cn("font-mono font-bold text-[9px] w-8 shrink-0", METHOD_COLOR[r.method])}>{r.method}</span>
-                <span className="truncate flex-1 font-mono text-foreground/80">{r.path}</span>
+                <MethodLabel method={r.method} className="w-12" />
+                <span className="flex-1 truncate">{r.path}</span>
                 {routeMode(r) === "sql" ? (
-                  <DatabaseZap className="h-3 w-3 shrink-0 text-primary" />
+                  <DatabaseZap className="size-3 shrink-0 text-fg-subtle" />
                 ) : (
-                  <Badge variant="outline" className="h-4 text-[9px] shrink-0 tabular-nums">{r.status}</Badge>
+                  <StatusPill status={httpStatusTone(r.status)} className="w-10 justify-center tabular-nums">{r.status}</StatusPill>
                 )}
               </button>
-            ))
+            ))}
+            </div>
           )}
         </div>
       </div>
 
       {/* ── Right: editor + preview ── */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="min-w-0 flex-1 overflow-y-auto">
         {!route ? (
-          <div className="flex h-full items-center justify-center text-muted-foreground/40 text-sm">
-            Select or create a route
+          <div className="flex h-full items-center justify-center">
+            <EmptyState icon={<Server />} title="Select or create a route" />
           </div>
         ) : (
-          <div className="p-6 space-y-5 max-w-3xl">
+          <div className="max-w-3xl space-y-3 p-3 sm:p-4">
             {/* Route header */}
             <div className="flex items-start justify-between gap-4">
               <div className="flex-1 min-w-0 space-y-1">
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <div className="flex items-center gap-2 text-xs font-medium text-primary">
                   {isSql ? (
-                    <><DatabaseZap className="h-3.5 w-3.5 text-primary" /> SQL endpoint</>
+                    <><DatabaseZap className="size-3.5" /> SQL endpoint</>
                   ) : (
-                    <><FileJson className="h-3.5 w-3.5 text-primary" /> Mock route</>
+                    <><FileJson className="size-3.5" /> Mock route</>
                   )}
                 </div>
                 <Input
                   value={route.name}
                   onChange={(e) => patch({ name: e.target.value })}
                   placeholder="Route name"
-                  className="h-9 text-base font-medium border-0 bg-transparent px-0 focus-visible:ring-0"
+                  className="h-9 border-0 bg-transparent px-0 text-base font-semibold text-foreground focus-visible:ring-0"
                 />
               </div>
-              <div className="flex items-center gap-2 shrink-0 pt-1">
-                <label className="flex items-center gap-1.5 text-xs cursor-pointer select-none">
-                  <input type="checkbox" checked={route.enabled} onChange={(e) => patch({ enabled: e.target.checked })} className="h-3.5 w-3.5 rounded accent-primary cursor-pointer" />
-                  <span className={route.enabled ? "text-ok" : "text-muted-foreground"}>{route.enabled ? "enabled" : "disabled"}</span>
+              <div className="flex shrink-0 items-center gap-2 pt-1">
+                <label className="flex cursor-pointer select-none items-center gap-1.5 text-xs">
+                  <input type="checkbox" checked={route.enabled} onChange={(e) => patch({ enabled: e.target.checked })} className="size-3.5 cursor-pointer rounded accent-primary" />
+                  <StatusPill status={route.enabled ? "ok" : "neutral"}>{route.enabled ? "enabled" : "disabled"}</StatusPill>
                 </label>
-                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => { if (server) deleteRoute(server.id, route.id); }}>
-                  <Trash2 className="h-4 w-4" />
+                <Button variant="ghost" size="icon" className="size-8 text-fg-subtle hover:text-error" onClick={() => { if (server) deleteRoute(server.id, route.id); }}>
+                  <Trash2 className="size-4" />
                 </Button>
               </div>
             </div>
 
             {/* Path + method */}
-            <Card>
-              <CardContent className="pt-6 space-y-4">
+            <Panel className="[&>div]:space-y-4">
                 <div className="flex items-center gap-2">
                   <DropdownMenu>
-                    <DropdownMenuTrigger className={cn("inline-flex items-center justify-between h-9 w-24 px-3 rounded-md border text-xs font-mono font-bold shrink-0 cursor-pointer outline-none", METHOD_BG[route.method])}>
-                      {route.method}<ChevronDown className="h-3 w-3 ml-1" />
+                    <DropdownMenuTrigger className={cn("inline-flex h-9 w-24 shrink-0 cursor-pointer items-center justify-between rounded-md border border-border bg-elev-3 px-3 text-xs font-medium outline-none transition-colors hover:border-border-strong", methodTextClass(route.method))}>
+                      {route.method}<ChevronDown className="ml-1 size-3 text-fg-subtle" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" className="w-28">
                       {(isSql ? SQL_METHODS : HTTP_METHODS).map((m) => (
-                        <DropdownMenuItem key={m} onClick={() => patch({ method: m })} className={cn("font-mono font-bold text-xs cursor-pointer", METHOD_COLOR[m])}>{m}</DropdownMenuItem>
+                        <DropdownMenuItem key={m} onClick={() => patch({ method: m })} className={cn("cursor-pointer text-xs font-medium", methodTextClass(m))}>{m}</DropdownMenuItem>
                       ))}
                     </DropdownMenuContent>
                   </DropdownMenu>
                   <Input
                     value={route.path}
                     onChange={(e) => patch({ path: e.target.value })}
-                    className="flex-1 h-9 font-mono text-xs bg-muted/30"
+                    className="h-9 flex-1 text-xs"
                     placeholder="/api/users/:id"
                     spellCheck={false}
                   />
                 </div>
-                <div className="flex items-center gap-2 rounded-md border border-border bg-muted/20 px-3 py-2">
+                <div className="flex items-center gap-2 rounded-md border border-border bg-elev-3 px-3 py-2">
                   {fullUrl ? (
                     <>
-                      <code className="font-mono text-xs text-foreground/70 flex-1 truncate">{fullUrl}</code>
-                      <button onClick={() => { navigator.clipboard.writeText(fullUrl); toast.success("URL copied"); }} className="text-muted-foreground hover:text-foreground shrink-0">
-                        <Copy className="h-3.5 w-3.5" />
+                      <span className="flex-1 truncate text-xs text-muted-foreground">{fullUrl}</span>
+                      <button onClick={() => { navigator.clipboard.writeText(fullUrl); toast.success("URL copied"); }} className="shrink-0 text-fg-subtle transition-colors hover:text-foreground">
+                        <Copy className="size-3.5" />
                       </button>
                     </>
                   ) : (
-                    <span className="text-xs text-muted-foreground">Not deployed yet — deploy below to get a URL.</span>
+                    <span className="text-xs text-fg-subtle">Not deployed yet — deploy below to get a URL.</span>
                   )}
                 </div>
 
                 {/* Status + delay + content-type — canned responses only. */}
                 {!isSql && (
-                <div className="flex items-end gap-3 flex-wrap">
+                <div className="flex flex-wrap items-end gap-3">
                   <div className="space-y-1.5">
-                    <span className="text-xs text-muted-foreground">Status</span>
+                    <span className="text-[11px] text-fg-subtle">Status</span>
                     <div className="flex items-center gap-1.5">
-                      <Input type="number" value={route.status} onChange={(e) => patch({ status: Number(e.target.value) || 200 })} className="h-8 w-20 font-mono text-xs" />
+                      <Input type="number" value={route.status} onChange={(e) => patch({ status: Number(e.target.value) || 200 })} className="h-8 w-20 text-xs tabular-nums" />
                       <Select value={String(route.status)} onValueChange={(v) => patch({ status: Number(v) || 200 })}>
-                        <SelectTrigger className="h-8 text-xs w-16"><SelectValue /></SelectTrigger>
+                        <SelectTrigger className="h-8 w-16 text-xs"><SelectValue /></SelectTrigger>
                         <SelectContent>
-                          {STATUS_PRESETS.map((s) => (<SelectItem key={s} value={String(s)} className="text-xs font-mono">{s}</SelectItem>))}
+                          {STATUS_PRESETS.map((s) => (<SelectItem key={s} value={String(s)} className="text-xs tabular-nums">{s}</SelectItem>))}
                         </SelectContent>
                       </Select>
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <span className="text-xs text-muted-foreground">Delay (ms)</span>
-                    <Input type="number" min={0} value={route.delayMs} onChange={(e) => patch({ delayMs: Math.max(0, Number(e.target.value) || 0) })} className="h-8 w-24 font-mono text-xs" />
+                    <span className="text-[11px] text-fg-subtle">Delay (ms)</span>
+                    <Input type="number" min={0} value={route.delayMs} onChange={(e) => patch({ delayMs: Math.max(0, Number(e.target.value) || 0) })} className="h-8 w-24 text-xs tabular-nums" />
                   </div>
-                  <div className="space-y-1.5 flex-1 min-w-[180px]">
-                    <span className="text-xs text-muted-foreground">Content-Type</span>
-                    <Input value={route.contentType ?? ""} onChange={(e) => patch({ contentType: e.target.value })} placeholder={routeContentType(route)} className="h-8 font-mono text-xs" spellCheck={false} />
+                  <div className="min-w-[180px] flex-1 space-y-1.5">
+                    <span className="text-[11px] text-fg-subtle">Content-Type</span>
+                    <Input value={route.contentType ?? ""} onChange={(e) => patch({ contentType: e.target.value })} placeholder={routeContentType(route)} className="h-8 text-xs" spellCheck={false} />
                   </div>
                 </div>
                 )}
-              </CardContent>
-            </Card>
+            </Panel>
 
             {isSql ? (
               <SqlRouteEditor route={route} patch={patch} />
@@ -377,20 +385,15 @@ export default function MockServerPage() {
             <RequestInputsCard route={route} patch={patch} />
 
             {/* Response body */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-sm">Response body</CardTitle>
-                <CardDescription className="text-xs">Choose the payload type this route returns.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex gap-1.5 flex-wrap">
+            <Panel title="Response body" meta="the payload type this route returns" className="[&>div:last-child]:space-y-3">
+                <div className="flex flex-wrap gap-1.5">
                   {MOCK_BODY_TYPES.map((t) => (
                     <button
                       key={t.type}
                       onClick={() => patch({ bodyType: t.type })}
                       className={cn(
-                        "text-xs px-3 py-1.5 rounded border transition-colors",
-                        route.bodyType === t.type ? "bg-primary/10 border-primary/30 text-primary font-medium" : "border-border text-muted-foreground hover:text-foreground",
+                        "rounded-md px-2 py-1 text-xs transition-colors duration-200",
+                        route.bodyType === t.type ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
                       )}
                     >
                       {t.label}
@@ -404,23 +407,19 @@ export default function MockServerPage() {
                   <Textarea
                     value={route.body}
                     onChange={(e) => patch({ body: e.target.value })}
-                    className="font-mono text-xs min-h-[200px] bg-muted/30 text-foreground"
+                    className="min-h-[200px] font-mono text-xs leading-5 text-muted-foreground"
                     spellCheck={false}
                     placeholder={route.bodyType === "html" ? "<h1>Hello</h1>" : route.bodyType === "xml" ? "<root></root>" : route.bodyType === "json" ? '{ "ok": true }' : "response text"}
                   />
                 )}
 
                 {route.bodyType === "json" && <JsonValidity body={route.body} />}
-              </CardContent>
-            </Card>
+            </Panel>
 
             {/* Response headers */}
-            <Card>
-              <CardHeader><CardTitle className="text-sm">Response headers</CardTitle></CardHeader>
-              <CardContent>
+            <Panel title="Response headers">
                 <HeaderEditor headers={route.headers} onChange={(h) => patch({ headers: h })} />
-              </CardContent>
-            </Card>
+            </Panel>
 
             {/* Preview */}
             <Preview route={route} />
@@ -429,6 +428,8 @@ export default function MockServerPage() {
           </div>
         )}
       </div>
+      </div>
+      </DiscoverFrame>
     </div>
   );
 }
@@ -439,15 +440,15 @@ function FileBody({ route, onPick }: { route: MockRoute; onPick: (e: React.Chang
   const ref = useRef<HTMLInputElement>(null);
   const sizeKb = route.body.startsWith("data:") ? Math.round((route.body.length * 0.75) / 1024) : 0;
   return (
-    <div className="rounded-md border border-dashed border-border p-6 flex flex-col items-center gap-2 text-center">
-      <Upload className="h-6 w-6 text-muted-foreground/50" />
+    <div className="flex flex-col items-center gap-2 rounded-md border border-dashed border-border-strong p-6 text-center">
+      <Upload className="size-6 text-fg-subtle" />
       {route.fileName ? (
-        <p className="text-xs"><span className="text-foreground font-medium">{route.fileName}</span> <span className="text-muted-foreground">· ~{sizeKb} KB · {route.contentType}</span></p>
+        <p className="text-xs"><span className="font-medium text-foreground">{route.fileName}</span> <span className="tabular-nums text-fg-subtle">· ~{sizeKb} KB · {route.contentType}</span></p>
       ) : (
         <p className="text-xs text-muted-foreground">No file attached</p>
       )}
-      <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5" onClick={() => ref.current?.click()}>
-        <Upload className="h-3 w-3" /> {route.fileName ? "Replace file" : "Attach file"}
+      <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => ref.current?.click()}>
+        <Upload className="size-3" /> {route.fileName ? "Replace file" : "Attach file"}
       </Button>
       <input ref={ref} type="file" className="hidden" onChange={onPick} />
     </div>
@@ -461,9 +462,9 @@ function JsonValidity({ body }: { body: string }) {
   try { JSON.parse(body); } catch { ok = false; }
   if (!body.trim()) return null;
   return ok ? (
-    <p className="text-xs text-ok flex items-center gap-1.5"><Check className="h-3 w-3" /> Valid JSON</p>
+    <p className="flex items-center gap-1.5 text-xs text-ok"><Check className="size-3" /> Valid JSON</p>
   ) : (
-    <p className="text-xs text-destructive">Invalid JSON — will be served as-is.</p>
+    <p className="text-xs text-error">Invalid JSON — will be served as-is.</p>
   );
 }
 
@@ -476,18 +477,18 @@ function HeaderEditor({ headers, onChange }: { headers: KeyValue[]; onChange: (h
   return (
     <div className="space-y-2">
       {headers.length === 0 ? (
-        <p className="text-xs text-muted-foreground/50">No custom headers</p>
+        <p className="text-xs text-fg-subtle">No custom headers</p>
       ) : (
         headers.map((h, i) => (
-          <div key={i} className="flex items-center gap-2 group">
-            <input type="checkbox" checked={h.enabled} onChange={(e) => update(i, { enabled: e.target.checked })} className="h-3.5 w-3.5 rounded accent-primary shrink-0" />
-            <Input value={h.key} onChange={(e) => update(i, { key: e.target.value })} placeholder="Header" className="h-7 font-mono text-xs flex-1" spellCheck={false} />
-            <Input value={h.value} onChange={(e) => update(i, { value: e.target.value })} placeholder="Value" className="h-7 font-mono text-xs flex-1" spellCheck={false} />
-            <button onClick={() => remove(i)} className="opacity-0 group-hover:opacity-60 hover:!opacity-100 text-muted-foreground hover:text-destructive shrink-0"><Trash2 className="h-3.5 w-3.5" /></button>
+          <div key={i} className="group flex items-center gap-2">
+            <input type="checkbox" checked={h.enabled} onChange={(e) => update(i, { enabled: e.target.checked })} className="size-3.5 shrink-0 rounded accent-primary" />
+            <Input value={h.key} onChange={(e) => update(i, { key: e.target.value })} placeholder="Header" className="h-7 flex-1 text-xs" spellCheck={false} />
+            <Input value={h.value} onChange={(e) => update(i, { value: e.target.value })} placeholder="Value" className="h-7 flex-1 text-xs" spellCheck={false} />
+            <button onClick={() => remove(i)} className="shrink-0 text-fg-subtle opacity-0 transition-opacity hover:text-error hover:!opacity-100 group-hover:opacity-60"><Trash2 className="size-3.5" /></button>
           </div>
         ))
       )}
-      <Button variant="ghost" size="sm" className="h-7 text-xs gap-1.5" onClick={add}><Plus className="h-3 w-3" /> Add header</Button>
+      <Button variant="ghost" size="sm" className="h-7 gap-1.5 text-xs" onClick={add}><Plus className="size-3" /> Add header</Button>
     </div>
   );
 }
@@ -530,40 +531,38 @@ function Preview({ route }: { route: MockRoute }) {
   if (route.bodyType === "json") { try { jsonPretty = JSON.stringify(JSON.parse(body), null, 2); } catch { /* keep raw */ } }
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-sm flex items-center gap-2"><Eye className="h-4 w-4 text-primary" /> Preview</CardTitle>
-          <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5" onClick={run}><Play className="h-3 w-3" /> Render response</Button>
+    <Panel>
+        <div className="flex items-center justify-between gap-3 text-xs">
+          <span className="flex items-center gap-2 font-medium text-foreground"><Eye className="size-4 text-fg-subtle" /> Preview</span>
+          <Button size="sm" variant="outline" className="h-7 gap-1.5 text-xs" onClick={run}><Play className="size-3" /> Render response</Button>
         </div>
-      </CardHeader>
       {open && (
-        <CardContent className="space-y-2">
-          <div className="flex items-center gap-2 text-xs flex-wrap">
-            <Badge variant="outline" className="h-5 font-mono tabular-nums border-ok/40 text-ok">{route.status}</Badge>
-            <span className="font-mono text-muted-foreground">{routeContentType(route)}</span>
-            {route.delayMs > 0 && <span className="text-muted-foreground/60">· {route.delayMs}ms delay</span>}
+        <div className="mt-3 space-y-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <StatusPill status={httpStatusTone(route.status)} className="tabular-nums">{route.status}</StatusPill>
+            <span className="text-[11px] text-fg-subtle">{routeContentType(route)}</span>
+            {route.delayMs > 0 && <span className="text-[11px] tabular-nums text-fg-subtle">· {route.delayMs}ms delay</span>}
           </div>
           {sampleUrl !== route.path && (
-            <p className="text-[11px] text-muted-foreground font-mono">
+            <p className="text-[11px] text-muted-foreground">
               {route.method} {sampleUrl}
             </p>
           )}
           {!rendered ? (
-            <div className="h-24 flex items-center justify-center text-muted-foreground/50 text-xs">Waiting {route.delayMs}ms…</div>
+            <div className="flex h-24 items-center justify-center text-xs tabular-nums text-fg-subtle">Waiting {route.delayMs}ms…</div>
           ) : route.bodyType === "html" ? (
-            <iframe title="preview" sandbox="" srcDoc={body} className="w-full h-64 rounded-md border border-border bg-white" />
+            <iframe title="preview" sandbox="" srcDoc={body} className="h-64 w-full rounded-md border border-border bg-white" />
           ) : route.bodyType === "file" ? (
             route.body.startsWith("data:") ? (
-              <a href={route.body} download={route.fileName} className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"><Download className="h-3.5 w-3.5" /> Download {route.fileName}</a>
+              <a href={route.body} download={route.fileName} className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"><Download className="size-3.5" /> Download {route.fileName}</a>
             ) : (
-              <p className="text-xs text-muted-foreground/50">No file attached</p>
+              <p className="text-xs text-fg-subtle">No file attached</p>
             )
           ) : (
-            <pre className="rounded-md border border-border/60 bg-muted/30 p-3 font-mono text-[11px] text-foreground overflow-x-auto max-h-64 whitespace-pre-wrap break-all">{jsonPretty}</pre>
+            <pre className="max-h-64 overflow-x-auto whitespace-pre-wrap break-all rounded-md border border-border bg-card p-3 font-mono text-[11px] leading-5 text-muted-foreground">{jsonPretty}</pre>
           )}
-        </CardContent>
+        </div>
       )}
-    </Card>
+    </Panel>
   );
 }

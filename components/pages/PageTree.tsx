@@ -61,14 +61,12 @@ export function PageTree() {
   return (
     <div className="space-y-1 mt-2">
       <div className="flex items-center justify-between px-2 py-1.5">
-        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Pages
-        </span>
+        <span className="text-xs font-medium text-fg-subtle">Pages</span>
         <div className="flex items-center gap-0.5">
           <Button
             variant="ghost"
             size="icon"
-            className="h-5 w-5 rounded-md p-0 text-muted-foreground hover:text-foreground"
+            className="h-5 w-5 rounded-md p-0 text-fg-subtle hover:text-foreground"
             aria-label="New page from template"
             title="New from template"
             onClick={() => openGallery(null)}
@@ -78,7 +76,7 @@ export function PageTree() {
           <Button
             variant="ghost"
             size="icon"
-            className="h-5 w-5 rounded-md p-0 text-muted-foreground hover:text-foreground"
+            className="h-5 w-5 rounded-md p-0 text-fg-subtle hover:text-foreground"
             aria-label="New page"
             onClick={async () => {
               const page = await createPage.mutateAsync({});
@@ -90,10 +88,10 @@ export function PageTree() {
         </div>
       </div>
 
-      {isLoading && <p className="px-2 py-1 text-xs text-muted-foreground">Loading…</p>}
+      {isLoading && <p className="px-2 py-1 text-xs text-fg-subtle">Loading…</p>}
 
       {!isLoading && items.length === 0 && (
-        <p className="px-2 py-1 text-xs text-muted-foreground">No pages yet</p>
+        <p className="px-2 py-1 text-xs text-fg-subtle">No pages yet</p>
       )}
 
       {items.map((node) => (
@@ -108,7 +106,7 @@ export function PageTree() {
       ))}
 
       {data?.truncated && (
-        <p className="px-2 py-1 text-xs text-muted-foreground">
+        <p className="px-2 py-1 text-[11px] tabular-nums text-fg-subtle">
           Showing the first 2000 pages — use search to find the rest.
         </p>
       )}
@@ -211,10 +209,10 @@ function PageTreeNode({
         onDrop={(e) => void onDrop(e)}
         style={{ paddingLeft: `${depth * 12 + 8}px` }}
         className={cn(
-          "group relative flex items-center gap-1 rounded-lg py-1.5 pr-1 text-sm",
+          "group relative flex items-center gap-1 rounded-md py-1.5 pr-1 text-[13px] transition-colors",
           active
-            ? "bg-primary/15 font-medium text-primary shadow-sm"
-            : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+            ? "bg-elev-3 text-foreground"
+            : "text-muted-foreground hover:bg-elev-3 hover:text-foreground",
           isDropTarget && drag?.zone === "into" && "ring-1 ring-primary",
         )}
       >
@@ -228,7 +226,7 @@ function PageTreeNode({
         <button
           type="button"
           aria-label={expanded ? "Collapse" : "Expand"}
-          className={cn("shrink-0 rounded p-0.5 hover:bg-accent", !node.hasChildren && "invisible")}
+          className={cn("shrink-0 rounded p-0.5 text-fg-subtle hover:bg-elev-2 hover:text-foreground", !node.hasChildren && "invisible")}
           onClick={() => toggleExpandedPage(node.id)}
         >
           {expanded ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
@@ -284,7 +282,7 @@ function PageTreeNode({
               Duplicate
             </DropdownMenuItem>
             <DropdownMenuItem
-              className="cursor-pointer text-xs text-destructive"
+              className="cursor-pointer text-xs text-error"
               onClick={async () => {
                 await remove.mutateAsync({ id: node.id });
                 if (active) router.push("/pages");

@@ -46,8 +46,8 @@ function Toggle({
       type="button"
       onClick={() => onChange(!value)}
       className={cn(
-        "cursor-pointer rounded-md border px-2 py-1 text-[11px] transition-colors",
-        value ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted",
+        "cursor-pointer rounded-md border px-2 py-1 text-[11px] transition-colors duration-200",
+        value ? "border-border-strong bg-elev-3 text-foreground" : "border-border text-fg-subtle hover:text-foreground",
       )}
     >
       {label}
@@ -70,7 +70,7 @@ function FieldSelect({
 }) {
   return (
     <div className="space-y-1.5">
-      <Label className="text-xs">{label}</Label>
+      <Label className="text-[11px] font-normal text-fg-subtle">{label}</Label>
       <Select value={value || null} onValueChange={(v) => onChange(v ?? "")}>
         <SelectTrigger className="h-8 w-full text-xs">
           <SelectValue placeholder={placeholder ?? "First one in the result"} />
@@ -100,7 +100,7 @@ function NumberInput({
 }) {
   return (
     <div className="space-y-1.5">
-      <Label className="text-xs">{label}</Label>
+      <Label className="text-[11px] font-normal text-fg-subtle">{label}</Label>
       <Input
         value={value ?? ""}
         placeholder={placeholder}
@@ -182,7 +182,7 @@ export function PanelTypeOptions({ type, config, fields, onChange }: PanelTypeOp
             />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-xs">Warn above / critical above</Label>
+            <Label className="text-[11px] font-normal text-fg-subtle">Warn above / critical above</Label>
             <div className="grid grid-cols-2 gap-2">
               {(["warning", "critical"] as const).map((level) => {
                 const existing = gauge.thresholds?.find((t) => t.color === level);
@@ -219,8 +219,8 @@ export function PanelTypeOptions({ type, config, fields, onChange }: PanelTypeOp
       return (
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label className="text-xs">Columns</Label>
-            <p className="text-[11px] text-muted-foreground">
+            <Label className="text-[11px] font-normal text-fg-subtle">Columns</Label>
+            <p className="text-[11px] text-fg-subtle">
               None picked ⇒ every column the query returns, in its order.
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -336,8 +336,8 @@ export function PanelTypeOptions({ type, config, fields, onChange }: PanelTypeOp
       return (
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label className="text-xs">Draw as a line</Label>
-            <p className="text-[11px] text-muted-foreground">Everything else is drawn as a bar.</p>
+            <Label className="text-[11px] font-normal text-fg-subtle">Draw as a line</Label>
+            <p className="text-[11px] text-fg-subtle">Everything else is drawn as a bar.</p>
             <div className="flex flex-wrap gap-1.5">
               {metrics.map((field) => {
                 const chosen = combo.lineKeys?.includes(field.key) ?? false;
@@ -362,8 +362,8 @@ export function PanelTypeOptions({ type, config, fields, onChange }: PanelTypeOp
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label className="text-xs">Use the right-hand scale</Label>
-            <p className="text-[11px] text-muted-foreground">
+            <Label className="text-[11px] font-normal text-fg-subtle">Use the right-hand scale</Label>
+            <p className="text-[11px] text-fg-subtle">
               For a metric whose magnitude would flatten the others.
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -398,7 +398,7 @@ export function PanelTypeOptions({ type, config, fields, onChange }: PanelTypeOp
       return (
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label className="text-xs">Text</Label>
+            <Label className="text-[11px] font-normal text-fg-subtle">Text</Label>
             <Textarea
               value={text.body ?? ""}
               onChange={(e) => set({ text: { ...text, body: e.target.value } })}
@@ -423,7 +423,7 @@ export function PanelTypeOptions({ type, config, fields, onChange }: PanelTypeOp
       return (
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label className="text-xs">Image URL</Label>
+            <Label className="text-[11px] font-normal text-fg-subtle">Image URL</Label>
             <Input
               value={image.url ?? ""}
               onChange={(e) => set({ image: { ...image, url: e.target.value } })}
@@ -432,7 +432,7 @@ export function PanelTypeOptions({ type, config, fields, onChange }: PanelTypeOp
             />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-xs">Alt text</Label>
+            <Label className="text-[11px] font-normal text-fg-subtle">Alt text</Label>
             <Input
               value={image.alt ?? ""}
               onChange={(e) => set({ image: { ...image, alt: e.target.value } })}
@@ -452,7 +452,7 @@ export function PanelTypeOptions({ type, config, fields, onChange }: PanelTypeOp
       const divider = config.divider ?? {};
       return (
         <div className="space-y-1.5">
-          <Label className="text-xs">Section label</Label>
+          <Label className="text-[11px] font-normal text-fg-subtle">Section label</Label>
           <Input
             value={divider.label ?? ""}
             onChange={(e) => set({ divider: { label: e.target.value } })}
@@ -467,14 +467,14 @@ export function PanelTypeOptions({ type, config, fields, onChange }: PanelTypeOp
       const iframe = config.iframe ?? {};
       return (
         <div className="space-y-1.5">
-          <Label className="text-xs">Page URL</Label>
+          <Label className="text-[11px] font-normal text-fg-subtle">Page URL</Label>
           <Input
             value={iframe.url ?? ""}
             onChange={(e) => set({ iframe: { url: e.target.value } })}
             placeholder="https://…"
             className="h-8 text-xs"
           />
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[11px] text-fg-subtle">
             https only, and the page is sandboxed — it cannot reach this app.
           </p>
         </div>

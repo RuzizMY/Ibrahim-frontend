@@ -3,7 +3,7 @@ import { Fragment } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Window chrome: 36px title bar with three gray dots and a mono breadcrumb
+ * Window chrome: 36px title bar with three gray dots and a breadcrumb
  * (workspace / env / resource). Use for consoles, log viewers, editors,
  * graph canvases and detail-page bodies.
  */

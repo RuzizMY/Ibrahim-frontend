@@ -20,7 +20,7 @@ import {
   Loader2,
   RotateCcw,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Meta, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,12 +37,6 @@ import {
 } from "@/hooks/api/useDashboards";
 import { isApiError } from "@/lib/api";
 import type { DashboardDiff } from "@/lib/api/endpoints/dashboards";
-
-const STATUS_STYLE: Record<string, string> = {
-  published: "border-ok text-ok",
-  archived: "border-border/60 text-muted-foreground",
-  draft: "border-border/60 text-muted-foreground",
-};
 
 /** Reads the diff out loud. An empty diff says so rather than rendering nothing. */
 function DiffSummary({ diff }: { diff: DashboardDiff }) {
@@ -61,13 +55,13 @@ function DiffSummary({ diff }: { diff: DashboardDiff }) {
   ];
 
   if (lines.length === 0) {
-    return <p className="text-sm text-muted-foreground">Identical to the dashboard as it stands now.</p>;
+    return <p className="text-[13px] text-muted-foreground">Identical to the dashboard as it stands now.</p>;
   }
   return (
-    <ul className="space-y-1 text-sm">
+    <ul className="space-y-1 text-[13px]">
       {lines.map((line, i) => (
         <li key={i} className="flex items-start gap-2 text-muted-foreground">
-          <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+          <ArrowUpRight className="mt-0.5 size-3.5 shrink-0 text-fg-subtle" />
           <span>{line}</span>
         </li>
       ))}
@@ -121,7 +115,7 @@ export function VersionHistorySheet({
 
         <div className="mt-6 space-y-6">
           <div className="space-y-2">
-            <Label>Snapshot the current state</Label>
+            <Label className="text-xs font-medium text-foreground">Snapshot the current state</Label>
             <div className="flex gap-2">
               <Input
                 value={note}
@@ -142,21 +136,21 @@ export function VersionHistorySheet({
                 disabled={snapshot.isPending}
               >
                 {snapshot.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="size-4 animate-spin" />
                 ) : (
-                  <Camera className="h-4 w-4" />
+                  <Camera className="size-4" />
                 )}
               </Button>
             </div>
           </div>
 
           {canPublish && (
-            <div className="space-y-2 rounded-md border border-border/60 p-3">
-              <div className="flex items-center gap-2 text-sm font-medium">
-                <Globe className="h-4 w-4 text-primary" />
+            <div className="space-y-2 rounded-lg border border-border bg-elev-2 p-3.5">
+              <div className="flex items-center gap-2 text-xs font-medium text-foreground">
+                <Globe className="size-4 text-fg-subtle" />
                 Published
               </div>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[11px] text-fg-subtle">
                 Share links and signed embeds serve the published version. Everyone inside the workspace
                 always sees the live dashboard, so publishing never hides work in progress from your team.
               </p>
@@ -176,9 +170,9 @@ export function VersionHistorySheet({
                 </Button>
               ) : (
                 <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="border-ok text-ok">
+                  <StatusPill status="ok" className="tabular-nums">
                     v{publishedVersion} is live
-                  </Badge>
+                  </StatusPill>
                   <Button
                     size="sm"
                     variant="outline"
@@ -222,18 +216,20 @@ export function VersionHistorySheet({
           >
             <div className="space-y-2">
               {(versions.data?.items ?? []).map((version) => (
-                <div key={version.id} className="rounded-md border border-border/60 p-3">
+                <div key={version.id} className="rounded-lg border border-border bg-elev-2 p-3.5">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium">v{version.version}</span>
-                        <Badge variant="outline" className={STATUS_STYLE[version.status]}>
+                        <span className="tabular-nums text-xs font-medium text-foreground">v{version.version}</span>
+                        {/* published = ok; draft / archived are not states worth a colour */}
+                        <StatusPill status={version.status === "published" ? "ok" : "neutral"}>
                           {version.status}
-                        </Badge>
+                        </StatusPill>
                       </div>
-                      <p className="text-xs text-muted-foreground">
-                        {version.note || "no note"} · {new Date(version.createdAt).toLocaleString()}
-                      </p>
+                      <Meta
+                        className="mt-0.5 block"
+                        parts={[version.note || "no note", new Date(version.createdAt).toLocaleString()]}
+                      />
                     </div>
                     <div className="flex gap-1">
                       <Button
@@ -256,18 +252,18 @@ export function VersionHistorySheet({
                         }
                         disabled={restore.isPending}
                       >
-                        <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                        <RotateCcw className="mr-1.5 size-3.5" />
                         Restore
                       </Button>
                     </div>
                   </div>
                   {compare === version.version && (
-                    <div className="mt-3 border-t border-border/60 pt-3">
-                      <p className="mb-2 text-xs uppercase text-muted-foreground">
+                    <div className="mt-3 border-t border-border pt-3">
+                      <p className="mb-2 tabular-nums text-[11px] text-fg-subtle">
                         v{version.version} → now
                       </p>
                       {diff.isLoading ? (
-                        <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                        <Loader2 className="size-4 animate-spin text-fg-subtle" />
                       ) : diff.data ? (
                         <DiffSummary diff={diff.data.diff} />
                       ) : null}

@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Clock, Database, Code2, Bell, Loader2 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,6 +11,8 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { WebhookUrlField } from "@/components/workflow/WebhookUrlField";
+import { Eyebrow, Frame } from "@/components/ops";
+import { RuleSectionHeader, helpCls, lblCls, sectionCls } from "@/components/alerts/rule-shared";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
 import { useCreateWorkflow, useUpdateWorkflow, useWorkflows } from "@/hooks/api/useWorkflows";
@@ -368,50 +369,49 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
               : "Slack channel";
 
   return (
-    <div className="flex-1 flex flex-col h-full overflow-hidden bg-background">
-      <div className="flex items-center justify-between p-6 border-b border-border shrink-0">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">
-            {workflow ? "Edit Workflow" : "Create Workflow"}
+    <div className="flex h-full flex-1 flex-col overflow-hidden bg-background">
+      <div className="flex shrink-0 items-end justify-between gap-4 border-b border-border p-6">
+        <div className="min-w-0">
+          <Eyebrow>Workflows</Eyebrow>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
+            {workflow ? "Edit workflow" : "Create workflow"}
           </h1>
-          <p className="text-muted-foreground mt-1">Scheduler + optional script + action.</p>
+          <p className="mt-1 text-[13px] text-muted-foreground">Scheduler + optional script + action.</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <Button variant="outline" onClick={() => router.push("/workflows")}>Cancel</Button>
           <Button onClick={handleSave} disabled={saving}>
-            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {saving && <Loader2 className="mr-2 size-4 animate-spin" />}
             {workflow ? "Save changes" : "Save workflow"}
           </Button>
         </div>
       </div>
 
-      <ScrollArea className="flex-1 min-h-0 p-6">
-        <div className="max-w-4xl mx-auto space-y-8 pb-12">
+      <ScrollArea className="min-h-0 flex-1 p-6">
+        <div className="mx-auto max-w-4xl pb-12">
+          <Frame crumbs={["workflows", workflow ? workflow.name || "workflow" : "new", "editor"]}>
           {/* Basic */}
-          <Card>
-            <CardHeader><CardTitle className="text-lg">Basic Information</CardTitle></CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label>Workflow Name</Label>
+          <section className={sectionCls}>
+            <RuleSectionHeader title="Basic information" />
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label className={lblCls}>Workflow name</Label>
                 <Input placeholder="e.g., Daily Error Summary" value={name} onChange={(e) => setName(e.target.value)} />
               </div>
-              <div className="space-y-2">
-                <Label>Description</Label>
+              <div className="space-y-1.5">
+                <Label className={lblCls}>Description</Label>
                 <Input placeholder="What does this workflow do?" value={description} onChange={(e) => setDescription(e.target.value)} />
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
 
           {/* Trigger */}
-          <Card>
-            <CardHeader className="flex flex-row items-center gap-2">
-              <Clock className="h-5 w-5 text-primary" />
-              <CardTitle className="text-lg">Scheduler / Trigger</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>Trigger Type</Label>
+          <section className={sectionCls}>
+            <RuleSectionHeader icon={<Clock />} title="Scheduler / trigger" meta={triggerType} />
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className={lblCls}>Trigger type</Label>
                   <Select value={triggerType} onValueChange={(v) => setTriggerType((v as WorkflowTrigger["type"]) ?? "schedule")}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -424,15 +424,15 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
                   </Select>
                 </div>
                 {triggerType === "schedule" && (
-                  <div className="space-y-2">
-                    <Label>Cron Expression</Label>
-                    <Input placeholder="0 * * * *" value={cron} onChange={(e) => setCron(e.target.value)} />
+                  <div className="space-y-1.5">
+                    <Label className={lblCls}>Cron expression</Label>
+                    <Input className="font-mono text-xs" placeholder="0 * * * *" value={cron} onChange={(e) => setCron(e.target.value)} />
                   </div>
                 )}
                 {triggerType === "interval" && (
-                  <div className="space-y-2">
-                    <Label>Every (seconds)</Label>
-                    <Input type="number" min={5} value={everySeconds} onChange={(e) => setEverySeconds(e.target.value)} />
+                  <div className="space-y-1.5">
+                    <Label className={lblCls}>Every (seconds)</Label>
+                    <Input className="tabular-nums" type="number" min={5} value={everySeconds} onChange={(e) => setEverySeconds(e.target.value)} />
                   </div>
                 )}
                 {triggerType === "webhook" && (
@@ -443,8 +443,8 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
                   />
                 )}
                 {triggerType === "alert" && (
-                  <div className="space-y-2">
-                    <Label>Alert Rule</Label>
+                  <div className="space-y-1.5">
+                    <Label className={lblCls}>Alert rule</Label>
                     <Select value={alertRuleId} onValueChange={(v) => setAlertRuleId(v ?? "")}>
                       <SelectTrigger><SelectValue placeholder={alertRules.length ? "Select an alert rule" : "No alert rules yet"} /></SelectTrigger>
                       <SelectContent>
@@ -455,8 +455,8 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
                 )}
                 {triggerType === "workflow" && (
                   <>
-                    <div className="space-y-2">
-                      <Label>Upstream Workflow</Label>
+                    <div className="space-y-1.5">
+                      <Label className={lblCls}>Upstream workflow</Label>
                       <Select value={triggerWorkflowId} onValueChange={(v) => setTriggerWorkflowId(v ?? "")}>
                         <SelectTrigger><SelectValue placeholder={otherWorkflows.length ? "Select a workflow" : "No other workflows yet"} /></SelectTrigger>
                         <SelectContent>
@@ -464,8 +464,8 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
                         </SelectContent>
                       </Select>
                     </div>
-                    <div className="space-y-2">
-                      <Label>Run When Upstream</Label>
+                    <div className="space-y-1.5">
+                      <Label className={lblCls}>Run when upstream</Label>
                       <Select
                         value={triggerWorkflowOn}
                         onValueChange={(v) => setTriggerWorkflowOn((v as "success" | "failure" | "any") ?? "success")}
@@ -481,18 +481,15 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
                   </>
                 )}
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
 
           {/* Source */}
-          <Card>
-            <CardHeader className="flex flex-row items-center gap-2">
-              <Database className="h-5 w-5 text-primary" />
-              <CardTitle className="text-lg">Data Source (optional)</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label>Source Type</Label>
+          <section className={sectionCls}>
+            <RuleSectionHeader icon={<Database />} title="Data source" meta="optional" />
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label className={lblCls}>Source type</Label>
                 <Select
                   value={sourceMode}
                   onValueChange={(v) => setSourceMode((v as WorkflowSource["type"]) ?? "none")}
@@ -506,22 +503,22 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
                 </Select>
               </div>
               {sourceMode === "saved_search" && (
-                <div className="space-y-2">
-                  <Label>Saved Search</Label>
+                <div className="space-y-1.5">
+                  <Label className={lblCls}>Saved search</Label>
                   <Select value={savedSearchId} onValueChange={(v) => setSavedSearchId(v ?? "")}>
                     <SelectTrigger><SelectValue placeholder={savedSearches.length ? "Select a saved search" : "No saved searches yet"} /></SelectTrigger>
                     <SelectContent>
                       {savedSearches.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
-                  <p className="text-xs text-muted-foreground">
-                    Re-runs a search saved in Discover; its hits become the script&apos;s <span className="font-mono">data</span>.
+                  <p className={helpCls}>
+                    Re-runs a search saved in Discover; its hits become the script&apos;s <code className="font-mono text-muted-foreground">data</code>.
                   </p>
                 </div>
               )}
               {sourceMode === "datasource" && (
-              <div className="space-y-2">
-                <Label>Source Connection</Label>
+              <div className="space-y-1.5">
+                <Label className={lblCls}>Source connection</Label>
                 <Select value={sourceId || "__none__"} onValueChange={(v) => setSourceId(v === "__none__" ? "" : (v ?? ""))}>
                   <SelectTrigger><SelectValue placeholder="Select a connection" /></SelectTrigger>
                   <SelectContent>
@@ -532,29 +529,28 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
               </div>
               )}
               {sourceMode === "datasource" && sourceKind && (sourceKind === "es" || sourceKind === "mongo") && (
-                <div className="space-y-2">
-                  <Label>{sourceKind === "es" ? "Target Index" : "Collection"}</Label>
+                <div className="space-y-1.5">
+                  <Label className={lblCls}>{sourceKind === "es" ? "Target Index" : "Collection"}</Label>
                   <Input value={queryTarget} onChange={(e) => setQueryTarget(e.target.value)}
                     placeholder={sourceKind === "es" ? "logs-app-production-*" : "events"} />
                 </div>
               )}
               {sourceMode === "datasource" && sourceKind && sourceKind !== "http" && (
-                <div className="space-y-2">
-                  <Label>{sourceKind === "sql" ? "SQL Query" : sourceKind === "es" ? "Query DSL (JSON)" : "Filter (JSON)"}</Label>
-                  <Textarea className="font-mono text-sm" value={queryText} onChange={(e) => setQueryText(e.target.value)}
+                <div className="space-y-1.5">
+                  <Label className={lblCls}>{sourceKind === "sql" ? "SQL Query" : sourceKind === "es" ? "Query DSL (JSON)" : "Filter (JSON)"}</Label>
+                  <Textarea className="font-mono text-xs" value={queryText} onChange={(e) => setQueryText(e.target.value)}
                     placeholder={sourceKind === "sql" ? "SELECT ..." : "{ }"} />
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </section>
 
           {/* Script */}
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Code2 className="h-5 w-5 text-primary" />
-                <CardTitle className="text-lg">Transform Script</CardTitle>
-              </div>
+          <section className={sectionCls}>
+            <RuleSectionHeader
+              icon={<Code2 />}
+              title="Transform script"
+              actions={
               <div className="flex items-center gap-3">
                 <Button variant="outline" size="sm" onClick={() => {
                   const next = !scriptOn;
@@ -578,33 +574,36 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
                   </Tabs>
                 )}
               </div>
-            </CardHeader>
+              }
+            />
             {scriptOn && (
-              <CardContent>
-                <div className="rounded-md bg-black/90 p-4 border border-border">
+              <div>
+                <div className="overflow-hidden rounded-lg border border-border bg-card">
+                  <div className="flex items-center border-b border-border px-3 py-2">
+                    <span className="text-[11px] text-fg-subtle">
+                      {lang === "python" ? "transform.py" : "transform.js"}
+                    </span>
+                  </div>
                   <Textarea
-                    className="min-h-[200px] font-mono text-sm bg-transparent border-none text-green-400 focus-visible:ring-0 p-0 resize-y"
+                    className="min-h-[200px] resize-y rounded-none border-none bg-transparent p-3 font-mono text-xs leading-5 text-muted-foreground focus-visible:ring-0"
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
                   />
                 </div>
-                <p className="text-xs text-muted-foreground mt-2">
-                  Receives the source result as <span className="font-mono">data</span>; the returned object is passed to the action.
+                <p className={`${helpCls} mt-2`}>
+                  Receives the source result as <code className="font-mono text-muted-foreground">data</code>; the returned object is passed to the action.
                 </p>
-              </CardContent>
+              </div>
             )}
-          </Card>
+          </section>
 
           {/* Action */}
-          <Card>
-            <CardHeader className="flex flex-row items-center gap-2">
-              <Bell className="h-5 w-5 text-primary" />
-              <CardTitle className="text-lg">Action</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>Action Type</Label>
+          <section className={sectionCls}>
+            <RuleSectionHeader icon={<Bell />} title="Action" meta={actionType} />
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className={lblCls}>Action type</Label>
                   <Select value={actionType} onValueChange={(v) => { setActionType((v as WorkflowAction["type"]) ?? "slack"); setActionSource(""); }}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -619,8 +618,8 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
                   </Select>
                 </div>
                 {actionConnTypes && (
-                  <div className="space-y-2">
-                    <Label>Connection</Label>
+                  <div className="space-y-1.5">
+                    <Label className={lblCls}>Connection</Label>
                     <Select value={actionSource} onValueChange={(v) => setActionSource(v ?? "")}>
                       <SelectTrigger><SelectValue placeholder={actionConns.length ? "Select a connection" : `No ${actionConnTypes.join(" / ")} connections yet`} /></SelectTrigger>
                       <SelectContent>
@@ -632,8 +631,8 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
               </div>
               {actionType === "node-command" && (
                 <>
-                  <div className="space-y-2">
-                    <Label>Node</Label>
+                  <div className="space-y-1.5">
+                    <Label className={lblCls}>Node</Label>
                     <Select value={actionTarget} onValueChange={(v) => setActionTarget(v ?? "")}>
                       <SelectTrigger><SelectValue placeholder={nodes.length ? "Select a node" : "No enrolled nodes yet"} /></SelectTrigger>
                       <SelectContent>
@@ -641,8 +640,8 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-2">
-                    <Label>Command</Label>
+                  <div className="space-y-1.5">
+                    <Label className={lblCls}>Command</Label>
                     <Select
                       value={nodeCommand}
                       onValueChange={(v) => setNodeCommand((v as Exclude<CommandAction, "logs">) ?? "service-status")}
@@ -653,21 +652,21 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
                       </SelectContent>
                     </Select>
                     {DUAL_CONTROL_ACTIONS.includes(nodeCommand) && (
-                      <p className="text-xs text-warn">
+                      <p className="text-[11px] text-warn">
                         Dual control: needs a per-node opt-in and a second approver, so the run queues
                         this command and waits rather than executing it.
                       </p>
                     )}
                   </div>
-                  <div className="space-y-2">
-                    <Label>Params (JSON, optional)</Label>
-                    <Textarea className="font-mono text-sm" value={nodeParams} onChange={(e) => setNodeParams(e.target.value)}
+                  <div className="space-y-1.5">
+                    <Label className={lblCls}>Params (JSON, optional)</Label>
+                    <Textarea className="font-mono text-xs" value={nodeParams} onChange={(e) => setNodeParams(e.target.value)}
                       placeholder='{ "service": "nginx" }' />
                   </div>
-                  <div className="space-y-2">
-                    <Label>Timeout (ms, optional)</Label>
+                  <div className="space-y-1.5">
+                    <Label className={lblCls}>Timeout (ms, optional)</Label>
                     <Input type="number" min={1000} max={600000} value={nodeTimeout} onChange={(e) => setNodeTimeout(e.target.value)} />
-                    <p className="text-xs text-muted-foreground">
+                    <p className={helpCls}>
                       Delivery is queued and signed, not ran — the per-node allowlist and the workspace
                       kill-switch still apply at issue time.
                     </p>
@@ -675,44 +674,45 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
                 </>
               )}
               {actionType !== "telegram" && actionType !== "node-command" && (
-                <div className="space-y-2">
-                  <Label>{actionTargetLabel}</Label>
+                <div className="space-y-1.5">
+                  <Label className={lblCls}>{actionTargetLabel}</Label>
                   <Input value={actionTarget} onChange={(e) => setActionTarget(e.target.value)}
                     placeholder={actionType === "webhook" ? "https://…" : actionType === "email" ? "team@corp.com" : actionType === "index" ? "workflow-output" : actionType === "k8s" ? "cluster uuid" : "#alerts"} />
                 </div>
               )}
               {actionType === "k8s" && (
                 <>
-                  <div className="space-y-2">
-                    <Label>Operation</Label>
-                    <Input className="font-mono text-sm" value={k8sOperation} onChange={(e) => setK8sOperation(e.target.value)}
+                  <div className="space-y-1.5">
+                    <Label className={lblCls}>Operation</Label>
+                    <Input className="font-mono text-xs" value={k8sOperation} onChange={(e) => setK8sOperation(e.target.value)}
                       placeholder="restart_deployment" />
                   </div>
-                  <div className="space-y-2">
-                    <Label>Payload (JSON, optional)</Label>
-                    <Textarea className="font-mono text-sm" value={k8sPayload} onChange={(e) => setK8sPayload(e.target.value)}
+                  <div className="space-y-1.5">
+                    <Label className={lblCls}>Payload (JSON, optional)</Label>
+                    <Textarea className="font-mono text-xs" value={k8sPayload} onChange={(e) => setK8sPayload(e.target.value)}
                       placeholder='{ "namespace": "default", "name": "api" }' />
                   </div>
                 </>
               )}
               {actionType !== "webhook" && actionType !== "index" && actionType !== "k8s" && actionType !== "node-command" && (
-                <div className="space-y-2">
-                  <Label>Message Template</Label>
+                <div className="space-y-1.5">
+                  <Label className={lblCls}>Message template</Label>
                   <Textarea value={actionTemplate} onChange={(e) => setActionTemplate(e.target.value)}
                     placeholder="🚨 {{summary}}" />
-                  <p className="text-xs text-muted-foreground">
+                  <p className={helpCls}>
                     Use {"{{variable}}"} to inject values from your script&apos;s return value.
                   </p>
                 </div>
               )}
               {actionType === "webhook" && (
-                <div className="space-y-2">
-                  <Label>Body Template</Label>
-                  <Textarea className="font-mono text-sm" value={actionTemplate} onChange={(e) => setActionTemplate(e.target.value)} placeholder='{ "text": "{{summary}}" }' />
+                <div className="space-y-1.5">
+                  <Label className={lblCls}>Body template</Label>
+                  <Textarea className="font-mono text-xs" value={actionTemplate} onChange={(e) => setActionTemplate(e.target.value)} placeholder='{ "text": "{{summary}}" }' />
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </section>
+          </Frame>
         </div>
       </ScrollArea>
     </div>

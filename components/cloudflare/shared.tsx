@@ -3,9 +3,8 @@
 // Shared Cloudflare primitives (CLOUDFLARE.md C0) — used by the Settings tab,
 // the /cloudflare page and, from C5, the app domains strip.
 
-import type { ReactNode } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import type { ComponentProps, ReactNode } from "react";
+import { EmptyState, Frame, Pill, StatusPill, type Status } from "@/components/ops";
 import { useCloudflareCapabilities } from "@/hooks/api/useCloudflare";
 import { cn } from "@/lib/utils";
 import { AlertCircle, Ban, Check, HelpCircle } from "lucide-react";
@@ -16,7 +15,10 @@ import type {
   ProbeState,
 } from "@/lib/api/endpoints/cloudflare";
 
-/** Cloudflare orange — the one accent for every Cloudflare surface. */
+/**
+ * Cloudflare orange — the brand mark's colour and nothing else. State on these
+ * screens is the five status tones, like everywhere else (STYLING_WEB.md §2.2).
+ */
 export const CF_ACCENT = "#F6821F";
 export const CF_ACCENT_DIM = "rgba(246,130,31,0.12)";
 
@@ -36,6 +38,32 @@ export function CloudflareMark({ className }: { className?: string }) {
   );
 }
 
+// ─── Frame-look helpers (kit candidates, kept local) ─────────────────────────
+
+export { useWorkspaceSlug } from "@/lib/auth-store";
+export { Notice } from "@/components/ops";
+
+/** `FilterChips` used inline (segmented control) rather than as a list header. */
+export const INLINE_CHIPS = "flex-wrap border-b-0 p-0 sm:px-0";
+
+/** Label / value row for a detail list — label subtle left, value right. */
+export function DetailRow({
+  label,
+  value,
+  className,
+}: {
+  label: ReactNode;
+  value: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-4 py-1.5 text-xs">
+      <dt className="shrink-0 text-fg-subtle">{label}</dt>
+      <dd className={cn("min-w-0 break-words text-right tabular-nums text-foreground", className)}>{value}</dd>
+    </div>
+  );
+}
+
 // ─── Capability rendering ────────────────────────────────────────────────────
 
 /**
@@ -46,22 +74,20 @@ export function CloudflareMark({ className }: { className?: string }) {
  */
 export const PROBE_STATE_META: Record<
   ProbeState,
-  { label: string; cls: string; icon: typeof Check }
+  { label: string; status: Status; cls: string; icon: typeof Check }
 > = {
-  ok: { label: "Allowed", cls: "border-ok text-ok", icon: Check },
-  denied: { label: "Not permitted", cls: "border-destructive text-destructive", icon: Ban },
-  error: { label: "Failed", cls: "border-warn text-warn", icon: AlertCircle },
-  unknown: { label: "Not checked", cls: "border-border/60 text-muted-foreground", icon: HelpCircle },
+  ok: { label: "allowed", status: "ok", cls: "text-ok", icon: Check },
+  denied: { label: "not permitted", status: "error", cls: "text-error", icon: Ban },
+  error: { label: "failed", status: "warn", cls: "text-warn", icon: AlertCircle },
+  unknown: { label: "not checked", status: "neutral", cls: "text-fg-subtle", icon: HelpCircle },
 };
 
 export function ProbeBadge({ state }: { state: ProbeState }) {
   const meta = PROBE_STATE_META[state];
-  const Icon = meta.icon;
   return (
-    <Badge variant="outline" className={cn("gap-1 text-[10px]", meta.cls)}>
-      <Icon className="h-3 w-3" />
+    <StatusPill status={meta.status} className="w-[92px] justify-center">
       {meta.label}
-    </Badge>
+    </StatusPill>
   );
 }
 
@@ -93,16 +119,16 @@ export const CAPABILITY_PHASE: Record<CapabilityKey, string> = {
 
 export function CapabilityRow({ probe }: { probe: CapabilityProbe }) {
   return (
-    <div className="flex items-start justify-between gap-4 py-2.5 border-b border-border/40 last:border-0">
+    <div className="flex items-start justify-between gap-4 border-b border-border py-2.5 last:border-b-0">
       <div className="min-w-0">
-        <p className="text-sm">{probe.label}</p>
+        <p className="text-[13px] text-foreground">{probe.label}</p>
         {probe.state === "denied" && (
-          <p className="text-[11px] text-muted-foreground mt-0.5">
-            Add <span className="font-mono text-foreground">{probe.permission}</span> to the API token.
+          <p className="mt-0.5 text-[11px] text-fg-subtle">
+            Add <span className="text-muted-foreground">{probe.permission}</span> to the API token.
           </p>
         )}
         {probe.state === "error" && probe.message && (
-          <p className="text-[11px] text-warn/90 mt-0.5 line-clamp-2">{probe.message}</p>
+          <p className="mt-0.5 line-clamp-2 text-[11px] text-warn">{probe.message}</p>
         )}
       </div>
       <ProbeBadge state={probe.state} />
@@ -112,33 +138,23 @@ export function CapabilityRow({ probe }: { probe: CapabilityProbe }) {
 
 // ─── Zone rendering ──────────────────────────────────────────────────────────
 
-export function ZoneStatusBadge({ zone }: { zone: CfZone }) {
-  if (zone.paused) {
-    return (
-      <Badge variant="outline" className="border-warn text-warn">
-        paused
-      </Badge>
-    );
-  }
-  const cls =
-    zone.status === "active"
-      ? "border-ok text-ok"
-      : zone.status === "pending" || zone.status === "initializing"
-        ? "border-warn text-warn"
-        : "border-destructive text-destructive";
+export function zoneStatus(zone: CfZone): Status {
+  if (zone.paused) return "warn";
+  if (zone.status === "active") return "ok";
+  if (zone.status === "pending" || zone.status === "initializing") return "warn";
+  return "error";
+}
+
+export function ZoneStatusBadge({ zone, className }: { zone: CfZone; className?: string }) {
   return (
-    <Badge variant="outline" className={cls}>
-      {zone.status}
-    </Badge>
+    <StatusPill status={zoneStatus(zone)} className={className}>
+      {zone.paused ? "paused" : zone.status}
+    </StatusPill>
   );
 }
 
 export function PlanBadge({ plan }: { plan: string }) {
-  return (
-    <Badge variant="outline" className="border-border/60 text-muted-foreground capitalize">
-      {plan.replace(/\s*website\s*$/i, "")}
-    </Badge>
-  );
+  return <Pill className="text-[11px]">{plan.replace(/\s*website\s*$/i, "").toLowerCase()}</Pill>;
 }
 
 // ─── Capability gating ───────────────────────────────────────────────────────
@@ -168,17 +184,19 @@ export function CapabilityGate({
   if (probe?.state !== "denied") return <>{children}</>;
 
   return (
-    <Card>
-      <CardContent className="flex flex-col items-center gap-2 py-14 text-center">
-        <Ban className="h-7 w-7 text-muted-foreground" />
-        <p className="text-sm font-medium">{probe.label} is not permitted</p>
-        <p className="max-w-sm text-xs text-muted-foreground">
-          The stored API token cannot read this. Add{" "}
-          <span className="font-mono text-foreground">{probe.permission}</span> to the token in
-          Cloudflare, then re-check it in Settings.
-        </p>
-      </CardContent>
-    </Card>
+    <Frame crumbs={["cloudflare", "permissions"]}>
+      <EmptyState
+        icon={<Ban />}
+        title={`${probe.label} is not permitted`}
+        description={
+          <>
+            The stored API token cannot read this. Add{" "}
+            <span className="text-foreground">{probe.permission}</span> to the token in Cloudflare,
+            then re-check it in Settings.
+          </>
+        }
+      />
+    </Frame>
   );
 }
 

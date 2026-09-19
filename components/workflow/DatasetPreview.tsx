@@ -8,8 +8,8 @@
 
 import { useState } from "react";
 import { Download, FileJson, HardDrive } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Meta, Pill, StatusPill } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { useWorkflowDatasetPreview } from "@/hooks/api/useWorkflows";
 import { api, isApiError } from "@/lib/api";
@@ -43,12 +43,12 @@ export function DatasetPreview({ dataRef }: { dataRef: DataRef }) {
   // showing — it just cannot be paged through.
   if (!datasetId) {
     return (
-      <div className="rounded-md border border-border bg-muted/30 p-3 space-y-1">
+      <div className="space-y-1.5 rounded-lg border border-border bg-elev-2 p-3.5">
         <p className="text-xs text-muted-foreground">
           This output is stored as a dataset, but it is no longer in the registry — preview and
           download are unavailable.
         </p>
-        <p className="font-mono text-[11px] break-all">{dataRef.uri}</p>
+        <p className="break-all text-[11px] text-fg-subtle">{dataRef.uri}</p>
       </div>
     );
   }
@@ -91,36 +91,33 @@ export function DatasetPreview({ dataRef }: { dataRef: DataRef }) {
     <div className="space-y-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <Badge variant="outline" className="border-sky-500 text-sky-500 text-[10px]">
-              <HardDrive className="mr-1 h-3 w-3" />
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Pill className="gap-1 py-0 text-[11px] leading-5">
+              <HardDrive className="size-3 text-fg-subtle" />
               dataset
-            </Badge>
-            <Badge variant="outline" className="font-mono text-[10px]">
-              {dataRef.format}
-            </Badge>
-            {dataRef.truncated && (
-              <Badge variant="outline" className="border-warn text-warn text-[10px]">
-                partial — hit the row cap
-              </Badge>
-            )}
+            </Pill>
+            <Pill className="py-0 text-[11px] leading-5">{dataRef.format}</Pill>
+            {dataRef.truncated && <StatusPill status="warn">partial — hit the row cap</StatusPill>}
           </div>
-          <p className="text-[11px] text-muted-foreground">
-            {total !== null ? `${total.toLocaleString()} rows` : "rows unknown"} ·{" "}
-            {formatBytes(preview.data?.dataset.bytes ?? dataRef.bytes)}
-            {preview.data?.dataset.expiresAt && (
-              <> · expires {new Date(preview.data.dataset.expiresAt).toLocaleDateString()}</>
-            )}
-          </p>
-          <p className="font-mono text-[10px] text-muted-foreground break-all">{dataRef.uri}</p>
+          <Meta
+            className="block"
+            parts={[
+              total !== null ? `${total.toLocaleString()} rows` : "rows unknown",
+              formatBytes(preview.data?.dataset.bytes ?? dataRef.bytes),
+              preview.data?.dataset.expiresAt
+                ? `expires ${new Date(preview.data.dataset.expiresAt).toLocaleDateString()}`
+                : null,
+            ]}
+          />
+          <p className="break-all text-[11px] text-fg-subtle">{dataRef.uri}</p>
         </div>
         <div className="flex flex-col gap-1 shrink-0">
           <Button variant="outline" size="sm" className="h-7" disabled={busy} onClick={downloadNdjson}>
-            <Download className="mr-2 h-3.5 w-3.5" />
+            <Download className="size-3.5" />
             NDJSON
           </Button>
           <Button variant="ghost" size="sm" className="h-7" disabled={busy} onClick={downloadCsv}>
-            <FileJson className="mr-2 h-3.5 w-3.5" />
+            <FileJson className="size-3.5" />
             CSV
           </Button>
         </div>
@@ -131,30 +128,30 @@ export function DatasetPreview({ dataRef }: { dataRef: DataRef }) {
           {schema.map((f) => (
             <span
               key={f.name}
-              className="rounded border border-border/60 bg-muted/40 px-1.5 py-0.5 font-mono text-[10px]"
+              className="rounded-full border border-border bg-elev-2 px-2 py-0.5 text-[11px] text-foreground"
             >
               {f.name}
-              <span className="text-muted-foreground"> :{f.type}</span>
+              <span className="text-fg-subtle"> :{f.type}</span>
             </span>
           ))}
         </div>
       )}
 
       {preview.isLoading ? (
-        <p className="text-xs text-muted-foreground">Reading the first rows…</p>
+        <p className="text-xs text-fg-subtle">Reading the first rows…</p>
       ) : preview.error ? (
-        <p className="text-xs text-destructive">
+        <p className="rounded-md bg-error/12 px-2.5 py-2 text-xs text-error">
           {isApiError(preview.error) ? preview.error.message : "Failed to read the dataset"}
         </p>
       ) : rows.length === 0 ? (
         <p className="text-xs text-muted-foreground">This dataset is empty.</p>
       ) : (
-        <div className="max-h-72 overflow-auto rounded-md border border-border">
+        <div className="max-h-72 overflow-auto rounded-lg border border-border bg-elev-2">
           <table className="w-full text-[11px]">
-            <thead className="sticky top-0 bg-muted/80 backdrop-blur">
-              <tr>
+            <thead className="sticky top-0 bg-elev-2">
+              <tr className="border-b border-border text-left text-fg-subtle">
                 {columns.map((c) => (
-                  <th key={c} className="px-2 py-1 text-left font-mono font-medium whitespace-nowrap">
+                  <th key={c} className="whitespace-nowrap px-2.5 py-1.5 font-normal">
                     {c}
                   </th>
                 ))}
@@ -162,9 +159,15 @@ export function DatasetPreview({ dataRef }: { dataRef: DataRef }) {
             </thead>
             <tbody>
               {rows.map((row, i) => (
-                <tr key={i} className={cn("border-t border-border/60", i % 2 === 1 && "bg-muted/20")}>
-                  {columns.map((c) => (
-                    <td key={c} className="px-2 py-1 font-mono max-w-[220px] truncate">
+                <tr key={i} className="border-b border-border transition-colors last:border-b-0 hover:bg-elev-3">
+                  {columns.map((c, ci) => (
+                    <td
+                      key={c}
+                      className={cn(
+                        "max-w-[220px] truncate px-2.5 py-1.5 tabular-nums",
+                        ci === 0 ? "text-foreground" : "text-muted-foreground",
+                      )}
+                    >
                       {cell((row as Record<string, unknown>)?.[c])}
                     </td>
                   ))}
@@ -175,7 +178,7 @@ export function DatasetPreview({ dataRef }: { dataRef: DataRef }) {
         </div>
       )}
 
-      <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+      <div className="flex items-center justify-between tabular-nums text-[11px] text-fg-subtle">
         <span>
           Rows {rows.length === 0 ? 0 : offset + 1}–{offset + rows.length}
           {total !== null ? ` of ${total.toLocaleString()}` : ""}

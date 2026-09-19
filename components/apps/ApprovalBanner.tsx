@@ -9,9 +9,8 @@
 
 import { useState } from "react";
 import { Check, Loader2, ShieldCheck, X } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Pill } from "@/components/ops";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/api/toast";
 import { useDecideApproval } from "@/hooks/api/useApplications";
@@ -48,20 +47,19 @@ export function ApprovalBanner({
     );
 
   return (
-    <Card className="border-warn/50 bg-warn/5">
-      <CardContent className="space-y-3 p-4">
+    <div className="space-y-3 rounded-lg border border-border bg-elev-2 px-3.5 py-3">
         {pending.map((approval) => (
           <div key={approval.id} className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-start gap-2">
-              <ShieldCheck className="mt-0.5 h-4 w-4 text-warn" />
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-warn" />
               <div>
-                <p className="text-sm">
-                  A release to <span className="font-medium">{nameOf(approval.environmentId)}</span> is waiting for
+                <p className="text-[13px] text-muted-foreground">
+                  A release to <span className="font-medium text-foreground">{nameOf(approval.environmentId)}</span> is waiting for
                   your approval.
                 </p>
-                <p className="text-xs text-muted-foreground">
+                <p className="tabular-nums text-[11px] text-fg-subtle">
                   {approval.commitSha ? (
-                    <span className="font-mono">{approval.commitSha.slice(0, 7)}</span>
+                    <span className="text-muted-foreground">{approval.commitSha.slice(0, 7)}</span>
                   ) : (
                     "latest commit"
                   )}
@@ -78,7 +76,7 @@ export function ApprovalBanner({
                 onChange={(e) => setReason(e.target.value)}
               />
               <Button size="sm" disabled={decide.isPending} onClick={() => act(approval, "approve")}>
-                {decide.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                {decide.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
                 Approve and deploy
               </Button>
               <Button
@@ -87,18 +85,15 @@ export function ApprovalBanner({
                 disabled={decide.isPending}
                 onClick={() => act(approval, "reject")}
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="size-3.5" />
                 Reject
               </Button>
             </div>
           </div>
         ))}
         {pending.length > 1 && (
-          <Badge variant="outline" className="text-muted-foreground">
-            {pending.length} releases waiting
-          </Badge>
+          <Pill className="px-2 py-0 text-[11px] tabular-nums">{pending.length} releases waiting</Pill>
         )}
-      </CardContent>
-    </Card>
+    </div>
   );
 }

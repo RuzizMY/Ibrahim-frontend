@@ -37,17 +37,6 @@ export function nodeStatus(status: string): Status {
   return "warn";
 }
 
-export function statusColor(status: string): string {
-  const s = status.toLowerCase();
-  if (s.includes("error") || s.includes("fail") || s.includes("offline")) {
-    return "border-destructive text-destructive";
-  }
-  if (s === "online" || s === "ready" || s === "healthy") {
-    return "border-ok text-ok";
-  }
-  return "border-warn text-warn";
-}
-
 /** Epoch seconds, epoch ms or an ISO string → epoch ms. NaN when unparseable. */
 function toMs(t: unknown): number {
   if (t == null || t === "") return Number.NaN;

@@ -4,9 +4,8 @@
 // that serves traffic, so this sits in settings rather than on any single app.
 
 import { useState } from "react";
-import { Ban, CheckCircle2, Loader2, Plus, Shield, Trash2 } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Loader2, Plus, Shield, Trash2 } from "lucide-react";
+import { Frame, KpiTile, Pill, StatusPill, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,14 +24,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import {
@@ -48,11 +39,15 @@ import { cn } from "@/lib/utils";
 type MatchType = FirewallRule["matchType"];
 type FirewallAction = FirewallRule["action"];
 
-const ACTION_CONFIG: Record<FirewallAction, { label: string; cls: string }> = {
-  block: { label: "Block", cls: "border-destructive text-destructive" },
-  allow: { label: "Allow", cls: "border-ok text-ok" },
-  challenge: { label: "Challenge", cls: "border-warn text-warn" },
+const ACTION_TONE: Record<FirewallAction, Status> = {
+  block: "error",
+  allow: "ok",
+  challenge: "warn",
 };
+
+const th = "px-3 py-2 font-normal sm:px-4";
+const td = "px-3 py-2 align-middle sm:px-4";
+const lbl = "text-[11px] font-normal text-fg-subtle";
 
 const MATCH_LABELS: Record<MatchType, string> = {
   ip: "IP / CIDR",
@@ -101,37 +96,26 @@ export function FirewallPanel() {
   };
 
   return (
-    <div className="space-y-6 p-8">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
+    <div className="space-y-3 p-6">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <KpiTile label="Requests blocked" value={totalHits.toLocaleString()} status={totalHits > 0 ? "error" : "neutral"} />
+        <KpiTile label="Active rules" value={activeCount} unit={`/ ${rules.length}`} status={activeCount > 0 ? "ok" : "neutral"} />
+        <KpiTile label="Total rules" value={rules.length} />
+      </div>
+
+      <Frame
+        crumbs={["workspace", "settings", "edge firewall"]}
+        right={
+          <Button size="xs" variant="outline" onClick={() => setOpen(true)}>
+            <Plus className="h-3 w-3" />
+            Add rule
+          </Button>
+        }
+      >
+        <p className="text-[13px] text-muted-foreground">
           {activeCount} of {rules.length} rules active — applied at the edge, before any application sees the
           request.
         </p>
-        <Button size="sm" onClick={() => setOpen(true)}>
-          <Plus className="h-3.5 w-3.5" />
-          Add rule
-        </Button>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-3">
-        {[
-          { label: "Requests blocked", value: totalHits.toLocaleString(), icon: Ban, cls: "text-destructive" },
-          { label: "Active rules", value: String(activeCount), icon: CheckCircle2, cls: "text-ok" },
-          { label: "Total rules", value: String(rules.length), icon: Shield, cls: "text-warn" },
-        ].map((s) => (
-          <Card key={s.label}>
-            <CardContent className="flex items-center gap-3 p-4">
-              <s.icon className={cn("h-7 w-7 shrink-0", s.cls)} />
-              <div>
-                <p className="text-xs text-muted-foreground">{s.label}</p>
-                <p className="text-xl font-bold">{s.value}</p>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      <Card>
         <QueryState
           isLoading={q.isLoading}
           isError={q.isError}
@@ -142,84 +126,95 @@ export function FirewallPanel() {
           emptyText="Add a rule to control incoming traffic."
           onRetry={() => q.refetch()}
         >
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Rule</TableHead>
-                <TableHead>Match</TableHead>
-                <TableHead>Value</TableHead>
-                <TableHead>Action</TableHead>
-                <TableHead>Hits</TableHead>
-                <TableHead>Active</TableHead>
-                <TableHead className="text-right" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rules.map((rule) => (
-                <TableRow key={rule.id} className={cn(!rule.active && "opacity-50")}>
-                  <TableCell className="text-sm font-medium">{rule.name}</TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className="text-xs">
-                      {MATCH_LABELS[rule.matchType]}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <span className="inline-block max-w-36 truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
-                      {rule.matchValue}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className={cn("text-xs", ACTION_CONFIG[rule.action].cls)}>
-                      {ACTION_CONFIG[rule.action].label}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="font-mono text-sm">{rule.hits.toLocaleString()}</TableCell>
-                  <TableCell>
-                    <button
-                      className={cn(
-                        "relative inline-flex h-5 w-9 items-center rounded-full transition-colors",
-                        rule.active ? "bg-ok" : "bg-muted-foreground/30",
-                      )}
-                      onClick={() =>
-                        updateM.mutate(
-                          { id: rule.id, body: { active: !rule.active } },
-                          {
-                            onError: (err) =>
-                              toast.error(isApiError(err) ? err.message : "Update failed"),
-                          },
-                        )
-                      }
-                    >
-                      <span
+          <div className="-mx-3 overflow-x-auto border-t border-border sm:-mx-4">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="border-b border-border bg-elev-2 text-left text-[11px] text-fg-subtle">
+                  <th className={th}>rule</th>
+                  <th className={th}>match</th>
+                  <th className={th}>value</th>
+                  <th className={th}>action</th>
+                  <th className={cn(th, "text-right")}>hits</th>
+                  <th className={th}>active</th>
+                  <th className={th} />
+                </tr>
+              </thead>
+              <tbody>
+                {rules.map((rule) => (
+                  <tr
+                    key={rule.id}
+                    className={cn(
+                      "border-b border-border transition-colors duration-200 last:border-b-0 hover:bg-elev-3",
+                      !rule.active && "opacity-50",
+                    )}
+                  >
+                    <td className={cn(td, "text-foreground")}>{rule.name}</td>
+                    <td className={td}>
+                      <Pill className="px-2 py-0 text-[11px]">{MATCH_LABELS[rule.matchType]}</Pill>
+                    </td>
+                    <td className={td}>
+                      <span className="inline-block max-w-36 truncate align-middle tabular-nums text-muted-foreground">
+                        {rule.matchValue}
+                      </span>
+                    </td>
+                    <td className={td}>
+                      <StatusPill status={ACTION_TONE[rule.action]} className="w-[74px] justify-center">
+                        {rule.action}
+                      </StatusPill>
+                    </td>
+                    <td className={cn(td, "text-right tabular-nums text-muted-foreground")}>
+                      {rule.hits.toLocaleString()}
+                    </td>
+                    <td className={td}>
+                      <button
+                        type="button"
+                        aria-pressed={rule.active}
+                        aria-label={rule.active ? `Disable ${rule.name}` : `Enable ${rule.name}`}
                         className={cn(
-                          "inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform duration-150",
-                          rule.active ? "translate-x-[18px]" : "translate-x-[3px]",
+                          "relative inline-flex h-5 w-9 items-center rounded-full transition-colors duration-200",
+                          rule.active ? "bg-ok" : "bg-elev-3",
                         )}
-                      />
-                    </button>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                      disabled={deleteM.isPending}
-                      onClick={() =>
-                        deleteM.mutate(rule.id, {
-                          onSuccess: () => toast.success("Rule deleted"),
-                          onError: (err) => toast.error(isApiError(err) ? err.message : "Delete failed"),
-                        })
-                      }
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                        onClick={() =>
+                          updateM.mutate(
+                            { id: rule.id, body: { active: !rule.active } },
+                            {
+                              onError: (err) =>
+                                toast.error(isApiError(err) ? err.message : "Update failed"),
+                            },
+                          )
+                        }
+                      >
+                        <span
+                          className={cn(
+                            "inline-block size-3.5 rounded-full bg-foreground transition-transform duration-150",
+                            rule.active ? "translate-x-[18px]" : "translate-x-[3px]",
+                          )}
+                        />
+                      </button>
+                    </td>
+                    <td className={cn(td, "text-right")}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-7 text-fg-subtle hover:text-error"
+                        disabled={deleteM.isPending}
+                        onClick={() =>
+                          deleteM.mutate(rule.id, {
+                            onSuccess: () => toast.success("Rule deleted"),
+                            onError: (err) => toast.error(isApiError(err) ? err.message : "Delete failed"),
+                          })
+                        }
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </QueryState>
-      </Card>
+      </Frame>
 
       <Dialog open={open} onOpenChange={(o) => !o && setOpen(false)}>
         <DialogContent>
@@ -229,7 +224,7 @@ export function FirewallPanel() {
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label className="text-xs">Rule name</Label>
+              <Label className={lbl}>Rule name</Label>
               <Input
                 value={name}
                 placeholder="Block bad IPs"
@@ -238,7 +233,7 @@ export function FirewallPanel() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Match type</Label>
+              <Label className={lbl}>Match type</Label>
               <Select value={matchType} onValueChange={(v) => setMatchType((v ?? "ip") as MatchType)}>
                 <SelectTrigger className="text-sm">
                   <SelectValue />
@@ -252,16 +247,16 @@ export function FirewallPanel() {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Match value</Label>
+              <Label className={lbl}>Match value</Label>
               <Input
                 value={matchValue}
                 placeholder={PLACEHOLDERS[matchType]}
-                className="font-mono text-sm"
+                className="tabular-nums text-sm"
                 onChange={(e) => setMatchValue(e.target.value)}
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Action</Label>
+              <Label className={lbl}>Action</Label>
               <Select value={action} onValueChange={(v) => setAction((v ?? "block") as FirewallAction)}>
                 <SelectTrigger className="text-sm">
                   <SelectValue />

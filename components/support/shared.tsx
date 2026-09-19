@@ -1,8 +1,8 @@
 "use client";
 
 // PLAN_10 Phase 1 — shared badges, labels and form sheets for the support domain.
-import { useMemo, useState } from "react";
-import { Badge } from "@/components/ui/badge";
+import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,6 +22,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { toast } from "@/components/api/toast";
+import { Notice as OpsNotice, Pill, StatusPill, type Status } from "@/components/ops";
+import { cn } from "@/lib/utils";
 import { isApiError } from "@/lib/api";
 import type {
   CasePriority,
@@ -42,7 +44,7 @@ import { useAuthStore } from "@/lib/auth-store";
 
 export const NONE = "__none__";
 
-// ─── labels + badge colour maps ─────────────────────────────────────────────
+// ─── labels + status tones ─────────────────────────────────────────────
 
 export const STATUS_LABEL: Record<CaseStatus, string> = {
   new: "New",
@@ -57,31 +59,33 @@ export const STATUS_LABEL: Record<CaseStatus, string> = {
   cancelled: "Cancelled",
 };
 
-const STATUS_BADGE: Record<CaseStatus, string> = {
-  new: "border-primary text-primary",
-  triaged: "border-sky-500 text-sky-500",
-  assigned: "border-sky-500 text-sky-500",
-  investigating: "border-warn text-warn",
-  waiting_customer: "border-warn text-warn",
-  waiting_engineering: "border-warn text-warn",
-  waiting_approval: "border-warn text-warn",
-  resolved: "border-ok text-ok",
-  closed: "border-border/60 text-muted-foreground",
-  cancelled: "border-border/60 text-muted-foreground",
+// Tones for the frame look (STYLING_WEB §5.5) — colour is state, so every enum
+// maps onto one of the five tones and renders as a tinted StatusPill.
+export const STATUS_TONE: Record<CaseStatus, Status> = {
+  new: "info",
+  triaged: "info",
+  assigned: "info",
+  investigating: "warn",
+  waiting_customer: "warn",
+  waiting_engineering: "warn",
+  waiting_approval: "warn",
+  resolved: "ok",
+  closed: "neutral",
+  cancelled: "neutral",
 };
 
-const PRIORITY_BADGE: Record<CasePriority, string> = {
-  P1: "border-destructive text-destructive",
-  P2: "border-warn text-warn",
-  P3: "border-primary text-primary",
-  P4: "border-border/60 text-muted-foreground",
+export const PRIORITY_TONE: Record<CasePriority, Status> = {
+  P1: "error",
+  P2: "warn",
+  P3: "info",
+  P4: "neutral",
 };
 
-const SEVERITY_BADGE: Record<CaseSeverity, string> = {
-  critical: "border-destructive text-destructive",
-  high: "border-warn text-warn",
-  medium: "border-primary text-primary",
-  low: "border-border/60 text-muted-foreground",
+export const SEVERITY_TONE: Record<CaseSeverity, Status> = {
+  critical: "error",
+  high: "warn",
+  medium: "info",
+  low: "neutral",
 };
 
 export const TYPE_LABEL: Record<CaseType, string> = {
@@ -94,43 +98,43 @@ export const TYPE_LABEL: Record<CaseType, string> = {
   security: "Security",
 };
 
-const SLA_BADGE: Record<SlaClockState, string> = {
-  none: "border-border/60 text-muted-foreground",
-  ok: "border-ok text-ok",
-  at_risk: "border-warn text-warn",
-  breached: "border-destructive text-destructive",
-  met: "border-ok text-ok",
+export const SLA_TONE: Record<SlaClockState, Status> = {
+  none: "neutral",
+  ok: "ok",
+  at_risk: "warn",
+  breached: "error",
+  met: "ok",
 };
 
-const SLA_LABEL: Record<SlaClockState, string> = {
-  none: "no SLA",
+export const SLA_WORD: Record<SlaClockState, string> = {
+  none: "no sla",
   ok: "on track",
   at_risk: "at risk",
   breached: "breached",
   met: "met",
 };
 
-export function CaseStatusBadge({ status }: { status: CaseStatus }) {
+export function CaseStatusBadge({ status, className }: { status: CaseStatus; className?: string }) {
   return (
-    <Badge variant="outline" className={STATUS_BADGE[status] ?? "border-border text-foreground"}>
-      {STATUS_LABEL[status] ?? status}
-    </Badge>
+    <StatusPill status={STATUS_TONE[status] ?? "neutral"} className={cn("min-w-[74px] justify-center", className)}>
+      {(STATUS_LABEL[status] ?? status).toLowerCase()}
+    </StatusPill>
   );
 }
 
-export function PriorityBadge({ priority }: { priority: CasePriority }) {
+export function PriorityBadge({ priority, className }: { priority: CasePriority; className?: string }) {
   return (
-    <Badge variant="outline" className={PRIORITY_BADGE[priority] ?? "border-border text-foreground"}>
+    <StatusPill status={PRIORITY_TONE[priority] ?? "neutral"} className={cn("w-9 justify-center", className)}>
       {priority}
-    </Badge>
+    </StatusPill>
   );
 }
 
-export function SeverityBadge({ severity }: { severity: CaseSeverity }) {
+export function SeverityBadge({ severity, className }: { severity: CaseSeverity; className?: string }) {
   return (
-    <Badge variant="outline" className={SEVERITY_BADGE[severity] ?? "border-border text-foreground"}>
+    <StatusPill status={SEVERITY_TONE[severity] ?? "neutral"} className={cn("min-w-[60px] justify-center", className)}>
       {severity}
-    </Badge>
+    </StatusPill>
   );
 }
 
@@ -140,12 +144,12 @@ export function worstSla(c: SupportCase): SlaClockState {
   return rank[c.sla.firstResponse] >= rank[c.sla.resolution] ? c.sla.firstResponse : c.sla.resolution;
 }
 
-export function SlaBadge({ state }: { state: SlaClockState }) {
+export function SlaBadge({ state, className }: { state: SlaClockState; className?: string }) {
   if (state === "none") return null;
   return (
-    <Badge variant="outline" className={SLA_BADGE[state]}>
-      SLA {SLA_LABEL[state]}
-    </Badge>
+    <StatusPill status={SLA_TONE[state]} className={cn("justify-center", className)}>
+      SLA {SLA_WORD[state]}
+    </StatusPill>
   );
 }
 
@@ -164,25 +168,10 @@ export const CHANNEL_LABEL: Record<string, string> = {
   teams: "Teams",
 };
 
-const CHANNEL_BADGE: Record<string, string> = {
-  email: "border-sky-500 text-sky-500",
-  telegram: "border-sky-500 text-sky-500",
-  slack: "border-purple-500 text-purple-500",
-  whatsapp: "border-ok text-ok",
-  teams: "border-indigo-500 text-indigo-500",
-  browser_sdk: "border-primary text-primary",
-  web_chat: "border-primary text-primary",
-};
-
-/** which door a case/message travelled through — muted for manual/api */
-export function ChannelBadge({ channel }: { channel: string }) {
+/** which door a case/message travelled through — a neutral tag, never a brand colour */
+export function ChannelBadge({ channel, className }: { channel: string; className?: string }) {
   return (
-    <Badge
-      variant="outline"
-      className={CHANNEL_BADGE[channel] ?? "border-border/60 text-muted-foreground"}
-    >
-      {CHANNEL_LABEL[channel] ?? channel}
-    </Badge>
+    <Pill className={cn("h-5 px-2 py-0 text-[11px]", className)}>{CHANNEL_LABEL[channel] ?? channel}</Pill>
   );
 }
 
@@ -214,6 +203,18 @@ export function useMemberNames(): Map<string, string> {
     for (const m of members.data?.items ?? []) map.set(m.userId, m.name || m.email);
     return map;
   }, [members.data]);
+}
+
+// ─── frame-look helpers (kit candidates — STYLING_WEB Phase 7) ──────────────
+
+export { useWorkspaceSlug } from "@/lib/auth-store";
+
+/** Support pages use the ops page header. */
+export { PageHeader as SupportHeader } from "@/components/ops";
+
+/** The ops `Notice`, defaulting to a warning icon. */
+export function Notice({ icon, ...props }: ComponentProps<typeof OpsNotice>) {
+  return <OpsNotice icon={icon ?? <AlertTriangle />} {...props} />;
 }
 
 // ─── new-case sheet ─────────────────────────────────────────────────────────

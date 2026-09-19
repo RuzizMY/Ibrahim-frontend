@@ -19,9 +19,7 @@ import ReactFlow, {
   type OnConnect,
 } from "reactflow";
 import "reactflow/dist/style.css";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { useLayoutStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import {
@@ -64,6 +62,8 @@ import type { CloudResource } from "@/lib/api/endpoints/cloud-accounts";
 import { useServiceEdges } from "@/hooks/api/useTelemetry";
 import type { ServiceEdgeGraph } from "@/lib/api/endpoints/telemetry";
 import { QueryState } from "@/components/api/QueryState";
+import { EmptyState, Pill, StatusDot, StatusPill, statusTone, type Status } from "@/components/ops";
+import { FLOW_CONTROLS_CLASS } from "@/components/workflow/RunDag";
 import { AccountPicker, MiniChart } from "@/components/cloud/shared";
 import { CloudAccountsModal } from "@/components/cloud/CloudAccountsModal";
 import {
@@ -156,35 +156,14 @@ const CATEGORY_ICONS: Record<string, React.ElementType> = {
   ai: Cpu,
 };
 
-const CATEGORY_COLORS: Record<string, string> = {
-  compute: "text-sky-400",
-  storage: "text-warn",
-  database: "text-ok",
-  networking: "text-blue-400",
-  messaging: "text-purple-400",
-  devops: "text-orange-400",
-  security: "text-error",
-  monitoring: "text-green-400",
-  integration: "text-yellow-400",
-  payments: "text-pink-400",
-  analytics: "text-cyan-400",
-  ai: "text-violet-400",
-};
+/** A category is not a state, so its icon stays neutral (STYLING_WEB.md §2.2). */
+const CATEGORY_COLORS: Record<string, string> = Object.fromEntries(
+  Object.keys(CATEGORY_ICONS).map((k) => [k, "text-muted-foreground"]),
+);
 
-const CATEGORY_BG: Record<string, string> = {
-  compute: "bg-sky-500/10",
-  storage: "bg-warn/10",
-  database: "bg-ok/10",
-  networking: "bg-blue-500/10",
-  messaging: "bg-purple-500/10",
-  devops: "bg-orange-500/10",
-  security: "bg-error/10",
-  monitoring: "bg-green-500/10",
-  integration: "bg-yellow-500/10",
-  payments: "bg-pink-500/10",
-  analytics: "bg-cyan-500/10",
-  ai: "bg-violet-500/10",
-};
+const CATEGORY_BG: Record<string, string> = Object.fromEntries(
+  Object.keys(CATEGORY_ICONS).map((k) => [k, "bg-elev-3"]),
+);
 
 // ─── Default workspace ────────────────────────────────────────────────────────
 
@@ -209,79 +188,79 @@ function ServerDetail({ index, cpu, mem }: { index: number; cpu: number; mem: nu
   const disk = 34;
   const StatusIcon = cpu > 70 ? AlertTriangle : CheckCircle2;
   return (
-    <div className="p-4 space-y-5">
+    <div className="space-y-5 p-4">
       <div className="flex items-center justify-between">
         <div>
-          <div className="text-sm font-semibold">app-server-{index + 1}</div>
-          <div className="text-xs text-muted-foreground">Ubuntu 22.04 LTS · t3.medium</div>
+          <div className="text-sm font-semibold text-foreground">app-server-{index + 1}</div>
+          <div className="text-[11px] text-fg-subtle">Ubuntu 22.04 LTS · t3.medium</div>
         </div>
-        <StatusIcon className={cn("h-4 w-4", cpu > 70 ? "text-warn" : "text-ok")} />
+        <StatusIcon className={cn("size-4", cpu > 70 ? "text-warn" : "text-ok")} />
       </div>
       <div className="space-y-3">
         <div>
-          <div className="flex justify-between text-xs mb-1">
-            <span className="flex items-center gap-1 text-muted-foreground"><Cpu className="h-3 w-3" />CPU</span>
+          <div className="mb-1 flex justify-between tabular-nums text-xs">
+            <span className="flex items-center gap-1 text-fg-subtle"><Cpu className="size-3" />CPU</span>
             <span className={cpu > 70 ? "text-warn" : "text-foreground"}>{cpu}%</span>
           </div>
-          <div className="h-2 rounded-full bg-muted overflow-hidden">
+          <div className="h-1.5 overflow-hidden rounded-full bg-elev-3">
             <div className={cn("h-full rounded-full", cpu > 70 ? "bg-warn" : "bg-primary")} style={{ width: `${cpu}%` }} />
           </div>
-          <MiniChart data={CPU_HISTORY} color="hsl(var(--primary))" />
+          <MiniChart data={CPU_HISTORY} color="var(--chart-1)" />
         </div>
         <div>
-          <div className="flex justify-between text-xs mb-1">
-            <span className="flex items-center gap-1 text-muted-foreground"><MemoryStick className="h-3 w-3" />Memory</span>
+          <div className="mb-1 flex justify-between tabular-nums text-xs">
+            <span className="flex items-center gap-1 text-fg-subtle"><MemoryStick className="size-3" />Memory</span>
             <span className="text-foreground">{mem}%</span>
           </div>
-          <div className="h-2 rounded-full bg-muted overflow-hidden">
-            <div className="h-full rounded-full bg-warn" style={{ width: `${mem}%` }} />
+          <div className="h-1.5 overflow-hidden rounded-full bg-elev-3">
+            <div className={cn("h-full rounded-full", mem > 70 ? "bg-warn" : "bg-primary")} style={{ width: `${mem}%` }} />
           </div>
-          <MiniChart data={MEM_HISTORY} color="#f59e0b" />
+          <MiniChart data={MEM_HISTORY} color="var(--chart-2)" />
         </div>
         <div>
-          <div className="flex justify-between text-xs mb-1">
-            <span className="flex items-center gap-1 text-muted-foreground"><HardDrive className="h-3 w-3" />Disk</span>
+          <div className="mb-1 flex justify-between tabular-nums text-xs">
+            <span className="flex items-center gap-1 text-fg-subtle"><HardDrive className="size-3" />Disk</span>
             <span className="text-foreground">{disk}%</span>
           </div>
-          <div className="h-2 rounded-full bg-muted overflow-hidden">
-            <div className="h-full rounded-full bg-sky-500" style={{ width: `${disk}%` }} />
+          <div className="h-1.5 overflow-hidden rounded-full bg-elev-3">
+            <div className="h-full rounded-full bg-primary" style={{ width: `${disk}%` }} />
           </div>
         </div>
         <div>
-          <div className="flex justify-between text-xs mb-1">
-            <span className="flex items-center gap-1 text-muted-foreground"><Network className="h-3 w-3" />Network</span>
+          <div className="mb-1 flex justify-between tabular-nums text-xs">
+            <span className="flex items-center gap-1 text-fg-subtle"><Network className="size-3" />Network</span>
             <span className="text-foreground">160 MB/s</span>
           </div>
-          <MiniChart data={NET_HISTORY} color="#38bdf8" />
+          <MiniChart data={NET_HISTORY} color="var(--chart-3)" />
         </div>
       </div>
       <div>
-        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Running Services</div>
+        <div className="mb-2 text-xs font-medium text-foreground">Running services</div>
         <div className="space-y-1">
           {RUNNING_SERVICES.map((svc) => (
-            <div key={svc.name} className="flex items-center justify-between text-xs py-1 border-b border-border/50 last:border-0">
+            <div key={svc.name} className="flex h-8 items-center justify-between border-b border-border text-xs last:border-0">
               <div className="flex items-center gap-2">
-                <div className={cn("h-1.5 w-1.5 rounded-full", svc.status === "active" ? "bg-ok" : svc.status === "degraded" ? "bg-warn animate-pulse" : "bg-destructive")} />
-                <span className="font-mono">{svc.name}</span>
+                <StatusDot status={statusTone(svc.status)} pulse={svc.status === "degraded"} />
+                <span className="text-foreground">{svc.name}</span>
               </div>
-              <div className="text-muted-foreground">{svc.port ? `:${svc.port}` : `PID ${svc.pid}`}</div>
+              <div className="tabular-nums text-[11px] text-fg-subtle">{svc.port ? `:${svc.port}` : `PID ${svc.pid}`}</div>
             </div>
           ))}
         </div>
       </div>
       <div>
-        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
-          <Package className="h-3 w-3" /> Installed
+        <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-foreground">
+          <Package className="size-3.5 text-fg-subtle" /> Installed
         </div>
         <div className="flex flex-wrap gap-1">
           {INSTALLED_PACKAGES.map((pkg) => (
-            <span key={pkg} className="text-[10px] font-mono bg-muted px-1.5 py-0.5 rounded text-muted-foreground">{pkg}</span>
+            <Pill key={pkg} className="px-2 py-0 text-[11px]">{pkg}</Pill>
           ))}
         </div>
       </div>
       <div>
-        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
-          <BarChart3 className="h-3 w-3" /> Request Analytics
+        <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-foreground">
+          <BarChart3 className="size-3.5 text-fg-subtle" /> Request analytics
         </div>
         <div className="grid grid-cols-2 gap-2">
           {[
@@ -290,9 +269,9 @@ function ServerDetail({ index, cpu, mem }: { index: number; cpu: number; mem: nu
             { label: "Error Rate", value: "0.3%" },
             { label: "Uptime", value: "99.98%" },
           ].map((m) => (
-            <div key={m.label} className="bg-muted/50 rounded p-2">
-              <div className="text-[10px] text-muted-foreground">{m.label}</div>
-              <div className="text-sm font-semibold">{m.value}</div>
+            <div key={m.label} className="rounded-md border border-border bg-elev-2 p-2.5">
+              <div className="text-[11px] text-fg-subtle">{m.label}</div>
+              <div className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">{m.value}</div>
             </div>
           ))}
         </div>
@@ -307,16 +286,16 @@ function GenericDetail({ title, subtitle, metrics }: {
   metrics: { label: string; value: string; color?: string }[];
 }) {
   return (
-    <div className="p-4 space-y-4">
+    <div className="space-y-4 p-4">
       <div>
-        <div className="text-sm font-semibold">{title}</div>
-        <div className="text-xs text-muted-foreground">{subtitle}</div>
+        <div className="text-sm font-semibold text-foreground">{title}</div>
+        <div className="text-[11px] text-fg-subtle">{subtitle}</div>
       </div>
       <div className="grid grid-cols-2 gap-2">
         {metrics.map((m) => (
-          <div key={m.label} className="bg-muted/50 rounded p-2">
-            <div className="text-[10px] text-muted-foreground">{m.label}</div>
-            <div className={cn("text-sm font-semibold", m.color ?? "text-foreground")}>{m.value}</div>
+          <div key={m.label} className="rounded-md border border-border bg-elev-2 p-2.5">
+            <div className="text-[11px] text-fg-subtle">{m.label}</div>
+            <div className={cn("mt-0.5 text-sm font-semibold tabular-nums", m.color ?? "text-foreground")}>{m.value}</div>
           </div>
         ))}
       </div>
@@ -326,17 +305,17 @@ function GenericDetail({ title, subtitle, metrics }: {
 
 function ServiceDetail({ service }: { service: ExtraService }) {
   const Icon = CATEGORY_ICONS[service.category] ?? Server;
-  const iconColor = CATEGORY_COLORS[service.category] ?? "text-primary";
+  const iconColor = CATEGORY_COLORS[service.category] ?? "text-muted-foreground";
   const providerLabel = service.serviceProvider === "third_party" ? "Third Party" : service.serviceProvider.toUpperCase();
   return (
-    <div className="p-4 space-y-4">
+    <div className="space-y-4 p-4">
       <div className="flex items-center gap-3">
-        <div className={cn("h-10 w-10 rounded-lg flex items-center justify-center", CATEGORY_BG[service.category] ?? "bg-primary/10")}>
-          <Icon className={cn("h-5 w-5", iconColor)} />
+        <div className={cn("flex size-10 items-center justify-center rounded-lg border border-border", CATEGORY_BG[service.category] ?? "bg-elev-3")}>
+          <Icon className={cn("size-5", iconColor)} />
         </div>
         <div>
-          <div className="text-sm font-semibold">{service.label}</div>
-          <div className="text-xs text-muted-foreground capitalize">{service.category} · {providerLabel}</div>
+          <div className="text-sm font-semibold text-foreground">{service.label}</div>
+          <div className="text-[11px] capitalize text-fg-subtle">{service.category} · {providerLabel}</div>
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2">
@@ -346,14 +325,14 @@ function ServiceDetail({ service }: { service: ExtraService }) {
           { label: "Category", value: service.category.charAt(0).toUpperCase() + service.category.slice(1) },
           { label: "Health", value: "Healthy", color: "text-ok" },
         ].map((m) => (
-          <div key={m.label} className="bg-muted/50 rounded p-2">
-            <div className="text-[10px] text-muted-foreground">{m.label}</div>
-            <div className={cn("text-sm font-semibold", m.color ?? "text-foreground")}>{m.value}</div>
+          <div key={m.label} className="rounded-md border border-border bg-elev-2 p-2.5">
+            <div className="text-[11px] text-fg-subtle">{m.label}</div>
+            <div className={cn("mt-0.5 text-sm font-semibold tabular-nums", m.color ?? "text-foreground")}>{m.value}</div>
           </div>
         ))}
       </div>
-      <div className="rounded-lg bg-muted/30 border border-border/50 p-3">
-        <div className="text-xs text-muted-foreground">This service is connected to the application servers. Click connected nodes to trace the request path.</div>
+      <div className="rounded-md bg-elev-2 p-3">
+        <div className="text-[13px] text-muted-foreground">This service is connected to the application servers. Click connected nodes to trace the request path.</div>
       </div>
     </div>
   );
@@ -468,30 +447,30 @@ function AddServiceModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/60 backdrop-blur-sm">
-      <Card className="w-[700px] max-h-[82vh] flex flex-col bg-card border border-border shadow-2xl overflow-hidden">
+      <div className="surface-highlight flex max-h-[82vh] w-[700px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border border-border bg-card">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
           <div>
-            <div className="text-sm font-semibold">Add Service</div>
-            <div className="text-xs text-muted-foreground">Pick a cloud service to add to the architecture</div>
+            <div className="text-sm font-semibold text-foreground">Add service</div>
+            <div className="text-[13px] text-muted-foreground">Pick a cloud service to add to the architecture</div>
           </div>
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onClose}>
-            <X className="h-4 w-4" />
+          <Button variant="ghost" size="icon" className="size-7" aria-label="Close" onClick={onClose}>
+            <X className="size-4" />
           </Button>
         </div>
 
         {/* Provider filter */}
-        <div className="flex items-center gap-1 px-5 py-2 border-b border-border shrink-0 bg-muted/20">
-          <span className="text-xs text-muted-foreground mr-1">Provider:</span>
+        <div className="flex shrink-0 items-center gap-1.5 border-b border-border px-5 py-2.5">
+          <span className="mr-1 text-[11px] text-fg-subtle">Provider</span>
           {Object.entries(PROVIDER_FILTER_LABELS).map(([key, label]) => (
             <button
               key={key}
+              type="button"
+              aria-pressed={providerFilter === key}
               onClick={() => setProviderFilter(key)}
               className={cn(
-                "px-2.5 py-1 rounded text-xs font-medium transition-colors",
-                providerFilter === key
-                  ? "bg-primary/15 text-primary border border-primary/30"
-                  : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
+                "rounded-md px-2 py-1 text-xs transition-colors duration-200",
+                providerFilter === key ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
               )}
             >
               {label}
@@ -508,15 +487,15 @@ function AddServiceModal({
               return (
                 <button
                   key={cat}
+                  type="button"
+                  aria-pressed={activeCategory === cat}
                   onClick={() => setActiveCategory(cat)}
                   className={cn(
-                    "w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium transition-colors text-left",
-                    activeCategory === cat
-                      ? "bg-primary/10 text-primary"
-                      : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                    "flex h-9 w-full items-center gap-2.5 px-3 text-left text-xs transition-colors duration-200 hover:bg-elev-3",
+                    activeCategory === cat ? "bg-elev-3 text-foreground" : "text-muted-foreground",
                   )}
                 >
-                  <Icon className={cn("h-3.5 w-3.5 shrink-0", activeCategory === cat ? "text-primary" : CATEGORY_COLORS[cat])} />
+                  <Icon className="size-3.5 shrink-0 text-fg-subtle" />
                   <span className="capitalize">{cat}</span>
                 </button>
               );
@@ -526,16 +505,13 @@ function AddServiceModal({
           {/* Service list */}
           <div className="flex-1 overflow-y-auto p-4 space-y-5">
             {filteredProviders.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-40 text-muted-foreground">
-                <Server className="h-8 w-8 mb-2 opacity-30" />
-                <div className="text-xs">No services for this filter</div>
-              </div>
+              <EmptyState icon={<Server />} title="No services for this filter" className="py-10" />
             ) : (
               filteredProviders.map((providerKey) => {
                 const providerServices = services[activeCategory]?.[providerKey] ?? [];
                 return (
                   <div key={providerKey}>
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+                    <div className="mb-2 text-xs font-medium text-foreground">
                       {PROVIDER_FILTER_LABELS[providerKey] ?? providerKey}
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
@@ -547,18 +523,16 @@ function AddServiceModal({
                           <div
                             key={svcName}
                             className={cn(
-                              "flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-xs transition-colors",
-                              isAdded
-                                ? "border-ok/30 bg-ok/5 text-ok"
-                                : "border-border/60 bg-muted/20 hover:bg-muted/40 text-foreground"
+                              "flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-xs transition-colors duration-200",
+                              isAdded ? "bg-elev-3 text-foreground" : "bg-elev-2 text-muted-foreground hover:bg-elev-3 hover:text-foreground",
                             )}
                           >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <Icon className={cn("h-3.5 w-3.5 shrink-0", CATEGORY_COLORS[activeCategory])} />
+                            <div className="flex min-w-0 items-center gap-2">
+                              <Icon className="size-3.5 shrink-0 text-fg-subtle" />
                               <span className="truncate">{svcName}</span>
                             </div>
                             {isAdded ? (
-                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-ok" />
+                              <CheckCircle2 className="size-3.5 shrink-0 text-ok" />
                             ) : (
                               <button
                                 onClick={() =>
@@ -569,9 +543,11 @@ function AddServiceModal({
                                     serviceProvider: providerKey,
                                   })
                                 }
-                                className="shrink-0 h-5 w-5 flex items-center justify-center rounded bg-primary/15 hover:bg-primary/30 text-primary transition-colors"
+                                type="button"
+                                aria-label={`Add ${svcName}`}
+                                className="flex size-5 shrink-0 items-center justify-center rounded-md text-fg-subtle transition-colors duration-200 hover:bg-card hover:text-foreground"
                               >
-                                <Plus className="h-3 w-3" />
+                                <Plus className="size-3" />
                               </button>
                             )}
                           </div>
@@ -586,13 +562,13 @@ function AddServiceModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between px-5 py-3 border-t border-border shrink-0 bg-muted/20">
-          <div className="text-xs text-muted-foreground">
+        <div className="flex shrink-0 items-center justify-between border-t border-border bg-elev-2 px-5 py-3">
+          <div className="tabular-nums text-[11px] text-fg-subtle">
             {existingIds.size} service{existingIds.size !== 1 ? "s" : ""} added
           </div>
           <Button size="sm" className="h-7 text-xs" onClick={onClose}>Done</Button>
         </div>
-      </Card>
+      </div>
     </div>
   );
 }
@@ -613,63 +589,67 @@ const NODE_ICONS: Record<string, React.ElementType> = {
 
 const STATUS_DOT: Record<NodeStatus, string> = {
   healthy: "bg-ok",
-  degraded: "bg-warn animate-pulse",
-  critical: "bg-destructive animate-pulse",
+  degraded: "bg-warn animate-pulse-dot",
+  critical: "bg-error animate-pulse-dot",
 };
+
+/** Node chrome shared by all three node kinds: hairline card, teal only when selected. */
+const nodeShell = (selected: boolean | undefined) =>
+  cn(
+    "relative flex cursor-pointer flex-col items-center rounded-lg border bg-card select-none transition-colors duration-200",
+    selected ? "border-primary ring-1 ring-primary/30" : "border-border hover:border-border-strong",
+  );
+
+const HANDLE_STYLE = { background: "var(--border-strong)", border: "none", width: 7, height: 7 } as const;
 
 function InfraNodeComponent({ data, selected }: NodeProps<InfraNodeData>) {
   const isService = data.nodeType === "service";
   const Icon = isService
     ? (CATEGORY_ICONS[data.category ?? ""] ?? Server)
     : (NODE_ICONS[data.nodeType] ?? Server);
-  const iconColor = isService ? (CATEGORY_COLORS[data.category ?? ""] ?? "text-primary") : "text-primary";
-  const iconBg = isService ? (CATEGORY_BG[data.category ?? ""] ?? "bg-primary/10") : "bg-primary/10";
+  const iconColor = isService ? (CATEGORY_COLORS[data.category ?? ""] ?? "text-muted-foreground") : "text-muted-foreground";
+  const iconBg = isService ? (CATEGORY_BG[data.category ?? ""] ?? "bg-elev-3") : "bg-elev-3";
 
   return (
     <div
-      className={cn(
-        "relative flex flex-col items-center gap-2 px-4 py-3 rounded-xl border bg-card text-card-foreground shadow-lg cursor-pointer select-none transition-all",
-        selected
-          ? "border-primary ring-2 ring-primary/30"
-          : "border-border/80 hover:border-primary/50 hover:shadow-primary/10"
-      )}
+      className={cn(nodeShell(selected), "gap-2 px-4 py-3")}
       style={{ minWidth: 130 }}
     >
       <Handle
         type="target"
         position={data.vertical ? Position.Top : Position.Left}
-        style={{ background: "var(--color-border, #3f3f46)", border: "2px solid var(--color-border, #3f3f46)", width: 8, height: 8 }}
+        style={HANDLE_STYLE}
       />
-      <div className={cn("absolute -top-1.5 -right-1.5 h-3 w-3 rounded-full border-2 border-card", STATUS_DOT[data.status])} />
-      <div className={cn("flex h-10 w-10 items-center justify-center rounded-lg", iconBg)}>
-        <Icon className={cn("h-5 w-5", iconColor)} />
+      <div className={cn("absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-card", STATUS_DOT[data.status])} />
+      <div className={cn("flex size-9 items-center justify-center rounded-md", iconBg)}>
+        <Icon className={cn("size-4", iconColor)} />
       </div>
       <div className="text-center">
-        <div className="text-xs font-semibold text-foreground leading-tight">{data.label}</div>
-        {data.subtitle && <div className="text-[10px] text-muted-foreground mt-0.5 max-w-[180px] truncate" title={data.subtitle}>{data.subtitle}</div>}
+        <div className="text-xs font-medium leading-tight text-foreground">{data.label}</div>
+        {data.subtitle && <div className="mt-0.5 max-w-[180px] truncate text-[11px] text-fg-subtle" title={data.subtitle}>{data.subtitle}</div>}
       </div>
       {data.nodeType === "server" && data.cpu !== undefined && data.mem !== undefined && (
         <div className="w-full space-y-1 mt-0.5">
           <div className="flex items-center gap-1.5">
-            <span className="text-[9px] text-muted-foreground w-6">CPU</span>
-            <div className="flex-1 h-1.5 rounded-full bg-muted/80 overflow-hidden">
+            <span className="w-7 text-[11px] text-fg-subtle">cpu</span>
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-elev-3">
               <div className={cn("h-full rounded-full", data.cpu > 70 ? "bg-warn" : "bg-primary")} style={{ width: `${data.cpu}%` }} />
             </div>
-            <span className="text-[9px] text-muted-foreground w-5 text-right">{data.cpu}%</span>
+            <span className="w-7 text-right tabular-nums text-[11px] text-fg-subtle">{data.cpu}%</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="text-[9px] text-muted-foreground w-6">MEM</span>
-            <div className="flex-1 h-1.5 rounded-full bg-muted/80 overflow-hidden">
-              <div className="h-full rounded-full bg-warn" style={{ width: `${data.mem}%` }} />
+            <span className="w-7 text-[11px] text-fg-subtle">mem</span>
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-elev-3">
+              <div className={cn("h-full rounded-full", data.mem > 70 ? "bg-warn" : "bg-primary")} style={{ width: `${data.mem}%` }} />
             </div>
-            <span className="text-[9px] text-muted-foreground w-5 text-right">{data.mem}%</span>
+            <span className="w-7 text-right tabular-nums text-[11px] text-fg-subtle">{data.mem}%</span>
           </div>
         </div>
       )}
       <Handle
         type="source"
         position={data.vertical ? Position.Bottom : Position.Right}
-        style={{ background: "var(--color-border, #3f3f46)", border: "2px solid var(--color-border, #3f3f46)", width: 8, height: 8 }}
+        style={HANDLE_STYLE}
       />
     </div>
   );
@@ -680,19 +660,19 @@ function InfraNodeComponent({ data, selected }: NodeProps<InfraNodeData>) {
 type CloudNodeData = { label: string; resType: string; status: string; subtitle?: string; resource: CloudResource; vertical?: boolean };
 
 const CLOUD_NODE_META: Record<string, { icon: React.ElementType; color: string; bg: string }> = {
-  vpc: { icon: Network, color: "text-blue-400", bg: "bg-blue-500/10" },
-  subnet: { icon: Boxes, color: "text-sky-400", bg: "bg-sky-500/10" },
-  ec2: { icon: Server, color: "text-ok", bg: "bg-ok/10" },
-  nat_gateway: { icon: Waypoints, color: "text-warn", bg: "bg-warn/10" },
-  elbv2: { icon: GitFork, color: "text-purple-400", bg: "bg-purple-500/10" },
-  elbv2_listener: { icon: Activity, color: "text-cyan-400", bg: "bg-cyan-500/10" },
-  elbv2_rule: { icon: GitFork, color: "text-fuchsia-400", bg: "bg-fuchsia-500/10" },
-  elbv2_target_group: { icon: Target, color: "text-teal-400", bg: "bg-teal-500/10" },
+  vpc: { icon: Network, color: "text-muted-foreground", bg: "bg-elev-3" },
+  subnet: { icon: Boxes, color: "text-muted-foreground", bg: "bg-elev-3" },
+  ec2: { icon: Server, color: "text-muted-foreground", bg: "bg-elev-3" },
+  nat_gateway: { icon: Waypoints, color: "text-muted-foreground", bg: "bg-elev-3" },
+  elbv2: { icon: GitFork, color: "text-muted-foreground", bg: "bg-elev-3" },
+  elbv2_listener: { icon: Activity, color: "text-muted-foreground", bg: "bg-elev-3" },
+  elbv2_rule: { icon: GitFork, color: "text-muted-foreground", bg: "bg-elev-3" },
+  elbv2_target_group: { icon: Target, color: "text-muted-foreground", bg: "bg-elev-3" },
   // DigitalOcean
-  droplet: { icon: Server, color: "text-ok", bg: "bg-ok/10" },
-  database: { icon: Database, color: "text-green-400", bg: "bg-green-500/10" },
-  load_balancer: { icon: GitFork, color: "text-purple-400", bg: "bg-purple-500/10" },
-  kubernetes: { icon: Boxes, color: "text-sky-400", bg: "bg-sky-500/10" },
+  droplet: { icon: Server, color: "text-muted-foreground", bg: "bg-elev-3" },
+  database: { icon: Database, color: "text-muted-foreground", bg: "bg-elev-3" },
+  load_balancer: { icon: GitFork, color: "text-muted-foreground", bg: "bg-elev-3" },
+  kubernetes: { icon: Boxes, color: "text-muted-foreground", bg: "bg-elev-3" },
 };
 
 // ── Per-provider resource-type filters for the Live VPC graph ──
@@ -724,12 +704,12 @@ type ShowFn = (key: string) => boolean;
 
 const HEALTH_DOT: Record<string, string> = {
   healthy: "bg-ok",
-  degraded: "bg-warn animate-pulse",
-  unhealthy: "bg-destructive animate-pulse",
+  degraded: "bg-warn animate-pulse-dot",
+  unhealthy: "bg-error animate-pulse-dot",
 };
 
 function CloudInfraNodeComponent({ data, selected }: NodeProps<CloudNodeData>) {
-  const meta = CLOUD_NODE_META[data.resType] ?? { icon: Server, color: "text-primary", bg: "bg-primary/10" };
+  const meta = CLOUD_NODE_META[data.resType] ?? { icon: Server, color: "text-muted-foreground", bg: "bg-elev-3" };
   const Icon = meta.icon;
   const ok = OK_STATUS.has(data.status);
   // Rule nodes carry a rolled-up target-group health status. Fall back to the
@@ -737,26 +717,23 @@ function CloudInfraNodeComponent({ data, selected }: NodeProps<CloudNodeData>) {
   const dotClass = HEALTH_DOT[data.status] ?? (ok ? "bg-ok" : "bg-warn");
   return (
     <div
-      className={cn(
-        "relative flex flex-col items-center gap-1.5 px-3 py-2.5 rounded-xl border bg-card shadow-lg cursor-pointer select-none transition-all",
-        selected ? "border-primary ring-2 ring-primary/30" : "border-border/80 hover:border-primary/50",
-      )}
+      className={cn(nodeShell(selected), "gap-1.5 px-3 py-2.5")}
       style={{ minWidth: 130 }}
     >
-      <Handle type="target" position={data.vertical ? Position.Top : Position.Left} style={{ background: "#3f3f46", width: 8, height: 8 }} />
-      <div className={cn("absolute -top-1.5 -right-1.5 h-3 w-3 rounded-full border-2 border-card", dotClass)} />
-      <div className={cn("flex h-9 w-9 items-center justify-center rounded-lg", meta.bg)}>
-        <Icon className={cn("h-5 w-5", meta.color)} />
+      <Handle type="target" position={data.vertical ? Position.Top : Position.Left} style={HANDLE_STYLE} />
+      <div className={cn("absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-card", dotClass)} />
+      <div className={cn("flex size-8 items-center justify-center rounded-md", meta.bg)}>
+        <Icon className={cn("size-4", meta.color)} />
       </div>
       <div className="text-center">
-        <div className="text-xs font-semibold text-foreground leading-tight max-w-[150px] truncate">{data.label}</div>
+        <div className="max-w-[150px] truncate text-xs font-medium leading-tight text-foreground">{data.label}</div>
         {data.subtitle && (
-          <div className="text-[10px] text-muted-foreground mt-0.5 max-w-[180px] truncate" title={data.subtitle}>
+          <div className="mt-0.5 max-w-[180px] truncate text-[11px] text-fg-subtle" title={data.subtitle}>
             {data.subtitle}
           </div>
         )}
       </div>
-      <Handle type="source" position={data.vertical ? Position.Bottom : Position.Right} style={{ background: "#3f3f46", width: 8, height: 8 }} />
+      <Handle type="source" position={data.vertical ? Position.Bottom : Position.Right} style={HANDLE_STYLE} />
     </div>
   );
 }
@@ -926,13 +903,14 @@ function ruleResource(
 
 type TgTarget = { target: string; state: string };
 
-const TG_STATE_BADGE: Record<string, string> = {
-  healthy: "border-ok/50 text-ok",
-  unhealthy: "border-destructive/50 text-destructive",
-  draining: "border-warn/50 text-warn",
-  initial: "border-warn/50 text-warn",
-  unused: "border-border text-muted-foreground",
-  unavailable: "border-border text-muted-foreground",
+const TG_STATE_TONE: Record<string, Status> = {
+  healthy: "ok",
+  unhealthy: "error",
+  degraded: "warn",
+  draining: "warn",
+  initial: "warn",
+  unused: "neutral",
+  unavailable: "neutral",
 };
 
 function tgHealthList(tg: Record<string, unknown>): TgTarget[] {
@@ -1006,7 +984,7 @@ function buildVpcGraph(resources: CloudResource[], show: ShowFn = () => true): {
 
   const nodes: Node[] = [];
   const edges: Edge[] = [];
-  const edgeStyle = { stroke: "hsl(220 10% 40%)", strokeWidth: 1.5 };
+  const edgeStyle = { stroke: "var(--border-strong)", strokeWidth: 1.5 };
   let eid = 0;
   const addEdge = (source: string, target: string) => { edges.push({ id: `ve-${eid++}`, source, target, style: edgeStyle }); };
 
@@ -1207,7 +1185,7 @@ function buildDoGraph(resources: CloudResource[], show: ShowFn = () => true): { 
 
   const nodes: Node[] = [];
   const edges: Edge[] = [];
-  const edgeStyle = { stroke: "hsl(220 10% 40%)", strokeWidth: 1.5 };
+  const edgeStyle = { stroke: "var(--border-strong)", strokeWidth: 1.5 };
   let eid = 0;
   const addEdge = (source: string, target: string) => { edges.push({ id: `de-${eid++}`, source, target, style: edgeStyle }); };
 
@@ -1302,7 +1280,7 @@ function orientGraph(
 function TargetGroupHealthList({ tgs }: { tgs: CloudResource[] }) {
   if (tgs.length === 0) {
     return (
-      <div className="rounded-md border border-border/60 bg-muted/20 px-2 py-1 text-[11px] text-muted-foreground">
+      <div className="rounded-md bg-elev-2 px-2.5 py-1.5 text-[11px] text-fg-subtle">
         No target groups.
       </div>
     );
@@ -1314,18 +1292,18 @@ function TargetGroupHealthList({ tgs }: { tgs: CloudResource[] }) {
         const healthy = health.filter((h) => h.state === "healthy").length;
         const tgProto = [stringValue(rmeta(tg).protocol), stringValue(rmeta(tg).port)].filter(Boolean).join(":");
         return (
-          <div key={tg.id} className="rounded-md border border-border/60 bg-muted/20 px-2 py-1.5 text-[11px] space-y-1">
+          <div key={tg.id} className="space-y-1 rounded-md border border-border bg-elev-2 px-2.5 py-2 text-[11px]">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-medium truncate" title={tg.name}>{tg.name}</span>
-              <Badge variant="outline" className={cn("text-[9px] shrink-0", TG_STATE_BADGE[tgStatus(health)] ?? "border-border text-muted-foreground")}>
+              <span className="truncate text-xs text-foreground" title={tg.name}>{tg.name}</span>
+              <StatusPill status={TG_STATE_TONE[tgStatus(health)] ?? "neutral"} className="tabular-nums">
                 {health.length ? `${healthy}/${health.length} healthy` : "no targets"}
-              </Badge>
+              </StatusPill>
             </div>
-            {tgProto && <div className="text-muted-foreground font-mono text-[10px]">{tgProto}</div>}
+            {tgProto && <div className="tabular-nums text-fg-subtle">{tgProto}</div>}
             {health.map((h, hi) => (
               <div key={`${h.target}-${hi}`} className="flex items-center justify-between gap-2">
-                <span className="font-mono truncate" title={h.target}>{h.target || "—"}</span>
-                <Badge variant="outline" className={cn("text-[9px] shrink-0", TG_STATE_BADGE[h.state] ?? "border-border text-muted-foreground")}>{h.state || "unknown"}</Badge>
+                <span className="truncate tabular-nums text-muted-foreground" title={h.target}>{h.target || "—"}</span>
+                <StatusPill status={TG_STATE_TONE[h.state] ?? "neutral"} className="w-[74px] justify-center">{h.state || "unknown"}</StatusPill>
               </div>
             ))}
           </div>
@@ -1347,8 +1325,8 @@ function AlbRoutingPanel({ resource }: { resource: CloudResource }) {
   if (listeners.length === 0) {
     return (
       <div className="space-y-1">
-        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Listeners</div>
-        <div className="rounded-md border border-border/60 bg-muted/20 px-2 py-1 text-[11px] text-muted-foreground">
+        <div className="text-xs font-medium text-foreground">Listeners</div>
+        <div className="rounded-md bg-elev-2 px-2.5 py-1.5 text-[11px] text-fg-subtle">
           No listeners — none configured, or the token lacks DescribeListeners.
         </div>
       </div>
@@ -1361,7 +1339,7 @@ function AlbRoutingPanel({ resource }: { resource: CloudResource }) {
   if (!selected) {
     return (
       <div className="space-y-1">
-        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Listeners · {listeners.length}</div>
+        <div className="text-xs font-medium text-foreground">Listeners <span className="tabular-nums text-fg-subtle">{listeners.length}</span></div>
         {listeners.map((l, i) => {
           const proto = stringValue(l.protocol).toUpperCase();
           const port = stringValue(l.port);
@@ -1369,14 +1347,15 @@ function AlbRoutingPanel({ resource }: { resource: CloudResource }) {
           return (
             <button
               key={listenerKey(l, i)}
+              type="button"
               onClick={() => setOpenArn(listenerKey(l, i))}
-              className="w-full flex items-center justify-between rounded-md border border-border/60 bg-muted/20 px-2 py-1.5 text-[11px] hover:border-primary/50"
+              className="flex h-9 w-full items-center justify-between rounded-md border border-border bg-elev-2 px-2.5 text-xs transition-colors duration-200 hover:border-border-strong hover:bg-elev-3"
             >
-              <span className="font-mono font-medium">{[proto, port].filter(Boolean).join(":") || "Listener"}</span>
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                {l.sslPolicy ? <Badge variant="outline" className="text-[9px]">TLS</Badge> : null}
+              <span className="tabular-nums text-foreground">{[proto, port].filter(Boolean).join(":") || "Listener"}</span>
+              <span className="flex items-center gap-1.5 tabular-nums text-[11px] text-fg-subtle">
+                {l.sslPolicy ? <Pill className="px-1.5 py-0 text-[11px]">tls</Pill> : null}
                 <span>{rules.length} rule{rules.length === 1 ? "" : "s"}</span>
-                <ChevronRight className="h-3 w-3" />
+                <ChevronRight className="size-3" />
               </span>
             </button>
           );
@@ -1402,57 +1381,57 @@ function AlbRoutingPanel({ resource }: { resource: CloudResource }) {
 
   return (
     <div className="space-y-3">
-      <button onClick={() => setOpenArn(null)} className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground">
-        <ChevronLeft className="h-3 w-3" /> All listeners
+      <button type="button" onClick={() => setOpenArn(null)} className="flex items-center gap-1 text-[11px] text-fg-subtle transition-colors duration-200 hover:text-foreground">
+        <ChevronLeft className="size-3" /> All listeners
       </button>
 
       <div className="grid grid-cols-2 gap-2">
-        <div className="bg-muted/50 rounded p-2 min-w-0">
-          <div className="text-[10px] text-muted-foreground">Protocol</div>
-          <div className="text-[11px] font-mono font-semibold">{proto || "—"}</div>
+        <div className="min-w-0 rounded-md border border-border bg-elev-2 p-2">
+          <div className="text-[11px] text-fg-subtle">Protocol</div>
+          <div className="tabular-nums text-xs text-foreground">{proto || "—"}</div>
         </div>
-        <div className="bg-muted/50 rounded p-2 min-w-0">
-          <div className="text-[10px] text-muted-foreground">Port</div>
-          <div className="text-[11px] font-mono font-semibold">{port || "—"}</div>
+        <div className="min-w-0 rounded-md border border-border bg-elev-2 p-2">
+          <div className="text-[11px] text-fg-subtle">Port</div>
+          <div className="tabular-nums text-xs text-foreground">{port || "—"}</div>
         </div>
         {selected.sslPolicy ? (
-          <div className="bg-muted/50 rounded p-2 min-w-0 col-span-2">
-            <div className="text-[10px] text-muted-foreground">SSL Policy</div>
-            <div className="text-[11px] font-mono font-semibold truncate" title={String(selected.sslPolicy)}>{String(selected.sslPolicy)}</div>
+          <div className="col-span-2 min-w-0 rounded-md border border-border bg-elev-2 p-2">
+            <div className="text-[11px] text-fg-subtle">SSL policy</div>
+            <div className="truncate tabular-nums text-xs text-foreground" title={String(selected.sslPolicy)}>{String(selected.sslPolicy)}</div>
           </div>
         ) : null}
       </div>
 
       {certificates.length > 0 && (
         <div className="space-y-1">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">TLS Certificates</div>
+          <div className="text-xs font-medium text-foreground">TLS certificates</div>
           {certificates.map((c) => (
-            <div key={c} className="rounded-md border border-border/60 bg-muted/20 px-2 py-1 text-[11px] font-mono truncate" title={c}>{arnLabel(c)}</div>
+            <div key={c} className="truncate rounded-md border border-border bg-elev-2 px-2.5 py-1.5 tabular-nums text-[11px] text-muted-foreground" title={c}>{arnLabel(c)}</div>
           ))}
         </div>
       )}
 
       {defaultActions.length > 0 && (
         <div className="space-y-1">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Default Actions</div>
+          <div className="text-xs font-medium text-foreground">Default actions</div>
           {defaultActions.map((a, i) => (
-            <div key={i} className="rounded-md border border-border/60 bg-muted/20 px-2 py-1 text-[11px]">{actionSummary(a)}</div>
+            <div key={i} className="rounded-md border border-border bg-elev-2 px-2.5 py-1.5 text-[11px] text-muted-foreground">{actionSummary(a)}</div>
           ))}
         </div>
       )}
 
       {rules.length > 0 && (
         <div className="space-y-1">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Rules · {rules.length}</div>
+          <div className="text-xs font-medium text-foreground">Rules <span className="tabular-nums text-fg-subtle">{rules.length}</span></div>
           {rules.map((r, i) => {
             const conds = recordArray(r.conditions);
             const acts = recordArray(r.actions);
             const isDefault = r.isDefault === true;
             return (
-              <div key={i} className="rounded-md border border-border/60 bg-muted/20 px-2 py-1.5 text-[11px] space-y-1">
-                <div className="font-medium">{isDefault ? "Default rule" : `Priority ${stringValue(r.priority) || i + 1}`}</div>
-                {conds.length > 0 && <div className="text-muted-foreground">{conds.map(conditionSummary).join(" · ")}</div>}
-                {acts.map((a, ai) => <div key={ai} className="font-mono text-[10px]">{actionSummary(a)}</div>)}
+              <div key={i} className="space-y-1 rounded-md border border-border bg-elev-2 px-2.5 py-2 text-[11px]">
+                <div className="text-xs text-foreground">{isDefault ? "Default rule" : `Priority ${stringValue(r.priority) || i + 1}`}</div>
+                {conds.length > 0 && <div className="text-fg-subtle">{conds.map(conditionSummary).join(" · ")}</div>}
+                {acts.map((a, ai) => <div key={ai} className="text-muted-foreground">{actionSummary(a)}</div>)}
               </div>
             );
           })}
@@ -1460,8 +1439,8 @@ function AlbRoutingPanel({ resource }: { resource: CloudResource }) {
       )}
 
       <div className="space-y-1">
-        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Target Groups{tgNames.size > 0 ? " · attached" : ""}
+        <div className="text-xs font-medium text-foreground">
+          Target groups{tgNames.size > 0 ? " · attached" : ""}
         </div>
         <TargetGroupHealthList tgs={attachedTgs} />
       </div>
@@ -1480,26 +1459,26 @@ function CloudNodeDetail({ accountId, provider, resource }: { accountId: string;
   const certificates = stringArray(md.certificateArns);
   // Rules (and default-only listeners) carry the resolved target groups + health.
   const forwardedTgs = (md.targetGroups as CloudResource[] | undefined) ?? [];
-  const nm = CLOUD_NODE_META[svcOf(resource)] ?? { icon: Server, color: "text-primary", bg: "bg-primary/10" };
+  const nm = CLOUD_NODE_META[svcOf(resource)] ?? { icon: Server, color: "text-muted-foreground", bg: "bg-elev-3" };
   const Icon = nm.icon;
   return (
-    <div className="p-4 space-y-4">
+    <div className="space-y-4 p-4">
       <div className="flex items-center gap-3">
-        <div className={cn("h-10 w-10 rounded-lg flex items-center justify-center", nm.bg)}>
-          <Icon className={cn("h-5 w-5", nm.color)} />
+        <div className={cn("flex size-10 items-center justify-center rounded-lg border border-border", nm.bg)}>
+          <Icon className={cn("size-5", nm.color)} />
         </div>
         <div className="min-w-0">
-          <div className="text-sm font-semibold truncate">{resource.name || resource.id}</div>
-          <div className="text-xs text-muted-foreground">{svcOf(resource) || resource.type} · {resource.region ?? "—"}</div>
+          <div className="truncate text-sm font-semibold text-foreground">{resource.name || resource.id}</div>
+          <div className="text-[11px] text-fg-subtle">{svcOf(resource) || resource.type} · {resource.region ?? "—"}</div>
         </div>
       </div>
 
       {meta.length > 0 && (
         <div className="grid grid-cols-2 gap-2">
           {meta.map((m) => (
-            <div key={m.label} className="bg-muted/50 rounded p-2 min-w-0">
-              <div className="text-[10px] text-muted-foreground">{m.label}</div>
-              <div className="text-[11px] font-mono font-semibold truncate" title={m.value}>{m.value}</div>
+            <div key={m.label} className="min-w-0 rounded-md border border-border bg-elev-2 p-2">
+              <div className="text-[11px] text-fg-subtle">{m.label}</div>
+              <div className="truncate tabular-nums text-xs text-foreground" title={m.value}>{m.value}</div>
             </div>
           ))}
         </div>
@@ -1509,13 +1488,13 @@ function CloudNodeDetail({ accountId, provider, resource }: { accountId: string;
 
       {tunnels.length > 0 && (
         <div className="space-y-1">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">VPN Tunnels</div>
+          <div className="text-xs font-medium text-foreground">VPN tunnels</div>
           {tunnels.map((t, i) => (
-            <div key={i} className="flex items-center justify-between rounded-md border border-border/60 bg-muted/20 px-2 py-1 text-[11px]">
-              <span className="font-mono">{String(t.outsideIp ?? "—")}</span>
-              <Badge variant="outline" className={cn("text-[9px]", t.status === "UP" ? "border-ok/50 text-ok" : "border-destructive/50 text-destructive")}>
-                {String(t.status ?? "?")}
-              </Badge>
+            <div key={i} className="flex items-center justify-between rounded-md border border-border bg-elev-2 px-2.5 py-1.5 text-[11px]">
+              <span className="tabular-nums text-foreground">{String(t.outsideIp ?? "—")}</span>
+              <StatusPill status={t.status === "UP" ? "ok" : "error"} className="w-[74px] justify-center">
+                {String(t.status ?? "?").toLowerCase()}
+              </StatusPill>
             </div>
           ))}
         </div>
@@ -1523,8 +1502,8 @@ function CloudNodeDetail({ accountId, provider, resource }: { accountId: string;
 
       {(svcOf(resource) === "elbv2_rule" || svcOf(resource) === "elbv2_listener") && forwardedTgs.length > 0 && (
         <div className="space-y-1">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Target Group Health
+          <div className="text-xs font-medium text-foreground">
+            Target group health
           </div>
           <TargetGroupHealthList tgs={forwardedTgs} />
         </div>
@@ -1532,9 +1511,9 @@ function CloudNodeDetail({ accountId, provider, resource }: { accountId: string;
 
       {certificates.length > 0 && (
         <div className="space-y-1">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">TLS Certificates</div>
+          <div className="text-xs font-medium text-foreground">TLS certificates</div>
           {certificates.map((certificate) => (
-            <div key={certificate} className="rounded-md border border-border/60 bg-muted/20 px-2 py-1 text-[11px] font-mono truncate" title={certificate}>
+            <div key={certificate} className="truncate rounded-md border border-border bg-elev-2 px-2.5 py-1.5 tabular-nums text-[11px] text-muted-foreground" title={certificate}>
               {arnLabel(certificate)}
             </div>
           ))}
@@ -1543,9 +1522,9 @@ function CloudNodeDetail({ accountId, provider, resource }: { accountId: string;
 
       {routingConditions.length > 0 && (
         <div className="space-y-1">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Match Conditions</div>
+          <div className="text-xs font-medium text-foreground">Match conditions</div>
           {routingConditions.map((condition, index) => (
-            <div key={index} className="rounded-md border border-border/60 bg-muted/20 px-2 py-1 text-[11px]">
+            <div key={index} className="rounded-md border border-border bg-elev-2 px-2.5 py-1.5 text-[11px] text-muted-foreground">
               {conditionSummary(condition)}
             </div>
           ))}
@@ -1554,11 +1533,11 @@ function CloudNodeDetail({ accountId, provider, resource }: { accountId: string;
 
       {routingActions.length > 0 && (
         <div className="space-y-1">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Actions</div>
+          <div className="text-xs font-medium text-foreground">Actions</div>
           {routingActions.map((action, index) => (
-            <div key={index} className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-muted/20 px-2 py-1 text-[11px]">
+            <div key={index} className="flex items-center justify-between gap-2 rounded-md border border-border bg-elev-2 px-2.5 py-1.5 text-[11px] text-muted-foreground">
               <span className="min-w-0 truncate" title={actionSummary(action)}>{actionSummary(action)}</span>
-              {action.order !== undefined && <Badge variant="outline" className="text-[9px] shrink-0">#{String(action.order)}</Badge>}
+              {action.order !== undefined && <Pill className="shrink-0 px-1.5 py-0 tabular-nums text-[11px]">#{String(action.order)}</Pill>}
             </div>
           ))}
         </div>
@@ -1571,7 +1550,7 @@ function CloudNodeDetail({ accountId, provider, resource }: { accountId: string;
           ))}
         </div>
       ) : (
-        <div className="text-[10px] text-muted-foreground">No CloudWatch metrics for this resource type.</div>
+        <div className="text-[11px] text-fg-subtle">No CloudWatch metrics for this resource type.</div>
       )}
     </div>
   );
@@ -1596,29 +1575,26 @@ function ServiceMapNodeComponent({ data, selected }: NodeProps<ServiceNodeData>)
   const errorRate = data.spanCount ? data.errorCount / data.spanCount : 0;
   return (
     <div
-      className={cn(
-        "relative flex flex-col items-center gap-1.5 rounded-xl border bg-card px-3 py-2.5 shadow-lg transition-all select-none cursor-pointer",
-        selected ? "border-primary ring-2 ring-primary/30" : "border-border/80 hover:border-primary/50",
-      )}
+      className={cn(nodeShell(selected), "gap-1.5 px-3 py-2.5")}
       style={{ minWidth: 140 }}
     >
-      <Handle type="target" position={data.vertical ? Position.Top : Position.Left} style={{ background: "#3f3f46", width: 8, height: 8 }} />
+      <Handle type="target" position={data.vertical ? Position.Top : Position.Left} style={HANDLE_STYLE} />
       <div
         className={cn(
-          "absolute -top-1.5 -right-1.5 h-3 w-3 rounded-full border-2 border-card",
-          errorRate > 0.05 ? "bg-destructive" : errorRate > 0 ? "bg-warn" : "bg-ok",
+          "absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-card",
+          errorRate > 0.05 ? "bg-error" : errorRate > 0 ? "bg-warn" : "bg-ok",
         )}
       />
-      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
-        <Waypoints className="h-5 w-5 text-primary" />
+      <div className="flex size-8 items-center justify-center rounded-md bg-elev-3">
+        <Waypoints className="size-4 text-muted-foreground" />
       </div>
       <div className="text-center">
-        <div className="max-w-[160px] truncate text-xs font-semibold leading-tight text-foreground">{data.label}</div>
-        <div className="mt-0.5 text-[10px] text-muted-foreground">
+        <div className="max-w-[160px] truncate text-xs font-medium leading-tight text-foreground">{data.label}</div>
+        <div className="mt-0.5 tabular-nums text-[11px] text-fg-subtle">
           p95 {Math.round(data.p95DurationMs)}ms · {data.spanCount} spans
         </div>
       </div>
-      <Handle type="source" position={data.vertical ? Position.Bottom : Position.Right} style={{ background: "#3f3f46", width: 8, height: 8 }} />
+      <Handle type="source" position={data.vertical ? Position.Bottom : Position.Right} style={HANDLE_STYLE} />
     </div>
   );
 }
@@ -1675,10 +1651,11 @@ function buildServiceGraph(graph: ServiceEdgeGraph): { nodes: Node[]; edges: Edg
     source: e.source,
     target: e.target,
     label: `${e.count} · p95 ${Math.round(e.p95DurationMs)}ms${e.errorRate > 0 ? ` · ${(e.errorRate * 100).toFixed(1)}% err` : ""}`,
-    labelStyle: { fontSize: 10, fill: "hsl(var(--muted-foreground))" },
+    labelStyle: { fontSize: 11, fill: "var(--fg-subtle)", fontVariantNumeric: "tabular-nums" },
+    labelBgStyle: { fill: "var(--card)", fillOpacity: 0.9 },
     style: {
       // a failing dependency should be visible without reading the label
-      stroke: e.errorRate > 0.05 ? "var(--destructive)" : "hsl(220 10% 40%)",
+      stroke: e.errorRate > 0.05 ? "var(--error)" : "var(--border-strong)",
       strokeWidth: e.errorRate > 0.05 ? 2 : 1.5,
     },
   }));
@@ -1797,8 +1774,8 @@ function buildGraph(ws: WorkspaceConfig): { nodes: Node[]; edges: Edge[] } {
     })),
   ];
 
-  const edgeStyle = { stroke: "hsl(220 10% 40%)", strokeWidth: 1.5 };
-  const dashedStyle = { stroke: "hsl(220 10% 38%)", strokeWidth: 1.2, strokeDasharray: "5 4" };
+  const edgeStyle = { stroke: "var(--border-strong)", strokeWidth: 1.5 };
+  const dashedStyle = { stroke: "var(--border-strong)", strokeWidth: 1.2, strokeDasharray: "5 4" };
   const edges: Edge[] = [];
   let idx = 0;
 
@@ -1945,8 +1922,8 @@ export function TopologyCanvas() {
         ...e,
         animated: active,
         style: active
-          ? { stroke: "hsl(var(--primary))", strokeWidth: 2.5 }
-          : { stroke: "hsl(220 10% 25%)", strokeWidth: 1, opacity: 0.15 },
+          ? { stroke: "var(--primary)", strokeWidth: 2 }
+          : { stroke: "var(--border)", strokeWidth: 1, opacity: 0.4 },
       };
     });
   }, [rawEdges, selectedNodeId]);
@@ -2011,15 +1988,13 @@ export function TopologyCanvas() {
   return (
     <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
       {/* ── Workspace tabs ── */}
-      <div className="shrink-0 flex items-center gap-1 px-4 pt-2 border-b border-border bg-background overflow-x-auto">
+      <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border px-3 py-2 sm:px-4">
         {workspaces.map((w) => (
           <div
             key={w.id}
             className={cn(
-              "group flex items-center gap-1.5 px-3 py-1.5 rounded-t-lg border border-b-0 text-xs font-medium cursor-pointer shrink-0 transition-colors",
-              effectiveActiveId === w.id
-                ? "bg-card border-border text-foreground"
-                : "bg-transparent border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/40"
+              "group flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs transition-colors duration-200",
+              effectiveActiveId === w.id ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
             )}
             onClick={() => { setActiveWsId(w.id); setSelectedNodeId(null); }}
           >
@@ -2046,7 +2021,7 @@ export function TopologyCanvas() {
                 className="opacity-0 group-hover:opacity-60 hover:!opacity-100 transition-opacity"
                 onClick={(e) => { e.stopPropagation(); setRenamingId(w.id); setRenameValue(w.name); }}
               >
-                <Pencil className="h-2.5 w-2.5" />
+                <Pencil className="size-2.5" />
               </button>
             )}
             {workspaces.length > 1 && (
@@ -2061,18 +2036,19 @@ export function TopologyCanvas() {
         ))}
         <button
           onClick={addWorkspace}
-          className="flex items-center gap-1 px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors shrink-0"
+          type="button"
+          className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs text-fg-subtle transition-colors duration-200 hover:text-foreground"
         >
-          <Plus className="h-3.5 w-3.5" />
+          <Plus className="size-3.5" />
           New
         </button>
       </div>
 
       {/* ── Toolbar ── */}
-      <div className="shrink-0 px-5 py-3 border-b border-border bg-card/60 backdrop-blur flex flex-wrap items-center gap-4">
+      <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border px-3 py-2.5 sm:px-4">
         <div className="shrink-0">
-          <div className="text-sm font-semibold leading-none">Topology</div>
-          <div className="text-[11px] text-muted-foreground mt-0.5">
+          <div className="text-xs font-medium leading-none text-foreground">Topology</div>
+          <div className="mt-1 tabular-nums text-[11px] text-fg-subtle">
             {inServices
               ? `Service map from traces · ${serviceEdges.data?.sampled ?? 0} spans sampled${serviceEdges.data?.truncated ? " (recent window)" : ""}`
               : inVpc
@@ -2084,22 +2060,24 @@ export function TopologyCanvas() {
         {/* Designer is a drawing surface — its node figures are illustrative,
             not measurements. Live VPC is the mode backed by real inventory. */}
         {!inVpc && !inServices && (
-          <Badge variant="outline" className="shrink-0 border-warn/50 text-warn text-[10px] px-1.5">
-            Reference design · figures illustrative
-          </Badge>
+          <StatusPill status="warn" className="shrink-0">
+            reference design · figures illustrative
+          </StatusPill>
         )}
 
         <div className="h-5 w-px bg-border shrink-0" />
 
         {/* View mode: mock designer vs live VPC topology */}
-        <div className="flex items-center gap-1 shrink-0 rounded-md border border-border/60 p-0.5">
+        <div className="flex shrink-0 items-center gap-0.5 rounded-md border border-border p-0.5">
           {(["designer", "vpc", "services"] as const).map((m) => (
             <button
               key={m}
+              type="button"
+              aria-pressed={viewMode === m}
               onClick={() => { setViewMode(m); setSelectedNodeId(null); }}
               className={cn(
-                "px-2.5 py-1 rounded text-[11px] font-medium transition-colors",
-                viewMode === m ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground",
+                "rounded px-2 py-1 text-xs transition-colors duration-200",
+                viewMode === m ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
               )}
             >
               {m === "designer" ? "Designer" : m === "vpc" ? "Live VPC" : "Services"}
@@ -2115,7 +2093,7 @@ export function TopologyCanvas() {
           title="Toggle graph orientation"
           onClick={() => setOrientation((o) => (o === "horizontal" ? "vertical" : "horizontal"))}
         >
-          {orientation === "horizontal" ? <ArrowLeftRight className="h-3.5 w-3.5" /> : <ArrowUpDown className="h-3.5 w-3.5" />}
+          {orientation === "horizontal" ? <ArrowLeftRight className="size-3.5" /> : <ArrowUpDown className="size-3.5" />}
           {orientation === "horizontal" ? "Horizontal" : "Vertical"}
         </Button>
 
@@ -2125,15 +2103,16 @@ export function TopologyCanvas() {
 
         {/* Cloud provider */}
         <div className="flex items-center gap-1 shrink-0">
-          <span className="text-xs text-muted-foreground mr-1">Provider:</span>
+          <span className="mr-1 text-[11px] text-fg-subtle">Provider</span>
           {(["aws", "gcp", "azure"] as CloudProvider[]).map((p) => (
             <Button
               key={p}
               variant="ghost"
               size="sm"
+              aria-pressed={ws.provider === p}
               className={cn(
-                "h-7 px-3 text-xs font-medium transition-colors",
-                ws.provider === p ? "bg-primary/10 text-primary border border-primary/30" : "text-muted-foreground hover:text-foreground"
+                "h-7 px-2 text-xs font-normal transition-colors duration-200",
+                ws.provider === p ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
               )}
               onClick={() => updateWs({ provider: p })}
             >
@@ -2150,12 +2129,12 @@ export function TopologyCanvas() {
             const key = label === "Reverse Proxy" ? "showReverseProxy" : label === "API Gateway" ? "showApiGateway" : "showLoadBalancer";
             const value = ws[key] as boolean;
             return (
-              <label key={label} className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer hover:text-foreground transition-colors select-none">
+              <label key={label} className="flex cursor-pointer select-none items-center gap-2 text-xs text-muted-foreground transition-colors duration-200 hover:text-foreground">
                 <div
-                  className={cn("h-4 w-7 rounded-full transition-colors relative", value ? "bg-primary" : "bg-muted")}
+                  className={cn("relative h-4 w-7 rounded-full transition-colors duration-200", value ? "bg-primary" : "bg-elev-3")}
                   onClick={() => updateWs({ [key]: !value })}
                 >
-                  <div className={cn("absolute top-0.5 h-3 w-3 rounded-full bg-white transition-transform shadow-sm", value ? "translate-x-3.5" : "translate-x-0.5")} />
+                  <div className={cn("absolute top-0.5 size-3 rounded-full transition-transform duration-200", value ? "translate-x-3.5 bg-primary-foreground" : "translate-x-0.5 bg-fg-subtle")} />
                 </div>
                 {label}
               </label>
@@ -2168,16 +2147,16 @@ export function TopologyCanvas() {
           <>
             <div className="h-5 w-px bg-border shrink-0" />
             <div className="flex items-center gap-1.5 shrink-0">
-              <span className="text-xs text-muted-foreground">LB Type:</span>
+              <span className="text-[11px] text-fg-subtle">LB type</span>
               {(["application", "network"] as LbType[]).map((t) => (
                 <button
                   key={t}
+                  type="button"
+                  aria-pressed={ws.lbType === t}
                   onClick={() => updateWs({ lbType: t })}
                   className={cn(
-                    "px-2.5 py-1 rounded text-[11px] font-medium transition-colors border",
-                    ws.lbType === t
-                      ? "bg-primary/10 text-primary border-primary/30"
-                      : "border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                    "rounded-md px-2 py-1 text-xs transition-colors duration-200",
+                    ws.lbType === t ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
                   )}
                 >
                   {t === "application" ? "Application" : "Network"}
@@ -2191,19 +2170,19 @@ export function TopologyCanvas() {
 
         {/* Server count */}
         <div className="flex items-center gap-2 shrink-0">
-          <span className="text-xs text-muted-foreground">Servers:</span>
+          <span className="text-[11px] text-fg-subtle">Servers</span>
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" className="h-6 w-6" disabled={ws.serverCount <= 1} onClick={() => updateWs({ serverCount: Math.max(1, ws.serverCount - 1) })}>
-              <Minus className="h-3 w-3" />
+            <Button variant="ghost" size="icon" className="size-6" aria-label="Fewer servers" disabled={ws.serverCount <= 1} onClick={() => updateWs({ serverCount: Math.max(1, ws.serverCount - 1) })}>
+              <Minus className="size-3" />
             </Button>
-            <span className="text-sm font-semibold w-4 text-center">{ws.serverCount}</span>
-            <Button variant="ghost" size="icon" className="h-6 w-6" disabled={ws.serverCount >= 4} onClick={() => updateWs({ serverCount: Math.min(4, ws.serverCount + 1) })}>
-              <Plus className="h-3 w-3" />
+            <span className="w-4 text-center text-sm font-semibold tabular-nums text-foreground">{ws.serverCount}</span>
+            <Button variant="ghost" size="icon" className="size-6" aria-label="More servers" disabled={ws.serverCount >= 4} onClick={() => updateWs({ serverCount: Math.min(4, ws.serverCount + 1) })}>
+              <Plus className="size-3" />
             </Button>
           </div>
-          <Badge variant="outline" className="text-[10px] border-border px-1.5">
-            {ws.serverCount === 1 ? "Single" : "Horizontal Scale"}
-          </Badge>
+          <Pill className="px-2 py-0 text-[11px]">
+            {ws.serverCount === 1 ? "single" : "horizontal scale"}
+          </Pill>
         </div>
         </>
         )}
@@ -2211,12 +2190,12 @@ export function TopologyCanvas() {
         {inVpc && (
           <div className="flex items-center gap-2 flex-wrap">
             {vpcCapableAccounts.length === 0 ? (
-              <span className="text-[11px] text-warn flex items-center gap-1">
-                <AlertTriangle className="h-3 w-3" /> Connect an AWS or DigitalOcean account to view VPC topology
+              <span className="flex items-center gap-1 text-[11px] text-warn">
+                <AlertTriangle className="size-3" /> Connect an AWS or DigitalOcean account to view VPC topology
               </span>
             ) : (
               <>
-                <span className="text-xs text-muted-foreground">Account:</span>
+                <span className="text-[11px] text-fg-subtle">Account</span>
                 <AccountPicker accounts={vpcCapableAccounts} selectedId={effectiveVpcAccountId} onSelect={setVpcAccountId} />
                 <Button
                   variant="ghost"
@@ -2225,28 +2204,28 @@ export function TopologyCanvas() {
                   disabled={vpcResources.isFetching}
                   onClick={() => vpcResources.refetch()}
                 >
-                  <RefreshCw className={cn("h-3.5 w-3.5", vpcResources.isFetching && "animate-spin")} />
+                  <RefreshCw className={cn("size-3.5", vpcResources.isFetching && "animate-spin")} />
                   Refresh
                 </Button>
-                <Badge variant="outline" className="text-[10px] border-border px-1.5">
+                <Pill className="px-2 py-0 tabular-nums text-[11px]">
                   {vpcGraph.nodes.length} nodes
-                </Badge>
+                </Pill>
 
                 <div className="h-5 w-px bg-border shrink-0" />
 
                 {/* Resource-type filters — hide layers to declutter the graph */}
-                <span className="text-xs text-muted-foreground">Show:</span>
+                <span className="text-[11px] text-fg-subtle">Show</span>
                 {vpcTypeFilters.map((f) => {
                   const on = !vpcHidden[f.key];
                   return (
                     <button
                       key={f.key}
+                      type="button"
+                      aria-pressed={on}
                       onClick={() => setVpcHidden((prev) => ({ ...prev, [f.key]: !prev[f.key] }))}
                       className={cn(
-                        "px-2 py-1 rounded text-[11px] font-medium border transition-colors",
-                        on
-                          ? "bg-primary/10 text-primary border-primary/30"
-                          : "border-border/60 text-muted-foreground/70 hover:text-foreground hover:bg-muted/50",
+                        "rounded-md px-2 py-1 text-xs transition-colors duration-200",
+                        on ? "bg-elev-3 text-foreground" : "text-fg-subtle line-through hover:text-foreground",
                       )}
                     >
                       {f.label}
@@ -2255,8 +2234,9 @@ export function TopologyCanvas() {
                 })}
                 {Object.values(vpcHidden).some(Boolean) && (
                   <button
+                    type="button"
                     onClick={() => setVpcHidden({})}
-                    className="text-[10px] text-muted-foreground hover:text-foreground transition-colors"
+                    className="text-[11px] text-fg-subtle transition-colors duration-200 hover:text-foreground"
                   >
                     Reset
                   </button>
@@ -2269,27 +2249,21 @@ export function TopologyCanvas() {
         <div className="ml-auto flex items-center gap-2">
           {/* Cloud Accounts + connection status */}
           <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => setShowCloudAccounts(true)}>
-            <span
-              className={cn(
-                "h-1.5 w-1.5 rounded-full shrink-0",
-                cloudAccountsQuery.isLoading
-                  ? "bg-muted-foreground animate-pulse"
-                  : connectedCount > 0
-                    ? "bg-ok"
-                    : hasAccounts
-                      ? "bg-warn"
-                      : "bg-muted-foreground/50",
-              )}
+            <StatusDot
+              status={cloudAccountsQuery.isLoading ? "neutral" : connectedCount > 0 ? "ok" : hasAccounts ? "warn" : "neutral"}
+              pulse={cloudAccountsQuery.isLoading}
             />
-            <Cloud className="h-3.5 w-3.5" />
-            {hasAccounts ? `Cloud Accounts · ${connectedCount}/${cloudAccounts.length}` : "Connect Cloud"}
+            <Cloud className="size-3.5" />
+            <span className="tabular-nums">
+              {hasAccounts ? `Cloud accounts · ${connectedCount}/${cloudAccounts.length}` : "Connect cloud"}
+            </span>
           </Button>
           {/* Add Service */}
           <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => setShowAddService(true)}>
-            <Plus className="h-3.5 w-3.5" />
-            Add Service
+            <Plus className="size-3.5" />
+            Add service
             {ws.extraServices.length > 0 && (
-              <Badge variant="outline" className="ml-0.5 h-4 px-1 text-[10px] border-primary/40 text-primary">{ws.extraServices.length}</Badge>
+              <span className="ml-0.5 tabular-nums text-[11px] text-fg-subtle">{ws.extraServices.length}</span>
             )}
           </Button>
         </div>
@@ -2297,26 +2271,29 @@ export function TopologyCanvas() {
 
       {/* Extra service quick-remove bar */}
       {!inVpc && !inServices && ws.extraServices.length > 0 && (
-        <div className="shrink-0 flex items-center gap-1.5 px-5 py-1.5 border-b border-border bg-muted/20 overflow-x-auto">
-          <span className="text-[10px] text-muted-foreground shrink-0">Services:</span>
+        <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border bg-elev-2 px-3 py-1.5 sm:px-4">
+          <span className="shrink-0 text-[11px] text-fg-subtle">Services</span>
           {ws.extraServices.map((es) => {
             const Icon = CATEGORY_ICONS[es.category] ?? Server;
             return (
-              <div key={es.id} className="flex items-center gap-1 bg-card border border-border/60 rounded px-2 py-0.5 text-[11px] shrink-0">
-                <Icon className={cn("h-3 w-3", CATEGORY_COLORS[es.category])} />
+              <div key={es.id} className="flex shrink-0 items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[11px]">
+                <Icon className="size-3 text-fg-subtle" />
                 <span className="text-foreground">{es.label}</span>
                 <button
+                  type="button"
+                  aria-label={`Remove ${es.label}`}
                   onClick={() => updateWs({ extraServices: ws.extraServices.filter((s) => s.id !== es.id) })}
-                  className="text-muted-foreground hover:text-destructive transition-colors ml-0.5"
+                  className="ml-0.5 text-fg-subtle transition-colors duration-200 hover:text-error"
                 >
-                  <X className="h-2.5 w-2.5" />
+                  <X className="size-2.5" />
                 </button>
               </div>
             );
           })}
           <button
+            type="button"
             onClick={() => updateWs({ extraServices: [] })}
-            className="text-[10px] text-muted-foreground hover:text-destructive transition-colors shrink-0 ml-1"
+            className="ml-1 shrink-0 text-[11px] text-fg-subtle transition-colors duration-200 hover:text-error"
           >
             Clear all
           </button>
@@ -2367,10 +2344,10 @@ export function TopologyCanvas() {
             minZoom={0.2}
             maxZoom={2}
             proOptions={{ hideAttribution: true }}
-            style={{ background: "hsl(var(--background))" }}
+            style={{ background: "var(--card)" }}
           >
-            <Background variant={BackgroundVariant.Dots} gap={24} size={1} color="hsl(var(--border))" />
-            <Controls style={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8 }} />
+            <Background variant={BackgroundVariant.Dots} gap={24} size={1} color="var(--border-strong)" />
+            <Controls className={FLOW_CONTROLS_CLASS} />
           </ReactFlow>
         </QueryState>
       </div>

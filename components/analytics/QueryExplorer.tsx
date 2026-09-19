@@ -216,7 +216,7 @@ export function QueryExplorer({ datasetId }: { datasetId: string }) {
           {/* dimensions */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label className="text-xs uppercase tracking-wider text-muted-foreground">Group by</Label>
+              <Label className="text-xs text-muted-foreground">Group by</Label>
               <Button
                 variant="ghost"
                 size="sm"
@@ -279,7 +279,7 @@ export function QueryExplorer({ datasetId }: { datasetId: string }) {
           {/* metrics */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label className="text-xs uppercase tracking-wider text-muted-foreground">Measure</Label>
+              <Label className="text-xs text-muted-foreground">Measure</Label>
               <Button variant="ghost" size="sm" onClick={() => setMetrics((prev) => [...prev, { field: "", agg: "" }])}>
                 <Plus className="mr-1 h-3.5 w-3.5" />
                 Metric
@@ -322,7 +322,7 @@ export function QueryExplorer({ datasetId }: { datasetId: string }) {
           {/* filters */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label className="text-xs uppercase tracking-wider text-muted-foreground">Filter</Label>
+              <Label className="text-xs text-muted-foreground">Filter</Label>
               <Button
                 variant="ghost"
                 size="sm"
@@ -440,7 +440,7 @@ export function QueryExplorer({ datasetId }: { datasetId: string }) {
           <div className="space-y-1">
             <p className="font-medium text-destructive">{REFUSAL_TITLES[refusal.code] ?? "The query was refused"}</p>
             <p className="text-xs text-muted-foreground">{refusal.message}</p>
-            <p className="font-mono text-[10px] text-muted-foreground">{refusal.code}</p>
+            <p className="text-[11px] text-muted-foreground">{refusal.code}</p>
           </div>
         </div>
       )}
@@ -476,7 +476,7 @@ export function QueryExplorer({ datasetId }: { datasetId: string }) {
                       <TableHead key={field.key}>
                         <div className="flex items-center gap-2">
                           {field.label}
-                          <Badge variant="outline" className="text-[10px]">
+                          <Badge variant="outline" className="text-[11px]">
                             {field.agg ?? field.semanticType}
                           </Badge>
                         </div>

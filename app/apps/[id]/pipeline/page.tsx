@@ -25,14 +25,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Eyebrow, FilterChips, Frame, GlowCard, Meta, Panel, Pill, StatusPill, statusTone } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -63,6 +56,7 @@ import type {
   PipelineTemplate,
   TemplateSwitchResult,
 } from "@/lib/api/endpoints/applications";
+import { useAuthStore } from "@/lib/auth-store";
 import { cn } from "@/lib/utils";
 
 /**
@@ -81,6 +75,7 @@ const isGatingScan = (step: { uses?: string; with?: Record<string, unknown> }): 
 export default function ApplicationPipelinePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const appQuery = useApplication(id);
+  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
   const [environmentId, setEnvironmentId] = useState<string | undefined>(undefined);
   const pipelineQuery = useAppPipeline(id, environmentId);
   const switchM = useSwitchTemplate();
@@ -248,25 +243,27 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
     <div className="space-y-6 p-6">
       <Link
         href={`/apps/${id}`}
-        className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+        className="inline-flex items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"
       >
-        <ArrowLeft className="h-3.5 w-3.5" />
+        <ArrowLeft className="size-3.5" />
         {appQuery.data?.name ?? "Application"}
       </Link>
 
       <AppTabs appId={id} />
 
-      <div className="flex flex-wrap items-center gap-2">
-        {environments.map((env) => (
-          <Button
-            key={env.id}
-            variant={env.id === (environmentId ?? view?.approval?.environmentId) ? "default" : "outline"}
-            size="sm"
-            onClick={() => setEnvironmentId(env.id)}
-          >
-            {env.name}
-          </Button>
-        ))}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <Eyebrow>{appQuery.data?.name ?? "application"} · pipeline</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Pipeline</h1>
+        </div>
+        {environments.length > 0 && (
+          <FilterChips
+            className="border-b-0 p-0 sm:p-0"
+            options={environments.map((env) => ({ value: env.id, label: env.name }))}
+            value={environmentId ?? view?.approval?.environmentId ?? ""}
+            onChange={(v) => setEnvironmentId(v)}
+          />
+        )}
       </div>
 
       <QueryState
@@ -278,95 +275,81 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
         {view && (
           <div className="space-y-6">
             {/* §11 — the four templates */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-sm">How this application ships</CardTitle>
-                <CardDescription>Pick the amount of ceremony the release needs</CardDescription>
-              </CardHeader>
-              <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <section className="space-y-3">
+              <div className="flex items-center justify-between gap-3 text-xs">
+                <span className="font-medium text-foreground">How this application ships</span>
+                <span className="text-[11px] text-fg-subtle">Pick the amount of ceremony the release needs</span>
+              </div>
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                 {view.templates.map((template) => (
-                  <button
+                  <GlowCard
                     key={template.id}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     onClick={() => applyTemplate(template.id, false)}
-                    className={cn(
-                      "rounded-lg border p-3 text-left transition-colors hover:border-primary/60",
-                      template.current ? "border-primary bg-primary/5" : "border-border/60",
-                    )}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        applyTemplate(template.id, false);
+                      }
+                    }}
+                    className={cn("cursor-pointer p-4", template.current && "border-border-strong bg-elev-2")}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-medium">{template.title}</p>
-                      {template.current && (
-                        <Badge variant="outline" className="border-primary text-primary">
-                          current
-                        </Badge>
-                      )}
+                      <p className="text-[13px] font-medium text-foreground">{template.title}</p>
+                      {template.current && <Pill className="px-2 py-0 text-[11px]">current</Pill>}
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">{template.summary}</p>
-                    <p className="mt-2 text-[11px] text-muted-foreground/80">{template.audience}</p>
-                  </button>
+                    <p className="mt-2 text-[11px] text-fg-subtle">{template.audience}</p>
+                  </GlowCard>
                 ))}
-              </CardContent>
-            </Card>
+              </div>
+            </section>
 
             {view.sourceType === "yaml" && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-sm">
-                    <FileCode2 className="h-4 w-4" />
-                    Defined in the repository
-                  </CardTitle>
-                  <CardDescription>
-                    This pipeline comes from <span className="font-mono">{view.yamlPath}</span>. Edit it there, or pick
-                    a template above to manage it here instead.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
+              <Panel title="Defined in the repository" icon={<FileCode2 />}>
+                <p className="text-[13px] text-muted-foreground">
+                  This pipeline comes from <code className="font-mono text-xs text-foreground">{view.yamlPath}</code>. Edit it
+                  there, or pick a template above to manage it here instead.
+                </p>
+              </Panel>
             )}
 
             {view.sourceType === "none" && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-sm">No repository connected</CardTitle>
-                  <CardDescription>
-                    This application deploys a container image, so there is no build pipeline to draw. A template still
-                    sets its deploy rules.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
+              <Panel title="No repository connected">
+                <p className="text-[13px] text-muted-foreground">
+                  This application deploys a container image, so there is no build pipeline to draw. A template still
+                  sets its deploy rules.
+                </p>
+              </Panel>
             )}
 
             {draft && (
-              <Card>
-                <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
-                  <div>
-                    <CardTitle className="text-sm">Pipeline</CardTitle>
-                    <CardDescription>
-                      {view.lastRun
-                        ? `Last run #${view.lastRun.number} · ${view.lastRun.status}${
-                            view.lastRun.branch ? ` · ${view.lastRun.branch}` : ""
-                          }`
-                        : "Not run yet — each card fills in with its status once it does"}
-                    </CardDescription>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {view.approval?.required && (
-                      <Badge variant="outline" className="border-warn text-warn">
-                        <ShieldCheck className="mr-1 h-3 w-3" />
-                        approval required
-                      </Badge>
-                    )}
-                    <Button size="sm" disabled={!dirty || saveM.isPending} onClick={save}>
-                      {saveM.isPending ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Save className="h-3.5 w-3.5" />
-                      )}
+              <Frame
+                crumbs={[workspace?.slug ?? "workspace", "apps", appQuery.data?.name ?? "application", "pipeline"]}
+                right={
+                  <>
+                    {view.approval?.required && <StatusPill status="warn">approval required</StatusPill>}
+                    <Button size="xs" disabled={!dirty || saveM.isPending} onClick={save}>
+                      {saveM.isPending ? <Loader2 className="size-3 animate-spin" /> : <Save className="size-3" />}
                       Save
                     </Button>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
+                  </>
+                }
+                bodyClassName="space-y-4"
+              >
+                <div className="flex flex-wrap items-center gap-2 text-[11px] text-fg-subtle">
+                  {view.lastRun ? (
+                    <>
+                      <StatusPill status={statusTone(view.lastRun.status)}>{view.lastRun.status}</StatusPill>
+                      <Meta
+                        parts={[`Last run #${view.lastRun.number}`, view.lastRun.branch ?? null]}
+                      />
+                    </>
+                  ) : (
+                    <span>Not run yet — each card fills in with its status once it does</span>
+                  )}
+                </div>
                   <PipelineCanvas
                     jobs={jobs}
                     approval={view.approval}
@@ -377,12 +360,12 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                   <div className="flex flex-wrap items-center gap-2">
                     {draft.jobs.map((job) => (
                       <Button key={job.id} variant="outline" size="xs" onClick={() => addStep(job.id)}>
-                        <Plus className="h-3 w-3" />
+                        <Plus className="size-3" />
                         Step in {job.name}
                       </Button>
                     ))}
-                    <span className="text-xs text-muted-foreground">
-                      <GitBranch className="mr-1 inline h-3 w-3" />
+                    <span className="inline-flex items-center gap-1 text-[11px] text-fg-subtle">
+                      <GitBranch className="size-3" />
                       runs on {draft.triggers.push.branches.join(", ")}
                     </span>
                   </div>
@@ -390,16 +373,16 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                   {/* PLAN_11 R1 §16 — how much of the runner each job may take.
                       A request, not a grant: the runner clamps it to the host
                       ceiling and writes the clamp into the build log. */}
-                  <details className="rounded-lg border border-border/60">
-                    <summary className="cursor-pointer px-3 py-2 text-xs text-muted-foreground">
+                  <details className="rounded-lg border border-border bg-elev-2">
+                    <summary className="cursor-pointer px-3.5 py-2.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
                       Advanced — how much machine each job gets
                     </summary>
-                    <div className="space-y-3 border-t border-border/60 p-3">
+                    <div className="space-y-3 border-t border-border p-3.5">
                       {draft.jobs.map((job) => (
                         <div key={job.id} className="grid gap-3 sm:grid-cols-4 sm:items-end">
                           <div className="text-xs">
-                            <p className="font-medium">{job.name}</p>
-                            <p className="font-mono text-[11px] text-muted-foreground">{job.runsOn}</p>
+                            <p className="font-medium text-foreground">{job.name}</p>
+                            <p className="text-[11px] text-fg-subtle">{job.runsOn}</p>
                           </div>
                           {(
                             [
@@ -409,13 +392,13 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                             ] as const
                           ).map((field) => (
                             <div key={field.key} className="space-y-1.5">
-                              <Label className="text-xs">{field.label}</Label>
+                              <Label className="text-[11px] font-normal text-fg-subtle">{field.label}</Label>
                               <Input
                                 type="number"
                                 min={0}
                                 step={field.step}
                                 placeholder={field.placeholder}
-                                className="text-xs"
+                                className="text-xs tabular-nums"
                                 value={job.resources?.[field.key] ?? ""}
                                 onChange={(e) => {
                                   const value = Number(e.target.value);
@@ -436,45 +419,47 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                           ))}
                         </div>
                       ))}
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-[11px] text-fg-subtle">
                         Left blank, a job shares the runner with everything else on it. A disk limit needs a runner
                         whose storage driver can enforce quotas — where it cannot, the job still runs and the build
                         log says so.
                       </p>
                     </div>
                   </details>
-                </CardContent>
-              </Card>
+              </Frame>
             )}
 
             {/* the step configuration panel — §10's add / configure / reorder */}
             {selectedStep && selectedJobId && (
-              <Card>
-                <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
-                  <div>
-                    <CardTitle className="text-sm">{selectedStep.name ?? selectedStep.uses}</CardTitle>
-                    <CardDescription>
+              <Frame
+                crumbs={[
+                  appQuery.data?.name ?? "application",
+                  "pipeline",
+                  selectedJobId,
+                  selectedStep.name ?? selectedStep.uses ?? "step",
+                ]}
+                right={
+                  <>
+                    <span className="hidden text-[11px] text-fg-subtle sm:inline">
                       {selectedStep.uses ? `Built-in step: ${selectedStep.uses}` : "Shell step"}
-                    </CardDescription>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <Button variant="ghost" size="icon" onClick={() => moveStep(selectedJobId, selectedIndex, -1)}>
-                      <Minus className="h-3.5 w-3.5 rotate-90" />
+                    </span>
+                    <Button variant="ghost" size="icon-xs" onClick={() => moveStep(selectedJobId, selectedIndex, -1)}>
+                      <Minus className="size-3.5 rotate-90" />
                     </Button>
-                    <Button variant="ghost" size="icon" onClick={() => moveStep(selectedJobId, selectedIndex, 1)}>
-                      <Plus className="h-3.5 w-3.5 rotate-90" />
+                    <Button variant="ghost" size="icon-xs" onClick={() => moveStep(selectedJobId, selectedIndex, 1)}>
+                      <Plus className="size-3.5 rotate-90" />
                     </Button>
                     <Button
                       variant="ghost"
-                      size="icon"
-                      className="text-muted-foreground hover:text-destructive"
+                      size="icon-xs"
+                      className="text-fg-subtle hover:text-error"
                       onClick={() => removeStep(selectedJobId, selectedIndex)}
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="size-3.5" />
                     </Button>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-3">
+                  </>
+                }
+              >
                   <div className="space-y-1.5">
                     <Label className="text-xs">Name</Label>
                     <Input
@@ -502,14 +487,14 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                       <Input
                         value={String(selectedStep.with?.path ?? "")}
                         placeholder="target/surefire-reports/*.xml"
-                        className="font-mono text-xs"
+                        className="text-xs"
                         onChange={(e) =>
                           updateStep(selectedJobId, selectedIndex, {
                             with: { ...(selectedStep.with ?? {}), path: e.target.value },
                           })
                         }
                       />
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-[11px] text-fg-subtle">
                         JUnit XML, relative to the repository. Comma-separate several globs. This step runs even
                         when the tests failed — that is when its numbers matter most.
                       </p>
@@ -525,14 +510,14 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                         <Input
                           value={String(selectedStep.with?.path ?? "")}
                           placeholder=".next/static"
-                          className="font-mono text-xs"
+                          className="text-xs"
                           onChange={(e) =>
                             updateStep(selectedJobId, selectedIndex, {
                               with: { ...(selectedStep.with ?? {}), path: e.target.value },
                             })
                           }
                         />
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-[11px] text-fg-subtle">
                           The built asset directory, relative to the repository. Its files are served publicly from
                           the application&apos;s asset URL — see Settings → Advanced.
                         </p>
@@ -543,7 +528,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                           <Input
                             value={String(selectedStep.with?.urlPath ?? "")}
                             placeholder="_next/static"
-                            className="font-mono text-xs"
+                            className="text-xs"
                             onChange={(e) =>
                               updateStep(selectedJobId, selectedIndex, {
                                 with: { ...(selectedStep.with ?? {}), urlPath: e.target.value },
@@ -565,7 +550,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                               })
                             }
                           />
-                          <p className="text-[11px] text-muted-foreground">
+                          <p className="text-[11px] text-fg-subtle">
                             How many past releases a browser can still load files from.
                           </p>
                         </div>
@@ -580,14 +565,14 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                       <Input
                         value={String(selectedStep.with?.baseUrl ?? "")}
                         placeholder="https://staging.example.com"
-                        className="font-mono text-xs"
+                        className="text-xs"
                         onChange={(e) =>
                           updateStep(selectedJobId, selectedIndex, {
                             with: { ...(selectedStep.with ?? {}), baseUrl: e.target.value },
                           })
                         }
                       />
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-[11px] text-fg-subtle">
                         Tested from the platform, after the deploy. Public hosts only unless the address is on the
                         workspace egress allow-list.
                       </p>
@@ -600,7 +585,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                       <div className="space-y-1.5">
                         <Label className="text-xs">What to scan</Label>
                         <select
-                          className="h-9 w-full rounded-md border border-border bg-background px-2 text-xs"
+                          className="h-9 w-full rounded-md border border-border bg-elev-3 px-2 text-xs text-foreground"
                           value={String(selectedStep.with?.kind ?? "filesystem")}
                           onChange={(e) =>
                             updateStep(selectedJobId, selectedIndex, {
@@ -617,7 +602,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                       <div className="space-y-1.5">
                         <Label className="text-xs">Stop the build at</Label>
                         <select
-                          className="h-9 w-full rounded-md border border-border bg-background px-2 text-xs"
+                          className="h-9 w-full rounded-md border border-border bg-elev-3 px-2 text-xs text-foreground"
                           value={String(selectedStep.with?.failOn ?? "high")}
                           onChange={(e) =>
                             updateStep(selectedJobId, selectedIndex, {
@@ -631,7 +616,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                           <option value="low">Anything at all</option>
                           <option value="none">Nothing — just report</option>
                         </select>
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-[11px] text-fg-subtle">
                           {String(selectedStep.with?.failOn ?? "high") === "none"
                             ? "Findings are recorded and the build carries on."
                             : "A finding at this level or worse fails the build. A scan that gates cannot also be marked continue-on-error."}
@@ -652,8 +637,8 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
 
                   {/* PLAN_11 R1 §43 — what happens when this step goes wrong.
                       One flaky test should cost one step, not the whole run. */}
-                  <div className="space-y-3 rounded-lg border border-border/60 bg-muted/30 p-3">
-                    <p className="text-xs font-medium">When this step fails</p>
+                  <div className="space-y-3 rounded-lg border border-border bg-elev-2 p-3.5">
+                    <p className="text-xs font-medium text-foreground">When this step fails</p>
                     <div className="grid gap-3 sm:grid-cols-3">
                       <div className="space-y-1.5">
                         <Label className="text-xs">Try it</Label>
@@ -673,7 +658,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                             });
                           }}
                         />
-                        <p className="text-[11px] text-muted-foreground">time(s) in total</p>
+                        <p className="text-[11px] text-fg-subtle">time(s) in total</p>
                       </div>
                       <div className="space-y-1.5">
                         <Label className="text-xs">Wait between tries</Label>
@@ -693,7 +678,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                             })
                           }
                         />
-                        <p className="text-[11px] text-muted-foreground">seconds</p>
+                        <p className="text-[11px] text-fg-subtle">seconds</p>
                       </div>
                       <div className="space-y-1.5">
                         <Label className="text-xs">Give up after</Label>
@@ -714,7 +699,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                             });
                           }}
                         />
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-[11px] text-fg-subtle">
                           seconds — otherwise a hung step burns the whole job
                         </p>
                       </div>
@@ -739,7 +724,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                       />
                       <span>
                         Carry on if it fails
-                        <span className="block text-[11px] text-muted-foreground">
+                        <span className="block text-[11px] text-fg-subtle">
                           {SHIPPING_STEPS.has(selectedStep.uses ?? "")
                             ? "Not available on a step that ships — a failed release must never count as a pass."
                             : isGatingScan(selectedStep)
@@ -749,8 +734,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                       </span>
                     </label>
                   </div>
-                </CardContent>
-              </Card>
+              </Frame>
             )}
 
             {/* build operability — dispatch, cancel, retry, artifacts */}
@@ -769,7 +753,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4" />
+              <Sparkles className="size-4 text-fg-subtle" />
               Switch to the {preview?.template} pipeline?
             </DialogTitle>
             <DialogDescription>This regenerates the pipeline. Anything edited on the canvas is replaced.</DialogDescription>
@@ -779,14 +763,14 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
             <ul className="space-y-1">
               {preview?.notes.map((note) => (
                 <li key={note} className="text-muted-foreground">
-                  • {note}
+                  <span className="text-fg-subtle">·</span> {note}
                 </li>
               ))}
             </ul>
             {preview && <PipelineDiffList diff={preview.diff} />}
             {preview?.environment.requiresApproval && (
               <p className="flex items-center gap-1.5 text-warn">
-                <ShieldCheck className="h-3.5 w-3.5" />
+                <ShieldCheck className="size-3.5" />
                 Deploys to this environment will wait for a human approval.
               </p>
             )}
@@ -800,7 +784,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
               disabled={switchM.isPending}
               onClick={() => preview && applyTemplate(preview.template, true)}
             >
-              {switchM.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {switchM.isPending && <Loader2 className="size-4 animate-spin" />}
               Use this pipeline
             </Button>
           </DialogFooter>

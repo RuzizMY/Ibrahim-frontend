@@ -211,7 +211,7 @@ function PropertyVisibility({
             role="switch"
             aria-checked={on}
             onClick={() => setConfig({ visiblePropertyIds: toggleVisible(properties, config.visiblePropertyIds, p.id) })}
-            className="flex items-center gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-muted"
+            className="flex items-center gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-elev-3"
           >
             <Icon className="h-3.5 w-3.5 text-muted-foreground" />
             <span className={cn("flex-1 truncate", !on && "text-muted-foreground")}>{p.name}</span>

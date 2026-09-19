@@ -1,19 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { Activity, BarChart3, BrainCircuit, FlaskConical, GitBranch, Workflow } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ArrowRight, FlaskConical, GitBranch, Workflow } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Eyebrow, Frame, KpiRow, KpiTile, Meta, StatusPill, statusTone } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { useModels } from "@/hooks/api/useModels";
 import { useAllWorkflowRuns, useWorkflows } from "@/hooks/api/useWorkflows";
+import { useAuthStore } from "@/lib/auth-store";
 import { isExperimentWorkflow, latestWorkflowRunFor } from "@/lib/ml-lifecycle";
 
 export default function ExperimentsPage() {
   const modelsQuery = useModels({ limit: 100 });
   const workflowsQuery = useWorkflows({ limit: 100 });
   const runsQuery = useAllWorkflowRuns({ limit: 100 });
+  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
 
   const models = modelsQuery.data?.items ?? [];
   const workflows = (workflowsQuery.data?.items ?? []).filter(isExperimentWorkflow);
@@ -22,107 +23,79 @@ export default function ExperimentsPage() {
 
   return (
     <div className="space-y-6 p-6">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Experiments</h1>
-          <p className="mt-2 text-muted-foreground">
+          <Eyebrow>ml · experiments</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Experiments</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
             Compare evaluation workflows and model registry lineage before promoting a model version.
           </p>
         </div>
         <Link href="/workflows/new">
-          <Button>
-            <Workflow className="mr-2 h-4 w-4" />
+          <Button className="cta" size="sm">
+            <Workflow className="size-3.5" />
             New Experiment Flow
           </Button>
         </Link>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardContent className="flex items-center gap-3 p-4">
-            <FlaskConical className="h-5 w-5 text-primary" />
-            <div>
-              <p className="text-2xl font-bold">{workflowsQuery.isLoading ? "..." : workflows.length}</p>
-              <p className="text-xs text-muted-foreground">Experiment workflows</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 p-4">
-            <BrainCircuit className="h-5 w-5 text-sky-500" />
-            <div>
-              <p className="text-2xl font-bold">{modelsQuery.isLoading ? "..." : linkedRuns}</p>
-              <p className="text-xs text-muted-foreground">Linked models</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 p-4">
-            <Activity className="h-5 w-5 text-ok" />
-            <div>
-              <p className="text-2xl font-bold">{runsQuery.isLoading ? "..." : runs.length}</p>
-              <p className="text-xs text-muted-foreground">Recent runs</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 p-4">
-            <BarChart3 className="h-5 w-5 text-warn" />
-            <div>
-              <p className="text-2xl font-bold">API</p>
-              <p className="text-xs text-muted-foreground">Comparison pending</p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <KpiRow>
+        <KpiTile label="Experiment workflows" value={workflowsQuery.isLoading ? "…" : workflows.length} />
+        <KpiTile label="Linked models" value={modelsQuery.isLoading ? "…" : linkedRuns} />
+        <KpiTile label="Recent runs" value={runsQuery.isLoading ? "…" : runs.length} />
+        <KpiTile label="Comparison" status="neutral" value="API" hint="pending" />
+      </KpiRow>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Experiment Runs</CardTitle>
-          <CardDescription>
-            Until dedicated experiment APIs exist, workflow runs and model lineage carry the experiment trail.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <QueryState
-            isLoading={workflowsQuery.isLoading || runsQuery.isLoading}
-            isError={workflowsQuery.isError || runsQuery.isError}
-            error={workflowsQuery.error ?? runsQuery.error}
-            isEmpty={workflows.length === 0}
-            emptyIcon={FlaskConical}
-            emptyTitle="No experiment workflows"
-            emptyText="Create an evaluation or benchmark workflow to start collecting comparable runs."
-            onRetry={() => {
-              void workflowsQuery.refetch();
-              void runsQuery.refetch();
-            }}
-          >
-            <div className="space-y-3">
-              {workflows.map((workflow) => {
-                const run = latestWorkflowRunFor(workflow, runs);
-                return (
-                  <Link href={run ? `/workflows/runs/${run.id}` : `/workflows/${workflow.id}/edit`} key={workflow.id}>
-                    <Card className="transition-colors hover:border-primary/50 hover:bg-muted/40">
-                      <CardContent className="flex items-center justify-between gap-3 p-4">
-                        <div className="min-w-0">
-                          <p className="truncate font-medium">{workflow.name}</p>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            {run ? `Latest run ${run.status}` : "No runs captured yet"}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Badge variant="outline">workflow</Badge>
-                          <GitBranch className="h-4 w-4 text-muted-foreground" />
-                        </div>
-                      </CardContent>
-                    </Card>
+      <Frame
+        crumbs={[workspace?.slug ?? "workspace", "ml", "experiment runs"]}
+        right={<Meta parts={[`${workflows.length} ${workflows.length === 1 ? "workflow" : "workflows"}`]} />}
+      >
+        <p className="text-[13px] text-muted-foreground">
+          Until dedicated experiment APIs exist, workflow runs and model lineage carry the experiment trail.
+        </p>
+        <QueryState
+          isLoading={workflowsQuery.isLoading || runsQuery.isLoading}
+          isError={workflowsQuery.isError || runsQuery.isError}
+          error={workflowsQuery.error ?? runsQuery.error}
+          isEmpty={workflows.length === 0}
+          emptyIcon={FlaskConical}
+          emptyTitle="No experiment workflows"
+          emptyText="Create an evaluation or benchmark workflow to start collecting comparable runs."
+          onRetry={() => {
+            void workflowsQuery.refetch();
+            void runsQuery.refetch();
+          }}
+        >
+          <ul className="-mx-1 divide-y divide-border">
+            {workflows.map((workflow) => {
+              const run = latestWorkflowRunFor(workflow, runs);
+              return (
+                <li key={workflow.id}>
+                  <Link
+                    href={run ? `/workflows/runs/${run.id}` : `/workflows/${workflow.id}/edit`}
+                    className="group flex h-[52px] items-center gap-3 rounded-md px-2 transition-colors duration-200 hover:bg-elev-3"
+                  >
+                    <StatusPill
+                      status={run ? statusTone(run.status) : "neutral"}
+                      className="w-[74px] shrink-0 justify-center"
+                    >
+                      {run ? run.status : "no runs"}
+                    </StatusPill>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13px] text-foreground">{workflow.name}</p>
+                      <p className="truncate text-[11px] text-fg-subtle">
+                        {run ? `Latest run ${run.status}` : "No runs captured yet"} · workflow
+                      </p>
+                    </div>
+                    <GitBranch className="size-3.5 shrink-0 text-fg-subtle" />
+                    <ArrowRight className="size-3.5 shrink-0 text-fg-subtle transition-transform duration-200 group-hover:translate-x-0.5" />
                   </Link>
-                );
-              })}
-            </div>
-          </QueryState>
-        </CardContent>
-      </Card>
+                </li>
+              );
+            })}
+          </ul>
+        </QueryState>
+      </Frame>
     </div>
   );
 }

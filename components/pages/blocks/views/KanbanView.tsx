@@ -91,21 +91,21 @@ export function KanbanView({ config, rows, schema, editable, onOpen, onCreate, o
             key={lane || "∅"}
             data-lane={lane}
             className={cn(
-              "flex w-64 shrink-0 flex-col gap-2 rounded-lg bg-muted/30 p-2 transition-colors",
+              "flex w-64 shrink-0 flex-col gap-2 rounded-lg bg-elev-2 p-2 transition-colors",
               overLane === lane && "bg-primary/10 ring-1 ring-primary/40",
             )}
           >
             <div className="flex items-center justify-between px-1">
               <span className="truncate text-xs font-medium text-muted-foreground">
                 {lane || `No ${humanize(groupBy).toLowerCase()}`}
-                <span className="ml-2 text-muted-foreground/60">{cards.length}</span>
+                <span className="ml-2 text-fg-subtle">{cards.length}</span>
               </span>
               {editable && (
                 <button
                   type="button"
                   aria-label={`New page in ${lane || "no value"}`}
                   onClick={() => onCreate(lane ? { [groupBy]: lane } : undefined)}
-                  className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                  className="rounded p-0.5 text-muted-foreground hover:bg-elev-3 hover:text-foreground"
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
@@ -122,7 +122,7 @@ export function KanbanView({ config, rows, schema, editable, onOpen, onCreate, o
                 }}
                 onDragEnd={() => setOverLane(null)}
                 onClick={() => onOpen(row.id)}
-                className="cursor-pointer space-y-1.5 rounded-md border border-border/60 bg-card px-2.5 py-2 shadow-sm hover:border-border"
+                className="cursor-pointer space-y-1.5 rounded-md border border-border bg-card px-2.5 py-2 hover:border-border-strong"
               >
                 <div className="flex items-center gap-1.5">
                   <RowIcon icon={row.icon} />
@@ -136,7 +136,7 @@ export function KanbanView({ config, rows, schema, editable, onOpen, onCreate, o
                         <span
                           key={p}
                           title={humanize(p)}
-                          className="max-w-full truncate rounded border border-border/60 px-1.5 py-0.5 text-[11px] text-muted-foreground"
+                          className="max-w-full truncate rounded border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground"
                         >
                           {formatValue(row.properties[p])}
                         </span>

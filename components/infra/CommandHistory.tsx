@@ -168,7 +168,7 @@ function Field({
   return (
     <div className="min-w-0">
       <div className="text-[11px] text-fg-subtle">{label}</div>
-      <div className={cn("text-foreground", mono && "font-mono break-all tabular-nums", tone)}>{value}</div>
+      <div className={cn("text-foreground", mono && "break-all tabular-nums", tone)}>{value}</div>
     </div>
   );
 }

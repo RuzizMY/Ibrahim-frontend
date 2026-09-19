@@ -13,11 +13,11 @@
 // host from the API this page talks to.
 
 import { useState } from "react";
-import { CheckCircle2, KeyRound, Loader2, Radio, ShieldCheck } from "lucide-react";
+import { KeyRound, Loader2, Settings2, ShieldCheck } from "lucide-react";
 
 import { toast } from "@/components/api/toast";
 import { CopyBlock } from "@/components/telemetry/CopyBlock";
-import { Badge } from "@/components/ui/badge";
+import { Panel, Pill, StatusDot, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -84,12 +84,12 @@ export function DirectOtlpSetup() {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-start gap-3 rounded-md border border-border/60 bg-muted/30 p-3 text-xs text-muted-foreground">
-        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+    <div className="space-y-4 text-[13px]">
+      <div className="flex items-start gap-3 rounded-lg border border-border bg-elev-2 p-3.5">
+        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-fg-subtle" />
         <div className="space-y-1">
-          <p className="text-sm font-medium text-foreground">No agent, no install</p>
-          <p>
+          <p className="text-xs font-medium text-foreground">No agent, no install</p>
+          <p className="text-muted-foreground">
             Your application&apos;s OpenTelemetry SDK exports directly. Use this when you cannot
             put an agent on the host — a managed platform, a serverless function, someone
             else&apos;s Kubernetes. Host metrics and file logs still need an agent; this path
@@ -100,18 +100,16 @@ export function DirectOtlpSetup() {
 
       {/* ── the credential ── */}
       <div className="space-y-3">
-        <div className="flex items-center gap-2">
-          <KeyRound className="h-4 w-4 text-primary" />
-          <h3 className="text-sm font-semibold">Ingest token</h3>
-          <Badge variant="outline" className="border-border/60 font-mono text-muted-foreground">
-            ingest:telemetry
-          </Badge>
+        <div className="flex items-center gap-2 text-xs">
+          <KeyRound className="size-4 text-fg-subtle" />
+          <h3 className="font-medium text-foreground">Ingest token</h3>
+          <Pill className="py-0 text-[11px]">ingest:telemetry</Pill>
         </div>
 
         {token ? (
           <>
             <CopyBlock text={token} label="Token — shown once" />
-            <p className="text-xs text-muted-foreground">
+            <p className="text-[11px] text-fg-subtle">
               Store it now; it cannot be retrieved again. Revoke it any time under Settings → API
               Tokens. The scope grants write on telemetry ingest and read on nothing.
             </p>
@@ -119,11 +117,11 @@ export function DirectOtlpSetup() {
         ) : (
           <div className="flex items-end gap-2">
             <div className="flex-1 space-y-1.5">
-              <Label className="text-xs">Token name</Label>
+              <Label className="text-[11px] font-normal text-fg-subtle">Token name</Label>
               <Input value={name} onChange={(e) => setName(e.target.value)} />
             </div>
             <Button onClick={mint} disabled={create.isPending}>
-              {create.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+              {create.isPending && <Loader2 className="size-3.5 animate-spin" />}
               Create token
             </Button>
           </div>
@@ -134,81 +132,86 @@ export function DirectOtlpSetup() {
 
       {/* ── the exporter config ── */}
       <div className="space-y-3">
-        <h3 className="text-sm font-semibold">Exporter configuration</h3>
+        <div className="flex items-center gap-2 text-xs">
+          <Settings2 className="size-4 text-fg-subtle" />
+          <h3 className="font-medium text-foreground">Exporter configuration</h3>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label className="text-xs">Service name</Label>
+            <Label className="text-[11px] font-normal text-fg-subtle">Service name</Label>
             <Input value={serviceName} onChange={(e) => setServiceName(e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-xs">Environment</Label>
+            <Label className="text-[11px] font-normal text-fg-subtle">Environment</Label>
             <Input value={environment} onChange={(e) => setEnvironment(e.target.value)} />
           </div>
         </div>
 
         <CopyBlock text={env} label="Environment variables" />
-        <p className="text-xs text-muted-foreground">
+        <p className="text-[11px] text-fg-subtle">
           Every OpenTelemetry SDK reads these. The endpoint is the base URL — the SDK appends{" "}
-          <span className="font-mono">/v1/traces</span>, <span className="font-mono">/v1/logs</span>{" "}
-          and <span className="font-mono">/v1/metrics</span> itself. Metrics are normalised into
+          <code className="font-mono text-xs text-foreground">/v1/traces</code>, <code className="font-mono text-xs text-foreground">/v1/logs</code>{" "}
+          and <code className="font-mono text-xs text-foreground">/v1/metrics</code> itself. Metrics are normalised into
           the same store the host charts already read, so no second metric backend appears.{" "}
-          <span className="font-mono">http/json</span> works on the same endpoint too.
+          <code className="font-mono text-xs text-foreground">http/json</code> works on the same endpoint too.
         </p>
 
         {grpcEnv && (
           <>
             <CopyBlock text={grpcEnv} label="Or over gRPC" />
-            <p className="text-xs text-muted-foreground">
-              Same token, same documents. An <span className="font-mono">http://</span> gRPC
+            <p className="text-[11px] text-fg-subtle">
+              Same token, same documents. An <code className="font-mono text-xs text-foreground">http://</code> gRPC
               endpoint is plaintext — most SDKs also want{" "}
-              <span className="font-mono">OTEL_EXPORTER_OTLP_INSECURE=true</span> for it.
+              <code className="font-mono text-xs text-foreground">OTEL_EXPORTER_OTLP_INSECURE=true</code> for it.
             </p>
           </>
         )}
 
         {info.data && (
-          <div className="grid gap-1 rounded-md border border-border/60 bg-muted/30 p-3 text-xs sm:grid-cols-2">
-            <Endpoint label="Traces" url={info.data.endpoints.traces} />
-            <Endpoint label="Logs" url={info.data.endpoints.logs} />
-            <Endpoint label="Metrics" url={info.data.endpoints.metrics} />
-            <Endpoint label="Plain log batches" url={info.data.endpoints.rawLogs} />
-            {info.data.grpc && <Endpoint label="OTLP/gRPC" url={info.data.grpc} />}
-          </div>
+          <Panel title="Endpoints">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Endpoint label="Traces" url={info.data.endpoints.traces} />
+              <Endpoint label="Logs" url={info.data.endpoints.logs} />
+              <Endpoint label="Metrics" url={info.data.endpoints.metrics} />
+              <Endpoint label="Plain log batches" url={info.data.endpoints.rawLogs} />
+              {info.data.grpc && <Endpoint label="OTLP/gRPC" url={info.data.grpc} />}
+            </div>
+          </Panel>
         )}
       </div>
 
       <Separator />
 
       {/* ── did it work ── */}
-      <div className="flex items-center gap-3 rounded-md border border-border/60 p-3">
-        {receiving ? (
-          <>
-            <CheckCircle2 className="h-5 w-5 text-ok" />
-            <div className="text-sm">
-              <p className="font-medium text-ok">Receiving telemetry</p>
-              <p className="text-xs text-muted-foreground">
-                Open <span className="font-mono">/traces</span> to see the waterfall, or{" "}
-                <span className="font-mono">/observe</span> → Detected to promote the service.
-              </p>
-            </div>
-          </>
-        ) : (
-          <>
-            <Radio
-              className={`h-5 w-5 ${token ? "animate-pulse text-warn" : "text-muted-foreground"}`}
-            />
-            <div className="text-sm">
-              <p className="font-medium">
-                {token ? "Waiting for the first export" : "Not exporting yet"}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {token
-                  ? "Restart the application with the variables above. The first export lands within a batch interval — 5s on most SDK defaults."
-                  : "Create a token, set the variables above, and restart the application."}
-              </p>
-            </div>
-          </>
-        )}
+      <div className="flex items-center gap-3 rounded-lg border border-border bg-elev-2 p-3.5">
+        <StatusDot status={receiving ? "ok" : token ? "warn" : "neutral"} pulse={!receiving && !!token} />
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-medium text-foreground">
+            {receiving
+              ? "Receiving telemetry"
+              : token
+                ? "Waiting for the first export"
+                : "Not exporting yet"}
+          </p>
+          <p className="text-[11px] text-fg-subtle">
+            {receiving ? (
+              <>
+                Open <span className="text-muted-foreground">/traces</span> to see the waterfall, or{" "}
+                <span className="text-muted-foreground">/observe</span> → Detected to promote the service.
+              </>
+            ) : token ? (
+              "Restart the application with the variables above. The first export lands within a batch interval — 5s on most SDK defaults."
+            ) : (
+              "Create a token, set the variables above, and restart the application."
+            )}
+          </p>
+        </div>
+        <StatusPill
+          status={receiving ? "ok" : token ? "warn" : "neutral"}
+          className="w-[74px] justify-center"
+        >
+          {receiving ? "receiving" : token ? "waiting" : "idle"}
+        </StatusPill>
       </div>
     </div>
   );
@@ -216,9 +219,9 @@ export function DirectOtlpSetup() {
 
 function Endpoint({ label, url }: { label: string; url: string }) {
   return (
-    <div className="space-y-0.5">
-      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="truncate font-mono text-foreground" title={url}>
+    <div className="min-w-0 space-y-0.5">
+      <p className="text-[11px] text-fg-subtle">{label}</p>
+      <p className="truncate text-xs text-foreground" title={url}>
         {url}
       </p>
     </div>

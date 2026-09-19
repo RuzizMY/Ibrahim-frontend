@@ -8,23 +8,10 @@
 // endpoints directly rather than duplicating them behind /applications/*.
 
 import { useEffect, useMemo, useState } from "react";
-import {
-  Ban,
-  CheckCircle2,
-  Clock,
-  Loader2,
-  Package,
-  RefreshCw,
-  Rocket,
-  ShieldCheck,
-  Terminal,
-  XCircle,
-  Zap,
-} from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Ban, Loader2, Package, RefreshCw, Rocket, Terminal, Zap } from "lucide-react";
 import { TestSummaryBadge } from "@/components/apps/TestSummary";
 import { ScanResultsPanel, ScanSummaryBadge } from "@/components/apps/ScanSummary";
-import { Badge } from "@/components/ui/badge";
+import { Frame, LiveIndicator, Meta, StatusPill, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -59,6 +46,7 @@ import {
 } from "@/hooks/api/usePipelines";
 import type { PipelineRun, PipelineRunStatus } from "@/lib/api/endpoints/pipelines";
 import { useLayoutStore } from "@/lib/store";
+import { useAuthStore } from "@/lib/auth-store";
 import { cn } from "@/lib/utils";
 
 // ─── Display helpers ──────────────────────────────────────────────────────────
@@ -82,20 +70,21 @@ export function formatDuration(ms: number | null | undefined): string {
   return `${Math.floor(s / 60)}m ${s % 60}s`;
 }
 
-export function RunStatusBadge({ status }: { status: PipelineRunStatus }) {
-  const map: Record<PipelineRunStatus, { label: string; cls: string; icon: React.ElementType }> = {
-    ready: { label: "Ready", cls: "border-ok text-ok", icon: CheckCircle2 },
-    building: { label: "Building", cls: "border-warn text-warn", icon: Loader2 },
-    error: { label: "Error", cls: "border-destructive text-destructive", icon: XCircle },
-    queued: { label: "Queued", cls: "border-border text-muted-foreground", icon: Clock },
-    canceled: { label: "Canceled", cls: "border-border text-muted-foreground", icon: Ban },
-  };
-  const { label, cls, icon: Icon } = map[status] ?? map.queued;
+const RUN_STATUS: Record<PipelineRunStatus, { label: string; tone: Status }> = {
+  ready: { label: "ready", tone: "ok" },
+  building: { label: "building", tone: "deploy" },
+  error: { label: "error", tone: "error" },
+  queued: { label: "queued", tone: "neutral" },
+  canceled: { label: "canceled", tone: "neutral" },
+};
+
+export function RunStatusBadge({ status, className }: { status: PipelineRunStatus; className?: string }) {
+  const { label, tone } = RUN_STATUS[status] ?? RUN_STATUS.queued;
   return (
-    <Badge variant="outline" className={cn("shrink-0 gap-1", cls)}>
-      <Icon className={cn("h-3 w-3", status === "building" && "animate-spin")} />
+    <StatusPill status={tone} className={cn("gap-1", className)}>
+      {status === "building" && <Loader2 className="size-3 animate-spin" />}
       {label}
-    </Badge>
+    </StatusPill>
   );
 }
 
@@ -150,22 +139,22 @@ export function RunDetailPanel({ run }: { run: PipelineRun }) {
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
         <div>
-          <span className="text-muted-foreground">Build: </span>
-          <span className="font-medium">#{run.number}</span>
+          <div className="text-[11px] text-fg-subtle">Build</div>
+          <div className="tabular-nums text-foreground">#{run.number}</div>
         </div>
         <div>
-          <span className="text-muted-foreground">Duration: </span>
-          <span className="font-medium">{formatDuration(run.durationMs)}</span>
+          <div className="text-[11px] text-fg-subtle">Duration</div>
+          <div className="tabular-nums text-foreground">{formatDuration(run.durationMs)}</div>
         </div>
         <div>
-          <span className="text-muted-foreground">Created: </span>
-          <span className="font-medium">{timeAgo(run.createdAt)}</span>
+          <div className="text-[11px] text-fg-subtle">Created</div>
+          <div className="tabular-nums text-foreground">{timeAgo(run.createdAt)}</div>
         </div>
-        <div className="flex items-center gap-1">
-          <span className="text-muted-foreground">Status: </span>
-          <RunStatusBadge status={run.status} />
+        <div>
+          <div className="text-[11px] text-fg-subtle">Status</div>
+          <RunStatusBadge status={run.status} className="mt-0.5" />
         </div>
       </div>
 
@@ -183,7 +172,7 @@ export function RunDetailPanel({ run }: { run: PipelineRun }) {
             }
           }}
         >
-          <Ban className="mr-1.5 h-3.5 w-3.5" /> Cancel
+          <Ban className="size-3.5" /> Cancel
         </Button>
         <Button
           variant="outline"
@@ -198,20 +187,20 @@ export function RunDetailPanel({ run }: { run: PipelineRun }) {
             }
           }}
         >
-          <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Retry
+          <RefreshCw className="size-3.5" /> Retry
         </Button>
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950">
-        <div className="flex items-center gap-2 border-b border-zinc-800 bg-zinc-900 px-3 py-2">
-          <Terminal className="h-3.5 w-3.5 text-zinc-500" />
-          <span className="font-mono text-xs text-zinc-500">Build Log</span>
-          {running && <Loader2 className="ml-auto h-3 w-3 animate-spin text-zinc-500" />}
+      <div className="overflow-hidden rounded-lg border border-border bg-card">
+        <div className="flex items-center gap-2 border-b border-border px-3 py-2 text-[11px] text-fg-subtle">
+          <Terminal className="size-3.5" />
+          <span>Build log</span>
+          {running && <LiveIndicator status="deploy" className="ml-auto" />}
         </div>
         <ScrollArea className="h-72">
-          <div className="space-y-0.5 p-3 font-mono text-[11px] leading-5 text-zinc-300">
+          <div className="space-y-0.5 p-3 font-mono text-[11px] leading-5 text-muted-foreground">
             {lines.length === 0 ? (
-              <span className="text-zinc-600">{running ? "Waiting for log output…" : "No logs."}</span>
+              <span className="text-fg-subtle">{running ? "Waiting for log output…" : "No logs."}</span>
             ) : (
               lines.map((l, i) => (
                 <div key={i} className="whitespace-pre-wrap break-all">
@@ -226,31 +215,34 @@ export function RunDetailPanel({ run }: { run: PipelineRun }) {
       {/* PLAN_11 §17 — the counts, then the names of what broke. A build with no
           report says so, rather than showing nothing and implying success. */}
       <div className="space-y-1.5">
-        <Label className="text-xs">Tests</Label>
+        <div className="text-xs font-medium text-foreground">Tests</div>
         {testsQ.isLoading ? (
           <p className="text-xs text-muted-foreground">Loading…</p>
         ) : !testSummary ? (
           <p className="text-xs text-muted-foreground">
-            No test results. Add a <span className="font-mono">test-report</span> step to collect them.
+            No test results. Add a <code className="font-mono text-foreground">test-report</code> step to collect them.
           </p>
         ) : (
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <TestSummaryBadge summary={testSummary} />
-              <span className="text-muted-foreground">
+              <span className="tabular-nums text-[11px] text-fg-subtle">
                 {testSummary.total} total · {testSummary.skipped} skipped ·{" "}
                 {(testSummary.durationMs / 1000).toFixed(1)}s
               </span>
             </div>
             {failures.length > 0 && (
-              <div className="space-y-1 rounded-lg border border-destructive/30 bg-destructive/5 p-2">
+              <div className="space-y-1 rounded-lg border border-border bg-elev-2 p-2">
                 {failures.slice(0, 8).map((f, i) => (
-                  <div key={`${f.name}-${i}`} className="truncate font-mono text-[11px] text-destructive">
-                    {f.classname ? `${f.classname}.${f.name}` : f.name}
+                  <div key={`${f.name}-${i}`} className="flex items-center gap-2 text-[11px]">
+                    <span className="size-1.5 shrink-0 rounded-full bg-error" aria-hidden />
+                    <span className="truncate text-muted-foreground">
+                      {f.classname ? `${f.classname}.${f.name}` : f.name}
+                    </span>
                   </div>
                 ))}
                 {failures.length > 8 && (
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="tabular-nums text-[11px] text-fg-subtle">
                     and {failures.length - 8} more
                   </div>
                 )}
@@ -263,7 +255,7 @@ export function RunDetailPanel({ run }: { run: PipelineRun }) {
       {/* PLAN_11 R2 §12 — what the scans found. A build with no scan says so,
           because "clean" and "nobody looked" must not render alike. */}
       <div className="space-y-1.5">
-        <Label className="text-xs">Security</Label>
+        <div className="text-xs font-medium text-foreground">Security</div>
         {scansQ.isLoading ? (
           <p className="text-xs text-muted-foreground">Loading…</p>
         ) : (
@@ -273,32 +265,23 @@ export function RunDetailPanel({ run }: { run: PipelineRun }) {
 
       {/* PLAN_11 §22 — the immutable thing this build produced */}
       <div className="space-y-1.5">
-        <Label className="text-xs">Release</Label>
+        <div className="text-xs font-medium text-foreground">Release</div>
         {release ? (
-          <div className="space-y-1 rounded-lg border border-border/60 p-2 text-xs">
+          <div className="space-y-1.5 rounded-lg border border-border bg-elev-2 p-2.5 text-xs">
             <div className="flex items-center gap-2">
-              <Badge variant="outline" className="border-primary/50 text-primary">
+              <StatusPill status="deploy" className="tabular-nums">
                 #{release.number}
-              </Badge>
-              <span className="font-mono">{release.version}</span>
-              {release.status === "revoked" && (
-                <Badge variant="outline" className="border-destructive text-destructive">
-                  revoked
-                </Badge>
-              )}
+              </StatusPill>
+              <span className="tabular-nums text-foreground">{release.version}</span>
+              {release.status === "revoked" && <StatusPill status="error">revoked</StatusPill>}
             </div>
             {release.imageRef && (
-              <div className="break-all font-mono text-[11px] text-muted-foreground">{release.imageRef}</div>
+              <div className="break-all tabular-nums text-[11px] text-fg-subtle">{release.imageRef}</div>
             )}
             <div className="flex flex-wrap items-center gap-2">
               <ScanSummaryBadge summary={release.scanSummary} />
               {/* PLAN_11 R2 §42 — signed is a property of the release, not of the log */}
-              {release.signature && (
-                <Badge variant="outline" className="border-ok text-ok">
-                  <ShieldCheck className="mr-1 h-3 w-3" />
-                  signed
-                </Badge>
-              )}
+              {release.signature && <StatusPill status="ok">signed</StatusPill>}
             </div>
           </div>
         ) : (
@@ -309,27 +292,27 @@ export function RunDetailPanel({ run }: { run: PipelineRun }) {
       </div>
 
       <div className="space-y-1.5">
-        <Label className="text-xs">Artifacts</Label>
+        <div className="text-xs font-medium text-foreground">Artifacts</div>
         {artifactsQ.isLoading ? (
           <p className="text-xs text-muted-foreground">Loading…</p>
         ) : artifacts.length === 0 ? (
           <p className="text-xs text-muted-foreground">This build produced no artifacts.</p>
         ) : (
-          <div className="divide-y divide-border/50 rounded-lg border border-border/60">
+          <div className="divide-y divide-border rounded-lg border border-border bg-elev-2">
             {artifacts.map((a, i) => (
-              <div key={a.id ?? a.name ?? i} className="flex items-center gap-2 px-3 py-2">
-                <Package className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 flex-1 truncate font-mono text-xs">
+              <div key={a.id ?? a.name ?? i} className="flex h-9 items-center gap-2 px-3">
+                <Package className="size-3.5 shrink-0 text-fg-subtle" />
+                <span className="min-w-0 flex-1 truncate text-xs text-foreground">
                   {a.name ?? a.path ?? "artifact"}
                 </span>
                 {/* PLAN_11 R2 §21 — the checksum is what makes an artifact
                     identifiable rather than merely named */}
                 {a.sha256 && (
-                  <span className="hidden shrink-0 font-mono text-[10px] text-muted-foreground sm:inline">
+                  <span className="hidden shrink-0 tabular-nums text-[11px] text-fg-subtle sm:inline">
                     {a.sha256.slice(0, 12)}
                   </span>
                 )}
-                <span className="shrink-0 text-[11px] text-muted-foreground">
+                <span className="shrink-0 tabular-nums text-[11px] text-fg-subtle">
                   {formatBytes(a.sizeBytes)}
                 </span>
               </div>
@@ -351,6 +334,7 @@ export function BuildRuns({
   defaultBranch?: string | null;
 }) {
   const { setRightPanel } = useLayoutStore();
+  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
   const [status, setStatus] = useState<PipelineRunStatus | "all">("all");
   const [branch, setBranch] = useState("");
 
@@ -377,15 +361,16 @@ export function BuildRuns({
   }
 
   return (
-    <Card>
-      <CardHeader className="flex-row flex-wrap items-end justify-between gap-3 space-y-0">
-        <div>
-          <CardTitle className="text-sm">Builds</CardTitle>
-          <CardDescription>Every run of this pipeline — start one, cancel it, retry it.</CardDescription>
-        </div>
+    <Frame
+      crumbs={[workspace?.slug ?? "workspace", "pipeline", "builds"]}
+      right={runs.length > 0 ? <Meta parts={[`${runs.length} runs`, status === "all" ? "all statuses" : status]} /> : undefined}
+      bodyClassName="space-y-0 p-0 sm:p-0"
+    >
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border px-3 py-2.5 sm:px-4">
+        <p className="text-[13px] text-muted-foreground">Every run of this pipeline — start one, cancel it, retry it.</p>
         <div className="flex flex-wrap items-end gap-2">
           <div className="min-w-36 space-y-1">
-            <Label className="text-xs">Branch</Label>
+            <Label className="text-[11px] font-normal text-fg-subtle">Branch</Label>
             <Select value={activeBranch} onValueChange={(v) => setBranch(v ?? "")}>
               <SelectTrigger className="h-8 text-xs">
                 <SelectValue placeholder="Branch" />
@@ -400,7 +385,7 @@ export function BuildRuns({
             </Select>
           </div>
           <div className="min-w-32 space-y-1">
-            <Label className="text-xs">Status</Label>
+            <Label className="text-[11px] font-normal text-fg-subtle">Status</Label>
             <Select
               value={status}
               onValueChange={(v) => setStatus((v ?? "all") as PipelineRunStatus | "all")}
@@ -419,61 +404,57 @@ export function BuildRuns({
             </Select>
           </div>
           <Button size="sm" className="h-8" disabled={dispatchM.isPending} onClick={dispatch}>
-            {dispatchM.isPending ? (
-              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Rocket className="mr-1.5 h-3.5 w-3.5" />
-            )}
+            {dispatchM.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Rocket className="size-3.5" />}
             Build branch
           </Button>
-          <Button variant="outline" size="sm" className="h-8" onClick={() => runsQ.refetch()}>
-            <RefreshCw className="h-3.5 w-3.5" />
+          <Button variant="outline" size="sm" className="h-8" aria-label="Refresh builds" onClick={() => runsQ.refetch()}>
+            <RefreshCw className={cn("size-3.5", runsQ.isFetching && "animate-spin")} />
           </Button>
         </div>
-      </CardHeader>
-      <CardContent className="p-0">
-        <QueryState
-          isLoading={runsQ.isLoading}
-          isError={runsQ.isError}
-          error={runsQ.error}
-          isEmpty={runs.length === 0}
-          emptyIcon={Zap}
-          emptyTitle="No builds yet"
-          emptyText="Start one with “Build branch”."
-          onRetry={() => runsQ.refetch()}
-        >
-          <Table>
+      </div>
+      <QueryState
+        isLoading={runsQ.isLoading}
+        isError={runsQ.isError}
+        error={runsQ.error}
+        isEmpty={runs.length === 0}
+        emptyIcon={Zap}
+        emptyTitle="No builds yet"
+        emptyText="Start one with “Build branch”."
+        onRetry={() => runsQ.refetch()}
+      >
+          <Table className="text-xs">
             <TableHeader>
-              <TableRow>
-                <TableHead>Status</TableHead>
-                <TableHead>Build</TableHead>
-                <TableHead>Duration</TableHead>
-                <TableHead>Created</TableHead>
+              <TableRow className="border-b border-border text-left text-[11px] text-fg-subtle hover:bg-transparent">
+                <TableHead className="h-8 px-3 font-normal text-fg-subtle sm:px-4">status</TableHead>
+                <TableHead className="h-8 px-3 font-normal text-fg-subtle sm:px-4">build</TableHead>
+                <TableHead className="h-8 px-3 text-right font-normal text-fg-subtle sm:px-4">duration</TableHead>
+                <TableHead className="h-8 px-3 text-right font-normal text-fg-subtle sm:px-4">created</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {runs.map((run) => (
                 <TableRow
                   key={run.id}
-                  className="cursor-pointer hover:bg-muted/30"
+                  className="cursor-pointer border-b border-border transition-colors duration-200 last:border-b-0 hover:bg-elev-3"
                   onClick={() => setRightPanel(`Build · #${run.number}`, <RunDetailPanel run={run} />)}
                 >
-                  <TableCell>
-                    <RunStatusBadge status={run.status} />
+                  <TableCell className="px-3 py-2 sm:px-4">
+                    <RunStatusBadge status={run.status} className="w-[74px] justify-center" />
                   </TableCell>
-                  <TableCell>
-                    <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">#{run.number}</span>
+                  <TableCell className="px-3 py-2 sm:px-4">
+                    <span className="tabular-nums text-foreground">#{run.number}</span>
                   </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
+                  <TableCell className="px-3 py-2 text-right tabular-nums text-muted-foreground sm:px-4">
                     {formatDuration(run.durationMs)}
                   </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{timeAgo(run.createdAt)}</TableCell>
+                  <TableCell className="px-3 py-2 text-right tabular-nums text-muted-foreground sm:px-4">
+                    {timeAgo(run.createdAt)}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
-        </QueryState>
-      </CardContent>
-    </Card>
+      </QueryState>
+    </Frame>
   );
 }

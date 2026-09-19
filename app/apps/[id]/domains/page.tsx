@@ -26,14 +26,7 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Frame, Meta, Pill, StatusPill, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -54,18 +47,18 @@ import { isApiError } from "@/lib/api";
 import type { AcmeState, AppDomain, DomainProvider, DomainStatus } from "@/lib/api/endpoints/applications";
 import { cn } from "@/lib/utils";
 
-const STATUS_META: Record<DomainStatus, { label: string; className: string }> = {
-  active: { label: "live", className: "border-ok text-ok" },
-  pending: { label: "waiting for DNS", className: "border-warn text-warn" },
-  error: { label: "not resolving", className: "border-destructive text-destructive" },
+const STATUS_META: Record<DomainStatus, { label: string; status: Status }> = {
+  active: { label: "live", status: "ok" },
+  pending: { label: "waiting for DNS", status: "warn" },
+  error: { label: "not resolving", status: "error" },
 };
 
-const SSL_META: Record<AcmeState, { label: string; className: string }> = {
-  issued: { label: "SSL active", className: "border-ok text-ok" },
-  pending: { label: "SSL issuing", className: "border-warn text-warn" },
-  failed: { label: "SSL failed", className: "border-destructive text-destructive" },
-  none: { label: "SSL not started", className: "border-border text-muted-foreground" },
-  unsupported: { label: "SSL not available", className: "border-border text-muted-foreground" },
+const SSL_META: Record<AcmeState, { label: string; status: Status }> = {
+  issued: { label: "SSL active", status: "ok" },
+  pending: { label: "SSL issuing", status: "warn" },
+  failed: { label: "SSL failed", status: "error" },
+  none: { label: "SSL not started", status: "neutral" },
+  unsupported: { label: "SSL not available", status: "neutral" },
 };
 
 export default function ApplicationDomainsPage({ params }: { params: Promise<{ id: string }> }) {
@@ -86,43 +79,53 @@ export default function ApplicationDomainsPage({ params }: { params: Promise<{ i
 
       <AppTabs appId={id} />
 
-      <AddDomainCard appId={id} environments={appQuery.data?.environments ?? []} />
+      <AddDomainCard
+        appId={id}
+        appName={appQuery.data?.name ?? "application"}
+        environments={appQuery.data?.environments ?? []}
+      />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">Domains</CardTitle>
-          <CardDescription>
-            Each hostname is checked in the background until it resolves here — nothing to press.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <QueryState
-            isLoading={domainsQuery.isLoading}
-            isError={domainsQuery.isError}
-            error={domainsQuery.error}
-            isEmpty={items.length === 0}
-            emptyIcon={Globe}
-            emptyTitle="No domains yet"
-            emptyText="Add a hostname above and we will show you the DNS record to publish."
-            className="py-10"
-          >
-            <div className="space-y-3">
-              {items.map((domain) => (
-                <DomainRow key={domain.id} appId={id} domain={domain} />
-              ))}
-            </div>
-          </QueryState>
-        </CardContent>
-      </Card>
+      <Frame
+        crumbs={[appQuery.data?.name ?? "application", "domains"]}
+        right={
+          items.length > 0 ? (
+            <span className="tabular-nums text-[11px] text-fg-subtle">
+              {items.length} {items.length === 1 ? "hostname" : "hostnames"}
+            </span>
+          ) : undefined
+        }
+      >
+        <p className="text-[13px] text-muted-foreground">
+          Each hostname is checked in the background until it resolves here — nothing to press.
+        </p>
+        <QueryState
+          isLoading={domainsQuery.isLoading}
+          isError={domainsQuery.isError}
+          error={domainsQuery.error}
+          isEmpty={items.length === 0}
+          emptyIcon={Globe}
+          emptyTitle="No domains yet"
+          emptyText="Add a hostname above and we will show you the DNS record to publish."
+          className="py-10"
+        >
+          <div className="space-y-3">
+            {items.map((domain) => (
+              <DomainRow key={domain.id} appId={id} domain={domain} />
+            ))}
+          </div>
+        </QueryState>
+      </Frame>
     </div>
   );
 }
 
 function AddDomainCard({
   appId,
+  appName,
   environments,
 }: {
   appId: string;
+  appName: string;
   environments: { id: string; name: string; slot: string }[];
 }) {
   const [domain, setDomain] = useState("");
@@ -161,90 +164,88 @@ function AddDomainCard({
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-sm">Add a domain</CardTitle>
-        <CardDescription>Point a hostname you own at this application</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="space-y-1.5">
-            <Label className="text-xs">Domain</Label>
-            <Input
-              value={domain}
-              placeholder="api.mycompany.com"
-              className="w-64 font-mono text-xs"
-              onChange={(e) => setDomain(e.target.value)}
-            />
-          </div>
+    <Frame crumbs={[appName, "domains", "add"]}>
+      <div>
+        <p className="text-xs font-medium text-foreground">Add a domain</p>
+        <p className="mt-0.5 text-[13px] text-muted-foreground">Point a hostname you own at this application</p>
+      </div>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="space-y-1.5">
+          <Label className="text-[11px] font-normal text-fg-subtle">Domain</Label>
+          <Input
+            value={domain}
+            placeholder="api.mycompany.com"
+            className="w-64 tabular-nums text-xs"
+            onChange={(e) => setDomain(e.target.value)}
+          />
+        </div>
 
+        <div className="space-y-1.5">
+          <Label className="text-[11px] font-normal text-fg-subtle">Environment</Label>
+          <Select value={environmentId} onValueChange={(v) => setEnvironmentId(v ?? "")}>
+            <SelectTrigger className="w-44">
+              <SelectValue placeholder="Production" />
+            </SelectTrigger>
+            <SelectContent>
+              {environments.map((env) => (
+                <SelectItem key={env.id} value={env.id}>
+                  {env.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-[11px] font-normal text-fg-subtle">DNS</Label>
+          <Select value={provider} onValueChange={(v) => setProvider((v ?? "manual") as DomainProvider)}>
+            <SelectTrigger className="w-52">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="manual">I&apos;ll add the record myself</SelectItem>
+              <SelectItem value="cloudflare">Cloudflare — add it for me</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        {provider === "cloudflare" && (
           <div className="space-y-1.5">
-            <Label className="text-xs">Environment</Label>
-            <Select value={environmentId} onValueChange={(v) => setEnvironmentId(v ?? "")}>
-              <SelectTrigger className="w-44">
-                <SelectValue placeholder="Production" />
+            <Label className="text-[11px] font-normal text-fg-subtle">Cloudflare account</Label>
+            <Select value={cloudAccountId} onValueChange={(v) => setCloudAccountId(v ?? "")}>
+              <SelectTrigger className="w-52">
+                <SelectValue placeholder="Pick an account" />
               </SelectTrigger>
               <SelectContent>
-                {environments.map((env) => (
-                  <SelectItem key={env.id} value={env.id}>
-                    {env.name}
+                {cloudflareAccounts.map((account) => (
+                  <SelectItem key={account.id} value={account.id}>
+                    {account.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
-
-          <div className="space-y-1.5">
-            <Label className="text-xs">DNS</Label>
-            <Select value={provider} onValueChange={(v) => setProvider((v ?? "manual") as DomainProvider)}>
-              <SelectTrigger className="w-52">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="manual">I&apos;ll add the record myself</SelectItem>
-                <SelectItem value="cloudflare">Cloudflare — add it for me</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {provider === "cloudflare" && (
-            <div className="space-y-1.5">
-              <Label className="text-xs">Cloudflare account</Label>
-              <Select value={cloudAccountId} onValueChange={(v) => setCloudAccountId(v ?? "")}>
-                <SelectTrigger className="w-52">
-                  <SelectValue placeholder="Pick an account" />
-                </SelectTrigger>
-                <SelectContent>
-                  {cloudflareAccounts.map((account) => (
-                    <SelectItem key={account.id} value={account.id}>
-                      {account.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-
-          <Button
-            disabled={!domain.trim() || create.isPending || (provider === "cloudflare" && !cloudAccountId)}
-            onClick={submit}
-          >
-            {create.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-            Add domain
-          </Button>
-        </div>
-
-        {provider === "cloudflare" && cloudflareAccounts.length === 0 && !accounts.isLoading && (
-          <p className="text-xs text-warn">
-            No Cloudflare account is connected.{" "}
-            <Link href="/settings" className="underline">
-              Connect one
-            </Link>{" "}
-            or publish the record yourself.
-          </p>
         )}
-      </CardContent>
-    </Card>
+
+        <Button
+          disabled={!domain.trim() || create.isPending || (provider === "cloudflare" && !cloudAccountId)}
+          onClick={submit}
+        >
+          {create.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+          Add domain
+        </Button>
+      </div>
+
+      {provider === "cloudflare" && cloudflareAccounts.length === 0 && !accounts.isLoading && (
+        <p className="rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
+          No Cloudflare account is connected.{" "}
+          <Link href="/settings" className="underline">
+            Connect one
+          </Link>{" "}
+          or publish the record yourself.
+        </p>
+      )}
+    </Frame>
   );
 }
 
@@ -262,29 +263,23 @@ function DomainRow({ appId, domain }: { appId: string; domain: AppDomain }) {
   };
 
   return (
-    <div className="space-y-3 rounded-lg border border-border/60 p-3">
+    <div className="space-y-3 rounded-lg border border-border bg-elev-2 p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <a
             href={`https://${domain.domain}`}
             target="_blank"
             rel="noreferrer"
-            className="font-mono text-sm hover:underline"
+            className="text-[13px] tabular-nums text-foreground hover:underline"
           >
             {domain.domain}
           </a>
-          <Badge variant="outline" className={status.className}>
-            {status.label}
-          </Badge>
-          <Badge variant="outline" className={ssl.className}>
-            <ShieldCheck className="mr-1 h-3 w-3" />
+          <StatusPill status={status.status}>{status.label}</StatusPill>
+          <StatusPill status={ssl.status} className="gap-1">
+            <ShieldCheck className="size-3" />
             {ssl.label}
-          </Badge>
-          {domain.provider === "cloudflare" && (
-            <Badge variant="outline" className="text-muted-foreground">
-              cloudflare
-            </Badge>
-          )}
+          </StatusPill>
+          {domain.provider === "cloudflare" && <Pill className="text-[11px]">cloudflare</Pill>}
         </div>
         <div className="flex items-center gap-1.5">
           <Button
@@ -314,7 +309,7 @@ function DomainRow({ appId, domain }: { appId: string; domain: AppDomain }) {
           <Button
             variant="ghost"
             size="icon"
-            className="text-muted-foreground hover:text-destructive"
+            className="text-fg-subtle hover:text-error"
             disabled={remove.isPending}
             onClick={() =>
               remove.mutate(
@@ -337,11 +332,11 @@ function DomainRow({ appId, domain }: { appId: string; domain: AppDomain }) {
 
       {/* §17 — the record to publish, in the shape a DNS panel asks for */}
       {domain.record && domain.status !== "active" && (
-        <div className="flex flex-wrap items-center gap-3 rounded-md bg-muted/40 p-2.5 font-mono text-xs">
-          <span className="text-muted-foreground">Add this record:</span>
-          <Badge variant="outline">{domain.record.type}</Badge>
-          <span>{domain.record.name}</span>
-          <span className="text-muted-foreground">→</span>
+        <div className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-2.5 text-xs">
+          <span className="text-fg-subtle">Add this record:</span>
+          <Pill className="text-[11px]">{domain.record.type}</Pill>
+          <span className="text-muted-foreground">{domain.record.name}</span>
+          <span className="text-fg-subtle">→</span>
           <span className="text-foreground">{domain.record.value}</span>
           <Button variant="ghost" size="icon" onClick={() => copyValue(domain.record!.value)}>
             {copied ? <Check className="h-3.5 w-3.5 text-ok" /> : <Copy className="h-3.5 w-3.5" />}
@@ -349,18 +344,26 @@ function DomainRow({ appId, domain }: { appId: string; domain: AppDomain }) {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-        {domain.target && (
-          <span>
-            points at <span className="font-mono text-foreground">{domain.target}</span>
-          </span>
-        )}
-        {domain.certExpiresAt && <span>certificate renews {new Date(domain.certExpiresAt).toLocaleDateString()}</span>}
-        {domain.lastCheckAt && <span>checked {new Date(domain.lastCheckAt).toLocaleTimeString()}</span>}
-      </div>
+      <Meta
+        parts={[
+          domain.target && (
+            <>
+              points at <span className="text-muted-foreground">{domain.target}</span>
+            </>
+          ),
+          domain.certExpiresAt && `certificate renews ${new Date(domain.certExpiresAt).toLocaleDateString()}`,
+          domain.lastCheckAt && `checked ${new Date(domain.lastCheckAt).toLocaleTimeString()}`,
+        ]}
+        className="block"
+      />
 
       {domain.lastError && (
-        <p className={cn("flex items-start gap-1.5 text-xs", domain.status === "active" ? "text-muted-foreground" : "text-warn")}>
+        <p
+          className={cn(
+            "flex items-start gap-1.5 rounded-md px-2.5 py-2 text-xs",
+            domain.status === "active" ? "bg-elev-3 text-muted-foreground" : "bg-warn/12 text-warn",
+          )}
+        >
           <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           {domain.lastError}
         </p>

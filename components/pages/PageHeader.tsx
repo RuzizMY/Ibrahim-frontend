@@ -84,15 +84,15 @@ export function PageHeader({
 
   return (
     <div className="space-y-2">
-      <nav className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+      <nav className="flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
         <Link href="/pages" className="hover:text-foreground">
           Pages
         </Link>
         {page.breadcrumb.map((crumb) => (
           <span key={crumb.id} className="flex items-center gap-1">
-            <ChevronRight className="h-3 w-3" />
+            <ChevronRight className="h-3 w-3 text-fg-subtle/60" />
             {crumb.id === page.id ? (
-              <span className="text-foreground">{crumb.title || "Untitled"}</span>
+              <span className="text-muted-foreground">{crumb.title || "Untitled"}</span>
             ) : (
               <Link href={`/pages/${crumb.id}`} className="hover:text-foreground">
                 {crumb.title || "Untitled"}
@@ -115,7 +115,7 @@ export function PageHeader({
           disabled={!editable}
           placeholder="Untitled"
           aria-label="Page title"
-          className="min-w-0 flex-1 bg-transparent text-4xl font-bold tracking-tight text-foreground outline-none placeholder:text-muted-foreground/40 disabled:cursor-default"
+          className="min-w-0 flex-1 bg-transparent text-4xl font-semibold tracking-tight text-foreground outline-none placeholder:text-fg-subtle/50 disabled:cursor-default"
         />
 
         <div className="flex shrink-0 items-center gap-1 pt-3">
@@ -168,7 +168,7 @@ export function PageHeader({
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  className="cursor-pointer text-destructive"
+                  className="cursor-pointer text-error"
                   onClick={async () => {
                     // soft delete — recoverable from the archived list, so no confirm dialog
                     await remove.mutateAsync({ id: page.id });

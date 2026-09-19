@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Bot, ExternalLink, Plus, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Meta } from "@/components/ops";
 import { AssistantComposer } from "./AssistantComposer";
 import { AssistantEmptyNotice } from "./AssistantEmptyNotice";
 import { AssistantThread } from "./AssistantThread";
@@ -121,33 +122,36 @@ export function AssistantScopePanel({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-2">
+      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
         <div className="flex min-w-0 items-center gap-2">
-          {icon ?? <Bot className="h-4 w-4 shrink-0 text-primary" />}
+          {icon ?? <Bot className="size-4 shrink-0 text-fg-subtle" />}
           <div className="min-w-0">
-            <p className="truncate text-xs font-medium">{title ?? scope.label ?? recipe?.label ?? scope.kind}</p>
-            <p className="text-[11px] text-muted-foreground">
-              {/* what this drawer can actually reach, rather than an unqualified "AI" */}
-              {recipe ? `Scoped to this ${recipe.label}` : "Scoped conversation"}
-              {recipe?.tools.length ? ` · ${recipe.tools.length} tools` : ""}
-            </p>
+            <p className="truncate text-xs font-medium text-foreground">{title ?? scope.label ?? recipe?.label ?? scope.kind}</p>
+            {/* what this drawer can actually reach, rather than an unqualified "AI" */}
+            <Meta
+              className="block truncate"
+              parts={[
+                recipe ? `Scoped to this ${recipe.label}` : "Scoped conversation",
+                recipe?.tools.length ? `${recipe.tools.length} tools` : null,
+              ]}
+            />
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <Button
             variant="ghost"
             size="icon"
-            className="h-7 w-7"
+            className="size-7"
             title="New conversation about this subject"
             onClick={() => setOverride(null)}
             disabled={disabled || busy}
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="size-3.5" />
           </Button>
           {/* the same session, on the full page — one store, two surfaces */}
           <Link href={sessionId ? `/assistant?session=${sessionId}` : "/assistant"} onClick={closeRightPanel}>
-            <Button variant="ghost" size="icon" className="h-7 w-7" title="Open in the assistant">
-              <ExternalLink className="h-3.5 w-3.5" />
+            <Button variant="ghost" size="icon" className="size-7" title="Open in the assistant">
+              <ExternalLink className="size-3.5" />
             </Button>
           </Link>
           {actions}
@@ -176,28 +180,27 @@ export function AssistantScopePanel({
           {!hasThread && (
             <div className="space-y-3 p-4">
               {recipe?.brief && (
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[11px] text-fg-subtle">
                   This conversation reads the {recipe.label}&apos;s current state before it answers, so you do not
                   have to describe it.
                 </p>
               )}
               <div className="flex flex-wrap gap-2">
                 {openers.map((opener) => (
-                  <Button
+                  <button
                     key={opener}
-                    variant="outline"
-                    size="sm"
-                    className="h-auto whitespace-normal py-1.5 text-left text-xs"
+                    type="button"
+                    className="rounded-lg border border-border bg-elev-2 px-3 py-1.5 text-left text-xs text-muted-foreground transition-colors duration-200 hover:border-border-strong hover:bg-elev-3 hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
                     disabled={busy}
                     onClick={() => void send(opener)}
                   >
                     {opener}
-                  </Button>
+                  </button>
                 ))}
               </div>
               {recipe && recipe.tools.length > 0 && (
-                <p className="flex items-start gap-1.5 text-[11px] text-muted-foreground">
-                  <Wrench className="mt-0.5 h-3 w-3 shrink-0" />
+                <p className="flex items-start gap-1.5 text-[11px] text-fg-subtle">
+                  <Wrench className="mt-0.5 size-3 shrink-0" />
                   <span>Can read: {recipe.tools.slice(0, 6).join(", ")}
                     {recipe.tools.length > 6 ? ` +${recipe.tools.length - 6} more` : ""}</span>
                 </p>

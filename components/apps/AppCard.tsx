@@ -15,7 +15,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { GlowCard, Meta, StatusDot, StatusPill, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -23,7 +23,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { cn } from "@/lib/utils";
 import type { Application, AppKind, AppStatus } from "@/lib/api/endpoints/applications";
 
 const KIND_ICON: Record<AppKind, LucideIcon> = {
@@ -36,11 +35,11 @@ const KIND_ICON: Record<AppKind, LucideIcon> = {
 };
 
 /** Status is a rollup over deployments + runs — four states, no shades. */
-const STATUS_META: Record<AppStatus, { dot: string; label: string; text: string }> = {
-  healthy: { dot: "bg-ok", label: "Running", text: "text-ok" },
-  deploying: { dot: "bg-warn animate-pulse", label: "Deploying", text: "text-warn" },
-  failed: { dot: "bg-destructive", label: "Failed", text: "text-destructive" },
-  never_deployed: { dot: "bg-muted-foreground/40", label: "Not deployed", text: "text-muted-foreground" },
+const STATUS_META: Record<AppStatus, { tone: Status; label: string }> = {
+  healthy: { tone: "ok", label: "running" },
+  deploying: { tone: "deploy", label: "deploying" },
+  failed: { tone: "error", label: "failed" },
+  never_deployed: { tone: "neutral", label: "not deployed" },
 };
 
 function relativeTime(iso: string | null): string {
@@ -70,68 +69,73 @@ export function AppCard({
   const environment = app.lastEnvironment ?? app.environments?.slice(-1)[0]?.slot ?? null;
 
   return (
-    <Card className="group transition-colors hover:border-primary/40">
-      <CardContent className="p-5 space-y-4">
-        <div className="flex items-start gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <Icon className="h-4.5 w-4.5" />
-          </div>
+    <GlowCard className="group flex h-full flex-col gap-3.5 p-4">
+      <div className="flex items-start gap-3">
+        <div className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-elev-2 text-fg-subtle">
+          <Icon className="size-4" />
+        </div>
 
-          <div className="min-w-0 flex-1">
-            <Link href={`/apps/${app.id}`} className="block truncate font-medium hover:text-primary">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <StatusDot status={status.tone} pulse={app.status === "deploying"} />
+            <Link
+              href={`/apps/${app.id}`}
+              className="block truncate text-[13px] font-medium text-foreground hover:text-primary"
+            >
               {app.name}
             </Link>
-            <p className="truncate text-xs text-muted-foreground">
-              {app.repo?.repo ?? app.description ?? app.slug}
-            </p>
           </div>
+          <p className="mt-0.5 truncate pl-3.5 text-[11px] text-fg-subtle">
+            {app.repo?.repo ?? app.description ?? app.slug}
+          </p>
+        </div>
 
-          <div className="flex items-center gap-2">
-            <span className={cn("h-2 w-2 rounded-full shrink-0", status.dot)} />
-            <span className={cn("text-xs", status.text)}>{status.label}</span>
-            {onDelete && (
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6 text-muted-foreground opacity-0 group-hover:opacity-100"
-                    />
-                  }
+        <div className="flex items-center gap-1">
+          <StatusPill status={status.tone} className="w-[74px] justify-center">
+            {status.label}
+          </StatusPill>
+          {onDelete && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-6 text-fg-subtle opacity-0 group-hover:opacity-100"
+                  />
+                }
+              >
+                <MoreHorizontal className="size-3.5" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuItem
+                  className="text-xs cursor-pointer text-error"
+                  onClick={() => onDelete(app)}
                 >
-                  <MoreHorizontal className="h-3.5 w-3.5" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52">
-                  <DropdownMenuItem
-                    className="text-xs cursor-pointer text-destructive"
-                    onClick={() => onDelete(app)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Remove application
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
-          {branch && (
-            <span className="inline-flex items-center gap-1.5">
-              <GitBranch className="h-3.5 w-3.5" />
-              {branch}
-              {environment && <span className="text-muted-foreground/60">→ {environment}</span>}
-            </span>
+                  <Trash2 className="size-3.5" />
+                  Remove application
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
-          <span className="font-mono">
-            {app.commitSha ? app.commitSha.slice(0, 7) : app.version ?? "—"}
-          </span>
-          <span className="ml-auto">{relativeTime(app.lastDeployedAt)}</span>
         </div>
+      </div>
 
-        {/* CPU / memory / instances land here in A6 — the card keeps its shape. */}
-      </CardContent>
-    </Card>
+      <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border pt-3 text-[11px] text-fg-subtle">
+        {branch && (
+          <span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground">
+            <GitBranch className="size-3" />
+            <span className="truncate">{branch}</span>
+            {environment && <span className="text-fg-subtle">→ {environment}</span>}
+          </span>
+        )}
+        <Meta
+          className="ml-auto"
+          parts={[app.commitSha ? app.commitSha.slice(0, 7) : app.version ?? "—", relativeTime(app.lastDeployedAt)]}
+        />
+      </div>
+
+      {/* CPU / memory / instances land here in A6 — the card keeps its shape. */}
+    </GlowCard>
   );
 }

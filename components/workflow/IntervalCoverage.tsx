@@ -10,8 +10,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { CalendarDays, Loader2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { StatusDot, StatusPill } from "@/components/ops";
 import { cn } from "@/lib/utils";
 import { useWorkflowIntervals } from "@/hooks/api/useWorkflows";
 import type { IntervalCell } from "@/lib/api/endpoints/workflows";
@@ -23,16 +22,23 @@ const RANGES = [
 ];
 
 const CELL_STYLE: Record<IntervalCell["status"], string> = {
-  success: "bg-ok/80 hover:bg-ok",
-  error: "bg-destructive/80 hover:bg-destructive",
-  running: "bg-sky-500/80 hover:bg-sky-400 animate-pulse",
-  queued: "bg-sky-500/40 hover:bg-sky-400",
-  skipped: "bg-muted-foreground/40 hover:bg-muted-foreground/60",
-  canceled: "bg-muted-foreground/30 hover:bg-muted-foreground/50",
+  success: "bg-ok/70 hover:bg-ok",
+  error: "bg-error/70 hover:bg-error",
+  running: "bg-deploy/70 hover:bg-deploy animate-pulse",
+  queued: "bg-info/50 hover:bg-info/70",
+  skipped: "bg-fg-subtle/30 hover:bg-fg-subtle/50",
+  canceled: "bg-fg-subtle/20 hover:bg-fg-subtle/40",
   // the whole point of the view: an interval nobody ran is not blank, it is RED
   // in a different way from a failure — nothing was even attempted
-  missing: "bg-warn/25 border border-dashed border-warn/60 hover:bg-warn/40",
+  missing: "bg-warn/12 border border-dashed border-warn/70 hover:bg-warn/25",
 };
+
+/** Legend under the grid — the three states anybody opens this view to find. */
+const LEGEND: { status: "ok" | "error" | "warn"; label: string }[] = [
+  { status: "ok", label: "ran" },
+  { status: "error", label: "failed" },
+  { status: "warn", label: "never ran" },
+];
 
 export function IntervalCoverage({ workflowId }: { workflowId: string }) {
   const [days, setDays] = useState(7);
@@ -49,38 +55,38 @@ export function IntervalCoverage({ workflowId }: { workflowId: string }) {
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />
-          <span className="text-xs font-medium">Interval coverage</span>
-          {q.data && q.data.missing > 0 && (
-            <Badge variant="outline" className="border-warn text-warn text-[10px]">
-              {q.data.missing} never ran
-            </Badge>
-          )}
+          <CalendarDays className="size-3.5 text-fg-subtle" />
+          <span className="text-xs font-medium text-foreground">Interval coverage</span>
+          {q.data && q.data.missing > 0 && <StatusPill status="warn">{q.data.missing} never ran</StatusPill>}
         </div>
         <div className="flex items-center gap-1">
           {RANGES.map((r) => (
-            <Button
+            <button
               key={r.label}
-              variant={days === r.days ? "default" : "ghost"}
-              size="sm"
-              className="h-6 px-2 text-[11px]"
+              type="button"
+              aria-pressed={days === r.days}
+              className={cn(
+                "rounded-md px-2 py-1 tabular-nums text-[11px] transition-colors duration-200",
+                days === r.days ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
+              )}
               onClick={() => setDays(r.days)}
             >
               {r.label}
-            </Button>
+            </button>
           ))}
         </div>
       </div>
 
       {q.isLoading ? (
-        <div className="flex items-center gap-2 py-3 text-xs text-muted-foreground">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading windows…
+        <div className="flex items-center gap-2 py-3 text-xs text-fg-subtle">
+          <Loader2 className="size-3.5 animate-spin" /> Loading windows…
         </div>
       ) : items.length === 0 ? (
         <p className="py-3 text-xs text-muted-foreground">
           This workflow has no schedule, so it has no intervals to cover.
         </p>
       ) : (
+        <>
         <div className="flex flex-wrap gap-1">
           {items.map((cell) => {
             const label = `${cell.start.slice(0, 16).replace("T", " ")} → ${cell.end
@@ -88,7 +94,7 @@ export function IntervalCoverage({ workflowId }: { workflowId: string }) {
               .replace("T", " ")} · ${cell.status}`;
             const box = (
               <div
-                className={cn("h-4 w-4 rounded-sm transition-colors", CELL_STYLE[cell.status])}
+                className={cn("size-4 rounded-[3px] transition-colors duration-200", CELL_STYLE[cell.status])}
                 title={label}
               />
             );
@@ -103,6 +109,15 @@ export function IntervalCoverage({ workflowId }: { workflowId: string }) {
             );
           })}
         </div>
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-fg-subtle">
+          {LEGEND.map((l) => (
+            <span key={l.label} className="inline-flex items-center gap-1.5">
+              <StatusDot status={l.status} />
+              {l.label}
+            </span>
+          ))}
+        </div>
+        </>
       )}
     </div>
   );

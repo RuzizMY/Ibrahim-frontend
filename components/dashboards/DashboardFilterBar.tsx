@@ -10,7 +10,6 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Filter, Lock, X } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -76,8 +75,8 @@ function FilterControl({
 
   if (locked) {
     return (
-      <span className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-muted/50 px-2 text-xs text-muted-foreground">
-        <Lock className="h-3 w-3" />
+      <span className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-elev-2 px-2 tabular-nums text-xs text-muted-foreground">
+        <Lock className="size-3 text-fg-subtle" />
         {value === undefined || value === null
           ? "pinned"
           : Array.isArray(value)
@@ -113,7 +112,7 @@ function FilterControl({
           onChange={(e) => onChange({ ...range, from: e.target.value || undefined })}
           className="h-8 w-28 text-xs"
         />
-        <span className="text-xs text-muted-foreground">→</span>
+        <span className="text-xs text-fg-subtle">→</span>
         <Input
           type={isDate ? "date" : "number"}
           value={String(range.to ?? "")}
@@ -132,7 +131,7 @@ function FilterControl({
     return (
       <div className="flex max-w-md flex-wrap gap-1">
         {values.length === 0 && (
-          <span className="text-xs text-muted-foreground">
+          <span className="text-[11px] text-fg-subtle">
             {options.isLoading ? "loading…" : "no values"}
           </span>
         )}
@@ -146,8 +145,8 @@ function FilterControl({
                 onChange(on ? selected.filter((v) => v !== option) : [...selected, option])
               }
               className={cn(
-                "cursor-pointer rounded-md border px-2 py-1 text-[11px] transition-colors",
-                on ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted",
+                "cursor-pointer rounded-md px-2 py-1 tabular-nums text-xs transition-colors duration-200",
+                on ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
               )}
             >
               {String(option)}
@@ -203,14 +202,14 @@ export function DashboardFilterBar({
   if (visible.length === 0 && crossFilters.length === 0) return null;
 
   return (
-    <div className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card/50 px-3 py-2">
-      {visible.length > 0 && <Filter className="mb-1.5 h-4 w-4 shrink-0 text-muted-foreground" />}
+    <div className="surface-highlight flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card px-3 py-2.5 sm:px-4">
+      {visible.length > 0 && <Filter className="mb-2 size-4 shrink-0 text-fg-subtle" />}
       {visible.map((filter) => (
         <div key={filter.id} className="space-y-1">
-          <Label className="text-[11px] text-muted-foreground">
+          <Label className="text-[11px] font-normal text-fg-subtle">
             {filter.label}
             {filter.scope.type === "panels" && (
-              <span className="ml-1 text-muted-foreground/70">· {filter.scope.panelIds.length} panels</span>
+              <span className="ml-1 tabular-nums text-fg-subtle/80">· {filter.scope.panelIds.length} panels</span>
             )}
           </Label>
           <FilterControl
@@ -226,18 +225,18 @@ export function DashboardFilterBar({
 
       {crossFilters.length > 0 && (
         <div className="space-y-1">
-          <Label className="text-[11px] text-muted-foreground">From a click</Label>
+          <Label className="text-[11px] font-normal text-fg-subtle">From a click</Label>
           <div className="flex flex-wrap items-center gap-1">
             {crossFilters.map((cf, index) => (
-              <Badge
+              <button
                 key={`${cf.sourcePanelId}-${cf.field}-${index}`}
-                variant="outline"
-                className="cursor-pointer gap-1 text-[11px]"
+                type="button"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border bg-elev-2 px-2.5 py-0.5 tabular-nums text-[11px] text-muted-foreground transition-colors duration-200 hover:border-border-strong hover:text-foreground"
                 onClick={() => removeCrossFilter(index)}
               >
                 {cf.label}
-                <X className="h-3 w-3" />
-              </Badge>
+                <X className="size-3 text-fg-subtle" />
+              </button>
             ))}
             <Button variant="ghost" size="sm" className="h-6 text-[11px]" onClick={clearCrossFilters}>
               Clear

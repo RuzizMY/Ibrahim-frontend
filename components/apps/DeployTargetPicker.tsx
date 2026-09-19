@@ -85,8 +85,8 @@ export function DeployTargetPicker({
 
   if (query.isLoading) {
     return (
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+      <div className="flex items-center gap-2 text-xs text-fg-subtle">
+        <Loader2 className="size-3.5 animate-spin" />
         Loading deploy targets…
       </div>
     );
@@ -106,7 +106,7 @@ export function DeployTargetPicker({
         disabled={disabled}
         onValueChange={(v) => onChange(!v || v === NONE ? null : v)}
       >
-        <SelectTrigger className="h-8 w-full max-w-sm text-sm">
+        <SelectTrigger className="h-8 w-full max-w-sm text-[13px]">
           <SelectValue placeholder="Pick where it runs" />
         </SelectTrigger>
         <SelectContent>
@@ -122,7 +122,7 @@ export function DeployTargetPicker({
         </SelectContent>
       </Select>
       {selected && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-[11px] text-fg-subtle">
           {targetHint(selected.type)}
           {selected.isDefault ? " — this workspace's default" : ""}.
         </p>
@@ -165,9 +165,9 @@ function NoTargets({ onCreated }: { onCreated: (targetId: string) => void }) {
   };
 
   return (
-    <div className="space-y-2 rounded-lg border border-warn/40 bg-warn/5 p-3 text-xs">
+    <div className="space-y-2 rounded-lg border border-border bg-elev-2 p-3 text-xs">
       <div className="flex items-start gap-2">
-        <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" />
+        <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warn" />
         <span className="text-muted-foreground">
           This workspace has nowhere to deploy yet.
           {node
@@ -178,7 +178,7 @@ function NoTargets({ onCreated }: { onCreated: (targetId: string) => void }) {
       <div className="flex flex-wrap items-center gap-2">
         {node && (
           <Button size="sm" disabled={creating} onClick={useThisServer}>
-            {creating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Server className="h-3.5 w-3.5" />}
+            {creating ? <Loader2 className="size-3.5 animate-spin" /> : <Server className="size-3.5" />}
             Use {node.name}
           </Button>
         )}
@@ -190,8 +190,8 @@ function NoTargets({ onCreated }: { onCreated: (targetId: string) => void }) {
         </Link>
       </div>
       {node && (
-        <p className="text-muted-foreground">
-          The node&apos;s policy must allow <span className="font-mono">run-script</span> before a deploy can run on
+        <p className="text-[11px] text-fg-subtle">
+          The node&apos;s policy must allow <span className="text-muted-foreground">run-script</span> before a deploy can run on
           it — Test the target afterwards and it will tell you.
         </p>
       )}

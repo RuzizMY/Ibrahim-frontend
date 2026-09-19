@@ -1,22 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import {
-  ArrowRight,
-  CheckCircle2,
-  Database,
-  FileSearch,
-  GitFork,
-  Layers,
-  Table2,
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ArrowRight, Database, FileSearch, Table2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Eyebrow, Frame, GlowCard, KpiRow, KpiTile, Meta, Pill } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { NewDatasetButton } from "@/components/datasets/DatasetEditorDialog";
 import { useDatasets } from "@/hooks/api/useDatasets";
 import { useDataSources } from "@/hooks/api/useDataSources";
+import { useAuthStore } from "@/lib/auth-store";
 import type { Dataset } from "@/lib/api/endpoints/datasets";
 
 function relTime(iso: string | null | undefined): string {
@@ -47,55 +39,46 @@ function DatasetCard({
   sourceName: string;
 }) {
   return (
-    <Link href={`/datasets/${dataset.id}`} className="block">
-      <Card className="h-full transition-colors hover:border-primary/50 hover:bg-muted/40">
-        <CardHeader className="pb-3">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="rounded-md bg-primary/10 p-2 text-primary">
-                <Table2 className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <CardTitle className="truncate text-base">{dataset.label}</CardTitle>
-                <p className="mt-1 truncate text-xs text-muted-foreground">{sourceName}</p>
-              </div>
+    <Link href={`/datasets/${dataset.id}`} className="block h-full">
+      <GlowCard className="h-full p-4 hover:border-border-strong">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-elev-2">
+              <Table2 className="size-4 text-fg-subtle transition-colors duration-300 group-hover/glow:text-primary" />
             </div>
-            <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium text-foreground">{dataset.label}</p>
+              <p className="truncate text-[11px] text-fg-subtle">{sourceName}</p>
+            </div>
           </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-wrap gap-1.5">
-            <Badge variant="outline" className="text-[10px]">
-              {dataset.fields.length} fields
-            </Badge>
-            <Badge variant="outline" className="text-[10px]">
-              {dataset.cache ? `${dataset.cache.ttlSeconds}s cache` : "live query"}
-            </Badge>
-            <Badge variant="outline" className="text-[10px]">
-              v1 registry seed
-            </Badge>
-          </div>
+          <ArrowRight className="size-4 shrink-0 text-fg-subtle transition-transform duration-200 group-hover/glow:translate-x-0.5" />
+        </div>
 
-          <div className="rounded-md border border-border bg-muted/30 p-2">
-            <p className="truncate font-mono text-xs text-muted-foreground">{dataset.query}</p>
-          </div>
+        <div className="mt-4 flex flex-wrap gap-1.5">
+          <Pill className="px-2 text-[11px] tabular-nums">{dataset.fields.length} fields</Pill>
+          <Pill className="px-2 text-[11px] tabular-nums">
+            {dataset.cache ? `${dataset.cache.ttlSeconds}s cache` : "live query"}
+          </Pill>
+          <Pill className="px-2 text-[11px]">v1 registry seed</Pill>
+        </div>
 
-          <div className="grid grid-cols-3 gap-2 text-xs">
-            <div className="rounded-md border border-border bg-muted/20 p-2">
-              <p className="text-muted-foreground">Quality</p>
-              <p className="mt-1 font-medium">Pending</p>
+        <div className="mt-3 rounded-md border border-border bg-elev-2 px-2.5 py-1.5">
+          <p className="truncate font-mono text-xs text-muted-foreground">{dataset.query}</p>
+        </div>
+
+        <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
+          {[
+            ["Quality", "Pending"],
+            ["Lineage", "Source"],
+            ["Refreshed", relTime(dataset.refreshedAt)],
+          ].map(([k, v]) => (
+            <div key={k} className="rounded-md border border-border bg-elev-2 px-2.5 py-2">
+              <dt className="text-[11px] text-fg-subtle">{k}</dt>
+              <dd className="mt-0.5 tabular-nums text-foreground">{v}</dd>
             </div>
-            <div className="rounded-md border border-border bg-muted/20 p-2">
-              <p className="text-muted-foreground">Lineage</p>
-              <p className="mt-1 font-medium">Source</p>
-            </div>
-            <div className="rounded-md border border-border bg-muted/20 p-2">
-              <p className="text-muted-foreground">Refreshed</p>
-              <p className="mt-1 font-medium">{relTime(dataset.refreshedAt)}</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+          ))}
+        </dl>
+      </GlowCard>
     </Link>
   );
 }
@@ -106,87 +89,63 @@ export default function DatasetsPage() {
   const datasets = datasetsQuery.data?.items ?? [];
   const sources = sourcesQuery.data?.items ?? [];
   const sourceName = new Map(sources.map((source) => [source.id, source.name]));
+  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
 
   return (
     <div className="space-y-6 p-6">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Datasets</h1>
-          <p className="mt-2 text-muted-foreground">
+          <Eyebrow>analytics · datasets</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Datasets</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
             Registry for data assets, source queries, immutable versions, quality and lineage.
           </p>
         </div>
         <div className="flex gap-2">
           <Link href="/data-sources">
-            <Button variant="outline">
-              <Database className="mr-2 h-4 w-4" />
+            <Button variant="outline" size="sm">
+              <Database className="size-3.5" />
               Manage Connections
             </Button>
           </Link>
-          <NewDatasetButton />
+          {/* The one brand CTA on this screen. */}
+          <NewDatasetButton className="cta" />
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardContent className="flex items-center gap-3 p-4">
-            <Table2 className="h-5 w-5 text-primary" />
-            <div>
-              <p className="text-2xl font-bold">{datasetsQuery.isLoading ? "..." : datasets.length}</p>
-              <p className="text-xs text-muted-foreground">Data assets</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 p-4">
-            <Layers className="h-5 w-5 text-sky-500" />
-            <div>
-              <p className="text-2xl font-bold">{datasets.length}</p>
-              <p className="text-xs text-muted-foreground">Seed versions</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 p-4">
-            <CheckCircle2 className="h-5 w-5 text-ok" />
-            <div>
-              <p className="text-2xl font-bold">0</p>
-              <p className="text-xs text-muted-foreground">Quality reports</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 p-4">
-            <GitFork className="h-5 w-5 text-warn" />
-            <div>
-              <p className="text-2xl font-bold">{datasets.length}</p>
-              <p className="text-xs text-muted-foreground">Source lineage links</p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <KpiRow>
+        <KpiTile label="Data assets" value={datasetsQuery.isLoading ? "…" : datasets.length} />
+        <KpiTile label="Seed versions" value={datasets.length} />
+        <KpiTile label="Quality reports" status="neutral" value={0} />
+        <KpiTile label="Source lineage links" value={datasets.length} />
+      </KpiRow>
 
-      <QueryState
-        isLoading={datasetsQuery.isLoading}
-        isError={datasetsQuery.isError}
-        error={datasetsQuery.error}
-        isEmpty={datasets.length === 0}
-        emptyIcon={FileSearch}
-        emptyTitle="No datasets registered"
-        emptyText="Create a saved dataset from a data source query, then promote workflow outputs into immutable versions."
-        emptyAction={<NewDatasetButton />}
-        onRetry={() => datasetsQuery.refetch()}
+      <Frame
+        crumbs={[workspace?.slug ?? "workspace", "analytics", "datasets"]}
+        right={<Meta parts={[`${datasets.length} ${datasets.length === 1 ? "dataset" : "datasets"}`]} />}
       >
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {datasets.map((dataset) => (
-            <DatasetCard
-              key={dataset.id}
-              dataset={dataset}
-              sourceName={sourceLabel(dataset, dataset.sourceId ? sourceName.get(dataset.sourceId) : undefined)}
-            />
-          ))}
-        </div>
-      </QueryState>
+        <QueryState
+          isLoading={datasetsQuery.isLoading}
+          isError={datasetsQuery.isError}
+          error={datasetsQuery.error}
+          isEmpty={datasets.length === 0}
+          emptyIcon={FileSearch}
+          emptyTitle="No datasets registered"
+          emptyText="Create a saved dataset from a data source query, then promote workflow outputs into immutable versions."
+          emptyAction={<NewDatasetButton />}
+          onRetry={() => datasetsQuery.refetch()}
+        >
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {datasets.map((dataset) => (
+              <DatasetCard
+                key={dataset.id}
+                dataset={dataset}
+                sourceName={sourceLabel(dataset, dataset.sourceId ? sourceName.get(dataset.sourceId) : undefined)}
+              />
+            ))}
+          </div>
+        </QueryState>
+      </Frame>
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { AlertTriangle, Bot, Loader2, MessageSquare, User } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { EmptyState, StatusPill } from "@/components/ops";
 import { AssistantCitationList } from "./AssistantCitationList";
 import { AssistantToolTimeline } from "./AssistantToolTimeline";
 import type { LiveToolCall } from "@/hooks/api/useAssistant";
@@ -43,30 +43,29 @@ export function AssistantThread({
 
   if (isLoading) {
     return (
-      <div className="flex flex-1 items-center justify-center text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" />
+      <div className="flex flex-1 items-center justify-center text-fg-subtle">
+        <Loader2 className="size-4 animate-spin" />
       </div>
     );
   }
 
   if (messages.length === 0 && !pending && !pendingUser) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
-        <MessageSquare className="h-8 w-8 text-muted-foreground" />
-        <h3 className="text-sm font-medium">Ask about this workspace</h3>
-        <p className="max-w-md text-xs text-muted-foreground">
-          The assistant runs on the model you registered — nothing leaves your infrastructure when that model is
-          self-hosted. It has no platform tools connected yet, so it answers from what you tell it.
-        </p>
-        {/* a first message that never opened a session lands here, with nothing else
-            on screen to carry the reason it failed */}
-        {error && <ErrorBanner className="mt-2 max-w-md text-left">{error}</ErrorBanner>}
+      <div className="flex flex-1 flex-col items-center justify-center p-6">
+        <EmptyState
+          icon={<MessageSquare />}
+          title="Ask about this workspace"
+          description="The assistant runs on the model you registered — nothing leaves your infrastructure when that model is self-hosted. It has no platform tools connected yet, so it answers from what you tell it."
+          // a first message that never opened a session lands here, with nothing else
+          // on screen to carry the reason it failed
+          action={error ? <ErrorBanner className="max-w-md text-left">{error}</ErrorBanner> : undefined}
+        />
       </div>
     );
   }
 
   return (
-    <div className="flex-1 space-y-4 overflow-y-auto p-6">
+    <div className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
       {messages.map((message) => (
         <MessageRow key={message.id} message={message} />
       ))}
@@ -80,12 +79,12 @@ export function AssistantThread({
       {streamingText && (
         <Bubble role="assistant">
           {streamingText}
-          <span className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-primary align-middle" />
+          <span className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-fg-subtle align-middle" />
         </Bubble>
       )}
       {pending && !streamingText && !(liveToolCalls && liveToolCalls.length > 0) && (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        <div className="flex items-center gap-2 pl-10 text-xs text-fg-subtle">
+          <Loader2 className="size-3.5 animate-spin" />
           Thinking — a local model can take a while on the first token.
         </div>
       )}
@@ -99,11 +98,11 @@ function ErrorBanner({ children, className }: { children: React.ReactNode; class
   return (
     <div
       className={cn(
-        "flex items-start gap-2 rounded-md border border-destructive/60 bg-destructive/10 p-3 text-xs text-destructive",
+        "flex items-start gap-2 rounded-md bg-error/12 px-3 py-2 text-xs text-error",
         className,
       )}
     >
-      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
       <span>{children}</span>
     </div>
   );
@@ -117,13 +116,9 @@ function MessageRow({ message }: { message: AssistantMessage }) {
       timestamp={message.createdAt}
       badge={
         message.finishReason === "length" ? (
-          <Badge variant="outline" className="border-warn text-warn">
-            truncated
-          </Badge>
+          <StatusPill status="warn">truncated</StatusPill>
         ) : message.finishReason === "aborted" ? (
-          <Badge variant="outline" className="border-warn text-warn">
-            stopped
-          </Badge>
+          <StatusPill status="warn">stopped</StatusPill>
         ) : null
       }
       footer={
@@ -138,7 +133,7 @@ function MessageRow({ message }: { message: AssistantMessage }) {
         ) : message.toolCalls.length === 0 ? (
           // PLAN_9 risk register: an answer with no tool call is the model talking
           // from memory, and the UI must not let that pass for evidence
-          <p className="text-[11px] text-muted-foreground">Answered without reading any live data.</p>
+          <p className="text-[11px] text-fg-subtle">Answered without reading any live data.</p>
         ) : null
       }
     >
@@ -172,26 +167,33 @@ function Bubble({
     <div className="flex gap-3">
       <div
         className={cn(
-          "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border",
-          isUser ? "border-border/60 bg-muted" : "border-primary/40 bg-primary/10 text-primary",
+          "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border border-border",
+          isUser ? "bg-elev-3 text-muted-foreground" : "bg-elev-2 text-fg-subtle",
         )}
       >
-        <Icon className="h-3.5 w-3.5" />
+        <Icon className="size-3.5" />
       </div>
-      <div className="min-w-0 flex-1 space-y-1">
+      <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-medium">{isUser ? "You" : "Assistant"}</span>
+          <span className="text-xs font-medium text-foreground">{isUser ? "You" : "Assistant"}</span>
           {timestamp && (
-            <span className="text-[11px] text-muted-foreground">
+            <span className="tabular-nums text-[11px] text-fg-subtle">
               {new Date(timestamp).toLocaleTimeString()}
             </span>
           )}
           {badge}
         </div>
         {before}
-        <p className="whitespace-pre-wrap break-words text-sm text-foreground">{children}</p>
+        <div
+          className={cn(
+            "rounded-lg border border-border px-3.5 py-2.5",
+            isUser ? "bg-elev-3" : "bg-elev-2",
+          )}
+        >
+          <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-foreground">{children}</p>
+        </div>
         {after}
-        {footer && <p className="text-[11px] text-muted-foreground">{footer}</p>}
+        {footer && <p className="tabular-nums text-[11px] text-fg-subtle">{footer}</p>}
       </div>
     </div>
   );

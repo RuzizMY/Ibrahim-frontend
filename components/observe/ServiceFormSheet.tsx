@@ -24,6 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isApiError } from "@/lib/api";
 import {
@@ -43,6 +44,13 @@ import {
 } from "@/components/observe/MetricsEditor";
 import { reflowPanels } from "@/components/observe/panel-utils";
 import {
+  RuleSectionHeader,
+  fieldCls as field,
+  helpCls,
+  lblCls as lbl,
+  sectionCls,
+} from "@/components/alerts/rule-shared";
+import {
   EMPTY_DASHBOARD,
   HTTP_METHODS,
   OBSERVE_ENVIRONMENTS,
@@ -58,6 +66,9 @@ import type {
   ScrapeAuth,
   ScrapeConfigInput,
 } from "@/lib/api/endpoints/observe";
+
+/** Inline code inside help text — the only mono on this sheet. */
+const codeCls = "font-mono text-muted-foreground";
 
 const DRIVERS: Array<{ value: EditableScrapeDriver; label: string; hint: string }> = [
   {
@@ -356,9 +367,6 @@ export function ServiceFormSheet({
     }
   }
 
-  const field = "space-y-1.5";
-  const lbl = "text-xs font-semibold text-muted-foreground";
-
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       {/* wider than the default sheet — the mapping editor needs the room */}
@@ -366,7 +374,7 @@ export function ServiceFormSheet({
         side="right"
         className="w-full gap-0 p-0 sm:max-w-2xl data-[side=right]:sm:max-w-2xl"
       >
-        <SheetHeader className="border-b border-border/60 px-6 py-4 pr-12">
+        <SheetHeader className="border-b border-border px-6 py-4 pr-12">
           <SheetTitle>{isEdit ? "Edit service" : "Add service"}</SheetTitle>
           <SheetDescription>
             {isEdit
@@ -375,315 +383,323 @@ export function ServiceFormSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="flex-1 overflow-y-auto px-6 py-4 grid gap-4 content-start">
+        <div className="grid flex-1 content-start gap-3 overflow-y-auto px-6 py-4">
           {/* ── Template (create only — editing has its own apply-template flow) ── */}
           {!isEdit && (
-            <div className="space-y-2 rounded-lg border border-border/60 p-3">
-              <div>
-                <Label className="text-xs font-semibold text-muted-foreground">Template</Label>
-                <p className="text-[11px] text-muted-foreground/70">
-                  Seeds metrics, panels and SLO for a known exporter. Everything stays editable
-                  afterwards.
-                </p>
-              </div>
+            <div className={sectionCls}>
+              <RuleSectionHeader
+                title="Template"
+                help="Seeds metrics, panels and SLO for a known exporter. Everything stays editable afterwards."
+              />
               <TemplatePicker value={templateId} onSelect={setTemplateId} />
-              {template.isFetching && (
-                <p className="text-[11px] text-muted-foreground">Loading template…</p>
-              )}
+              {template.isFetching && <p className={helpCls}>Loading template…</p>}
               {loaded && (
-                <p className="text-[11px] text-muted-foreground">
+                <p className="tabular-nums text-[11px] text-muted-foreground">
                   Requires {loaded.requires}. {dashboard.panels.length} panels will be created.
                 </p>
               )}
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className={sectionCls}>
+            <RuleSectionHeader title="Service" meta={form.env} />
+            <div className="grid grid-cols-2 gap-4">
+              <div className={field}>
+                <Label className={lbl}>Name</Label>
+                <Input
+                  placeholder="checkout-api"
+                  value={form.name}
+                  onChange={(e) => set("name", e.target.value)}
+                />
+              </div>
+              <div className={field}>
+                <Label className={lbl}>Environment</Label>
+                <Select
+                  value={form.env}
+                  onValueChange={(v) => set("env", (v as ObserveEnvironment) ?? "production")}
+                >
+                  <SelectTrigger className="text-xs">
+                    <SelectValue placeholder="Environment" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {OBSERVE_ENVIRONMENTS.map((env) => (
+                      <SelectItem key={env} value={env}>
+                        {env}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
             <div className={field}>
-              <Label className={lbl}>Name</Label>
+              <Label className={lbl}>Team (optional)</Label>
               <Input
-                placeholder="checkout-api"
-                value={form.name}
-                onChange={(e) => set("name", e.target.value)}
+                placeholder="payments"
+                value={form.team}
+                onChange={(e) => set("team", e.target.value)}
               />
             </div>
+          </div>
+
+          <div className={sectionCls}>
+            <RuleSectionHeader title="Source" meta={form.driver} />
+            {/* ── Driver ── */}
             <div className={field}>
-              <Label className={lbl}>Environment</Label>
+              <Label className={lbl}>Source type</Label>
               <Select
-                value={form.env}
-                onValueChange={(v) => set("env", (v as ObserveEnvironment) ?? "production")}
+                value={form.driver}
+                onValueChange={(v) => {
+                  const next = (v as EditableScrapeDriver) ?? "prometheus";
+                  if (next === form.driver) return;
+                  set("driver", next);
+                  // expressions are driver-specific — a series name is not a PromQL
+                  // expression — so a driver switch clears the template and metrics
+                  setTemplateId(null);
+                  setEntries([]);
+                  setDashboard(EMPTY_DASHBOARD);
+                }}
               >
-                <SelectTrigger>
-                  <SelectValue placeholder="Environment" />
+                <SelectTrigger className="text-xs">
+                  <SelectValue placeholder="Source type" />
                 </SelectTrigger>
                 <SelectContent>
-                  {OBSERVE_ENVIRONMENTS.map((env) => (
-                    <SelectItem key={env} value={env}>
-                      {env}
+                  {DRIVERS.map((d) => (
+                    <SelectItem key={d.value} value={d.value}>
+                      {d.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              <p className={cn(helpCls, "leading-relaxed")}>{driver.hint}</p>
+              {isEdit && service?.scrape?.type !== form.driver && (
+                <div className="flex items-start gap-2 rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                  <span>Changing the source type clears this service&apos;s metrics and panels — they are
+                  written against the old driver&apos;s expressions.</span>
+                </div>
+              )}
             </div>
-          </div>
 
-          <div className={field}>
-            <Label className={lbl}>Team (optional)</Label>
-            <Input
-              placeholder="payments"
-              value={form.team}
-              onChange={(e) => set("team", e.target.value)}
-            />
-          </div>
-
-          {/* ── Driver ── */}
-          <div className={field}>
-            <Label className={lbl}>Source type</Label>
-            <Select
-              value={form.driver}
-              onValueChange={(v) => {
-                const next = (v as EditableScrapeDriver) ?? "prometheus";
-                if (next === form.driver) return;
-                set("driver", next);
-                // expressions are driver-specific — a series name is not a PromQL
-                // expression — so a driver switch clears the template and metrics
-                setTemplateId(null);
-                setEntries([]);
-                setDashboard(EMPTY_DASHBOARD);
-              }}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Source type" />
-              </SelectTrigger>
-              <SelectContent>
-                {DRIVERS.map((d) => (
-                  <SelectItem key={d.value} value={d.value}>
-                    {d.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-[11px] text-muted-foreground/70 leading-relaxed">{driver.hint}</p>
-            {isEdit && service?.scrape?.type !== form.driver && (
-              <p className="text-[11px] text-warn">
-                Changing the source type clears this service&apos;s metrics and panels — they are
-                written against the old driver&apos;s expressions.
-              </p>
-            )}
-          </div>
-
-          {/* ── Target ── */}
-          {isUrlTarget ? (
-            <>
-              <div className="grid grid-cols-3 gap-4">
-                <div className={cn(field, "col-span-2")}>
-                  <Label className={lbl}>
-                    {form.driver === "promql"
-                      ? "Query API base URL"
-                      : form.driver === "http"
-                        ? "URL to check"
-                        : "Metrics URL"}
-                  </Label>
-                  <Input
-                    placeholder={
-                      form.driver === "promql"
-                        ? "https://prometheus.internal"
+            {/* ── Target ── */}
+            {isUrlTarget ? (
+              <>
+                <div className="grid grid-cols-3 gap-4">
+                  <div className={cn(field, "col-span-2")}>
+                    <Label className={lbl}>
+                      {form.driver === "promql"
+                        ? "Query API base URL"
                         : form.driver === "http"
-                          ? "https://example.com"
-                          : "http://svc:9090/metrics"
-                    }
-                    value={form.scrapeUrl}
-                    onChange={(e) => set("scrapeUrl", e.target.value)}
-                  />
-                  {form.driver === "promql" && (
-                    <p className="text-[11px] text-muted-foreground/70">
-                      <code>/api/v1/query</code> is appended per metric.
-                    </p>
-                  )}
-                </div>
-                <div className={field}>
-                  <Label className={lbl}>Interval (s)</Label>
-                  <Input
-                    type="number"
-                    min={5}
-                    max={3600}
-                    value={form.intervalSeconds}
-                    onChange={(e) => set("intervalSeconds", e.target.value)}
-                  />
-                </div>
-              </div>
-
-              {/* ── Probe options ── */}
-              {isProbe && (
-                <>
-                  <div className="grid grid-cols-4 gap-4">
-                    <div className={field}>
-                      <Label className={lbl}>Method</Label>
-                      <Select
-                        value={form.method}
-                        onValueChange={(v) => set("method", (v as ProbeMethod) ?? "GET")}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Method" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {HTTP_METHODS.map((mth) => (
-                            <SelectItem key={mth} value={mth}>
-                              {mth}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className={field}>
-                      <Label className={lbl}>Expected status</Label>
-                      <Input
-                        placeholder="2xx"
-                        value={form.expectStatus}
-                        onChange={(e) => set("expectStatus", e.target.value)}
-                      />
-                    </div>
-                    <div className={cn(field, "col-span-2")}>
-                      <Label className={lbl}>Body must contain (optional)</Label>
-                      <Input
-                        placeholder="Sign in"
-                        value={form.contentMatch}
-                        onChange={(e) => set("contentMatch", e.target.value)}
-                      />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-4 gap-4 -mt-2">
-                    <div className={field}>
-                      <Label className={lbl}>Timeout (ms)</Label>
-                      <Input
-                        type="number"
-                        min={500}
-                        max={60000}
-                        value={form.timeoutMs}
-                        onChange={(e) => set("timeoutMs", e.target.value)}
-                      />
-                    </div>
-                    <p className="col-span-3 text-[11px] text-muted-foreground/70 self-center">
-                      A failing check is recorded as <code>probe.down</code>, not as a broken scrape
-                      — an outage shows up on the chart. <code>2xx</code>, <code>200</code>,{" "}
-                      <code>200-299</code> and comma lists are all valid expected statuses.
-                    </p>
-                  </div>
-                </>
-              )}
-            </>
-          ) : (
-            <>
-              <div className="grid grid-cols-3 gap-4">
-                <div className={cn(field, "col-span-2")}>
-                  <Label className={lbl}>Elasticsearch data source</Label>
-                  <Select value={form.sourceId} onValueChange={(v) => set("sourceId", v ?? "")}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select a source" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(sources.data?.items ?? []).map((s) => (
-                        <SelectItem key={s.id} value={s.id}>
-                          {s.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {!sources.isLoading && (sources.data?.items ?? []).length === 0 && (
-                    <p className="text-[11px] text-warn">
-                      No Elasticsearch data sources yet — add one under Data Sources first.
-                    </p>
-                  )}
-                </div>
-                <div className={field}>
-                  <Label className={lbl}>Interval (s)</Label>
-                  <Input
-                    type="number"
-                    min={5}
-                    max={3600}
-                    value={form.intervalSeconds}
-                    onChange={(e) => set("intervalSeconds", e.target.value)}
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className={field}>
-                  <Label className={lbl}>Index / pattern</Label>
-                  <Input
-                    placeholder="metrics-checkout-*"
-                    value={form.index}
-                    onChange={(e) => set("index", e.target.value)}
-                  />
-                </div>
-                <div className={field}>
-                  <Label className={lbl}>Time field</Label>
-                  <Input
-                    placeholder="@timestamp"
-                    value={form.timeField}
-                    onChange={(e) => set("timeField", e.target.value)}
-                  />
-                </div>
-              </div>
-            </>
-          )}
-
-          {/* ── Auth (HTTP drivers only) ── */}
-          {isUrlTarget && (
-            <div className="grid grid-cols-3 gap-4">
-              <div className={field}>
-                <Label className={lbl}>Auth</Label>
-                <Select
-                  value={form.authType}
-                  onValueChange={(v) => {
-                    set("authType", (v as ScrapeAuth["type"]) ?? "none");
-                    set("authSecret", "");
-                  }}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Auth" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">none</SelectItem>
-                    <SelectItem value="bearer">bearer token</SelectItem>
-                    <SelectItem value="basic">basic</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              {form.authType === "bearer" && (
-                <div className={cn(field, "col-span-2")}>
-                  <Label className={lbl}>Token</Label>
-                  <Input
-                    type="password"
-                    placeholder={
-                      secretKept ? "leave blank to keep the stored token" : "stored encrypted, never returned"
-                    }
-                    value={form.authSecret}
-                    onChange={(e) => set("authSecret", e.target.value)}
-                  />
-                </div>
-              )}
-              {form.authType === "basic" && (
-                <>
-                  <div className={field}>
-                    <Label className={lbl}>Username</Label>
+                          ? "URL to check"
+                          : "Metrics URL"}
+                    </Label>
                     <Input
-                      value={form.authUsername}
-                      onChange={(e) => set("authUsername", e.target.value)}
+                      placeholder={
+                        form.driver === "promql"
+                          ? "https://prometheus.internal"
+                          : form.driver === "http"
+                            ? "https://example.com"
+                            : "http://svc:9090/metrics"
+                      }
+                      value={form.scrapeUrl}
+                      onChange={(e) => set("scrapeUrl", e.target.value)}
+                    />
+                    {form.driver === "promql" && (
+                      <p className={helpCls}>
+                        <code className={codeCls}>/api/v1/query</code> is appended per metric.
+                      </p>
+                    )}
+                  </div>
+                  <div className={field}>
+                    <Label className={lbl}>Interval (s)</Label>
+                    <Input
+                      type="number"
+                      className="tabular-nums"
+                      min={5}
+                      max={3600}
+                      value={form.intervalSeconds}
+                      onChange={(e) => set("intervalSeconds", e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                {/* ── Probe options ── */}
+                {isProbe && (
+                  <>
+                    <div className="grid grid-cols-4 gap-4">
+                      <div className={field}>
+                        <Label className={lbl}>Method</Label>
+                        <Select
+                          value={form.method}
+                          onValueChange={(v) => set("method", (v as ProbeMethod) ?? "GET")}
+                        >
+                          <SelectTrigger className="text-xs">
+                            <SelectValue placeholder="Method" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {HTTP_METHODS.map((mth) => (
+                              <SelectItem key={mth} value={mth}>
+                                {mth}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className={field}>
+                        <Label className={lbl}>Expected status</Label>
+                        <Input
+                          placeholder="2xx"
+                          value={form.expectStatus}
+                          onChange={(e) => set("expectStatus", e.target.value)}
+                        />
+                      </div>
+                      <div className={cn(field, "col-span-2")}>
+                        <Label className={lbl}>Body must contain (optional)</Label>
+                        <Input
+                          placeholder="Sign in"
+                          value={form.contentMatch}
+                          onChange={(e) => set("contentMatch", e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-4 gap-4">
+                      <div className={field}>
+                        <Label className={lbl}>Timeout (ms)</Label>
+                        <Input
+                          type="number"
+                          className="tabular-nums"
+                          min={500}
+                          max={60000}
+                          value={form.timeoutMs}
+                          onChange={(e) => set("timeoutMs", e.target.value)}
+                        />
+                      </div>
+                      <p className={cn(helpCls, "col-span-3 self-center")}>
+                        A failing check is recorded as <code className={codeCls}>probe.down</code>, not
+                        as a broken scrape — an outage shows up on the chart.{" "}
+                        <code className={codeCls}>2xx</code>, <code className={codeCls}>200</code>,{" "}
+                        <code className={codeCls}>200-299</code> and comma lists are all valid expected
+                        statuses.
+                      </p>
+                    </div>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="grid grid-cols-3 gap-4">
+                  <div className={cn(field, "col-span-2")}>
+                    <Label className={lbl}>Elasticsearch data source</Label>
+                    <Select value={form.sourceId} onValueChange={(v) => set("sourceId", v ?? "")}>
+                      <SelectTrigger className="text-xs">
+                        <SelectValue placeholder="Select a source" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(sources.data?.items ?? []).map((s) => (
+                          <SelectItem key={s.id} value={s.id}>
+                            {s.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {!sources.isLoading && (sources.data?.items ?? []).length === 0 && (
+                      <div className="flex items-start gap-2 rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
+                        <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                        <span>No Elasticsearch data sources yet — add one under Data Sources first.</span>
+                      </div>
+                    )}
+                  </div>
+                  <div className={field}>
+                    <Label className={lbl}>Interval (s)</Label>
+                    <Input
+                      type="number"
+                      className="tabular-nums"
+                      min={5}
+                      max={3600}
+                      value={form.intervalSeconds}
+                      onChange={(e) => set("intervalSeconds", e.target.value)}
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className={field}>
+                    <Label className={lbl}>Index / pattern</Label>
+                    <Input
+                      placeholder="metrics-checkout-*"
+                      value={form.index}
+                      onChange={(e) => set("index", e.target.value)}
                     />
                   </div>
                   <div className={field}>
-                    <Label className={lbl}>Password</Label>
+                    <Label className={lbl}>Time field</Label>
+                    <Input
+                      placeholder="@timestamp"
+                      value={form.timeField}
+                      onChange={(e) => set("timeField", e.target.value)}
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* ── Auth (HTTP drivers only) ── */}
+            {isUrlTarget && (
+              <div className="grid grid-cols-3 gap-4">
+                <div className={field}>
+                  <Label className={lbl}>Auth</Label>
+                  <Select
+                    value={form.authType}
+                    onValueChange={(v) => {
+                      set("authType", (v as ScrapeAuth["type"]) ?? "none");
+                      set("authSecret", "");
+                    }}
+                  >
+                    <SelectTrigger className="text-xs">
+                      <SelectValue placeholder="Auth" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">none</SelectItem>
+                      <SelectItem value="bearer">bearer token</SelectItem>
+                      <SelectItem value="basic">basic</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {form.authType === "bearer" && (
+                  <div className={cn(field, "col-span-2")}>
+                    <Label className={lbl}>Token</Label>
                     <Input
                       type="password"
-                      placeholder={secretKept ? "leave blank to keep" : undefined}
+                      placeholder={
+                        secretKept ? "leave blank to keep the stored token" : "stored encrypted, never returned"
+                      }
                       value={form.authSecret}
                       onChange={(e) => set("authSecret", e.target.value)}
                     />
                   </div>
-                </>
-              )}
-            </div>
-          )}
+                )}
+                {form.authType === "basic" && (
+                  <>
+                    <div className={field}>
+                      <Label className={lbl}>Username</Label>
+                      <Input
+                        value={form.authUsername}
+                        onChange={(e) => set("authUsername", e.target.value)}
+                      />
+                    </div>
+                    <div className={field}>
+                      <Label className={lbl}>Password</Label>
+                      <Input
+                        type="password"
+                        placeholder={secretKept ? "leave blank to keep" : undefined}
+                        value={form.authSecret}
+                        onChange={(e) => set("authSecret", e.target.value)}
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
 
           {/* ── Metrics ── */}
           <MetricsEditor
@@ -693,57 +709,68 @@ export function ServiceFormSheet({
             optional={!metricsRequired}
           />
           {mappedCount === 0 && metricsRequired && (
-            <p className="text-[11px] text-warn -mt-2">
-              Map at least one metric — an unmapped service records nothing.
-            </p>
+            <div className="flex items-start gap-2 rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+              <span>Map at least one metric — an unmapped service records nothing.</span>
+            </div>
           )}
 
-          <div className="grid grid-cols-4 gap-4">
-            <div className={field}>
-              <Label className={lbl}>P95 (ms)</Label>
-              <Input
-                type="number"
-                value={form.p95LatencyMs}
-                onChange={(e) => set("p95LatencyMs", e.target.value)}
-              />
-            </div>
-            <div className={field}>
-              <Label className={lbl}>Error %</Label>
-              <Input
-                type="number"
-                value={form.errorRatePct}
-                onChange={(e) => set("errorRatePct", e.target.value)}
-              />
-            </div>
-            <div className={field}>
-              <Label className={lbl}>Uptime %</Label>
-              <Input
-                type="number"
-                value={form.uptimePct}
-                onChange={(e) => set("uptimePct", e.target.value)}
-              />
-            </div>
-            <div className={field}>
-              <Label className={lbl}>Retention (d)</Label>
-              <Input
-                type="number"
-                min={1}
-                max={3650}
-                value={form.retentionDays}
-                onChange={(e) => set("retentionDays", e.target.value)}
-              />
+          <div className={sectionCls}>
+            <RuleSectionHeader title="SLO & retention" />
+            <div className="grid grid-cols-4 gap-4">
+              <div className={field}>
+                <Label className={lbl}>P95 (ms)</Label>
+                <Input
+                  type="number"
+                  className="tabular-nums"
+                  value={form.p95LatencyMs}
+                  onChange={(e) => set("p95LatencyMs", e.target.value)}
+                />
+              </div>
+              <div className={field}>
+                <Label className={lbl}>Error %</Label>
+                <Input
+                  type="number"
+                  className="tabular-nums"
+                  value={form.errorRatePct}
+                  onChange={(e) => set("errorRatePct", e.target.value)}
+                />
+              </div>
+              <div className={field}>
+                <Label className={lbl}>Uptime %</Label>
+                <Input
+                  type="number"
+                  className="tabular-nums"
+                  value={form.uptimePct}
+                  onChange={(e) => set("uptimePct", e.target.value)}
+                />
+              </div>
+              <div className={field}>
+                <Label className={lbl}>Retention (d)</Label>
+                <Input
+                  type="number"
+                  className="tabular-nums"
+                  min={1}
+                  max={3650}
+                  value={form.retentionDays}
+                  onChange={(e) => set("retentionDays", e.target.value)}
+                />
+              </div>
             </div>
           </div>
 
           {isError && (
-            <p className="text-xs text-destructive">
-              {(mutationError as Error)?.message ??
-                `Failed to ${isEdit ? "update" : "create"} service.`}
-            </p>
+            <div className="flex items-start gap-2 rounded-md bg-error/12 px-2.5 py-2 text-xs text-error">
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+              <span>
+                {(mutationError as Error)?.message ??
+                  `Failed to ${isEdit ? "update" : "create"} service.`}
+              </span>
+            </div>
           )}
         </div>
 
-        <SheetFooter className="flex-row justify-end gap-2 border-t border-border/60 px-6 py-4">
+        <SheetFooter className="flex-row justify-end gap-2 border-t border-border px-6 py-4">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>

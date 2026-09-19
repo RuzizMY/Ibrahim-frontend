@@ -9,18 +9,17 @@
 
 import { useState } from "react";
 import { CheckCheck, Grid3x3, MinusCircle, RotateCcw, Terminal } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { JsonViewer } from "@/components/ui/json-viewer";
-import { Separator } from "@/components/ui/separator";
+import { FilterChips, Meta, PanelHeader, Pill, StatusPill } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { useRetryTask, useSetTaskState, useTaskHistory, useTaskLogs } from "@/hooks/api/useWorkflows";
 import { isApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { DatasetPreview } from "./DatasetPreview";
 import { MappedGrid } from "./MappedGrid";
-import { RUN_STATUS_STYLE, formatDuration } from "./run-format";
-import { TASK_STATUS_ICON } from "./RunDag";
+import { formatDuration } from "./run-format";
+import { TASK_STATUS_ICON, statusWord, taskTone } from "./RunDag";
 import type { DataRef, TaskHistoryEntry, TaskRunStatus, TaskSpec, WorkflowTaskRun } from "@/lib/api/endpoints/workflows";
 
 /**
@@ -37,13 +36,13 @@ function outputRefOf(attempt: WorkflowTaskRun | undefined): DataRef | null {
 
 /**
  * Duration history as bars, newest right. The current run's bar is highlighted and
- * anything past twice the median is amber — that ratio is the whole reason to draw
+ * anything past twice the median is warn — that ratio is the whole reason to draw
  * this rather than print a number.
  */
 function DurationSparkline({ history, currentRunId }: { history: TaskHistoryEntry[]; currentRunId: string }) {
   const entries = [...history].reverse().filter((h) => h.durationMs !== null);
   if (entries.length < 2) {
-    return <p className="text-[11px] text-muted-foreground">Not enough history yet.</p>;
+    return <p className="text-[11px] text-fg-subtle">Not enough history yet.</p>;
   }
   const durations = entries.map((e) => e.durationMs ?? 0);
   const max = Math.max(...durations, 1);
@@ -52,7 +51,7 @@ function DurationSparkline({ history, currentRunId }: { history: TaskHistoryEntr
 
   return (
     <div className="space-y-1.5">
-      <div className="flex items-end gap-0.5 h-12">
+      <div className="flex h-12 items-end gap-[3px] border-b border-border">
         {entries.map((e) => {
           const d = e.durationMs ?? 0;
           const slow = median > 0 && d > median * 2;
@@ -62,20 +61,20 @@ function DurationSparkline({ history, currentRunId }: { history: TaskHistoryEntr
               title={`${e.status} · ${formatDuration(d)} · ${new Date(e.createdAt).toLocaleString()}`}
               style={{ height: `${Math.max(6, (d / max) * 100)}%` }}
               className={cn(
-                "flex-1 min-w-[3px] rounded-t-sm",
+                "min-w-[3px] flex-1 rounded-t-[2px]",
                 e.runId === currentRunId
                   ? "bg-primary"
                   : e.status === "error"
-                    ? "bg-destructive/70"
+                    ? "bg-error/70"
                     : slow
-                      ? "bg-warn/80"
-                      : "bg-muted-foreground/40",
+                      ? "bg-warn/70"
+                      : "bg-fg-subtle/40",
               )}
             />
           );
         })}
       </div>
-      <p className="text-[11px] text-muted-foreground">
+      <p className="tabular-nums text-[11px] text-fg-subtle">
         Median {formatDuration(median)} over {entries.length} attempts · slowest {formatDuration(max)}
       </p>
     </div>
@@ -133,182 +132,169 @@ export function TaskDetailPanel({
     }
   }
 
+  const tone = taskTone(status);
+
   return (
-    <div className="p-4 space-y-4">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            {TASK_STATUS_ICON[status] ?? TASK_STATUS_ICON.pending}
-            <h3 className="text-sm font-semibold truncate">{task.name}</h3>
+    <div className="text-[13px]">
+      <div className="space-y-3 p-3 sm:p-4">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              {TASK_STATUS_ICON[status] ?? TASK_STATUS_ICON.pending}
+              <h3 className="truncate text-sm font-semibold">{task.name}</h3>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <StatusPill status={tone}>{statusWord(status)}</StatusPill>
+              <Pill className="py-0 text-[11px] leading-5">{task.id}</Pill>
+              {manual && <StatusPill status="info">set by hand</StatusPill>}
+              {task.executor && task.executor.kind !== "inline" && (
+                <Pill className="py-0 text-[11px] leading-5">
+                  {task.executor.kind === "node"
+                    ? `node ${task.executor.roleTag ?? task.executor.nodeId?.slice(0, 8) ?? ""}`
+                    : task.executor.kind}
+                </Pill>
+              )}
+              {task.pool && <Pill className="py-0 text-[11px] leading-5">pool {task.pool}</Pill>}
+              {outputRef && <Pill className="py-0 text-[11px] leading-5">output in storage</Pill>}
+              {latest?.reusedFromRunId && (
+                <button
+                  className="text-[11px] text-primary hover:underline"
+                  onClick={() => onOpenRun(latest.reusedFromRunId!)}
+                >
+                  reused from prior run
+                </button>
+              )}
+            </div>
           </div>
-          <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-            <Badge variant="outline" className="font-mono text-[10px]">
-              {task.id}
-            </Badge>
-            <Badge variant="outline" className={cn("text-[10px]", RUN_STATUS_STYLE[status] ?? "border-border")}>
-              {status}
-            </Badge>
-            {manual && (
-              <Badge variant="outline" className="border-primary text-primary text-[10px]">
-                set by hand
-              </Badge>
-            )}
-            {task.executor && task.executor.kind !== "inline" && (
-              <Badge variant="outline" className="border-violet-500 text-violet-500 text-[10px]">
-                {task.executor.kind === "node"
-                  ? `node ${task.executor.roleTag ?? task.executor.nodeId?.slice(0, 8) ?? ""}`
-                  : task.executor.kind}
-              </Badge>
-            )}
-            {task.pool && (
-              <Badge variant="outline" className="text-[10px]">
-                pool {task.pool}
-              </Badge>
-            )}
-            {outputRef && (
-              <Badge variant="outline" className="border-sky-500 text-sky-500 text-[10px]">
-                output in storage
-              </Badge>
-            )}
-            {latest?.reusedFromRunId && (
-              <button
-                className="text-[10px] text-sky-500 underline"
-                onClick={() => onOpenRun(latest.reusedFromRunId!)}
-              >
-                reused from prior run
-              </button>
-            )}
+          <div className="shrink-0 text-right">
+            <p className="text-sm font-semibold tabular-nums text-foreground">{formatDuration(latest?.durationMs)}</p>
+            <p className="tabular-nums text-[11px] text-fg-subtle">
+              {attempts.length} attempt{attempts.length === 1 ? "" : "s"}
+            </p>
           </div>
         </div>
-        <div className="text-right shrink-0">
-          <p className="text-sm font-mono">{formatDuration(latest?.durationMs)}</p>
-          <p className="text-[10px] text-muted-foreground">
-            {attempts.length} attempt{attempts.length === 1 ? "" : "s"}
-          </p>
-        </div>
-      </div>
 
-      {latest?.error && (
-        <p className="rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs text-destructive font-mono break-words">
-          {latest.error}
-        </p>
-      )}
+        {latest?.error && (
+          <p className="break-words rounded-md bg-error/12 px-2.5 py-2 text-xs text-error">{latest.error}</p>
+        )}
 
-      {/* interventions — disabled while the scheduler still owns the run */}
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" disabled={runActive || busy} onClick={handleRetry}>
-          <RotateCcw className="mr-2 h-3.5 w-3.5" />
-          Retry from here
-        </Button>
-        <Button variant="outline" size="sm" disabled={runActive || busy} onClick={() => handleState("mark-success")}>
-          <CheckCheck className="mr-2 h-3.5 w-3.5" />
-          Mark success
-        </Button>
-        <Button variant="outline" size="sm" disabled={runActive || busy} onClick={() => handleState("skip")}>
-          <MinusCircle className="mr-2 h-3.5 w-3.5" />
-          Skip
-        </Button>
-      </div>
-      {runActive && (
-        <p className="text-[11px] text-muted-foreground">
-          The run is still active — cancel it before setting a task state by hand.
-        </p>
-      )}
-
-      <Separator />
-
-      <div className="space-y-2">
-        <p className="text-xs font-medium">Duration history</p>
-        <DurationSparkline history={history.data?.items ?? []} currentRunId={runId} />
-      </div>
-
-      <Separator />
-
-      <div className="flex items-center gap-2">
-        <Button
-          variant={tab === "logs" ? "default" : "ghost"}
-          size="sm"
-          className="h-7"
-          onClick={() => setTab("logs")}
-        >
-          <Terminal className="mr-2 h-3.5 w-3.5" />
-          Log
-        </Button>
-        <Button
-          variant={tab === "output" ? "default" : "ghost"}
-          size="sm"
-          className="h-7"
-          onClick={() => setTab("output")}
-        >
-          Output
-        </Button>
-        {mapped && (
-          <Button
-            variant={tab === "instances" ? "default" : "ghost"}
-            size="sm"
-            className="h-7"
-            onClick={() => setTab("instances")}
-          >
-            <Grid3x3 className="mr-2 h-3.5 w-3.5" />
-            Instances
+        {/* interventions — disabled while the scheduler still owns the run */}
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" disabled={runActive || busy} onClick={handleRetry}>
+            <RotateCcw className="size-3.5" />
+            Retry from here
           </Button>
+          <Button variant="outline" size="sm" disabled={runActive || busy} onClick={() => handleState("mark-success")}>
+            <CheckCheck className="size-3.5" />
+            Mark success
+          </Button>
+          <Button variant="outline" size="sm" disabled={runActive || busy} onClick={() => handleState("skip")}>
+            <MinusCircle className="size-3.5" />
+            Skip
+          </Button>
+        </div>
+        {runActive && (
+          <p className="text-[11px] text-fg-subtle">
+            The run is still active — cancel it before setting a task state by hand.
+          </p>
         )}
       </div>
 
-      {tab === "instances" ? (
-        <MappedGrid workflowId={workflowId} runId={runId} taskId={task.id} live={runActive} />
-      ) : tab === "logs" ? (
-        logs.isLoading ? (
-          <p className="text-xs text-muted-foreground">Loading log…</p>
-        ) : (logs.data?.items.length ?? 0) === 0 ? (
-          <p className="text-xs text-muted-foreground">This task emitted no log lines.</p>
+      <div className="space-y-3 border-t border-border p-3 sm:p-4">
+        <PanelHeader title="Duration history" meta="newest right" />
+        <DurationSparkline history={history.data?.items ?? []} currentRunId={runId} />
+      </div>
+
+      <FilterChips
+        className="border-t"
+        value={tab}
+        onChange={setTab}
+        options={[
+          {
+            value: "logs",
+            label: (
+              <>
+                <Terminal className="size-3" />
+                Log
+              </>
+            ),
+          },
+          { value: "output", label: "Output" },
+          ...(mapped
+            ? [
+                {
+                  value: "instances" as const,
+                  label: (
+                    <>
+                      <Grid3x3 className="size-3" />
+                      Instances
+                    </>
+                  ),
+                },
+              ]
+            : []),
+        ]}
+      />
+
+      <div className="p-3 sm:p-4">
+        {tab === "instances" ? (
+          <MappedGrid workflowId={workflowId} runId={runId} taskId={task.id} live={runActive} />
+        ) : tab === "logs" ? (
+          logs.isLoading ? (
+            <p className="text-xs text-fg-subtle">Loading log…</p>
+          ) : (logs.data?.items.length ?? 0) === 0 ? (
+            <p className="text-xs text-muted-foreground">This task emitted no log lines.</p>
+          ) : (
+            <div className="max-h-72 space-y-0.5 overflow-y-auto rounded-md border border-border bg-elev-2 p-2.5 font-mono text-[11px] leading-5">
+              {logs.data!.items.map((line, i) => (
+                <div key={`${line.ts}-${i}`} className="flex gap-2">
+                  <span className="shrink-0 tabular-nums text-fg-subtle">
+                    {new Date(line.ts).toLocaleTimeString()}
+                  </span>
+                  <span
+                    className={cn(
+                      "break-all text-foreground",
+                      line.stream === "stderr" && "text-error",
+                      line.stream === "system" && "text-fg-subtle",
+                    )}
+                  >
+                    {line.line}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )
+        ) : outputRef ? (
+          <DatasetPreview dataRef={outputRef} />
+        ) : latest?.output === null || latest?.output === undefined ? (
+          <p className="text-xs text-muted-foreground">
+            This task stored no output{status === "skipped" ? " — it was skipped" : ""}.
+          </p>
         ) : (
-          <div className="max-h-72 overflow-y-auto rounded-md border border-border bg-muted/30 p-2 font-mono text-[11px] space-y-0.5">
-            {logs.data!.items.map((line, i) => (
-              <div key={`${line.ts}-${i}`} className="flex gap-2">
-                <span className="text-muted-foreground shrink-0">
-                  {new Date(line.ts).toLocaleTimeString()}
-                </span>
-                <span
-                  className={cn(
-                    "break-all",
-                    line.stream === "stderr" && "text-destructive",
-                    line.stream === "system" && "text-muted-foreground",
-                  )}
-                >
-                  {line.line}
-                </span>
-              </div>
-            ))}
+          <div className="max-h-72 overflow-y-auto rounded-md border border-border bg-elev-2 p-2.5 text-xs">
+            <JsonViewer data={latest.output} />
           </div>
-        )
-      ) : outputRef ? (
-        <DatasetPreview dataRef={outputRef} />
-      ) : latest?.output === null || latest?.output === undefined ? (
-        <p className="text-xs text-muted-foreground">
-          This task stored no output{status === "skipped" ? " — it was skipped" : ""}.
-        </p>
-      ) : (
-        <div className="max-h-72 overflow-y-auto rounded-md border border-border bg-muted/30 p-2 text-xs">
-          <JsonViewer data={latest.output} />
-        </div>
-      )}
+        )}
+      </div>
 
       {attempts.length > 1 && (
-        <>
-          <Separator />
-          <div className="space-y-1">
-            <p className="text-xs font-medium">Attempts</p>
+        <div className="space-y-2 border-t border-border p-3 sm:p-4">
+          <PanelHeader title="Attempts" meta={attempts.length} />
+          <ul className="-mx-1 divide-y divide-border">
             {attempts.map((a) => (
-              <div key={a.id} className="flex items-center gap-2 text-[11px] font-mono text-muted-foreground">
-                <span className="w-6">#{a.attempt}</span>
-                <span className={cn("w-20", a.status === "error" && "text-destructive")}>{a.status}</span>
-                <span className="w-16">{formatDuration(a.durationMs)}</span>
-                <span className="truncate">{a.error ?? ""}</span>
-              </div>
+              <li key={a.id} className="flex h-9 items-center gap-3 px-1 text-xs">
+                <span className="w-6 shrink-0 tabular-nums text-fg-subtle">#{a.attempt}</span>
+                <StatusPill status={taskTone(a.status)} className="w-[74px] justify-center">
+                  {statusWord(a.status)}
+                </StatusPill>
+                <span className="w-14 shrink-0 tabular-nums text-muted-foreground">
+                  {formatDuration(a.durationMs)}
+                </span>
+                <Meta className="min-w-0 truncate" parts={[a.error ?? ""]} />
+              </li>
             ))}
-          </div>
-        </>
+          </ul>
+        </div>
       )}
     </div>
   );

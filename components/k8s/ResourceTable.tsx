@@ -41,9 +41,9 @@ const list = (row: ResourceSummary, key: string): string[] => {
 
 const imagesCell = (row: ResourceSummary): ReactNode => {
   const images = list(row, "images");
-  if (images.length === 0) return <span className="text-muted-foreground">—</span>;
+  if (images.length === 0) return <span className="text-fg-subtle">—</span>;
   return (
-    <span className="font-mono text-xs" title={images.join("\n")}>
+    <span className="tabular-nums text-xs text-muted-foreground" title={images.join("\n")}>
       {images[0]!.split("/").pop()}
       {images.length > 1 ? ` +${images.length - 1}` : ""}
     </span>
@@ -52,122 +52,122 @@ const imagesCell = (row: ResourceSummary): ReactNode => {
 
 const COLUMNS: Record<string, Column[]> = {
   pods: [
-    { key: "ready", label: "Ready", render: (r) => <span className="tabular-nums">{text(r, "ready")}</span> },
+    { key: "ready", label: "ready", render: (r) => <span className="tabular-nums">{text(r, "ready")}</span> },
     {
       key: "restarts",
-      label: "Restarts",
+      label: "restarts",
       render: (r) => {
         const n = num(r, "restarts");
         return <span className={cn("tabular-nums", n > 0 && "text-warn")}>{n}</span>;
       },
     },
-    { key: "node", label: "Node", render: (r) => <span className="font-mono text-xs">{text(r, "nodeName")}</span> },
-    { key: "ip", label: "IP", render: (r) => <span className="font-mono text-xs">{text(r, "podIP")}</span> },
+    { key: "node", label: "node", render: (r) => <span className="tabular-nums text-xs text-muted-foreground">{text(r, "nodeName")}</span> },
+    { key: "ip", label: "ip", render: (r) => <span className="tabular-nums text-xs text-muted-foreground">{text(r, "podIP")}</span> },
   ],
   deployments: [
-    { key: "ready", label: "Ready", render: (r) => <ReadyRatio ready={num(r, "readyReplicas")} want={num(r, "replicas")} /> },
-    { key: "updated", label: "Up-to-date", render: (r) => <span className="tabular-nums">{num(r, "updatedReplicas")}</span> },
-    { key: "available", label: "Available", render: (r) => <span className="tabular-nums">{num(r, "availableReplicas")}</span> },
-    { key: "images", label: "Image", render: imagesCell },
+    { key: "ready", label: "ready", render: (r) => <ReadyRatio ready={num(r, "readyReplicas")} want={num(r, "replicas")} /> },
+    { key: "updated", label: "up-to-date", render: (r) => <span className="tabular-nums">{num(r, "updatedReplicas")}</span> },
+    { key: "available", label: "available", render: (r) => <span className="tabular-nums">{num(r, "availableReplicas")}</span> },
+    { key: "images", label: "image", render: imagesCell },
   ],
   statefulsets: [
-    { key: "ready", label: "Ready", render: (r) => <ReadyRatio ready={num(r, "readyReplicas")} want={num(r, "replicas")} /> },
-    { key: "service", label: "Service", render: (r) => text(r, "serviceName") },
-    { key: "images", label: "Image", render: imagesCell },
+    { key: "ready", label: "ready", render: (r) => <ReadyRatio ready={num(r, "readyReplicas")} want={num(r, "replicas")} /> },
+    { key: "service", label: "service", render: (r) => text(r, "serviceName") },
+    { key: "images", label: "image", render: imagesCell },
   ],
   daemonsets: [
-    { key: "ready", label: "Ready", render: (r) => <ReadyRatio ready={num(r, "ready")} want={num(r, "desired")} /> },
-    { key: "available", label: "Available", render: (r) => <span className="tabular-nums">{num(r, "available")}</span> },
-    { key: "misscheduled", label: "Misscheduled", render: (r) => <span className="tabular-nums">{num(r, "misscheduled")}</span> },
-    { key: "images", label: "Image", render: imagesCell },
+    { key: "ready", label: "ready", render: (r) => <ReadyRatio ready={num(r, "ready")} want={num(r, "desired")} /> },
+    { key: "available", label: "available", render: (r) => <span className="tabular-nums">{num(r, "available")}</span> },
+    { key: "misscheduled", label: "misscheduled", render: (r) => <span className="tabular-nums">{num(r, "misscheduled")}</span> },
+    { key: "images", label: "image", render: imagesCell },
   ],
   replicasets: [
-    { key: "ready", label: "Ready", render: (r) => <ReadyRatio ready={num(r, "readyReplicas")} want={num(r, "replicas")} /> },
-    { key: "revision", label: "Revision", render: (r) => text(r, "revision") },
-    { key: "images", label: "Image", render: imagesCell },
+    { key: "ready", label: "ready", render: (r) => <ReadyRatio ready={num(r, "readyReplicas")} want={num(r, "replicas")} /> },
+    { key: "revision", label: "revision", render: (r) => text(r, "revision") },
+    { key: "images", label: "image", render: imagesCell },
   ],
   jobs: [
-    { key: "completions", label: "Completions", render: (r) => `${num(r, "succeeded")}/${text(r, "completions")}` },
-    { key: "failed", label: "Failed", render: (r) => <span className={cn("tabular-nums", num(r, "failed") > 0 && "text-destructive")}>{num(r, "failed")}</span> },
-    { key: "duration", label: "Started", render: (r) => relTime(r.detail.startTime as string | null) },
+    { key: "completions", label: "completions", render: (r) => `${num(r, "succeeded")}/${text(r, "completions")}` },
+    { key: "failed", label: "failed", render: (r) => <span className={cn("tabular-nums", num(r, "failed") > 0 && "text-error")}>{num(r, "failed")}</span> },
+    { key: "duration", label: "started", render: (r) => relTime(r.detail.startTime as string | null) },
   ],
   cronjobs: [
-    { key: "schedule", label: "Schedule", render: (r) => <span className="font-mono text-xs">{text(r, "schedule")}</span> },
-    { key: "last", label: "Last run", render: (r) => relTime(r.detail.lastScheduleTime as string | null) },
-    { key: "active", label: "Active", render: (r) => <span className="tabular-nums">{num(r, "activeJobs")}</span> },
+    { key: "schedule", label: "schedule", render: (r) => <code className="font-mono text-[11px]">{text(r, "schedule")}</code> },
+    { key: "last", label: "last run", render: (r) => relTime(r.detail.lastScheduleTime as string | null) },
+    { key: "active", label: "active", render: (r) => <span className="tabular-nums">{num(r, "activeJobs")}</span> },
   ],
   nodes: [
-    { key: "roles", label: "Roles", render: (r) => list(r, "roles").join(", ") || "worker" },
-    { key: "version", label: "Version", render: (r) => <span className="font-mono text-xs">{text(r, "kubeletVersion")}</span> },
-    { key: "ip", label: "Internal IP", render: (r) => <span className="font-mono text-xs">{text(r, "internalIP")}</span> },
-    { key: "os", label: "OS", render: (r) => <span className="text-xs text-muted-foreground">{text(r, "os")}</span> },
+    { key: "roles", label: "roles", render: (r) => list(r, "roles").join(", ") || "worker" },
+    { key: "version", label: "version", render: (r) => <span className="tabular-nums text-xs text-muted-foreground">{text(r, "kubeletVersion")}</span> },
+    { key: "ip", label: "internal ip", render: (r) => <span className="tabular-nums text-xs text-muted-foreground">{text(r, "internalIP")}</span> },
+    { key: "os", label: "os", render: (r) => <span className="text-xs text-muted-foreground">{text(r, "os")}</span> },
   ],
   services: [
-    { key: "type", label: "Type", render: (r) => text(r, "type") },
-    { key: "clusterIP", label: "Cluster IP", render: (r) => <span className="font-mono text-xs">{text(r, "clusterIP")}</span> },
-    { key: "external", label: "External", render: (r) => <span className="font-mono text-xs">{list(r, "externalIPs").join(", ") || "—"}</span> },
+    { key: "type", label: "type", render: (r) => text(r, "type") },
+    { key: "clusterIP", label: "cluster ip", render: (r) => <span className="tabular-nums text-xs text-muted-foreground">{text(r, "clusterIP")}</span> },
+    { key: "external", label: "external", render: (r) => <span className="tabular-nums text-xs text-muted-foreground">{list(r, "externalIPs").join(", ") || "—"}</span> },
     {
       key: "ports",
-      label: "Ports",
+      label: "ports",
       render: (r) => {
         const ports = (r.detail.ports as Array<{ port: number; protocol: string }> | undefined) ?? [];
-        return <span className="font-mono text-xs">{ports.map((p) => `${p.port}/${p.protocol}`).join(", ") || "—"}</span>;
+        return <span className="tabular-nums text-xs text-muted-foreground">{ports.map((p) => `${p.port}/${p.protocol}`).join(", ") || "—"}</span>;
       },
     },
   ],
   ingresses: [
-    { key: "class", label: "Class", render: (r) => text(r, "ingressClass") },
-    { key: "hosts", label: "Hosts", render: (r) => <span className="font-mono text-xs">{list(r, "hosts").join(", ") || "*"}</span> },
-    { key: "address", label: "Address", render: (r) => <span className="font-mono text-xs">{list(r, "address").join(", ") || "—"}</span> },
+    { key: "class", label: "class", render: (r) => text(r, "ingressClass") },
+    { key: "hosts", label: "hosts", render: (r) => <span className="tabular-nums text-xs text-muted-foreground">{list(r, "hosts").join(", ") || "*"}</span> },
+    { key: "address", label: "address", render: (r) => <span className="tabular-nums text-xs text-muted-foreground">{list(r, "address").join(", ") || "—"}</span> },
   ],
   persistentvolumeclaims: [
-    { key: "capacity", label: "Capacity", render: (r) => text(r, "capacity") },
-    { key: "class", label: "Storage class", render: (r) => text(r, "storageClass") },
-    { key: "volume", label: "Volume", render: (r) => <span className="font-mono text-xs">{text(r, "volumeName")}</span> },
+    { key: "capacity", label: "capacity", render: (r) => text(r, "capacity") },
+    { key: "class", label: "storage class", render: (r) => text(r, "storageClass") },
+    { key: "volume", label: "volume", render: (r) => <span className="tabular-nums text-xs text-muted-foreground">{text(r, "volumeName")}</span> },
   ],
   persistentvolumes: [
-    { key: "capacity", label: "Capacity", render: (r) => text(r, "capacity") },
-    { key: "claim", label: "Claim", render: (r) => <span className="font-mono text-xs">{text(r, "claim")}</span> },
-    { key: "reclaim", label: "Reclaim", render: (r) => text(r, "reclaimPolicy") },
+    { key: "capacity", label: "capacity", render: (r) => text(r, "capacity") },
+    { key: "claim", label: "claim", render: (r) => <span className="tabular-nums text-xs text-muted-foreground">{text(r, "claim")}</span> },
+    { key: "reclaim", label: "reclaim", render: (r) => text(r, "reclaimPolicy") },
   ],
   storageclasses: [
-    { key: "provisioner", label: "Provisioner", render: (r) => <span className="font-mono text-xs">{text(r, "provisioner")}</span> },
-    { key: "binding", label: "Binding", render: (r) => text(r, "volumeBindingMode") },
+    { key: "provisioner", label: "provisioner", render: (r) => <span className="tabular-nums text-xs text-muted-foreground">{text(r, "provisioner")}</span> },
+    { key: "binding", label: "binding", render: (r) => text(r, "volumeBindingMode") },
   ],
   horizontalpodautoscalers: [
-    { key: "target", label: "Target", render: (r) => <span className="font-mono text-xs">{text(r, "target")}</span> },
-    { key: "replicas", label: "Replicas", render: (r) => `${text(r, "currentReplicas")} → ${text(r, "desiredReplicas")}` },
-    { key: "bounds", label: "Min / Max", render: (r) => `${text(r, "minReplicas")} / ${text(r, "maxReplicas")}` },
+    { key: "target", label: "target", render: (r) => <span className="tabular-nums text-xs text-muted-foreground">{text(r, "target")}</span> },
+    { key: "replicas", label: "replicas", render: (r) => `${text(r, "currentReplicas")} → ${text(r, "desiredReplicas")}` },
+    { key: "bounds", label: "min / max", render: (r) => `${text(r, "minReplicas")} / ${text(r, "maxReplicas")}` },
   ],
   poddisruptionbudgets: [
-    { key: "min", label: "Min available", render: (r) => text(r, "minAvailable") },
-    { key: "healthy", label: "Healthy", render: (r) => <ReadyRatio ready={num(r, "currentHealthy")} want={num(r, "desiredHealthy")} /> },
-    { key: "allowed", label: "Disruptions", render: (r) => <span className="tabular-nums">{text(r, "disruptionsAllowed")}</span> },
+    { key: "min", label: "min available", render: (r) => text(r, "minAvailable") },
+    { key: "healthy", label: "healthy", render: (r) => <ReadyRatio ready={num(r, "currentHealthy")} want={num(r, "desiredHealthy")} /> },
+    { key: "allowed", label: "disruptions", render: (r) => <span className="tabular-nums">{text(r, "disruptionsAllowed")}</span> },
   ],
-  configmaps: [{ key: "keys", label: "Keys", render: (r) => <span className="tabular-nums">{list(r, "keys").length}</span> }],
+  configmaps: [{ key: "keys", label: "keys", render: (r) => <span className="tabular-nums">{list(r, "keys").length}</span> }],
   secrets: [
-    { key: "type", label: "Type", render: (r) => <span className="font-mono text-xs">{text(r, "type")}</span> },
+    { key: "type", label: "type", render: (r) => <span className="tabular-nums text-xs text-muted-foreground">{text(r, "type")}</span> },
     // values are redacted server-side; the count is the whole point of the column
-    { key: "keys", label: "Keys", render: (r) => <span className="tabular-nums">{list(r, "keys").length}</span> },
+    { key: "keys", label: "keys", render: (r) => <span className="tabular-nums">{list(r, "keys").length}</span> },
   ],
-  namespaces: [{ key: "phase", label: "Phase", render: (r) => text(r, "phase") }],
+  namespaces: [{ key: "phase", label: "phase", render: (r) => text(r, "phase") }],
   crds: [
-    { key: "group", label: "Group", render: (r) => <span className="font-mono text-xs">{text(r, "group")}</span> },
-    { key: "kind", label: "Kind", render: (r) => text(r, "kind") },
-    { key: "scope", label: "Scope", render: (r) => text(r, "scope") },
+    { key: "group", label: "group", render: (r) => <span className="tabular-nums text-xs text-muted-foreground">{text(r, "group")}</span> },
+    { key: "kind", label: "kind", render: (r) => text(r, "kind") },
+    { key: "scope", label: "scope", render: (r) => text(r, "scope") },
   ],
   events: [
-    { key: "reason", label: "Reason", render: (r) => text(r, "reason") },
+    { key: "reason", label: "reason", render: (r) => text(r, "reason") },
     {
       key: "object",
-      label: "Object",
+      label: "object",
       render: (r) => {
         const io = r.detail.involvedObject as { kind?: string; name?: string } | undefined;
-        return <span className="font-mono text-xs">{io?.kind ? `${io.kind}/${io.name}` : "—"}</span>;
+        return <span className="tabular-nums text-xs text-muted-foreground">{io?.kind ? `${io.kind}/${io.name}` : "—"}</span>;
       },
     },
-    { key: "message", label: "Message", className: "max-w-md", render: (r) => <span className="text-xs">{text(r, "message")}</span> },
-    { key: "count", label: "Count", render: (r) => <span className="tabular-nums">{text(r, "count")}</span> },
+    { key: "message", label: "message", className: "max-w-md", render: (r) => <span className="text-xs">{text(r, "message")}</span> },
+    { key: "count", label: "count", render: (r) => <span className="tabular-nums">{text(r, "count")}</span> },
   ],
 };
 
@@ -213,13 +213,13 @@ export function ResourceTable({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              {showNamespace && <TableHead>Namespace</TableHead>}
-              <TableHead>Status</TableHead>
+              <TableHead className="pl-4">name</TableHead>
+              {showNamespace && <TableHead>namespace</TableHead>}
+              <TableHead>status</TableHead>
               {extra.map((c) => (
                 <TableHead key={c.key}>{c.label}</TableHead>
               ))}
-              <TableHead className="text-right">Age</TableHead>
+              <TableHead className="pr-4 text-right">age</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -229,22 +229,22 @@ export function ResourceTable({
                 onClick={onSelect ? () => onSelect(row) : undefined}
                 className={cn(
                   onSelect && "cursor-pointer",
-                  selectedName === row.name && "bg-muted/50",
+                  selectedName === row.name && "bg-elev-3",
                 )}
               >
-                <TableCell className="font-medium">{row.name}</TableCell>
+                <TableCell className="pl-4 text-xs text-foreground">{row.name}</TableCell>
                 {showNamespace && (
-                  <TableCell className="text-muted-foreground">{row.namespace ?? "—"}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{row.namespace ?? "—"}</TableCell>
                 )}
                 <TableCell>
-                  <StatusBadge status={row.status} />
+                  <StatusBadge status={row.status} fixed />
                 </TableCell>
                 {extra.map((c) => (
-                  <TableCell key={c.key} className={c.className}>
+                  <TableCell key={c.key} className={cn("text-xs text-muted-foreground", c.className)}>
                     {c.render(row)}
                   </TableCell>
                 ))}
-                <TableCell className="text-right text-muted-foreground tabular-nums">{ageOf(row)}</TableCell>
+                <TableCell className="pr-4 text-right tabular-nums text-[11px] text-fg-subtle">{ageOf(row)}</TableCell>
               </TableRow>
             ))}
           </TableBody>

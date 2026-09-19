@@ -17,9 +17,8 @@ import {
   Sparkles,
   Stethoscope,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Panel, Pill, StatusPill, type Status } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
 import type {
@@ -55,11 +54,12 @@ const aiError = (err: unknown, fallback: string) => {
   }
 };
 
-function LabeledList({ label, tone, items }: { label: string; tone: string; items: string[] }) {
+/** One block of an AI answer — a chip names what kind of claim it is (fact · inference · recommendation). */
+function LabeledList({ label, tone, items }: { label: string; tone: Status; items: string[] }) {
   if (items.length === 0) return null;
   return (
-    <div className="space-y-1">
-      <span className={`text-[10px] font-semibold uppercase tracking-widest ${tone}`}>{label}</span>
+    <div className="space-y-1.5">
+      <StatusPill status={tone}>{label}</StatusPill>
       <ul className="space-y-1">
         {items.map((item, index) => (
           <li key={index} className="text-xs text-muted-foreground">
@@ -172,25 +172,19 @@ export function CaseAiPanel({ caseRow }: { caseRow: SupportCase }) {
       ai.triage.severity !== caseRow.severity);
 
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-sm">
-          <Sparkles className="h-4 w-4" />
-          AI analysis
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <Panel title="AI analysis" icon={<Sparkles />} meta="suggestions only">
+      <div className="space-y-4">
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" disabled={triage.isPending} onClick={() => void run(triage)}>
-            <ListChecks className="mr-1 h-3.5 w-3.5" />
+            <ListChecks className="size-3.5" />
             {triage.isPending ? "Triaging…" : "Triage"}
           </Button>
           <Button size="sm" variant="outline" disabled={summary.isPending} onClick={() => void run(summary)}>
-            <MessageSquareText className="mr-1 h-3.5 w-3.5" />
+            <MessageSquareText className="size-3.5" />
             {summary.isPending ? "Summarizing…" : "Summarize"}
           </Button>
           <Button size="sm" variant="outline" disabled={correlate.isPending} onClick={() => void run(correlate)}>
-            <Search className="mr-1 h-3.5 w-3.5" />
+            <Search className="size-3.5" />
             {correlate.isPending ? "Searching…" : "Find related"}
           </Button>
           <Button
@@ -199,7 +193,7 @@ export function CaseAiPanel({ caseRow }: { caseRow: SupportCase }) {
             disabled={investigate.isPending}
             onClick={() => void run(investigate, setInvestigation)}
           >
-            <Stethoscope className="mr-1 h-3.5 w-3.5" />
+            <Stethoscope className="size-3.5" />
             {investigate.isPending ? "Investigating…" : "Investigate"}
           </Button>
           {resolved && (
@@ -209,7 +203,7 @@ export function CaseAiPanel({ caseRow }: { caseRow: SupportCase }) {
               disabled={proposeKnowledge.isPending}
               onClick={() => void run(proposeKnowledge, () => setSavedKnowledge(false))}
             >
-              <BookOpen className="mr-1 h-3.5 w-3.5" />
+              <BookOpen className="size-3.5" />
               {proposeKnowledge.isPending ? "Drafting…" : "Propose article"}
             </Button>
           )}
@@ -225,27 +219,27 @@ export function CaseAiPanel({ caseRow }: { caseRow: SupportCase }) {
         )}
 
         {ai.triage && (
-          <div className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold">Triage</span>
-              <span className="text-[10px] text-muted-foreground">
+          <div className="space-y-2 border-t border-border pt-3">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-medium text-foreground">Triage</span>
+              <span className="tabular-nums text-[11px] text-fg-subtle">
                 {Math.round(ai.triage.confidence * 100)}% · {timeAgo(ai.triage.at)}
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="outline" className="border-border/60 text-muted-foreground">
-                {ai.triage.type}
-              </Badge>
+              <Pill className="h-5 px-2 py-0 text-[11px]">{ai.triage.type}</Pill>
               <PriorityBadge priority={ai.triage.priority} />
               <SeverityBadge severity={ai.triage.severity} />
               {ai.triage.suspectedComponent && (
-                <span className="text-xs text-muted-foreground">→ {ai.triage.suspectedComponent}</span>
+                <span className="text-xs text-muted-foreground">
+                  <span className="text-fg-subtle">→</span> {ai.triage.suspectedComponent}
+                </span>
               )}
             </div>
-            <LabeledList label="Reasons" tone="text-muted-foreground" items={ai.triage.reasons} />
+            <LabeledList label="reasons" tone="neutral" items={ai.triage.reasons} />
             {triageDiffers && (
               <Button size="sm" onClick={applyTriage} disabled={updateCase.isPending}>
-                <ArrowRight className="mr-1 h-3.5 w-3.5" />
+                <ArrowRight className="size-3.5" />
                 Apply classification
               </Button>
             )}
@@ -253,23 +247,23 @@ export function CaseAiPanel({ caseRow }: { caseRow: SupportCase }) {
         )}
 
         {ai.summary && (
-          <div className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold">Summary</span>
-              <span className="text-[10px] text-muted-foreground">{timeAgo(ai.summary.at)}</span>
+          <div className="space-y-2 border-t border-border pt-3">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-medium text-foreground">Summary</span>
+              <span className="tabular-nums text-[11px] text-fg-subtle">{timeAgo(ai.summary.at)}</span>
             </div>
-            <p className="text-xs">{ai.summary.summary}</p>
-            <LabeledList label="Facts" tone="text-ok" items={ai.summary.facts} />
-            <LabeledList label="Inferences" tone="text-warn" items={ai.summary.inferences} />
-            <LabeledList label="Recommendations" tone="text-primary" items={ai.summary.recommendations} />
+            <p className="text-xs text-foreground">{ai.summary.summary}</p>
+            <LabeledList label="fact" tone="ok" items={ai.summary.facts} />
+            <LabeledList label="inference" tone="neutral" items={ai.summary.inferences} />
+            <LabeledList label="recommendation" tone="info" items={ai.summary.recommendations} />
           </div>
         )}
 
         {ai.correlation && (
-          <div className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold">Related cases</span>
-              <span className="text-[10px] text-muted-foreground">
+          <div className="space-y-2 border-t border-border pt-3">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-medium text-foreground">Related cases</span>
+              <span className="tabular-nums text-[11px] text-fg-subtle">
                 {ai.correlation.candidates} screened · {timeAgo(ai.correlation.at)}
               </span>
             </div>
@@ -279,14 +273,15 @@ export function CaseAiPanel({ caseRow }: { caseRow: SupportCase }) {
               ai.correlation.related.map((entry) => (
                 <div key={entry.caseId} className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <a href={`/support/cases/${entry.caseId}`} className="text-xs font-medium hover:text-primary">
-                      {entry.key} · {entry.title}
+                    <a
+                      href={`/support/cases/${entry.caseId}`}
+                      className="text-xs text-foreground transition-colors hover:text-primary"
+                    >
+                      <span className="tabular-nums text-fg-subtle">{entry.key}</span> · {entry.title}
                     </a>
-                    <p className="text-[11px] text-muted-foreground">
-                      <span className={entry.relation === "duplicate" ? "text-warn" : "text-primary"}>
-                        {entry.relation}
-                      </span>{" "}
-                      · {Math.round(entry.confidence * 100)}%{entry.reasons[0] ? ` · ${entry.reasons[0]}` : ""}
+                    <p className="mt-0.5 flex flex-wrap items-center gap-1.5 tabular-nums text-[11px] text-fg-subtle">
+                      <StatusPill status={entry.relation === "duplicate" ? "warn" : "info"}>{entry.relation}</StatusPill>
+                      {Math.round(entry.confidence * 100)}%{entry.reasons[0] ? ` · ${entry.reasons[0]}` : ""}
                     </p>
                   </div>
                   <Button
@@ -297,9 +292,9 @@ export function CaseAiPanel({ caseRow }: { caseRow: SupportCase }) {
                     onClick={() => linkRelated(entry.caseId, entry.relation)}
                   >
                     {entry.relation === "duplicate" ? (
-                      <GitMerge className="h-3.5 w-3.5" />
+                      <GitMerge className="size-3.5" />
                     ) : (
-                      <Link2 className="h-3.5 w-3.5" />
+                      <Link2 className="size-3.5" />
                     )}
                   </Button>
                 </div>
@@ -309,10 +304,10 @@ export function CaseAiPanel({ caseRow }: { caseRow: SupportCase }) {
         )}
 
         {(investigation || ai.investigation) && (
-          <div className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold">Investigation</span>
-              <span className="text-[10px] text-muted-foreground">
+          <div className="space-y-2 border-t border-border pt-3">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-medium text-foreground">Investigation</span>
+              <span className="tabular-nums text-[11px] text-fg-subtle">
                 {investigation
                   ? `${investigation.toolCalls.length} reads · ${(investigation.latencyMs / 1000).toFixed(1)}s`
                   : `last ran ${timeAgo(ai.investigation!.at)}`}
@@ -320,7 +315,7 @@ export function CaseAiPanel({ caseRow }: { caseRow: SupportCase }) {
             </div>
             {investigation && (
               <>
-                <p className="whitespace-pre-wrap text-xs">{investigation.answer}</p>
+                <p className="whitespace-pre-wrap text-xs text-muted-foreground">{investigation.answer}</p>
                 <AssistantCitationList citations={investigation.citations as AssistantCitation[]} />
               </>
             )}
@@ -340,12 +335,12 @@ export function CaseAiPanel({ caseRow }: { caseRow: SupportCase }) {
         )}
 
         {ai.knowledgeDraft && resolved && (
-          <div className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold">Knowledge draft</span>
-              <span className="text-[10px] text-muted-foreground">{timeAgo(ai.knowledgeDraft.at)}</span>
+          <div className="space-y-2 border-t border-border pt-3">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-medium text-foreground">Knowledge draft</span>
+              <span className="tabular-nums text-[11px] text-fg-subtle">{timeAgo(ai.knowledgeDraft.at)}</span>
             </div>
-            <p className="text-xs font-medium">{ai.knowledgeDraft.title}</p>
+            <p className="text-xs font-medium text-foreground">{ai.knowledgeDraft.title}</p>
             <p className="text-xs text-muted-foreground">{ai.knowledgeDraft.problem}</p>
             {ai.knowledgeDraft.rootCause && (
               <p className="text-xs text-muted-foreground">
@@ -361,15 +356,13 @@ export function CaseAiPanel({ caseRow }: { caseRow: SupportCase }) {
               </p>
             )}
             {savedKnowledge ? (
-              <Badge variant="outline" className="border-ok text-ok">
-                published{portalVisible ? " · visible to customers" : ""}
-              </Badge>
+              <StatusPill status="ok">published{portalVisible ? " · visible to customers" : ""}</StatusPill>
             ) : (
               <div className="space-y-2">
                 <label className="flex items-start gap-2 text-xs text-muted-foreground">
                   <input
                     type="checkbox"
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                    className="mt-0.5 size-3.5 shrink-0 accent-primary"
                     checked={portalVisible}
                     onChange={(e) => setPortalVisible(e.target.checked)}
                   />
@@ -379,7 +372,7 @@ export function CaseAiPanel({ caseRow }: { caseRow: SupportCase }) {
                   </span>
                 </label>
                 <Button size="sm" onClick={publishKnowledge} disabled={addDocument.isPending}>
-                  <BookOpen className="mr-1 h-3.5 w-3.5" />
+                  <BookOpen className="size-3.5" />
                   {addDocument.isPending ? "Publishing…" : "Publish to knowledge base"}
                 </Button>
               </div>
@@ -388,11 +381,11 @@ export function CaseAiPanel({ caseRow }: { caseRow: SupportCase }) {
         )}
 
         {!ai.triage && !ai.summary && !ai.correlation && !investigation && !ai.investigation && (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-[11px] text-fg-subtle">
             Runs on the workspace assistant model. Analyses are suggestions — nothing changes until you apply it.
           </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </Panel>
   );
 }

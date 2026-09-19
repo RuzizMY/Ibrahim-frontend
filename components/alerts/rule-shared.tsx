@@ -85,12 +85,12 @@ export const fieldCls = "space-y-1.5";
 export const lblCls = "text-[11px] font-normal text-fg-subtle";
 /** Help / hint line under a field. */
 export const helpCls = "text-[11px] text-fg-subtle";
-/** Mono uppercase group heading inside a form section. */
+/** Plain-case group heading inside a form section. */
 export const eyebrowCls = "tabular-nums text-[11px] font-medium text-fg-subtle";
 /** Nested form section surface. */
 export const sectionCls = "space-y-3 rounded-lg border border-border bg-elev-2 p-3.5";
 
-/** Section header: 13px title left, optional mono meta / actions right. */
+/** Section header: 13px title left, optional tabular meta / actions right. */
 export function RuleSectionHeader({
   title,
   help,

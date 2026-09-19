@@ -39,13 +39,13 @@ function Verify() {
   }, [workspaceId, token, router]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-6 text-foreground">
-      <div className="w-full max-w-sm text-center">
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 text-foreground sm:px-6">
+      <div className="surface-highlight w-full max-w-sm rounded-lg border border-border bg-card p-6 text-center">
         {error ? (
           <>
-            <AlertCircle className="mx-auto h-6 w-6 text-destructive" />
-            <h1 className="mt-3 text-lg font-semibold tracking-tight">Sign-in failed</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{error}</p>
+            <AlertCircle className="mx-auto size-6 text-error" />
+            <h1 className="mt-3 text-base font-semibold tracking-tight text-foreground">Sign-in failed</h1>
+            <p className="mt-1 text-[13px] text-muted-foreground">{error}</p>
             <Link href={workspaceId ? `/portal/support?workspace=${workspaceId}` : "/portal/support"}>
               <Button variant="outline" className="mt-6 w-full">
                 Request a new link
@@ -53,8 +53,8 @@ function Verify() {
             </Link>
           </>
         ) : (
-          <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" /> Signing you in…
+          <div className="flex items-center justify-center gap-2 text-[13px] text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" /> Signing you in…
           </div>
         )}
       </div>
@@ -66,8 +66,8 @@ export default function PortalVerifyPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-background text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" />
+        <div className="flex min-h-screen items-center justify-center bg-background text-fg-subtle">
+          <Loader2 className="size-5 animate-spin" />
         </div>
       }
     >

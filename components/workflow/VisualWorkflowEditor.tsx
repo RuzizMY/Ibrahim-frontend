@@ -33,7 +33,6 @@ import { validateTasks } from "@/components/workflow/dag-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -43,6 +42,8 @@ import {
 } from "@/components/ui/select";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
+import { cn } from "@/lib/utils";
+import { Pill, StatusPill } from "@/components/ops";
 import { useAlertRules } from "@/hooks/api/useAlerts";
 import {
   useApproveExecutors,
@@ -191,13 +192,13 @@ export function VisualWorkflowEditor({
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full min-h-0 overflow-hidden bg-background">
-      <div className="flex h-12 items-center justify-between gap-3 border-b border-border px-4 shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
+      <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-3 sm:px-4">
+        <div className="flex min-w-0 items-center gap-3">
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="h-7 w-56 text-sm font-semibold"
+            className="h-7 w-56 text-[13px] font-medium text-foreground"
           />
           <TriggerPicker
             trigger={trigger}
@@ -213,47 +214,51 @@ export function VisualWorkflowEditor({
           {/* W6 — catchup only means anything for a trigger that HAS intervals */}
           {(trigger.type === "schedule" || trigger.type === "interval") && (
             <Button
-              variant={catchup ? "default" : "outline"}
+              variant="outline"
               size="sm"
-              className="h-7 px-2 text-[11px] shrink-0"
+              aria-pressed={catchup}
+              className={cn(
+                "h-7 shrink-0 px-2 text-[11px]",
+                catchup ? "border-border-strong bg-elev-3 text-foreground" : "text-fg-subtle",
+              )}
               title="Run the intervals a paused or late schedule missed, throttled as a backfill"
               onClick={() => {
                 setDirty(true);
                 setCatchup((v) => !v);
               }}
             >
-              <CalendarClock className="mr-1 h-3 w-3" />
+              <CalendarClock className="mr-1 size-3" />
               Catchup {catchup ? "on" : "off"}
             </Button>
           )}
           <div className="flex items-center gap-1.5">
-            <Label className="text-[11px] text-muted-foreground whitespace-nowrap">Parallel</Label>
+            <Label className="whitespace-nowrap text-[11px] font-normal text-fg-subtle">Parallel</Label>
             <Input
               type="number"
               min={1}
               max={32}
               value={maxParallelTasks}
               onChange={(e) => setMaxParallelTasks(Math.min(32, Math.max(1, Number(e.target.value) || 1)))}
-              className="h-7 w-16 text-xs font-mono"
+              className="h-7 w-16 text-xs tabular-nums"
               title="Ready tasks this workflow runs at once"
             />
           </div>
           {/* W4 — capacity, not the frozen 1 */}
           <div className="flex items-center gap-1.5">
-            <Label className="text-[11px] text-muted-foreground whitespace-nowrap">Active runs</Label>
+            <Label className="whitespace-nowrap text-[11px] font-normal text-fg-subtle">Active runs</Label>
             <Input
               type="number"
               min={1}
               max={32}
               value={maxActiveRuns}
               onChange={(e) => setMaxActiveRuns(Math.min(32, Math.max(1, Number(e.target.value) || 1)))}
-              className="h-7 w-14 text-xs font-mono"
+              className="h-7 w-14 text-xs tabular-nums"
               title="Runs of this workflow allowed in flight at once"
             />
           </div>
           {/* W6 SLA — minutes here, milliseconds on the wire: nobody types 1800000 */}
           <div className="flex items-center gap-1.5">
-            <Label className="text-[11px] text-muted-foreground whitespace-nowrap">SLA (min)</Label>
+            <Label className="whitespace-nowrap text-[11px] font-normal text-fg-subtle">SLA (min)</Label>
             <Input
               type="number"
               min={1}
@@ -264,44 +269,39 @@ export function VisualWorkflowEditor({
                 const minutes = Number(e.target.value);
                 setExpectedDurationMs(e.target.value === "" || !minutes ? null : minutes * 60_000);
               }}
-              className="h-7 w-16 text-xs font-mono"
+              className="h-7 w-16 text-xs tabular-nums"
               title="A run past this is flagged late — it is never killed for it"
             />
           </div>
-          <Badge variant="outline" className="text-[10px] shrink-0">
+          <Pill className="shrink-0 px-2 py-0 text-[11px] tabular-nums">
             {tasks.length} task{tasks.length === 1 ? "" : "s"}
-          </Badge>
+          </Pill>
           {issues.length > 0 && (
-            <Badge
-              variant="outline"
-              className="border-warn text-warn text-[10px] shrink-0"
-              title={issues.join("\n")}
-            >
-              <AlertTriangle className="mr-1 h-3 w-3" />
+            <StatusPill status="warn" className="gap-1 tabular-nums" title={issues.join("\n")}>
+              <AlertTriangle className="size-3" />
               {issues.length} issue{issues.length === 1 ? "" : "s"}
-            </Badge>
+            </StatusPill>
           )}
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex shrink-0 items-center gap-2">
           {/* W7 — canvas and code are two views of ONE object; both need a saved
               workflow to address, which is why they appear after the first save */}
           {savedId && (
-            <div className="flex items-center rounded-md border border-border p-0.5">
+            <div className="flex items-center gap-0.5 rounded-md border border-border bg-elev-2 p-0.5">
               {(["canvas", "code"] as const).map((t) => (
-                <Button
+                <button
                   key={t}
-                  variant={tab === t ? "default" : "ghost"}
-                  size="sm"
-                  className="h-6 px-2 text-[11px] capitalize"
+                  type="button"
+                  aria-pressed={tab === t}
+                  className={cn(
+                    "inline-flex h-6 items-center rounded-[5px] px-2 text-[11px] capitalize transition-colors duration-200",
+                    tab === t ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
+                  )}
                   onClick={() => setTab(t)}
                 >
-                  {t === "canvas" ? (
-                    <LayoutGrid className="mr-1 h-3 w-3" />
-                  ) : (
-                    <Code2 className="mr-1 h-3 w-3" />
-                  )}
+                  {t === "canvas" ? <LayoutGrid className="mr-1 size-3" /> : <Code2 className="mr-1 size-3" />}
                   {t}
-                </Button>
+                </button>
               ))}
             </div>
           )}
@@ -314,7 +314,8 @@ export function VisualWorkflowEditor({
                 onClick={() => setHistoryOpen(true)}
                 title="Definition history and rollback"
               >
-                <History className="mr-1 h-3 w-3" />v{current?.version ?? 1}
+                <History className="mr-1 size-3" />
+                <span className="tabular-nums">v{current?.version ?? 1}</span>
               </Button>
               <Button
                 variant="ghost"
@@ -323,7 +324,7 @@ export function VisualWorkflowEditor({
                 onClick={() => setBackfillOpen(true)}
                 title="Re-run a range of intervals"
               >
-                <CalendarRange className="mr-1 h-3 w-3" />
+                <CalendarRange className="mr-1 size-3" />
                 Backfill
               </Button>
             </>
@@ -333,9 +334,9 @@ export function VisualWorkflowEditor({
           </Button>
           <Button size="sm" className="h-7" onClick={handleSave} disabled={saving}>
             {saving ? (
-              <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="mr-2 size-3.5 animate-spin" />
             ) : (
-              <Save className="mr-2 h-3.5 w-3.5" />
+              <Save className="mr-2 size-3.5" />
             )}
             {saving ? "Saving…" : savedId ? "Save changes" : "Save workflow"}
           </Button>
@@ -344,8 +345,8 @@ export function VisualWorkflowEditor({
 
       {/* W5 dual control — a graph that runs on a host is inert until a second admin signs it off */}
       {workflow?.executorApproval?.required && !workflow.executorApproval.approved && (
-        <div className="flex items-center justify-between gap-3 border-b border-destructive/40 bg-destructive/5 px-4 py-2 shrink-0">
-          <p className="text-xs text-destructive">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-error/12 px-3 py-2 sm:px-4">
+          <p className="text-xs text-error">
             {workflow.executorApproval.stale
               ? `These tasks changed since they were approved (${workflow.executorApproval.taskIds.join(", ")}) — runs fail closed until an admin re-approves.`
               : `${workflow.executorApproval.taskIds.join(", ")} run on a Fleet Agents host. A second admin must approve this graph before it can run.`}
@@ -362,14 +363,14 @@ export function VisualWorkflowEditor({
                 .catch((e) => toast.error(isApiError(e) ? e.message : "Failed to approve"));
             }}
           >
-            <ShieldCheck className="mr-2 h-3.5 w-3.5" />
+            <ShieldCheck className="mr-2 size-3.5" />
             Approve
           </Button>
         </div>
       )}
 
       {issues.length > 0 && (
-        <div className="border-b border-warn/40 bg-warn/5 px-4 py-2 text-xs text-warn shrink-0">
+        <div className="shrink-0 border-b border-border bg-warn/12 px-3 py-2 text-xs text-warn sm:px-4">
           {issues.slice(0, 3).join(" · ")}
           {issues.length > 3 && ` · +${issues.length - 3} more`}
         </div>
@@ -483,7 +484,7 @@ function TriggerPicker({
           min={5}
           value={trigger.everySeconds}
           onChange={(e) => onChange({ type: "interval", everySeconds: Number(e.target.value) || 300 })}
-          className="h-7 w-24 text-xs font-mono"
+          className="h-7 w-24 text-xs tabular-nums"
         />
       )}
       {trigger.type === "alert" && (

@@ -93,7 +93,12 @@ export function DashboardGrid({
       {mounted && (
         <ResponsiveGridLayout
           width={width}
-          className={cn(editing && "select-none")}
+          // The library's own CSS is unlayered, so the token repaint needs `!`:
+          // teal drop placeholder on the frame radius, a subtle-grey resize corner.
+          className={cn(
+            "[&_.react-grid-placeholder]:rounded-xl! [&_.react-grid-placeholder]:bg-primary!",
+            editing && "select-none",
+          )}
           layouts={layouts}
           breakpoints={BREAKPOINTS}
           cols={COLS}
@@ -112,6 +117,7 @@ export function DashboardGrid({
               onMouseDownCapture={() => editing && onSelect(panel.id)}
               className={cn(
                 "min-w-0 overflow-hidden rounded-xl",
+                "[&>.react-resizable-handle]:bg-none! [&>.react-resizable-handle::after]:border-fg-subtle!",
                 editing && "ring-1 ring-transparent transition-shadow",
                 editing && selectedId === panel.id && "ring-2 ring-primary",
               )}

@@ -18,7 +18,8 @@ import ReactFlow, {
 } from "reactflow";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { EmptyState, StatusPill } from "@/components/ops";
+import { DiscoverFrame } from "@/components/query/DiscoverFrame";
 import {
   Braces,
   Search,
@@ -93,23 +94,19 @@ function countMatches(v: JsonValue, q: string): number {
 
 // ─── Styling maps ────────────────────────────────────────────────────────────
 
+// Syntax colouring on the Monaco palette (STYLING_WEB.md §5.8): strings ok-green,
+// keywords (true/false) teal, numbers fg, everything else muted — never the
+// status tones, which would read as state.
 const TYPE_COLOR: Record<ValueType, string> = {
   string: "text-ok",
-  number: "text-blue-400",
-  boolean: "text-warn",
-  null: "text-zinc-500 italic",
-  object: "text-zinc-300",
-  array: "text-violet-400",
+  number: "text-foreground",
+  boolean: "text-primary",
+  null: "text-fg-subtle italic",
+  object: "text-muted-foreground",
+  array: "text-muted-foreground",
 };
 
-const TYPE_BADGE: Record<ValueType, string> = {
-  string: "border-ok/40 text-ok bg-ok/5",
-  number: "border-blue-500/40 text-blue-500 bg-blue-500/5",
-  boolean: "border-warn/40 text-warn bg-warn/5",
-  null: "border-zinc-600/60 text-zinc-500 bg-zinc-500/5",
-  object: "border-zinc-400/40 text-zinc-300 bg-zinc-400/5",
-  array: "border-violet-500/40 text-violet-500 bg-violet-500/5",
-};
+const TYPE_BADGE = "bg-elev-3 text-fg-subtle";
 
 const TYPE_ICON: Record<ValueType, React.ElementType> = {
   string: Type,
@@ -255,7 +252,7 @@ function buildGraph(
       source: n.parentId!,
       target: n.id,
       type: "smoothstep",
-      style: { stroke: "var(--muted-foreground)", strokeOpacity: 0.45, strokeWidth: 1.5 },
+      style: { stroke: "var(--fg-subtle)", strokeOpacity: 0.45, strokeWidth: 1.5 },
     }));
 
   return { nodes, edges };
@@ -293,13 +290,12 @@ const JsonCrackNode = memo(function JsonCrackNode({
     <div
       style={{ width: NW }}
       className={cn(
-        "rounded-xl border bg-card text-card-foreground overflow-hidden",
-        "shadow-[0_2px_12px_rgba(0,0,0,0.4)]",
+        "surface-highlight overflow-hidden rounded-lg border bg-card text-card-foreground",
         highlighted
-          ? "border-warn/50 shadow-amber-900/20"
+          ? "border-primary/60"
           : isRoot
-          ? "border-primary/30"
-          : "border-border/60"
+          ? "border-border-strong"
+          : "border-border"
       )}
     >
       {/* Target handle */}
@@ -315,31 +311,30 @@ const JsonCrackNode = memo(function JsonCrackNode({
       <div
         className={cn(
           "flex items-center gap-1.5 px-2.5 pt-2 pb-1.5",
-          isExpandable && childCount > 0 && "border-b border-border/20"
+          isExpandable && childCount > 0 && "border-b border-border"
         )}
       >
         <TypeIcon
-          className={cn("h-3 w-3 shrink-0", TYPE_COLOR[type])}
+          className={cn("size-3 shrink-0", TYPE_COLOR[type])}
         />
 
         <span
           className={cn(
-            "font-mono text-[11px] font-semibold flex-1 truncate",
+            "flex-1 truncate text-[11px] font-medium",
             isRoot
-              ? "text-muted-foreground"
+              ? "text-fg-subtle"
               : keyHit
-              ? "text-amber-300"
+              ? "text-primary"
               : "text-foreground"
           )}
         >
           {isRoot ? "root" : (nodeKey ?? "—")}
         </span>
 
-        <Badge
-          variant="outline"
+        <span
           className={cn(
-            "text-[9px] h-4 px-1 font-mono shrink-0 rounded-sm leading-none",
-            TYPE_BADGE[type]
+            "inline-flex h-4 shrink-0 items-center rounded px-1 text-[11px] leading-none tabular-nums",
+            TYPE_BADGE
           )}
         >
           {isExpandable
@@ -347,16 +342,16 @@ const JsonCrackNode = memo(function JsonCrackNode({
               ? `[${childCount}]`
               : `{${childCount}}`
             : type}
-        </Badge>
+        </span>
       </div>
 
       {/* Leaf value */}
       {isLeaf && (
         <div
           className={cn(
-            "px-2.5 py-1.5 font-mono text-[11px] truncate",
+            "px-2.5 py-1.5 text-[11px] tabular-nums truncate",
             TYPE_COLOR[type],
-            valHit && "bg-warn/10"
+            valHit && "bg-primary/10"
           )}
         >
           {rawVal}
@@ -366,13 +361,13 @@ const JsonCrackNode = memo(function JsonCrackNode({
       {/* Expand / collapse control */}
       {isExpandable && childCount > 0 && (
         <button
-          className="w-full flex items-center gap-1.5 px-2.5 py-1.5 text-[10px] text-muted-foreground hover:text-foreground hover:bg-muted/30 transition-colors"
+          className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-[11px] text-fg-subtle transition-colors duration-200 hover:bg-elev-3 hover:text-foreground"
           onClick={onToggle}
         >
           {isCollapsed ? (
-            <ChevronRight className="h-3 w-3 shrink-0" />
+            <ChevronRight className="size-3 shrink-0" />
           ) : (
-            <ChevronDown className="h-3 w-3 shrink-0" />
+            <ChevronDown className="size-3 shrink-0" />
           )}
           {isCollapsed
             ? `expand ${childCount} ${type === "array" ? "items" : "keys"}`
@@ -382,7 +377,7 @@ const JsonCrackNode = memo(function JsonCrackNode({
 
       {/* Empty expandable */}
       {isExpandable && childCount === 0 && (
-        <div className="px-2.5 py-1.5 text-[10px] text-muted-foreground/50 italic">
+        <div className="px-2.5 py-1.5 text-[11px] italic text-fg-subtle">
           {type === "array" ? "empty array" : "empty object"}
         </div>
       )}
@@ -446,7 +441,7 @@ function FlowCanvas({
       maxZoom={2}
       defaultEdgeOptions={{
         type: "smoothstep",
-        style: { stroke: "var(--muted-foreground)", strokeOpacity: 0.45, strokeWidth: 1.5 },
+        style: { stroke: "var(--fg-subtle)", strokeOpacity: 0.45, strokeWidth: 1.5 },
       }}
     >
       <Background
@@ -543,214 +538,191 @@ export default function JsonCrackPage() {
     setCollapsed(new Set());
   }, [rawJson]);
 
+  const status =
+    parsed.data !== null ? "valid" : parsed.error && rawJson.trim() ? "error" : null;
+
   return (
-    <div className="flex h-full overflow-hidden">
-      {/* ── Input panel ──────────────────────────────────────────────────── */}
-      {showInput && (
-        <div className="w-72 xl:w-80 shrink-0 flex flex-col border-r border-border bg-card">
-          <div className="flex items-center justify-between px-3 py-2.5 border-b border-border shrink-0">
-            <div className="flex items-center gap-2">
-              <Braces className="h-3.5 w-3.5 text-primary" />
-              <span className="text-xs font-semibold">JSON Input</span>
+    <div className="flex h-full flex-col">
+      <DiscoverFrame
+        crumbs={["utilities", "json crack"]}
+        right={
+          status && (
+            <StatusPill status={status === "valid" ? "ok" : "error"} className="w-[74px] justify-center">
+              {status === "valid" ? "valid" : "invalid"}
+            </StatusPill>
+          )
+        }
+      >
+        <h1 className="sr-only">JSON Crack</h1>
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          {/* ── Input panel ──────────────────────────────────────────────────── */}
+          {showInput && (
+            <div className="flex w-72 shrink-0 flex-col border-r border-border bg-card xl:w-80">
+              <div className="flex shrink-0 items-center justify-between border-b border-border px-3 py-2">
+                <span className="flex items-center gap-2 text-[11px] text-fg-subtle">
+                  <Braces className="size-3.5" />
+                  input.json
+                </span>
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    className="text-fg-subtle hover:text-foreground"
+                    onClick={handleFormat}
+                    disabled={!!parsed.error || !rawJson.trim()}
+                  >
+                    <WrapText className="size-3" />
+                    Format
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    className="text-fg-subtle hover:text-foreground"
+                    onClick={() => {
+                      setRawJson("");
+                      setSearchQuery("");
+                    }}
+                    disabled={!rawJson}
+                    title="Clear"
+                  >
+                    <X className="size-3" />
+                  </Button>
+                </div>
+              </div>
+
+              <textarea
+                className="flex-1 resize-none overflow-auto bg-transparent px-3 pb-2 pt-3 font-mono text-xs leading-5 text-muted-foreground outline-none placeholder:text-fg-subtle/60"
+                placeholder={"Paste JSON here...\n\n{\n  \"key\": \"value\"\n}"}
+                value={rawJson}
+                onChange={(e) => setRawJson(e.target.value)}
+                spellCheck={false}
+              />
+
+              {parsed.error && rawJson.trim() && (
+                <div className="flex shrink-0 items-start gap-2 bg-error/12 px-3 py-2">
+                  <AlertCircle className="mt-0.5 size-3 shrink-0 text-error" />
+                  <span className="text-[11px] leading-snug text-error">{parsed.error}</span>
+                </div>
+              )}
+
+              {parsed.data !== null && (
+                <div className="flex shrink-0 items-center gap-3 border-t border-border px-3 py-2 tabular-nums text-[11px] text-fg-subtle">
+                  <span>{rawJson.length.toLocaleString()} chars</span>
+                  <span>{rawJson.split("\n").length} lines</span>
+                </div>
+              )}
             </div>
-            <div className="flex items-center gap-1">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-6 px-2 text-[10px] text-muted-foreground hover:text-foreground"
-                onClick={handleFormat}
-                disabled={!!parsed.error || !rawJson.trim()}
-              >
-                <WrapText className="h-3 w-3 mr-1" />
-                Format
-              </Button>
+          )}
+
+          {/* ── Flow panel ───────────────────────────────────────────────────── */}
+          <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+            {/* Toolbar */}
+            <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2">
+              {/* Search */}
+              <div className="relative w-52">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3 -translate-y-1/2 text-fg-subtle" />
+                <Input
+                  placeholder="Search keys & values…"
+                  className="h-7 pl-7 pr-14 text-[11px]"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+                {searchQuery && (
+                  <>
+                    <span className="absolute right-6 top-1/2 -translate-y-1/2 text-[11px] tabular-nums text-fg-subtle">
+                      {matchCount}
+                    </span>
+                    <button
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 text-fg-subtle transition-colors hover:text-foreground"
+                      onClick={() => setSearchQuery("")}
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <div className="flex-1" />
+
+              {/* Fit view */}
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                onClick={() => {
-                  setRawJson("");
-                  setSearchQuery("");
-                }}
-                disabled={!rawJson}
+                className="size-7 text-fg-subtle hover:text-foreground"
+                onClick={handleFitView}
+                disabled={parsed.data === null}
+                title="Fit to view"
               >
-                <X className="h-3 w-3" />
+                <ScanSearch className="size-3.5" />
+              </Button>
+
+              {/* Copy */}
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7 text-fg-subtle hover:text-foreground"
+                onClick={handleCopy}
+                disabled={parsed.data === null}
+                title="Copy formatted JSON"
+              >
+                {copied ? <Check className="size-3.5 text-ok" /> : <Copy className="size-3.5" />}
+              </Button>
+
+              {/* Toggle input */}
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 gap-1.5 px-2.5 text-[11px]"
+                aria-pressed={showInput}
+                onClick={() => setShowInput((p) => !p)}
+              >
+                {showInput ? <Minimize2 className="size-3" /> : <Maximize2 className="size-3" />}
+                {showInput ? "Hide" : "Input"}
               </Button>
             </div>
+
+            {/* Canvas area */}
+            <div className="relative flex-1 bg-background">
+              {/* Empty state */}
+              {!rawJson.trim() && (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  <EmptyState
+                    icon={<Braces />}
+                    title="Paste JSON to visualize"
+                    description="The graph draws one node per key, and updates as you type."
+                  />
+                </div>
+              )}
+
+              {/* Error state */}
+              {rawJson.trim() && parsed.error && (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  <EmptyState
+                    icon={<AlertCircle className="text-error" />}
+                    title="Invalid JSON"
+                    description={<span className="text-xs">{parsed.error}</span>}
+                  />
+                </div>
+              )}
+
+              {/* React Flow graph */}
+              {parsed.data !== null && (
+                <ReactFlowProvider>
+                  <FlowCanvas
+                    parsed={parsed.data}
+                    collapsed={collapsed}
+                    searchQuery={searchQuery}
+                    onToggle={handleToggle}
+                    onInit={(instance) => {
+                      rfInstance.current = instance;
+                    }}
+                  />
+                </ReactFlowProvider>
+              )}
+            </div>
           </div>
-
-          <textarea
-            className="flex-1 bg-transparent px-3 pt-3 pb-2 font-mono text-[11px] leading-relaxed text-foreground/90 resize-none outline-none placeholder:text-muted-foreground/40 overflow-auto"
-            placeholder={"Paste JSON here...\n\n{\n  \"key\": \"value\"\n}"}
-            value={rawJson}
-            onChange={(e) => setRawJson(e.target.value)}
-            spellCheck={false}
-          />
-
-          {parsed.error && rawJson.trim() && (
-            <div className="flex items-start gap-2 px-3 py-2 bg-destructive/10 border-t border-destructive/20 shrink-0">
-              <AlertCircle className="h-3 w-3 text-destructive shrink-0 mt-0.5" />
-              <span className="text-[10px] font-mono text-destructive leading-snug">
-                {parsed.error}
-              </span>
-            </div>
-          )}
-
-          {parsed.data !== null && (
-            <div className="flex items-center gap-3 px-3 py-2 border-t border-border bg-muted/20 shrink-0">
-              <span className="text-[10px] text-muted-foreground font-mono">
-                {rawJson.length.toLocaleString()} chars
-              </span>
-              <span className="text-[10px] text-muted-foreground font-mono">
-                {rawJson.split("\n").length} lines
-              </span>
-              <Badge
-                variant="outline"
-                className="text-[9px] h-4 border-ok/40 text-ok bg-ok/5 ml-auto"
-              >
-                valid
-              </Badge>
-            </div>
-          )}
         </div>
-      )}
-
-      {/* ── Flow panel ───────────────────────────────────────────────────── */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        {/* Toolbar */}
-        <div className="flex items-center gap-2 px-4 py-2 border-b border-border bg-card shrink-0">
-          <div className="flex items-center gap-2 shrink-0">
-            <Braces className="h-4 w-4 text-primary" />
-            <span className="text-sm font-semibold">JSON Crack</span>
-            {parsed.data !== null && (
-              <Badge
-                variant="outline"
-                className="text-[9px] h-4 border-ok/40 text-ok bg-ok/5"
-              >
-                valid
-              </Badge>
-            )}
-            {parsed.error && rawJson.trim() && (
-              <Badge
-                variant="outline"
-                className="text-[9px] h-4 border-destructive/40 text-destructive bg-destructive/5"
-              >
-                error
-              </Badge>
-            )}
-          </div>
-
-          <div className="flex-1" />
-
-          {/* Search */}
-          <div className="relative w-52">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground pointer-events-none" />
-            <Input
-              placeholder="Search keys & values…"
-              className="pl-7 pr-14 h-7 text-[11px] bg-muted/40 border-border/60 focus-visible:ring-1"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-            {searchQuery && (
-              <>
-                <span className="absolute right-6 top-1/2 -translate-y-1/2 text-[9px] font-mono text-muted-foreground tabular-nums">
-                  {matchCount}
-                </span>
-                <button
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                  onClick={() => setSearchQuery("")}
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </>
-            )}
-          </div>
-
-          {/* Fit view */}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7 text-muted-foreground hover:text-foreground"
-            onClick={handleFitView}
-            disabled={parsed.data === null}
-            title="Fit to view"
-          >
-            <ScanSearch className="h-3.5 w-3.5" />
-          </Button>
-
-          {/* Copy */}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7 text-muted-foreground hover:text-foreground"
-            onClick={handleCopy}
-            disabled={parsed.data === null}
-            title="Copy formatted JSON"
-          >
-            {copied ? (
-              <Check className="h-3.5 w-3.5 text-ok" />
-            ) : (
-              <Copy className="h-3.5 w-3.5" />
-            )}
-          </Button>
-
-          {/* Toggle input */}
-          <Button
-            variant={showInput ? "secondary" : "outline"}
-            size="sm"
-            className="h-7 px-2.5 text-[11px] gap-1.5"
-            onClick={() => setShowInput((p) => !p)}
-          >
-            {showInput ? (
-              <Minimize2 className="h-3 w-3" />
-            ) : (
-              <Maximize2 className="h-3 w-3" />
-            )}
-            {showInput ? "Hide" : "Input"}
-          </Button>
-        </div>
-
-        {/* Canvas area */}
-        <div className="flex-1 relative">
-          {/* Empty state */}
-          {!rawJson.trim() && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 pointer-events-none">
-              <Braces className="h-12 w-12 text-muted-foreground/10" />
-              <p className="text-sm text-muted-foreground/40">
-                Paste JSON to visualize
-              </p>
-            </div>
-          )}
-
-          {/* Error state */}
-          {rawJson.trim() && parsed.error && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 pointer-events-none">
-              <AlertCircle className="h-10 w-10 text-destructive/30" />
-              <p className="text-sm font-semibold text-destructive/60">
-                Invalid JSON
-              </p>
-              <p className="text-xs font-mono text-muted-foreground max-w-sm text-center">
-                {parsed.error}
-              </p>
-            </div>
-          )}
-
-          {/* React Flow graph */}
-          {parsed.data !== null && (
-            <ReactFlowProvider>
-              <FlowCanvas
-                parsed={parsed.data}
-                collapsed={collapsed}
-                searchQuery={searchQuery}
-                onToggle={handleToggle}
-                onInit={(instance) => {
-                  rfInstance.current = instance;
-                }}
-              />
-            </ReactFlowProvider>
-          )}
-        </div>
-      </div>
+      </DiscoverFrame>
     </div>
   );
 }

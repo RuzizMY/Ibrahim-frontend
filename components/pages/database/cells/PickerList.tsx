@@ -120,7 +120,7 @@ export function PickerList({
               aria-selected={isSelected}
               className={cn(
                 "flex cursor-pointer items-center gap-2 rounded-md px-2 py-1",
-                i === active && "bg-accent text-accent-foreground",
+                i === active && "bg-elev-3 text-foreground",
               )}
               onMouseEnter={() => setActive(i)}
               onMouseDown={(e) => e.preventDefault()}
@@ -138,7 +138,7 @@ export function PickerList({
             aria-selected={false}
             className={cn(
               "flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-muted-foreground",
-              active === visible.length && "bg-accent text-accent-foreground",
+              active === visible.length && "bg-elev-3 text-foreground",
             )}
             onMouseEnter={() => setActive(visible.length)}
             onMouseDown={(e) => e.preventDefault()}

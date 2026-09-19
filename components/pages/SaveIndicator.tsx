@@ -1,32 +1,17 @@
 "use client";
 
-import { AlertTriangle, Check, CloudOff, Loader2, TriangleAlert } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import type { SaveState } from "@/hooks/api/usePageEditor";
+import { StatusDot, type Status } from "@/components/ops";
 import { cn } from "@/lib/utils";
 
-const COPY: Record<SaveState, { label: string; icon: React.ReactNode; className: string }> = {
-  idle: { label: "", icon: null, className: "text-muted-foreground" },
-  saving: {
-    label: "Saving…",
-    icon: <Loader2 className="h-3.5 w-3.5 animate-spin" />,
-    className: "text-muted-foreground",
-  },
-  saved: { label: "Saved", icon: <Check className="h-3.5 w-3.5" />, className: "text-muted-foreground" },
-  offline: {
-    label: "Offline — retrying",
-    icon: <CloudOff className="h-3.5 w-3.5" />,
-    className: "text-warn",
-  },
-  conflict: {
-    label: "Someone else is editing",
-    icon: <TriangleAlert className="h-3.5 w-3.5" />,
-    className: "text-warn",
-  },
-  error: {
-    label: "Could not save",
-    icon: <AlertTriangle className="h-3.5 w-3.5" />,
-    className: "text-destructive",
-  },
+const COPY: Record<SaveState, { label: string; tone: Status | null; className: string }> = {
+  idle: { label: "", tone: "ok", className: "text-fg-subtle" },
+  saving: { label: "Saving…", tone: null, className: "text-fg-subtle" },
+  saved: { label: "Saved", tone: "ok", className: "text-fg-subtle" },
+  offline: { label: "Offline — retrying", tone: "warn", className: "text-warn" },
+  conflict: { label: "Someone else is editing", tone: "warn", className: "text-warn" },
+  error: { label: "Could not save", tone: "error", className: "text-error" },
 };
 
 export function SaveIndicator({ state, lastSavedAt }: { state: SaveState; lastSavedAt: Date | null }) {
@@ -39,8 +24,12 @@ export function SaveIndicator({ state, lastSavedAt }: { state: SaveState; lastSa
       : copy.label;
 
   return (
-    <span className={cn("flex items-center gap-1.5 text-xs", copy.className)} aria-live="polite">
-      {copy.icon}
+    <span className={cn("flex items-center gap-1.5 text-[11px] tabular-nums", copy.className)} aria-live="polite">
+      {copy.tone ? (
+        <StatusDot status={copy.tone} pulse={state === "offline"} />
+      ) : (
+        <Loader2 className="size-3 animate-spin" />
+      )}
       {label}
     </span>
   );

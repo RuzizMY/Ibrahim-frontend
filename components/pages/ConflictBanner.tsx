@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { StatusDot } from "@/components/ops";
 
 /**
  * Shown when a remote edit landed or the autosave gave up after a second stale
@@ -22,8 +23,9 @@ export function ConflictBanner({
   const blocking = variant === "conflict";
 
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-sm">
-      <span className="flex-1 text-warn">
+    <div role="status" className="flex items-center gap-3 rounded-md bg-warn/12 px-3 py-1.5 text-[13px] text-warn">
+      <StatusDot status="warn" />
+      <span className="flex-1">
         {blocking
           ? "Autosave paused — this page changed while you were editing. Reload to continue."
           : "Someone else edited this page. Reload to see their changes."}
@@ -33,7 +35,7 @@ export function ConflictBanner({
         Reload
       </Button>
       {!blocking && (
-        <Button variant="ghost" size="icon" onClick={() => setDismissed(true)} aria-label="Dismiss">
+        <Button variant="ghost" size="icon" className="text-warn hover:text-foreground" onClick={() => setDismissed(true)} aria-label="Dismiss">
           <X className="h-4 w-4" />
         </Button>
       )}

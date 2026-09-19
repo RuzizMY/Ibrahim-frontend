@@ -12,10 +12,9 @@ import Link from "next/link";
 import { Boxes, Layers, Search as SearchIcon, X } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
-import { StatusBadge, relTime } from "@/components/k8s/shared";
-import { Badge } from "@/components/ui/badge";
+import { FrameTable, StatusBadge, relTime, useWorkspaceSlug } from "@/components/k8s/shared";
+import { Eyebrow, FilterChips, Frame, Meta } from "@/components/ops";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -29,11 +28,13 @@ import {
 } from "@/components/ui/table";
 import { useClusters, useK8sMeta, useK8sSearch } from "@/hooks/api/useK8s";
 import type { SearchQuery } from "@/lib/api/endpoints/k8s";
+import { cn } from "@/lib/utils";
 
 const ANY_KIND = "__any";
 const PAGE = 100;
 
 export default function KubernetesSearchPage() {
+  const workspaceSlug = useWorkspaceSlug();
   const meta = useK8sMeta();
   const clusters = useClusters();
 
@@ -79,223 +80,236 @@ export default function KubernetesSearchPage() {
     setOffset(0);
   };
 
+  const labelClass = "text-[11px] font-normal text-fg-subtle";
+
   return (
-    <div className="space-y-6 p-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold">Search</h1>
-          <p className="text-sm text-muted-foreground">
+    <div className="space-y-3 p-6">
+      <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
+        <div className="min-w-0">
+          <Eyebrow>platform · kubernetes</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Search</h1>
+          <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
             Every indexed object across every connected cluster. Served from the platform&apos;s resource cache — so
             it is fast and works while a cluster is down, and each row states when it was last seen.
           </p>
         </div>
         <Button variant="outline" render={<Link href="/kubernetes" />}>
-          <Boxes className="mr-2 h-4 w-4" />
+          <Boxes className="mr-2 size-4" />
           Fleet
         </Button>
       </div>
 
-      <Card>
-        <CardContent className="space-y-4 p-4">
-          <div className="grid gap-3 lg:grid-cols-4">
-            <div className="space-y-1.5 lg:col-span-2">
-              <Label htmlFor="search-q">Name contains</Label>
-              <Input
-                id="search-q"
-                value={q}
-                onChange={(e) => {
-                  setQ(e.target.value);
-                  setOffset(0);
-                }}
-                placeholder="payment-api"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Kind</Label>
-              <Select
-                value={kind}
-                onValueChange={(v) => {
-                  setKind(v ?? ANY_KIND);
-                  setOffset(0);
-                }}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ANY_KIND}>Any indexed kind</SelectItem>
-                  {cachedKinds.map((k) => (
-                    <SelectItem key={k} value={k}>
-                      {k}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="search-ns">Namespace</Label>
-              <Input
-                id="search-ns"
-                value={namespace}
-                onChange={(e) => {
-                  setNamespace(e.target.value);
-                  setOffset(0);
-                }}
-                placeholder="production — or team-*"
-              />
-            </div>
+      <Frame
+        crumbs={[workspaceSlug, "kubernetes", "search"]}
+        right={
+          <Button variant="ghost" size="xs" onClick={reset}>
+            <X className="size-3" />
+            Reset
+          </Button>
+        }
+      >
+        <div className="grid gap-3 lg:grid-cols-4">
+          <div className="space-y-1.5 lg:col-span-2">
+            <Label htmlFor="search-q" className={labelClass}>
+              Name contains
+            </Label>
+            <Input
+              id="search-q"
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setOffset(0);
+              }}
+              placeholder="payment-api"
+            />
           </div>
-
-          <div className="grid gap-3 lg:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="search-labels">Label selector</Label>
-              <Input
-                id="search-labels"
-                value={labelSelector}
-                onChange={(e) => {
-                  setLabelSelector(e.target.value);
-                  setOffset(0);
-                }}
-                placeholder="app=web,tier=frontend"
-              />
-            </div>
-            <div className="flex items-end gap-3">
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={unhealthy}
-                  onChange={(e) => {
-                    setUnhealthy(e.target.checked);
-                    setOffset(0);
-                  }}
-                />
-                Unhealthy only
-              </label>
-              <Button variant="ghost" size="sm" onClick={reset}>
-                <X className="mr-2 h-4 w-4" />
-                Reset
-              </Button>
-            </div>
-          </div>
-
           <div className="space-y-1.5">
-            <Label>Clusters</Label>
-            <div className="flex flex-wrap gap-2">
-              {(clusters.data?.items ?? []).map((c) => {
-                const on = clusterIds.includes(c.id);
-                return (
-                  <button key={c.id} type="button" onClick={() => toggleCluster(c.id)}>
-                    <Badge
-                      variant="outline"
-                      className={on ? "border-primary text-primary" : "border-border/60 text-muted-foreground"}
-                    >
-                      {c.name}
-                    </Badge>
-                  </button>
-                );
-              })}
-              {clusterIds.length === 0 && (
-                <span className="text-xs text-muted-foreground">No filter — searching every cluster.</span>
-              )}
-            </div>
+            <Label className={labelClass}>Kind</Label>
+            <Select
+              value={kind}
+              onValueChange={(v) => {
+                setKind(v ?? ANY_KIND);
+                setOffset(0);
+              }}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ANY_KIND}>Any indexed kind</SelectItem>
+                {cachedKinds.map((k) => (
+                  <SelectItem key={k} value={k}>
+                    {k}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
-        </CardContent>
-      </Card>
+          <div className="space-y-1.5">
+            <Label htmlFor="search-ns" className={labelClass}>
+              Namespace
+            </Label>
+            <Input
+              id="search-ns"
+              value={namespace}
+              onChange={(e) => {
+                setNamespace(e.target.value);
+                setOffset(0);
+              }}
+              placeholder="production — or team-*"
+            />
+          </div>
+        </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            {total} match{total === 1 ? "" : "es"}
-          </CardTitle>
-          <CardDescription>
-            Only indexed kinds are searchable ({cachedKinds.join(", ") || "loading"}). The API server stays the
-            source of truth — open an object to read it live.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <QueryState
-            isLoading={search.isLoading}
-            isError={search.isError}
-            error={search.error}
-            isEmpty={items.length === 0}
-            emptyIcon={SearchIcon}
-            emptyTitle="Nothing matched"
-            emptyText="Widen the filters, or wait for the next cache sync if the object is new."
-          >
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Cluster</TableHead>
-                    <TableHead>Kind</TableHead>
-                    <TableHead>Namespace</TableHead>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Labels</TableHead>
-                    <TableHead>Seen</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {items.map((hit) => (
-                    <TableRow key={`${hit.clusterId}-${hit.kind}-${hit.namespace}-${hit.name}`}>
-                      <TableCell>
-                        <Link href={`/kubernetes/clusters/${hit.clusterId}`} className="hover:text-primary">
-                          {hit.clusterName}
-                        </Link>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">{hit.kind}</TableCell>
-                      <TableCell className="font-mono text-xs">{hit.namespace || "—"}</TableCell>
-                      <TableCell className="font-medium">
-                        <Link
-                          href={`/kubernetes/clusters/${hit.clusterId}?kind=${hit.kind}&namespace=${encodeURIComponent(hit.namespace)}&name=${encodeURIComponent(hit.name)}`}
-                          className="hover:text-primary"
-                        >
-                          {hit.name}
-                        </Link>
-                      </TableCell>
-                      <TableCell>{hit.status ? <StatusBadge status={hit.status} /> : "—"}</TableCell>
-                      <TableCell className="max-w-xs truncate font-mono text-xs text-muted-foreground">
-                        {Object.entries(hit.labels)
-                          .slice(0, 3)
-                          .map(([k, v]) => `${k}=${v}`)
-                          .join(" ") || "—"}
-                      </TableCell>
-                      <TableCell className="tabular-nums text-muted-foreground">{relTime(hit.seenAt)} ago</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="search-labels" className={labelClass}>
+            Label selector
+          </Label>
+          <Input
+            id="search-labels"
+            value={labelSelector}
+            onChange={(e) => {
+              setLabelSelector(e.target.value);
+              setOffset(0);
+            }}
+            placeholder="app=web,tier=frontend"
+            className="font-mono text-xs"
+          />
+        </div>
 
-            {total > PAGE && (
-              <div className="flex items-center justify-between pt-4 text-sm">
-                <span className="text-muted-foreground">
-                  <Layers className="mr-1 inline h-3.5 w-3.5" />
-                  {offset + 1}–{Math.min(offset + PAGE, total)} of {total}
-                </span>
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={offset === 0}
-                    onClick={() => setOffset(Math.max(0, offset - PAGE))}
-                  >
-                    Previous
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={offset + PAGE >= total}
-                    onClick={() => setOffset(offset + PAGE)}
-                  >
-                    Next
-                  </Button>
-                </div>
-              </div>
+        <div className="space-y-1.5">
+          <Label className={labelClass}>Clusters</Label>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(clusters.data?.items ?? []).map((c) => {
+              const on = clusterIds.includes(c.id);
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => toggleCluster(c.id)}
+                  className={cn(
+                    "rounded-md px-2 py-1 text-xs transition-colors duration-200",
+                    on ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
+                  )}
+                >
+                  {c.name}
+                </button>
+              );
+            })}
+            {clusterIds.length === 0 && (
+              <span className="text-[11px] text-fg-subtle">No filter — searching every cluster.</span>
             )}
-          </QueryState>
-        </CardContent>
-      </Card>
+          </div>
+        </div>
+      </Frame>
+
+      <Frame
+        crumbs={[workspaceSlug, "kubernetes", "results"]}
+        right={<Meta parts={[`${total} match${total === 1 ? "" : "es"}`, "from the index"]} />}
+        bodyClassName="p-0 sm:p-0 space-y-0"
+      >
+        <FilterChips
+          options={[
+            { value: "all", label: "All objects" },
+            { value: "unhealthy", label: "Unhealthy only" },
+          ]}
+          value={unhealthy ? "unhealthy" : "all"}
+          onChange={(v) => {
+            setUnhealthy(v === "unhealthy");
+            setOffset(0);
+          }}
+        />
+        <p className="px-3 py-2.5 text-[13px] text-muted-foreground sm:px-4">
+          Only indexed kinds are searchable ({cachedKinds.join(", ") || "loading"}). The API server stays the source
+          of truth — open an object to read it live.
+        </p>
+        <QueryState
+          isLoading={search.isLoading}
+          isError={search.isError}
+          error={search.error}
+          isEmpty={items.length === 0}
+          emptyIcon={SearchIcon}
+          emptyTitle="Nothing matched"
+          emptyText="Widen the filters, or wait for the next cache sync if the object is new."
+        >
+          <FrameTable className="mx-0 sm:mx-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pl-4">cluster</TableHead>
+                  <TableHead>kind</TableHead>
+                  <TableHead>namespace</TableHead>
+                  <TableHead>name</TableHead>
+                  <TableHead>status</TableHead>
+                  <TableHead>labels</TableHead>
+                  <TableHead className="pr-4 text-right">seen</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((hit) => (
+                  <TableRow key={`${hit.clusterId}-${hit.kind}-${hit.namespace}-${hit.name}`}>
+                    <TableCell className="pl-4 text-xs">
+                      <Link href={`/kubernetes/clusters/${hit.clusterId}`} className="text-muted-foreground hover:text-primary">
+                        {hit.clusterName}
+                      </Link>
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{hit.kind}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{hit.namespace || "—"}</TableCell>
+                    <TableCell className="text-xs">
+                      <Link
+                        href={`/kubernetes/clusters/${hit.clusterId}?kind=${hit.kind}&namespace=${encodeURIComponent(hit.namespace)}&name=${encodeURIComponent(hit.name)}`}
+                        className="text-foreground hover:text-primary"
+                      >
+                        {hit.name}
+                      </Link>
+                    </TableCell>
+                    <TableCell>
+                      {hit.status ? <StatusBadge status={hit.status} fixed /> : <span className="text-fg-subtle">—</span>}
+                    </TableCell>
+                    <TableCell className="max-w-xs truncate text-[11px] text-fg-subtle">
+                      {Object.entries(hit.labels)
+                        .slice(0, 3)
+                        .map(([k, v]) => `${k}=${v}`)
+                        .join(" ") || "—"}
+                    </TableCell>
+                    <TableCell className="pr-4 text-right tabular-nums text-[11px] text-fg-subtle">
+                      {relTime(hit.seenAt)} ago
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </FrameTable>
+
+          {total > PAGE && (
+            <div className="flex items-center justify-between border-t border-border px-3 py-2 sm:px-4">
+              <span className="inline-flex items-center gap-1.5 tabular-nums text-[11px] text-fg-subtle">
+                <Layers className="size-3" />
+                {offset + 1}–{Math.min(offset + PAGE, total)} of {total}
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={offset === 0}
+                  onClick={() => setOffset(Math.max(0, offset - PAGE))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={offset + PAGE >= total}
+                  onClick={() => setOffset(offset + PAGE)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
+        </QueryState>
+      </Frame>
     </div>
   );
 }

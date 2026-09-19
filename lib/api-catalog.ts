@@ -9,42 +9,11 @@ import type {
   MetricSource,
 } from "@/lib/api/endpoints/api-catalog";
 
-/** Method accents. Kept as full class strings so Tailwind can see them statically. */
-export const METHOD_CLASS: Record<string, string> = {
-  GET: "border-sky-500 text-sky-500",
-  POST: "border-ok text-ok",
-  PUT: "border-warn text-warn",
-  PATCH: "border-violet-500 text-violet-500",
-  DELETE: "border-destructive text-destructive",
-  HEAD: "border-border/60 text-muted-foreground",
-  OPTIONS: "border-border/60 text-muted-foreground",
-};
-
-export const methodClass = (method: string) =>
-  METHOD_CLASS[method.toUpperCase()] ?? "border-border/60 text-muted-foreground";
-
-/** 2xx green, 3xx sky, 4xx amber, 5xx red — `default` and `2XX` forms included. */
-export function statusClass(status: string): string {
-  const head = status.trim().charAt(0);
-  if (head === "2") return "border-ok text-ok";
-  if (head === "3") return "border-sky-500 text-sky-500";
-  if (head === "4") return "border-warn text-warn";
-  if (head === "5") return "border-destructive text-destructive";
-  return "border-border/60 text-muted-foreground";
-}
-
 export const SOURCE_LABEL: Record<MetricSource, string> = {
   deployed: "self-hosted",
   service: "monitored service",
   none: "not measured",
 };
-
-export const sourceClass = (source: MetricSource) =>
-  source === "deployed"
-    ? "border-ok text-ok"
-    : source === "service"
-      ? "border-sky-500 text-sky-500"
-      : "border-border/60 text-muted-foreground";
 
 // ---- grouping ---------------------------------------------------------------
 

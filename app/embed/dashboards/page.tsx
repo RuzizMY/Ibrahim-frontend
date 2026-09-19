@@ -135,7 +135,7 @@ function EmbeddedDashboardView() {
   if (dashboard.isLoading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        <Loader2 className="size-5 animate-spin text-fg-subtle" />
       </div>
     );
   }
@@ -151,13 +151,13 @@ function EmbeddedDashboardView() {
   return (
     <DashboardInteractionProvider filters={data.filters}>
       <EmbedFilterBridge />
-      <div className={cn("space-y-4 p-4", options.theme === "light" && "light")}>
+      <div className={cn("space-y-3 p-4", options.theme === "light" && "light")}>
         {!options.hideToolbar && (
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <h1 className="truncate text-lg font-semibold">{data.name}</h1>
+              <h1 className="truncate text-lg font-semibold tracking-tight">{data.name}</h1>
               {data.description && (
-                <p className="truncate text-xs text-muted-foreground">{data.description}</p>
+                <p className="mt-0.5 truncate text-[13px] text-muted-foreground">{data.description}</p>
               )}
             </div>
             {options.logoUrl && (
@@ -240,7 +240,7 @@ function toDisplay(display: NonNullable<EmbeddedPanel["display"]>) {
 
 function Notice({ text }: { text: string }) {
   return (
-    <div className="flex h-64 items-center justify-center p-6 text-center text-sm text-muted-foreground">
+    <div className="flex h-64 items-center justify-center p-6 text-center text-[13px] text-muted-foreground">
       {text}
     </div>
   );

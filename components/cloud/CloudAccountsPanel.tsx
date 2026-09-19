@@ -5,13 +5,13 @@
 // integration kinds are configured the same way. Credentials go to the vault.
 
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { ChevronRight, Cloud, Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { QueryState } from "@/components/api/QueryState";
 import { useCloudAccounts } from "@/hooks/api/useCloudAccounts";
-import { CLOUD_PROVIDERS, CLOUD_STATUS_DOT } from "@/components/cloud/shared";
+import { CLOUD_PROVIDERS } from "@/components/cloud/shared";
+import { Panel, StatusDot, statusTone } from "@/components/ops";
 import { CloudAccountRow } from "@/components/cloud/CloudAccountsModal";
 import { CloudConnectForm } from "@/components/cloud/CloudConnectForm";
 
@@ -47,24 +47,22 @@ export function CloudAccountsPanel() {
       >
         <div className="flex flex-1 min-h-0">
           {/* ── Account list ── */}
-          <aside className="w-72 shrink-0 border-r border-border/60 overflow-y-auto py-5 px-4 space-y-2">
-            <div className="flex items-center justify-between px-2 mb-3">
-              <p className="text-[10px] font-bold tracking-[0.18em] uppercase text-muted-foreground">
-                Cloud Accounts
-              </p>
+          <aside className="w-72 shrink-0 space-y-1 overflow-y-auto border-r border-border px-3 py-5">
+            <div className="mb-3 flex items-center justify-between px-2">
+              <p className="text-xs font-medium text-foreground">Cloud accounts</p>
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                className="size-6 text-fg-subtle hover:text-foreground"
                 title="Connect cloud account"
                 onClick={() => setMode({ kind: "add" })}
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="size-3.5" />
               </Button>
             </div>
 
             {accounts.length === 0 && (
-              <p className="px-2 text-xs text-muted-foreground">
+              <p className="px-2 text-[13px] text-muted-foreground">
                 No cloud accounts yet. Connect AWS, GCP, Azure, DigitalOcean, Linode or Cloudflare.
               </p>
             )}
@@ -75,39 +73,29 @@ export function CloudAccountsPanel() {
               return (
                 <button
                   key={acc.id}
+                  type="button"
+                  aria-pressed={isActive}
                   onClick={() => setMode({ kind: "view", id: acc.id })}
                   className={cn(
-                    "w-full text-left flex items-center gap-3 px-3 py-3 rounded-lg border transition-all duration-200 group",
-                    isActive
-                      ? "border-primary/40 bg-primary/5"
-                      : "border-border/50 hover:border-border bg-transparent hover:bg-muted/30",
+                    "flex h-[52px] w-full items-center gap-3 rounded-md px-2.5 text-left transition-colors duration-200 hover:bg-elev-3",
+                    isActive && "bg-elev-3",
                   )}
                 >
-                  <Cloud className={cn("h-4 w-4 shrink-0", isActive ? "text-primary" : "text-muted-foreground")} />
-                  <span className="flex-1 min-w-0">
+                  <StatusDot status={statusTone(acc.status)} />
+                  <span className="min-w-0 flex-1">
                     <span
                       className={cn(
-                        "block text-sm font-semibold truncate",
-                        isActive ? "text-foreground" : "text-muted-foreground group-hover:text-foreground",
+                        "block truncate text-[13px]",
+                        isActive ? "text-foreground" : "text-muted-foreground",
                       )}
                     >
                       {acc.name}
                     </span>
-                    <span className="block mt-0.5">
-                      <Badge className={cn("text-[9px] border px-1 py-0", spec?.badge)}>
-                        {spec?.label ?? acc.provider}
-                      </Badge>
+                    <span className="block truncate text-[11px] text-fg-subtle">
+                      {spec?.label ?? acc.provider} · {acc.status}
                     </span>
                   </span>
-                  <span className="shrink-0 flex items-center gap-1.5">
-                    <span
-                      className={cn(
-                        "h-1.5 w-1.5 rounded-full",
-                        CLOUD_STATUS_DOT[acc.status] ?? "bg-warn",
-                      )}
-                    />
-                    {isActive && <ChevronRight className="h-3 w-3 text-primary" />}
-                  </span>
+                  {isActive && <ChevronRight className="size-3.5 shrink-0 text-fg-subtle" />}
                 </button>
               );
             })}
@@ -115,11 +103,11 @@ export function CloudAccountsPanel() {
 
           {/* ── Connect form / account detail ── */}
           <main className="flex-1 overflow-y-auto">
-            <div className="max-w-2xl mx-auto px-8 py-7">
+            <div className="mx-auto max-w-2xl px-8 py-7">
               {effectiveMode.kind === "add" ? (
                 <>
-                  <h2 className="text-lg font-bold mb-1">Connect Cloud Account</h2>
-                  <p className="text-sm text-muted-foreground mb-6">
+                  <h2 className="mb-1 text-base font-semibold">Connect Cloud Account</h2>
+                  <p className="mb-6 text-[13px] text-muted-foreground">
                     Pick a provider and enter its credentials. Connected accounts drive resource
                     inventory, topology and cloud spend.
                   </p>
@@ -128,25 +116,22 @@ export function CloudAccountsPanel() {
               ) : (
                 active && (
                   <>
-                    <h2 className="text-lg font-bold mb-1">{active.name}</h2>
-                    <p className="text-sm text-muted-foreground mb-6">
+                    <h2 className="mb-1 text-base font-semibold">{active.name}</h2>
+                    <p className="mb-6 text-[13px] text-muted-foreground">
                       Validate, reveal or remove the stored credentials for this account.
                     </p>
                     <CloudAccountRow account={active} />
                     {Object.keys(active.config ?? {}).length > 0 && (
-                      <div className="mt-4 space-y-1.5">
-                        <p className="text-[10px] font-bold tracking-[0.18em] uppercase text-muted-foreground">
-                          Configuration
-                        </p>
-                        <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-1">
+                      <Panel title="Configuration" className="mt-4">
+                        <dl className="space-y-1">
                           {Object.entries(active.config).map(([k, v]) => (
-                            <div key={k} className="text-[11px] font-mono break-all">
-                              <span className="text-muted-foreground">{k}:</span>{" "}
-                              <span className="text-foreground">{String(v)}</span>
+                            <div key={k} className="flex gap-2 break-all text-xs">
+                              <dt className="shrink-0 text-fg-subtle">{k}</dt>
+                              <dd className="tabular-nums text-foreground">{String(v)}</dd>
                             </div>
                           ))}
-                        </div>
-                      </div>
+                        </dl>
+                      </Panel>
                     )}
                   </>
                 )

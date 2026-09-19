@@ -17,21 +17,8 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, BarChart2 } from "lucide-react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Line,
-  LineChart,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { EmptyState, Eyebrow, FilterChips, Frame, KpiRow, KpiTile, Meta, Panel } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { AnalyticsCharts } from "@/components/cloudflare/AnalyticsCharts";
@@ -46,13 +33,16 @@ import {
   useAnalyticsTimeseries,
 } from "@/hooks/api/usePipelines";
 import type { AnalyticsRange } from "@/lib/api/endpoints/pipelines";
-import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/lib/auth-store";
+import { barFill, chartAxis, chartGrid, chartLine, chartTooltip } from "@/lib/chart-theme";
 
-const DEVICE_COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#a855f7"];
+/** Categorical series colours (`--chart-1..8`, CVD-validated) — devices are not a status. */
+const DEVICE_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-5)"];
 
 export default function ApplicationTrafficPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const appQuery = useApplication(id);
+  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
   const projectId = appQuery.data?.projectId ?? "";
 
   const [range, setRange] = useState<AnalyticsRange>("7d");
@@ -84,130 +74,116 @@ export default function ApplicationTrafficPage({ params }: { params: Promise<{ i
   const devices = (devicesQ.data?.items ?? []) as { name: string; value: number }[];
   const geo = (geoQ.data?.items ?? []) as { country: string; visitors: number }[];
 
+  const devicesTotal = devices.reduce((n, d) => n + d.value, 0);
+  const crumbs = [workspace?.slug ?? "workspace", "apps", appQuery.data?.name ?? "application", "traffic"];
+
   return (
     <div className="space-y-6 p-6">
       <Link
         href={`/apps/${id}`}
-        className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+        className="inline-flex items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"
       >
-        <ArrowLeft className="h-3.5 w-3.5" />
+        <ArrowLeft className="size-3.5" />
         {appQuery.data?.name ?? "Application"}
       </Link>
 
       <AppTabs appId={id} />
 
-      {edgeDomain && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex gap-0.5 rounded-md bg-muted p-0.5">
-            <button
-              onClick={() => setSource("origin")}
-              className={cn(
-                "rounded px-2.5 py-1 text-xs transition-all",
-                source === "origin" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
-              )}
-            >
-              Origin
-            </button>
-            <button
-              onClick={() => setSource("edge")}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs transition-all",
-                source === "edge" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
-              )}
-            >
-              <CloudflareMark className="h-3 w-3" />
-              Edge (Cloudflare)
-            </button>
-          </div>
-          <span className="text-[11px] text-muted-foreground">
-            {source === "edge"
-              ? `Measured at Cloudflare for ${edgeDomain.domain} — includes bots and blocked requests the origin never saw.`
-              : "Measured at the origin — only requests that reached the application."}
-          </span>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <Eyebrow>{appQuery.data?.name ?? "application"} · traffic</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Traffic</h1>
+          {edgeDomain && (
+            <p className="mt-1 text-[13px] text-muted-foreground">
+              {source === "edge"
+                ? `Measured at Cloudflare for ${edgeDomain.domain} — includes bots and blocked requests the origin never saw.`
+                : "Measured at the origin — only requests that reached the application."}
+            </p>
+          )}
         </div>
-      )}
+        {edgeDomain && (
+          <FilterChips
+            className="border-b-0 p-0 sm:p-0"
+            options={[
+              { value: "origin" as const, label: "Origin" },
+              {
+                value: "edge" as const,
+                label: (
+                  <>
+                    <CloudflareMark className="size-3" />
+                    Edge (Cloudflare)
+                  </>
+                ),
+              },
+            ]}
+            value={source}
+            onChange={setSource}
+          />
+        )}
+      </div>
 
       {source === "edge" && edgeDomain ? (
         <AnalyticsCharts
           accountId={edgeDomain.cloudAccountId!}
           zoneId={edgeDomain.zoneId!}
           host={edgeDomain.domain}
+          crumbs={crumbs}
         />
       ) : !projectId ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-2 py-12 text-center">
-            <BarChart2 className="h-8 w-8 text-muted-foreground" />
-            <p className="text-sm font-medium">No traffic data</p>
-            <p className="max-w-sm text-xs text-muted-foreground">
-              This application is not connected to a repository, so no edge traffic is attributed to it.
-            </p>
-          </CardContent>
-        </Card>
+        <Frame crumbs={crumbs}>
+          <EmptyState
+            icon={<BarChart2 />}
+            title="No traffic data"
+            description="This application is not connected to a repository, so no edge traffic is attributed to it."
+          />
+        </Frame>
       ) : (
-        <>
-          <div className="flex items-center justify-end">
-            <div className="flex gap-0.5 rounded-md bg-muted p-0.5">
-              {(["7d", "30d", "90d"] as const).map((r) => (
-                <button
-                  key={r}
-                  className={cn(
-                    "rounded px-2.5 py-1 text-xs transition-all",
-                    range === r ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
-                  )}
-                  onClick={() => setRange(r)}
-                >
-                  {r}
-                </button>
-              ))}
-            </div>
-          </div>
+        <Frame crumbs={crumbs} right={<Meta parts={["origin", `last ${range}`]} />} bodyClassName="space-y-0 p-0 sm:p-0">
+          <FilterChips
+            options={(["7d", "30d", "90d"] as const).map((r) => ({ value: r, label: r }))}
+            value={range}
+            onChange={setRange}
+          />
 
-          <div className="grid gap-4 sm:grid-cols-3">
-            {[
-              { label: "Unique Visitors", value: summary?.visitors },
-              { label: "Total Pageviews", value: summary?.pageviews },
-              { label: "Bounce Rate", value: summary != null ? `${summary.bounce}%` : undefined },
-            ].map((stat) => (
-              <Card key={stat.label}>
-                <CardContent className="p-4">
-                  <p className="text-xs text-muted-foreground">{stat.label}</p>
-                  <p className="mt-1 text-2xl font-bold tracking-tight">
-                    {summaryQ.isLoading
+          <div className="space-y-3 p-3 sm:p-4">
+            <KpiRow className="md:grid-cols-3">
+              {[
+                { label: "Unique Visitors", value: summary?.visitors },
+                { label: "Total Pageviews", value: summary?.pageviews },
+                { label: "Bounce Rate", value: summary != null ? summary.bounce : undefined, unit: "%" },
+              ].map((stat) => (
+                <KpiTile
+                  key={stat.label}
+                  status="neutral"
+                  label={stat.label}
+                  value={
+                    summaryQ.isLoading
                       ? "…"
                       : stat.value != null
                         ? typeof stat.value === "number"
                           ? stat.value.toLocaleString()
                           : stat.value
-                        : "—"}
-                  </p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+                        : "—"
+                  }
+                  unit={!summaryQ.isLoading && stat.value != null ? stat.unit : undefined}
+                />
+              ))}
+            </KpiRow>
 
-          <Card>
-            <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-sm">
-                  {metric === "visitors" ? "Unique Visitors" : "Pageviews"}
-                </CardTitle>
-                <div className="flex gap-0.5 rounded-md bg-muted p-0.5">
-                  {(["visitors", "pageviews"] as const).map((m) => (
-                    <button
-                      key={m}
-                      className={cn(
-                        "rounded px-2.5 py-1 text-xs capitalize transition-all",
-                        metric === m ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
-                      )}
-                      onClick={() => setMetric(m)}
-                    >
-                      {m}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent>
+            <Panel
+              title={metric === "visitors" ? "Unique Visitors" : "Pageviews"}
+              meta={
+                <FilterChips
+                  className="border-b-0 p-0 sm:p-0"
+                  options={[
+                    { value: "visitors" as const, label: "Visitors" },
+                    { value: "pageviews" as const, label: "Pageviews" },
+                  ]}
+                  value={metric}
+                  onChange={setMetric}
+                />
+              }
+            >
               <QueryState
                 isLoading={seriesQ.isLoading}
                 isError={seriesQ.isError}
@@ -220,147 +196,131 @@ export default function ApplicationTrafficPage({ params }: { params: Promise<{ i
                 <div className="h-52">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={series} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" className="stroke-border/40" />
-                      <XAxis dataKey="day" tick={{ fontSize: 10 }} className="text-muted-foreground" />
-                      <YAxis tick={{ fontSize: 10 }} className="text-muted-foreground" />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: "hsl(var(--card))",
-                          border: "1px solid hsl(var(--border))",
-                          borderRadius: "6px",
-                          fontSize: "12px",
-                        }}
-                      />
-                      <Line
-                        type="monotone"
-                        dataKey={metric}
-                        stroke="hsl(var(--primary))"
-                        strokeWidth={2}
-                        dot={false}
-                        activeDot={{ r: 4 }}
-                      />
+                      <CartesianGrid {...chartGrid} />
+                      <XAxis dataKey="day" {...chartAxis} />
+                      <YAxis {...chartAxis} />
+                      <Tooltip {...chartTooltip} />
+                      <Line type="monotone" dataKey={metric} {...chartLine} stroke="var(--primary)" />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
               </QueryState>
-            </CardContent>
-          </Card>
+            </Panel>
 
-          <div className="grid gap-4 lg:grid-cols-3">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm">Top Pages</CardTitle>
-              </CardHeader>
-              <CardContent className="p-0">
-                <div className="divide-y divide-border/50">
-                  {pages.map((p) => (
-                    <div key={p.path} className="flex items-center justify-between px-4 py-2.5">
-                      <span className="flex-1 truncate font-mono text-xs text-muted-foreground">{p.path}</span>
-                      <div className="ml-2 flex shrink-0 items-center gap-3">
-                        <span className="text-xs font-medium">{p.visitors.toLocaleString()}</span>
-                        {p.bounce != null && (
-                          <span className="text-xs text-muted-foreground">
-                            {typeof p.bounce === "number" ? `${p.bounce}%` : p.bounce}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                  {pages.length === 0 && (
-                    <div className="px-4 py-6 text-center text-xs text-muted-foreground">No data</div>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
+            <div className="grid gap-3 lg:grid-cols-3">
+              <Panel title="Top Pages" meta="visitors · bounce">
+                <RankList
+                  rows={pages.map((p) => ({
+                    key: p.path,
+                    name: p.path,
+                    value: p.visitors.toLocaleString(),
+                    extra: p.bounce != null ? (typeof p.bounce === "number" ? `${p.bounce}%` : p.bounce) : null,
+                  }))}
+                />
+              </Panel>
 
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm">Referrers</CardTitle>
-              </CardHeader>
-              <CardContent className="p-0">
-                <div className="divide-y divide-border/50">
-                  {referrers.map((r) => (
-                    <div key={r.source} className="flex items-center justify-between px-4 py-2.5">
-                      <span className="flex-1 truncate text-xs text-muted-foreground">{r.source}</span>
-                      <div className="ml-2 flex shrink-0 items-center gap-3">
-                        <span className="text-xs font-medium">{r.visitors.toLocaleString()}</span>
-                        {r.share != null && (
-                          <span className="text-xs text-muted-foreground">
-                            {typeof r.share === "number" ? `${r.share}%` : r.share}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                  {referrers.length === 0 && (
-                    <div className="px-4 py-6 text-center text-xs text-muted-foreground">No data</div>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
+              <Panel title="Referrers" meta="visitors · share">
+                <RankList
+                  rows={referrers.map((r) => ({
+                    key: r.source,
+                    name: r.source,
+                    value: r.visitors.toLocaleString(),
+                    extra: r.share != null ? (typeof r.share === "number" ? `${r.share}%` : r.share) : null,
+                  }))}
+                />
+              </Panel>
 
-            <div className="space-y-4">
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">Devices</CardTitle>
-                </CardHeader>
-                <CardContent className="pt-0">
+              <div className="space-y-3">
+                <Panel title="Devices">
                   {devices.length === 0 ? (
-                    <div className="py-6 text-center text-xs text-muted-foreground">No data</div>
+                    <NoData />
                   ) : (
-                    <div className="flex items-center gap-3">
-                      <div className="h-20 w-20 shrink-0">
-                        <ResponsiveContainer width="100%" height="100%">
-                          <PieChart>
-                            <Pie data={devices} dataKey="value" cx="50%" cy="50%" innerRadius={22} outerRadius={38}>
-                              {devices.map((_, idx) => (
-                                <Cell key={idx} fill={DEVICE_COLORS[idx % DEVICE_COLORS.length]} />
-                              ))}
-                            </Pie>
-                          </PieChart>
-                        </ResponsiveContainer>
+                    // a stacked bar + dot legend in place of a donut (the StatusMix
+                    // shape, with categorical colours because a device is not a state)
+                    <div>
+                      <div className="flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-elev-3">
+                        {devices
+                          .filter((d) => d.value > 0)
+                          .map((d) => (
+                            <div
+                              key={d.name}
+                              title={`${d.name}: ${d.value}%`}
+                              className="h-full transition-[width] duration-700 ease-out-expo"
+                              style={{
+                                width: `${(d.value / Math.max(devicesTotal, 1)) * 100}%`,
+                                backgroundColor: DEVICE_COLORS[devices.indexOf(d) % DEVICE_COLORS.length],
+                              }}
+                            />
+                          ))}
                       </div>
-                      <div className="space-y-1.5">
+                      <div className="mt-3 space-y-1.5">
                         {devices.map((d, idx) => (
                           <div key={d.name} className="flex items-center gap-2 text-xs">
-                            <div
-                              className="h-2 w-2 shrink-0 rounded-full"
+                            <span
+                              aria-hidden
+                              className="size-1.5 shrink-0 rounded-full"
                               style={{ backgroundColor: DEVICE_COLORS[idx % DEVICE_COLORS.length] }}
                             />
                             <span className="text-muted-foreground">{d.name}</span>
-                            <span className="ml-auto pl-3 font-medium">{d.value}%</span>
+                            <span className="ml-auto pl-3 tabular-nums text-foreground">{d.value}%</span>
                           </div>
                         ))}
                       </div>
                     </div>
                   )}
-                </CardContent>
-              </Card>
+                </Panel>
 
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">By Country</CardTitle>
-                </CardHeader>
-                <CardContent className="pt-0">
+                <Panel title="By Country">
                   {geo.length === 0 ? (
-                    <div className="py-6 text-center text-xs text-muted-foreground">No data</div>
+                    <NoData />
                   ) : (
                     <div className="h-32">
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={geo} layout="vertical" margin={{ top: 0, right: 8, bottom: 0, left: 0 }}>
-                          <XAxis type="number" tick={{ fontSize: 9 }} />
-                          <YAxis type="category" dataKey="country" tick={{ fontSize: 9 }} width={64} />
-                          <Bar dataKey="visitors" fill="hsl(var(--primary))" radius={[0, 2, 2, 0]} />
+                          <XAxis type="number" {...chartAxis} />
+                          <YAxis type="category" dataKey="country" {...chartAxis} width={64} />
+                          <Tooltip {...chartTooltip} />
+                          <Bar dataKey="visitors" radius={[0, 2, 2, 0]}>
+                            {geo.map((g, idx) => (
+                              <Cell key={g.country} fill={barFill(idx === 0)} />
+                            ))}
+                          </Bar>
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
                   )}
-                </CardContent>
-              </Card>
+                </Panel>
+              </div>
             </div>
           </div>
-        </>
+        </Frame>
       )}
     </div>
+  );
+}
+
+function NoData() {
+  return <div className="py-6 text-center text-xs text-fg-subtle">No data</div>;
+}
+
+/** Ranked one-line rows: name left, the count right-aligned in tabular figures (§5.6). */
+function RankList({
+  rows,
+}: {
+  rows: { key: string; name: string; value: string; extra: string | null }[];
+}) {
+  if (rows.length === 0) return <NoData />;
+  return (
+    <ul className="-mx-1 divide-y divide-border">
+      {rows.map((row) => (
+        <li key={row.key} className="flex h-9 items-center gap-3 px-1 text-xs">
+          <span className="min-w-0 flex-1 truncate text-muted-foreground">{row.name}</span>
+          <span className="shrink-0 tabular-nums text-foreground">{row.value}</span>
+          {row.extra != null && (
+            <span className="w-12 shrink-0 text-right tabular-nums text-fg-subtle">{row.extra}</span>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }

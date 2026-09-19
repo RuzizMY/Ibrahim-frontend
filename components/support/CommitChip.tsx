@@ -3,6 +3,7 @@
 import { GitCommitHorizontal } from "lucide-react";
 import { segmentCommitTokens } from "@/lib/support/commit-token";
 import { cn } from "@/lib/utils";
+import { StatusDot, type Status } from "@/components/ops";
 
 /**
  * What a commit token renders as.
@@ -24,12 +25,12 @@ export interface CommitSnapshot {
 }
 
 /** Same colour vocabulary as a build's status badge, at chip scale. */
-const DOT: Record<string, string> = {
-  ready: "bg-ok",
-  building: "bg-warn",
-  error: "bg-destructive",
-  queued: "bg-muted-foreground",
-  canceled: "bg-muted-foreground",
+const DOT: Record<string, Status> = {
+  ready: "ok",
+  building: "deploy",
+  error: "error",
+  queued: "neutral",
+  canceled: "neutral",
 };
 
 function Chip({ sha, snapshot }: { sha: string; snapshot?: CommitSnapshot }) {
@@ -39,14 +40,14 @@ function Chip({ sha, snapshot }: { sha: string; snapshot?: CommitSnapshot }) {
     <span
       title={title || shortSha}
       className={cn(
-        "inline-flex items-center gap-1 rounded border border-border/60 bg-muted/40 px-1.5 py-0.5 align-baseline font-mono text-[11px] text-foreground",
-        snapshot?.url && "hover:border-border hover:bg-muted",
+        "inline-flex items-center gap-1 rounded-md border border-border bg-elev-2 px-1.5 py-0.5 align-baseline tabular-nums text-[11px] text-foreground transition-colors",
+        snapshot?.url && "hover:border-border-strong hover:bg-elev-3",
       )}
     >
-      <GitCommitHorizontal className="h-3 w-3 text-muted-foreground" />
+      <GitCommitHorizontal className="size-3 text-fg-subtle" />
       {shortSha}
       {snapshot?.runStatus && (
-        <span className={cn("h-1.5 w-1.5 rounded-full", DOT[snapshot.runStatus] ?? DOT.queued)} />
+        <StatusDot status={DOT[snapshot.runStatus] ?? DOT.queued} />
       )}
     </span>
   );

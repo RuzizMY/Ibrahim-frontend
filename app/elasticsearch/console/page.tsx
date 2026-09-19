@@ -3,32 +3,44 @@
 import { Button } from "@/components/ui/button";
 import { Save } from "lucide-react";
 import { EsConsole } from "@/components/elasticsearch/EsConsole";
+import { Eyebrow } from "@/components/ops";
+import { DiscoverFrame, useSourceCrumb } from "@/components/query/DiscoverFrame";
 import { useLayoutStore } from "@/lib/store";
 
 export default function QueryConsolePage() {
   const { selectedSource } = useLayoutStore();
+  const sourceName = useSourceCrumb(selectedSource);
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="bg-card border-b border-border p-4 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2">
-          <h1 className="text-lg font-bold tracking-tight mr-4">Query Console</h1>
-          <Button variant="outline" size="sm" className="h-8">
-            <Save className="mr-2 h-4 w-4" />
-            Save
-          </Button>
-          {!selectedSource && (
-            <span className="text-xs text-muted-foreground ml-2">
-              Select an Elasticsearch source from the sidebar
-            </span>
-          )}
+    <div className="flex h-full flex-col overflow-hidden">
+      <div className="flex shrink-0 flex-wrap items-end justify-between gap-3 px-4 pt-4">
+        <div className="min-w-0">
+          <Eyebrow>data · elasticsearch</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Query Console</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            {selectedSource
+              ? "Send any request to the cluster — method, path and a JSON body."
+              : "Select an Elasticsearch source from the sidebar"}
+          </p>
         </div>
-        <div className="text-xs text-muted-foreground">
-          Press <kbd className="px-1.5 py-0.5 bg-muted rounded-md font-mono border border-border">Ctrl</kbd> + <kbd className="px-1.5 py-0.5 bg-muted rounded-md font-mono border border-border">Enter</kbd> to run
-        </div>
+        <Button variant="outline" size="sm">
+          <Save className="size-3.5" />
+          Save
+        </Button>
       </div>
 
-      <EsConsole sourceId={selectedSource} className="flex-1" />
+      <DiscoverFrame
+        crumbs={["elasticsearch", sourceName || "no source", "console"]}
+        right={
+          <span className="text-[11px] text-fg-subtle">
+            <kbd className="rounded border border-border bg-elev-2 px-1 py-px text-[11px]">Ctrl</kbd>
+            {" + "}
+            <kbd className="rounded border border-border bg-elev-2 px-1 py-px text-[11px]">Enter</kbd> to run
+          </span>
+        }
+      >
+        <EsConsole sourceId={selectedSource} className="flex-1" />
+      </DiscoverFrame>
     </div>
   );
 }

@@ -23,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type {
   MetricMapping,
@@ -38,7 +38,15 @@ import {
   PANEL_COLORS,
   PANEL_TYPES,
 } from "@/lib/api/endpoints/observe";
-import { PANEL_COLOR_HEX, metricLabel } from "./panel-utils";
+import {
+  RuleSectionHeader,
+  fieldCls as field,
+  helpCls,
+  lblCls as lbl,
+  sectionCls,
+} from "@/components/alerts/rule-shared";
+import { metricLabel } from "./panel-utils";
+import { SERIES_STROKE, THRESHOLD_STROKE } from "./MetricPanel";
 
 const WIDTHS: Array<{ value: number; label: string }> = [
   { value: 4, label: "One third" },
@@ -95,16 +103,13 @@ export function PanelEditorSheet({
     draft.series.length > 0 &&
     draft.series.every((s) => metricKeys.includes(s.key));
 
-  const field = "space-y-1.5";
-  const lbl = "text-xs font-semibold text-muted-foreground";
-
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
         className="w-full gap-0 p-0 sm:max-w-xl data-[side=right]:sm:max-w-xl"
       >
-        <SheetHeader className="border-b border-border/60 px-6 py-4 pr-12">
+        <SheetHeader className="border-b border-border px-6 py-4 pr-12">
           <SheetTitle>{isNew ? "Add panel" : "Edit panel"}</SheetTitle>
           <SheetDescription>
             Panels plot metrics this service already collects. Map a new metric first if the one you
@@ -112,57 +117,65 @@ export function PanelEditorSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="flex-1 overflow-y-auto px-6 py-4 grid gap-4 content-start">
-          <div className="grid grid-cols-3 gap-4">
-            <div className={cn(field, "col-span-2")}>
-              <Label className={lbl}>Title</Label>
-              <Input value={draft.title} onChange={(e) => set("title", e.target.value)} />
+        <div className="grid flex-1 content-start gap-3 overflow-y-auto px-6 py-4">
+          <div className={sectionCls}>
+            <RuleSectionHeader title="Panel" meta={draft.type} />
+            <div className="grid grid-cols-3 gap-4">
+              <div className={cn(field, "col-span-2")}>
+                <Label className={lbl}>Title</Label>
+                <Input
+                  className="text-[13px]"
+                  value={draft.title}
+                  onChange={(e) => set("title", e.target.value)}
+                />
+              </div>
+              <div className={field}>
+                <Label className={lbl}>Type</Label>
+                <Select
+                  value={draft.type}
+                  onValueChange={(v) => set("type", (v as PanelType) ?? "line")}
+                >
+                  <SelectTrigger className="text-xs">
+                    <SelectValue placeholder="Type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PANEL_TYPES.map((t) => (
+                      <SelectItem key={t} value={t}>
+                        {t}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
-            <div className={field}>
-              <Label className={lbl}>Type</Label>
-              <Select
-                value={draft.type}
-                onValueChange={(v) => set("type", (v as PanelType) ?? "line")}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Type" />
-                </SelectTrigger>
-                <SelectContent>
-                  {PANEL_TYPES.map((t) => (
-                    <SelectItem key={t} value={t}>
-                      {t}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
 
-          <div className={field}>
-            <Label className={lbl}>Description (optional)</Label>
-            <Input
-              placeholder="What this panel tells you"
-              value={draft.description ?? ""}
-              onChange={(e) => set("description", e.target.value)}
-            />
+            <div className={field}>
+              <Label className={lbl}>Description (optional)</Label>
+              <Input
+                className="text-[13px]"
+                placeholder="What this panel tells you"
+                value={draft.description ?? ""}
+                onChange={(e) => set("description", e.target.value)}
+              />
+            </div>
           </div>
 
           {/* ── Series ── */}
-          <div className="space-y-2 rounded-lg border border-border/60 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <Label className={lbl}>Series</Label>
-                <p className="text-[11px] text-muted-foreground/70">
-                  {singleValue
-                    ? "Stat and gauge panels show the first series only."
-                    : "Plot up to 8 metrics on one panel."}
-                </p>
-              </div>
+          <div className={sectionCls}>
+            <RuleSectionHeader
+              title="Series"
+              help={
+                singleValue
+                  ? "Stat and gauge panels show the first series only."
+                  : "Plot up to 8 metrics on one panel."
+              }
+              meta={<span className="tabular-nums">{draft.series.length} / 8</span>}
+              actions={
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-7 text-xs shrink-0"
+                className="h-7 shrink-0 text-xs"
                 disabled={draft.series.length >= 8 || metricKeys.length === 0}
                 onClick={() =>
                   set("series", [
@@ -171,10 +184,11 @@ export function PanelEditorSheet({
                   ])
                 }
               >
-                <Plus className="h-3 w-3 mr-1" />
+                <Plus className="mr-1 size-3" />
                 Add series
               </Button>
-            </div>
+              }
+            />
 
             {draft.series.map((s, i) => (
               <div key={i} className="grid grid-cols-[1fr_1fr_7rem_auto] gap-2 items-center">
@@ -228,8 +242,8 @@ export function PanelEditorSheet({
                       <SelectItem key={c} value={c}>
                         <span className="flex items-center gap-2">
                           <span
-                            className="h-2 w-2 rounded-full"
-                            style={{ backgroundColor: PANEL_COLOR_HEX[c] }}
+                            className="size-1.5 rounded-full"
+                            style={{ backgroundColor: SERIES_STROKE[c] }}
                           />
                           {c}
                         </span>
@@ -241,7 +255,7 @@ export function PanelEditorSheet({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                  className="size-8 text-fg-subtle hover:text-error"
                   disabled={draft.series.length === 1}
                   onClick={() =>
                     set(
@@ -250,86 +264,91 @@ export function PanelEditorSheet({
                     )
                   }
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="size-3.5" />
                 </Button>
               </div>
             ))}
             {metricKeys.length === 0 && (
-              <p className="text-[11px] text-warn">
-                This service maps no metrics yet — add one under Metrics first.
-              </p>
+              <div className="flex items-start gap-2 rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                <span>This service maps no metrics yet — add one under Metrics first.</span>
+              </div>
             )}
           </div>
 
           {/* ── Axis ── */}
-          <div className="grid grid-cols-3 gap-4">
-            <div className={field}>
-              <Label className={lbl}>Unit</Label>
-              <Select
-                value={draft.unit ?? "inherit"}
-                onValueChange={(v) =>
-                  set("unit", v && v !== "inherit" ? (v as MetricUnit) : undefined)
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Unit" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="inherit">from metric</SelectItem>
-                  {METRIC_UNITS.map((u) => (
-                    <SelectItem key={u} value={u}>
-                      {u}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className={field}>
-              <Label className={lbl}>Y min</Label>
-              <Input
-                type="number"
-                placeholder="auto"
-                value={draft.min ?? ""}
-                onChange={(e) => set("min", e.target.value === "" ? undefined : Number(e.target.value))}
-              />
-            </div>
-            <div className={field}>
-              <Label className={lbl}>Y max</Label>
-              <Input
-                type="number"
-                placeholder="auto"
-                value={draft.max ?? ""}
-                onChange={(e) => set("max", e.target.value === "" ? undefined : Number(e.target.value))}
-              />
+          <div className={sectionCls}>
+            <RuleSectionHeader title="Axis" />
+            <div className="grid grid-cols-3 gap-4">
+              <div className={field}>
+                <Label className={lbl}>Unit</Label>
+                <Select
+                  value={draft.unit ?? "inherit"}
+                  onValueChange={(v) =>
+                    set("unit", v && v !== "inherit" ? (v as MetricUnit) : undefined)
+                  }
+                >
+                  <SelectTrigger className="tabular-nums text-xs">
+                    <SelectValue placeholder="Unit" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="inherit">from metric</SelectItem>
+                    {METRIC_UNITS.map((u) => (
+                      <SelectItem key={u} value={u}>
+                        {u}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className={field}>
+                <Label className={lbl}>Y min</Label>
+                <Input
+                  type="number"
+                  className="tabular-nums text-xs"
+                  placeholder="auto"
+                  value={draft.min ?? ""}
+                  onChange={(e) => set("min", e.target.value === "" ? undefined : Number(e.target.value))}
+                />
+              </div>
+              <div className={field}>
+                <Label className={lbl}>Y max</Label>
+                <Input
+                  type="number"
+                  className="tabular-nums text-xs"
+                  placeholder="auto"
+                  value={draft.max ?? ""}
+                  onChange={(e) => set("max", e.target.value === "" ? undefined : Number(e.target.value))}
+                />
+              </div>
             </div>
           </div>
 
           {/* ── Thresholds ── */}
-          <div className="space-y-2 rounded-lg border border-border/60 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <Label className={lbl}>Thresholds</Label>
-                <p className="text-[11px] text-muted-foreground/70">
-                  Draws a reference line, and tints stat/gauge values above it.
-                </p>
-              </div>
+          <div className={sectionCls}>
+            <RuleSectionHeader
+              title="Thresholds"
+              help="Draws a reference line, and tints stat/gauge values above it."
+              meta={<span className="tabular-nums">{draft.thresholds.length} / 4</span>}
+              actions={
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-7 text-xs shrink-0"
+                className="h-7 shrink-0 text-xs"
                 disabled={draft.thresholds.length >= 4}
                 onClick={() => set("thresholds", [...draft.thresholds, { value: 80, color: "amber" }])}
               >
-                <Plus className="h-3 w-3 mr-1" />
+                <Plus className="mr-1 size-3" />
                 Add
               </Button>
-            </div>
+              }
+            />
             {draft.thresholds.map((t, i) => (
               <div key={i} className="grid grid-cols-[1fr_9rem_auto] gap-2 items-center">
                 <Input
                   type="number"
-                  className="h-8 text-xs"
+                  className="h-8 tabular-nums text-xs"
                   value={t.value}
                   onChange={(e) =>
                     set(
@@ -355,16 +374,24 @@ export function PanelEditorSheet({
                     <SelectValue placeholder="Colour" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="emerald">emerald</SelectItem>
-                    <SelectItem value="amber">amber</SelectItem>
-                    <SelectItem value="red">red</SelectItem>
+                    {(["emerald", "amber", "red"] as const).map((c) => (
+                      <SelectItem key={c} value={c}>
+                        <span className="flex items-center gap-2">
+                          <span
+                            className="size-1.5 rounded-full"
+                            style={{ backgroundColor: THRESHOLD_STROKE[c] }}
+                          />
+                          {c}
+                        </span>
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                  className="size-8 text-fg-subtle hover:text-error"
                   onClick={() =>
                     set(
                       "thresholds",
@@ -372,81 +399,85 @@ export function PanelEditorSheet({
                     )
                   }
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="size-3.5" />
                 </Button>
               </div>
             ))}
           </div>
 
           {/* ── Layout + toggles ── */}
-          <div className="grid grid-cols-2 gap-4">
-            <div className={field}>
-              <Label className={lbl}>Width</Label>
-              <Select
-                value={String(draft.layout.w)}
-                onValueChange={(v) => set("layout", { ...draft.layout, w: Number(v ?? 6) })}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Width" />
-                </SelectTrigger>
-                <SelectContent>
-                  {WIDTHS.map((w) => (
-                    <SelectItem key={w.value} value={String(w.value)}>
-                      {w.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+          <div className={sectionCls}>
+            <RuleSectionHeader title="Layout" />
+            <div className="grid grid-cols-2 gap-4">
+              <div className={field}>
+                <Label className={lbl}>Width</Label>
+                <Select
+                  value={String(draft.layout.w)}
+                  onValueChange={(v) => set("layout", { ...draft.layout, w: Number(v ?? 6) })}
+                >
+                  <SelectTrigger className="text-xs">
+                    <SelectValue placeholder="Width" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {WIDTHS.map((w) => (
+                      <SelectItem key={w.value} value={String(w.value)}>
+                        {w.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className={field}>
+                <Label className={lbl}>Height</Label>
+                <Select
+                  value={String(draft.layout.h)}
+                  onValueChange={(v) => set("layout", { ...draft.layout, h: Number(v ?? 8) })}
+                >
+                  <SelectTrigger className="text-xs">
+                    <SelectValue placeholder="Height" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {HEIGHTS.map((h) => (
+                      <SelectItem key={h.value} value={String(h.value)}>
+                        {h.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
-            <div className={field}>
-              <Label className={lbl}>Height</Label>
-              <Select
-                value={String(draft.layout.h)}
-                onValueChange={(v) => set("layout", { ...draft.layout, h: Number(v ?? 8) })}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Height" />
-                </SelectTrigger>
-                <SelectContent>
-                  {HEIGHTS.map((h) => (
-                    <SelectItem key={h.value} value={String(h.value)}>
-                      {h.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
 
-          <div className="flex items-center gap-4">
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              <input
-                type="checkbox"
-                className="accent-primary"
-                checked={draft.stacked}
-                onChange={(e) => set("stacked", e.target.checked)}
-              />
-              Stack series
-            </label>
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              <input
-                type="checkbox"
-                className="accent-primary"
-                checked={draft.percentiles}
-                onChange={(e) => set("percentiles", e.target.checked)}
-              />
-              Show p50 / p95 / p99
-            </label>
+            <div className="flex items-center gap-4">
+              <label className="flex items-center gap-2 text-xs text-foreground">
+                <input
+                  type="checkbox"
+                  className="size-3.5 accent-primary"
+                  checked={draft.stacked}
+                  onChange={(e) => set("stacked", e.target.checked)}
+                />
+                Stack series
+              </label>
+              <label className="flex items-center gap-2 text-xs text-foreground">
+                <input
+                  type="checkbox"
+                  className="size-3.5 accent-primary"
+                  checked={draft.percentiles}
+                  onChange={(e) => set("percentiles", e.target.checked)}
+                />
+                Show p50 / p95 / p99
+              </label>
+            </div>
+            {draft.percentiles && (
+              <p className={helpCls}>
+                Percentiles come from a single metric aggregated with{" "}
+                <code className="font-mono text-muted-foreground">p95</code>; the panel plots its first
+                series only.
+              </p>
+            )}
           </div>
-          {draft.percentiles && (
-            <p className="text-[11px] text-muted-foreground/70 -mt-2">
-              Percentiles come from a single metric aggregated with <code>p95</code>; the panel plots
-              its first series only.
-            </p>
-          )}
         </div>
 
-        <SheetFooter className="flex-row justify-end gap-2 border-t border-border/60 px-6 py-4">
+        <SheetFooter className="flex-row justify-end gap-2 border-t border-border px-6 py-4">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>

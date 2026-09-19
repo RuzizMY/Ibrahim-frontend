@@ -8,14 +8,13 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, BellPlus, GitBranch, Inbox, RefreshCw, Search } from "lucide-react";
+import { BellPlus, Inbox, RefreshCw, Search } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { AlertRuleSheetHost, type AlertTarget } from "@/components/alerts/AlertRuleLauncher";
+import { Eyebrow, FilterChips, Frame, Meta, StatusPill } from "@/components/ops";
 import { serviceColour, formatDuration } from "@/components/telemetry/TraceWaterfall";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -25,6 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useTraceOperations, useTraceSearch } from "@/hooks/api/useTelemetry";
+import { useAuthStore } from "@/lib/auth-store";
 import { relativeTime } from "@/lib/infra-format";
 
 const RANGES = [
@@ -53,6 +53,7 @@ export default function TracesPage() {
   const [text, setText] = useState("");
   /** the rule being built from the filters on screen */
   const [alertTarget, setAlertTarget] = useState<AlertTarget | null>(null);
+  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
 
   // operations are scoped to the chosen service — a global operation list is
   // mostly other services' endpoints
@@ -76,10 +77,11 @@ export default function TracesPage() {
 
   return (
     <div className="space-y-6 p-6">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">Traces</h1>
-          <p className="text-sm text-muted-foreground">
+          <Eyebrow>telemetry · traces</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Traces</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
             Distributed traces from applications shipping OTLP to this workspace.
           </p>
         </div>
@@ -104,11 +106,11 @@ export default function TracesPage() {
               })
             }
           >
-            <BellPlus className="mr-1.5 h-3.5 w-3.5" />
+            <BellPlus className="size-3.5" />
             Alert on these spans
           </Button>
           <Button variant="outline" size="sm" onClick={() => void traces.refetch()}>
-            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${traces.isFetching ? "animate-spin" : ""}`} />
+            <RefreshCw className={`size-3.5 ${traces.isFetching ? "animate-spin" : ""}`} />
             Refresh
           </Button>
         </div>
@@ -123,15 +125,20 @@ export default function TracesPage() {
         }}
       />
 
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm">Filters</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-wrap items-center gap-2">
+      <Frame
+        crumbs={[workspace?.slug ?? "workspace", "telemetry", "traces"]}
+        right={
+          traces.data ? (
+            <Meta parts={[`${traces.data.total} matched`, RANGES.find((r) => r.value === range)?.label.toLowerCase()]} />
+          ) : undefined
+        }
+        bodyClassName="space-y-0 p-0 sm:p-0"
+      >
+        <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2.5 sm:px-4">
           <div className="relative min-w-[220px] flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
             <Input
-              className="h-9 pl-9 font-mono text-sm"
+              className="h-8 pl-8 text-[13px]"
               placeholder="Search span names and attributes…"
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -139,7 +146,7 @@ export default function TracesPage() {
           </div>
 
           <Select value={service} onValueChange={(v) => { setService(v ?? ANY); setOperation(ANY); }}>
-            <SelectTrigger className="h-9 w-48">
+            <SelectTrigger className="h-8 w-44 text-xs">
               <SelectValue placeholder="Service" />
             </SelectTrigger>
             <SelectContent>
@@ -153,7 +160,7 @@ export default function TracesPage() {
           </Select>
 
           <Select value={operation} onValueChange={(v) => setOperation(v ?? ANY)}>
-            <SelectTrigger className="h-9 w-56">
+            <SelectTrigger className="h-8 w-52 text-xs">
               <SelectValue placeholder="Operation" />
             </SelectTrigger>
             <SelectContent>
@@ -167,7 +174,7 @@ export default function TracesPage() {
           </Select>
 
           <Select value={minDuration} onValueChange={(v) => setMinDuration(v ?? "0")}>
-            <SelectTrigger className="h-9 w-40">
+            <SelectTrigger className="h-8 w-36 text-xs">
               <SelectValue placeholder="Duration" />
             </SelectTrigger>
             <SelectContent>
@@ -180,7 +187,7 @@ export default function TracesPage() {
           </Select>
 
           <Select value={range} onValueChange={(v) => setRange(v ?? "now-1h")}>
-            <SelectTrigger className="h-9 w-44">
+            <SelectTrigger className="h-8 w-40 text-xs">
               <SelectValue placeholder="Range" />
             </SelectTrigger>
             <SelectContent>
@@ -191,81 +198,91 @@ export default function TracesPage() {
               ))}
             </SelectContent>
           </Select>
-
-          <Button
-            variant={errorsOnly ? "default" : "outline"}
-            size="sm"
-            className="h-9"
-            onClick={() => setErrorsOnly((v) => !v)}
-          >
-            <AlertTriangle className="mr-1.5 h-3.5 w-3.5" />
-            Errors only
-          </Button>
-        </CardContent>
-      </Card>
-
-      <QueryState
-        isLoading={traces.isLoading}
-        isError={traces.isError}
-        error={traces.error}
-        isEmpty={items.length === 0}
-        emptyIcon={Inbox}
-        emptyTitle="No traces"
-        emptyText="Nothing matched. Point an OTLP exporter at this workspace's ingest endpoint, or widen the time range."
-        onRetry={() => void traces.refetch()}
-      >
-        <div className="divide-y divide-border/60 overflow-hidden rounded-md border border-border/60">
-          {items.map((trace) => (
-            <Link
-              key={trace.traceId}
-              href={`/traces/${trace.traceId}`}
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 py-3 hover:bg-muted/50"
-            >
-              <div className="min-w-0 space-y-1">
-                <div className="flex items-center gap-2">
-                  <span
-                    className="h-2 w-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: serviceColour(trace.rootService ?? undefined) }}
-                  />
-                  <span className="truncate text-sm font-medium">
-                    {trace.rootService ?? "unknown"}
-                    <span className="text-muted-foreground"> · </span>
-                    <span className="font-mono">{trace.rootOperation ?? "(no root span)"}</span>
-                  </span>
-                  {trace.errorCount > 0 && (
-                    <Badge variant="outline" className="border-destructive text-destructive">
-                      {trace.errorCount} error{trace.errorCount === 1 ? "" : "s"}
-                    </Badge>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <span className="font-mono">{trace.traceId.slice(0, 16)}…</span>
-                  <span>{trace.spanCount} spans</span>
-                  <span>{trace.services.length} services</span>
-                  <span>{relativeTime(trace.startTime)}</span>
-                </div>
-              </div>
-              <div className="shrink-0 text-right">
-                <div className="font-mono text-sm tabular-nums">{formatDuration(trace.durationMs)}</div>
-                <div className="flex justify-end gap-1 pt-1">
-                  {trace.services.slice(0, 5).map((s) => (
-                    <span
-                      key={s}
-                      title={s}
-                      className="h-1.5 w-4 rounded-full"
-                      style={{ backgroundColor: serviceColour(s) }}
-                    />
-                  ))}
-                </div>
-              </div>
-            </Link>
-          ))}
         </div>
-        <p className="pt-2 text-xs text-muted-foreground">
-          <GitBranch className="mr-1 inline h-3 w-3" />
-          {traces.data?.total ?? 0} traces matched in this window.
+
+        <FilterChips
+          options={[
+            { value: "all", label: "All traces" },
+            { value: "errors", label: "Errors only" },
+          ]}
+          value={errorsOnly ? "errors" : "all"}
+          onChange={(v) => setErrorsOnly(v === "errors")}
+        />
+
+        <div className="p-3 sm:p-4">
+          <QueryState
+            isLoading={traces.isLoading}
+            isError={traces.isError}
+            error={traces.error}
+            isEmpty={items.length === 0}
+            emptyIcon={Inbox}
+            emptyTitle="No traces"
+            emptyText="Nothing matched. Point an OTLP exporter at this workspace's ingest endpoint, or widen the time range."
+            onRetry={() => void traces.refetch()}
+          >
+            <ul className="-mx-1">
+              {items.map((trace) => (
+                <li key={trace.traceId} className="border-b border-border last:border-b-0">
+                  <Link
+                    href={`/traces/${trace.traceId}`}
+                    className="flex h-[52px] items-center gap-3 rounded-md px-2 text-[13px] transition-colors duration-200 hover:bg-elev-3"
+                  >
+                    <StatusPill
+                      status={trace.errorCount > 0 ? "error" : "ok"}
+                      className="w-[74px] shrink-0 justify-center"
+                    >
+                      {trace.errorCount > 0
+                        ? `${trace.errorCount} error${trace.errorCount === 1 ? "" : "s"}`
+                        : "ok"}
+                    </StatusPill>
+                    <div className="min-w-0 flex-1">
+                      <p className="flex min-w-0 items-center gap-2 text-xs">
+                        <span
+                          aria-hidden
+                          className="size-1.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: serviceColour(trace.rootService ?? undefined) }}
+                        />
+                        <span className="truncate text-foreground">
+                          {trace.rootService ?? "unknown"}
+                          <span className="text-fg-subtle"> → </span>
+                          {trace.rootOperation ?? "(no root span)"}
+                        </span>
+                      </p>
+                      <Meta
+                        className="block truncate"
+                        parts={[
+                          `${trace.traceId.slice(0, 16)}…`,
+                          `${trace.spanCount} spans`,
+                          `${trace.services.length} services`,
+                          relativeTime(trace.startTime),
+                        ]}
+                      />
+                    </div>
+                    <div className="hidden shrink-0 gap-1 sm:flex">
+                      {trace.services.slice(0, 5).map((s) => (
+                        <span
+                          key={s}
+                          title={s}
+                          className="h-1.5 w-4 rounded-full"
+                          style={{ backgroundColor: serviceColour(s) }}
+                        />
+                      ))}
+                    </div>
+                    <span className="w-16 shrink-0 text-right text-xs tabular-nums text-foreground">
+                      {formatDuration(trace.durationMs)}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </QueryState>
+        </div>
+
+        <p className="border-t border-border px-3 py-2 text-[11px] tabular-nums text-fg-subtle sm:px-4">
+          {traces.data?.total ?? 0} traces matched in this window
+          {items.length > 0 && ` · ${items.length} shown`}
         </p>
-      </QueryState>
+      </Frame>
     </div>
   );
 }

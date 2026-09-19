@@ -1,6 +1,7 @@
 "use client";
 
 import { Bot } from "lucide-react";
+import { EmptyState } from "@/components/ops";
 
 /**
  * The two states that are not a conversation: the workspace turned the assistant
@@ -20,11 +21,8 @@ export function AssistantEmptyNotice({
   compact?: boolean;
 }) {
   return (
-    <div className={`flex flex-1 flex-col items-center justify-center gap-3 text-center ${compact ? "p-4" : "p-6"}`}>
-      <Bot className={compact ? "h-6 w-6 text-muted-foreground" : "h-8 w-8 text-muted-foreground"} />
-      <h3 className="text-sm font-medium">{title}</h3>
-      <p className="max-w-md text-xs text-muted-foreground">{body}</p>
-      {action}
+    <div className={`flex flex-1 flex-col items-center justify-center ${compact ? "p-2" : "p-6"}`}>
+      <EmptyState icon={<Bot />} title={title} description={body} action={action} className={compact ? "px-4 py-8" : undefined} />
     </div>
   );
 }

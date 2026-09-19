@@ -29,7 +29,6 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -317,11 +316,11 @@ export function PanelFrame({
 
   const placeholder = (label: string, spinner = false) => (
     <div
-      className="flex items-center justify-center gap-2 rounded-md bg-muted/50"
+      className="flex items-center justify-center gap-2 rounded-md bg-elev-2"
       style={{ height: chartHeight }}
     >
-      {spinner && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
-      <span className="text-xs text-muted-foreground">{label}</span>
+      {spinner && <Loader2 className="size-4 animate-spin text-fg-subtle" />}
+      <span className="text-[11px] text-fg-subtle">{label}</span>
     </div>
   );
 
@@ -372,63 +371,71 @@ export function PanelFrame({
   const bare = config.type === "divider";
 
   return (
-    <Card className={cn("flex h-full flex-col overflow-hidden", bare && "border-none bg-transparent shadow-none")}>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+    // §5.2 — card surface: hairline border, top highlight, no shadow; title left
+    // in fg/500, meta (lock, actions) right in fg-subtle.
+    <div
+      className={cn(
+        "flex h-full flex-col overflow-hidden rounded-xl text-[13px]",
+        bare ? "bg-transparent" : "surface-highlight border border-border bg-card",
+      )}
+    >
+      <div className="flex items-center justify-between gap-3 px-3.5 pt-3 pb-2">
         <div className="flex min-w-0 items-center gap-1.5">
           {editing && !readOnly && (
             <span
               className={cn(
-                "shrink-0 text-muted-foreground",
+                "shrink-0 text-fg-subtle",
                 panel.locked ? "cursor-not-allowed opacity-40" : "panel-drag-handle cursor-grab active:cursor-grabbing",
               )}
               title={panel.locked ? "Locked" : "Drag to move"}
             >
-              <GripVertical className="h-4 w-4" />
+              <GripVertical className="size-4" />
             </span>
           )}
           <div className="min-w-0">
             {!config.config.hideTitle && !bare && (
-              <CardTitle className="truncate text-sm font-medium">
+              <p className="truncate text-xs font-medium text-foreground">
                 {panel.title || vizQuery.data?.name || def.label}
-              </CardTitle>
+              </p>
             )}
             {config.config.subtitle && config.type !== "kpi" && !bare && (
-              <p className="truncate text-[11px] text-muted-foreground">{config.config.subtitle}</p>
+              <p className="truncate text-[11px] text-fg-subtle">{config.config.subtitle}</p>
             )}
           </div>
-          {panel.locked && <Lock className="h-3 w-3 shrink-0 text-muted-foreground" />}
         </div>
+        <div className="flex shrink-0 items-center gap-1 text-fg-subtle">
+        {panel.locked && <Lock className="size-3" aria-label="Locked" />}
         {readOnly ? null : (
         <DropdownMenu>
-          <DropdownMenuTrigger className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring">
+          <DropdownMenuTrigger className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-fg-subtle outline-none transition-colors duration-200 hover:bg-elev-3 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring">
             <MoreVertical className="h-4 w-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={() => dataQuery.refetch()} disabled={!saved || !readsData}>
-              <RefreshCw className="mr-2 h-4 w-4" />
+              <RefreshCw className="mr-2 size-4" />
               Refresh
             </DropdownMenuItem>
             {editing && (
               <>
                 <DropdownMenuItem onClick={() => onDuplicate?.(panel.id)}>
-                  <Copy className="mr-2 h-4 w-4" />
+                  <Copy className="mr-2 size-4" />
                   Duplicate
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => onCopy?.(panel.id)}>
-                  <Copy className="mr-2 h-4 w-4" />
+                  <Copy className="mr-2 size-4" />
                   Copy
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => onToggleLock?.(panel.id)}>
                   {panel.locked ? (
-                    <LockOpen className="mr-2 h-4 w-4" />
+                    <LockOpen className="mr-2 size-4" />
                   ) : (
-                    <Lock className="mr-2 h-4 w-4" />
+                    <Lock className="mr-2 size-4" />
                   )}
                   {panel.locked ? "Unlock" : "Lock"}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onClick={() => onRemove?.(panel.id)}>
-                  <Trash2 className="mr-2 h-4 w-4" />
+                  <Trash2 className="mr-2 size-4" />
                   Remove
                 </DropdownMenuItem>
               </>
@@ -436,11 +443,12 @@ export function PanelFrame({
           </DropdownMenuContent>
         </DropdownMenu>
         )}
-      </CardHeader>
-      <CardContent className="min-h-0 flex-1">
+        </div>
+      </div>
+      <div className="min-h-0 flex-1 px-3.5 pb-3.5">
         {/* §15 — where the reader has drilled to, and the way back out. */}
         {drillState && drillState.level > 0 && (
-          <div className="mb-2 flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+          <div className="mb-2 flex flex-wrap items-center gap-1 tabular-nums text-[11px] text-fg-subtle">
             <button
               type="button"
               onClick={() => interaction.drillTo(panel.id, 0)}
@@ -450,7 +458,7 @@ export function PanelFrame({
             </button>
             {drillState.path.map((step, index) => (
               <span key={`${step.field}-${index}`} className="flex items-center gap-1">
-                <ChevronRight className="h-3 w-3" />
+                <ChevronRight className="size-3 text-fg-subtle/60" />
                 <button
                   type="button"
                   onClick={() => interaction.drillTo(panel.id, index + 1)}
@@ -466,15 +474,15 @@ export function PanelFrame({
           </div>
         )}
         {unreachable.length > 0 && (
-          <div className="mb-2 flex items-center gap-1.5 text-[11px] text-warn">
-            <FilterX className="h-3 w-3 shrink-0" />
+          <div className="mb-2 flex items-center gap-1.5 rounded-md bg-warn/12 px-2 py-1 tabular-nums text-[11px] text-warn">
+            <FilterX className="size-3 shrink-0" />
             {unreachable.length} filter{unreachable.length > 1 ? "s" : ""} could not reach this panel
             {unreachable.some((s) => s.reason === "other_dataset") && " (different dataset)"}
             {unreachable.some((s) => s.reason === "no_query_model") && " (no query model)"}
           </div>
         )}
         {body()}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }

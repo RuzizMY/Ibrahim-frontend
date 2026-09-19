@@ -388,7 +388,7 @@ export function MongoDiscoverView({ sourceId, collection }: { sourceId: string; 
     key: c,
     cellClassName: (_doc, i) =>
       cn(
-        "font-mono",
+        "tabular-nums",
         c !== "_id" && !(editingCell?.row === i && editingCell.col === c) && "cursor-text hover:bg-muted/40",
       ),
     // `_id` is the filter this view updates by, so it is not editable.
@@ -410,11 +410,11 @@ export function MongoDiscoverView({ sourceId, collection }: { sourceId: string; 
               if (e.key === "Enter") commitCell();
               if (e.key === "Escape") setEditingCell(null);
             }}
-            className="h-6 text-xs font-mono px-1"
+            className="h-6 text-xs tabular-nums px-1"
           />
         );
       }
-      return <span className="font-mono">{cellText(doc[c])}</span>;
+      return <span className="tabular-nums">{cellText(doc[c])}</span>;
     },
   }));
 
@@ -471,7 +471,7 @@ export function MongoDiscoverView({ sourceId, collection }: { sourceId: string; 
         <div className="border-b border-border px-6 py-3 space-y-2 shrink-0">
           <div className="flex items-start gap-2">
             <div className="flex-1 space-y-1">
-              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Filter (JSON)</span>
+              <span className="text-[11px] text-muted-foreground">Filter (JSON)</span>
               <Input
                 value={filterText}
                 onChange={(e) => setFilterText(e.target.value)}
@@ -481,7 +481,7 @@ export function MongoDiscoverView({ sourceId, collection }: { sourceId: string; 
               />
             </div>
             <div className="w-64 space-y-1">
-              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Sort (JSON)</span>
+              <span className="text-[11px] text-muted-foreground">Sort (JSON)</span>
               <Input
                 value={sortText}
                 onChange={(e) => setSortText(e.target.value)}
@@ -524,7 +524,7 @@ export function MongoDiscoverView({ sourceId, collection }: { sourceId: string; 
                   JSON
                 </TabsTrigger>
               </TabsList>
-              <span className="text-[10px] text-muted-foreground">
+              <span className="text-[11px] text-muted-foreground">
                 Expand a row to read it · double-click a cell to edit
               </span>
             </div>

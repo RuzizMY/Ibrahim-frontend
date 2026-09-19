@@ -20,7 +20,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -30,6 +29,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Pill } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import {
   useCloudflareDns,
@@ -44,7 +44,7 @@ import type { CfCertificatePack } from "@/lib/api/endpoints/cloudflare";
 import { cn } from "@/lib/utils";
 import { ChevronDown, ChevronRight, ExternalLink, Loader2, Trash2 } from "lucide-react";
 import { ZoneTrafficTiles } from "./AnalyticsCharts";
-import { CF_ACCENT, CloudflareMark, PlanBadge } from "./shared";
+import { CloudflareMark, PlanBadge } from "./shared";
 
 /** Does this certificate pack cover the hostname, wildcards included? */
 function covers(pack: CfCertificatePack, host: string): boolean {
@@ -119,38 +119,35 @@ export function AppDomainStrip({ domain }: { domain: AppDomain }) {
   };
 
   return (
-    <div className="rounded-md border border-border/60 bg-muted/20">
+    <div className="rounded-md border border-border bg-card">
       <button
-        className="flex w-full flex-wrap items-center gap-2 px-3 py-2 text-left"
+        type="button"
+        className="flex w-full flex-wrap items-center gap-2 rounded-md px-3 py-2 text-left transition-colors duration-200 hover:bg-elev-3"
         onClick={() => setOpen((v) => !v)}
       >
         {open ? (
-          <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+          <ChevronDown className="h-3.5 w-3.5 text-fg-subtle" />
         ) : (
-          <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+          <ChevronRight className="h-3.5 w-3.5 text-fg-subtle" />
         )}
         <CloudflareMark className="h-4 w-4" />
-        <span className="text-xs font-medium">{zone?.name ?? "Cloudflare"}</span>
+        <span className="text-xs font-medium text-foreground">{zone?.name ?? "Cloudflare"}</span>
         {zone && <PlanBadge plan={zone.plan} />}
         {record && (
-          <Badge
-            variant="outline"
-            className={record.proxied ? "" : "border-border/60 text-muted-foreground"}
-            style={record.proxied ? { borderColor: CF_ACCENT, color: CF_ACCENT } : undefined}
-          >
+          <Pill className={cn("text-[11px]", record.proxied && "text-foreground")}>
             {record.proxied ? "proxied" : "DNS only"}
-          </Badge>
+          </Pill>
         )}
-        <span className="ml-auto text-[11px] text-muted-foreground">
+        <span className="ml-auto text-[11px] text-fg-subtle">
           {open ? "hide edge details" : "edge details"}
         </span>
       </button>
 
       {open && (
-        <div className="space-y-4 border-t border-border/60 px-3 py-3">
+        <div className="space-y-3 border-t border-border px-3 py-3">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
             {/* Proxy */}
-            <label className="flex items-center gap-1.5">
+            <label className="flex items-center gap-1.5 text-muted-foreground">
               <input
                 type="checkbox"
                 checked={proxiedWanted}
@@ -171,7 +168,7 @@ export function AppDomainStrip({ domain }: { domain: AppDomain }) {
             {proxyDirty && !updateM.isPending && (
               <button
                 type="button"
-                className="text-muted-foreground underline-offset-2 hover:underline"
+                className="text-fg-subtle underline-offset-2 hover:text-foreground hover:underline"
                 onClick={() => setProxiedDraft(null)}
               >
                 discard
@@ -179,19 +176,19 @@ export function AppDomainStrip({ domain }: { domain: AppDomain }) {
             )}
 
             {record && !record.proxiable && (
-              <span className="text-muted-foreground">
+              <span className="text-fg-subtle">
                 this record type cannot be proxied
               </span>
             )}
 
             {/* TLS */}
             {ssl?.mode && (
-              <span className="text-muted-foreground">
+              <span className="text-fg-subtle">
                 SSL mode:{" "}
                 <span
                   className={cn(
                     ssl.mode === "off" || ssl.mode === "flexible"
-                      ? "text-destructive"
+                      ? "text-error"
                       : "text-foreground",
                   )}
                 >
@@ -201,13 +198,14 @@ export function AppDomainStrip({ domain }: { domain: AppDomain }) {
             )}
 
             {pack && (
-              <span className="text-muted-foreground">
+              <span className="text-fg-subtle">
                 certificate{" "}
                 <span
                   className={cn(
                     pack.daysToExpiry !== null && pack.daysToExpiry <= 14
                       ? "text-warn"
                       : "text-foreground",
+                    "tabular-nums",
                   )}
                 >
                   {pack.daysToExpiry !== null
@@ -221,8 +219,7 @@ export function AppDomainStrip({ domain }: { domain: AppDomain }) {
 
             <Link
               href={`/cloudflare/${zoneId}`}
-              className="ml-auto inline-flex items-center gap-1"
-              style={{ color: CF_ACCENT }}
+              className="ml-auto inline-flex items-center gap-1 text-primary hover:underline"
             >
               Manage zone
               <ExternalLink className="h-3 w-3" />
@@ -232,12 +229,12 @@ export function AppDomainStrip({ domain }: { domain: AppDomain }) {
           <ZoneTrafficTiles accountId={accountId} zoneId={zoneId} host={domain.domain} />
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[11px] text-fg-subtle">
               Purging drops this hostname&apos;s cached responses only — the rest of the zone keeps
               serving from cache.
             </p>
             <Button
-              size="sm"
+              size="xs"
               variant="outline"
               className="gap-1.5"
               disabled={purgeM.isPending}
@@ -275,7 +272,7 @@ export function AppDomainStrip({ domain }: { domain: AppDomain }) {
               certificate expires.
             </DialogDescription>
           </DialogHeader>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-fg-subtle">
             Turn it on only if you have moved this hostname to a DNS-01 issuer or to Cloudflare&apos;s
             own certificate.
           </p>

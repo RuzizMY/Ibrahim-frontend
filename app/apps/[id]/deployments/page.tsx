@@ -10,15 +10,8 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, HelpCircle, Loader2, Rocket, Undo2 } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Eyebrow, Frame, Meta, Pill, StatusPill, statusTone } from "@/components/ops";
 import {
   Dialog,
   DialogContent,
@@ -43,20 +36,12 @@ import {
 import { useRollbackDeployment } from "@/hooks/api/useDeployments";
 import type { Deployment } from "@/lib/api/endpoints/deployments";
 import type { AppEventPhase } from "@/lib/api/endpoints/applications";
-import type { DeploymentStatus } from "@/lib/api/types";
+import { useAuthStore } from "@/lib/auth-store";
 import { cn } from "@/lib/utils";
-
-const STATUS_TONE: Record<DeploymentStatus, string> = {
-  healthy: "border-ok text-ok",
-  in_progress: "border-warn text-warn",
-  pending: "border-warn text-warn",
-  unhealthy: "border-destructive text-destructive",
-  failed: "border-destructive text-destructive",
-  rolled_back: "border-muted-foreground text-muted-foreground",
-};
 
 export default function ApplicationDeploymentsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
   const [pendingRollback, setPendingRollback] = useState<Deployment | null>(null);
 
   const appQuery = useApplication(id);
@@ -85,23 +70,25 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
     <div className="p-6 space-y-6">
       <Link
         href={`/apps/${id}`}
-        className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+        className="inline-flex items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"
       >
-        <ArrowLeft className="h-3.5 w-3.5" />
+        <ArrowLeft className="size-3.5" />
         {app?.name ?? "Application"}
       </Link>
 
       <AppTabs appId={id} />
 
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Deployments</h1>
-          <p className="text-sm text-muted-foreground">Every attempt, and what to roll back to.</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <Eyebrow>{app?.name ?? "application"} · deployments</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Deployments</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">Every attempt, and what to roll back to.</p>
         </div>
         <div className="flex items-center gap-2">
           <PhaseBadge phase={phase} />
           <Button
             size="sm"
+            className="cta"
             disabled={deployM.isPending || isInFlight(phase)}
             onClick={() =>
               deployM.mutate(
@@ -113,7 +100,7 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
               )
             }
           >
-            {deployM.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Rocket className="h-3.5 w-3.5" />}
+            {deployM.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Rocket className="size-3.5" />}
             Deploy
           </Button>
         </div>
@@ -123,29 +110,29 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
         <FailureCard appId={id} failure={latestFailure} environments={app?.environments} />
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">Timeline</CardTitle>
-          <CardDescription>Recent attempts, newest first</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <QueryState
-            isLoading={timelineQuery.isLoading}
-            isError={timelineQuery.isError}
-            error={timelineQuery.error}
-            className="py-8"
-          >
-            <DeployTimeline attempts={timeline?.attempts ?? []} max={5} />
-          </QueryState>
-        </CardContent>
-      </Card>
+      <Frame
+        crumbs={[workspace?.slug ?? "workspace", "apps", app?.name ?? "application", "timeline"]}
+        right={<Meta parts={["recent attempts", "newest first"]} />}
+      >
+        <QueryState
+          isLoading={timelineQuery.isLoading}
+          isError={timelineQuery.isError}
+          error={timelineQuery.error}
+          className="py-8"
+        >
+          <DeployTimeline attempts={timeline?.attempts ?? []} max={5} />
+        </QueryState>
+      </Frame>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">Versions</CardTitle>
-          <CardDescription>Deployment records are immutable — rollback redeploys one of them</CardDescription>
-        </CardHeader>
-        <CardContent>
+      <Frame
+        crumbs={[workspace?.slug ?? "workspace", "apps", app?.name ?? "application", "versions"]}
+        right={deployments.length > 0 ? <Meta parts={[`${deployments.length} deployments`]} /> : undefined}
+        bodyClassName="space-y-0 p-0 sm:p-0"
+      >
+        <p className="border-b border-border px-3 py-2.5 text-[11px] text-fg-subtle sm:px-4">
+          Deployment records are immutable — rollback redeploys one of them
+        </p>
+        <div className="p-3 sm:p-4">
           <QueryState
             isLoading={deploymentsQuery.isLoading}
             isError={deploymentsQuery.isError}
@@ -155,52 +142,56 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
             emptyTitle="No deployments yet"
             className="py-8"
           >
-            <div className="space-y-2">
-              {deployments.map((d) => (
-                <div
-                  key={d.id}
-                  className={cn(
-                    "flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-xs",
-                    d.id === current?.id ? "border-primary/40 bg-primary/5" : "border-border/60"
-                  )}
-                >
-                  <div className="flex flex-wrap items-center gap-3">
-                    <Badge variant="outline" className={STATUS_TONE[d.status]}>
-                      {d.status}
-                    </Badge>
-                    <span className="font-mono">{d.version}</span>
-                    <span className="text-muted-foreground">{d.environment}</span>
-                    {d.id === current?.id && (
-                      <Badge variant="outline" className="border-primary/50 text-primary">
-                        Current
-                      </Badge>
+            <ul className="-mx-1">
+              {deployments.map((d) => {
+                const isCurrent = d.id === current?.id;
+                return (
+                  <li
+                    key={d.id}
+                    className={cn(
+                      "flex min-h-[52px] flex-wrap items-center gap-3 rounded-md border-b border-border px-2 py-2 text-[13px] transition-colors duration-200 last:border-b-0 hover:bg-elev-3",
+                      isCurrent && "bg-elev-3",
                     )}
-                    <PhaseBadge phase={(d as Deployment & { phase: AppEventPhase }).phase} />
-                  </div>
-                  <div className="flex items-center gap-3">
-                    {failureByDeployment.has(d.id) && (
-                      <Link
-                        href={`/apps/${id}/logs?deploymentId=${d.id}`}
-                        className="inline-flex items-center gap-1 text-destructive hover:underline"
-                      >
-                        <HelpCircle className="h-3 w-3" />
-                        {failureByDeployment.get(d.id)!.what}
-                      </Link>
-                    )}
-                    <span className="text-muted-foreground">{new Date(d.createdAt).toLocaleString()}</span>
-                    {d.id !== current?.id && d.status !== "pending" && d.status !== "in_progress" && (
-                      <Button variant="outline" size="xs" onClick={() => setPendingRollback(d)}>
-                        <Undo2 className="h-3 w-3" />
-                        Roll back
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
+                  >
+                    <StatusPill status={statusTone(d.status)} className="w-[74px] shrink-0 justify-center">
+                      {d.status.replace("_", " ")}
+                    </StatusPill>
+                    <div className="min-w-0 flex-1">
+                      <p className="flex min-w-0 items-center gap-2 text-xs">
+                        <span className="truncate tabular-nums text-foreground">{d.version}</span>
+                        <span className="text-fg-subtle">→</span>
+                        <span className="truncate text-muted-foreground">{d.environment}</span>
+                        {isCurrent && <Pill className="px-2 py-0 text-[11px]">current</Pill>}
+                        <PhaseBadge phase={(d as Deployment & { phase: AppEventPhase }).phase} />
+                      </p>
+                      <p className="mt-0.5 truncate tabular-nums text-[11px] text-fg-subtle">
+                        {new Date(d.createdAt).toLocaleString()}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-3 text-xs">
+                      {failureByDeployment.has(d.id) && (
+                        <Link
+                          href={`/apps/${id}/logs?deploymentId=${d.id}`}
+                          className="inline-flex items-center gap-1 text-error hover:underline"
+                        >
+                          <HelpCircle className="size-3" />
+                          {failureByDeployment.get(d.id)!.what}
+                        </Link>
+                      )}
+                      {!isCurrent && d.status !== "pending" && d.status !== "in_progress" && (
+                        <Button variant="outline" size="xs" onClick={() => setPendingRollback(d)}>
+                          <Undo2 className="size-3" />
+                          Roll back
+                        </Button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           </QueryState>
-        </CardContent>
-      </Card>
+        </div>
+      </Frame>
 
       {/* §2.7 — the same disclosure pattern as Scaling: the simple list above,
           and the rows it is a rendering OF underneath. Nothing new is fetched. */}
@@ -234,7 +225,7 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
             </DialogHeader>
             <p className="text-sm text-muted-foreground">
               This starts a new deployment of the last version that was healthy before{" "}
-              <span className="font-mono">{pendingRollback.version}</span>. Nothing is deleted — the current
+              <span className="tabular-nums text-foreground">{pendingRollback.version}</span>. Nothing is deleted — the current
               version stays in the history.
             </p>
             <DialogFooter>
@@ -254,7 +245,7 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
                   })
                 }
               >
-                {rollbackM.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {rollbackM.isPending && <Loader2 className="size-3.5 animate-spin" />}
                 Roll back
               </Button>
             </DialogFooter>
@@ -269,8 +260,8 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
 function Detail({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <div className="space-y-0.5">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className={mono ? "truncate font-mono" : "truncate"}>{value}</dd>
+      <dt className="text-[11px] text-fg-subtle">{label}</dt>
+      <dd className={cn("truncate", mono ? "tabular-nums text-foreground" : "text-muted-foreground")}>{value}</dd>
     </div>
   );
 }

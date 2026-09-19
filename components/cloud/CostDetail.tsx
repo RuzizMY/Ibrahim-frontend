@@ -25,6 +25,8 @@ import {
 import { ChevronDown, ChevronRight, Info, Loader2, Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { fmtMoney } from "@/components/cloud/shared";
+import { Panel } from "@/components/ops";
+import { chartAxis, chartBar, chartGrid, chartLegend, chartSeam, chartTooltip } from "@/lib/chart-theme";
 import { useCloudCostBreakdown, useCloudCostCapabilities } from "@/hooks/api/useCloudAccounts";
 import type {
   CloudCost,
@@ -65,9 +67,9 @@ function DeltaChip({ row, currency }: { row: CostGroupRow; currency: string }) {
   if (row.changePct == null) {
     // A line with no previous cost is NEW, which is a different fact from "flat".
     if (row.prevCost === 0) {
-      return <span className="text-[10px] font-medium text-warn">new</span>;
+      return <span className="text-[11px] font-medium text-warn">new</span>;
     }
-    return <span className="text-[10px] text-muted-foreground">—</span>;
+    return <span className="text-[11px] text-fg-subtle">—</span>;
   }
   const up = row.changePct > 0.5;
   const down = row.changePct < -0.5;
@@ -76,11 +78,11 @@ function DeltaChip({ row, currency }: { row: CostGroupRow; currency: string }) {
     <span
       title={`was ${fmtMoney(row.prevCost ?? 0, currency)} in the previous window of equal length`}
       className={cn(
-        "inline-flex items-center gap-0.5 text-[10px] font-medium tabular-nums",
-        up ? "text-warn" : down ? "text-ok" : "text-muted-foreground",
+        "inline-flex items-center gap-0.5 text-[11px] font-medium tabular-nums",
+        up ? "text-warn" : down ? "text-ok" : "text-fg-subtle",
       )}
     >
-      <Icon className="h-3 w-3" />
+      <Icon className="size-3" />
       {row.changePct > 0 ? "+" : ""}
       {row.changePct.toFixed(0)}%
     </span>
@@ -89,7 +91,7 @@ function DeltaChip({ row, currency }: { row: CostGroupRow; currency: string }) {
 
 function ShareBar({ share, slot = 0 }: { share: number; slot?: number }) {
   return (
-    <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
+    <div className="h-1 w-full overflow-hidden rounded-full bg-elev-3">
       <div
         className="h-full rounded-full"
         style={{ width: `${Math.max(1, share * 100)}%`, backgroundColor: CHART_VARS[slot % CHART_VARS.length] }}
@@ -132,40 +134,21 @@ export function CostTrendChart({ data }: { data: CloudCostBreakdown }) {
   if (rows.length < 2) return null;
 
   return (
-    <div className="rounded-lg border border-border/60 bg-card p-3">
-      <div className="mb-2 flex items-baseline justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Daily cost
-        </span>
-        <span className="text-[10px] text-muted-foreground">
-          {data.period.from} → {data.period.to}
-        </span>
-      </div>
+    <Panel title="Daily cost" meta={`${data.period.from} → ${data.period.to}`}>
       <ResponsiveContainer width="100%" height={180}>
         <BarChart data={rows} margin={{ top: 4, right: 4, bottom: 0, left: -12 }}>
-          <CartesianGrid stroke="var(--border)" strokeDasharray="2 4" vertical={false} />
-          <XAxis dataKey="day" stroke="var(--muted-foreground)" fontSize={10} tickLine={false} axisLine={false} />
+          <CartesianGrid {...chartGrid} />
+          <XAxis dataKey="day" {...chartAxis} />
           <YAxis
-            stroke="var(--muted-foreground)"
-            fontSize={10}
-            tickLine={false}
-            axisLine={false}
+            {...chartAxis}
             width={48}
             tickFormatter={(v: number) => fmtMoney(v, data.currency)}
           />
           <Tooltip
-            cursor={{ fill: "var(--muted)", opacity: 0.4 }}
-            contentStyle={{
-              backgroundColor: "var(--card)",
-              borderColor: "var(--border)",
-              borderRadius: "8px",
-              fontSize: "11px",
-            }}
-            itemStyle={{ color: "var(--foreground)" }}
-            labelStyle={{ color: "var(--muted-foreground)" }}
+            {...chartTooltip}
             formatter={(value, name) => [fmtMoney(Number(value ?? 0), data.currency), String(name)]}
           />
-          <Legend wrapperStyle={{ fontSize: "10px", color: "var(--muted-foreground)" }} iconSize={8} />
+          <Legend {...chartLegend} />
           {keys.map((key, i) => (
             <Bar
               key={key}
@@ -174,14 +157,13 @@ export function CostTrendChart({ data }: { data: CloudCostBreakdown }) {
               fill={CHART_VARS[i % CHART_VARS.length]}
               // 2px of the card surface between stacked segments, so adjacent
               // bands stay separable without a border colour of their own.
-              stroke="var(--card)"
-              strokeWidth={1}
-              radius={i === keys.length - 1 ? [3, 3, 0, 0] : 0}
+              {...chartSeam}
+              radius={i === keys.length - 1 ? chartBar.radius : 0}
             />
           ))}
         </BarChart>
       </ResponsiveContainer>
-    </div>
+    </Panel>
   );
 }
 
@@ -210,25 +192,25 @@ function DrillPanel({
 
   if (dimensions.length === 0) {
     return (
-      <div className="px-3 py-3 text-[11px] text-muted-foreground">
+      <div className="px-3 py-3 text-[11px] text-fg-subtle">
         {capabilities.provider} bills this service as a single line — there is no dimension underneath it.
       </div>
     );
   }
 
   return (
-    <div className="space-y-2 border-t border-border/50 bg-muted/20 px-3 py-3">
+    <div className="space-y-2 border-t border-border bg-elev-2 px-3 py-3">
       <div className="flex flex-wrap items-center gap-1">
-        <span className="mr-1 text-[10px] uppercase tracking-wider text-muted-foreground">Break down by</span>
+        <span className="mr-1 text-[11px] text-fg-subtle">Break down by</span>
         {dimensions.map((d) => (
           <button
             key={d}
+            type="button"
+            aria-pressed={dimension === d}
             onClick={() => setDimension(d)}
             className={cn(
-              "rounded border px-2 py-0.5 text-[10px] font-medium transition-colors",
-              dimension === d
-                ? "border-primary/30 bg-primary/10 text-primary"
-                : "border-border/60 text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+              "rounded-md px-2 py-0.5 text-[11px] transition-colors duration-200",
+              dimension === d ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
             )}
           >
             {DIMENSION_LABELS[d]}
@@ -237,15 +219,15 @@ function DrillPanel({
       </div>
 
       {query.isLoading ? (
-        <div className="flex h-16 items-center justify-center text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" />
+        <div className="flex h-16 items-center justify-center text-fg-subtle">
+          <Loader2 className="size-4 animate-spin" />
         </div>
       ) : query.isError || !query.data ? (
         <div className="text-[11px] text-warn">
           {query.error instanceof Error ? query.error.message : "Could not read this breakdown"}
         </div>
       ) : query.data.items.length === 0 ? (
-        <div className="text-[11px] text-muted-foreground">
+        <div className="text-[11px] text-fg-subtle">
           No {DIMENSION_LABELS[dimension].toLowerCase()} detail was billed for {service} in this window.
         </div>
       ) : (
@@ -258,7 +240,7 @@ function DrillPanel({
                 </div>
                 <ShareBar share={row.share} slot={i} />
               </div>
-              <span className="text-right text-[11px] font-medium tabular-nums">
+              <span className="text-right text-[11px] font-medium tabular-nums text-foreground">
                 {fmtMoney(row.cost, query.data!.currency)}
               </span>
               <span className="text-right">
@@ -267,7 +249,7 @@ function DrillPanel({
             </div>
           ))}
           {query.data.truncated && (
-            <div className="pt-1 text-[10px] text-muted-foreground">
+            <div className="pt-1 tabular-nums text-[11px] text-fg-subtle">
               + {query.data.truncated.count} smaller line items totalling{" "}
               {fmtMoney(query.data.truncated.cost, query.data.currency)}
             </div>
@@ -332,54 +314,56 @@ export function ServiceBreakdown({
       {daily.data && <CostTrendChart data={daily.data} />}
 
       <div className="overflow-hidden rounded-lg border border-border">
-        <div className="grid grid-cols-[1fr_6rem_4rem_1.5rem] items-center gap-2 bg-muted/50 px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          <span>Service</span>
-          <span className="text-right">Cost</span>
+        <div className="grid grid-cols-[1fr_6rem_4rem_1.5rem] items-center gap-2 bg-elev-2 px-3 py-2 text-[11px] font-normal text-fg-subtle">
+          <span>service</span>
+          <span className="text-right">cost</span>
           <span className="text-right">vs prev</span>
           <span />
         </div>
 
         {byService.isLoading ? (
-          <div className="flex h-20 items-center justify-center text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" />
+          <div className="flex h-20 items-center justify-center text-fg-subtle">
+            <Loader2 className="size-4 animate-spin" />
           </div>
         ) : rows.length === 0 ? (
-          <div className="px-3 py-4 text-center text-[11px] text-muted-foreground">
+          <div className="px-3 py-4 text-center text-[11px] text-fg-subtle">
             No billed line items this period.
           </div>
         ) : (
           rows.map((row, i) => {
             const isOpen = open === row.key;
             return (
-              <div key={`${row.key}-${i}`} className="border-t border-border/50">
+              <div key={`${row.key}-${i}`} className="border-t border-border">
                 <button
+                  type="button"
                   disabled={!canBreakDown}
                   onClick={() => setOpen(isOpen ? null : row.key)}
                   className={cn(
-                    "grid w-full grid-cols-[1fr_6rem_4rem_1.5rem] items-center gap-2 px-3 py-2 text-left transition-colors",
-                    canBreakDown ? "hover:bg-muted/30" : "cursor-default",
+                    "grid w-full grid-cols-[1fr_6rem_4rem_1.5rem] items-center gap-2 px-3 py-2 text-left transition-colors duration-200",
+                    canBreakDown ? "hover:bg-elev-3" : "cursor-default",
+                    isOpen && "bg-elev-3",
                   )}
                 >
                   <div className="min-w-0 space-y-1">
-                    <div className="truncate text-xs font-medium text-foreground" title={row.key}>
+                    <div className="truncate text-xs text-foreground" title={row.key}>
                       {row.key}
                     </div>
                     <div className="flex items-center gap-2">
                       <ShareBar share={row.share} slot={i} />
-                      <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
+                      <span className="shrink-0 text-[11px] tabular-nums text-fg-subtle">
                         {(row.share * 100).toFixed(0)}%
                       </span>
                     </div>
                   </div>
-                  <span className="text-right text-xs font-semibold tabular-nums">{fmtMoney(row.cost, currency)}</span>
+                  <span className="text-right text-xs font-medium tabular-nums text-foreground">{fmtMoney(row.cost, currency)}</span>
                   <span className="text-right">
                     <DeltaChip row={row} currency={currency} />
                   </span>
                   {canBreakDown ? (
                     isOpen ? (
-                      <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                      <ChevronDown className="size-3.5 text-fg-subtle" />
                     ) : (
-                      <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+                      <ChevronRight className="size-3.5 text-fg-subtle" />
                     )
                   ) : (
                     <span />
@@ -399,28 +383,28 @@ export function ServiceBreakdown({
         )}
 
         {byService.data?.truncated && (
-          <div className="border-t border-border/50 px-3 py-2 text-[10px] text-muted-foreground">
+          <div className="border-t border-border px-3 py-2 tabular-nums text-[11px] text-fg-subtle">
             + {byService.data.truncated.count} smaller services totalling{" "}
             {fmtMoney(byService.data.truncated.cost, currency)}
           </div>
         )}
       </div>
 
-      <div className="flex items-center justify-between rounded-lg bg-primary/10 px-3 py-2">
+      <div className="flex items-center justify-between rounded-lg border border-border bg-elev-2 px-3.5 py-3">
         <div>
-          <div className="text-sm font-semibold">Total</div>
+          <div className="text-xs font-medium text-foreground">Total</div>
           {prevTotal != null && (
-            <div className="text-[10px] text-muted-foreground">
+            <div className="tabular-nums text-[11px] text-fg-subtle">
               {fmtMoney(prevTotal, currency)} in the previous {periodLength(period)}
             </div>
           )}
         </div>
-        <span className="text-lg font-bold text-primary">{fmtMoney(total, currency)}</span>
+        <span className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">{fmtMoney(total, currency)}</span>
       </div>
 
       {capabilities && !capabilities.breakdown && capabilities.reason && (
-        <div className="flex items-start gap-1.5 rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-[10px] leading-relaxed text-muted-foreground">
-          <Info className="mt-0.5 h-3 w-3 shrink-0" />
+        <div className="flex items-start gap-1.5 rounded-md bg-elev-2 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+          <Info className="mt-0.5 size-3 shrink-0 text-fg-subtle" />
           <span>
             These lines do not open: {capabilities.reason}. The totals above are what this provider reports.
           </span>

@@ -36,6 +36,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { EmptyState, StatusDot } from "@/components/ops";
 import type { SqlScript } from "@/lib/api/endpoints/sql-scripts";
 
 /** "3m ago" / "2d ago" — enough to sort a list by memory, not by clock. */
@@ -78,22 +79,19 @@ export function ScriptLibrary({
   onDelete: (script: SqlScript) => void;
 }) {
   return (
-    <div className="flex w-64 shrink-0 flex-col border-r border-border bg-card/40">
-      <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3 py-2">
-        <span className="text-xs font-semibold tracking-tight">Saved scripts</span>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-6 w-6"
-          title="New script"
-          onClick={onNew}
-        >
-          <Plus className="h-3.5 w-3.5" />
+    <div className="flex w-64 shrink-0 flex-col border-r border-border">
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
+        <span className="flex items-center gap-2 text-xs font-medium text-foreground">
+          Saved scripts
+          {!loading && <span className="tabular-nums text-[11px] font-normal text-fg-subtle">{scripts.length}</span>}
+        </span>
+        <Button variant="ghost" size="icon-sm" title="New script" onClick={onNew}>
+          <Plus className="size-3.5" />
         </Button>
       </div>
-      <div className="border-b border-border/60 p-2">
+      <div className="border-b border-border p-2">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
           <Input
             value={search}
             onChange={(e) => onSearch(e.target.value)}
@@ -104,30 +102,25 @@ export function ScriptLibrary({
       </div>
       <ScrollArea className="flex-1">
         {loading ? (
-          <div className="flex items-center justify-center py-8 text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" />
+          <div className="flex items-center justify-center py-8 text-fg-subtle">
+            <Loader2 className="size-4 animate-spin" />
           </div>
         ) : scripts.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
-            <FileCode2 className="h-8 w-8 text-muted-foreground/30" />
-            <p className="text-xs text-muted-foreground">
-              {search ? "No script matches that name" : "Nothing saved yet"}
-            </p>
-            {!search && (
-              <p className="text-[11px] text-muted-foreground/70">
-                Write a query, then press Save to keep it here.
-              </p>
-            )}
-          </div>
+          <EmptyState
+            className="px-4 py-10"
+            icon={<FileCode2 />}
+            title={search ? "No script matches that name" : "Nothing saved yet"}
+            description={search ? undefined : "Write a query, then press Save to keep it here."}
+          />
         ) : (
-          <div className="p-1">
+          <div className="space-y-0.5 p-1.5">
             {scripts.map((s) => {
               const active = s.id === activeId;
               return (
                 <div
                   key={s.id}
-                  className={`group flex items-start gap-1 rounded-md px-2 py-1.5 ${
-                    active ? "bg-primary/10" : "hover:bg-muted/50"
+                  className={`group flex items-start gap-1 rounded-md px-2 py-1.5 transition-colors duration-200 ${
+                    active ? "bg-elev-3" : "hover:bg-elev-3"
                   }`}
                 >
                   <button
@@ -138,41 +131,38 @@ export function ScriptLibrary({
                     <div className="flex items-center gap-1.5">
                       <span
                         className={`truncate text-xs ${
-                          active ? "font-medium text-primary" : "text-foreground"
+                          active ? "font-medium text-foreground" : "text-muted-foreground"
                         }`}
                       >
                         {s.name}
                       </span>
                       {active && dirty && (
-                        <span
-                          className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn"
-                          title="Unsaved changes"
-                        />
+                        <StatusDot status="warn" title="Unsaved changes" />
                       )}
                     </div>
-                    <span className="text-[10px] text-muted-foreground">{relTime(s.updatedAt)}</span>
+                    <span className="tabular-nums text-[11px] text-fg-subtle">{relTime(s.updatedAt)}</span>
                   </button>
                   <DropdownMenu>
                     <DropdownMenuTrigger
-                      className="mt-0.5 text-muted-foreground/40 outline-none transition-opacity hover:text-foreground data-[popup-open]:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                      className="mt-0.5 text-fg-subtle outline-none transition-opacity hover:text-foreground data-[popup-open]:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                       title="Script actions"
                     >
-                      <MoreVertical className="h-3.5 w-3.5" />
+                      <MoreVertical className="size-3.5" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-40">
                       <DropdownMenuItem className="text-xs" onClick={() => onRename(s)}>
-                        <Pencil className="mr-2 h-3.5 w-3.5" />
+                        <Pencil className="mr-2 size-3.5" />
                         Rename
                       </DropdownMenuItem>
                       <DropdownMenuItem className="text-xs" onClick={() => onDuplicate(s)}>
-                        <Copy className="mr-2 h-3.5 w-3.5" />
+                        <Copy className="mr-2 size-3.5" />
                         Duplicate
                       </DropdownMenuItem>
                       <DropdownMenuItem
-                        className="text-xs text-destructive"
+                        className="text-xs text-error"
                         onClick={() => onDelete(s)}
                       >
-                        <Trash2 className="mr-2 h-3.5 w-3.5" />
+                        <Trash2 className="mr-2 size-3.5" />
                         Delete
                       </DropdownMenuItem>
                     </DropdownMenuContent>
@@ -266,7 +256,7 @@ function ScriptSaveForm({
     <>
       <div className="space-y-3">
         <div className="space-y-1">
-          <label className="text-xs text-muted-foreground">Name</label>
+          <label className="text-[11px] text-fg-subtle">Name</label>
           <Input
             autoFocus
             value={name}
@@ -279,7 +269,7 @@ function ScriptSaveForm({
           />
         </div>
         <div className="space-y-1">
-          <label className="text-xs text-muted-foreground">Description (optional)</label>
+          <label className="text-[11px] text-fg-subtle">Description (optional)</label>
           <Input
             value={description}
             onChange={(e) => setDescription(e.target.value)}
@@ -293,11 +283,7 @@ function ScriptSaveForm({
           Cancel
         </Button>
         <Button size="sm" onClick={submit} disabled={saving || !name.trim()}>
-          {saving ? (
-            <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Save className="mr-2 h-3.5 w-3.5" />
-          )}
+          {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
           Save
         </Button>
       </DialogFooter>

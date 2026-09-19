@@ -26,9 +26,11 @@ import { useInfraNodes, useNodeMetrics } from "@/hooks/api/useInfra";
 import { useClusters } from "@/hooks/api/useK8s";
 import type { AppMetricKey, MetricRange } from "@/lib/api/endpoints/applications";
 import type { InfraRange, NodeMetric } from "@/lib/api/endpoints/infra";
+import { chartAxis, chartGrid, chartLine } from "@/lib/chart-theme";
 import {
   C,
   MiniStat,
+  SERIES,
   PanelLoading,
   PanelRows,
   PanelUnavailable,
@@ -121,7 +123,7 @@ function AppHealth({ height }: PlatformPanelProps) {
           rows={items.slice(0, 6).map((app) => ({
             id: app.id,
             label: app.name,
-            meta: `${app.status}${app.version ? ` / ${app.version}` : ""} / ${relTime(app.lastDeployedAt)}`,
+            meta: `${app.status}${app.version ? ` · ${app.version}` : ""} · ${relTime(app.lastDeployedAt)}`,
             tone: statusTone(app.status),
           }))}
         />
@@ -180,7 +182,7 @@ function AppMetricsPanel({ height, options }: PlatformPanelProps) {
 
   return (
     <div>
-      <p className="mb-2 truncate text-xs text-muted-foreground">
+      <p className="mb-2 truncate tabular-nums text-[11px] text-fg-subtle">
         {app.name} · {metrics.data?.environment?.name ?? "environment"} · last {appRange(options.range)}
       </p>
       <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
@@ -200,19 +202,20 @@ function AppMetricsPanel({ height, options }: PlatformPanelProps) {
         })}
       </div>
       {series.length === 0 ? (
-        <div className="py-8 text-center text-sm text-muted-foreground">
+        <div className="py-8 text-center text-[13px] text-fg-subtle">
           Nothing has reported metrics for this application yet.
         </div>
       ) : (
         <div className="mt-4 w-full" style={{ height: chartHeight(height, 1) }}>
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={series} margin={{ top: 8, right: 10, bottom: 0, left: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" className="stroke-border" vertical={false} />
-              <XAxis dataKey="t" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} minTickGap={24} />
-              <YAxis stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} width={30} />
+              <CartesianGrid {...chartGrid} />
+              <XAxis dataKey="t" {...chartAxis} minTickGap={24} />
+              <YAxis {...chartAxis} width={30} />
               <Tooltip {...TOOLTIP} />
-              <Area type="monotone" dataKey="requests" stroke={C.info} fill={C.info} fillOpacity={0.15} strokeWidth={2} dot={false} />
-              <Area type="monotone" dataKey="errors" stroke={C.fail} fill={C.fail} fillOpacity={0.2} strokeWidth={2} dot={false} />
+              {/* Requests are a category; errors ARE a state, so they keep the error tone. */}
+              <Area type="monotone" dataKey="requests" stroke={SERIES[0]} fill={SERIES[0]} fillOpacity={0.15} {...chartLine} />
+              <Area type="monotone" dataKey="errors" stroke={C.fail} fill={C.fail} fillOpacity={0.2} {...chartLine} />
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -237,8 +240,8 @@ function FleetNodes({ height }: PlatformPanelProps) {
   const enrolled = items.filter((n) => n.enrolled).length;
   const util = summary.data?.utilization;
   const bars = [
-    { label: "CPU", value: util?.cpuPct ?? 0, fill: C.warn },
-    { label: "Memory", value: util?.memoryPct ?? 0, fill: C.info },
+    { label: "CPU", value: util?.cpuPct ?? 0, fill: "var(--primary)" },
+    { label: "Memory", value: util?.memoryPct ?? 0, fill: "var(--primary)" },
   ];
   const haveUtil = util?.cpuPct !== null && util?.cpuPct !== undefined;
 
@@ -257,10 +260,10 @@ function FleetNodes({ height }: PlatformPanelProps) {
         <div className="mt-4 w-full" style={{ height: chartHeight(height, 2) }}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={bars} layout="vertical" margin={{ top: 4, right: 12, bottom: 0, left: 0 }} barSize={18}>
-              <XAxis type="number" domain={[0, 100]} stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} />
-              <YAxis type="category" dataKey="label" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} width={56} />
+              <XAxis type="number" domain={[0, 100]} {...chartAxis} />
+              <YAxis type="category" dataKey="label" {...chartAxis} width={56} />
               <Tooltip {...TOOLTIP} />
-              <Bar dataKey="value" radius={[0, 4, 4, 0]} fill={C.info} />
+              <Bar dataKey="value" radius={[0, 2, 2, 0]} fill="var(--primary)" background={{ fill: "var(--elev-3)", radius: 2 }} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -271,7 +274,7 @@ function FleetNodes({ height }: PlatformPanelProps) {
           rows={items.slice(0, 5).map((n) => ({
             id: n.id,
             label: n.name,
-            meta: `${n.status} / ${n.containerCount} containers / ${relTime(n.lastSeenAt)}`,
+            meta: `${n.status} · ${n.containerCount} containers · ${relTime(n.lastSeenAt)}`,
             tone: (n.enrolled ? statusTone(n.status) : "warn") as Tone,
           }))}
         />
@@ -281,10 +284,11 @@ function FleetNodes({ height }: PlatformPanelProps) {
 }
 
 const NODE_SERIES: { key: NodeMetric; label: string; unit: "percent" | "kbps"; colour: string }[] = [
-  { key: "cpu", label: "CPU", unit: "percent", colour: C.info },
-  { key: "memory", label: "Memory", unit: "percent", colour: C.ok },
-  { key: "disk", label: "Disk", unit: "percent", colour: C.warn },
-  { key: "network", label: "Network", unit: "kbps", colour: C.fail },
+  // Categories, not states: the `--chart-*` slots in order.
+  { key: "cpu", label: "CPU", unit: "percent", colour: SERIES[0] },
+  { key: "memory", label: "Memory", unit: "percent", colour: SERIES[1] },
+  { key: "disk", label: "Disk", unit: "percent", colour: SERIES[2] },
+  { key: "network", label: "Network", unit: "kbps", colour: SERIES[3] },
 ];
 
 const nodeValue = (v: number | null, unit: "percent" | "kbps") => {
@@ -336,7 +340,7 @@ function FleetMetrics({ height, options }: PlatformPanelProps) {
 
   return (
     <div>
-      <p className="mb-2 truncate text-xs text-muted-foreground">
+      <p className="mb-2 truncate tabular-nums text-[11px] text-fg-subtle">
         {node.name} · {node.status} · last {range}
       </p>
       <div className="grid grid-cols-4 gap-3">
@@ -350,7 +354,7 @@ function FleetMetrics({ height, options }: PlatformPanelProps) {
         ))}
       </div>
       {points.length === 0 ? (
-        <div className="py-8 text-center text-sm text-muted-foreground">
+        <div className="py-8 text-center text-[13px] text-fg-subtle">
           This node reported no samples in the last {range}.
         </div>
       ) : (
@@ -359,13 +363,13 @@ function FleetMetrics({ height, options }: PlatformPanelProps) {
             {/* A percentage series belongs on a 0–100 axis: autoscaled, a quiet
                 host zooms into its own noise and reads as a saturated one. */}
             <AreaChart data={points} margin={{ top: 8, right: 10, bottom: 0, left: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" className="stroke-border" vertical={false} />
-              <XAxis dataKey="t" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} minTickGap={24} />
-              <YAxis domain={[0, 100]} stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} width={30} />
+              <CartesianGrid {...chartGrid} />
+              <XAxis dataKey="t" {...chartAxis} minTickGap={24} />
+              <YAxis domain={[0, 100]} {...chartAxis} width={30} />
               <Tooltip {...TOOLTIP} />
-              <Area type="monotone" dataKey="cpu" stroke={C.info} fill={C.info} fillOpacity={0.15} strokeWidth={2} dot={false} />
-              <Area type="monotone" dataKey="memory" stroke={C.ok} fill={C.ok} fillOpacity={0.15} strokeWidth={2} dot={false} />
-              <Area type="monotone" dataKey="disk" stroke={C.warn} fill={C.warn} fillOpacity={0.12} strokeWidth={2} dot={false} />
+              <Area type="monotone" dataKey="cpu" stroke={SERIES[0]} fill={SERIES[0]} fillOpacity={0.15} {...chartLine} />
+              <Area type="monotone" dataKey="memory" stroke={SERIES[1]} fill={SERIES[1]} fillOpacity={0.15} {...chartLine} />
+              <Area type="monotone" dataKey="disk" stroke={SERIES[2]} fill={SERIES[2]} fillOpacity={0.12} {...chartLine} />
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -424,10 +428,10 @@ function K8sClusters({ height, options }: PlatformPanelProps) {
             label: c.name,
             meta:
               c.health
-                ? `${c.status} / ${c.health.nodeReady}/${c.health.nodeCount} nodes / ${c.health.podRunning} running`
+                ? `${c.status} · ${c.health.nodeReady}/${c.health.nodeCount} nodes · ${c.health.podRunning} running`
                 : // A cluster with no health record has never been probed —
                   // saying "0 nodes" would report that as an empty cluster.
-                  `${c.status} / not probed yet`,
+                  `${c.status} · not probed yet`,
             tone: statusTone(c.status),
           }))}
         />

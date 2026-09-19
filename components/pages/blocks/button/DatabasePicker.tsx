@@ -64,7 +64,7 @@ export function DatabasePicker({
               key={hit.id}
               type="button"
               onClick={() => setPageId(hit.id)}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs hover:bg-accent"
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs hover:bg-elev-3"
             >
               {hit.icon?.kind === "emoji" ? (
                 <span className="shrink-0">{hit.icon.value}</span>
@@ -110,7 +110,7 @@ function PageDatabases({
         <ArrowLeft className="h-3 w-3" />
         Back to search
       </button>
-      {loading && <div className="h-8 animate-pulse rounded-md bg-muted/40" />}
+      {loading && <div className="h-8 animate-pulse rounded-md bg-elev-2" />}
       {!loading && ids.length === 0 && (
         <p className="px-1 py-2 text-xs text-muted-foreground">That page is not a database and embeds none.</p>
       )}
@@ -130,7 +130,7 @@ function DatabaseOption({ id, selected, onPick }: { id: string; selected: boolea
       disabled={isError}
       className={cn(
         "flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs disabled:opacity-50",
-        selected ? "bg-primary/15 text-primary" : "hover:bg-accent",
+        selected ? "bg-elev-3 text-foreground" : "hover:bg-elev-3",
       )}
     >
       <DatabaseIcon className="h-3.5 w-3.5 shrink-0" />

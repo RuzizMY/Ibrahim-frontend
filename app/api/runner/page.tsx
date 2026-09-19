@@ -7,10 +7,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState, Eyebrow, Frame, Panel, Pill, StatusDot } from "@/components/ops";
+import { MethodChip } from "@/components/api/method";
+import { useWorkspaceSlug } from "@/lib/auth-store";
 import {
   Select,
   SelectContent,
@@ -21,7 +22,6 @@ import {
 import { useApiCollections, useSendApiRequest } from "@/hooks/api/useApiBuilder";
 import { apiCollectionsToUi, toItemAuth } from "@/lib/api-collections-map";
 import type { ApiCollection, ApiRequest, KeyValue } from "@/lib/api-collections";
-import { METHOD_BG } from "@/lib/api-collections";
 import {
   useVarStore,
   buildVarMap,
@@ -352,6 +352,7 @@ export default function ApiRunnerPage() {
   // ── Stats ────────────────────────────────────────────────────────────────
 
   const done = Object.values(results).filter((r) => r.status === "pass" || r.status === "fail");
+  const wsSlug = useWorkspaceSlug();
   const passCount = done.filter((r) => r.status === "pass").length;
   const failCount = done.filter((r) => r.status === "fail").length;
   const times = done.map((r) => r.ms ?? 0).filter((n) => n > 0);
@@ -359,24 +360,21 @@ export default function ApiRunnerPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="p-6 space-y-6 max-w-5xl">
+      <div className="max-w-5xl space-y-6 p-6">
 
         {/* Header */}
-        <div className="flex items-start justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Play className="h-3.5 w-3.5 text-primary" />
-              <span>Endpoint Runner</span>
-            </div>
-            <h1 className="text-lg font-semibold">Run one endpoint, many times</h1>
-            <p className="text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <Eyebrow>api · runner</Eyebrow>
+            <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Run one endpoint, many times</h1>
+            <p className="mt-1 text-[13px] text-muted-foreground">
               Each iteration carries its own params, body, headers and data values. Use{" "}
-              <code className="font-mono bg-muted px-1 rounded text-[11px]">{"{{key}}"}</code> anywhere;{" "}
-              <code className="font-mono bg-muted px-1 rounded text-[11px]">{"{{$iteration}}"}</code> is the 1-based run number.
+              <code className="rounded bg-elev-3 px-1 font-mono text-[11px] text-foreground">{"{{key}}"}</code> anywhere;{" "}
+              <code className="rounded bg-elev-3 px-1 font-mono text-[11px] text-foreground">{"{{$iteration}}"}</code> is the 1-based run number.
             </p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <VariableIcon className="h-3.5 w-3.5 text-primary/60" />
+          <div className="flex shrink-0 items-center gap-2">
+            <VariableIcon className="size-3.5 text-fg-subtle" />
             <Select value={activeEnvId ?? "none"} onValueChange={(v) => setActiveEnv(v === "none" || !v ? null : v)}>
               <SelectTrigger className="h-8 text-xs w-40"><SelectValue placeholder="No environment" /></SelectTrigger>
               <SelectContent>
@@ -389,13 +387,25 @@ export default function ApiRunnerPage() {
           </div>
         </div>
 
+        <Frame
+          crumbs={[wsSlug, "api", "runner", ...(request ? [request.name] : [])]}
+          right={
+            done.length > 0 ? (
+              <span className="flex items-center gap-3 text-[11px] tabular-nums">
+                <span className="flex items-center gap-1.5 text-ok"><Check className="size-3" />{passCount}</span>
+                {failCount > 0 && <span className="flex items-center gap-1.5 text-error"><X className="size-3" />{failCount}</span>}
+                <span className="text-fg-subtle">avg {avgMs}ms</span>
+                <span className="hidden text-fg-subtle sm:inline">p95 {percentile(times, 95)}ms</span>
+              </span>
+            ) : undefined
+          }
+        >
         {/* Target endpoint */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between gap-3">
-              <div className="space-y-1">
-                <CardTitle className="text-sm">Endpoint</CardTitle>
-                <CardDescription className="text-xs">Pick the request to hammer.</CardDescription>
+        <Panel>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <p className="text-xs font-medium text-foreground">Endpoint</p>
+                <p className="text-[11px] text-fg-subtle">Pick the request to hammer.</p>
               </div>
               <div className="flex items-center gap-2">
                 <Select value={activeColId} onValueChange={(v) => selectCollection(v ?? "")}>
@@ -418,30 +428,21 @@ export default function ApiRunnerPage() {
                 </Select>
               </div>
             </div>
-          </CardHeader>
           {request && (
-            <CardContent>
-              <div className="flex items-center gap-2 rounded-md border border-border bg-muted/20 px-3 py-2">
-                <Badge variant="outline" className={cn("h-5 text-[10px] font-mono font-bold", METHOD_BG[request.method])}>
-                  {request.method}
-                </Badge>
-                <span className="font-mono text-xs truncate text-muted-foreground">{request.url}</span>
+              <div className="mt-3 flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2">
+                <MethodChip method={request.method} className="w-16" />
+                <span className="truncate text-xs text-muted-foreground">{request.url}</span>
               </div>
-            </CardContent>
           )}
-        </Card>
+        </Panel>
 
         {!request ? (
-          <p className="text-xs text-muted-foreground/50 py-10 text-center">Select a request to configure a run.</p>
+          <EmptyState icon={<Play />} title="Select a request to configure a run." />
         ) : (
           <>
             {/* Run config */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-sm">Run settings</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <Panel title="Run settings" className="[&>div:last-child]:space-y-4">
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                   <Field label="Add iterations">
                     <div className="flex gap-1.5">
                       <Input
@@ -449,10 +450,10 @@ export default function ApiRunnerPage() {
                         min={1}
                         value={addCount}
                         onChange={(e) => setAddCount(Number(e.target.value) || 1)}
-                        className="h-8 text-xs"
+                        className="h-8 text-xs tabular-nums"
                       />
                       <Button size="sm" variant="outline" className="h-8 text-xs gap-1 shrink-0" disabled={running} onClick={() => addIterations(addCount)}>
-                        <Plus className="h-3 w-3" /> Add
+                        <Plus className="size-3" /> Add
                       </Button>
                     </div>
                   </Field>
@@ -494,7 +495,7 @@ export default function ApiRunnerPage() {
 
                 <div className="flex items-center gap-2">
                   <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5" onClick={() => setDataOpen((o) => !o)}>
-                    <Table2 className="h-3.5 w-3.5" /> Bulk data
+                    <Table2 className="size-3.5" /> Bulk data
                   </Button>
                   <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5" disabled={running} onClick={() => { setIterations([seedIteration(request)]); setResults({}); }}>
                     Reset iterations
@@ -502,24 +503,24 @@ export default function ApiRunnerPage() {
                   <div className="ml-auto flex items-center gap-2">
                     {done.length > 0 && !running && (
                       <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5" onClick={exportResults}>
-                        <Download className="h-3.5 w-3.5" /> Export
+                        <Download className="size-3.5" /> Export
                       </Button>
                     )}
                     {running ? (
                       <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5 min-w-[104px]" onClick={stop}>
-                        <Square className="h-3.5 w-3.5" /> Stop
+                        <Square className="size-3.5" /> Stop
                       </Button>
                     ) : (
                       <Button size="sm" className="h-8 text-xs gap-1.5 min-w-[104px]" disabled={!iterations.length} onClick={runAll}>
-                        <Play className="h-3.5 w-3.5" /> Run {iterations.length}
+                        <Play className="size-3.5" /> Run {iterations.length}
                       </Button>
                     )}
                   </div>
                 </div>
 
                 {dataOpen && (
-                  <div className="rounded-md border border-border/60 bg-muted/10 p-3 space-y-2">
-                    <p className="text-[11px] text-muted-foreground">
+                  <div className="space-y-2 rounded-md border border-border bg-card p-3">
+                    <p className="text-[11px] text-fg-subtle">
                       Paste a JSON array of objects or CSV with a header row — one iteration per row, keys become{" "}
                       <code className="font-mono">{"{{key}}"}</code> values.
                     </p>
@@ -527,7 +528,7 @@ export default function ApiRunnerPage() {
                       value={dataRaw}
                       onChange={(e) => setDataRaw(e.target.value)}
                       placeholder={'[{"userId": "1", "name": "Alice"}, {"userId": "2", "name": "Bob"}]'}
-                      className="font-mono text-xs min-h-28"
+                      className="min-h-28 font-mono text-xs"
                     />
                     {dataError && <p className="text-[11px] text-error">{dataError}</p>}
                     <div className="flex justify-end">
@@ -535,32 +536,17 @@ export default function ApiRunnerPage() {
                     </div>
                   </div>
                 )}
-              </CardContent>
-            </Card>
+            </Panel>
 
             {/* Iterations */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between gap-3">
-                  <div className="space-y-1">
-                    <CardTitle className="text-sm">Iterations</CardTitle>
-                    <CardDescription className="text-xs">Click a row to edit its params, body, headers and data.</CardDescription>
-                  </div>
-                  {done.length > 0 && (
-                    <div className="flex items-center gap-3 text-xs">
-                      <span className="flex items-center gap-1.5 text-ok"><Check className="h-3.5 w-3.5" />{passCount}</span>
-                      {failCount > 0 && <span className="flex items-center gap-1.5 text-error"><X className="h-3.5 w-3.5" />{failCount}</span>}
-                      <span className="text-muted-foreground tabular-nums">avg {avgMs}ms</span>
-                      <span className="text-muted-foreground tabular-nums">p95 {percentile(times, 95)}ms</span>
-                    </div>
-                  )}
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-2">
+            <Panel
+              title="Iterations"
+              meta={<span className="hidden sm:inline">Click a row to edit its params, body, headers and data</span>}
+            >
                 {iterations.length === 0 ? (
-                  <p className="text-xs text-muted-foreground/50 py-6 text-center">No iterations yet — add some above.</p>
+                  <p className="py-6 text-center text-xs text-fg-subtle">No iterations yet — add some above.</p>
                 ) : (
-                  <div className="rounded-md border border-border overflow-hidden divide-y divide-border/30">
+                  <div className="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
                     {iterations.map((it, i) => (
                       <IterationRow
                         key={it.id}
@@ -583,10 +569,10 @@ export default function ApiRunnerPage() {
                     ))}
                   </div>
                 )}
-              </CardContent>
-            </Card>
+            </Panel>
           </>
         )}
+        </Frame>
       </div>
     </div>
   );
@@ -597,7 +583,7 @@ export default function ApiRunnerPage() {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1">
-      <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">{label}</p>
+      <p className="text-[11px] text-fg-subtle">{label}</p>
       {children}
     </div>
   );
@@ -630,24 +616,24 @@ function IterationRow({
     .join("  ");
 
   return (
-    <div className={cn(result?.status === "running" && "bg-primary/5")}>
-      <div className="flex items-center gap-3 px-3 py-2 text-xs">
-        <button onClick={onToggle} className="flex items-center gap-2 flex-1 min-w-0 text-left cursor-pointer">
-          <ChevronRight className={cn("h-3.5 w-3.5 text-muted-foreground/50 transition-transform shrink-0", expanded && "rotate-90")} />
-          <span className="font-mono text-muted-foreground w-8 shrink-0">#{index + 1}</span>
-          <span className="truncate font-mono text-muted-foreground/70">{summary || "default values"}</span>
+    <div className={cn(result?.status === "running" && "bg-elev-3")}>
+      <div className="flex h-9 items-center gap-3 px-3 text-xs">
+        <button onClick={onToggle} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left">
+          <ChevronRight className={cn("size-3.5 text-fg-subtle transition-transform shrink-0", expanded && "rotate-90")} />
+          <span className="w-8 shrink-0 tabular-nums text-muted-foreground">#{index + 1}</span>
+          <span className="truncate text-fg-subtle">{summary || "default values"}</span>
         </button>
-        <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" disabled={disabled} onClick={onDuplicate} title="Duplicate">
-          <Copy className="h-3 w-3" />
+        <Button variant="ghost" size="icon" className="size-6 shrink-0" disabled={disabled} onClick={onDuplicate} title="Duplicate">
+          <Copy className="size-3" />
         </Button>
-        <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" disabled={disabled} onClick={onDelete} title="Delete">
-          <Trash2 className="h-3 w-3" />
+        <Button variant="ghost" size="icon" className="size-6 shrink-0" disabled={disabled} onClick={onDelete} title="Delete">
+          <Trash2 className="size-3" />
         </Button>
         <ResultCell result={result} />
       </div>
 
       {expanded && (
-        <div className="px-3 pb-3 pt-1 space-y-3 bg-muted/10 border-t border-border/30">
+        <div className="space-y-3 border-t border-border bg-elev-2 px-3 pb-3 pt-2">
           <KVEditor
             label="Data values"
             hint="Referenced as {{key}} in url, params, headers and body."
@@ -669,7 +655,7 @@ function IterationRow({
           />
           <div className="space-y-1.5">
             <div className="flex items-center gap-2">
-              <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Body</p>
+              <p className="text-[11px] text-fg-subtle">Body</p>
               <Select value={iteration.bodyMode} onValueChange={(v) => onPatch({ bodyMode: v === "custom" ? "custom" : "none" })}>
                 <SelectTrigger className="h-6 text-[11px] w-28"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -683,7 +669,7 @@ function IterationRow({
                 value={iteration.body}
                 onChange={(e) => onPatch({ body: e.target.value })}
                 disabled={disabled}
-                className="font-mono text-xs min-h-24"
+                className="min-h-24 font-mono text-xs"
                 placeholder='{"name": "{{name}}"}'
               />
             )}
@@ -691,19 +677,19 @@ function IterationRow({
 
           {result && (result.body || result.error) && (
             <div className="space-y-1.5">
-              <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Response</p>
-              <pre className="rounded-md border border-border/60 bg-background p-2 text-[11px] font-mono overflow-x-auto max-h-56 overflow-y-auto whitespace-pre-wrap">
+              <p className="text-[11px] text-fg-subtle">Response</p>
+              <pre className="max-h-56 overflow-x-auto overflow-y-auto whitespace-pre-wrap rounded-md border border-border bg-card p-2 font-mono text-[11px] leading-5 text-muted-foreground">
                 {result.error ?? result.body}
               </pre>
               {result.extracted && result.extracted.length > 0 && (
                 <div className="space-y-1">
                   {result.extracted.map((e) => (
-                    <div key={e.varName} className="flex items-center gap-2 text-[11px] font-mono">
+                    <div key={e.varName} className="flex items-center gap-2 text-[11px]">
                       <span className="text-primary">{"{{"}{e.varName}{"}}"}</span>
-                      <span className="text-muted-foreground truncate">
+                      <span className="truncate text-muted-foreground">
                         {e.value.length > 60 ? `${e.value.slice(0, 60)}…` : e.value}
                       </span>
-                      <Badge variant="outline" className="h-4 text-[9px] ml-auto shrink-0">{e.scope}</Badge>
+                      <Pill className="ml-auto shrink-0 px-2 py-0 font-sans text-[11px]">{e.scope}</Pill>
                     </div>
                   ))}
                 </div>
@@ -718,23 +704,23 @@ function IterationRow({
 
 function ResultCell({ result }: { result?: IterResult }) {
   if (!result || result.status === "pending") {
-    return <span className="w-20 text-right text-muted-foreground/30 shrink-0">—</span>;
+    return <span className="w-20 shrink-0 text-right text-fg-subtle">—</span>;
   }
   if (result.status === "running") {
-    return <Loader2 className="h-3.5 w-3.5 animate-spin text-primary shrink-0" />;
+    return <Loader2 className="size-3.5 shrink-0 animate-spin text-deploy" />;
   }
   if (result.status === "fail") {
     return (
-      <span className="flex items-center gap-1.5 shrink-0 text-error w-20 justify-end" title={result.error}>
-        <X className="h-3.5 w-3.5" />
+      <span className="flex w-20 shrink-0 items-center justify-end gap-1.5 text-error" title={result.error}>
+        <X className="size-3.5" />
         <span className="tabular-nums">{result.code ?? "ERR"}</span>
       </span>
     );
   }
   return (
-    <span className="flex items-center gap-2 shrink-0 text-ok">
-      <span className="tabular-nums">{result.code}</span>
-      <span className="text-muted-foreground/60 tabular-nums w-12 text-right">{result.ms}ms</span>
+    <span className="flex shrink-0 items-center gap-2">
+      <span className="flex items-center gap-1.5 tabular-nums text-ok"><StatusDot status="ok" />{result.code}</span>
+      <span className="w-12 text-right tabular-nums text-fg-subtle">{result.ms}ms</span>
     </span>
   );
 }
@@ -756,20 +742,20 @@ function KVEditor({
   return (
     <div className="space-y-1.5">
       <div className="flex items-center gap-2">
-        <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">{label}</p>
-        {hint && <span className="text-[10px] text-muted-foreground/50 font-mono">{hint}</span>}
+        <p className="text-[11px] text-fg-subtle">{label}</p>
+        {hint && <span className="text-[11px] text-fg-subtle">{hint}</span>}
         <Button
           variant="ghost"
           size="icon"
-          className="h-5 w-5 ml-auto"
+          className="size-5 ml-auto"
           disabled={disabled}
           onClick={() => onChange([...rows, { key: "", value: "", enabled: true }])}
         >
-          <Plus className="h-3 w-3" />
+          <Plus className="size-3" />
         </Button>
       </div>
       {rows.length === 0 ? (
-        <p className="text-[11px] text-muted-foreground/40">None</p>
+        <p className="text-[11px] text-fg-subtle">None</p>
       ) : (
         <div className="space-y-1">
           {rows.map((row, i) => (
@@ -779,30 +765,30 @@ function KVEditor({
                 checked={row.enabled}
                 onChange={(e) => patch(i, { enabled: e.target.checked })}
                 disabled={disabled}
-                className="h-3.5 w-3.5 rounded accent-primary cursor-pointer shrink-0"
+                className="size-3.5 rounded accent-primary cursor-pointer shrink-0"
               />
               <Input
                 value={row.key}
                 onChange={(e) => patch(i, { key: e.target.value })}
                 disabled={disabled}
                 placeholder="key"
-                className="h-7 text-xs font-mono w-44"
+                className="h-7 w-44 text-xs"
               />
               <Input
                 value={row.value}
                 onChange={(e) => patch(i, { value: e.target.value })}
                 disabled={disabled}
                 placeholder="value"
-                className="h-7 text-xs font-mono flex-1"
+                className="h-7 flex-1 text-xs"
               />
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-6 w-6 shrink-0"
+                className="size-6 shrink-0"
                 disabled={disabled}
                 onClick={() => onChange(rows.filter((_, idx) => idx !== i))}
               >
-                <X className="h-3 w-3" />
+                <X className="size-3" />
               </Button>
             </div>
           ))}

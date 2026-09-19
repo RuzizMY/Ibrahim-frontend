@@ -5,7 +5,7 @@
 // that model rather than an inlined blob — navigating models the way you navigate
 // classes in an IDE.
 
-import { Badge } from "@/components/ui/badge";
+import { Pill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { JsonViewer } from "@/components/ui/json-viewer";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -34,8 +34,8 @@ export function SchemaTable({ schema, schemas, onNavigate }: SchemaTableProps) {
 
   if (fields.length === 0) {
     return (
-      <div className="rounded-md border border-border/60 px-3 py-2.5">
-        <span className="font-mono text-xs text-muted-foreground">{typeLabel(schema)}</span>
+      <div className="rounded-lg border border-border bg-elev-2 px-3 py-2.5">
+        <span className="text-xs text-muted-foreground">{typeLabel(schema)}</span>
       </div>
     );
   }
@@ -47,20 +47,20 @@ export function SchemaTable({ schema, schemas, onNavigate }: SchemaTableProps) {
           type="button"
           onClick={() => onNavigate?.(direct)}
           disabled={!onNavigate}
-          className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline disabled:pointer-events-none disabled:text-muted-foreground"
+          className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline disabled:pointer-events-none disabled:text-fg-subtle"
         >
-          <Braces className="h-3 w-3" />
+          <Braces className="size-3" />
           {direct.name}
           {isArrayOfRef && "[]"}
         </button>
       )}
-      <div className="rounded-md border border-border/60">
-        <Table>
+      <div className="overflow-hidden rounded-lg border border-border bg-elev-2">
+        <Table className="text-xs">
           <TableHeader>
-            <TableRow>
-              <TableHead className="w-[30%]">Field</TableHead>
-              <TableHead className="w-[25%]">Type</TableHead>
-              <TableHead>Description</TableHead>
+            <TableRow className="text-[11px]">
+              <TableHead className="w-[30%] font-normal text-fg-subtle">field</TableHead>
+              <TableHead className="w-[25%] font-normal text-fg-subtle">type</TableHead>
+              <TableHead className="font-normal text-fg-subtle">description</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -68,21 +68,21 @@ export function SchemaTable({ schema, schemas, onNavigate }: SchemaTableProps) {
               const target = linkedSchema(field.schema, schemas);
               return (
                 <TableRow key={field.name}>
-                  <TableCell className="align-top font-mono text-xs">
+                  <TableCell className="align-top text-xs text-foreground">
                     {field.name}
-                    {field.required && <span className="ml-1 text-destructive">*</span>}
+                    {field.required && <span className="ml-1 text-error">*</span>}
                   </TableCell>
                   <TableCell className="align-top">
                     {target && onNavigate ? (
                       <button
                         type="button"
                         onClick={() => onNavigate(target)}
-                        className="font-mono text-xs text-primary hover:underline"
+                        className="text-xs text-primary hover:underline"
                       >
                         {field.type}
                       </button>
                     ) : (
-                      <span className="font-mono text-xs text-muted-foreground">{field.type}</span>
+                      <span className="text-xs text-muted-foreground">{field.type}</span>
                     )}
                   </TableCell>
                   <TableCell className="align-top text-xs text-muted-foreground">
@@ -111,20 +111,20 @@ export function SchemaDetail({ schema, schemas, onNavigate, usedBy = [] }: Schem
     <div className="space-y-5">
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-xl font-semibold tracking-tight">{schema.name}</h2>
-          <Badge variant="outline" className="border-border/60 text-muted-foreground">
+          <h2 className="text-base font-semibold">{schema.name}</h2>
+          <Pill className="text-[11px]">
             {schema.kind}
-          </Badge>
+          </Pill>
         </div>
-        <p className="font-mono text-xs text-muted-foreground">{schema.ref}</p>
-        {schema.description && <p className="text-sm text-muted-foreground">{schema.description}</p>}
+        <p className="text-[11px] text-fg-subtle">{schema.ref}</p>
+        {schema.description && <p className="text-[13px] text-muted-foreground">{schema.description}</p>}
       </div>
 
       <SchemaTable schema={schema.definition} schemas={schemas} onNavigate={onNavigate} />
 
       {usedBy.length > 0 && (
         <div className="space-y-2">
-          <h3 className="text-sm font-medium">Referenced by</h3>
+          <h3 className="text-xs font-medium text-foreground">Referenced by</h3>
           <div className="flex flex-wrap gap-2">
             {usedBy.map((s) => (
               <Button
@@ -135,7 +135,7 @@ export function SchemaDetail({ schema, schemas, onNavigate, usedBy = [] }: Schem
                 onClick={() => onNavigate(s)}
               >
                 {s.name}
-                <ChevronRight className="ml-1 h-3 w-3" />
+                <ChevronRight className="ml-1 size-3" />
               </Button>
             ))}
           </div>
@@ -144,7 +144,7 @@ export function SchemaDetail({ schema, schemas, onNavigate, usedBy = [] }: Schem
 
       {schema.example != null && (
         <div className="space-y-2">
-          <h3 className="text-sm font-medium">Example</h3>
+          <h3 className="text-xs font-medium text-foreground">Example</h3>
           <JsonViewer data={schema.example} initiallyExpanded />
         </div>
       )}

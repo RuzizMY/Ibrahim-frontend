@@ -4,9 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Eyebrow, GlowCard, Pill, StatusPill } from "@/components/ops";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -57,35 +56,35 @@ function VizCard({ viz, onDelete }: { viz: Visualization; onDelete: (viz: Visual
     : undefined;
 
   return (
-    <Card className="flex flex-col">
-      <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
-        <div className="space-y-1 min-w-0">
-          <CardTitle className="text-sm font-medium truncate">{viz.name}</CardTitle>
-          <CardDescription className="text-xs truncate">
+    <GlowCard className="flex h-full flex-col p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-0.5">
+          <p className="truncate text-[13px] font-medium text-foreground">{viz.name}</p>
+          <p className="truncate text-[11px] text-fg-subtle">
             {viz.description || viz.sourceId || undefined}
-          </CardDescription>
+          </p>
         </div>
         <DropdownMenu>
-          <DropdownMenuTrigger className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring">
-            <MoreVertical className="h-4 w-4" />
+          <DropdownMenuTrigger className="-mr-1.5 -mt-1 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-fg-subtle outline-none transition-colors duration-200 hover:bg-elev-3 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring">
+            <MoreVertical className="size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={() => router.push(`/visualize/view?id=${viz.id}`)}>
-              <Maximize2 className="mr-2 h-4 w-4" />
+              <Maximize2 className="mr-2 size-4" />
               Open full view
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => router.push(`/visualize/builder?id=${viz.id}`)}>
-              <Pencil className="mr-2 h-4 w-4" />
+              <Pencil className="mr-2 size-4" />
               Edit
             </DropdownMenuItem>
             <DropdownMenuItem variant="destructive" onClick={() => onDelete(viz)}>
-              <Trash2 className="mr-2 h-4 w-4" />
+              <Trash2 className="mr-2 size-4" />
               Delete
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      </CardHeader>
-      <CardContent className="flex-1">
+      </div>
+      <div className="mt-3 flex-1">
         <Link href={`/visualize/builder?id=${viz.id}`} className="block">
           {!readsData ? (
             <PanelRenderer
@@ -99,12 +98,12 @@ function VizCard({ viz, onDelete }: { viz: Visualization; onDelete: (viz: Visual
               compact
             />
           ) : dataQuery.isLoading ? (
-            <div className="flex h-[200px] items-center justify-center rounded-md bg-muted/50">
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            <div className="flex h-[200px] items-center justify-center rounded-md bg-elev-2">
+              <Loader2 className="size-4 animate-spin text-fg-subtle" />
             </div>
           ) : dataQuery.isError || !vizDataset ? (
-            <div className="flex h-[200px] items-center justify-center rounded-md bg-muted/50">
-              <span className="text-xs text-muted-foreground">preview unavailable</span>
+            <div className="flex h-[200px] items-center justify-center rounded-md bg-elev-2">
+              <span className="text-xs text-fg-subtle">preview unavailable</span>
             </div>
           ) : (
             <PanelRenderer
@@ -121,20 +120,14 @@ function VizCard({ viz, onDelete }: { viz: Visualization; onDelete: (viz: Visual
           )}
         </Link>
         <div className="mt-3 flex items-center gap-2">
-          <Badge variant="outline" className="text-xs capitalize">
-            {viz.type.replace("-", " ")}
-          </Badge>
-          {viz.compare !== "overlay" && (
-            <Badge variant="outline" className="border-primary/40 text-primary text-xs capitalize">
-              {viz.compare.replace("-", " ")}
-            </Badge>
-          )}
+          <Pill className="text-[11px]">{viz.type.replace("-", " ")}</Pill>
+          {viz.compare !== "overlay" && <Pill className="text-[11px]">{viz.compare.replace("-", " ")}</Pill>}
           {viz.sourceId && (
-            <span className="ml-auto truncate text-xs text-muted-foreground">{viz.sourceId}</span>
+            <span className="ml-auto truncate tabular-nums text-[11px] text-fg-subtle">{viz.sourceId}</span>
           )}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </GlowCard>
   );
 }
 
@@ -149,19 +142,13 @@ function MockTemplateDetail({ viz }: { viz: VizConfig }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="outline" className="text-xs capitalize">
-          {viz.type.replace("-", " ")}
-        </Badge>
-        {viz.compare !== "overlay" && (
-          <Badge variant="outline" className="border-primary/40 text-primary text-xs capitalize">
-            {viz.compare.replace("-", " ")}
-          </Badge>
-        )}
-        {source && <span className="text-xs text-muted-foreground">{source}</span>}
+        <Pill className="text-[11px]">{viz.type.replace("-", " ")}</Pill>
+        {viz.compare !== "overlay" && <Pill className="text-[11px]">{viz.compare.replace("-", " ")}</Pill>}
+        {source && <span className="text-[11px] text-fg-subtle">{source}</span>}
       </div>
 
       {dataset ? (
-        <div className="rounded-md border border-border/60 bg-card p-3">
+        <div className="rounded-lg border border-border bg-elev-2 p-3.5">
           <PanelRenderer
             type={viz.type}
             dataset={dataset}
@@ -174,38 +161,34 @@ function MockTemplateDetail({ viz }: { viz: VizConfig }) {
           />
         </div>
       ) : (
-        <div className="flex h-[360px] items-center justify-center rounded-md bg-muted/50">
-          <span className="text-xs text-muted-foreground">dataset missing</span>
+        <div className="flex h-[360px] items-center justify-center rounded-md bg-elev-2">
+          <span className="text-xs text-fg-subtle">dataset missing</span>
         </div>
       )}
 
       {dataset && (
         <div className="space-y-3">
           <div>
-            <h4 className="mb-1.5 text-xs font-medium text-muted-foreground">Dataset</h4>
-            <p className="text-sm">{dataset.label}</p>
+            <h4 className="mb-1.5 text-xs font-medium text-foreground">Dataset</h4>
+            <p className="text-[13px] text-muted-foreground">{dataset.label}</p>
           </div>
           <div>
-            <h4 className="mb-1.5 text-xs font-medium text-muted-foreground">Fields</h4>
+            <h4 className="mb-1.5 text-xs font-medium text-foreground">Fields</h4>
             <div className="flex flex-wrap gap-1.5">
               {dataset.fields.map((f) => (
-                <Badge
+                <Pill
                   key={f.key}
-                  variant="outline"
-                  className={
-                    f.kind === "metric"
-                      ? "border-primary/40 text-primary text-xs"
-                      : "text-xs"
-                  }
+                  className={f.kind === "metric" ? "border-border-strong text-[11px] text-foreground" : "text-[11px]"}
+                  title={f.kind}
                 >
                   {f.label}
-                </Badge>
+                </Pill>
               ))}
             </div>
           </div>
           <div>
-            <h4 className="mb-1.5 text-xs font-medium text-muted-foreground">Query</h4>
-            <pre className="overflow-x-auto rounded-md bg-muted/50 p-3 text-xs text-muted-foreground">
+            <h4 className="mb-1.5 text-xs font-medium text-foreground">Query</h4>
+            <pre className="overflow-x-auto rounded-md border border-border bg-elev-2 p-3 font-mono text-xs leading-5 text-muted-foreground">
               {dataset.query}
             </pre>
           </div>
@@ -222,12 +205,12 @@ function MockTemplateCard({ viz }: { viz: VizConfig }) {
 
   return (
     <>
-      <Card className="flex flex-col">
-        <CardHeader className="space-y-1 pb-2">
-          <CardTitle className="text-sm font-medium truncate">{viz.name}</CardTitle>
-          <CardDescription className="text-xs truncate">{viz.description}</CardDescription>
-        </CardHeader>
-        <CardContent className="flex-1">
+      <GlowCard className="flex h-full flex-col p-4">
+        <div className="min-w-0 space-y-0.5">
+          <p className="truncate text-[13px] font-medium text-foreground">{viz.name}</p>
+          <p className="truncate text-[11px] text-fg-subtle">{viz.description}</p>
+        </div>
+        <div className="mt-3 flex-1">
           <button
             type="button"
             onClick={() => setOpen(true)}
@@ -247,32 +230,24 @@ function MockTemplateCard({ viz }: { viz: VizConfig }) {
                 compact
               />
             ) : (
-              <div className="flex h-[200px] items-center justify-center rounded-md bg-muted/50">
-                <span className="text-xs text-muted-foreground">dataset missing</span>
+              <div className="flex h-[200px] items-center justify-center rounded-md bg-elev-2">
+                <span className="text-xs text-fg-subtle">dataset missing</span>
               </div>
             )}
             <span className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-md bg-background/60 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-              <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium">
-                <Maximize2 className="h-3.5 w-3.5" />
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-card px-2.5 py-1 text-xs font-medium text-foreground">
+                <Maximize2 className="size-3.5" />
                 View details
               </span>
             </span>
           </button>
           <div className="mt-3 flex items-center gap-2">
-            <Badge variant="outline" className="text-xs capitalize">
-              {viz.type.replace("-", " ")}
-            </Badge>
-            {viz.compare !== "overlay" && (
-              <Badge variant="outline" className="border-primary/40 text-primary text-xs capitalize">
-                {viz.compare.replace("-", " ")}
-              </Badge>
-            )}
-            {source && (
-              <span className="ml-auto truncate text-xs text-muted-foreground">{source}</span>
-            )}
+            <Pill className="text-[11px]">{viz.type.replace("-", " ")}</Pill>
+            {viz.compare !== "overlay" && <Pill className="text-[11px]">{viz.compare.replace("-", " ")}</Pill>}
+            {source && <span className="ml-auto truncate text-[11px] text-fg-subtle">{source}</span>}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </GlowCard>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] w-[95vw] max-w-5xl overflow-y-auto sm:max-w-5xl">
@@ -354,17 +329,15 @@ function MockGallery() {
     <div className="space-y-4">
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
-          <h2 className="text-xl font-semibold tracking-tight">Mock data</h2>
-          <Badge variant="outline" className="border-warn text-warn text-xs">
-            sample
-          </Badge>
+          <h2 className="text-base font-semibold">Mock data</h2>
+          <StatusPill status="warn">sample</StatusPill>
         </div>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           Every chart type Ibrahim can render — line, area, bar, pie/donut, treemap, radar, funnel,
           heatmap, and relationship graphs — drawn from static seed data.
         </p>
       </div>
-      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {mockTemplates.map((viz) => (
           <MockTemplateCard key={viz.id} viz={viz} />
         ))}
@@ -391,22 +364,24 @@ export default function VisualizePage() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-3xl font-bold tracking-tight">Visualize</h1>
-          <p className="text-muted-foreground">
+    <div className="space-y-6 p-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <Eyebrow>analytics · visualize</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Visualize</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
             Build charts from any connected source, compare metrics, and map relationships.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={() => router.push("/visualize/graph")}>
-            <GitFork className="mr-2 h-4 w-4" />
-            Relationship Graph
+          <Button size="sm" variant="outline" onClick={() => router.push("/visualize/graph")}>
+            <GitFork className="size-3.5" />
+            Relationship graph
           </Button>
-          <Button onClick={() => router.push("/visualize/builder")}>
-            <Plus className="mr-2 h-4 w-4" />
-            New Visualization
+          {/* The one brand CTA on this screen — teal via `cta`. */}
+          <Button size="sm" className="cta" onClick={() => router.push("/visualize/builder")}>
+            <Plus className="size-3.5" />
+            New visualization
           </Button>
         </div>
       </div>
@@ -419,17 +394,17 @@ export default function VisualizePage() {
         emptyTitle="No visualizations yet"
         onRetry={() => query.refetch()}
       >
-        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {items.map((viz) => (
             <VizCard key={viz.id} viz={viz} onDelete={handleDelete} />
           ))}
 
           <button
             onClick={() => router.push("/visualize/builder")}
-            className="flex h-full min-h-64 flex-col items-center justify-center rounded-xl border-2 border-dashed border-border bg-transparent text-muted-foreground transition-colors hover:bg-muted/50 cursor-pointer"
+            className="flex h-full min-h-64 cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-border-strong bg-transparent text-fg-subtle transition-colors duration-200 hover:bg-elev-2 hover:text-foreground"
           >
-            <Plus className="mb-2 h-8 w-8" />
-            <p className="text-sm font-medium">New visualization</p>
+            <Plus className="mb-2 size-6" />
+            <p className="text-[13px] font-medium">New visualization</p>
           </button>
         </div>
       </QueryState>

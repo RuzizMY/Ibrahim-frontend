@@ -76,8 +76,8 @@ function AutomationList({ database, onEdit }: { database: Database; onEdit: (a: 
 
   return (
     <div className="flex flex-col gap-2">
-      {isLoading && <div className="h-16 animate-pulse rounded-md bg-muted/40" />}
-      {error && <p className="text-sm text-destructive">Could not load automations.</p>}
+      {isLoading && <div className="h-16 animate-pulse rounded-md bg-elev-2" />}
+      {error && <p className="text-sm text-error">Could not load automations.</p>}
       {!isLoading && items.length === 0 && (
         <p className="rounded-md border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
           No automations yet — e.g. “When Status → Done, set Completed to today”.
@@ -85,7 +85,7 @@ function AutomationList({ database, onEdit }: { database: Database; onEdit: (a: 
       )}
       <ul className="flex flex-col gap-2">
         {items.map((a) => (
-          <li key={a.id} className={cn("flex items-start gap-3 rounded-md border border-border/60 p-3", !a.enabled && "opacity-70")}>
+          <li key={a.id} className={cn("flex items-start gap-3 rounded-md border border-border p-3", !a.enabled && "opacity-70")}>
             <button
               type="button"
               role="switch"
@@ -111,7 +111,7 @@ function AutomationList({ database, onEdit }: { database: Database; onEdit: (a: 
                       a.lastRunAt ? ` · last ${formatDistanceToNow(new Date(a.lastRunAt), { addSuffix: true })}` : ""
                     }`}
               </span>
-              {a.lastError && <span className="text-[11px] text-destructive">Last error: {a.lastError}</span>}
+              {a.lastError && <span className="text-[11px] text-error">Last error: {a.lastError}</span>}
             </div>
             <Button variant="ghost" size="icon-sm" aria-label={`Edit ${a.name}`} onClick={() => onEdit(a)}>
               <Pencil />

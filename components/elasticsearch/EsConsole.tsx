@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Editor from "@monaco-editor/react";
-import { Button } from "@/components/ui/button";
 import { Play, Loader2, Database } from "lucide-react";
 import { JsonViewer } from "@/components/ui/json-viewer";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -10,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { api, isApiError } from "@/lib/api";
 import { toast } from "@/components/api/toast";
 import { IBRAHIM_MONACO_THEME, defineIbrahimTheme } from "@/lib/monaco-theme";
+import { EmptyState, StatusPill } from "@/components/ops";
 
 export const defaultConsoleQuery = `{
   "query": { "match_all": {} }
@@ -90,15 +90,12 @@ export function EsConsole({
 
   if (!sourceId) {
     return (
-      <div className="flex h-full items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-3 text-center px-6">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
-            <Database className="h-6 w-6 text-muted-foreground" />
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Select an Elasticsearch source from the sidebar
-          </p>
-        </div>
+      <div className="flex h-full flex-1 items-center justify-center">
+        <EmptyState
+          icon={<Database />}
+          title="No source selected"
+          description="Select an Elasticsearch source from the sidebar"
+        />
       </div>
     );
   }
@@ -106,9 +103,9 @@ export function EsConsole({
   return (
     <div className={`flex flex-col h-full min-h-0 ${className ?? ""}`}>
       {/* Request toolbar */}
-      <div className="p-2 border-b border-border bg-muted/30 flex items-center gap-2 shrink-0">
+      <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2 sm:px-4">
         <Select value={method} onValueChange={(val) => setMethod((val as EsMethod) ?? "GET")}>
-          <SelectTrigger className="w-[100px] h-8 font-mono text-xs">
+          <SelectTrigger className="h-7 w-[92px] text-[11px]">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -121,27 +118,24 @@ export function EsConsole({
         <Input
           value={endpoint}
           onChange={(e) => setEndpoint(e.target.value)}
-          className="h-8 font-mono text-xs"
+          className="h-7 text-[11px]"
           placeholder="/index/_search"
         />
-        <Button
+        <button
+          type="button"
           onClick={() => void handleRun()}
           disabled={isRunning}
-          className="h-8 shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white"
+          className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-foreground px-2.5 text-[11px] font-medium text-background transition-colors hover:bg-foreground/90 disabled:opacity-50"
         >
-          {isRunning ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <Play className="mr-2 h-4 w-4" />
-          )}
+          {isRunning ? <Loader2 className="size-3 animate-spin" /> : <Play className="size-3" />}
           Run
-        </Button>
+        </button>
       </div>
 
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden min-h-0">
         {/* Editor Pane */}
         <div
-          className="flex-1 flex flex-col border-r border-border border-b lg:border-b-0 min-h-0"
+          className="flex min-h-0 flex-1 flex-col border-b border-border lg:border-b-0 lg:border-r"
           onKeyDown={handleEditorKeyDown}
         >
           <div className="flex-1 relative">
@@ -165,19 +159,22 @@ export function EsConsole({
         </div>
 
         {/* Response Pane */}
-        <div className="flex-1 flex flex-col bg-zinc-950 min-h-0">
-          <div className="p-2 border-b border-zinc-800 bg-zinc-900 flex items-center justify-between shrink-0">
-            <div className="text-xs font-medium text-zinc-400">Response</div>
+        <div className="flex min-h-0 flex-1 flex-col bg-elev-2">
+          <div className="flex h-9 shrink-0 items-center justify-between border-b border-border px-3 text-xs sm:px-4">
+            <span className="font-medium text-foreground">Response</span>
             {response !== null && hasTook(response) && (
-              <div className="flex items-center gap-4 text-xs">
-                <span className="text-ok">200 OK</span>
-                <span className="text-zinc-400">{response.took}ms</span>
-              </div>
+              <span className="flex items-center gap-2">
+                <StatusPill status="ok">200 ok</StatusPill>
+                <span className="tabular-nums text-[11px] text-fg-subtle">{response.took}ms</span>
+              </span>
+            )}
+            {errorResult && (
+              <StatusPill status="error">{errorResult.status ?? "error"}</StatusPill>
             )}
           </div>
           <div className="flex-1 overflow-auto p-4">
             {errorResult ? (
-              <div className="text-sm text-destructive font-mono">
+              <div className="text-xs text-error">
                 {errorResult.status != null && (
                   <span className="font-semibold">{errorResult.status} </span>
                 )}
@@ -186,7 +183,7 @@ export function EsConsole({
             ) : response !== null ? (
               <JsonViewer data={response} />
             ) : (
-              <div className="h-full flex items-center justify-center text-zinc-600 text-sm">
+              <div className="flex h-full items-center justify-center text-[13px] text-fg-subtle">
                 Run a query to see the response
               </div>
             )}

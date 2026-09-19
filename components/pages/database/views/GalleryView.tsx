@@ -22,7 +22,7 @@ export function GalleryView() {
           <SelectableCard
             key={row.id}
             row={row}
-            className="flex flex-col rounded-lg border border-border/60 bg-card p-3 pr-14 shadow-xs transition-colors hover:border-border"
+            className="flex flex-col rounded-lg border border-border bg-card p-3 pr-14 transition-colors hover:border-border-strong"
           >
             <button
               type="button"
@@ -40,7 +40,7 @@ export function GalleryView() {
             type="button"
             disabled={actions.creating}
             onClick={() => void actions.createRow()}
-            className="flex min-h-20 items-center justify-center gap-1 rounded-lg border border-dashed border-border/70 text-sm text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+            className="flex min-h-20 items-center justify-center gap-1 rounded-lg border border-dashed border-border text-sm text-muted-foreground hover:bg-elev-3 hover:text-foreground"
           >
             <Plus className="h-4 w-4" /> New
           </button>

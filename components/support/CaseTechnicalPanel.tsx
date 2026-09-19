@@ -25,8 +25,7 @@ import {
   Waypoints,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { FilterChips, Frame, Meta, StatusPill } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
@@ -42,7 +41,7 @@ import {
   useDeleteSupportCaseLink,
   useLinkTechnicalResource,
 } from "@/hooks/api/useSupport";
-import { timeAgo } from "./shared";
+import { Notice, timeAgo, useWorkspaceSlug } from "./shared";
 
 type Tab = "suggested" | "linked" | "timeline";
 
@@ -71,22 +70,16 @@ const KIND_LABEL: Record<string, string> = {
 };
 
 function ConfidenceBadge({ confidence }: { confidence: CorrelationCandidate["confidence"] }) {
-  const cls =
-    confidence === "high"
-      ? "border-ok text-ok"
-      : confidence === "medium"
-        ? "border-warn text-warn"
-        : "border-border/60 text-muted-foreground";
   return (
-    <Badge variant="outline" className={cls}>
+    <StatusPill status={confidence === "high" ? "ok" : confidence === "medium" ? "warn" : "neutral"}>
       {confidence} confidence
-    </Badge>
+    </StatusPill>
   );
 }
 
 function KindIcon({ kind, className }: { kind: string; className?: string }) {
   const Icon = KIND_ICON[kind] ?? Link2;
-  return <Icon className={className ?? "h-4 w-4 text-muted-foreground"} />;
+  return <Icon className={className ?? "size-4 text-fg-subtle"} />;
 }
 
 export function CaseTechnicalPanel({ caseId }: { caseId: string }) {
@@ -96,6 +89,7 @@ export function CaseTechnicalPanel({ caseId }: { caseId: string }) {
   const timeline = useCaseTechnicalTimeline(caseId, tab === "timeline");
   const linkResource = useLinkTechnicalResource();
   const removeLink = useDeleteSupportCaseLink();
+  const slug = useWorkspaceSlug();
 
   const report = correlations.data;
   const linked = new Set(report?.linked ?? []);
@@ -122,42 +116,33 @@ export function CaseTechnicalPanel({ caseId }: { caseId: string }) {
   };
 
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <Radar className="h-4 w-4" />
-              Technical correlation
-            </CardTitle>
-            <CardDescription>
-              Logs, traces, deployments and alerts around this case. Correlation is evidence, not cause.
-            </CardDescription>
-          </div>
-          <div className="flex items-center gap-1">
-            {(["suggested", "linked", "timeline"] as Tab[]).map((t) => (
-              <Button
-                key={t}
-                size="sm"
-                variant={tab === t ? "default" : "ghost"}
-                onClick={() => setTab(t)}
-                className="h-8 capitalize"
-              >
-                {t}
-                {t === "linked" && (links.data?.items.length ?? 0) > 0 && (
-                  <span className="ml-1 text-xs opacity-70">{links.data?.items.length}</span>
-                )}
-              </Button>
-            ))}
-          </div>
-        </div>
-      </CardHeader>
+    <Frame
+      crumbs={[slug, "support", "technical correlation"]}
+      right={<Radar className="size-3.5 text-fg-subtle" />}
+      bodyClassName="p-0 sm:p-0 space-y-0"
+    >
+      <FilterChips<Tab>
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "suggested", label: "Suggested" },
+          {
+            value: "linked",
+            label: "Linked",
+            count: (links.data?.items.length ?? 0) > 0 ? links.data?.items.length : undefined,
+          },
+          { value: "timeline", label: "Timeline" },
+        ]}
+      />
 
-      <CardContent className="space-y-4">
+      <div className="space-y-3 p-3 sm:p-4">
+        <p className="text-[13px] text-muted-foreground">
+          Logs, traces, deployments and alerts around this case. Correlation is evidence, not cause.
+        </p>
         {tab === "suggested" && (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-muted-foreground">
+              <p className="tabular-nums text-[11px] text-fg-subtle">
                 {report
                   ? `Anchored on the first symptom at ${new Date(report.firstSymptomAt).toLocaleString()}`
                   : "Matching trace ids, request ids, services and deploy windows…"}
@@ -170,29 +155,26 @@ export function CaseTechnicalPanel({ caseId }: { caseId: string }) {
                 disabled={correlations.isFetching}
               >
                 {correlations.isFetching ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="size-3.5 animate-spin" />
                 ) : (
-                  <RefreshCw className="h-3.5 w-3.5" />
+                  <RefreshCw className="size-3.5" />
                 )}
-                <span className="ml-1">Re-run</span>
+                Re-run
               </Button>
             </div>
 
             {report && report.subject.serviceNames.length === 0 && !report.identifiers.traceIds.length && (
-              <div className="flex items-start gap-2 rounded-lg border border-warn/30 bg-warn/5 p-3 text-xs">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
-                <span className="text-muted-foreground">
+              <Notice icon={<AlertTriangle />}>
+                <span>
                   This case names no application or service and its evidence carries no trace id, so only
                   workspace-wide deployment and alert windows could be searched. Setting the application on
                   the case sharpens every suggestion below.
                 </span>
-              </div>
+              </Notice>
             )}
 
             {report && report.degraded.length > 0 && (
-              <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs text-muted-foreground">
-                Some sources could not be searched: {report.degraded.join("; ")}
-              </div>
+              <Notice tone="error">Some sources could not be searched: {report.degraded.join("; ")}</Notice>
             )}
 
             <QueryState
@@ -212,13 +194,13 @@ export function CaseTechnicalPanel({ caseId }: { caseId: string }) {
                   return (
                     <div
                       key={key}
-                      className="rounded-lg border border-border/60 bg-muted/30 p-3 transition-colors hover:border-border"
+                      className="rounded-lg border border-border bg-elev-2 p-3 transition-colors duration-200 hover:border-border-strong"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="flex min-w-0 items-start gap-2">
-                          <KindIcon kind={candidate.targetType} className="mt-0.5 h-4 w-4 text-muted-foreground" />
+                          <KindIcon kind={candidate.targetType} className="mt-0.5 size-4 shrink-0 text-fg-subtle" />
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-medium">{candidate.title}</p>
+                            <p className="truncate text-[13px] text-foreground">{candidate.title}</p>
                             <p className="truncate text-xs text-muted-foreground">{candidate.detail}</p>
                           </div>
                         </div>
@@ -226,10 +208,10 @@ export function CaseTechnicalPanel({ caseId }: { caseId: string }) {
                           <ConfidenceBadge confidence={candidate.confidence} />
                           <Link
                             href={candidate.href}
-                            className="text-muted-foreground hover:text-primary"
+                            className="text-fg-subtle transition-colors hover:text-primary"
                             title={`Open in ${KIND_LABEL[candidate.targetType] ?? candidate.targetType}`}
                           >
-                            <ExternalLink className="h-3.5 w-3.5" />
+                            <ExternalLink className="size-3.5" />
                           </Link>
                           <Button
                             size="sm"
@@ -244,13 +226,13 @@ export function CaseTechnicalPanel({ caseId }: { caseId: string }) {
                       </div>
                       <ul className="mt-2 space-y-0.5 pl-6">
                         {candidate.signals.map((signal) => (
-                          <li key={signal} className="text-xs text-muted-foreground">
+                          <li key={signal} className="text-[11px] text-fg-subtle">
                             · {signal}
                           </li>
                         ))}
                       </ul>
                       {candidate.at && (
-                        <p className="mt-1 pl-6 text-xs text-muted-foreground">{timeAgo(candidate.at)}</p>
+                        <p className="mt-1 pl-6 tabular-nums text-[11px] text-fg-subtle">{timeAgo(candidate.at)}</p>
                       )}
                     </div>
                   );
@@ -273,14 +255,17 @@ export function CaseTechnicalPanel({ caseId }: { caseId: string }) {
           >
             <div className="space-y-2">
               {(links.data?.items ?? []).map((link: SupportCaseLink) => (
-                <div key={link.id} className="group flex items-start gap-2 rounded-lg border border-border/60 p-3">
-                  <KindIcon kind={link.targetType} className="mt-0.5 h-4 w-4 text-muted-foreground" />
+                <div
+                  key={link.id}
+                  className="group flex items-start gap-2 rounded-lg border border-border bg-elev-2 p-3 transition-colors duration-200 hover:border-border-strong"
+                >
+                  <KindIcon kind={link.targetType} className="mt-0.5 size-4 shrink-0 text-fg-subtle" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">
+                    <p className="truncate text-[13px] text-foreground">
                       {link.data?.title ?? `${KIND_LABEL[link.targetType] ?? link.targetType} ${link.targetId}`}
                     </p>
                     <p className="truncate text-xs text-muted-foreground">{link.data?.detail ?? link.note}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
+                    <p className="mt-0.5 tabular-nums text-[11px] text-fg-subtle">
                       {KIND_LABEL[link.targetType] ?? link.targetType}
                       {link.data?.at ? ` · ${timeAgo(String(link.data.at))}` : ""} · linked{" "}
                       {timeAgo(link.createdAt)}
@@ -288,8 +273,8 @@ export function CaseTechnicalPanel({ caseId }: { caseId: string }) {
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     {link.data?.href && (
-                      <Link href={String(link.data.href)} className="text-muted-foreground hover:text-primary">
-                        <ExternalLink className="h-3.5 w-3.5" />
+                      <Link href={String(link.data.href)} className="text-fg-subtle transition-colors hover:text-primary">
+                        <ExternalLink className="size-3.5" />
                       </Link>
                     )}
                     {/* a commit's link is the provider's, not a route of ours */}
@@ -298,9 +283,9 @@ export function CaseTechnicalPanel({ caseId }: { caseId: string }) {
                         href={link.data.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-muted-foreground hover:text-primary"
+                        className="text-fg-subtle transition-colors hover:text-primary"
                       >
-                        <ExternalLink className="h-3.5 w-3.5" />
+                        <ExternalLink className="size-3.5" />
                       </a>
                     )}
                     <button
@@ -311,7 +296,7 @@ export function CaseTechnicalPanel({ caseId }: { caseId: string }) {
                           .catch((err) => toast.error(isApiError(err) ? err.message : "Unlink failed"))
                       }
                     >
-                      <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-destructive" />
+                      <Trash2 className="size-3.5 text-fg-subtle hover:text-error" />
                     </button>
                   </div>
                 </div>
@@ -331,35 +316,33 @@ export function CaseTechnicalPanel({ caseId }: { caseId: string }) {
             emptyText="Case events, evidence and linked resources appear here in time order."
             onRetry={() => timeline.refetch()}
           >
-            <div className="space-y-0">
+            <ol>
               {(timeline.data?.items ?? []).map((entry: TechnicalTimelineEntry, i) => (
-                <div key={`${entry.at}-${i}`} className="flex gap-3 pb-4 last:pb-0">
-                  <div className="flex flex-col items-center pt-1">
-                    <KindIcon kind={entry.kind} className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span className="mt-1 w-px flex-1 bg-border/60" />
+                <li key={`${entry.at}-${i}`} className="group flex gap-3">
+                  <div className="flex flex-col items-center pt-0.5">
+                    <KindIcon kind={entry.kind} className="size-3.5 text-fg-subtle" />
+                    <span className="mt-1 w-px flex-1 bg-border group-last:hidden" />
                   </div>
-                  <div className="min-w-0 flex-1 pb-1">
+                  <div className="min-w-0 flex-1 pb-3 group-last:pb-0">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="text-sm">{entry.title}</p>
+                      <p className="text-[13px] text-foreground">{entry.title}</p>
                       {entry.href && (
-                        <Link href={entry.href} className="shrink-0 text-muted-foreground hover:text-primary">
-                          <ExternalLink className="h-3.5 w-3.5" />
+                        <Link href={entry.href} className="shrink-0 text-fg-subtle transition-colors hover:text-primary">
+                          <ExternalLink className="size-3.5" />
                         </Link>
                       )}
                     </div>
                     {entry.detail && (
                       <p className="truncate text-xs text-muted-foreground">{entry.detail}</p>
                     )}
-                    <p className="text-xs text-muted-foreground">
-                      {KIND_LABEL[entry.kind] ?? entry.kind} · {new Date(entry.at).toLocaleString()}
-                    </p>
+                    <Meta parts={[KIND_LABEL[entry.kind] ?? entry.kind, new Date(entry.at).toLocaleString()]} />
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
+            </ol>
           </QueryState>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </Frame>
   );
 }

@@ -31,7 +31,6 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -54,6 +53,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/api/toast";
+import { Pill } from "@/components/ops";
 import {
   useCreateDataset,
   useDriveFiles,
@@ -475,14 +475,15 @@ function DatasetForm({
                   setRows(null);
                   setPreviewError(null);
                 }}
+                aria-pressed={sourceMode === mode.value}
                 className={cn(
-                  "flex cursor-pointer items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors",
+                  "flex cursor-pointer items-center justify-center gap-2 rounded-md border px-3 py-2 text-[13px] transition-colors duration-200",
                   sourceMode === mode.value
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-border text-muted-foreground hover:bg-muted",
+                    ? "border-border-strong bg-elev-3 text-foreground"
+                    : "border-border text-fg-subtle hover:bg-elev-2 hover:text-foreground",
                 )}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className={cn("size-4", sourceMode === mode.value ? "text-primary" : "text-fg-subtle")} />
                 {mode.label}
               </button>
             );
@@ -519,14 +520,14 @@ function DatasetForm({
         </div>
 
         {isConnection && sources.length === 0 && !sourcesQuery.isLoading && (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-fg-subtle">
             No PostgreSQL, MySQL or Elasticsearch source connected yet — connect one under Data
             Sources first.
           </p>
         )}
 
         {isFile && (
-          <div className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-3">
+          <div className="grid gap-3 rounded-lg border border-border bg-elev-2 p-3.5 sm:grid-cols-3">
             <div className="space-y-1.5 sm:col-span-2">
               <Label className="text-xs">File</Label>
               <Input
@@ -544,7 +545,7 @@ function DatasetForm({
                 }}
                 className="h-9 text-sm"
               />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[11px] text-fg-subtle">
                 CSV, Excel and Parquet uploads are stored as dataset source metadata; large data
                 stays outside Postgres.
               </p>
@@ -577,8 +578,8 @@ function DatasetForm({
               </div>
             )}
             {uploaded && (
-              <div className="rounded-md border border-border bg-muted/20 p-3 sm:col-span-3">
-                <p className="text-xs text-muted-foreground">
+              <div className="rounded-md border border-border bg-elev-3 px-3 py-2 sm:col-span-3">
+                <p className="text-xs tabular-nums text-muted-foreground">
                   Uploaded {uploaded.filename} · {uploaded.sizeBytes.toLocaleString()} bytes
                 </p>
               </div>
@@ -587,7 +588,7 @@ function DatasetForm({
         )}
 
         {isDrive && (
-          <div className="space-y-3 rounded-md border border-border p-3">
+          <div className="space-y-3 rounded-lg border border-border bg-elev-2 p-3.5">
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label className="text-xs">Google Drive connection</Label>
@@ -615,7 +616,7 @@ function DatasetForm({
               <div className="space-y-1.5">
                 <Label className="text-xs">Find a file</Label>
                 <div className="relative">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
                   <Input
                     value={driveSearch}
                     onChange={(e) => setDriveSearch(e.target.value)}
@@ -628,19 +629,19 @@ function DatasetForm({
             </div>
 
             {driveConnectors.length === 0 && !sourcesQuery.isLoading && (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-fg-subtle">
                 No Google Drive connection yet — add one under Settings → Data Sources, then share
                 the files you want with its service account address.
               </p>
             )}
 
             {driveConnectorId && (
-              <div className="max-h-56 overflow-y-auto rounded-md border border-border/60">
+              <div className="max-h-56 overflow-y-auto rounded-md border border-border bg-card">
                 {driveFilesQuery.isLoading && (
-                  <p className="p-3 text-xs text-muted-foreground">Reading Drive…</p>
+                  <p className="p-3 text-xs text-fg-subtle">Reading Drive…</p>
                 )}
                 {driveFilesQuery.error && (
-                  <p className="p-3 text-xs text-destructive">
+                  <p className="p-3 text-xs text-error">
                     {isApiError(driveFilesQuery.error)
                       ? driveFilesQuery.error.message
                       : "Could not list Drive files."}
@@ -653,7 +654,7 @@ function DatasetForm({
                 {!driveFilesQuery.isLoading &&
                   !driveFilesQuery.error &&
                   (driveFilesQuery.data?.items.length ?? 0) === 0 && (
-                    <p className="p-3 text-xs text-muted-foreground">
+                    <p className="p-3 text-xs text-fg-subtle">
                       This service account cannot see any spreadsheet yet. Open the file in Google
                       Drive, press Share, and add the connection&apos;s client_email address as a
                       Viewer.
@@ -671,13 +672,15 @@ function DatasetForm({
                       if (!label.trim()) setLabel(item.name.replace(/\.[^.]+$/, ""));
                     }}
                     className={cn(
-                      "flex w-full cursor-pointer items-center gap-2 border-b border-border/40 px-3 py-2 text-left text-sm last:border-b-0 transition-colors",
-                      driveFile?.id === item.id ? "bg-primary/10 text-primary" : "hover:bg-muted",
+                      "flex h-9 w-full cursor-pointer items-center gap-2 border-b border-border px-3 text-left text-[13px] last:border-b-0 transition-colors duration-200 hover:bg-elev-3",
+                      driveFile?.id === item.id ? "bg-elev-3 text-foreground" : "text-muted-foreground",
                     )}
                   >
-                    <FileSpreadsheet className="h-4 w-4 shrink-0" />
+                    <FileSpreadsheet
+                      className={cn("size-3.5 shrink-0", driveFile?.id === item.id ? "text-primary" : "text-fg-subtle")}
+                    />
                     <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground">
+                    <span className="shrink-0 tabular-nums text-[11px] text-fg-subtle">
                       {item.isSheet ? "Sheet" : fileSize(item.sizeBytes) || inferFormat(item.name)}
                     </span>
                   </button>
@@ -724,9 +727,9 @@ function DatasetForm({
                       value={driveRange}
                       onChange={(e) => setDriveRange(e.target.value)}
                       placeholder="B2:H"
-                      className="h-9 font-mono text-xs"
+                      className="h-9 tabular-nums text-xs"
                     />
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-[11px] text-fg-subtle">
                       For a sheet whose table does not start at A1. The first row in range is the
                       header.
                     </p>
@@ -738,7 +741,7 @@ function DatasetForm({
         )}
 
         {isStorage && (
-          <div className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-3">
+          <div className="grid gap-3 rounded-lg border border-border bg-elev-2 p-3.5 sm:grid-cols-3">
             <div className="space-y-1.5">
               <Label className="text-xs">Provider</Label>
               <Select
@@ -785,7 +788,7 @@ function DatasetForm({
                   if (!label.trim()) setLabel(e.target.value.split("/").pop()?.replace(/\.[^.]+$/, "") ?? "");
                 }}
                 placeholder="s3://bucket/path/table.parquet"
-                className="font-mono text-xs"
+                className="text-xs"
               />
             </div>
             {storageFormat === "excel" && (
@@ -839,23 +842,23 @@ function DatasetForm({
                     </SelectContent>
                   </Select>
                   {schemasQuery.isError && (
-                    <p className="text-xs text-destructive">
+                    <p className="text-xs text-error">
                       Could not read the schema — test the connection under Data Sources.
                     </p>
                   )}
                 </div>
 
                 {tableRef && (
-                  <div className="rounded-md border border-border bg-muted/20 p-3">
-                    <p className="text-xs text-muted-foreground">
+                  <div className="rounded-lg border border-border bg-elev-2 p-3.5">
+                    <p className="text-[11px] tabular-nums text-fg-subtle">
                       {tableQuery.isFetching ? "Reading columns..." : `${columns.length} columns`}
                     </p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {columns.map((c) => (
-                        <Badge key={c.name} variant="outline" className="text-[10px]">
+                        <Pill key={c.name} className="px-2 text-[11px]">
                           {c.name}
                           {c.isPrimaryKey ? " · pk" : c.isForeignKey ? " · fk" : ""}
-                        </Badge>
+                        </Pill>
                       ))}
                     </div>
                   </div>
@@ -907,7 +910,7 @@ function DatasetForm({
                   }
                   className="min-h-40 font-mono text-xs"
                 />
-                <p className="text-xs text-muted-foreground">
+                <p className="text-[11px] text-fg-subtle">
                   {"{{variable}}"} placeholders are bound as parameters at run time — never
                   concatenated into the statement.
                 </p>
@@ -924,9 +927,9 @@ function DatasetForm({
             onClick={runPreview}
           >
             {preview.isPending || uploadFile.isPending ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              <Loader2 className="size-3.5 animate-spin" />
             ) : (
-              <Play className="mr-2 h-4 w-4" />
+              <Play className="size-3.5" />
             )}
             Preview
           </Button>
@@ -938,41 +941,43 @@ function DatasetForm({
               value={ttl ?? ""}
               onChange={(e) => setTtl(e.target.value === "" ? null : Number(e.target.value))}
               placeholder={String(DEFAULT_TTL)}
-              className="h-8 w-24 text-xs"
+              className="h-8 w-24 tabular-nums text-xs"
             />
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs text-fg-subtle">
               seconds {ttl && ttl > 0 ? "" : "· live query"}
             </span>
           </div>
         </div>
 
         {previewError && (
-          <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
+          <p className="rounded-md bg-error/12 px-3 py-2 text-xs text-error">
             {previewError}
           </p>
         )}
 
         {rows && (
           <div className="space-y-2">
-            <p className="text-xs text-muted-foreground">
+            <p className="text-[11px] tabular-nums text-fg-subtle">
               {rows.length} rows returned
               {rows.length > PREVIEW_ROWS ? ` · showing ${PREVIEW_ROWS}` : ""}
             </p>
             {previewColumns.length > 0 ? (
-              <div className="max-h-56 overflow-auto rounded-md border border-border">
-                <Table>
+              <div className="max-h-56 overflow-auto rounded-md border border-border bg-elev-2">
+                <Table className="text-xs">
                   <TableHeader>
-                    <TableRow>
+                    <TableRow className="border-border hover:bg-transparent">
                       {previewColumns.map((c) => (
-                        <TableHead key={c}>{c}</TableHead>
+                        <TableHead key={c} className="h-8 text-[11px] font-normal text-fg-subtle">
+                          {c}
+                        </TableHead>
                       ))}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {rows.slice(0, PREVIEW_ROWS).map((row, i) => (
-                      <TableRow key={i}>
+                      <TableRow key={i} className="border-border">
                         {previewColumns.map((c) => (
-                          <TableCell key={c} className="max-w-56 truncate text-xs">
+                          <TableCell key={c} className="max-w-56 truncate py-1.5 tabular-nums text-xs text-muted-foreground">
                             {cellText((row as Record<string, unknown>)[c])}
                           </TableCell>
                         ))}
@@ -982,7 +987,7 @@ function DatasetForm({
                 </Table>
               </div>
             ) : (
-              <p className="text-xs text-muted-foreground">Query returned no rows.</p>
+              <p className="text-xs text-fg-subtle">Query returned no rows.</p>
             )}
           </div>
         )}
@@ -990,12 +995,12 @@ function DatasetForm({
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <Label className="text-xs">Fields</Label>
-            <span className="text-xs text-muted-foreground">
+            <span className="text-[11px] tabular-nums text-fg-subtle">
               {fields.length === 0 ? "Preview to derive them" : `${fields.length} declared`}
             </span>
           </div>
           {fields.length === 0 ? (
-            <p className="rounded-md border border-dashed border-border p-3 text-xs text-muted-foreground">
+            <p className="rounded-md border border-dashed border-border p-3 text-xs text-fg-subtle">
               A dataset with no declared fields still works — the columns are derived from each
               result. Declaring them here fixes the labels and says which columns are measures.
             </p>
@@ -1004,9 +1009,9 @@ function DatasetForm({
               {fields.map((field) => (
                 <div
                   key={field.key}
-                  className="flex items-center gap-2 rounded-md border border-border p-2"
+                  className="flex items-center gap-2 rounded-md border border-border bg-elev-2 p-2"
                 >
-                  <span className="w-40 shrink-0 truncate font-mono text-xs text-muted-foreground">
+                  <span className="w-40 shrink-0 truncate text-xs text-muted-foreground">
                     {field.key}
                   </span>
                   <Input
@@ -1014,23 +1019,23 @@ function DatasetForm({
                     onChange={(e) => setField(field.key, { label: e.target.value })}
                     className="h-8 flex-1 text-xs"
                   />
-                  <div className="flex shrink-0 overflow-hidden rounded-md border border-border">
+                  <div className="flex shrink-0 gap-0.5 rounded-md border border-border p-0.5">
                     {(["dimension", "metric"] as const).map((kind) => (
                       <button
                         key={kind}
                         type="button"
                         onClick={() => setField(field.key, { kind })}
                         className={cn(
-                          "flex cursor-pointer items-center gap-1 px-2 py-1 text-[11px] transition-colors",
+                          "flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 text-[11px] transition-colors duration-200",
                           field.kind === kind
-                            ? "bg-primary/10 text-primary"
-                            : "text-muted-foreground hover:bg-muted",
+                            ? "bg-elev-3 text-foreground"
+                            : "text-fg-subtle hover:text-foreground",
                         )}
                       >
                         {kind === "metric" ? (
-                          <Hash className="h-3 w-3" />
+                          <Hash className="size-3" />
                         ) : (
-                          <Tag className="h-3 w-3" />
+                          <Tag className="size-3" />
                         )}
                         {kind}
                       </button>
@@ -1041,8 +1046,9 @@ function DatasetForm({
                     size="icon-sm"
                     onClick={() => removeField(field.key)}
                     title="Remove field"
+                    className="text-fg-subtle hover:text-error"
                   >
-                    <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                    <Trash2 className="size-3.5" />
                   </Button>
                 </div>
               ))}
@@ -1057,11 +1063,11 @@ function DatasetForm({
         </Button>
         <Button size="sm" disabled={!canSave} onClick={save}>
           {saving ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            <Loader2 className="size-3.5 animate-spin" />
           ) : editing ? (
-            <Table2 className="mr-2 h-4 w-4" />
+            <Table2 className="size-3.5" />
           ) : (
-            <Plus className="mr-2 h-4 w-4" />
+            <Plus className="size-3.5" />
           )}
           {editing ? "Save changes" : "Create dataset"}
         </Button>
@@ -1071,12 +1077,19 @@ function DatasetForm({
 }
 
 /** Trigger + dialog, for a page that only needs the create path. */
-export function NewDatasetButton({ onCreated }: { onCreated?: (dataset: Dataset) => void }) {
+export function NewDatasetButton({
+  onCreated,
+  className,
+}: {
+  onCreated?: (dataset: Dataset) => void;
+  /** e.g. `cta` where this is the screen's one brand call to action. */
+  className?: string;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button onClick={() => setOpen(true)}>
-        <Database className="mr-2 h-4 w-4" />
+      <Button size="sm" className={className} onClick={() => setOpen(true)}>
+        <Database className="size-3.5" />
         New dataset
       </Button>
       <DatasetEditorDialog open={open} onOpenChange={setOpen} onSaved={onCreated} />

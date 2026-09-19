@@ -2,15 +2,15 @@
 
 import { useState } from "react";
 import { BookmarkPlus, History, RotateCcw } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useCreatePageVersion, usePageVersions, useRestorePageVersion } from "@/hooks/api/usePages";
 import type { PageVersionSummary } from "@/lib/api";
+import { EmptyState, Meta, StatusPill, type Status } from "@/components/ops";
 
-const KIND_STYLE: Record<PageVersionSummary["kind"], string> = {
-  auto: "border-border text-muted-foreground",
-  manual: "border-primary text-primary",
-  restore: "border-warn text-warn",
+const KIND_TONE: Record<PageVersionSummary["kind"], Status> = {
+  auto: "neutral",
+  manual: "info",
+  restore: "warn",
 };
 
 function relativeTime(iso: string): string {
@@ -45,32 +45,29 @@ export function VersionHistoryPanel({ pageId }: { pageId: string }) {
         {createVersion.isPending ? "Saving…" : "Save a checkpoint"}
       </Button>
 
-      {isLoading && <p className="text-xs text-muted-foreground">Loading history…</p>}
-      {error && <p className="text-xs text-destructive">Could not load history.</p>}
+      {isLoading && <p className="text-xs text-fg-subtle">Loading history…</p>}
+      {error && <p className="text-xs text-error">Could not load history.</p>}
 
       {!isLoading && items.length === 0 && (
-        <div className="flex flex-col items-center gap-2 py-10 text-center">
-          <History className="h-6 w-6 text-muted-foreground" />
-          <p className="text-sm font-medium">No history yet</p>
-          <p className="text-xs text-muted-foreground">
-            Snapshots are taken as you edit, and whenever a different person picks the page up.
-          </p>
-        </div>
+        <EmptyState
+          className="py-10"
+          icon={<History />}
+          title="No history yet"
+          description="Snapshots are taken as you edit, and whenever a different person picks the page up."
+        />
       )}
 
       <ul className="space-y-2">
         {items.map((version) => (
-          <li key={version.id} className="rounded-lg border border-border/60 p-3">
+          <li key={version.id} className="rounded-lg border border-border bg-elev-2 p-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-medium">v{version.version}</span>
-              <Badge variant="outline" className={KIND_STYLE[version.kind]}>
+              <span className="text-[13px] font-medium tabular-nums text-foreground">v{version.version}</span>
+              <StatusPill status={KIND_TONE[version.kind]} className="w-[64px] justify-center">
                 {version.kind}
-              </Badge>
+              </StatusPill>
             </div>
             {version.label && <p className="mt-1 text-xs text-foreground">{version.label}</p>}
-            <p className="mt-1 text-xs text-muted-foreground">
-              {relativeTime(version.createdAt)} · {version.blockCount} blocks
-            </p>
+            <Meta className="mt-1 block" parts={[relativeTime(version.createdAt), `${version.blockCount} blocks`]} />
             <Button
               variant="ghost"
               size="sm"

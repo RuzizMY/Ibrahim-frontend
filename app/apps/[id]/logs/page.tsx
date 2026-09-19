@@ -16,8 +16,7 @@ import { Suspense, use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ScrollText } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Eyebrow, Frame, StatusPill, statusTone } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { FailureCard } from "@/components/apps/FailureCard";
@@ -36,6 +35,7 @@ import {
   useAppLogs,
   useApplication,
 } from "@/hooks/api/useApplications";
+import { useAuthStore } from "@/lib/auth-store";
 
 export default function ApplicationLogsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -67,6 +67,7 @@ function LogsContent({ id }: { id: string }) {
   const buildMode: BuildLogMode = mode === "runtime" ? "technical" : mode;
   const query = { mode: buildMode, deploymentId, runId, limit: 2000 };
   const appQuery = useApplication(id);
+  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
   const logsQuery = useAppLogs(id, query);
   const logs = logsQuery.data;
   // the failure for the attempt being read — "why did this fail" belongs next to
@@ -81,46 +82,53 @@ function LogsContent({ id }: { id: string }) {
     <div className="p-6 space-y-6">
       <Link
         href={`/apps/${id}`}
-        className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+        className="inline-flex items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"
       >
-        <ArrowLeft className="h-3.5 w-3.5" />
+        <ArrowLeft className="size-3.5" />
         {appQuery.data?.name ?? "Application"}
       </Link>
 
       <AppTabs appId={id} />
 
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <Eyebrow>{appQuery.data?.name ?? "application"} · logs</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Logs</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            {mode === "runtime"
+              ? "What the running application has printed"
+              : logs?.origin === "pipeline"
+                ? "Build output"
+                : logs?.origin === "deployment"
+                  ? "Deployment output"
+                  : "Nothing has run yet"}
+          </p>
+        </div>
+        <LogModeToggle mode={mode} onChange={setMode} />
+      </div>
+
       {failure && (
         <FailureCard appId={id} failure={failure} environments={appQuery.data?.environments} />
       )}
 
-      <Card>
-        <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0">
-          <div className="space-y-1">
-            <CardTitle className="text-sm">Logs</CardTitle>
-            <CardDescription>
-              {mode === "runtime"
-                ? "What the running application has printed"
-                : logs?.origin === "pipeline"
-                  ? "Build output"
-                  : logs?.origin === "deployment"
-                    ? "Deployment output"
-                    : "Nothing has run yet"}
-            </CardDescription>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            {mode !== "runtime" && <LiveBadge live={!!logs?.live} />}
-            {mode !== "runtime" && logs?.status && (
-              <Badge variant="outline" className="capitalize">
-                {logs.status}
-              </Badge>
-            )}
-            <LogModeToggle mode={mode} onChange={setMode} />
-          </div>
-        </CardHeader>
-        <CardContent>
-          {mode === "runtime" ? (
-            <RuntimeLogs appId={id} />
-          ) : (
+      <Frame
+        crumbs={[workspace?.slug ?? "workspace", "apps", appQuery.data?.name ?? "application", `logs · ${mode}`]}
+        right={
+          mode !== "runtime" ? (
+            <>
+              <LiveBadge live={!!logs?.live} />
+              {logs?.status && (
+                <StatusPill status={statusTone(logs.status)} className="w-[74px] justify-center">
+                  {logs.status}
+                </StatusPill>
+              )}
+            </>
+          ) : undefined
+        }
+      >
+        {mode === "runtime" ? (
+          <RuntimeLogs appId={id} />
+        ) : (
           <QueryState
             isLoading={logsQuery.isLoading}
             isError={logsQuery.isError}
@@ -139,9 +147,8 @@ function LogsContent({ id }: { id: string }) {
                 <SimpleLogView logs={logs} />
               ))}
           </QueryState>
-          )}
-        </CardContent>
-      </Card>
+        )}
+      </Frame>
     </div>
   );
 }
@@ -154,13 +161,13 @@ function LogsContent({ id }: { id: string }) {
 function RuntimeLogs({ appId }: { appId: string }) {
   return (
     <div className="space-y-2">
-      <div className="h-[65vh] overflow-hidden rounded-lg border border-border/60">
+      <div className="h-[65vh] overflow-hidden rounded-lg border border-border">
         <LogsExplorer scope={[{ field: "appId", op: "eq", value: appId }]} scopeLabel="this application" />
       </div>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-[11px] text-fg-subtle">
         Every deploy stamps this application&apos;s id onto the workload, so these lines arrive
         attributed with nothing to configure. Nothing here yet?{" "}
-        <Link href="/infrastructure" className="underline">
+        <Link href="/infrastructure" className="text-primary hover:underline">
           Check the collector on the host
         </Link>{" "}
         it runs on.

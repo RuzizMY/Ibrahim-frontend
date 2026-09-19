@@ -3,7 +3,9 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { EmptyState as OpsEmptyState, StatusDot, StatusPill } from "@/components/ops";
+import { DiscoverFrame } from "@/components/query/DiscoverFrame";
+import { httpStatusTone, methodTextClass } from "@/components/api/method";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -25,8 +27,6 @@ import { useSendApiRequest, useApiCollections, usePutCollectionItems } from "@/h
 import { isApiError } from "@/lib/api";
 import { toast } from "@/components/api/toast";
 import {
-  METHOD_BG,
-  METHOD_COLOR,
   newApiRequest,
   type HttpMethod,
   type KeyValue,
@@ -45,8 +45,6 @@ import {
   readSendMode,
   resolveAuthVars,
   resolveSendMode,
-  statusColor,
-  statusDot,
   toMockResponse,
   humanSize,
   writeSendMode,
@@ -82,11 +80,9 @@ import {
 } from "@/lib/api-variables";
 import {
   ChevronDown,
-  ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
   Globe,
-  Layers,
   Loader2,
   Plus,
   Save,
@@ -119,18 +115,16 @@ function findCollectionId(items: ApiItemDto[], reqId: string): boolean {
 
 function EmptyState() {
   return (
-    <div className="flex h-full items-center justify-center">
-      <div className="text-center space-y-3">
-        <div className="relative inline-block">
-          <div className="h-16 w-16 rounded-2xl bg-muted/30 border border-border flex items-center justify-center mx-auto">
-            <Globe className="h-7 w-7 text-muted-foreground/30" />
-          </div>
+    <div className="flex h-full flex-col overflow-hidden">
+      <DiscoverFrame crumbs={["api", "request"]}>
+        <div className="flex flex-1 items-center justify-center">
+          <OpsEmptyState
+            icon={<Globe />}
+            title="No request selected"
+            description="Pick a request from the API collection in the sidebar"
+          />
         </div>
-        <div>
-          <p className="text-sm font-medium text-muted-foreground">No request selected</p>
-          <p className="text-xs text-muted-foreground/50 mt-1">Pick a request from the API collection in the sidebar</p>
-        </div>
-      </div>
+      </DiscoverFrame>
     </div>
   );
 }
@@ -456,24 +450,15 @@ export default function ApiRequestPage() {
   const bodyJsonValid = body.mode === "json" && body.content.trim().length > 0 && !bodyJsonError;
 
   return (
-    <div className="flex flex-col h-full overflow-hidden">
-
-      {/* ── Breadcrumb ── */}
-      <div className="flex items-center gap-1.5 px-4 h-9 border-b border-border bg-card shrink-0 text-xs text-muted-foreground">
-        <Globe className="h-3.5 w-3.5 shrink-0" />
-        <span className="flex items-center gap-1">
-          <Layers className="h-3 w-3 text-primary/60" />
-          API
-        </span>
-        <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground/40" />
-        <span className="text-foreground font-medium">{selectedApiRequest.name}</span>
-
-        <div className="flex-1" />
-
+    <div className="flex h-full flex-col overflow-hidden">
+      <DiscoverFrame
+        crumbs={["api", "request", selectedApiRequest.name]}
+        right={
+          <>
         {/* Environment selector */}
-        <VariableIcon className="h-3 w-3 shrink-0 text-primary/60" />
+        <VariableIcon className="size-3 shrink-0 text-fg-subtle" />
         <Select value={activeEnvId ?? "none"} onValueChange={(v) => setActiveEnv(v === "none" ? null : v)}>
-          <SelectTrigger className="h-6 text-xs w-40 border-border/60">
+          <SelectTrigger className="h-6 w-40 text-xs">
             <SelectValue placeholder="No environment" />
           </SelectTrigger>
           <SelectContent>
@@ -483,7 +468,9 @@ export default function ApiRequestPage() {
             ))}
           </SelectContent>
         </Select>
-      </div>
+          </>
+        }
+      >
 
       {/* ── Request + Response split ── */}
       <div ref={splitRef} className="flex-1 min-h-0 flex flex-col overflow-hidden">
@@ -494,24 +481,24 @@ export default function ApiRequestPage() {
           style={resCollapsed ? undefined : { height: `${splitPct}%` }}
         >
           {/* URL bar */}
-          <div className="flex items-center gap-2 px-4 py-3 border-b border-border bg-card shrink-0">
+          <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-3">
             {/* Method selector */}
             <DropdownMenu>
               <DropdownMenuTrigger
                 className={cn(
-                  "inline-flex items-center justify-between h-9 w-24 px-3 rounded-md border text-xs font-mono font-bold shrink-0 cursor-pointer select-none transition-colors hover:opacity-80 outline-none focus-visible:ring-1 focus-visible:ring-ring",
-                  METHOD_BG[method]
+                  "inline-flex h-9 w-24 shrink-0 cursor-pointer select-none items-center justify-between rounded-md border border-border bg-elev-3 px-3 text-xs font-medium outline-none transition-colors hover:border-border-strong focus-visible:ring-1 focus-visible:ring-ring",
+                  methodTextClass(method)
                 )}
               >
                 {method}
-                <ChevronDown className="h-3 w-3 shrink-0 ml-1" />
+                <ChevronDown className="ml-1 size-3 shrink-0 text-fg-subtle" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-28">
                 {HTTP_METHODS.map((m) => (
                   <DropdownMenuItem
                     key={m}
                     onClick={() => setMethod(m)}
-                    className={cn("font-mono font-bold text-xs cursor-pointer", METHOD_COLOR[m])}
+                    className={cn("cursor-pointer text-xs font-medium", methodTextClass(m))}
                   >
                     {m}
                   </DropdownMenuItem>
@@ -523,7 +510,7 @@ export default function ApiRequestPage() {
             <Input
               value={url}
               onChange={(e) => setUrl(e.target.value)}
-              className="flex-1 h-9 font-mono text-xs bg-muted/30"
+              className="h-9 flex-1 text-xs"
               placeholder="Enter URL — use {{base_url}} for variables"
               spellCheck={false}
             />
@@ -532,7 +519,7 @@ export default function ApiRequestPage() {
             <SendModeMenu mode={sendMode} effective={effectiveMode} onChange={changeSendMode} />
 
             <Button variant="outline" size="sm" className="h-9 shrink-0 text-xs gap-1.5" onClick={handleSave} disabled={putItemsM.isPending}>
-              {putItemsM.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+              {putItemsM.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
               Save
             </Button>
 
@@ -544,12 +531,12 @@ export default function ApiRequestPage() {
             >
               {isSending ? (
                 <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="size-3.5 animate-spin" />
                   Sending
                 </>
               ) : (
                 <>
-                  <Send className="h-3.5 w-3.5" />
+                  <Send className="size-3.5" />
                   Send
                 </>
               )}
@@ -558,20 +545,20 @@ export default function ApiRequestPage() {
 
           {/* Resolved URL preview */}
           {urlHasVars && (
-            <div className="flex items-center gap-2 px-4 py-1.5 border-b border-border/50 bg-muted/10 text-[11px] font-mono shrink-0 overflow-x-auto">
+            <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-border bg-elev-2 px-4 py-1.5 text-[11px]">
               <span className="shrink-0"><HighlightVars text={url} map={varMap} /></span>
-              <span className="text-muted-foreground/40 shrink-0">→</span>
-              <span className="text-foreground/70 truncate">{resolveVars(url, varMap)}</span>
+              <span className="text-fg-subtle shrink-0">→</span>
+              <span className="text-muted-foreground truncate">{resolveVars(url, varMap)}</span>
             </div>
           )}
 
           {/* Auto took a route the user did not pick. Saying which, and why, is the
               difference between a helpful default and a mysterious one. */}
           {sendMode === "auto" && targetIsLocal && (
-            <div className="flex items-center gap-2 px-4 py-1.5 border-b border-border/50 bg-muted/10 text-[11px] text-muted-foreground shrink-0">
-              <Wand2 className="h-3.5 w-3.5 shrink-0 text-warn/70" />
+            <div className="flex items-center gap-2 px-4 py-1.5 border-b border-border bg-elev-2 text-[11px] text-muted-foreground shrink-0">
+              <Wand2 className="size-3.5 shrink-0 text-warn" />
               <span className="min-w-0 truncate">
-                <span className="font-mono text-foreground/70">{targetHost}</span> is on your machine, so this goes
+                <span className="text-muted-foreground">{targetHost}</span> is on your machine, so this goes
                 from your browser — the server cannot reach it. The target must return{" "}
                 <code className="font-mono">Access-Control-Allow-Origin</code>.
               </span>
@@ -581,15 +568,15 @@ export default function ApiRequestPage() {
           {/* The server is about to refuse this, and the reason is not the user's
               fault — say so before the send rather than after the 403. */}
           {targetIsLocal && sendMode === "server" && (
-            <div className="flex items-center gap-2 px-4 py-1.5 border-b border-warn/25 bg-warn/10 text-[11px] text-amber-300 shrink-0">
-              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+            <div className="flex shrink-0 items-center gap-2 border-b border-border bg-warn/12 px-4 py-1.5 text-[11px] text-warn">
+              <AlertCircle className="size-3.5 shrink-0" />
               <span className="min-w-0 truncate">
-                <span className="font-mono">{targetHost}</span> is on your machine — the server cannot reach it, and
+                <span>{targetHost}</span> is on your machine — the server cannot reach it, and
                 its SSRF guard refuses private addresses.
               </span>
               <button
                 onClick={() => changeSendMode("auto")}
-                className="ml-auto shrink-0 rounded border border-warn/40 px-2 py-0.5 font-medium hover:bg-warn/15"
+                className="ml-auto shrink-0 rounded border border-warn/40 px-2 py-0.5 font-medium transition-colors hover:bg-warn/15"
               >
                 Let it choose
               </button>
@@ -597,8 +584,8 @@ export default function ApiRequestPage() {
           )}
 
           {sendMode === "browser" && (
-            <div className="flex items-center gap-2 px-4 py-1.5 border-b border-border/50 bg-muted/10 text-[11px] text-muted-foreground shrink-0">
-              <MonitorSmartphone className="h-3.5 w-3.5 shrink-0 text-warn/70" />
+            <div className="flex items-center gap-2 px-4 py-1.5 border-b border-border bg-elev-2 text-[11px] text-muted-foreground shrink-0">
+              <MonitorSmartphone className="size-3.5 shrink-0 text-warn" />
               <span className="min-w-0 truncate">
                 Sent from this browser, so the target must return{" "}
                 <code className="font-mono">Access-Control-Allow-Origin</code>. Cookies are not sent.
@@ -607,32 +594,32 @@ export default function ApiRequestPage() {
           )}
 
           {/* Request tabs */}
-          <Tabs value={reqTab} onValueChange={setReqTab} className="flex-1 flex flex-col min-h-0 overflow-hidden">
-            <div className="px-4 border-b border-border bg-muted/10 shrink-0">
-              <TabsList className="h-9 bg-transparent p-0 gap-0">
-                <TabsTrigger value="params" className="h-9 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent text-xs px-3">
+          <Tabs value={reqTab} onValueChange={setReqTab} className="flex min-h-0 flex-1 flex-col gap-0 overflow-hidden">
+            <div className="shrink-0 border-b border-border px-4 py-2">
+              <TabsList className="group-data-horizontal/tabs:h-8">
+                <TabsTrigger value="params" className="flex-none px-2.5 text-xs">
                   Params
                   {activeParamCount > 0 && (
-                    <Badge variant="secondary" className="ml-1.5 h-4 px-1 text-[9px]">{activeParamCount}</Badge>
+                    <span className="text-[11px] tabular-nums text-fg-subtle">{activeParamCount}</span>
                   )}
                 </TabsTrigger>
-                <TabsTrigger value="headers" className="h-9 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent text-xs px-3">
+                <TabsTrigger value="headers" className="flex-none px-2.5 text-xs">
                   Headers
                   {activeHeaderCount > 0 && (
-                    <Badge variant="secondary" className="ml-1.5 h-4 px-1 text-[9px]">{activeHeaderCount}</Badge>
+                    <span className="text-[11px] tabular-nums text-fg-subtle">{activeHeaderCount}</span>
                   )}
                 </TabsTrigger>
-                <TabsTrigger value="body" className="h-9 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent text-xs px-3">
+                <TabsTrigger value="body" className="flex-none px-2.5 text-xs">
                   Body
                 </TabsTrigger>
-                <TabsTrigger value="auth" className="h-9 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent text-xs px-3">
+                <TabsTrigger value="auth" className="flex-none px-2.5 text-xs">
                   Auth
-                  {auth.type !== "none" && <span className="ml-1.5 h-1.5 w-1.5 rounded-full bg-primary inline-block" />}
+                  {auth.type !== "none" && <span className="inline-block size-1.5 rounded-full bg-primary" />}
                 </TabsTrigger>
-                <TabsTrigger value="tests" className="h-9 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent text-xs px-3">
+                <TabsTrigger value="tests" className="flex-none px-2.5 text-xs">
                   Tests
                   {extractRules.length > 0 && (
-                    <Badge variant="secondary" className="ml-1.5 h-4 px-1 text-[9px]">{extractRules.length}</Badge>
+                    <span className="text-[11px] tabular-nums text-fg-subtle">{extractRules.length}</span>
                   )}
                 </TabsTrigger>
               </TabsList>
@@ -659,17 +646,15 @@ export default function ApiRequestPage() {
             </TabsContent>
 
             <TabsContent value="body" className="relative flex-1 m-0 min-h-0 data-[state=active]:flex flex-col overflow-hidden">
-              <div className="flex items-center gap-3 px-3 py-2 border-b border-border/50 bg-muted/10 shrink-0">
-                <span className="text-xs text-muted-foreground">Body type:</span>
+              <div className="flex shrink-0 items-center gap-1.5 border-b border-border bg-elev-2 px-3 py-2">
+                <span className="mr-1 text-[11px] text-fg-subtle">Body type</span>
                 {BODY_MODES.map(({ mode, label }) => (
                   <button
                     key={mode}
                     onClick={() => setBody((b) => ({ ...b, mode }))}
                     className={cn(
-                      "text-xs px-2 py-0.5 rounded transition-colors",
-                      body.mode === mode
-                        ? "bg-primary/10 text-primary font-medium"
-                        : "text-muted-foreground hover:text-foreground"
+                      "rounded-md px-2 py-1 text-xs transition-colors duration-200",
+                      body.mode === mode ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground"
                     )}
                   >
                     {label}
@@ -677,8 +662,8 @@ export default function ApiRequestPage() {
                 ))}
               </div>
               {body.mode === "none" ? (
-                <div className="flex flex-col items-center justify-center flex-1 text-muted-foreground/40 text-xs gap-2">
-                  <AlignLeft className="h-6 w-6" />
+                <div className="flex flex-1 flex-col items-center justify-center gap-2 text-xs text-fg-subtle">
+                  <AlignLeft className="size-6" />
                   <span>This request has no body</span>
                 </div>
               ) : isFormMode(body.mode) ? (
@@ -704,33 +689,31 @@ export default function ApiRequestPage() {
                     onChange={(e) => setBody((b) => ({ ...b, content: e.target.value }))}
                     placeholder={body.mode === "json" ? '{\n  "key": "{{value}}"\n}' : ""}
                     className={cn(
-                      "flex-1 min-h-0 h-full overflow-auto field-sizing-fixed font-mono text-xs resize-none rounded-none border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 p-4",
-                      bodyJsonError && "text-rose-300"
+                      "h-full min-h-0 flex-1 resize-none overflow-auto rounded-none border-0 bg-transparent p-4 font-mono text-xs leading-5 text-muted-foreground field-sizing-fixed focus-visible:ring-0 focus-visible:ring-offset-0",
+                      bodyJsonError && "text-error"
                     )}
                     spellCheck={false}
                   />
                   {body.mode === "json" && (bodyJsonError || bodyJsonValid) && (
                     <div
                       className={cn(
-                        "flex items-center gap-2 px-4 py-1.5 border-t text-[11px] font-mono shrink-0",
-                        bodyJsonError
-                          ? "border-error/25 bg-error/10 text-rose-300"
-                          : "border-ok/20 bg-ok/10 text-ok"
+                        "flex shrink-0 items-center gap-2 border-t border-border px-4 py-1.5 text-[11px]",
+                        bodyJsonError ? "bg-error/12 text-error" : "bg-ok/12 text-ok"
                       )}
                     >
                       {bodyJsonError ? (
                         <>
-                          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                          <AlertCircle className="size-3.5 shrink-0" />
                           <span className="truncate">{bodyJsonError.message}</span>
                           {bodyJsonError.line > 0 && (
-                            <span className="ml-auto shrink-0 text-error/70">
+                            <span className="ml-auto shrink-0 tabular-nums text-error/80">
                               Ln {bodyJsonError.line}, Col {bodyJsonError.col}
                             </span>
                           )}
                         </>
                       ) : (
                         <>
-                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                          <CheckCircle2 className="size-3.5 shrink-0" />
                           <span>Valid JSON</span>
                         </>
                       )}
@@ -754,7 +737,7 @@ export default function ApiRequestPage() {
         {!resCollapsed && (
           <div
             onMouseDown={startDrag}
-            className="group relative h-1.5 shrink-0 cursor-row-resize bg-border hover:bg-primary/40 transition-colors"
+            className="group relative h-1.5 shrink-0 cursor-row-resize bg-border transition-colors hover:bg-border-strong"
             title="Drag to resize"
           >
             <div className="absolute inset-x-0 -top-1 -bottom-1" />
@@ -767,31 +750,28 @@ export default function ApiRequestPage() {
           className={cn("flex flex-col overflow-hidden", resCollapsed ? "shrink-0" : "flex-1 min-h-0")}
         >
           {/* Response status bar */}
-          <div className="flex items-center gap-3 px-4 h-10 border-b border-border bg-card shrink-0">
+          <div className="flex h-10 shrink-0 items-center gap-3 border-b border-border bg-elev-2 px-4">
             <button
               onClick={() => setResCollapsed((c) => !c)}
               title={resCollapsed ? "Expand response" : "Collapse response"}
-              className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
+              className="shrink-0 text-fg-subtle transition-colors hover:text-foreground"
             >
-              {resCollapsed ? <ChevronsUpDown className="h-3.5 w-3.5" /> : <ChevronsDownUp className="h-3.5 w-3.5" />}
+              {resCollapsed ? <ChevronsUpDown className="size-3.5" /> : <ChevronsDownUp className="size-3.5" />}
             </button>
             {isSending ? (
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="size-3.5 animate-spin" />
                 <span>Waiting for response…</span>
               </div>
             ) : response ? (
               <>
                 <div className="flex items-center gap-2">
-                  <div className={cn("h-2 w-2 rounded-full", statusDot(response.status))} />
-                  <Badge
-                    variant="outline"
-                    className={cn("text-xs h-6 font-mono font-bold", statusColor(response.status))}
-                  >
+                  <StatusDot status={httpStatusTone(response.status)} />
+                  <StatusPill status={httpStatusTone(response.status)} className="tabular-nums">
                     {response.status > 0 ? `${response.status} ${response.statusText}` : response.statusText}
-                  </Badge>
+                  </StatusPill>
                 </div>
-                <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                <div className="flex items-center gap-3 text-[11px] tabular-nums text-fg-subtle">
                   {/* which path answered — the two have different reachability and
                       different header visibility, so the response is not the same
                       object depending on how it was fetched */}
@@ -801,50 +781,50 @@ export default function ApiRequestPage() {
                       title={sentVia === "browser" ? "Sent from this browser" : "Sent through the server proxy"}
                     >
                       {sentVia === "browser" ? (
-                        <MonitorSmartphone className="h-3 w-3 text-warn/70" />
+                        <MonitorSmartphone className="size-3 text-warn" />
                       ) : (
-                        <Server className="h-3 w-3" />
+                        <Server className="size-3" />
                       )}
                       {sentVia === "browser" ? "browser" : "server"}
                     </span>
                   )}
-                  <span className="text-muted-foreground/30">|</span>
+                  <span className="text-fg-subtle/60">·</span>
                   <span>
-                    <span className="text-foreground font-medium">{response.time}</span> ms
+                    <span className="font-medium text-foreground">{response.time}</span> ms
                   </span>
-                  <span className="text-muted-foreground/30">|</span>
+                  <span className="text-fg-subtle/60">·</span>
                   <span>
-                    <span className="text-foreground font-medium">{response.size}</span>
+                    <span className="font-medium text-foreground">{response.size}</span>
                   </span>
                 </div>
                 {extracted.length > 0 && (
                   <div className="flex items-center gap-1.5">
                     {extracted.map((e) => (
-                      <Badge key={e.varName} variant="outline" className="h-5 text-[10px] font-mono border-primary/40 text-primary gap-1">
-                        <VariableIcon className="h-2.5 w-2.5" />
+                      <span key={e.varName} className="inline-flex h-5 items-center gap-1 rounded-full border border-border bg-elev-3 px-2 text-[11px] text-foreground">
+                        <VariableIcon className="size-3 text-fg-subtle" />
                         {e.varName}
-                      </Badge>
+                      </span>
                     ))}
                   </div>
                 )}
               </>
             ) : (
-              <span className="text-xs text-muted-foreground/50">
-                Click <kbd className="font-mono bg-muted px-1 py-0.5 rounded text-[10px]">Send</kbd> to get a response
+              <span className="text-xs text-fg-subtle">
+                Click <kbd className="rounded border border-border bg-elev-3 px-1 py-px text-[11px]">Send</kbd> to get a response
               </span>
             )}
             <div className="flex-1" />
             {response && (
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <div className="flex items-center gap-1 text-xs text-fg-subtle">
                 <button
                   onClick={() => setResBodyMode("pretty")}
-                  className={cn("px-2 py-0.5 rounded", resBodyMode === "pretty" ? "bg-muted text-foreground" : "hover:text-foreground")}
+                  className={cn("rounded-md px-2 py-1 transition-colors duration-200", resBodyMode === "pretty" ? "bg-elev-3 text-foreground" : "hover:text-foreground")}
                 >
                   Pretty
                 </button>
                 <button
                   onClick={() => setResBodyMode("raw")}
-                  className={cn("px-2 py-0.5 rounded", resBodyMode === "raw" ? "bg-muted text-foreground" : "hover:text-foreground")}
+                  className={cn("rounded-md px-2 py-1 transition-colors duration-200", resBodyMode === "raw" ? "bg-elev-3 text-foreground" : "hover:text-foreground")}
                 >
                   Raw
                 </button>
@@ -860,23 +840,23 @@ export default function ApiRequestPage() {
 
           {/* Response tabs */}
           {resCollapsed ? null : response ? (
-            <Tabs value={resTab} onValueChange={setResTab} className="flex-1 flex flex-col min-h-0 overflow-hidden">
-              <div className="px-4 border-b border-border bg-muted/10 shrink-0">
-                <TabsList className="h-9 bg-transparent p-0 gap-0">
-                  <TabsTrigger value="body" className="h-9 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent text-xs px-3">
+            <Tabs value={resTab} onValueChange={setResTab} className="flex min-h-0 flex-1 flex-col gap-0 overflow-hidden">
+              <div className="shrink-0 border-b border-border px-4 py-2">
+                <TabsList className="group-data-horizontal/tabs:h-8">
+                  <TabsTrigger value="body" className="flex-none px-2.5 text-xs">
                     Body
                   </TabsTrigger>
-                  <TabsTrigger value="headers" className="h-9 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent text-xs px-3">
+                  <TabsTrigger value="headers" className="flex-none px-2.5 text-xs">
                     Headers
-                    <Badge variant="secondary" className="ml-1.5 h-4 px-1 text-[9px]">{response.headers.length}</Badge>
+                    <span className="text-[11px] tabular-nums text-fg-subtle">{response.headers.length}</span>
                   </TabsTrigger>
-                  <TabsTrigger value="cookies" className="h-9 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent text-xs px-3">
+                  <TabsTrigger value="cookies" className="flex-none px-2.5 text-xs">
                     Cookies
                   </TabsTrigger>
                 </TabsList>
               </div>
 
-              <TabsContent value="body" className="relative flex-1 m-0 min-h-0 data-[state=active]:flex flex-col overflow-hidden bg-zinc-950">
+              <TabsContent value="body" className="relative m-0 min-h-0 flex-1 flex-col overflow-hidden bg-elev-2 data-[state=active]:flex">
                 {respSearch.open && (
                   <SearchBar
                     query={respSearch.query}
@@ -901,8 +881,8 @@ export default function ApiRequestPage() {
                     whatever Access-Control-Expose-Headers names — not the real set.
                     Showing the subset silently would misreport the response. */}
                 {partialHeaders && (
-                  <div className="flex items-center gap-2 px-4 py-1.5 border-b border-border/50 bg-muted/10 text-[11px] text-muted-foreground shrink-0">
-                    <Info className="h-3.5 w-3.5 shrink-0" />
+                  <div className="flex shrink-0 items-center gap-2 border-b border-border bg-info/12 px-4 py-1.5 text-[11px] text-info">
+                    <Info className="size-3.5 shrink-0" />
                     <span>
                       Cross-origin response — the browser only exposes safelisted headers plus those named in{" "}
                       <code className="font-mono">Access-Control-Expose-Headers</code>. Send from the server to see all
@@ -911,11 +891,11 @@ export default function ApiRequestPage() {
                   </div>
                 )}
                 <ScrollArea className="flex-1">
-                  <div className="divide-y divide-border/30">
+                  <div className="divide-y divide-border">
                     {response.headers.map((h, i) => (
-                      <div key={i} className="flex items-center gap-4 px-4 py-2.5 text-xs hover:bg-muted/30">
-                        <span className="font-mono text-violet-300 w-56 shrink-0 truncate">{h.key}</span>
-                        <span className="font-mono text-foreground/70">{h.value}</span>
+                      <div key={i} className="flex items-center gap-4 px-4 py-2 text-xs transition-colors hover:bg-elev-3">
+                        <span className="w-56 shrink-0 truncate text-foreground">{h.key}</span>
+                        <span className="text-muted-foreground">{h.value}</span>
                       </div>
                     ))}
                   </div>
@@ -923,18 +903,18 @@ export default function ApiRequestPage() {
               </TabsContent>
 
               <TabsContent value="cookies" className="flex-1 m-0 min-h-0 data-[state=active]:flex flex-col overflow-hidden">
-                <div className="flex flex-col items-center justify-center flex-1 text-muted-foreground/40 text-xs gap-2">
+                <div className="flex flex-1 flex-col items-center justify-center gap-2 text-xs text-fg-subtle">
                   <span>No cookies in this response</span>
                 </div>
               </TabsContent>
             </Tabs>
           ) : (
-            <div className="flex-1 flex flex-col items-center justify-center bg-zinc-950/40 text-muted-foreground/30 text-xs gap-2">
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 bg-elev-2 text-xs text-fg-subtle">
               {isSending ? (
-                <Loader2 className="h-8 w-8 animate-spin opacity-30" />
+                <Loader2 className="size-6 animate-spin" />
               ) : (
                 <>
-                  <Send className="h-8 w-8 opacity-20" />
+                  <Send className="size-6" />
                   <span>Response will appear here</span>
                 </>
               )}
@@ -942,6 +922,7 @@ export default function ApiRequestPage() {
           )}
         </div>
       </div>
+      </DiscoverFrame>
     </div>
   );
 }
@@ -958,38 +939,38 @@ function ExtractEditor({ rules, onChange }: { rules: ExtractRule[]; onChange: (r
 
   return (
     <div className="flex flex-col h-full">
-      <div className="px-4 py-2.5 border-b border-border/50 bg-muted/10 shrink-0">
+      <div className="shrink-0 border-b border-border bg-elev-2 px-4 py-2.5">
         <p className="text-xs text-muted-foreground">
           After a response, save values into variables — e.g. path{" "}
-          <code className="font-mono bg-muted px-1 rounded text-[11px]">data.access_token</code> into{" "}
-          <code className="font-mono bg-muted px-1 rounded text-[11px]">{"{{access_token}}"}</code>. Later requests reuse it.
+          <code className="rounded bg-elev-3 px-1 font-mono text-[11px] text-foreground">data.access_token</code> into{" "}
+          <code className="rounded bg-elev-3 px-1 font-mono text-[11px] text-foreground">{"{{access_token}}"}</code>. Later requests reuse it.
         </p>
       </div>
       <ScrollArea className="flex-1">
         {rules.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-10 text-muted-foreground/40 text-xs gap-2">
-            <Boxes className="h-6 w-6" />
+          <div className="flex flex-col items-center justify-center gap-2 py-10 text-xs text-fg-subtle">
+            <Boxes className="size-6" />
             <span>No extraction rules</span>
           </div>
         ) : (
           <div className="p-3 space-y-2">
             {rules.map((r, i) => (
               <div key={i} className="flex items-center gap-2 group">
-                <span className="text-muted-foreground text-xs font-mono shrink-0">{"{{"}</span>
+                <span className="shrink-0 text-xs text-fg-subtle">{"{{"}</span>
                 <Input
                   value={r.varName}
                   onChange={(e) => update(i, { varName: e.target.value })}
                   placeholder="access_token"
-                  className="h-8 font-mono text-xs w-36"
+                  className="h-8 text-xs w-36"
                   spellCheck={false}
                 />
-                <span className="text-muted-foreground text-xs font-mono shrink-0">{"}}"}</span>
-                <span className="text-muted-foreground text-xs shrink-0">←</span>
+                <span className="shrink-0 text-xs text-fg-subtle">{"}}"}</span>
+                <span className="shrink-0 text-xs text-fg-subtle">←</span>
                 <Input
                   value={r.path}
                   onChange={(e) => update(i, { path: e.target.value })}
                   placeholder="data.access_token"
-                  className="h-8 font-mono text-xs flex-1"
+                  className="h-8 text-xs flex-1"
                   spellCheck={false}
                 />
                 <Select value={r.scope} onValueChange={(v) => update(i, { scope: (v as VarScope) ?? "environment" })}>
@@ -1002,18 +983,18 @@ function ExtractEditor({ rules, onChange }: { rules: ExtractRule[]; onChange: (r
                 </Select>
                 <button
                   onClick={() => remove(i)}
-                  className="opacity-0 group-hover:opacity-60 hover:!opacity-100 text-muted-foreground hover:text-destructive shrink-0 transition-opacity"
+                  className="shrink-0 text-fg-subtle opacity-0 transition-opacity hover:text-error hover:!opacity-100 group-hover:opacity-60"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="size-3.5" />
                 </button>
               </div>
             ))}
           </div>
         )}
       </ScrollArea>
-      <div className="p-2 border-t border-border/30 shrink-0">
-        <Button variant="ghost" size="sm" className="h-7 text-xs gap-1.5" onClick={add}>
-          <Plus className="h-3 w-3" />
+      <div className="shrink-0 border-t border-border p-2">
+        <Button variant="ghost" size="sm" className="h-7 gap-1.5 text-xs" onClick={add}>
+          <Plus className="size-3" />
           Add extraction rule
         </Button>
       </div>

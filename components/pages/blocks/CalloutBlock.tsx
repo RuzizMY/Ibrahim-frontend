@@ -23,14 +23,14 @@ export const CalloutBlock = createReactBlockSpec(
         editor.updateBlock(block, { props: { icon: next } });
       };
       return (
-        <div className="flex w-full items-start gap-3 rounded-lg border border-primary/20 bg-primary/10 px-4 py-3">
+        <div className="flex w-full items-start gap-3 rounded-lg border border-border bg-elev-2 px-4 py-3">
           <button
             type="button"
             contentEditable={false}
             disabled={!editable}
             onClick={cycle}
             aria-label="Change callout icon"
-            className="mt-0.5 shrink-0 select-none rounded text-lg leading-none enabled:hover:bg-accent/60 disabled:cursor-default"
+            className="mt-0.5 shrink-0 select-none rounded text-lg leading-none enabled:hover:bg-elev-3 disabled:cursor-default"
           >
             {icon}
           </button>

@@ -33,17 +33,18 @@ import {
   Variable,
 } from "lucide-react";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  FilterChips,
+  Frame,
+  GlowCard,
+  LiveIndicator,
+  Meta,
+  Pill,
+  StatusPill,
+  type Status,
+} from "@/components/ops";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Separator } from "@/components/ui/separator";
 import {
   Table,
   TableBody,
@@ -104,6 +105,8 @@ import {
   useUpsertEnvVars,
 } from "@/hooks/api/useDeployments";
 import { useInfraNodes } from "@/hooks/api/useInfra";
+import { useWorkspaceSlug } from "@/lib/auth-store";
+import { cn } from "@/lib/utils";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -114,20 +117,20 @@ type TabKey = "deployments" | "services" | "targets" | "secrets";
 const SCOPES = ["workspace", "project", "service"] as const;
 type SecretScope = (typeof SCOPES)[number];
 
-const STATUS_BADGE: Record<DeploymentStatus, string> = {
-  pending: "border-warn text-warn",
-  in_progress: "border-warn text-warn",
-  healthy: "border-ok text-ok",
-  unhealthy: "border-destructive text-destructive",
-  rolled_back: "border-warn text-warn",
-  failed: "border-destructive text-destructive",
+const STATUS_TONE: Record<DeploymentStatus, Status> = {
+  pending: "warn",
+  in_progress: "deploy",
+  healthy: "ok",
+  unhealthy: "error",
+  rolled_back: "warn",
+  failed: "error",
 };
 
-const ENV_BADGE: Record<Environment, string> = {
-  dev: "border-border/60 text-muted-foreground",
-  staging: "border-warn text-warn",
-  production: "border-ok text-ok",
-};
+/** Form label / hint / table-head classes (STYLING_WEB §3.2, §5.7). */
+const lbl = "text-[11px] font-normal text-fg-subtle";
+const hint = "text-[11px] text-fg-subtle";
+const th = "h-8 px-3 text-[11px] font-normal text-fg-subtle sm:px-4";
+const td = "px-3 sm:px-4";
 
 const ENVIRONMENTS: Environment[] = ["dev", "staging", "production"];
 const DEPLOYMENT_STATUSES: DeploymentStatus[] = [
@@ -295,11 +298,11 @@ function AgentNodeField({ value, onChange }: { value: string; onChange: (v: stri
   const nodes = (query.data?.items ?? []).filter((n) => n.enrolled);
 
   if (query.isLoading) {
-    return <p className="text-xs text-muted-foreground">Loading nodes…</p>;
+    return <p className={hint}>Loading nodes…</p>;
   }
   if (nodes.length === 0) {
     return (
-      <p className="text-xs text-warn">
+      <p className="rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
         No node has an agent enrolled yet. Install one from Fleet Agents → Add data, then come back.
       </p>
     );
@@ -436,26 +439,21 @@ function LogsDialog({
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <ScrollText className="h-4 w-4" />
+            <ScrollText className="h-4 w-4 text-fg-subtle" />
             Deployment logs
-            <Badge
-              variant="outline"
-              className={
-                connected
-                  ? "border-ok text-ok"
-                  : "border-warn text-warn"
-              }
-            >
-              {connected ? "live" : "connecting"}
-            </Badge>
+            {connected ? (
+              <LiveIndicator status="ok" label="live" />
+            ) : (
+              <StatusPill status="warn">connecting</StatusPill>
+            )}
           </DialogTitle>
         </DialogHeader>
         <div
           ref={scrollRef}
-          className="h-80 overflow-auto rounded-md border border-border/60 bg-muted/50 p-3 font-mono text-xs leading-relaxed text-muted-foreground"
+          className="h-80 overflow-auto rounded-md border border-border bg-elev-2 p-3 font-mono text-[11px] leading-5 text-muted-foreground"
         >
           {lines.length === 0 ? (
-            <p className="text-muted-foreground/70">Waiting for output…</p>
+            <p className="text-fg-subtle">Waiting for output…</p>
           ) : (
             lines.map((line, i) => (
               <div key={i} className="whitespace-pre-wrap break-words">
@@ -479,6 +477,7 @@ function LogsDialog({
 // ---------------------------------------------------------------------------
 
 export function DeploymentsTab() {
+  const workspace = useWorkspaceSlug();
   const [envFilter, setEnvFilter] = useState<Environment | "all">("all");
   const [statusFilter, setStatusFilter] = useState<DeploymentStatus | "all">("all");
   const [logsFor, setLogsFor] = useState<string | null>(null);
@@ -504,121 +503,113 @@ export function DeploymentsTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Select
+      <Frame
+        crumbs={[workspace, "deployments", "activity"]}
+        right={
+          items.length > 0 ? (
+            <span className="tabular-nums text-[11px] text-fg-subtle">
+              {items.length} {items.length === 1 ? "deployment" : "deployments"}
+            </span>
+          ) : undefined
+        }
+        bodyClassName="space-y-0 p-0 sm:p-0"
+      >
+        <FilterChips<Environment | "all">
           value={envFilter}
-          onValueChange={(v) => setEnvFilter((v as Environment | "all") ?? "all")}
-        >
-          <SelectTrigger className="h-8 w-40 text-sm">
-            <SelectValue placeholder="Environment" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All environments</SelectItem>
-            {ENVIRONMENTS.map((e) => (
-              <SelectItem key={e} value={e}>
-                {e}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={statusFilter}
-          onValueChange={(v) => setStatusFilter((v as DeploymentStatus | "all") ?? "all")}
-        >
-          <SelectTrigger className="h-8 w-44 text-sm">
-            <SelectValue placeholder="Status" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All statuses</SelectItem>
-            {DEPLOYMENT_STATUSES.map((s) => (
-              <SelectItem key={s} value={s}>
-                {s.replace("_", " ")}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <Card className="bg-card">
-        <CardContent className="p-0">
-          <QueryState
-            isLoading={query.isLoading}
-            isError={query.isError}
-            error={query.error}
-            isEmpty={items.length === 0}
-            emptyIcon={Rocket}
-            emptyTitle="No deployments"
-            emptyText="Trigger a deploy from the Services tab to see it here."
-            onRetry={() => query.refetch()}
-          >
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Service</TableHead>
-                  <TableHead>Environment</TableHead>
-                  <TableHead>Version</TableHead>
-                  <TableHead>Commit</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Started</TableHead>
-                  <TableHead>Finished</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((d) => (
-                  <TableRow key={d.id}>
-                    <TableCell className="font-mono text-xs text-muted-foreground">
-                      {d.serviceId}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className={ENV_BADGE[d.environment]}>
-                        {d.environment}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="font-mono text-xs">{d.version}</TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground">
-                      {shortSha(d.commitSha)}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className={STATUS_BADGE[d.status]}>
-                        {d.status.replace("_", " ")}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {relativeTime(d.startedAt)}
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {relativeTime(d.finishedAt)}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setLogsFor(d.id)}
-                        >
-                          <ScrollText className="h-3.5 w-3.5" />
-                          Logs
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-destructive hover:text-destructive"
-                          disabled={rollback.isPending}
-                          onClick={() => handleRollback(d.id)}
-                        >
-                          <RotateCcw className="h-3.5 w-3.5" />
-                          Rollback
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
+          onChange={setEnvFilter}
+          options={[
+            { value: "all", label: "All environments" },
+            ...ENVIRONMENTS.map((e) => ({ value: e, label: e })),
+          ]}
+          right={
+            <Select
+              value={statusFilter}
+              onValueChange={(v) => setStatusFilter((v as DeploymentStatus | "all") ?? "all")}
+            >
+              <SelectTrigger className="h-7 w-40 text-xs">
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All statuses</SelectItem>
+                {DEPLOYMENT_STATUSES.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {s.replace("_", " ")}
+                  </SelectItem>
                 ))}
-              </TableBody>
-            </Table>
-          </QueryState>
-        </CardContent>
-      </Card>
+              </SelectContent>
+            </Select>
+          }
+        />
+
+        <QueryState
+          isLoading={query.isLoading}
+          isError={query.isError}
+          error={query.error}
+          isEmpty={items.length === 0}
+          emptyIcon={Rocket}
+          emptyTitle="No deployments"
+          emptyText="Trigger a deploy from the Services tab to see it here."
+          onRetry={() => query.refetch()}
+        >
+          <Table className="text-xs">
+            <TableHeader>
+              <TableRow className="border-b border-border hover:bg-transparent">
+                <TableHead className={th}>service</TableHead>
+                <TableHead className={th}>environment</TableHead>
+                <TableHead className={th}>version</TableHead>
+                <TableHead className={th}>commit</TableHead>
+                <TableHead className={th}>status</TableHead>
+                <TableHead className={cn(th, "text-right")}>started</TableHead>
+                <TableHead className={cn(th, "text-right")}>finished</TableHead>
+                <TableHead className={cn(th, "text-right")}>actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {items.map((d) => (
+                <TableRow key={d.id} className="border-b border-border last:border-b-0 hover:bg-elev-3">
+                  <TableCell className={cn(td, "max-w-40 truncate tabular-nums text-foreground")}>
+                    {d.serviceId}
+                  </TableCell>
+                  <TableCell className={td}>
+                    <Pill className="text-[11px]">{d.environment}</Pill>
+                  </TableCell>
+                  <TableCell className={cn(td, "tabular-nums text-muted-foreground")}>{d.version}</TableCell>
+                  <TableCell className={cn(td, "tabular-nums text-fg-subtle")}>{shortSha(d.commitSha)}</TableCell>
+                  <TableCell className={td}>
+                    <StatusPill status={STATUS_TONE[d.status]} className="w-[74px] justify-center">
+                      {d.status.replace("_", " ")}
+                    </StatusPill>
+                  </TableCell>
+                  <TableCell className={cn(td, "text-right tabular-nums text-[11px] text-fg-subtle")}>
+                    {relativeTime(d.startedAt)}
+                  </TableCell>
+                  <TableCell className={cn(td, "text-right tabular-nums text-[11px] text-fg-subtle")}>
+                    {relativeTime(d.finishedAt)}
+                  </TableCell>
+                  <TableCell className={td}>
+                    <div className="flex justify-end gap-1">
+                      <Button variant="ghost" size="xs" onClick={() => setLogsFor(d.id)}>
+                        <ScrollText className="h-3.5 w-3.5" />
+                        Logs
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        className="text-muted-foreground hover:text-error"
+                        disabled={rollback.isPending}
+                        onClick={() => handleRollback(d.id)}
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Rollback
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </QueryState>
+      </Frame>
 
       <LogsDialog deploymentId={logsFor} onClose={() => setLogsFor(null)} />
     </div>
@@ -735,13 +726,13 @@ function DeployConfigDialog({
           </DialogTitle>
         </DialogHeader>
         <div className="max-h-[60vh] space-y-4 overflow-y-auto pr-1">
-          <p className="text-xs text-muted-foreground">
-            What the <span className="font-mono">{targetType.replace("_", " ")}</span> driver reads when this
+          <p className="text-[13px] text-muted-foreground">
+            What the <span className="text-foreground">{targetType.replace("_", " ")}</span> driver reads when this
             service deploys. Blank fields are removed; keys this form does not know are kept.
           </p>
           {fields.map((field) => (
             <div key={field.key} className="space-y-1.5">
-              <label className="text-sm text-muted-foreground">{field.label}</label>
+              <label className={lbl}>{field.label}</label>
               {field.rows ? (
                 <Textarea
                   value={draft[field.key] ?? ""}
@@ -753,20 +744,20 @@ function DeployConfigDialog({
                 <Input
                   value={draft[field.key] ?? ""}
                   inputMode={field.numeric ? "numeric" : undefined}
-                  className="font-mono text-xs"
+                  className="text-xs"
                   onChange={(e) => setDraft({ ...draft, [field.key]: e.target.value })}
                 />
               )}
-              {field.hint && <p className="text-xs text-muted-foreground">{field.hint}</p>}
+              {field.hint && <p className={hint}>{field.hint}</p>}
             </div>
           ))}
           {untouched.length > 0 && (
-            <p className="text-xs text-muted-foreground">
-              Kept as they are: <span className="font-mono">{untouched.join(", ")}</span>
+            <p className={hint}>
+              Kept as they are: <span className="text-muted-foreground">{untouched.join(", ")}</span>
             </p>
           )}
           {scriptChanged && (
-            <p className="rounded-lg border border-warn/30 bg-warn/5 p-2.5 text-xs text-muted-foreground">
+            <p className="rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
               Changing the script revokes any approval pinned to its hash — it has to be approved again before
               the next deploy.
             </p>
@@ -856,10 +847,13 @@ export function ServicesTab({ onDeployed }: { onDeployed?: () => void }) {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex justify-end">
-        <Button onClick={() => setNewOpen(true)}>
-          <Plus className="h-4 w-4" />
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <span className="tabular-nums text-[11px] text-fg-subtle">
+          {services.length} {services.length === 1 ? "service" : "services"}
+        </span>
+        <Button size="sm" onClick={() => setNewOpen(true)}>
+          <Plus className="h-3.5 w-3.5" />
           New service
         </Button>
       </div>
@@ -874,77 +868,66 @@ export function ServicesTab({ onDeployed }: { onDeployed?: () => void }) {
         emptyText="Create a deployable service to start shipping."
         onRetry={() => query.refetch()}
       >
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {services.map((s) => (
-            <Card key={s.id} className="bg-card">
-              <CardHeader>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <CardTitle className="truncate">{s.name}</CardTitle>
-                    <CardDescription className="font-mono text-xs">{s.slug}</CardDescription>
-                  </div>
-                  <Badge variant="outline" className="border-border/60 text-muted-foreground">
-                    {s.strategy.replace("_", " ")}
-                  </Badge>
+            <GlowCard key={s.id} className="p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-medium text-foreground">{s.name}</p>
+                  <p className="truncate tabular-nums text-[11px] text-fg-subtle">{s.slug}</p>
                 </div>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="space-y-1 text-sm">
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Target</span>
-                    <span className="text-foreground">{s.target?.name ?? "—"}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Auto-rollback</span>
-                    <Badge
-                      variant="outline"
-                      className={
-                        s.autoRollback
-                          ? "border-ok text-ok"
-                          : "border-border/60 text-muted-foreground"
-                      }
-                    >
-                      {s.autoRollback ? "on" : "off"}
-                    </Badge>
-                  </div>
+                <Pill className="shrink-0 text-[11px]">{s.strategy.replace("_", " ")}</Pill>
+              </div>
+              <div className="mt-3 space-y-1.5 text-xs">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-fg-subtle">Target</span>
+                  <span className="truncate text-foreground">{s.target?.name ?? "—"}</span>
                 </div>
-                {s.target?.type === "agent" && (
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-fg-subtle">Auto-rollback</span>
+                  <StatusPill status={s.autoRollback ? "ok" : "neutral"}>{s.autoRollback ? "on" : "off"}</StatusPill>
+                </div>
+              </div>
+              {s.target?.type === "agent" && (
+                <div className="mt-3">
                   <AgentScriptApproval service={s} target={targets.find((t) => t.id === s.targetId)} />
-                )}
-                <Separator />
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    className="flex-1"
-                    onClick={() => {
-                      setDeployId(s.id);
-                      setDeployVersion("");
-                      setDeployCommit("");
-                      setDeployEnv("staging");
-                    }}
-                  >
-                    <Rocket className="h-4 w-4" />
-                    Deploy
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => setEnvVarsFor({ id: s.id, name: s.name })}
-                    title="Environment variables"
-                  >
-                    <Variable className="h-4 w-4" />
-                    Env
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => setConfigFor(s)}
-                    title="What the driver reads when this service deploys"
-                  >
-                    <Settings2 className="h-4 w-4" />
-                    Config
-                  </Button>
                 </div>
-              </CardContent>
-            </Card>
+              )}
+              <div className="mt-3 flex gap-2 border-t border-border pt-3">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="flex-1"
+                  onClick={() => {
+                    setDeployId(s.id);
+                    setDeployVersion("");
+                    setDeployCommit("");
+                    setDeployEnv("staging");
+                  }}
+                >
+                  <Rocket className="h-3.5 w-3.5" />
+                  Deploy
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEnvVarsFor({ id: s.id, name: s.name })}
+                  title="Environment variables"
+                >
+                  <Variable className="h-3.5 w-3.5" />
+                  Env
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setConfigFor(s)}
+                  title="What the driver reads when this service deploys"
+                >
+                  <Settings2 className="h-3.5 w-3.5" />
+                  Config
+                </Button>
+              </div>
+            </GlowCard>
           ))}
         </div>
       </QueryState>
@@ -957,7 +940,7 @@ export function ServicesTab({ onDeployed }: { onDeployed?: () => void }) {
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-sm text-muted-foreground">Environment</label>
+              <label className={lbl}>Environment</label>
               <Select
                 value={deployEnv}
                 onValueChange={(v) => setDeployEnv((v as Environment) ?? "staging")}
@@ -975,7 +958,7 @@ export function ServicesTab({ onDeployed }: { onDeployed?: () => void }) {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <label className="text-sm text-muted-foreground">Version</label>
+              <label className={lbl}>Version</label>
               <Input
                 value={deployVersion}
                 onChange={(e) => setDeployVersion(e.target.value)}
@@ -983,12 +966,12 @@ export function ServicesTab({ onDeployed }: { onDeployed?: () => void }) {
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-sm text-muted-foreground">Commit SHA (optional)</label>
+              <label className={lbl}>Commit SHA (optional)</label>
               <Input
                 value={deployCommit}
                 onChange={(e) => setDeployCommit(e.target.value)}
                 placeholder="a1b2c3d"
-                className="font-mono"
+                className="tabular-nums"
               />
             </div>
           </div>
@@ -1015,7 +998,7 @@ export function ServicesTab({ onDeployed }: { onDeployed?: () => void }) {
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-sm text-muted-foreground">Name</label>
+              <label className={lbl}>Name</label>
               <Input
                 value={svcName}
                 onChange={(e) => setSvcName(e.target.value)}
@@ -1023,7 +1006,7 @@ export function ServicesTab({ onDeployed }: { onDeployed?: () => void }) {
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-sm text-muted-foreground">Target</label>
+              <label className={lbl}>Target</label>
               <Select value={svcTarget} onValueChange={(v) => setSvcTarget(v ?? "")}>
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="Select a deploy target" />
@@ -1037,13 +1020,13 @@ export function ServicesTab({ onDeployed }: { onDeployed?: () => void }) {
                 </SelectContent>
               </Select>
               {targets.length === 0 && (
-                <p className="text-xs text-muted-foreground">
+                <p className={hint}>
                   Create a target in the Targets tab first.
                 </p>
               )}
             </div>
             <div className="space-y-1.5">
-              <label className="text-sm text-muted-foreground">Strategy</label>
+              <label className={lbl}>Strategy</label>
               <Select
                 value={svcStrategy}
                 onValueChange={(v) => setSvcStrategy((v as Strategy) ?? "rolling")}
@@ -1156,13 +1139,13 @@ function EnvVarsDialog({
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Variable className="h-4 w-4" />
+            <Variable className="h-4 w-4 text-fg-subtle" />
             Env vars — <span className="font-normal text-muted-foreground">{serviceName}</span>
           </DialogTitle>
         </DialogHeader>
 
         <div className="flex items-center gap-2">
-          <span className="text-sm text-muted-foreground">Environment</span>
+          <span className="text-[11px] text-fg-subtle">Environment</span>
           <Select
             value={environment}
             onValueChange={(v) => setEnvironment((v as Environment) ?? "production")}
@@ -1180,7 +1163,7 @@ function EnvVarsDialog({
           </Select>
         </div>
 
-        <div className="rounded-md border border-border/60">
+        <div className="rounded-lg border border-border bg-elev-2">
           <QueryState
             isLoading={query.isLoading}
             isError={query.isError}
@@ -1191,23 +1174,23 @@ function EnvVarsDialog({
             emptyText={`No env vars set for ${environment} yet.`}
             onRetry={() => query.refetch()}
           >
-            <div className="max-h-64 overflow-auto divide-y divide-border/60">
+            <div className="max-h-64 divide-y divide-border overflow-auto">
               {items.map((v) => (
-                <div key={v.key} className="flex items-center gap-3 px-3 py-2 text-sm">
-                  <span className="font-mono text-xs">{v.key}</span>
-                  <span className="flex-1 truncate font-mono text-xs text-muted-foreground">
+                <div key={v.key} className="flex h-9 items-center gap-3 px-3 text-xs transition-colors hover:bg-elev-3">
+                  <span className="text-foreground">{v.key}</span>
+                  <span className="tabular-nums flex-1 truncate text-muted-foreground">
                     {v.isSecret ? "••••••••" : (v.value ?? "")}
                   </span>
                   {v.isSecret && (
-                    <Badge variant="outline" className="border-warn text-warn">
-                      <Lock className="h-3 w-3" />
+                    <StatusPill status="warn" className="gap-1">
+                      <Lock className="size-3" />
                       secret
-                    </Badge>
+                    </StatusPill>
                   )}
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                    className="h-7 w-7 text-fg-subtle hover:text-error"
                     disabled={removeVar.isPending}
                     onClick={() => handleRemove(v.key)}
                   >
@@ -1221,7 +1204,7 @@ function EnvVarsDialog({
 
         <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
           <div className="space-y-1.5">
-            <label className="text-xs text-muted-foreground">Key</label>
+            <label className={lbl}>Key</label>
             <Input
               value={newKey}
               onChange={(e) => setNewKey(e.target.value)}
@@ -1230,7 +1213,7 @@ function EnvVarsDialog({
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs text-muted-foreground">Value</label>
+            <label className={lbl}>Value</label>
             <Input
               value={newValue}
               onChange={(e) => setNewValue(e.target.value)}
@@ -1240,9 +1223,9 @@ function EnvVarsDialog({
             />
           </div>
           <Button
-            variant={isSecret ? "default" : "outline"}
+            variant="outline"
             size="sm"
-            className="h-8"
+            className={cn("h-8 w-20", isSecret && "border-transparent bg-warn/12 text-warn hover:bg-warn/20 hover:text-warn")}
             onClick={() => setIsSecret((p) => !p)}
             title="Store as secret"
           >
@@ -1324,31 +1307,25 @@ function AgentScriptApproval({
   };
 
   return (
-    <div className="space-y-1.5 rounded-lg border border-border/60 p-2.5">
+    <div className="space-y-2 rounded-lg border border-border bg-elev-2 p-3">
       <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="text-muted-foreground">Deploy script</span>
+        <span className="text-fg-subtle">Deploy script</span>
         {approval === null ? (
-          <Badge variant="outline" className="border-warn text-warn">
-            not approved
-          </Badge>
+          <StatusPill status="warn">not approved</StatusPill>
         ) : stale ? (
-          <Badge variant="outline" className="border-warn text-warn">
-            changed since approval
-          </Badge>
+          <StatusPill status="warn">changed since approval</StatusPill>
         ) : (
-          <Badge variant="outline" className="border-ok text-ok">
-            approved
-          </Badge>
+          <StatusPill status="ok">approved</StatusPill>
         )}
       </div>
-      <p className="text-xs text-muted-foreground">
+      <p className={hint}>
         {approval === null
           ? "Only needed if this node's policy requires a second approver for run-script."
           : `Approved ${new Date(approval.approvedAt).toLocaleString()}${
               hash === null ? " (hash not verified in this browser)" : ""
             }.`}
       </p>
-      <Button variant="outline" size="sm" disabled={approve.isPending || !target} onClick={run}>
+      <Button variant="outline" size="xs" disabled={approve.isPending || !target} onClick={run}>
         {approval === null ? "Approve script" : "Re-approve"}
       </Button>
     </div>
@@ -1360,6 +1337,7 @@ function AgentScriptApproval({
 // ---------------------------------------------------------------------------
 
 export function TargetsTab() {
+  const workspace = useWorkspaceSlug();
   const query = useDeployTargets();
   const test = useTestDeployTarget();
   const setDefault = useSetDefaultTarget();
@@ -1443,94 +1421,95 @@ export function TargetsTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
-        <Button onClick={() => setNewOpen(true)}>
-          <Plus className="h-4 w-4" />
-          New target
-        </Button>
-      </div>
-
-      <Card className="bg-card">
-        <CardContent className="p-0">
-          <QueryState
-            isLoading={query.isLoading}
-            isError={query.isError}
-            error={query.error}
-            isEmpty={targets.length === 0}
-            emptyIcon={Server}
-            emptyTitle="No deploy targets"
-            emptyText="Add a Kubernetes cluster, SSH host, or platform token to deploy to."
-            onRetry={() => query.refetch()}
-          >
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Canary routing</TableHead>
-                  <TableHead>Created</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {targets.map((t: DeployTarget) => (
-                  <TableRow key={t.id}>
-                    <TableCell className="font-medium">
-                      <span className="flex items-center gap-2">
-                        {t.name}
-                        {t.isDefault && (
-                          <Badge variant="outline" className="border-ok text-[10px] text-ok">
-                            default
-                          </Badge>
-                        )}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="border-border/60 text-muted-foreground">
-                        {TARGET_TYPE_LABEL[t.type] ?? t.type.replace("_", " ")}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {/* PLAN_11 R3 §27 — probed on Test, so the canary UI never
-                          has to imply a weight this target is not honouring */}
-                      {routingLabel(t)}
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {relativeTime(t.createdAt)}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex justify-end gap-1">
-                        {/* where an application goes when it named no target —
-                            asked once per workspace instead of once per app */}
-                        {!t.isDefault && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            disabled={setDefault.isPending}
-                            onClick={() => handleSetDefault(t)}
-                          >
-                            <Star className="h-3.5 w-3.5" />
-                            Make default
-                          </Button>
-                        )}
+      <Frame
+        crumbs={[workspace, "settings", "deploy targets"]}
+        right={
+          <>
+            {targets.length > 0 && (
+              <span className="tabular-nums text-[11px] text-fg-subtle">
+                {targets.length} {targets.length === 1 ? "target" : "targets"}
+              </span>
+            )}
+            <Button size="xs" onClick={() => setNewOpen(true)}>
+              <Plus className="h-3 w-3" />
+              New target
+            </Button>
+          </>
+        }
+        bodyClassName="space-y-0 p-0 sm:p-0"
+      >
+        <QueryState
+          isLoading={query.isLoading}
+          isError={query.isError}
+          error={query.error}
+          isEmpty={targets.length === 0}
+          emptyIcon={Server}
+          emptyTitle="No deploy targets"
+          emptyText="Add a Kubernetes cluster, SSH host, or platform token to deploy to."
+          onRetry={() => query.refetch()}
+        >
+          <Table className="text-xs">
+            <TableHeader>
+              <TableRow className="border-b border-border hover:bg-transparent">
+                <TableHead className={th}>name</TableHead>
+                <TableHead className={th}>type</TableHead>
+                <TableHead className={th}>canary routing</TableHead>
+                <TableHead className={cn(th, "text-right")}>created</TableHead>
+                <TableHead className={cn(th, "text-right")}>actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {targets.map((t: DeployTarget) => (
+                <TableRow key={t.id} className="border-b border-border last:border-b-0 hover:bg-elev-3">
+                  <TableCell className={cn(td, "text-foreground")}>
+                    <span className="flex items-center gap-2">
+                      {t.name}
+                      {t.isDefault && <StatusPill status="ok">default</StatusPill>}
+                    </span>
+                  </TableCell>
+                  <TableCell className={td}>
+                    <Pill className="text-[11px]">{TARGET_TYPE_LABEL[t.type] ?? t.type.replace("_", " ")}</Pill>
+                  </TableCell>
+                  <TableCell className={cn(td, "text-muted-foreground")}>
+                    {/* PLAN_11 R3 §27 — probed on Test, so the canary UI never
+                        has to imply a weight this target is not honouring */}
+                    {routingLabel(t)}
+                  </TableCell>
+                  <TableCell className={cn(td, "text-right tabular-nums text-[11px] text-fg-subtle")}>
+                    {relativeTime(t.createdAt)}
+                  </TableCell>
+                  <TableCell className={td}>
+                    <div className="flex justify-end gap-1">
+                      {/* where an application goes when it named no target —
+                          asked once per workspace instead of once per app */}
+                      {!t.isDefault && (
                         <Button
                           variant="ghost"
-                          size="sm"
-                          disabled={test.isPending && testingId === t.id}
-                          onClick={() => handleTest(t.id)}
+                          size="xs"
+                          disabled={setDefault.isPending}
+                          onClick={() => handleSetDefault(t)}
                         >
-                          <ServerCog className="h-3.5 w-3.5" />
-                          Test
+                          <Star className="h-3.5 w-3.5" />
+                          Make default
                         </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </QueryState>
-        </CardContent>
-      </Card>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        disabled={test.isPending && testingId === t.id}
+                        onClick={() => handleTest(t.id)}
+                      >
+                        <ServerCog className="h-3.5 w-3.5" />
+                        Test
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </QueryState>
+      </Frame>
 
       {/* New target dialog */}
       <Dialog open={newOpen} onOpenChange={setNewOpen}>
@@ -1540,7 +1519,7 @@ export function TargetsTab() {
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-sm text-muted-foreground">Name</label>
+              <label className={lbl}>Name</label>
               <Input
                 value={tName}
                 onChange={(e) => setTName(e.target.value)}
@@ -1548,7 +1527,7 @@ export function TargetsTab() {
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-sm text-muted-foreground">Type</label>
+              <label className={lbl}>Type</label>
               <Select
                 value={tType}
                 onValueChange={(v) => {
@@ -1575,9 +1554,9 @@ export function TargetsTab() {
               <div className="grid gap-3 sm:grid-cols-2">
                 {fields.config.map((field) => (
                   <div key={field.key} className="space-y-1.5">
-                    <label className="text-sm text-muted-foreground">
+                    <label className={lbl}>
                       {field.label}
-                      {field.required && <span className="ml-1 text-destructive">*</span>}
+                      {field.required && <span className="ml-1 text-error">*</span>}
                     </label>
                     {field.kind === "node" ? (
                       <AgentNodeField
@@ -1600,11 +1579,11 @@ export function TargetsTab() {
             {!fields.noSecret && (
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="text-sm text-muted-foreground">
+                  <label className={lbl}>
                     {tAltAuth && fields.altSecret ? fields.altSecret.label : fields.secretLabel}
                   </label>
                   {fields.altSecret && (
-                    <div className="flex items-center gap-1 rounded-lg border border-border/60 p-0.5">
+                    <div className="flex items-center gap-1 rounded-lg border border-border bg-elev-2 p-0.5">
                       {[false, true].map((alt) => (
                         <button
                           key={String(alt)}
@@ -1613,12 +1592,10 @@ export function TargetsTab() {
                             setTAltAuth(alt);
                             setTSecret("");
                           }}
-                          className={
-                            "rounded-md px-2 py-1 text-xs transition-colors " +
-                            (tAltAuth === alt
-                              ? "bg-primary/15 text-primary"
-                              : "text-muted-foreground hover:bg-accent hover:text-accent-foreground")
-                          }
+                          className={cn(
+                            "rounded-md px-2 py-1 text-xs transition-colors duration-200",
+                            tAltAuth === alt ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
+                          )}
                         >
                           {alt ? fields.altSecret!.choiceLabel : fields.altSecret!.primaryChoiceLabel}
                         </button>
@@ -1635,7 +1612,7 @@ export function TargetsTab() {
                   }
                   className="font-mono text-xs"
                 />
-                <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                <p className="flex items-center gap-1 text-[11px] text-fg-subtle">
                   <GitCommitHorizontal className="h-3 w-3" />
                   Stored encrypted; never returned by the API.
                 </p>
@@ -1646,7 +1623,7 @@ export function TargetsTab() {
             {fields.tls && (
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label className="text-sm text-muted-foreground">Client certificate</label>
+                  <label className={lbl}>Client certificate</label>
                   <Textarea
                     value={tTls.cert}
                     rows={4}
@@ -1656,7 +1633,7 @@ export function TargetsTab() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-sm text-muted-foreground">Client key</label>
+                  <label className={lbl}>Client key</label>
                   <Textarea
                     value={tTls.key}
                     rows={4}
@@ -1668,7 +1645,7 @@ export function TargetsTab() {
               </div>
             )}
 
-            {fields.hint && <p className="text-xs text-muted-foreground">{fields.hint}</p>}
+            {fields.hint && <p className={hint}>{fields.hint}</p>}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setNewOpen(false)}>
@@ -1744,10 +1721,13 @@ export function SecretsTab() {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex justify-end">
-        <Button onClick={() => setNewOpen(true)}>
-          <Plus className="h-4 w-4" />
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <span className="tabular-nums text-[11px] text-fg-subtle">
+          {groups.length} {groups.length === 1 ? "group" : "groups"}
+        </span>
+        <Button size="sm" onClick={() => setNewOpen(true)}>
+          <Plus className="h-3.5 w-3.5" />
           New secret group
         </Button>
       </div>
@@ -1762,7 +1742,7 @@ export function SecretsTab() {
         emptyText="Group secrets by workspace, project, or service and inject them into deployments."
         onRetry={() => query.refetch()}
       >
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           {groups.map((g) => (
             <SecretGroupCard key={g.id} group={g} onDelete={() => handleRemoveGroup(g)} />
           ))}
@@ -1777,11 +1757,11 @@ export function SecretsTab() {
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-sm text-muted-foreground">Name</label>
+              <label className={lbl}>Name</label>
               <Input value={gName} onChange={(e) => setGName(e.target.value)} placeholder="shared-db" />
             </div>
             <div className="space-y-1.5">
-              <label className="text-sm text-muted-foreground">Scope</label>
+              <label className={lbl}>Scope</label>
               <Select value={gScope} onValueChange={(v) => setGScope((v as SecretScope) ?? "workspace")}>
                 <SelectTrigger className="w-full">
                   <SelectValue />
@@ -1797,7 +1777,7 @@ export function SecretsTab() {
             </div>
             {gScope === "service" && (
               <div className="space-y-1.5">
-                <label className="text-sm text-muted-foreground">Service</label>
+                <label className={lbl}>Service</label>
                 <Select value={gServiceId} onValueChange={(v) => setGServiceId(v ?? "")}>
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder="Select a service" />
@@ -1814,12 +1794,12 @@ export function SecretsTab() {
             )}
             {gScope === "project" && (
               <div className="space-y-1.5">
-                <label className="text-sm text-muted-foreground">Project ID (optional)</label>
+                <label className={lbl}>Project ID (optional)</label>
                 <Input
                   value={gProjectId}
                   onChange={(e) => setGProjectId(e.target.value)}
                   placeholder="proj_…"
-                  className="font-mono text-xs"
+                  className="tabular-nums text-xs"
                 />
               </div>
             )}
@@ -1886,64 +1866,62 @@ function SecretGroupCard({ group, onDelete }: { group: SecretGroup; onDelete: ()
   }
 
   return (
-    <Card className="bg-card">
-      <CardHeader>
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            {renaming ? (
-              <div className="flex items-center gap-1">
-                <Input
-                  value={nameDraft}
-                  onChange={(e) => setNameDraft(e.target.value)}
-                  className="h-7 text-sm"
-                  autoFocus
-                  onKeyDown={(e) => e.key === "Enter" && handleRename()}
-                />
-                <Button size="sm" className="h-7" onClick={handleRename} disabled={rename.isPending}>
-                  Save
-                </Button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-1.5">
-                <CardTitle className="truncate">{group.name}</CardTitle>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-6 w-6 text-muted-foreground"
-                  onClick={() => {
-                    setNameDraft(group.name);
-                    setRenaming(true);
-                  }}
-                >
-                  <Pencil className="h-3 w-3" />
-                </Button>
-              </div>
-            )}
-            <CardDescription>{group.scope} scope</CardDescription>
-          </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7 text-muted-foreground hover:text-destructive"
-            onClick={onDelete}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
+    <GlowCard className="p-4">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          {renaming ? (
+            <div className="flex items-center gap-1">
+              <Input
+                value={nameDraft}
+                onChange={(e) => setNameDraft(e.target.value)}
+                className="h-7 text-xs"
+                autoFocus
+                onKeyDown={(e) => e.key === "Enter" && handleRename()}
+              />
+              <Button size="sm" className="h-7" onClick={handleRename} disabled={rename.isPending}>
+                Save
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5">
+              <p className="truncate text-[13px] font-medium text-foreground">{group.name}</p>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-6 w-6 text-fg-subtle"
+                onClick={() => {
+                  setNameDraft(group.name);
+                  setRenaming(true);
+                }}
+              >
+                <Pencil className="h-3 w-3" />
+              </Button>
+            </div>
+          )}
+          <Meta parts={[`${group.scope} scope`, `${group.keys.length} ${group.keys.length === 1 ? "key" : "keys"}`]} />
         </div>
-      </CardHeader>
-      <CardContent className="space-y-3">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7 text-fg-subtle hover:text-error"
+          onClick={onDelete}
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </Button>
+      </div>
+      <div className="mt-3 space-y-3">
         {group.keys.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No keys yet.</p>
+          <p className={hint}>No keys yet.</p>
         ) : (
-          <div className="divide-y divide-border/60 rounded-md border border-border/60">
+          <div className="divide-y divide-border rounded-lg border border-border bg-elev-2">
             {group.keys.map((k) => (
-              <div key={k.key} className="flex items-center gap-2 px-3 py-1.5 text-sm">
-                <Lock className="h-3 w-3 text-warn" />
-                <span className="flex-1 truncate font-mono text-xs">{k.key}</span>
+              <div key={k.key} className="flex h-8 items-center gap-2 px-3 text-xs transition-colors hover:bg-elev-3">
+                <Lock className="h-3 w-3 text-fg-subtle" />
+                <span className="flex-1 truncate text-foreground">{k.key}</span>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                  className="h-6 w-6 text-fg-subtle hover:text-error"
                   disabled={deleteKey.isPending}
                   onClick={() => handleDeleteKey(k.key)}
                 >
@@ -1977,7 +1955,7 @@ function SecretGroupCard({ group, onDelete }: { group: SecretGroup; onDelete: ()
             {setKey.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
           </Button>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </GlowCard>
   );
 }

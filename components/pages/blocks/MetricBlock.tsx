@@ -52,8 +52,8 @@ export const MetricBlock = createReactBlockSpec(
       };
 
       return (
-        <div className="w-full max-w-xs rounded-lg border border-border/60 bg-card px-4 py-3">
-          <div className="flex items-baseline gap-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+        <div className="w-full max-w-xs rounded-lg border border-border bg-elev-2 p-3.5">
+          <div className="flex items-baseline gap-1 text-[11px] text-fg-subtle">
             {(!Array.isArray(block.content) || block.content.length === 0) && (
               <span contentEditable={false} className="shrink-0 opacity-60">
                 {label || "Metric"}
@@ -61,7 +61,7 @@ export const MetricBlock = createReactBlockSpec(
             )}
             <div ref={contentRef} className="min-w-0 flex-1" />
           </div>
-          <div contentEditable={false} className="mt-1 flex items-baseline gap-1.5">
+          <div contentEditable={false} className="mt-2 flex items-baseline gap-1.5">
             {editable ? (
               <>
                 <input
@@ -74,7 +74,7 @@ export const MetricBlock = createReactBlockSpec(
                   onKeyDown={(e) => {
                     if (e.key === "Enter") e.currentTarget.blur();
                   }}
-                  className="w-full min-w-0 bg-transparent text-3xl font-semibold tabular-nums text-foreground outline-none placeholder:text-muted-foreground/50"
+                  className="w-full min-w-0 bg-transparent text-2xl font-semibold tracking-tight tabular-nums text-foreground outline-none placeholder:text-fg-subtle/60"
                 />
                 <input
                   value={unitDraft ?? unit ?? ""}
@@ -85,15 +85,15 @@ export const MetricBlock = createReactBlockSpec(
                   onKeyDown={(e) => {
                     if (e.key === "Enter") e.currentTarget.blur();
                   }}
-                  className="w-20 shrink-0 bg-transparent text-right text-sm text-muted-foreground outline-none placeholder:text-muted-foreground/40"
+                  className="w-20 shrink-0 bg-transparent text-right text-xs text-fg-subtle outline-none placeholder:text-fg-subtle/50"
                 />
               </>
             ) : (
               <>
-                <span className="text-3xl font-semibold tabular-nums text-foreground">
+                <span className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">
                   {hasValue ? value.toLocaleString() : "—"}
                 </span>
-                {unit && <span className="text-sm text-muted-foreground">{unit}</span>}
+                {unit && <span className="text-xs text-fg-subtle">{unit}</span>}
               </>
             )}
           </div>

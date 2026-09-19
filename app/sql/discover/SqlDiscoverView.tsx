@@ -368,9 +368,9 @@ function SQLHighlight({ sql }: { sql: string }) {
   let m: RegExpExecArray | null;
   while ((m = pattern.exec(sql)) !== null) {
     if      (m[1]) tokens.push({ text: m[1], cls: "text-ok" });
-    else if (m[2]) tokens.push({ text: m[2], cls: "text-violet-400" });
-    else if (m[3]) tokens.push({ text: m[3], cls: "text-blue-400 font-semibold" });
-    else if (m[4]) tokens.push({ text: m[4], cls: "text-warn" });
+    else if (m[2]) tokens.push({ text: m[2], cls: "text-foreground" });
+    else if (m[3]) tokens.push({ text: m[3], cls: "text-primary" });
+    else if (m[4]) tokens.push({ text: m[4], cls: "text-foreground" });
     else           tokens.push({ text: m[5], cls: "" });
   }
   return <>{tokens.map((t, i) => <span key={i} className={t.cls}>{t.text}</span>)}</>;
@@ -407,29 +407,29 @@ function StructureTab({ table, onDropColumn }: { table: TableDef; onDropColumn: 
             {table.columns.map((col, i) => (
               <tr key={col.name} className="border-b border-border/30 hover:bg-muted/20">
                 <td className="px-3 py-2 text-muted-foreground text-center tabular-nums">{i + 1}</td>
-                <td className="px-3 py-2 font-mono font-medium">
+                <td className="px-3 py-2 font-medium">
                   <div className="flex items-center gap-1.5">
                     {col.isPrimaryKey && <KeyRound className="h-3 w-3 text-warn shrink-0" />}
-                    {col.isForeignKey && !col.isPrimaryKey && <Link2 className="h-3 w-3 text-blue-400 shrink-0" />}
+                    {col.isForeignKey && !col.isPrimaryKey && <Link2 className="h-3 w-3 text-fg-subtle shrink-0" />}
                     {col.name}
                   </div>
                 </td>
-                <td className="px-3 py-2 font-mono text-muted-foreground">{col.type}</td>
+                <td className="px-3 py-2 text-muted-foreground">{col.type}</td>
                 <td className="px-3 py-2">
                   {col.nullable ? <span className="text-muted-foreground/50">YES</span> : <span className="text-error">NO</span>}
                 </td>
-                <td className="px-3 py-2 font-mono text-muted-foreground">
+                <td className="px-3 py-2 text-muted-foreground">
                   {col.defaultValue ?? <span className="italic opacity-30">NULL</span>}
                 </td>
                 <td className="px-3 py-2">
                   <div className="flex gap-1 flex-wrap">
-                    {col.isPrimaryKey && <Badge variant="outline" className="text-[10px] border-warn/50 text-warn h-4 px-1">PK</Badge>}
-                    {col.isForeignKey  && <Badge variant="outline" className="text-[10px] border-blue-500/50 text-blue-400 h-4 px-1">FK</Badge>}
-                    {col.isUnique && !col.isPrimaryKey && <Badge variant="outline" className="text-[10px] border-violet-500/50 text-violet-400 h-4 px-1">UQ</Badge>}
-                    {!col.nullable     && <Badge variant="outline" className="text-[10px] border-error/30 text-error/60 h-4 px-1">NN</Badge>}
+                    {col.isPrimaryKey && <Badge variant="outline" className="text-[11px] border-border-strong text-foreground h-4 px-1">PK</Badge>}
+                    {col.isForeignKey  && <Badge variant="outline" className="text-[11px] border-border text-muted-foreground h-4 px-1">FK</Badge>}
+                    {col.isUnique && !col.isPrimaryKey && <Badge variant="outline" className="text-[11px] border-border text-muted-foreground h-4 px-1">UQ</Badge>}
+                    {!col.nullable     && <Badge variant="outline" className="text-[11px] border-border text-fg-subtle h-4 px-1">NN</Badge>}
                   </div>
                 </td>
-                <td className="px-3 py-2 font-mono text-muted-foreground/60 text-[11px]">
+                <td className="px-3 py-2 text-muted-foreground/60 text-[11px]">
                   {col.references ? `${col.references.table}(${col.references.column})` : ""}
                 </td>
                 <td className="px-2 py-2">
@@ -495,13 +495,13 @@ function EditRowPanel({ row, columns, onSave, onClose }: {
             <div key={col.name}>
               <label className="text-xs text-muted-foreground flex items-center gap-1.5 mb-1">
                 {col.isPrimaryKey && <KeyRound className="h-3 w-3 text-warn" />}
-                {col.isForeignKey && !col.isPrimaryKey && <Link2 className="h-3 w-3 text-blue-400" />}
-                <span className="font-mono">{col.name}</span>
-                <span className="text-muted-foreground/40 text-[10px]">{col.type}</span>
-                {!col.nullable && <span className="text-error text-[10px] font-bold">NN</span>}
+                {col.isForeignKey && !col.isPrimaryKey && <Link2 className="h-3 w-3 text-fg-subtle" />}
+                <span>{col.name}</span>
+                <span className="text-muted-foreground/40 text-[11px]">{col.type}</span>
+                {!col.nullable && <span className="text-error text-[11px] font-bold">NN</span>}
               </label>
               <Input
-                className="h-8 text-xs font-mono"
+                className="h-8 text-xs"
                 placeholder={col.isPrimaryKey ? "(auto)" : (col.defaultValue ?? "NULL")}
                 value={vals[col.name]}
                 onChange={(e) => setVals((p) => ({ ...p, [col.name]: e.target.value }))}
@@ -1006,10 +1006,10 @@ export function SqlDiscoverView({
     header: (
       <div className="flex items-center gap-1.5">
         {col.isPrimaryKey && <KeyRound className="h-3 w-3 text-warn shrink-0" />}
-        {col.isForeignKey && !col.isPrimaryKey && <Link2 className="h-3 w-3 text-blue-400 shrink-0" />}
-        <span className="font-mono">{col.name}</span>
-        <span className="text-muted-foreground/40 font-normal text-[10px]">{col.type}</span>
-        {!col.nullable && <span className="text-error/60 font-bold text-[9px]">NN</span>}
+        {col.isForeignKey && !col.isPrimaryKey && <Link2 className="h-3 w-3 text-fg-subtle shrink-0" />}
+        <span>{col.name}</span>
+        <span className="text-muted-foreground/40 font-normal text-[11px]">{col.type}</span>
+        {!col.nullable && <span className="text-error/60 font-bold text-[11px]">NN</span>}
       </div>
     ),
     onHeaderContextMenu: (e) => {
@@ -1039,7 +1039,7 @@ export function SqlDiscoverView({
         return (
           <input
             ref={cellRef}
-            className="w-full h-7 bg-primary/5 border border-primary outline-none px-1 font-mono text-xs"
+            className="w-full h-7 bg-primary/5 border border-primary outline-none px-1 text-xs tabular-nums"
             value={editValue}
             onChange={(e) => setEditValue(e.target.value)}
             onBlur={() => commitCell(row._rowId, col.name, editValue)}
@@ -1063,7 +1063,7 @@ export function SqlDiscoverView({
         );
       }
       return (
-        <span className={`font-mono ${isNull ? "text-muted-foreground/30 italic" : del ? "line-through text-muted-foreground/50" : ""}`}>
+        <span className={`tabular-nums ${isNull ? "text-muted-foreground/30 italic" : del ? "line-through text-muted-foreground/50" : ""}`}>
           {isNull ? "NULL" : String(v)}
         </span>
       );
@@ -1119,7 +1119,7 @@ export function SqlDiscoverView({
             <div className="relative">
               <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
               <Input
-                className="h-7 pl-6 pr-2 text-xs w-44 bg-background border-border/50 font-mono"
+                className="h-7 pl-6 pr-2 text-xs w-44 bg-background border-border/50"
                 placeholder="Filter rows..."
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
@@ -1131,7 +1131,7 @@ export function SqlDiscoverView({
             {/* Pagination (backend LIMIT / OFFSET) */}
             <ToolbarDivider />
             <select
-              className="h-7 text-xs bg-background border border-border/50 rounded-md px-1.5 text-foreground font-mono shrink-0"
+              className="h-7 text-xs bg-background border border-border/50 rounded-md px-1.5 text-foreground tabular-nums shrink-0"
               value={pageLimit}
               disabled={tableLoading}
               onChange={(e) => loadTable(activeTable, { limit: Number(e.target.value), offset: 0 })}
@@ -1139,7 +1139,7 @@ export function SqlDiscoverView({
             >
               {PAGE_SIZES.map((n) => <option key={n} value={n}>{n} / page</option>)}
             </select>
-            <span className="text-xs text-muted-foreground font-mono shrink-0 tabular-nums px-1">
+            <span className="text-xs text-muted-foreground shrink-0 tabular-nums px-1">
               {rows.length === 0 ? "0" : `${pageOffset + 1}–${pageOffset + rows.length}`}
             </span>
             <Button
@@ -1318,13 +1318,13 @@ export function SqlDiscoverView({
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center justify-between mb-3">
-            <span className="font-medium">Column: <span className="font-mono text-primary">{colEditor.colName}</span></span>
+            <span className="font-medium">Column: <span className="text-primary">{colEditor.colName}</span></span>
             <button onClick={() => setColEditor(null)} className="text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
           </div>
           <div className="space-y-3">
             <div>
               <label className="text-muted-foreground block mb-1">Name</label>
-              <Input className="h-7 text-xs font-mono" value={colEditorData.name ?? ""} onChange={(e) => setColEditorData((p) => ({ ...p, name: e.target.value }))} />
+              <Input className="h-7 text-xs" value={colEditorData.name ?? ""} onChange={(e) => setColEditorData((p) => ({ ...p, name: e.target.value }))} />
             </div>
             <div>
               <label className="text-muted-foreground block mb-1">Type</label>
@@ -1365,8 +1365,8 @@ export function SqlDiscoverView({
               </label>
               {colEditorData.isForeignKey && (
                 <div className="grid grid-cols-2 gap-2">
-                  <Input className="h-7 text-xs font-mono" placeholder="ref table"  value={colEditorData.references?.table  ?? ""} onChange={(e) => setColEditorData((p) => ({ ...p, references: { table: e.target.value, column: p.references?.column ?? "" } }))} />
-                  <Input className="h-7 text-xs font-mono" placeholder="ref column" value={colEditorData.references?.column ?? ""} onChange={(e) => setColEditorData((p) => ({ ...p, references: { table: p.references?.table ?? "", column: e.target.value } }))} />
+                  <Input className="h-7 text-xs" placeholder="ref table"  value={colEditorData.references?.table  ?? ""} onChange={(e) => setColEditorData((p) => ({ ...p, references: { table: e.target.value, column: p.references?.column ?? "" } }))} />
+                  <Input className="h-7 text-xs" placeholder="ref column" value={colEditorData.references?.column ?? ""} onChange={(e) => setColEditorData((p) => ({ ...p, references: { table: p.references?.table ?? "", column: e.target.value } }))} />
                 </div>
               )}
             </div>
@@ -1379,7 +1379,7 @@ export function SqlDiscoverView({
 
       {/* ══ Preview SQL Modal ══ */}
       {previewOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center" onClick={() => setPreviewOpen(false)}>
+        <div className="fixed inset-0 z-50 bg-background/80 flex items-center justify-center" onClick={() => setPreviewOpen(false)}>
           <div className="bg-card border border-border/60 rounded-md shadow-2xl w-[640px] max-h-[70vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-4 py-3 border-b border-border/40 shrink-0">
               <div className="flex items-center gap-2">
@@ -1398,7 +1398,7 @@ export function SqlDiscoverView({
               </div>
             </div>
             <ScrollArea className="flex-1 p-4">
-              <pre className="font-mono text-xs leading-6 whitespace-pre-wrap bg-black/40 rounded p-4">
+              <pre className="font-mono text-xs leading-6 whitespace-pre-wrap bg-elev-2 rounded p-4">
                 <SQLHighlight sql={previewSQL} />
               </pre>
             </ScrollArea>
@@ -1408,20 +1408,20 @@ export function SqlDiscoverView({
 
       {/* ══ Drop Table Dialog ══ */}
       {dropTarget && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center" onClick={() => { setDropTarget(null); setDropConfirm(""); }}>
+        <div className="fixed inset-0 z-50 bg-background/80 flex items-center justify-center" onClick={() => { setDropTarget(null); setDropConfirm(""); }}>
           <div className="bg-card border border-border/60 rounded-md shadow-2xl w-[480px] p-6" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-2 mb-3">
               <AlertTriangle className="h-5 w-5 text-error shrink-0" />
               <h2 className="font-semibold text-sm text-error">Drop Table — Irreversible</h2>
             </div>
             <p className="text-xs text-muted-foreground mb-3">The following SQL will be executed:</p>
-            <div className="bg-black/50 border border-border/40 rounded px-3 py-2 font-mono text-xs text-red-300 mb-4">
+            <div className="bg-error/12 rounded px-3 py-2 font-mono text-xs text-error mb-4">
               DROP TABLE &quot;{dropTarget.schema}&quot;.&quot;{dropTarget.name}&quot;;
             </div>
             <p className="text-xs text-muted-foreground mb-2">
-              Type <span className="font-mono text-foreground">{dropTarget.name}</span> to confirm:
+              Type <span className="text-foreground">{dropTarget.name}</span> to confirm:
             </p>
-            <Input className="h-8 text-xs font-mono mb-4" placeholder={dropTarget.name} value={dropConfirm} onChange={(e) => setDropConfirm(e.target.value)} autoFocus />
+            <Input className="h-8 text-xs mb-4" placeholder={dropTarget.name} value={dropConfirm} onChange={(e) => setDropConfirm(e.target.value)} autoFocus />
             <div className="flex gap-2 justify-end">
               <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => { setDropTarget(null); setDropConfirm(""); }}>Cancel</Button>
               <Button variant="destructive" size="sm" className="h-8 text-xs gap-1.5" disabled={dropConfirm !== dropTarget.name} onClick={() => dropTable(dropTarget.name, dropTarget.schema)}>

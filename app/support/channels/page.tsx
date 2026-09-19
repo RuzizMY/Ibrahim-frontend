@@ -7,9 +7,7 @@ import Link from "next/link";
 import { useState } from "react";
 import {
   Braces,
-  Check,
   Code2,
-  Copy,
   KeyRound,
   Mail,
   MessageCircle,
@@ -23,9 +21,7 @@ import {
   Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -43,6 +39,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { QueryState } from "@/components/api/QueryState";
+import { CopyBlock } from "@/components/telemetry/CopyBlock";
+import { EmptyState, Frame, Meta, Panel, StatusPill } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { API_ORIGIN, isApiError } from "@/lib/api";
 import type { SupportChannel, SupportChannelKind } from "@/lib/api/endpoints/support";
@@ -58,30 +56,7 @@ import {
   useUpdateSupportChannel,
 } from "@/hooks/api/useSupport";
 import { useDataSources } from "@/hooks/api/useDataSources";
-import { CHANNEL_LABEL, timeAgo } from "@/components/support/shared";
-
-function CopyBlock({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="relative">
-      <pre className="overflow-x-auto rounded-md border border-border/60 bg-muted/40 p-3 pr-12 font-mono text-xs">
-        {text}
-      </pre>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="absolute right-2 top-2 h-7 w-7"
-        onClick={() => {
-          void navigator.clipboard.writeText(text);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        }}
-      >
-        {copied ? <Check className="h-3.5 w-3.5 text-ok" /> : <Copy className="h-3.5 w-3.5" />}
-      </Button>
-    </div>
-  );
-}
+import { CHANNEL_LABEL, SupportHeader, timeAgo, useWorkspaceSlug } from "@/components/support/shared";
 
 const EMBED_SNIPPET = (origin: string) => `<script src="${origin}/support-sdk/support.js"></script>
 <script>
@@ -159,63 +134,61 @@ function ChannelCard({
   };
 
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Icon className="h-4 w-4" />
-              {channel.name}
-            </CardTitle>
-            <CardDescription>
-              {CHANNEL_LABEL[channel.kind] ?? channel.kind}
-              {sourceName ? ` · via ${sourceName}` : " · no connector (inbound only)"}
-              {channel.lastEventAt ? ` · last message ${timeAgo(channel.lastEventAt)}` : " · no messages yet"}
-            </CardDescription>
-          </div>
-          <div className="flex items-center gap-2">
-            {/* PLAN_10 Phase 8 — an unsigned door accepts a forged POST as readily
-                as a real delivery, so the state is on the card, not buried in settings */}
-            {channel.signatureVerified === false && (
-              <Badge
-                variant="outline"
-                className="border-warn text-warn"
-                title={`Add ${channel.signingSecretKey} to this channel's connector so inbound deliveries can be verified`}
-              >
-                <ShieldAlert className="mr-1 h-3 w-3" />
-                unsigned
-              </Badge>
-            )}
-            {channel.signatureVerified === true && (
-              <Badge variant="outline" className="border-ok text-ok" title="Inbound deliveries are signature-verified">
-                <ShieldCheck className="mr-1 h-3 w-3" />
-                signed
-              </Badge>
-            )}
-            {channel.enabled ? (
-              <Badge variant="outline" className="border-ok text-ok">
-                enabled
-              </Badge>
-            ) : (
-              <Badge variant="outline" className="border-warn text-warn">
-                disabled
-              </Badge>
-            )}
-          </div>
+    <Panel>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-[13px] font-medium text-foreground">
+            <Icon className="size-4 shrink-0 text-fg-subtle" />
+            <span className="truncate">{channel.name}</span>
+          </p>
+          <Meta
+            className="mt-1 block"
+            parts={[
+              CHANNEL_LABEL[channel.kind] ?? channel.kind,
+              sourceName ? `via ${sourceName}` : "no connector (inbound only)",
+              channel.lastEventAt ? `last message ${timeAgo(channel.lastEventAt)}` : "no messages yet",
+            ]}
+          />
         </div>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <div className="space-y-1">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-medium text-muted-foreground">Inbound webhook URL</p>
-            <button
-              className="text-xs text-primary hover:underline"
-              onClick={() => setShowHint((v) => !v)}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {/* PLAN_10 Phase 8 — an unsigned door accepts a forged POST as readily
+              as a real delivery, so the state is on the card, not buried in settings */}
+          {channel.signatureVerified === false && (
+            <StatusPill
+              status="warn"
+              className="gap-1"
+              title={`Add ${channel.signingSecretKey} to this channel's connector so inbound deliveries can be verified`}
             >
-              {showHint ? "hide setup" : "how to connect"}
-            </button>
-          </div>
-          <CopyBlock text={channel.webhookUrl} />
+              <ShieldAlert className="size-3" />
+              unsigned
+            </StatusPill>
+          )}
+          {channel.signatureVerified === true && (
+            <StatusPill status="ok" className="gap-1" title="Inbound deliveries are signature-verified">
+              <ShieldCheck className="size-3" />
+              signed
+            </StatusPill>
+          )}
+          {channel.enabled ? (
+            <StatusPill status="ok" className="w-[64px] justify-center">
+              enabled
+            </StatusPill>
+          ) : (
+            <StatusPill status="warn" className="w-[64px] justify-center">
+              disabled
+            </StatusPill>
+          )}
+        </div>
+      </div>
+      <div className="mt-3 space-y-3">
+        <div className="space-y-1.5">
+          <CopyBlock label="Inbound webhook URL" text={channel.webhookUrl} />
+          <button
+            className="text-[11px] text-primary hover:underline"
+            onClick={() => setShowHint((v) => !v)}
+          >
+            {showHint ? "hide setup" : "how to connect"}
+          </button>
           {showHint && <p className="text-xs text-muted-foreground">{KIND_HINT[channel.kind]}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -242,7 +215,7 @@ function ChannelCard({
           <Button
             size="sm"
             variant="ghost"
-            className="ml-auto text-muted-foreground hover:text-destructive"
+            className="ml-auto text-fg-subtle hover:text-error"
             disabled={remove.isPending}
             onClick={() =>
               void remove
@@ -250,11 +223,11 @@ function ChannelCard({
                 .catch((err) => toast.error(isApiError(err) ? err.message : "Delete failed"))
             }
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Trash2 className="size-3.5" />
           </Button>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </Panel>
   );
 }
 
@@ -345,7 +318,7 @@ function ConnectChannelDialog({ open, onClose }: { open: boolean; onClose: () =>
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-[11px] text-fg-subtle">
               {compatible.length === 0
                 ? `No ${SUPPORT_CHANNEL_SOURCE_TYPES[kind].join(" / ")} connector yet — add one in Settings, or connect inbound-only now.`
                 : `Compatible types: ${SUPPORT_CHANNEL_SOURCE_TYPES[kind].join(", ")}.`}
@@ -374,151 +347,125 @@ export default function SupportChannelsPage() {
   const sourceName = (id: string | null) =>
     id ? ((sources.data?.items ?? []).find((s) => s.id === id)?.name ?? null) : null;
 
+  const slug = useWorkspaceSlug();
+  const channelItems = channelsQuery.data?.items ?? [];
+
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Channels</h1>
-          <p className="text-sm text-muted-foreground">
-            Doors a support case can come through. Every channel lands in the same inbox.
-          </p>
-        </div>
-        <Button onClick={() => setConnectOpen(true)}>
-          <Plus className="mr-1 h-4 w-4" />
-          Connect channel
-        </Button>
-      </div>
+    <div className="space-y-3 p-6">
+      <SupportHeader
+        eyebrow="support · channels"
+        title="Channels"
+        description="Doors a support case can come through. Every channel lands in the same inbox."
+        actions={
+          <Button size="sm" className="cta" onClick={() => setConnectOpen(true)}>
+            <Plus className="size-4" />
+            Connect channel
+          </Button>
+        }
+      />
 
-      <QueryState
-        isLoading={channelsQuery.isLoading}
-        isError={channelsQuery.isError}
-        error={channelsQuery.error}
-        onRetry={() => channelsQuery.refetch()}
+      <Frame
+        crumbs={[slug, "support", "channels"]}
+        right={<Meta parts={[channelsQuery.data ? `${channelItems.length} connected` : null]} />}
       >
-        {(channelsQuery.data?.items.length ?? 0) > 0 ? (
-          <div className="grid gap-4 lg:grid-cols-2">
-            {(channelsQuery.data?.items ?? []).map((ch) => (
-              <ChannelCard key={ch.id} channel={ch} sourceName={sourceName(ch.sourceId)} />
-            ))}
-          </div>
-        ) : (
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle className="flex items-center gap-2">
-                    <MessageSquare className="h-4 w-4" />
-                    Email · Telegram · Slack · WhatsApp · Teams
-                  </CardTitle>
-                  <CardDescription>
-                    Connect a channel to receive customer messages as cases and reply from the case
-                    view through the original channel. Credentials come from the connectors in
-                    Settings; each channel gets its own inbound webhook URL.
-                  </CardDescription>
-                </div>
-                <Badge variant="outline" className="border-ok text-ok">
-                  available
-                </Badge>
-              </div>
-            </CardHeader>
-          </Card>
-        )}
-      </QueryState>
-
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <Code2 className="h-4 w-4" />
-                Browser SDK
-              </CardTitle>
-              <CardDescription>
-                A floating support button for any website. Captures console output, JavaScript
-                errors, a network summary, page and browser metadata, and an optional screenshot —
-                redacted client-side and again on ingest.
-              </CardDescription>
+        <QueryState
+          isLoading={channelsQuery.isLoading}
+          isError={channelsQuery.isError}
+          error={channelsQuery.error}
+          onRetry={() => channelsQuery.refetch()}
+        >
+          {channelItems.length > 0 ? (
+            <div className="grid gap-3 lg:grid-cols-2">
+              {channelItems.map((ch) => (
+                <ChannelCard key={ch.id} channel={ch} sourceName={sourceName(ch.sourceId)} />
+              ))}
             </div>
-            <Badge variant="outline" className="border-ok text-ok">
-              available
-            </Badge>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <p className="flex items-center gap-1.5 text-sm font-medium">
-              <KeyRound className="h-4 w-4" />
-              1 · Create an ingest token
-            </p>
-            <p className="text-sm text-muted-foreground">
-              In{" "}
-              <Link href="/settings" className="text-primary hover:underline">
-                Settings → API tokens
-              </Link>
-              , create a token with only the <code className="rounded bg-muted px-1">ingest:support</code>{" "}
-              scope. It is write-only: it can open problem reports and nothing else, so it is safe
-              to ship inside customer-facing JavaScript.
-            </p>
-          </div>
+          ) : (
+            <EmptyState
+              icon={<MessageSquare />}
+              title="Email · Telegram · Slack · WhatsApp · Teams"
+              description="Connect a channel to receive customer messages as cases and reply from the case view through the original channel. Credentials come from the connectors in Settings; each channel gets its own inbound webhook URL."
+              action={<StatusPill status="ok">available</StatusPill>}
+            />
+          )}
+        </QueryState>
+      </Frame>
 
-          <div className="space-y-2">
-            <p className="text-sm font-medium">2 · Embed the widget</p>
-            <div className="flex items-start gap-4">
-              <div className="min-w-0 flex-1">
-                <CopyBlock text={EMBED_SNIPPET(origin)} />
+      <Frame
+        crumbs={[slug, "support", "browser sdk"]}
+        right={<StatusPill status="ok">available</StatusPill>}
+      >
+        <p className="flex items-center gap-2 text-[13px] font-medium text-foreground">
+          <Code2 className="size-4 text-fg-subtle" />
+          Browser SDK
+        </p>
+        <p className="text-[13px] text-muted-foreground">
+          A floating support button for any website. Captures console output, JavaScript errors, a
+          network summary, page and browser metadata, and an optional screenshot — redacted
+          client-side and again on ingest.
+        </p>
+
+        <Panel title="1 · Create an ingest token" icon={<KeyRound />}>
+          <p className="text-[13px] text-muted-foreground">
+            In{" "}
+            <Link href="/settings" className="text-primary hover:underline">
+              Settings → API tokens
+            </Link>
+            , create a token with only the{" "}
+            <code className="rounded bg-elev-3 px-1 font-mono text-xs text-foreground">ingest:support</code>{" "}
+            scope. It is write-only: it can open problem reports and nothing else, so it is safe to ship
+            inside customer-facing JavaScript.
+          </p>
+        </Panel>
+
+        <Panel title="2 · Embed the widget">
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <CopyBlock label="index.html" text={EMBED_SNIPPET(origin)} />
+            </div>
+            <div className="hidden w-40 shrink-0 flex-col items-center gap-2 rounded-lg border border-border bg-card p-4 sm:flex">
+              <div className="flex size-[52px] items-center justify-center overflow-hidden rounded-full bg-foreground ring-1 ring-border-strong">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/logo_ibrahim.png"
+                  alt="Support widget button"
+                  className="h-full w-full rounded-full object-cover"
+                />
               </div>
-              <div className="hidden w-40 shrink-0 flex-col items-center gap-2 rounded-lg border border-border/60 bg-muted/30 p-4 sm:flex">
-                <div className="flex h-[52px] w-[52px] items-center justify-center overflow-hidden rounded-full bg-white shadow-lg ring-1 ring-black/10">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src="/logo_ibrahim.png"
-                    alt="Support widget button"
-                    className="h-full w-full rounded-full object-cover"
-                  />
-                </div>
-                <p className="text-center text-[11px] leading-tight text-muted-foreground">
-                  Floating button preview — your logo in a circle frame
-                </p>
-              </div>
+              <p className="text-center text-[11px] leading-tight text-fg-subtle">
+                Floating button preview — your logo in a circle frame
+              </p>
             </div>
           </div>
+        </Panel>
 
-          <div className="space-y-2">
-            <p className="text-sm font-medium">3 · Reports become cases</p>
-            <p className="text-sm text-muted-foreground">
-              Each report opens a case on the <code className="rounded bg-muted px-1">browser_sdk</code>{" "}
-              channel (or appends evidence to an existing one), matches the reporter to a customer
-              by email, and shows up in the{" "}
-              <Link href="/support/inbox" className="text-primary hover:underline">
-                inbox
-              </Link>{" "}
-              with the full technical evidence attached.
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+        <Panel title="3 · Reports become cases">
+          <p className="text-[13px] text-muted-foreground">
+            Each report opens a case on the{" "}
+            <code className="rounded bg-elev-3 px-1 font-mono text-xs text-foreground">browser_sdk</code>{" "}
+            channel (or appends evidence to an existing one), matches the reporter to a customer by
+            email, and shows up in the{" "}
+            <Link href="/support/inbox" className="text-primary hover:underline">
+              inbox
+            </Link>{" "}
+            with the full technical evidence attached.
+          </p>
+        </Panel>
+      </Frame>
 
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <Braces className="h-4 w-4" />
-                REST API
-              </CardTitle>
-              <CardDescription>
-                Post diagnostic reports directly — for native apps, backends, or custom widgets.
-              </CardDescription>
-            </div>
-            <Badge variant="outline" className="border-ok text-ok">
-              available
-            </Badge>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <CopyBlock text={API_SNIPPET} />
-        </CardContent>
-      </Card>
+      <Frame
+        crumbs={[slug, "support", "rest api"]}
+        right={<StatusPill status="ok">available</StatusPill>}
+      >
+        <p className="flex items-center gap-2 text-[13px] font-medium text-foreground">
+          <Braces className="size-4 text-fg-subtle" />
+          REST API
+        </p>
+        <p className="text-[13px] text-muted-foreground">
+          Post diagnostic reports directly — for native apps, backends, or custom widgets.
+        </p>
+        <CopyBlock label="curl" text={API_SNIPPET} />
+      </Frame>
 
       <ConnectChannelDialog open={connectOpen} onClose={() => setConnectOpen(false)} />
     </div>

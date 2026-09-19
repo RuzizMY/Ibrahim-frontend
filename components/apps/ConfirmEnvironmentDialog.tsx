@@ -59,7 +59,7 @@ export function ConfirmEnvironmentDialog({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <TriangleAlert className="h-4 w-4 text-warn" />
+            <TriangleAlert className="size-4 text-warn" />
             {title}
           </DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -67,7 +67,7 @@ export function ConfirmEnvironmentDialog({
 
         <div className="space-y-2">
           <Label htmlFor="confirm-environment" className="text-xs">
-            Type <span className="font-mono text-foreground">{environment.name}</span> to confirm
+            Type <span className="font-medium text-foreground">{environment.name}</span> to confirm
           </Label>
           <Input
             id="confirm-environment"
@@ -83,7 +83,7 @@ export function ConfirmEnvironmentDialog({
             Cancel
           </Button>
           <Button disabled={!matches || pending} onClick={() => onConfirm(typed)}>
-            {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {pending && <Loader2 className="size-3.5 animate-spin" />}
             {confirmLabel}
           </Button>
         </DialogFooter>

@@ -82,9 +82,9 @@ function Row({
       onMouseEnter={onHover}
       onClick={onSelect}
       className={cn(
-        "flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left",
+        "flex w-full items-center gap-3 rounded-md px-2 py-2 text-left transition-colors duration-200",
         disabled && "cursor-not-allowed opacity-50",
-        !disabled && (active ? "bg-accent" : "hover:bg-accent/50"),
+        !disabled && (active ? "bg-elev-3" : "hover:bg-elev-3"),
       )}
     >
       {children}
@@ -225,24 +225,24 @@ export function CommitPickerDialog({
       <DialogContent className="max-w-2xl p-0">
         <DialogTitle className="sr-only">Reference a commit</DialogTitle>
 
-        <div className="flex items-center gap-1 border-b border-border/60 px-3 py-2 text-xs text-muted-foreground">
+        <div className="flex h-9 items-center gap-1 border-b border-border px-3 text-xs text-fg-subtle">
           <button
             type="button"
             onClick={() => {
               setApp(null);
               goto("app");
             }}
-            className={cn("rounded px-1 py-0.5", step !== "app" && "hover:bg-accent hover:text-foreground")}
+            className={cn("rounded px-1 py-0.5 transition-colors", step === "app" ? "text-muted-foreground" : "hover:bg-elev-3 hover:text-foreground")}
           >
             Applications
           </button>
           {app && (
             <>
-              <ChevronRight className="h-3 w-3" />
+              <ChevronRight className="size-3 text-fg-subtle/60" />
               <button
                 type="button"
                 onClick={() => goto("branch")}
-                className={cn("rounded px-1 py-0.5", step === "commit" && "hover:bg-accent hover:text-foreground")}
+                className={cn("rounded px-1 py-0.5 transition-colors", step === "commit" ? "hover:bg-elev-3 hover:text-foreground" : "text-muted-foreground")}
               >
                 {app.name}
               </button>
@@ -250,14 +250,14 @@ export function CommitPickerDialog({
           )}
           {step === "commit" && branch && (
             <>
-              <ChevronRight className="h-3 w-3" />
-              <span className="px-1 py-0.5 font-mono text-foreground">{branch}</span>
+              <ChevronRight className="size-3 text-fg-subtle/60" />
+              <span className="px-1 py-0.5 text-muted-foreground">{branch}</span>
             </>
           )}
         </div>
 
         <div className="flex items-center gap-2 border-b border-border px-3">
-          <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <Search className="size-4 shrink-0 text-fg-subtle" />
           <Input
             autoFocus
             value={filter}
@@ -271,9 +271,9 @@ export function CommitPickerDialog({
         <div className="max-h-96 overflow-y-auto p-2">
           {step === "app" && (
             <>
-              {apps.isLoading && <p className="px-2 py-6 text-center text-sm text-muted-foreground">Loading…</p>}
+              {apps.isLoading && <p className="px-2 py-6 text-center text-[13px] text-fg-subtle">Loading…</p>}
               {!apps.isLoading && shownApps.length === 0 && (
-                <p className="px-2 py-6 text-center text-sm text-muted-foreground">No applications match.</p>
+                <p className="px-2 py-6 text-center text-[13px] text-fg-subtle">No applications match.</p>
               )}
               {shownApps.map((a, i) => (
                 <Row
@@ -285,10 +285,10 @@ export function CommitPickerDialog({
                   onSelect={() => chooseApp(a)}
                   onHover={() => appKeys.setActive(i)}
                 >
-                  <Package className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <Package className="size-4 shrink-0 text-fg-subtle" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm text-foreground">{a.name}</span>
-                    <span className="block truncate text-xs text-muted-foreground">
+                    <span className="block truncate text-[13px] text-foreground">{a.name}</span>
+                    <span className="block truncate tabular-nums text-[11px] text-fg-subtle">
                       {a.projectId ? (a.repo?.repo ?? "connected repository") : "no repository connected"}
                     </span>
                   </span>
@@ -299,9 +299,9 @@ export function CommitPickerDialog({
 
           {step === "branch" && (
             <>
-              {branches.isLoading && <p className="px-2 py-6 text-center text-sm text-muted-foreground">Loading…</p>}
+              {branches.isLoading && <p className="px-2 py-6 text-center text-[13px] text-fg-subtle">Loading…</p>}
               {!branches.isLoading && shownBranches.length === 0 && (
-                <p className="px-2 py-6 text-center text-sm text-muted-foreground">No branches match.</p>
+                <p className="px-2 py-6 text-center text-[13px] text-fg-subtle">No branches match.</p>
               )}
               {shownBranches.map((name, i) => (
                 <Row
@@ -310,10 +310,10 @@ export function CommitPickerDialog({
                   onSelect={() => chooseBranch(name)}
                   onHover={() => branchKeys.setActive(i)}
                 >
-                  <GitBranch className="h-4 w-4 shrink-0 text-muted-foreground" />
-                  <span className="flex-1 truncate font-mono text-sm text-foreground">{name}</span>
+                  <GitBranch className="size-4 shrink-0 text-fg-subtle" />
+                  <span className="flex-1 truncate text-[13px] text-foreground">{name}</span>
                   {name === (app?.repo?.defaultBranch ?? "main") && (
-                    <span className="shrink-0 text-xs text-muted-foreground">default</span>
+                    <span className="shrink-0 text-[11px] text-fg-subtle">default</span>
                   )}
                 </Row>
               ))}
@@ -322,14 +322,14 @@ export function CommitPickerDialog({
 
           {step === "commit" && (
             <>
-              {commits.isLoading && <p className="px-2 py-6 text-center text-sm text-muted-foreground">Loading…</p>}
+              {commits.isLoading && <p className="px-2 py-6 text-center text-[13px] text-fg-subtle">Loading…</p>}
               {commits.error && (
-                <p className="px-2 py-6 text-center text-sm text-destructive">
+                <p className="px-2 py-6 text-center text-[13px] text-error">
                   Could not read commits from the provider.
                 </p>
               )}
               {!commits.isLoading && !commits.error && shownCommits.length === 0 && (
-                <p className="px-2 py-6 text-center text-sm text-muted-foreground">
+                <p className="px-2 py-6 text-center text-[13px] text-fg-subtle">
                   {/* the endpoint has no search, so say what was actually searched */}
                   {needle
                     ? `No match in the last ${COMMIT_PAGE} commits on ${branch}.`
@@ -343,17 +343,17 @@ export function CommitPickerDialog({
                   onSelect={() => chooseCommit(c)}
                   onHover={() => commitKeys.setActive(i)}
                 >
-                  <GitCommitHorizontal className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <GitCommitHorizontal className="size-4 shrink-0 text-fg-subtle" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm text-foreground">{c.message || c.shortSha}</span>
-                    <span className="block truncate text-xs text-muted-foreground">
-                      <span className="font-mono">{c.shortSha}</span> · {c.author} · {timeAgo(c.date)}
+                    <span className="block truncate text-[13px] text-foreground">{c.message || c.shortSha}</span>
+                    <span className="block truncate tabular-nums text-[11px] text-fg-subtle">
+                      <span>{c.shortSha}</span> · {c.author} · {timeAgo(c.date)}
                     </span>
                   </span>
                   {c.run ? (
                     <RunStatusBadge status={c.run.status} />
                   ) : (
-                    <span className="shrink-0 text-xs text-muted-foreground">no build</span>
+                    <span className="shrink-0 text-[11px] text-fg-subtle">no build</span>
                   )}
                 </Row>
               ))}

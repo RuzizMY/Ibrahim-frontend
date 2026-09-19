@@ -80,7 +80,7 @@ export function BoardView() {
               key={lane.id}
               aria-label={lane.label}
               className={cn(
-                "flex w-64 shrink-0 flex-col gap-1.5 rounded-lg bg-muted/25 p-1.5",
+                "flex w-64 shrink-0 flex-col gap-1.5 rounded-lg bg-elev-2 p-1.5",
                 overLane === lane.id && drag?.fromLane !== lane.id && "ring-2 ring-primary/50",
               )}
               onDragOver={(e) => {
@@ -112,7 +112,7 @@ export function BoardView() {
                   <button
                     type="button"
                     aria-label={`New row in ${lane.label}`}
-                    className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                    className="rounded p-0.5 text-muted-foreground hover:bg-elev-3 hover:text-foreground"
                     onClick={() => {
                       const v = valueForNewInLane(groupBy, lane.id);
                       void actions.createRow(v === undefined ? {} : { [groupBy.id]: v });
@@ -137,7 +137,7 @@ export function BoardView() {
                     setOverLane(null);
                   }}
                   className={cn(
-                    "rounded-md border border-border/60 bg-card p-2 pr-12 shadow-xs",
+                    "rounded-md border border-border bg-card p-2 pr-12",
                     editable && "cursor-grab active:cursor-grabbing",
                     drag?.rowId === row.id && "opacity-50",
                   )}
@@ -156,7 +156,7 @@ export function BoardView() {
               {editable && (
                 <button
                   type="button"
-                  className="flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                  className="flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground hover:bg-elev-3 hover:text-foreground"
                   onClick={() => {
                     const v = valueForNewInLane(groupBy, lane.id);
                     void actions.createRow(v === undefined ? {} : { [groupBy.id]: v });

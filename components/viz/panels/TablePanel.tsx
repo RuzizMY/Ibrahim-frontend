@@ -89,14 +89,14 @@ export function TablePanel({ dataset, config, height, controls, onMarkClick }: P
     <div className="flex h-full flex-col" style={{ minHeight: 80 }}>
       <div className="min-h-0 flex-1 overflow-auto">
         <Table>
-          <TableHeader className="sticky top-0 z-10 bg-card">
+          <TableHeader className="sticky top-0 z-10 bg-elev-2">
             <TableRow>
               {columns.map((column) => (
                 <TableHead
                   key={column.key}
                   onClick={() => onSort(column.key)}
                   className={cn(
-                    "cursor-pointer select-none whitespace-nowrap text-xs hover:text-foreground",
+                    "cursor-pointer select-none whitespace-nowrap text-[11px] font-normal text-fg-subtle transition-colors hover:text-foreground",
                     column.kind === "metric" && "text-right",
                   )}
                 >
@@ -104,9 +104,9 @@ export function TablePanel({ dataset, config, height, controls, onMarkClick }: P
                     {column.label}
                     {sort?.key === column.key &&
                       (sort.direction === "asc" ? (
-                        <ArrowUp className="h-3 w-3" />
+                        <ArrowUp className="size-3" />
                       ) : (
-                        <ArrowDown className="h-3 w-3" />
+                        <ArrowDown className="size-3" />
                       ))}
                   </span>
                 </TableHead>
@@ -127,15 +127,18 @@ export function TablePanel({ dataset, config, height, controls, onMarkClick }: P
                   }
                 }}
                 className={cn(
-                  table.striped && index % 2 === 1 && "bg-muted/30",
+                  "border-border",
+                  table.striped && index % 2 === 1 && "bg-elev-2/60",
                   onMarkClick && "cursor-pointer",
                 )}
               >
-                {columns.map((column) => (
+                {columns.map((column, ci) => (
                   <TableCell
                     key={column.key}
                     className={cn(
                       "text-xs",
+                      // First column is the row's name; the rest are its values.
+                      ci === 0 ? "text-foreground" : "text-muted-foreground",
                       table.wrap ? "whitespace-normal" : "max-w-[280px] truncate whitespace-nowrap",
                       column.kind === "metric" && "text-right tabular-nums",
                     )}
@@ -150,11 +153,11 @@ export function TablePanel({ dataset, config, height, controls, onMarkClick }: P
         {rows.length === 0 && <PanelMessage text="No rows." height={80} />}
       </div>
 
-      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border pt-2 text-[11px] text-muted-foreground">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border pt-2 tabular-nums text-[11px] text-fg-subtle">
         <span className="truncate">
           {controls?.loading ? (
             <span className="inline-flex items-center gap-1">
-              <Loader2 className="h-3 w-3 animate-spin" /> loading
+              <Loader2 className="size-3 animate-spin" /> loading
             </span>
           ) : (
             <>
@@ -169,17 +172,17 @@ export function TablePanel({ dataset, config, height, controls, onMarkClick }: P
             type="button"
             disabled={!canBack}
             onClick={() => goto(Math.max(offset - pageSize, 0))}
-            className="cursor-pointer rounded-md border border-border p-1 transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+            className="cursor-pointer rounded-md border border-border p-1 text-muted-foreground transition-colors duration-200 hover:border-border-strong hover:bg-elev-3 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <ChevronLeft className="h-3 w-3" />
+            <ChevronLeft className="size-3" />
           </button>
           <button
             type="button"
             disabled={!hasMore}
             onClick={() => goto(offset + pageSize)}
-            className="cursor-pointer rounded-md border border-border p-1 transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+            className="cursor-pointer rounded-md border border-border p-1 text-muted-foreground transition-colors duration-200 hover:border-border-strong hover:bg-elev-3 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <ChevronRight className="h-3 w-3" />
+            <ChevronRight className="size-3" />
           </button>
         </span>
       </div>

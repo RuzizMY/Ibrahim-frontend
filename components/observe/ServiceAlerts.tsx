@@ -5,8 +5,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Frame, Meta, Pill, StatusPill, statusTone, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,7 +24,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   Activity,
-  AlertTriangle,
   Bell,
   BellOff,
   CheckCircle2,
@@ -58,16 +56,17 @@ import type { MonitoredService } from "@/lib/api/endpoints/observe";
 import type { Severity } from "@/lib/api/types";
 import { AlertRuleSheet } from "./AlertRuleSheet";
 
-const severityTone: Record<Severity, string> = {
-  critical: "border-destructive text-destructive",
-  warning: "border-warn text-warn",
-  info: "border-primary text-primary",
+const severityTone: Record<Severity, Status> = {
+  critical: "error",
+  warning: "warn",
+  info: "info",
 };
 
-const stateTone: Record<string, string> = {
-  ok: "border-ok text-ok",
-  pending: "border-warn text-warn",
-  firing: "border-destructive text-destructive",
+const stateTone: Record<string, Status> = {
+  ok: "ok",
+  warning: "warn",
+  pending: "warn",
+  firing: "error",
 };
 
 function relTime(iso: string | null): string {
@@ -201,38 +200,30 @@ export function ServiceAlerts({ service }: { service: MonitoredService }) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {/* ── Open alerts ── */}
       {openAlerts.length > 0 && (
-        <Card className="border-destructive/40">
-          <CardContent className="p-4 space-y-2">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-destructive" />
-              <span className="text-sm font-semibold">
-                {openAlerts.length} open alert{openAlerts.length > 1 ? "s" : ""}
-              </span>
-            </div>
+        <Frame
+          crumbs={[service.name, "alerts", "open"]}
+          right={<StatusPill status="error">{openAlerts.length} open</StatusPill>}
+        >
+          <ul className="-mx-1">
             {openAlerts.map((alert) => (
-              <div
+              <li
                 key={alert.id}
-                className="flex items-center gap-3 rounded-lg border border-border/60 bg-muted/20 p-3"
+                className="flex min-h-[52px] flex-wrap items-center gap-3 border-b border-border px-1 py-2 last:border-b-0"
               >
-                <Badge variant="outline" className={cn("text-[10px] h-5", severityTone[alert.severity])}>
+                <StatusPill status={severityTone[alert.severity]} className="w-[74px] justify-center">
                   {alert.severity}
-                </Badge>
-                <span className="text-sm font-medium truncate flex-1">{ruleName(alert.ruleId)}</span>
-                <span className="text-xs text-muted-foreground tabular-nums shrink-0">
-                  {alert.value} vs {alert.threshold}
-                </span>
-                <span className="text-xs text-muted-foreground shrink-0 flex items-center gap-1">
-                  <Clock className="h-3 w-3" />
-                  {relTime(alert.triggeredAt)}
-                </span>
+                </StatusPill>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs text-foreground">{ruleName(alert.ruleId)}</p>
+                  <Meta parts={[`${alert.value} vs ${alert.threshold}`, relTime(alert.triggeredAt)]} />
+                </div>
                 {alert.status === "active" && (
                   <Button
                     variant="outline"
-                    size="sm"
-                    className="h-7 text-xs"
+                    size="xs"
                     disabled={ack.isPending}
                     onClick={async () => {
                       try {
@@ -248,8 +239,7 @@ export function ServiceAlerts({ service }: { service: MonitoredService }) {
                 )}
                 <Button
                   variant="ghost"
-                  size="sm"
-                  className="h-7 text-xs"
+                  size="xs"
                   disabled={resolve.isPending}
                   onClick={async () => {
                     try {
@@ -262,75 +252,69 @@ export function ServiceAlerts({ service }: { service: MonitoredService }) {
                 >
                   Resolve
                 </Button>
-              </div>
+              </li>
             ))}
-          </CardContent>
-        </Card>
+          </ul>
+        </Frame>
       )}
 
       {/* ── Rules ── */}
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h2 className="text-sm font-semibold">Alert rules</h2>
-          <p className="text-xs text-muted-foreground">
-            Each rule watches one metric of {service.name} and notifies the integrations you choose.
-          </p>
-        </div>
-        <Button size="sm" className="h-8 text-xs" onClick={openNew} disabled={metricCount === 0}>
-          <Plus className="h-3.5 w-3.5 mr-1" />
-          New rule
-        </Button>
-      </div>
-
-      <QueryState
-        isLoading={rulesQuery.isLoading}
-        isError={rulesQuery.isError}
-        error={rulesQuery.error}
-        isEmpty={rules.length === 0}
-        onRetry={() => rulesQuery.refetch()}
-        emptyIcon={Bell}
-        emptyTitle="No alert rules yet"
-        emptyText={
-          metricCount === 0
-            ? "Map a metric on this service first — a rule needs something to watch."
-            : "Add a rule to be told when a metric crosses a threshold."
+      <Frame
+        crumbs={[service.name, "alert rules"]}
+        right={
+          <>
+            <Meta parts={[`${rules.length} rule${rules.length === 1 ? "" : "s"}`]} />
+            <Button size="xs" onClick={openNew} disabled={metricCount === 0}>
+              <Plus className="size-3" />
+              New rule
+            </Button>
+          </>
         }
       >
-        <div className="space-y-3">
-          {rules.map((rule) => {
-            const state = rule.state?.status ?? "ok";
-            const isMetricRule = rule.condition.query.kind === "metric";
-            return (
-              <Card key={rule.id} className={cn(!rule.enabled && "opacity-60")}>
-                <CardContent className="p-4 space-y-3">
+        <p className="text-[13px] text-muted-foreground">
+          Each rule watches one metric of {service.name} and notifies the integrations you choose.
+        </p>
+
+        <QueryState
+          isLoading={rulesQuery.isLoading}
+          isError={rulesQuery.isError}
+          error={rulesQuery.error}
+          isEmpty={rules.length === 0}
+          onRetry={() => rulesQuery.refetch()}
+          emptyIcon={Bell}
+          emptyTitle="No alert rules yet"
+          emptyText={
+            metricCount === 0
+              ? "Map a metric on this service first — a rule needs something to watch."
+              : "Add a rule to be told when a metric crosses a threshold."
+          }
+        >
+          <div className="space-y-3">
+            {rules.map((rule) => {
+              const state = rule.state?.status ?? "ok";
+              const isMetricRule = rule.condition.query.kind === "metric";
+              return (
+                <div
+                  key={rule.id}
+                  className={cn(
+                    "space-y-3 rounded-lg border border-border bg-elev-2 p-3.5",
+                    !rule.enabled && "opacity-60",
+                  )}
+                >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 space-y-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-semibold truncate">{rule.name}</span>
-                        <Badge
-                          variant="outline"
-                          className={cn("text-[10px] h-5", severityTone[rule.severity])}
-                        >
-                          {rule.severity}
-                        </Badge>
-                        <Badge
-                          variant="outline"
-                          className={cn("text-[10px] h-5", stateTone[state] ?? "border-border/60")}
-                        >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="truncate text-xs font-medium text-foreground">{rule.name}</span>
+                        <StatusPill status={severityTone[rule.severity]}>{rule.severity}</StatusPill>
+                        <StatusPill status={stateTone[state] ?? "neutral"}>
                           {state === "firing" ? "firing" : state === "pending" ? "pending" : "ok"}
-                        </Badge>
-                        {!rule.enabled && (
-                          <Badge variant="outline" className="text-[10px] h-5 border-border/60 text-muted-foreground">
-                            paused
-                          </Badge>
-                        )}
+                        </StatusPill>
+                        {!rule.enabled && <StatusPill status="neutral">paused</StatusPill>}
                         {!isMetricRule && (
-                          <Badge variant="outline" className="text-[10px] h-5 border-border/60 text-muted-foreground">
-                            {rule.condition.query.kind} query
-                          </Badge>
+                          <Pill className="px-2 py-0 text-[11px]">{rule.condition.query.kind} query</Pill>
                         )}
                       </div>
-                      <code className="block text-xs font-mono text-muted-foreground truncate">
+                      <code className="block truncate font-mono text-xs text-muted-foreground">
                         {conditionSummary(rule)}
                         {rule.condition.forDuration && rule.condition.forDuration !== "0s"
                           ? ` for ${rule.condition.forDuration}`
@@ -338,50 +322,42 @@ export function ServiceAlerts({ service }: { service: MonitoredService }) {
                         {` · every ${rule.condition.evaluateEvery}`}
                       </code>
                       {rule.description && (
-                        <p className="text-xs text-muted-foreground/80">{rule.description}</p>
+                        <p className="text-[13px] text-muted-foreground">{rule.description}</p>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex shrink-0 items-center gap-1">
                       <Button
                         variant="outline"
-                        size="sm"
-                        className="h-7 text-xs"
+                        size="xs"
                         onClick={() => runTest(rule)}
                         disabled={test.isPending}
                       >
                         {test.isPending ? (
-                          <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                          <Loader2 className="size-3 animate-spin" />
                         ) : (
-                          <Wand2 className="h-3 w-3 mr-1" />
+                          <Wand2 className="size-3" />
                         )}
                         Test
                       </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-7 text-xs"
-                        onClick={() => openEdit(rule)}
-                      >
-                        <Pencil className="h-3 w-3 mr-1" />
+                      <Button variant="outline" size="xs" onClick={() => openEdit(rule)}>
+                        <Pencil className="size-3" />
                         Edit
                       </Button>
                       <DropdownMenu>
-                        <DropdownMenuTrigger
-                          render={<Button variant="ghost" size="icon" className="h-7 w-7" />}
-                        >
-                          <MoreVertical className="h-3.5 w-3.5" />
+                        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-xs" />}>
+                          <MoreVertical className="size-3.5" />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-44">
                           <DropdownMenuItem onClick={() => toggleEnabled(rule)}>
                             {rule.enabled ? (
                               <>
-                                <Pause className="h-3.5 w-3.5 mr-2" />
+                                <Pause className="mr-2 size-3.5" />
                                 Pause rule
                               </>
                             ) : (
                               <>
-                                <Play className="h-3.5 w-3.5 mr-2" />
+                                <Play className="mr-2 size-3.5" />
                                 Resume rule
                               </>
                             )}
@@ -389,9 +365,9 @@ export function ServiceAlerts({ service }: { service: MonitoredService }) {
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
                             onClick={() => setDeleting(rule)}
-                            className="text-destructive data-highlighted:text-destructive"
+                            className="text-error data-highlighted:text-error"
                           >
-                            <Trash2 className="h-3.5 w-3.5 mr-2" />
+                            <Trash2 className="mr-2 size-3.5" />
                             Delete rule
                           </DropdownMenuItem>
                         </DropdownMenuContent>
@@ -399,85 +375,87 @@ export function ServiceAlerts({ service }: { service: MonitoredService }) {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 flex-wrap text-[11px] text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-fg-subtle">
                     <span className="flex items-center gap-1">
-                      <Activity className="h-3 w-3" />
+                      <Activity className="size-3" />
                       last value{" "}
-                      <span className="font-mono text-foreground/80">
-                        {rule.state?.lastValue ?? "—"}
-                      </span>
+                      <span className="tabular-nums text-foreground">{rule.state?.lastValue ?? "—"}</span>
                     </span>
                     <span className="flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
+                      <Clock className="size-3" />
                       checked {relTime(rule.state?.lastEvaluatedAt ?? null)}
                     </span>
                     {rule.channels.length > 0 ? (
                       <span className="flex items-center gap-1">
-                        <Bell className="h-3 w-3" />
+                        <Bell className="size-3" />
                         {rule.channels.map((c) => sourceName(c.sourceId)).join(", ")}
                         {rule.channels.some((c) => c.template) && " · custom message"}
                       </span>
                     ) : (
                       <span className="flex items-center gap-1 text-warn">
-                        <BellOff className="h-3 w-3" />
+                        <BellOff className="size-3" />
                         no integration
                       </span>
                     )}
-                    {rule.escalation && (
-                      <span>escalates after {rule.escalation.afterMinutes}m</span>
-                    )}
+                    {rule.escalation && <span>escalates after {rule.escalation.afterMinutes}m</span>}
                     {rule.autoResolve && (
                       <span className="flex items-center gap-1">
-                        <CheckCircle2 className="h-3 w-3" />
+                        <CheckCircle2 className="size-3" />
                         auto-resolves
                       </span>
                     )}
                   </div>
 
                   {rule.state?.lastError && (
-                    <p className="text-[11px] text-destructive break-all">
+                    <p className="break-all rounded-md bg-error/12 px-2.5 py-2 text-[11px] text-error">
                       Last evaluation error: {rule.state.lastError}
                     </p>
                   )}
                   {testResult[rule.id] && (
-                    <p className="text-[11px] text-muted-foreground">
-                      Test: <span className="font-mono">{testResult[rule.id]}</span>
+                    <p className="text-[11px] text-fg-subtle">
+                      Test: <span className="tabular-nums text-muted-foreground">{testResult[rule.id]}</span>
                     </p>
                   )}
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      </QueryState>
+                </div>
+              );
+            })}
+          </div>
+        </QueryState>
+      </Frame>
 
       {/* ── History ── */}
       {serviceAlerts.length > 0 && (
-        <Card>
-          <CardContent className="p-4 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold">Alert history</span>
-              <Link href="/alerts" className="text-xs text-primary hover:underline">
-                All alerts
-              </Link>
-            </div>
+        <Frame
+          crumbs={[service.name, "alert history"]}
+          right={
+            <Link href="/alerts" className="text-[11px] text-primary hover:underline">
+              All alerts
+            </Link>
+          }
+        >
+          <ul className="-mx-1">
             {serviceAlerts.slice(0, 10).map((alert) => (
-              <div
+              <li
                 key={alert.id}
-                className="flex items-center gap-3 rounded-lg border border-border/60 bg-muted/20 p-2.5"
+                className="flex h-9 items-center gap-3 border-b border-border px-1 text-xs last:border-b-0"
               >
-                <Badge variant="outline" className={cn("text-[10px] h-5", severityTone[alert.severity])}>
+                <StatusPill status={severityTone[alert.severity]} className="w-[74px] justify-center">
                   {alert.severity}
-                </Badge>
-                <span className="text-xs font-medium truncate flex-1">{ruleName(alert.ruleId)}</span>
-                <span className="text-[11px] text-muted-foreground">{alert.status}</span>
-                <span className="text-[11px] text-muted-foreground tabular-nums">
+                </StatusPill>
+                <span className="flex-1 truncate text-foreground">{ruleName(alert.ruleId)}</span>
+                <StatusPill
+                  status={alert.status === "active" ? "error" : statusTone(alert.status)}
+                  className="hidden w-[74px] justify-center sm:inline-flex"
+                >
+                  {alert.status}
+                </StatusPill>
+                <span className="w-16 text-right tabular-nums text-[11px] text-fg-subtle">
                   {relTime(alert.triggeredAt)}
                 </span>
-              </div>
+              </li>
             ))}
-          </CardContent>
-        </Card>
+          </ul>
+        </Frame>
       )}
 
       <AlertRuleSheet

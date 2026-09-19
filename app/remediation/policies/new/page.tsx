@@ -7,22 +7,24 @@
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 
+import { Eyebrow } from "@/components/ops";
 import { PolicyForm } from "@/components/remediation/PolicyForm";
 
 export default function NewPolicyPage() {
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-3 p-6">
       <Link
         href="/remediation"
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        className="inline-flex items-center gap-1 text-xs text-fg-subtle transition-colors hover:text-foreground"
       >
-        <ChevronLeft className="h-4 w-4" />
+        <ChevronLeft className="size-3.5" />
         Remediation
       </Link>
 
-      <div className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight">New remediation policy</h1>
-        <p className="text-sm text-muted-foreground">
+      <div className="pb-3">
+        <Eyebrow>automation · auto-fix</Eyebrow>
+        <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">New remediation policy</h1>
+        <p className="mt-1 text-[13px] text-muted-foreground">
           Starts in shadow mode — it will log everything it would have done and issue nothing until
           you turn that off.
         </p>

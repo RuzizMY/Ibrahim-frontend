@@ -15,13 +15,13 @@ export function TableView({ config, rows, schema, editable, onOpen }: ViewBodyPr
     : [{ key: "", rows }];
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-max border-collapse text-sm">
+    <div className="overflow-x-auto rounded-md">
+      <table className="w-full min-w-max border-collapse text-[13px]">
         <thead>
-          <tr className="border-b border-border/60 text-left text-xs text-muted-foreground">
-            <th className="px-3 py-2 font-medium">Name</th>
+          <tr className="border-b border-border bg-elev-2 text-left text-[11px] text-fg-subtle">
+            <th className="px-3 py-2 font-normal">Name</th>
             {columns.map((c) => (
-              <th key={c} className="px-3 py-2 font-medium">
+              <th key={c} className="px-3 py-2 font-normal">
                 {humanize(c)}
               </th>
             ))}
@@ -30,10 +30,10 @@ export function TableView({ config, rows, schema, editable, onOpen }: ViewBodyPr
         {groups.map((g) => (
           <tbody key={g.key || "∅"}>
             {config.groupBy && (
-              <tr className="bg-muted/30">
+              <tr className="bg-elev-2">
                 <td colSpan={columns.length + 1} className="px-3 py-1.5 text-xs font-medium text-muted-foreground">
                   {g.key || `No ${humanize(config.groupBy).toLowerCase()}`}
-                  <span className="ml-2 text-muted-foreground/60">{g.rows.length}</span>
+                  <span className="ml-2 tabular-nums text-fg-subtle">{g.rows.length}</span>
                 </td>
               </tr>
             )}
@@ -41,12 +41,12 @@ export function TableView({ config, rows, schema, editable, onOpen }: ViewBodyPr
               <tr
                 key={row.id}
                 onClick={() => onOpen(row.id)}
-                className="cursor-pointer border-b border-border/40 hover:bg-accent/40"
+                className="cursor-pointer border-b border-border transition-colors last:border-b-0 hover:bg-elev-3"
               >
                 <td className="max-w-80 px-3 py-2">
                   <span className="flex items-center gap-2">
                     <RowIcon icon={row.icon} />
-                    <span className="truncate font-medium text-foreground">{row.title || "Untitled"}</span>
+                    <span className="truncate text-foreground">{row.title || "Untitled"}</span>
                   </span>
                 </td>
                 {columns.map((c) => (

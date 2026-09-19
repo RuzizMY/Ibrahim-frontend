@@ -81,7 +81,7 @@ export function AppTabs({ appId }: { appId: string }) {
 
   return (
     <div className="space-y-2">
-      <nav className="app-type -mx-1 flex items-center gap-0.5 overflow-x-auto border-b border-border/60 px-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+      <nav className="app-type -mx-1 flex items-center gap-0.5 overflow-x-auto border-b border-border px-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
         {GROUPS.map((group) => {
           const active = group === activeGroup;
           const Icon = group.icon;
@@ -90,13 +90,13 @@ export function AppTabs({ appId }: { appId: string }) {
               key={group.label}
               href={href(group.segments[0]!.segment)}
               className={cn(
-                "relative -mb-px inline-flex shrink-0 items-center gap-2 rounded-t-lg border-b-2 px-3.5 py-2.5 text-[13px] font-medium transition-colors",
+                "relative -mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-[13px] font-medium transition-colors duration-200",
                 active
                   ? "border-primary text-foreground"
-                  : "border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                  : "border-transparent text-fg-subtle hover:text-foreground",
               )}
             >
-              <Icon className={cn("h-4 w-4", active ? "text-primary" : "opacity-80")} />
+              <Icon className={cn("size-4", active ? "text-foreground" : "text-fg-subtle")} />
               {group.label}
             </Link>
           );
@@ -106,16 +106,16 @@ export function AppTabs({ appId }: { appId: string }) {
       {/* Only a group with somewhere else to go gets a second row — a lone tab
           would render a row of one, which reads as a control that does nothing. */}
       {activeGroup.segments.length > 1 && (
-        <nav className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+        <nav className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
           {activeGroup.segments.map((s) => (
             <Link
               key={s.segment}
               href={href(s.segment)}
               className={cn(
-                "shrink-0 rounded-full px-3 py-1 text-xs transition-colors",
+                "shrink-0 rounded-md px-2 py-1 text-xs transition-colors duration-200",
                 current === s.segment
-                  ? "bg-primary/15 text-primary"
-                  : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                  ? "bg-elev-3 text-foreground"
+                  : "text-fg-subtle hover:text-foreground",
               )}
             >
               {s.label}

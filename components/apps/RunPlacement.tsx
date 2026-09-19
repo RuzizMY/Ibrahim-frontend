@@ -96,8 +96,8 @@ export function RunPlacement({
 
       <Field label="How it runs" hint="What actually starts on that machine.">
         {catalog.isLoading ? (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          <div className="flex items-center gap-2 text-xs text-fg-subtle">
+            <Loader2 className="size-3.5 animate-spin" />
             Loading runtimes…
           </div>
         ) : (
@@ -112,17 +112,19 @@ export function RunPlacement({
                   disabled={disabled || !ok}
                   onClick={() => setConfig({ runtime: r.id })}
                   className={cn(
-                    "rounded-lg border p-3 text-left transition-colors",
-                    active ? "border-primary bg-primary/5" : "border-border/60 hover:bg-muted/50",
-                    !ok && "cursor-not-allowed opacity-40 hover:bg-transparent",
+                    "rounded-lg border p-3 text-left transition-colors duration-200",
+                    active
+                      ? "border-primary/60 bg-elev-3"
+                      : "border-border bg-elev-2 hover:border-border-strong hover:bg-elev-3",
+                    !ok && "cursor-not-allowed opacity-40 hover:border-border hover:bg-elev-2",
                   )}
                 >
-                  <p className="text-[13px] font-medium">{r.title}</p>
+                  <p className="text-[13px] font-medium text-foreground">{r.title}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">{r.summary}</p>
                   {!ok && target && (
                     // said out loud rather than hidden: "why can't I pick that"
                     // is the question a disabled control always raises
-                    <p className="mt-1.5 text-xs text-warn">A {target.type} target cannot run this.</p>
+                    <p className="mt-1.5 text-[11px] text-warn">A {target.type} target cannot run this.</p>
                   )}
                 </button>
               );
@@ -139,7 +141,7 @@ export function RunPlacement({
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Build output folder" hint="What the build writes, relative to the project root.">
             <Input
-              className="h-8 max-w-sm text-sm"
+              className="h-8 max-w-sm text-[13px]"
               disabled={disabled}
               placeholder="dist"
               value={value.config.outputDir ?? ""}
@@ -148,7 +150,7 @@ export function RunPlacement({
           </Field>
           <Field label="Web root on the host" hint="A folder the web server on that machine already serves.">
             <Input
-              className="h-8 max-w-sm text-sm"
+              className="h-8 max-w-sm text-[13px]"
               disabled={disabled}
               placeholder={`/var/www/${slug}`}
               value={value.config.webRoot ?? ""}
@@ -212,7 +214,7 @@ function ScriptRuntimeFields({
   }, []);
 
   return (
-    <div className="space-y-4 rounded-lg border border-border/60 bg-muted/30 p-4">
+    <div className="space-y-4 rounded-lg border border-border bg-elev-2 p-3.5">
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="How the process is supervised">
           <Select
@@ -220,7 +222,7 @@ function ScriptRuntimeFields({
             disabled={disabled}
             onValueChange={(v) => void generate((v ?? "pm2") as ScriptRecipe)}
           >
-            <SelectTrigger className="h-8 w-full max-w-sm text-sm">
+            <SelectTrigger className="h-8 w-full max-w-sm text-[13px]">
               <SelectValue placeholder="Pick one" />
             </SelectTrigger>
             <SelectContent>
@@ -231,13 +233,13 @@ function ScriptRuntimeFields({
               ))}
             </SelectContent>
           </Select>
-          <p className="mt-1.5 text-xs text-muted-foreground">
+          <p className="mt-1.5 text-[11px] text-fg-subtle">
             {catalog.data?.recipes.find((r) => r.id === recipe)?.summary}
           </p>
         </Field>
         <Field label="Where releases land" hint="One folder per app, one subfolder per version.">
           <Input
-            className="h-8 max-w-sm text-sm"
+            className="h-8 max-w-sm text-[13px]"
             disabled={disabled}
             placeholder={`/opt/ibrahim/${slug}`}
             value={value.config.installDir ?? ""}
@@ -248,7 +250,7 @@ function ScriptRuntimeFields({
 
       <div>
         <div className="mb-1.5 flex items-center justify-between gap-3">
-          <label className="text-[13px] font-medium">Deploy script</label>
+          <label className="text-[13px] font-medium text-foreground">Deploy script</label>
           {recipe !== "custom" && (
             <Button
               type="button"
@@ -257,7 +259,7 @@ function ScriptRuntimeFields({
               disabled={disabled || generating}
               onClick={() => void generate(recipe)}
             >
-              {generating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
+              {generating ? <Loader2 className="size-3.5 animate-spin" /> : <RotateCcw className="size-3.5" />}
               Reset to generated
             </Button>
           )}
@@ -271,15 +273,15 @@ function ScriptRuntimeFields({
           value={value.config.deployScript ?? ""}
           onChange={(e) => setConfig({ deployScript: e.target.value })}
         />
-        <p className="mt-1.5 text-xs text-muted-foreground">
+        <p className="mt-1.5 text-[11px] text-fg-subtle">
           Runs on the target after each successful build. The build&apos;s files arrive as{" "}
-          <span className="font-mono">$IBRAHIM_ARTIFACT_URL</span>, alongside{" "}
-          <span className="font-mono">$IBRAHIM_VERSION</span>, <span className="font-mono">$IBRAHIM_APP_ID</span> and
+          <span>$IBRAHIM_ARTIFACT_URL</span>, alongside{" "}
+          <span>$IBRAHIM_VERSION</span>, <span>$IBRAHIM_APP_ID</span> and
           your environment variables.
         </p>
         {recipe === "custom" && !value.config.deployScript?.trim() && (
           <p className="mt-1.5 flex items-center gap-1.5 text-xs text-warn">
-            <TriangleAlert className="h-3.5 w-3.5" />
+            <TriangleAlert className="size-3.5" />
             A deploy needs a script here, or it will fail with nothing to run.
           </p>
         )}
@@ -299,8 +301,8 @@ function Field({
 }) {
   return (
     <div>
-      <label className="text-[13px] font-medium">{label}</label>
-      {hint && <p className="mb-1.5 text-xs text-muted-foreground">{hint}</p>}
+      <label className="text-[13px] font-medium text-foreground">{label}</label>
+      {hint && <p className="mb-1.5 text-[11px] text-fg-subtle">{hint}</p>}
       <div className={hint ? "" : "mt-1.5"}>{children}</div>
     </div>
   );

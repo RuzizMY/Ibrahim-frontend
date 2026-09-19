@@ -14,7 +14,6 @@
 import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export function AdvancedSection({
   title = "Advanced",
@@ -30,18 +29,18 @@ export function AdvancedSection({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
-        <div>
-          <CardTitle className="text-sm">{title}</CardTitle>
-          <CardDescription>{description}</CardDescription>
+    <section className="surface-highlight rounded-lg border border-border bg-card p-4 text-[13px]">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[13px] font-medium text-foreground">{title}</p>
+          <p className="mt-0.5 text-[11px] text-fg-subtle">{description}</p>
         </div>
         <Button variant="ghost" size="sm" onClick={() => setOpen(!open)}>
-          {open ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+          {open ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
           {open ? "Hide" : "Show"}
         </Button>
-      </CardHeader>
-      {open && <CardContent className="space-y-4">{children}</CardContent>}
-    </Card>
+      </div>
+      {open && <div className="mt-4 space-y-4 border-t border-border pt-4">{children}</div>}
+    </section>
   );
 }

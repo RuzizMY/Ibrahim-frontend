@@ -58,7 +58,7 @@ export function IconPicker({
             <button
               key={value}
               type="button"
-              className="flex h-7 w-7 items-center justify-center rounded hover:bg-accent"
+              className="flex h-7 w-7 items-center justify-center rounded hover:bg-elev-3"
               onClick={() => {
                 onChange({ kind: "emoji", value });
                 setOpen(false);

@@ -53,7 +53,7 @@ export function ExplainWithAssistant({
       title={label}
       onClick={() => open(scope, { seed })}
     >
-      <Sparkles className={iconOnly ? "h-4 w-4" : "mr-1.5 h-3.5 w-3.5"} />
+      <Sparkles className={iconOnly ? "size-4" : "mr-1.5 size-3.5"} />
       {!iconOnly && label}
     </Button>
   );

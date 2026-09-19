@@ -128,7 +128,7 @@ export function OptionsEditor({
 /** Swatch + native select: this sits inside a popover, where a nested menu would count as an outside press. */
 function ColorPicker({ color, onChange, label }: { color: DbOptionColor; onChange: (c: DbOptionColor) => void; label: string }) {
   return (
-    <span className="relative flex h-7 w-6 shrink-0 items-center justify-center rounded-md hover:bg-muted">
+    <span className="relative flex h-7 w-6 shrink-0 items-center justify-center rounded-md hover:bg-elev-3">
       <span aria-hidden className={cn("h-3 w-3 rounded-full", OPTION_DOT[color])} />
       <select
         aria-label={`Color for ${label}`}

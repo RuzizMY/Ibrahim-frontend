@@ -203,12 +203,12 @@ export function CaseSearchBar({
   const barSorts = usableSorts(control.appliedSorts).length > 0;
 
   return (
-    <div className="rounded-lg border border-border/60 bg-card/40">
+    <div className="surface-highlight rounded-lg border border-border bg-card">
       <div className="flex flex-wrap items-center gap-2 p-3">
         <div className="relative min-w-[240px] flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
           <Input
-            className="h-9 pl-9 text-sm"
+            className="h-8 pl-8 text-[13px]"
             placeholder="Search title, description or SUP-number…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -218,7 +218,7 @@ export function CaseSearchBar({
         {children}
 
         <Select value={applicationId} onValueChange={(v) => setApplicationId(v ?? ANY)}>
-          <SelectTrigger className="h-9 w-48">
+          <SelectTrigger className="h-8 w-48 text-xs">
             <SelectValue placeholder="Application" />
           </SelectTrigger>
           <SelectContent>
@@ -232,9 +232,9 @@ export function CaseSearchBar({
         </Select>
 
         <div className="relative w-52">
-          <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <User className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
           <Input
-            className="h-9 pl-9 text-sm"
+            className="h-8 pl-8 text-[13px]"
             placeholder="Reporter user id"
             value={reporterUserId}
             onChange={(e) => setReporterUserId(e.target.value)}
@@ -242,7 +242,7 @@ export function CaseSearchBar({
         </div>
 
         <Select value={sort} onValueChange={(v) => setSort(v ?? ANY)} disabled={barSorts}>
-          <SelectTrigger className="h-9 w-44">
+          <SelectTrigger className="h-8 w-44 text-xs">
             <SelectValue placeholder="Sort by" />
           </SelectTrigger>
           <SelectContent>
@@ -257,7 +257,7 @@ export function CaseSearchBar({
         <Button
           variant="outline"
           size="sm"
-          className="h-9"
+          className="h-8"
           disabled={barSorts || sort === ANY}
           onClick={() => setOrder(order === "asc" ? "desc" : "asc")}
         >
@@ -265,8 +265,8 @@ export function CaseSearchBar({
         </Button>
 
         {activeCount > 0 && (
-          <Button variant="ghost" size="sm" className="h-9" onClick={clear}>
-            <X className="mr-1 h-3.5 w-3.5" />
+          <Button variant="ghost" size="sm" className="h-8" onClick={clear}>
+            <X className="mr-1 size-3.5" />
             Clear
             <Badge variant="secondary" className="ml-1.5">
               {activeCount}
@@ -279,7 +279,7 @@ export function CaseSearchBar({
       <FilterBar
         control={control}
         fields={CASE_FILTER_FIELDS}
-        className="rounded-b-lg border-b-0 border-t border-border/40"
+        className="rounded-b-lg border-b-0 border-t border-border"
         emptyText="No column filters — add one to narrow the list"
       />
     </div>
