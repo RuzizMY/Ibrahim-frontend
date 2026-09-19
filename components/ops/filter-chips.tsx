@@ -36,7 +36,7 @@ export function FilterChips<T extends string>({
             )}
           >
             {o.label}
-            {o.count != null && <span className="font-mono text-[11px] tabular-nums text-fg-subtle">{o.count}</span>}
+            {o.count != null && <span className="text-[11px] tabular-nums text-fg-subtle">{o.count}</span>}
           </button>
         );
       })}

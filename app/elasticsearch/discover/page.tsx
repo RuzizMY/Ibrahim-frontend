@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect } from "react";
-import { Database } from "lucide-react";
+import { Activity, Database } from "lucide-react";
+import { EmptyState } from "@/components/ops";
+import { DiscoverFrame, useSourceCrumb } from "@/components/query/DiscoverFrame";
 import { useLayoutStore } from "@/lib/store";
 import { useDiscoverTabs } from "@/lib/discover-tabs";
 import { DiscoverTabBar } from "@/components/query/DiscoverTabBar";
 import { EsConsole } from "@/components/elasticsearch/EsConsole";
 import { esDiscoverDriver } from "@/lib/discover-driver";
 import { toEsQuery } from "@/lib/query-filter";
-import { Activity } from "lucide-react";
 import { DiscoverView } from "./DiscoverView";
 
 /**
@@ -21,6 +22,9 @@ export default function DiscoverPage() {
   const tabs = useDiscoverTabs((s) => s.tabs.es);
   const activeId = useDiscoverTabs((s) => s.active.es);
   const { openTab, closeTab, setActive } = useDiscoverTabs();
+
+  const active = tabs.find((t) => t.id === activeId) ?? null;
+  const sourceName = useSourceCrumb(active?.sourceId);
 
   const isEs = !!selectedSource && selectedSourceType === "elasticsearch";
 
@@ -43,41 +47,37 @@ export default function DiscoverPage() {
 
   if (tabs.length === 0) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <div className="flex flex-col items-center gap-3 text-center px-6">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
-            <Database className="h-6 w-6 text-muted-foreground" />
-          </div>
-          <div className="space-y-1">
-            <p className="text-sm font-medium text-foreground">Select an Elasticsearch index from the sidebar</p>
-            <p className="max-w-sm text-sm text-muted-foreground">
-              Choose an Elasticsearch data source and index to start exploring documents. Each index you
-              pick opens in its own tab.
-            </p>
-          </div>
-        </div>
+      <div className="flex h-full items-center justify-center p-6">
+        <EmptyState
+          icon={<Database />}
+          title="Select an Elasticsearch index from the sidebar"
+          description="Choose an Elasticsearch data source and index to start exploring documents. Each index you pick opens in its own tab."
+        />
       </div>
     );
   }
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <DiscoverTabBar
-        tabs={tabs}
-        activeId={activeId}
-        icon={Database}
-        onSelect={switchTo}
-        onClose={(id) => {
-          closeRightPanel();
-          closeTab("es", id);
-        }}
-      />
-      {tabs.map((t) => (
-        // Hidden, not unmounted — unmounting is what used to lose the state.
-        <div key={t.id} className={`flex-1 min-h-0 ${t.id === activeId ? "flex" : "hidden"}`}>
-          <DiscoverView driver={esDriverFor(t.sourceId, t.index)} visible={t.id === activeId} />
-        </div>
-      ))}
+      {/* workspace / elasticsearch / source / index */}
+      <DiscoverFrame crumbs={["elasticsearch", sourceName, active?.index ?? ""]}>
+        <DiscoverTabBar
+          tabs={tabs}
+          activeId={activeId}
+          icon={Database}
+          onSelect={switchTo}
+          onClose={(id) => {
+            closeRightPanel();
+            closeTab("es", id);
+          }}
+        />
+        {tabs.map((t) => (
+          // Hidden, not unmounted — unmounting is what used to lose the state.
+          <div key={t.id} className={`flex-1 min-h-0 ${t.id === activeId ? "flex" : "hidden"}`}>
+            <DiscoverView driver={esDriverFor(t.sourceId, t.index)} visible={t.id === activeId} />
+          </div>
+        ))}
+      </DiscoverFrame>
     </div>
   );
 }
@@ -114,9 +114,12 @@ function esDriverFor(sourceId: string, index: string) {
       );
     },
     renderHealth: () => (
-      <div className="bg-card border border-border rounded-md p-4 flex-1 flex flex-col items-center justify-center text-muted-foreground">
-        <Activity className="h-12 w-12 mb-4 opacity-20" />
-        <p>Cluster health metrics will be displayed here.</p>
+      <div className="surface-highlight flex flex-1 flex-col justify-center rounded-lg border border-border bg-card">
+        <EmptyState
+          icon={<Activity />}
+          title="Cluster health"
+          description="Cluster health metrics will be displayed here."
+        />
       </div>
     ),
   });

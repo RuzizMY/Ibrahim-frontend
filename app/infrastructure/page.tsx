@@ -325,9 +325,9 @@ function NodeCard({ node }: { node: InfraNode }) {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <StatusDot status={st} pulse={st === "ok" || st === "deploy"} />
-              <span className="truncate font-mono text-[13px] text-foreground">{node.name}</span>
+              <span className="truncate tabular-nums text-[13px] text-foreground">{node.name}</span>
             </div>
-            <p className="mt-1 truncate pl-3.5 font-mono text-[11px] text-fg-subtle">
+            <p className="mt-1 truncate pl-3.5 tabular-nums text-[11px] text-fg-subtle">
               {platform || cloud || "platform not reported"}
             </p>
           </div>
@@ -339,10 +339,10 @@ function NodeCard({ node }: { node: InfraNode }) {
         {/* machine size */}
         <div className="flex flex-wrap gap-1.5">
           {specs.length === 0 ? (
-            <span className="font-mono text-[11px] text-fg-subtle">capacity not reported yet</span>
+            <span className="tabular-nums text-[11px] text-fg-subtle">capacity not reported yet</span>
           ) : (
             specs.map(({ key, icon: Icon, label }) => (
-              <Pill key={key} className="gap-1.5 px-2 font-mono text-[11px] tabular-nums">
+              <Pill key={key} className="gap-1.5 px-2 text-[11px] tabular-nums">
                 <Icon className="size-3 text-fg-subtle" />
                 {label}
               </Pill>
@@ -352,7 +352,7 @@ function NodeCard({ node }: { node: InfraNode }) {
 
         {/* load per core */}
         <div>
-          <div className="flex items-center justify-between font-mono text-[11px]">
+          <div className="flex items-center justify-between tabular-nums text-[11px]">
             <span className="text-fg-subtle">load / core</span>
             <span className={cn("tabular-nums", loadText)}>
               {loadPerCore == null ? "—" : loadPerCore.toFixed(2)}
@@ -369,7 +369,7 @@ function NodeCard({ node }: { node: InfraNode }) {
         {/* stats — nested elev-2 panel */}
         <div className="grid grid-cols-3 divide-x divide-border rounded-md border border-border bg-elev-2 py-2 text-center">
           <div className="min-w-0 px-1">
-            <div className="truncate font-mono text-xs tabular-nums text-foreground">
+            <div className="truncate text-xs tabular-nums text-foreground">
               {node.runningContainerCount}
               {node.containerCount > node.runningContainerCount && (
                 <span className="text-fg-subtle">/{node.containerCount}</span>
@@ -378,11 +378,11 @@ function NodeCard({ node }: { node: InfraNode }) {
             <div className="mt-0.5 text-[11px] text-fg-subtle">containers</div>
           </div>
           <div className="min-w-0 px-1">
-            <div className="truncate font-mono text-xs text-foreground">{node.agentVersion ?? "—"}</div>
+            <div className="truncate tabular-nums text-xs text-foreground">{node.agentVersion ?? "—"}</div>
             <div className="mt-0.5 text-[11px] text-fg-subtle">agent</div>
           </div>
           <div className="min-w-0 px-1">
-            <div className="truncate font-mono text-xs text-foreground">{relativeTime(node.lastSeenAt)}</div>
+            <div className="truncate tabular-nums text-xs text-foreground">{relativeTime(node.lastSeenAt)}</div>
             <div className="mt-0.5 text-[11px] text-fg-subtle">last seen</div>
           </div>
         </div>
@@ -391,10 +391,10 @@ function NodeCard({ node }: { node: InfraNode }) {
         <div className="mt-auto flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap gap-1">
             {node.roleTags.length === 0 ? (
-              <span className="font-mono text-[11px] text-fg-subtle">no role tags</span>
+              <span className="tabular-nums text-[11px] text-fg-subtle">no role tags</span>
             ) : (
               node.roleTags.map((tag) => (
-                <Pill key={tag} className="px-2 py-0 font-mono text-[11px]">
+                <Pill key={tag} className="px-2 py-0 tabular-nums text-[11px]">
                   {tag}
                 </Pill>
               ))
@@ -546,7 +546,7 @@ function EnrollNodeDialog({
             </p>
 
             <div className="space-y-1.5">
-              <div className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-fg-subtle">
+              <div className="tabular-nums text-[11px] font-medium text-fg-subtle">
                 Join token
               </div>
               <div className="flex items-start gap-2">
@@ -560,13 +560,13 @@ function EnrollNodeDialog({
             </div>
 
             <div className="space-y-1.5">
-              <div className="flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-fg-subtle">
+              <div className="flex items-center gap-1.5 tabular-nums text-[11px] font-medium text-fg-subtle">
                 <TerminalSquare className="h-3.5 w-3.5" /> Run on the server
               </div>
               <p className="text-xs text-muted-foreground">
-                Copy the <span className="font-mono">ibrahim-agent</span> binary for the host&apos;s
+                Copy the <span className="tabular-nums">ibrahim-agent</span> binary for the host&apos;s
                 architecture to the server (one static file, nothing to install) and run{" "}
-                <span className="font-mono">install</span> as root — it enrolls with the token and
+                <span className="tabular-nums">install</span> as root — it enrolls with the token and
                 registers a systemd service, so metrics, services and the docker socket are readable.
               </p>
               <div className="flex items-start gap-2">
@@ -580,7 +580,7 @@ function EnrollNodeDialog({
               <p className="text-xs text-muted-foreground">
                 On first run the agent generates an ed25519 keypair, exchanges this join
                 token for a long-lived agent token, and stores both in{" "}
-                <span className="font-mono">/etc/ibrahim/agent.json</span> (0600). It then
+                <span className="tabular-nums">/etc/ibrahim/agent.json</span> (0600). It then
                 connects over WSS (HTTP-poll fallback) and starts streaming metrics —
                 the node flips to <span className="text-ok">online</span> here
                 within its report interval. Only outbound HTTPS/WSS is needed; no inbound ports.
@@ -589,13 +589,13 @@ function EnrollNodeDialog({
 
             {/* ── Opt-in capabilities / policy ── */}
             <div className="space-y-1.5">
-              <div className="flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-fg-subtle">
+              <div className="flex items-center gap-1.5 tabular-nums text-[11px] font-medium text-fg-subtle">
                 <ShieldCheck className="h-3.5 w-3.5" /> Optional capabilities (deny by default)
               </div>
               <div className="divide-y divide-border rounded-md border border-border bg-elev-2">
                 {AGENT_CAPABILITIES.map((c) => (
                   <div key={c.flag} className="px-3 py-2 text-xs flex flex-col gap-0.5">
-                    <span className="font-mono text-primary">{c.flag}</span>
+                    <span className="tabular-nums text-primary">{c.flag}</span>
                     <span className="text-muted-foreground">{c.what}</span>
                   </div>
                 ))}
@@ -702,7 +702,7 @@ function EnrollNodeDialog({
                 <AlertTriangle className="h-4 w-4 shrink-0 text-warn" />
                 <div>
                   The agent currently runs on <span className="text-foreground font-medium">Linux only</span> —
-                  it reads host metrics from <span className="font-mono">/proc</span> and container
+                  it reads host metrics from <span className="tabular-nums">/proc</span> and container
                   stats from the docker socket. Windows and macOS support are on the roadmap.
                 </div>
               </div>
@@ -714,7 +714,7 @@ function EnrollNodeDialog({
                 <CheckCircle2 className="h-3.5 w-3.5 text-ok" /> What the agent supports
               </div>
               <ul className="list-disc pl-4 space-y-0.5">
-                <li>Any Linux distro with <span className="font-mono">/proc</span> — VM, bare metal or Docker host, on any provider; one static binary, no runtime to install</li>
+                <li>Any Linux distro with <span className="tabular-nums">/proc</span> — VM, bare metal or Docker host, on any provider; one static binary, no runtime to install</li>
                 <li>CPU / memory / disk / network metrics, running containers, service status</li>
                 <li>Remote commands, browser terminal, file browser — each individually opt-in</li>
                 <li>Outbound-only networking (HTTPS + WSS) — no inbound ports on the server</li>

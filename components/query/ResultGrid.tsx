@@ -93,7 +93,7 @@ export function ResultGrid<T>({
   };
 
   const table = (
-    <table className="w-full font-mono text-xs tabular-nums border-collapse" style={{ minWidth: "max-content" }}>
+    <table className="w-full text-xs tabular-nums border-collapse" style={{ minWidth: "max-content" }}>
       <thead className="sticky top-0 z-10">
         <tr className="bg-elev-2 border-b border-border text-[11px] text-fg-subtle">
           <th className={cn(gutter, "border-r border-border bg-elev-2 sticky left-0 z-10 text-center px-2 py-1.5")}>
@@ -118,7 +118,7 @@ export function ResultGrid<T>({
               onClick={col.onHeaderClick}
               onContextMenu={col.onHeaderContextMenu}
             >
-              {col.header ?? <span className="font-mono">{col.key}</span>}
+              {col.header ?? <span className="tabular-nums">{col.key}</span>}
             </th>
           ))}
         </tr>

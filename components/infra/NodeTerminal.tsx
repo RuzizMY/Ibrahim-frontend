@@ -120,7 +120,7 @@ export function NodeTerminal({ nodeId }: { nodeId: string }) {
           {connState ? (
             <LiveIndicator status={connState.status} label={connState.label} />
           ) : (
-            <span className="font-mono text-[11px] text-fg-subtle">idle</span>
+            <span className="tabular-nums text-[11px] text-fg-subtle">idle</span>
           )}
         </>
       }
@@ -129,7 +129,7 @@ export function NodeTerminal({ nodeId }: { nodeId: string }) {
         <div className="space-y-1">
           <Label className="text-[11px] font-normal text-fg-subtle">Transport</Label>
           <Select value={mode} onValueChange={(v) => setMode((v ?? "auto") as Mode)} disabled={connected}>
-            <SelectTrigger className="h-8 w-40 bg-elev-2 font-mono text-xs">
+            <SelectTrigger className="h-8 w-40 bg-elev-2 tabular-nums text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

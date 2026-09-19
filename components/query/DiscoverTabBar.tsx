@@ -48,7 +48,7 @@ export function DiscoverTabBar({
             )}
           >
             <Icon className={cn("size-3.5 shrink-0", active ? "text-primary" : "text-fg-subtle")} />
-            <span className="font-mono max-w-[220px] truncate">{t.index}</span>
+            <span className="tabular-nums max-w-[220px] truncate">{t.index}</span>
             <button
               aria-label={`Close ${t.index}`}
               onClick={(e) => {

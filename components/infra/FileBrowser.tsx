@@ -137,7 +137,7 @@ export function FileBrowser({ nodeId }: { nodeId: string }) {
             if (e.key === "Enter") go(pending);
           }}
           placeholder="/srv/app"
-          className="h-8 bg-elev-2 font-mono text-xs"
+          className="h-8 bg-elev-2 tabular-nums text-xs"
         />
         <Button size="sm" variant="outline" onClick={() => go(pending)}>
           Open
@@ -150,7 +150,7 @@ export function FileBrowser({ nodeId }: { nodeId: string }) {
             label="upload"
             pct={progress.total > 0 ? (progress.completed / progress.total) * 100 : 0}
           />
-          <p className="font-mono text-[11px] tabular-nums text-fg-subtle">
+          <p className="text-[11px] tabular-nums text-fg-subtle">
             uploading part {progress.completed} of {progress.total} — a failed part resumes, the finished ones
             are not re-sent
           </p>
@@ -164,7 +164,7 @@ export function FileBrowser({ nodeId }: { nodeId: string }) {
 
       {/* listing -------------------------------------------------------------- */}
       {listing.isLoading ? (
-        <div className="flex items-center gap-2 font-mono text-[11px] text-fg-subtle">
+        <div className="flex items-center gap-2 tabular-nums text-[11px] text-fg-subtle">
           <Loader2 className="size-3.5 animate-spin" /> asking the host…
         </div>
       ) : listing.isError ? (
@@ -188,18 +188,18 @@ export function FileBrowser({ nodeId }: { nodeId: string }) {
                   <FileIcon className="size-3.5 shrink-0 text-fg-subtle" />
                 )}
                 <button
-                  className="min-w-0 truncate text-left font-mono text-foreground hover:underline"
+                  className="min-w-0 truncate text-left tabular-nums text-foreground hover:underline"
                   onClick={() =>
                     entry.type === "dir" ? go(joinPath(path, entry.name)) : setPreview(joinPath(path, entry.name))
                   }
                 >
                   {entry.name}
                 </button>
-                <span className="ml-auto shrink-0 text-right font-mono text-[11px] tabular-nums text-fg-subtle">
+                <span className="ml-auto shrink-0 text-right text-[11px] tabular-nums text-fg-subtle">
                   {entry.size != null ? `${entry.size} B` : ""}
                 </span>
                 {entry.mode && (
-                  <span className="hidden w-20 shrink-0 text-right font-mono text-[11px] tabular-nums text-fg-subtle sm:inline">
+                  <span className="hidden w-20 shrink-0 text-right text-[11px] tabular-nums text-fg-subtle sm:inline">
                     {entry.mode}
                   </span>
                 )}
@@ -240,7 +240,7 @@ export function FileBrowser({ nodeId }: { nodeId: string }) {
             ))}
           </ul>
           {listing.data?.truncated && (
-            <p className="border-t border-border px-3 py-2 font-mono text-[11px] text-warn">
+            <p className="border-t border-border px-3 py-2 tabular-nums text-[11px] text-warn">
               Listing truncated by the agent — narrow the path.
             </p>
           )}
@@ -250,7 +250,7 @@ export function FileBrowser({ nodeId }: { nodeId: string }) {
       {/* preview -------------------------------------------------------------- */}
       {preview && (
         <Panel
-          title={<span className="font-mono">{preview}</span>}
+          title={<span className="tabular-nums">{preview}</span>}
           meta={
             <Button
               size="sm"
@@ -290,10 +290,10 @@ export function FileBrowser({ nodeId }: { nodeId: string }) {
                 <StatusPill status={statusTone(transfer.status)} className="w-[84px] justify-center">
                   {transfer.status}
                 </StatusPill>
-                <span className="min-w-0 truncate font-mono text-foreground">{transfer.path}</span>
-                <span className="hidden font-mono text-[11px] text-fg-subtle sm:inline">{transfer.direction}</span>
+                <span className="min-w-0 truncate tabular-nums text-foreground">{transfer.path}</span>
+                <span className="hidden tabular-nums text-[11px] text-fg-subtle sm:inline">{transfer.direction}</span>
                 {transfer.partCount != null && (
-                  <span className="ml-auto shrink-0 font-mono text-[11px] tabular-nums text-fg-subtle">
+                  <span className="ml-auto shrink-0 text-[11px] tabular-nums text-fg-subtle">
                     {transfer.completedParts.length}/{transfer.partCount} parts
                   </span>
                 )}

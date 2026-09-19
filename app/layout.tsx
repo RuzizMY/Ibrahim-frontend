@@ -1,6 +1,6 @@
 import type {Metadata, Viewport} from 'next';
 import './globals.css';
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Figtree, JetBrains_Mono } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { AppLayout } from '@/components/layout/AppLayout';
 import { ThemeProvider } from '@/components/layout/ThemeProvider';
@@ -8,10 +8,11 @@ import { QueryProvider } from '@/components/providers/QueryProvider';
 import { AuthProvider } from '@/components/providers/AuthProvider';
 import { Toaster } from '@/components/api/toast';
 
-// Inter for UI and content, JetBrains Mono for machine data (IDs, numbers,
-// timestamps, paths, code) — STYLING_WEB.md §3. The theme maps them onto
-// font-sans / font-mono in globals.css.
-const inter = Inter({subsets:['latin'],variable:'--font-inter'});
+// Figtree for all interface and content text — rounded, open and easy to read
+// at 12–13px, so a dense console still reads like a product rather than a
+// readout. JetBrains Mono only for real code (editors, log lines, <pre>).
+// The theme maps them onto font-sans / font-mono in globals.css.
+const sans = Figtree({subsets:['latin'],variable:'--font-ui-sans'});
 const mono = JetBrains_Mono({subsets:['latin'],variable:'--font-jetbrains'});
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3003';
@@ -66,7 +67,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({children}: {children: React.ReactNode}) {
   return (
-    <html lang="en" className={cn("font-sans", inter.variable, mono.variable)} suppressHydrationWarning>
+    <html lang="en" className={cn("font-sans", sans.variable, mono.variable)} suppressHydrationWarning>
       <body suppressHydrationWarning>
         <ThemeProvider>
           <QueryProvider>

@@ -86,7 +86,7 @@ export const lblCls = "text-[11px] font-normal text-fg-subtle";
 /** Help / hint line under a field. */
 export const helpCls = "text-[11px] text-fg-subtle";
 /** Mono uppercase group heading inside a form section. */
-export const eyebrowCls = "font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-fg-subtle";
+export const eyebrowCls = "tabular-nums text-[11px] font-medium text-fg-subtle";
 /** Nested form section surface. */
 export const sectionCls = "space-y-3 rounded-lg border border-border bg-elev-2 p-3.5";
 
@@ -115,7 +115,7 @@ export function RuleSectionHeader({
       </div>
       {(meta != null || actions) && (
         <div className="flex shrink-0 items-center gap-2">
-          {meta != null && <span className="font-mono text-[11px] text-fg-subtle">{meta}</span>}
+          {meta != null && <span className="tabular-nums text-[11px] text-fg-subtle">{meta}</span>}
           {actions}
         </div>
       )}
@@ -324,7 +324,7 @@ export function RuleThresholdFields({
           value={draft.operator}
           onValueChange={(v) => onChange({ operator: (v as AlertOperator) ?? ">" })}
         >
-          <SelectTrigger className="font-mono text-xs">
+          <SelectTrigger className="tabular-nums text-xs">
             <SelectValue placeholder="Operator" />
           </SelectTrigger>
           <SelectContent>
@@ -339,7 +339,7 @@ export function RuleThresholdFields({
       <div className={fieldCls}>
         <Label className={lblCls}>Threshold</Label>
         <Input
-          className="font-mono text-xs"
+          className="tabular-nums text-xs"
           value={draft.threshold}
           inputMode="decimal"
           placeholder="100"
@@ -363,9 +363,9 @@ export function RuleThresholdFields({
           </label>
           {draft.warningEnabled && (
             <div className="flex items-center gap-2 pl-6">
-              <span className="font-mono text-xs text-muted-foreground">at {draft.operator}</span>
+              <span className="tabular-nums text-xs text-muted-foreground">at {draft.operator}</span>
               <Input
-                className="h-8 w-32 font-mono text-xs"
+                className="h-8 w-32 tabular-nums text-xs"
                 value={draft.warningThreshold}
                 inputMode="decimal"
                 placeholder="80"
@@ -396,7 +396,7 @@ export function RuleTimingFields({
           value={draft.forDuration}
           onValueChange={(v) => onChange({ forDuration: v ?? "0s" })}
         >
-          <SelectTrigger className="font-mono text-xs">
+          <SelectTrigger className="tabular-nums text-xs">
             <SelectValue placeholder="For" />
           </SelectTrigger>
           <SelectContent>
@@ -414,7 +414,7 @@ export function RuleTimingFields({
           value={draft.evaluateEvery}
           onValueChange={(v) => onChange({ evaluateEvery: v ?? "1m" })}
         >
-          <SelectTrigger className="font-mono text-xs">
+          <SelectTrigger className="tabular-nums text-xs">
             <SelectValue placeholder="Every" />
           </SelectTrigger>
           <SelectContent>
@@ -455,7 +455,7 @@ export function RulePreviewCard({
           )}
           <span>
             Current value{" "}
-            <span className="font-mono tabular-nums text-foreground">{preview.value}</span> —{" "}
+            <span className="tabular-nums text-foreground">{preview.value}</span> —{" "}
             {preview.wouldFire ? "would fire now" : "below the threshold"}
           </span>
           <StatusPill status={preview.wouldFire ? "warn" : "ok"} className="ml-auto">
@@ -564,7 +564,7 @@ export function RuleNotifyEditor({
       {draft.channels.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {draft.channels.map((c, i) => (
-            <Pill key={i} className="font-mono text-[11px]">
+            <Pill key={i} className="tabular-nums text-[11px]">
               {c.sourceId ? channelSources.name(c.sourceId) : "unset"}
             </Pill>
           ))}
@@ -698,7 +698,7 @@ export function RuleNotifyEditor({
                           <span className="truncate text-[11px] text-muted-foreground">
                             {v.description}
                           </span>
-                          <span className="max-w-[8rem] truncate font-mono text-[11px] text-fg-subtle">
+                          <span className="max-w-[8rem] truncate tabular-nums text-[11px] text-fg-subtle">
                             {v.sample}
                           </span>
                         </button>
@@ -807,7 +807,7 @@ export function RuleBehaviourEditor({
           <div className="flex items-center gap-2">
             <Label className={lblCls}>After</Label>
             <Input
-              className="h-8 w-20 font-mono text-xs"
+              className="h-8 w-20 tabular-nums text-xs"
               value={draft.escalationAfterMinutes}
               inputMode="numeric"
               onChange={(e) => onChange({ escalationAfterMinutes: e.target.value })}
@@ -912,10 +912,10 @@ export function RuleTransitionsStrip({ ruleId }: { ruleId: string }) {
               <StatusPill status={ruleStateStatus(t.to)} className="w-[74px] justify-center">
                 {t.to}
               </StatusPill>
-              <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+              <span className="text-[11px] tabular-nums text-muted-foreground">
                 {t.value === null ? "resolved by hand" : `value ${t.value}${t.threshold !== null ? ` · threshold ${t.threshold}` : ""}`}
               </span>
-              <span className="ml-auto font-mono text-[11px] text-fg-subtle">{when(t.at)}</span>
+              <span className="ml-auto tabular-nums text-[11px] text-fg-subtle">{when(t.at)}</span>
             </li>
           ))}
         </ol>

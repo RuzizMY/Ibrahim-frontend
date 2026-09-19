@@ -99,7 +99,7 @@ export function NodePolicyEditor({ nodeId }: { nodeId: string }) {
           </span>
         }
       >
-        <div className="flex items-center gap-3 border-b border-border px-2 pb-2 font-mono text-[11px] text-fg-subtle">
+        <div className="flex items-center gap-3 border-b border-border px-2 pb-2 tabular-nums text-[11px] text-fg-subtle">
           <span>action</span>
           <span className="ml-auto w-14 text-center">allow</span>
           <span className="w-20 text-center">2nd approver</span>
@@ -118,7 +118,7 @@ export function NodePolicyEditor({ nodeId }: { nodeId: string }) {
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className={on ? "font-mono text-foreground" : "font-mono text-muted-foreground"}>
+                    <span className={on ? "tabular-nums text-foreground" : "tabular-nums text-muted-foreground"}>
                       {action}
                     </span>
                     {dual && <StatusPill status="error">dual control</StatusPill>}
@@ -153,7 +153,7 @@ export function NodePolicyEditor({ nodeId }: { nodeId: string }) {
           })}
         </ul>
         <p className="mt-2 text-[11px] text-fg-subtle">
-          Read-only actions (<span className="font-mono">{READ_ONLY.join(", ")}</span>) are always available and
+          Read-only actions (<span className="tabular-nums">{READ_ONLY.join(", ")}</span>) are always available and
           cannot be revoked. &ldquo;2nd approver&rdquo; requires a second approver before the action runs.
         </p>
       </Panel>
@@ -162,7 +162,7 @@ export function NodePolicyEditor({ nodeId }: { nodeId: string }) {
         <div className="flex items-start gap-2 rounded-md border border-border bg-warn/12 p-3 text-[13px]">
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
           <span className="text-muted-foreground">
-            <span className="font-mono text-foreground">{droppedDualControl.join(", ")}</span>{" "}
+            <span className="tabular-nums text-foreground">{droppedDualControl.join(", ")}</span>{" "}
             {droppedDualControl.length === 1 ? "is" : "are"} enabled without dual control. These are
             remote-code-execution actions — a single operator will be able to run them unreviewed.
           </span>
@@ -177,19 +177,19 @@ export function NodePolicyEditor({ nodeId }: { nodeId: string }) {
           <div className="space-y-2">
             <Input
               id="allowed-services"
-              className="font-mono text-xs"
+              className="tabular-nums text-xs"
               placeholder="nginx, postgresql, redis"
               value={services}
               onChange={(e) => setServices(e.target.value)}
             />
             <p className="text-[11px] text-fg-subtle">
               Comma-separated systemd units. Required before any *-service action will run;{" "}
-              <span className="font-mono">*</span> opts the node into every service.
+              <span className="tabular-nums">*</span> opts the node into every service.
             </p>
             {parseList(services).length > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {parseList(services).map((s) => (
-                  <Pill key={s} className="font-mono text-[11px]">
+                  <Pill key={s} className="tabular-nums text-[11px]">
                     {s}
                   </Pill>
                 ))}
@@ -213,8 +213,8 @@ export function NodePolicyEditor({ nodeId }: { nodeId: string }) {
             />
             <p className="text-[11px] text-fg-subtle">
               One absolute prefix per line. A prefix matches itself and anything under it —{" "}
-              <span className="font-mono">/srv/app</span> does not allow{" "}
-              <span className="font-mono">/srv/apples</span>.
+              <span className="tabular-nums">/srv/app</span> does not allow{" "}
+              <span className="tabular-nums">/srv/apples</span>.
             </p>
           </div>
         </Panel>

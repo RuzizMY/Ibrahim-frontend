@@ -30,7 +30,7 @@ export function ToolbarTitle({
   badge?: string;
 }) {
   return (
-    <span className="text-xs text-fg-subtle flex items-center gap-1 shrink-0 font-mono min-w-0">
+    <span className="text-xs text-fg-subtle flex items-center gap-1 shrink-0 tabular-nums min-w-0">
       <Icon className="size-3.5 mr-0.5 shrink-0 text-fg-subtle" />
       {segments.map((s, i) => (
         <span key={`${s}-${i}`} className="flex items-center gap-1 min-w-0">
@@ -39,7 +39,7 @@ export function ToolbarTitle({
         </span>
       ))}
       {badge && (
-        <span className="ml-1 inline-flex h-5 shrink-0 items-center rounded border border-border bg-elev-2 px-1.5 font-mono text-[11px] text-fg-subtle">
+        <span className="ml-1 inline-flex h-5 shrink-0 items-center rounded border border-border bg-elev-2 px-1.5 tabular-nums text-[11px] text-fg-subtle">
           {badge}
         </span>
       )}
@@ -57,7 +57,7 @@ export function ToolbarSpacer() {
 
 export function ToolbarCount({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex h-6 shrink-0 items-center font-mono text-[11px] tabular-nums text-fg-subtle">
+    <span className="inline-flex h-6 shrink-0 items-center text-[11px] tabular-nums text-fg-subtle">
       {children}
     </span>
   );

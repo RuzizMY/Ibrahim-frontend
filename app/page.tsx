@@ -317,7 +317,7 @@ function Kpi({
         <Icon className="ml-auto size-3.5 shrink-0" />
       </div>
       <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">{value}</p>
-      <p className="mt-0.5 truncate font-mono text-[11px] text-fg-subtle">{hint}</p>
+      <p className="mt-0.5 truncate tabular-nums text-[11px] text-fg-subtle">{hint}</p>
       {spark && spark.length > 0 ? (
         <div className="-mx-1 mt-auto h-8 pt-2">
           <ResponsiveContainer width="100%" height="100%">
@@ -398,7 +398,7 @@ function Section({
 /** The empty-plot line inside a chart panel. */
 function NoSeries({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex h-full items-center justify-center font-mono text-[11px] text-fg-subtle">{children}</div>
+    <div className="flex h-full items-center justify-center tabular-nums text-[11px] text-fg-subtle">{children}</div>
   );
 }
 
@@ -702,11 +702,11 @@ function DefaultOverview() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Pill className="gap-2 font-mono text-[11px]">
+          <Pill className="gap-2 tabular-nums text-[11px]">
             <StatusDot status={clusterHealth === "green" || clusterHealth === "healthy" ? "ok" : "neutral"} />
             cluster {clusterHealth}
           </Pill>
-          <Pill className="gap-2 font-mono text-[11px]">
+          <Pill className="gap-2 tabular-nums text-[11px]">
             <StatusDot status={runningNow > 0 ? "deploy" : "neutral"} pulse={runningNow > 0} />
             {runningNow} runs in flight
           </Pill>
@@ -792,7 +792,7 @@ function DefaultOverview() {
                 </SelectContent>
               </Select>
               <Select value={range} onValueChange={(v) => setRange((v as ObserveRange) ?? "6h")}>
-                <SelectTrigger size="sm" className="h-6 w-[72px] font-mono text-xs">
+                <SelectTrigger size="sm" className="h-6 w-[72px] tabular-nums text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -827,7 +827,7 @@ function DefaultOverview() {
                     ]}
                   />
                   {focusService.lastScrapeError ? (
-                    <span className="truncate font-mono text-[11px] text-error">{focusService.lastScrapeError}</span>
+                    <span className="truncate tabular-nums text-[11px] text-error">{focusService.lastScrapeError}</span>
                   ) : null}
                 </div>
               ) : null}
@@ -970,7 +970,7 @@ function DefaultOverview() {
                 <div className="flex justify-end">
                   <Link
                     href={`/observe/${focusService.id}`}
-                    className="inline-flex items-center gap-1 font-mono text-[11px] text-primary hover:underline"
+                    className="inline-flex items-center gap-1 tabular-nums text-[11px] text-primary hover:underline"
                   >
                     open service →
                   </Link>
@@ -1163,7 +1163,7 @@ function DefaultOverview() {
           <span className="flex items-center gap-2 font-medium text-foreground">
             <Clock className="size-4 text-fg-subtle" /> Recent activity
           </span>
-          <span className="font-mono text-[11px] text-fg-subtle">newest first</span>
+          <span className="tabular-nums text-[11px] text-fg-subtle">newest first</span>
         </div>
         <FilterChips<ActivityFilter>
           className="mt-2"
@@ -1204,7 +1204,7 @@ function DefaultOverview() {
                       </p>
                       <Meta parts={rest} className="block truncate" />
                     </div>
-                    <span className="shrink-0 font-mono text-[11px] tabular-nums text-fg-subtle">{relTime(e.at)}</span>
+                    <span className="shrink-0 text-[11px] tabular-nums text-fg-subtle">{relTime(e.at)}</span>
                   </li>
                 );
               })}

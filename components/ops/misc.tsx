@@ -10,7 +10,7 @@ export function EdgeFade({ className, ...props }: ComponentProps<"div">) {
 export function Meta({ parts, className }: { parts: ReactNode[]; className?: string }) {
   const shown = parts.filter((p) => p != null && p !== false && p !== "");
   return (
-    <span className={cn("font-mono text-[11px] text-fg-subtle", className)}>
+    <span className={cn("tabular-nums text-[11px] text-fg-subtle", className)}>
       {shown.map((p, i) => (
         <span key={i}>
           {i > 0 && " · "}

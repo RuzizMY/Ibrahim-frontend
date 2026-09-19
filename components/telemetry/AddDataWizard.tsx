@@ -206,7 +206,7 @@ function PathPicker({ onPick }: { onPick: (path: Path) => void }) {
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
         Where does the telemetry come from? Every path below ends with logs on{" "}
-        <span className="font-mono">/logs</span> and metrics on the charts already built for
+        <span className="tabular-nums">/logs</span> and metrics on the charts already built for
         them — nothing here creates a second monitoring surface.
       </p>
       <div className="grid gap-2 sm:grid-cols-2">
@@ -358,7 +358,7 @@ function EnrollForm({
         {mode === "fleet" && (
           <p className="text-xs text-muted-foreground">
             Labels the credential, not a machine. Each host names itself from its own{" "}
-            <span className="font-mono">hostname</span>, and a host that loses its state file
+            <span className="tabular-nums">hostname</span>, and a host that loses its state file
             reclaims the row it already had instead of adding a second.
           </p>
         )}
@@ -398,7 +398,7 @@ function EnrollForm({
           />
           <p className="text-xs text-muted-foreground">
             Must equal the cluster&apos;s name under Kubernetes → Clusters. It is stamped on
-            every record as <span className="font-mono">k8s.cluster.name</span>; if it matches no
+            every record as <span className="tabular-nums">k8s.cluster.name</span>; if it matches no
             registered cluster the telemetry still arrives, it just never joins to a cluster page.
           </p>
         </div>
@@ -704,7 +704,7 @@ export function AddDataEmptyState() {
         </div>
         <div className="flex items-center gap-2">
           <Button className="cta" onClick={() => setOpen(true)}>Add data</Button>
-          <Pill className="font-mono text-[11px] text-fg-subtle">under five minutes</Pill>
+          <Pill className="tabular-nums text-[11px] text-fg-subtle">under five minutes</Pill>
         </div>
       </div>
       <AddDataWizard open={open} onOpenChange={setOpen} />

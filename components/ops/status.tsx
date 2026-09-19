@@ -48,15 +48,15 @@ export function StatusDot({
 }
 
 /**
- * Tinted mono chip. Pass a short lowercase word (`healthy`, `firing`); CSS
- * uppercases it. In a list give it a fixed width (`w-[74px] justify-center`)
+ * Tinted pill chip. Pass a short lowercase word (`healthy`, `firing`) — it
+ * renders as written, in the UI face, so status reads as a word, not a stamp. In a list give it a fixed width (`w-[74px] justify-center`)
  * so the column lines up.
  */
 export function StatusPill({ status, className, ...props }: ComponentProps<"span"> & { status: Status }) {
   return (
     <span
       className={cn(
-        "inline-flex h-5 shrink-0 items-center rounded px-1.5 font-mono text-[11px] font-medium uppercase tracking-wide whitespace-nowrap",
+        "inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[11px] font-medium whitespace-nowrap",
         chipTone[status],
         className,
       )}
@@ -89,19 +89,19 @@ export function LiveIndicator({
   className?: string;
 }) {
   return (
-    <span className={cn("inline-flex items-center gap-1.5 font-mono text-[11px]", textTone[status], className)}>
+    <span className={cn("inline-flex items-center gap-1.5 tabular-nums text-[11px]", textTone[status], className)}>
       <StatusDot status={status} pulse />
       {label}
     </span>
   );
 }
 
-/** Mono uppercase teal group heading. */
+/** Small teal group heading above a page title. */
 export function Eyebrow({ className, ...props }: ComponentProps<"p">) {
   return (
     <p
       className={cn(
-        "inline-flex items-center gap-2 font-mono text-xs font-medium uppercase tracking-[0.12em] text-primary",
+        "inline-flex items-center gap-2 text-xs font-medium text-primary",
         className,
       )}
       {...props}

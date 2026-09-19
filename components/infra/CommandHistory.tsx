@@ -96,17 +96,17 @@ export function CommandHistory({ nodeId }: { nodeId: string }) {
                       <ChevronRight className="size-3.5" />
                     )}
                   </TableCell>
-                  <TableCell className="font-mono text-xs text-foreground">{command.action}</TableCell>
+                  <TableCell className="tabular-nums text-xs text-foreground">{command.action}</TableCell>
                   <TableCell>
                     <StatusPill status={STATUS_TONE[command.status]} className="w-[74px] justify-center">
                       {command.status}
                     </StatusPill>
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">{actorLabel(command)}</TableCell>
-                  <TableCell className="font-mono text-[11px] tabular-nums text-fg-subtle">
+                  <TableCell className="text-[11px] tabular-nums text-fg-subtle">
                     {when(command.issuedAt)}
                   </TableCell>
-                  <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">
+                  <TableCell className="text-right text-xs tabular-nums text-muted-foreground">
                     {command.result?.durationMs != null ? `${command.result.durationMs}ms` : "—"}
                   </TableCell>
                 </TableRow>
@@ -176,7 +176,7 @@ function Field({
 function Block({ label, body, className }: { label: string; body: string; className?: string }) {
   return (
     <div className="space-y-1">
-      <div className="font-mono text-[11px] text-fg-subtle">{label}</div>
+      <div className="tabular-nums text-[11px] text-fg-subtle">{label}</div>
       <pre
         className={cn(
           "max-h-48 overflow-auto rounded-md border border-border bg-card p-3 font-mono text-[11px] leading-5 whitespace-pre-wrap break-all text-muted-foreground",

@@ -114,7 +114,7 @@ export function FleetAgentMonitor() {
               </SelectContent>
             </Select>
             <Select value={range} onValueChange={(v) => setRange((v as InfraRange) ?? "1h")}>
-              <SelectTrigger size="sm" className="h-6 w-[72px] font-mono text-xs">
+              <SelectTrigger size="sm" className="h-6 w-[72px] tabular-nums text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -151,7 +151,7 @@ export function FleetAgentMonitor() {
               <div className="flex justify-end">
                 <Link
                   href={`/infrastructure/nodes/${focus.id}`}
-                  className="font-mono text-[11px] text-primary hover:underline"
+                  className="tabular-nums text-[11px] text-primary hover:underline"
                 >
                   open node →
                 </Link>
@@ -234,7 +234,7 @@ function NodeCharts({ node, range }: { node: InfraNode; range: InfraRange }) {
       <Panel title="Utilization" meta={`% · ${range}`}>
         <div className="h-[180px] w-full">
           {utilRows.length === 0 ? (
-            <div className="flex h-full items-center justify-center font-mono text-[11px] text-fg-subtle">
+            <div className="flex h-full items-center justify-center tabular-nums text-[11px] text-fg-subtle">
               {loading ? "loading…" : `no samples in the last ${range}`}
             </div>
           ) : (
@@ -265,7 +265,7 @@ function NodeCharts({ node, range }: { node: InfraNode; range: InfraRange }) {
       <Panel title="Network" meta={`kbps · ${range}`}>
         <div className="h-[180px] w-full">
           {netRows.length === 0 ? (
-            <div className="flex h-full items-center justify-center font-mono text-[11px] text-fg-subtle">
+            <div className="flex h-full items-center justify-center tabular-nums text-[11px] text-fg-subtle">
               {network.isLoading ? "loading…" : `no samples in the last ${range}`}
             </div>
           ) : (

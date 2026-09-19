@@ -320,7 +320,7 @@ export function AnalyticsAlertRuleSheet({
               </Button>
               }
             />
-            <p className="truncate rounded-md border border-border bg-elev-2 px-2.5 py-1.5 font-mono text-xs text-muted-foreground">
+            <p className="truncate rounded-md border border-border bg-elev-2 px-2.5 py-1.5 tabular-nums text-xs text-muted-foreground">
               {conditionSummary}
             </p>
 
@@ -367,7 +367,7 @@ export function AnalyticsAlertRuleSheet({
               <div className={fieldCls}>
                 <Label className={lblCls}>Aggregate as</Label>
                 <Select value={draft.agg} onValueChange={(v) => set({ agg: (v as Agg) ?? "" })}>
-                  <SelectTrigger className="font-mono text-xs">
+                  <SelectTrigger className="tabular-nums text-xs">
                     <SelectValue placeholder="the field's own aggregation" />
                   </SelectTrigger>
                   <SelectContent>
@@ -424,7 +424,7 @@ export function AnalyticsAlertRuleSheet({
               <div className={fieldCls}>
                 <Label className={lblCls}>Window</Label>
                 <Select value={draft.window} onValueChange={(v) => set({ window: v ?? "" })}>
-                  <SelectTrigger className="font-mono text-xs">
+                  <SelectTrigger className="tabular-nums text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -484,7 +484,7 @@ export function AnalyticsAlertRuleSheet({
           <div className="flex items-center gap-2 text-[11px] text-fg-subtle">
             <Bell className="size-3.5 text-fg-subtle" />
             Tagged
-            <Pill className="font-mono text-[11px]">analytics=dataset</Pill>
+            <Pill className="tabular-nums text-[11px]">analytics=dataset</Pill>
             <StatusPill status={severityStatus[draft.severity]}>{draft.severity}</StatusPill>
           </div>
         </div>

@@ -403,7 +403,7 @@ export function TelemetryAlertRuleSheet({
               </Button>
               }
             />
-            <p className="truncate rounded-md border border-border bg-elev-2 px-2.5 py-1.5 font-mono text-xs text-muted-foreground">
+            <p className="truncate rounded-md border border-border bg-elev-2 px-2.5 py-1.5 tabular-nums text-xs text-muted-foreground">
               {conditionSummary}
             </p>
 
@@ -433,7 +433,7 @@ export function TelemetryAlertRuleSheet({
                   <div className={fieldCls}>
                     <Label className={lblCls}>Field</Label>
                     <Input
-                      className="font-mono text-xs"
+                      className="tabular-nums text-xs"
                       value={draft.field}
                       list="telemetry-log-fields"
                       placeholder="host.name"
@@ -475,7 +475,7 @@ export function TelemetryAlertRuleSheet({
                     value={draft.spanKind}
                     onValueChange={(v) => set({ spanKind: (v as TraceSpanKind | "any") ?? "any" })}
                   >
-                    <SelectTrigger className="font-mono text-xs">
+                    <SelectTrigger className="tabular-nums text-xs">
                       <SelectValue placeholder="Any" />
                     </SelectTrigger>
                     <SelectContent>
@@ -500,7 +500,7 @@ export function TelemetryAlertRuleSheet({
                 <div className={fieldCls}>
                   <Label className={lblCls}>Service</Label>
                   <Input
-                    className="font-mono text-xs"
+                    className="tabular-nums text-xs"
                     value={draft.service}
                     list="telemetry-trace-services"
                     placeholder="every service"
@@ -510,7 +510,7 @@ export function TelemetryAlertRuleSheet({
                 <div className={fieldCls}>
                   <Label className={lblCls}>Operation</Label>
                   <Input
-                    className="font-mono text-xs"
+                    className="tabular-nums text-xs"
                     value={draft.operation}
                     list="telemetry-trace-operations"
                     placeholder="every operation"
@@ -535,7 +535,7 @@ export function TelemetryAlertRuleSheet({
               <Label className={lblCls}>Search</Label>
               <Input
                 value={draft.q}
-                className="font-mono text-xs"
+                className="tabular-nums text-xs"
                 placeholder={
                   kind === "logs"
                     ? 'severity:ERROR AND "connection refused"'
@@ -580,7 +580,7 @@ export function TelemetryAlertRuleSheet({
                     <Input
                       value={f.field}
                       list="telemetry-log-fields"
-                      className="h-8 flex-1 font-mono text-xs"
+                      className="h-8 flex-1 tabular-nums text-xs"
                       placeholder="service.name"
                       onChange={(e) => setFilter(i, { field: e.target.value })}
                     />
@@ -602,7 +602,7 @@ export function TelemetryAlertRuleSheet({
                     <Input
                       value={valueless ? "" : (f.value ?? "")}
                       disabled={valueless}
-                      className="h-8 flex-1 font-mono text-xs"
+                      className="h-8 flex-1 tabular-nums text-xs"
                       placeholder={f.op === "in" ? "a, b, c" : "value"}
                       onChange={(e) => setFilter(i, { value: e.target.value })}
                     />
@@ -630,7 +630,7 @@ export function TelemetryAlertRuleSheet({
               <div className={fieldCls}>
                 <Label className={lblCls}>Over</Label>
                 <Select value={draft.window} onValueChange={(v) => set({ window: v ?? "5m" })}>
-                  <SelectTrigger className="font-mono text-xs">
+                  <SelectTrigger className="tabular-nums text-xs">
                     <SelectValue placeholder="Window" />
                   </SelectTrigger>
                   <SelectContent>
@@ -686,7 +686,7 @@ export function TelemetryAlertRuleSheet({
           <div className="flex items-center gap-2 text-[11px] text-fg-subtle">
             <Bell className="size-3.5 text-fg-subtle" />
             Tagged
-            <Pill className="font-mono text-[11px]">telemetry={kind}</Pill>
+            <Pill className="tabular-nums text-[11px]">telemetry={kind}</Pill>
             <StatusPill status={severityStatus[draft.severity]}>{draft.severity}</StatusPill>
           </div>
         </div>

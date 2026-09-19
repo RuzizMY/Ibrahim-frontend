@@ -87,7 +87,7 @@ function NodeLogs({ node }: { node: InfraNode }) {
   const openInLogs = (
     <Link
       href={logsHref(selection)}
-      className="inline-flex items-center gap-1 font-mono text-[11px] text-fg-subtle transition-colors hover:text-foreground"
+      className="inline-flex items-center gap-1 tabular-nums text-[11px] text-fg-subtle transition-colors hover:text-foreground"
     >
       open in logs
       <ExternalLink className="size-3" />
@@ -145,7 +145,7 @@ function NodeLogs({ node }: { node: InfraNode }) {
             aria-label={`Logs — ${node.name}`}
             className="fixed inset-0 z-30 flex flex-col bg-background animate-in fade-in duration-150"
           >
-            <div className="flex h-9 items-center justify-between gap-3 border-b border-border bg-card px-4 font-mono text-xs">
+            <div className="flex h-9 items-center justify-between gap-3 border-b border-border bg-card px-4 tabular-nums text-xs">
               <div className="flex min-w-0 items-center gap-3">
                 <span className="flex shrink-0 gap-1.5" aria-hidden>
                   <span className="size-2.5 rounded-full bg-elev-3" />
@@ -222,7 +222,7 @@ export function NodeDetail({ node }: { node: InfraNode }) {
       <TabsContent value="commands" className="space-y-3 pt-3">
         <CommandConsole nodeId={node.id} nodeName={node.name} />
         <div className="space-y-2">
-          <h3 className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-fg-subtle">History</h3>
+          <h3 className="tabular-nums text-[11px] font-medium text-fg-subtle">History</h3>
           <CommandHistory nodeId={node.id} />
         </div>
       </TabsContent>
@@ -341,7 +341,7 @@ function NodeOverview({ node }: { node: InfraNode }) {
         crumbs={[node.name, "metrics", range]}
         right={
           <Select value={range} onValueChange={(v) => setRange((v ?? "1h") as InfraRange)}>
-            <SelectTrigger size="sm" className="h-6 w-[72px] font-mono text-xs">
+            <SelectTrigger size="sm" className="h-6 w-[72px] tabular-nums text-xs">
               <SelectValue placeholder="Range" />
             </SelectTrigger>
             <SelectContent>
@@ -367,7 +367,7 @@ function NodeOverview({ node }: { node: InfraNode }) {
 
         {markers.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-[11px] text-fg-subtle">events in window</span>
+            <span className="tabular-nums text-[11px] text-fg-subtle">events in window</span>
             {markers.map((m) => (
               <StatusPill key={m.id} status={markerStatus(m.kind)} className="normal-case">
                 {EVENT_KIND_LABEL[m.kind] ?? m.kind}
@@ -420,7 +420,7 @@ function MetricChart({
           <span className="size-1.5 rounded-full" style={{ background: series.colour }} aria-hidden />
           <h4 className="font-medium text-foreground">{series.label}</h4>
         </div>
-        <div className="flex items-baseline gap-3 font-mono">
+        <div className="flex items-baseline gap-3 tabular-nums">
           {peak > 0 && (
             <span className="text-[11px] text-fg-subtle">peak {formatValue(peak, series.unit)}</span>
           )}
@@ -624,7 +624,7 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
   return (
     <div className="min-w-0 space-y-1">
       <p className="text-[11px] text-fg-subtle">{label}</p>
-      <div className="truncate font-mono text-xs text-foreground">{children}</div>
+      <div className="truncate tabular-nums text-xs text-foreground">{children}</div>
     </div>
   );
 }

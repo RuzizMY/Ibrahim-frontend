@@ -132,7 +132,7 @@ function ToggleRow({
             key={item.id}
             type="button"
             aria-pressed={value === item.id}
-            className={cn(chipClass(value === item.id), "font-mono")}
+            className={cn(chipClass(value === item.id), "tabular-nums")}
             title={item.hint}
             // a second click on the active button goes back to "All"
             onClick={() => onChange(value === item.id ? null : item.id)}

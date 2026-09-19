@@ -91,18 +91,18 @@ export function ServicePriorityEditor({ nodeId }: { nodeId: string }) {
             <div className="space-y-1 text-left">
               <div className="flex items-center gap-2">
                 <StatusDot status={TIER_STATUS[entry.tier]} />
-                <span className="truncate font-mono text-xs text-foreground">{entry.service}</span>
+                <span className="truncate tabular-nums text-xs text-foreground">{entry.service}</span>
                 {entry.shed && (
                   <StatusPill status="warn" className="ml-auto">
                     shed
                   </StatusPill>
                 )}
               </div>
-              <div className="font-mono text-[11px] text-fg-subtle">
+              <div className="tabular-nums text-[11px] text-fg-subtle">
                 {entry.tier} · {entry.kind}
               </div>
               {entry.blockedReason && (
-                <div className="flex items-center gap-1 font-mono text-[11px] leading-tight text-fg-subtle">
+                <div className="flex items-center gap-1 tabular-nums text-[11px] leading-tight text-fg-subtle">
                   <Lock className="h-3 w-3" /> blocked
                 </div>
               )}
@@ -232,7 +232,7 @@ export function ServicePriorityEditor({ nodeId }: { nodeId: string }) {
           <div className="space-y-1">
             {blocked.map((e) => (
               <div key={e.service} className="text-muted-foreground">
-                <span className="font-mono text-foreground">{e.service}</span> is not sheddable — {e.blockedReason}
+                <span className="tabular-nums text-foreground">{e.service}</span> is not sheddable — {e.blockedReason}
               </div>
             ))}
           </div>
@@ -252,12 +252,12 @@ export function ServicePriorityEditor({ nodeId }: { nodeId: string }) {
                 className="flex h-9 items-center gap-3 rounded-md px-2 text-xs transition-colors hover:bg-elev-3"
               >
                 <StatusDot status={entry.shed ? "warn" : TIER_STATUS[entry.tier]} />
-                <span className="truncate font-mono text-foreground">{entry.service}</span>
-                <span className="hidden whitespace-nowrap font-mono text-[11px] text-fg-subtle sm:inline">
+                <span className="truncate tabular-nums text-foreground">{entry.service}</span>
+                <span className="hidden whitespace-nowrap tabular-nums text-[11px] text-fg-subtle sm:inline">
                   {entry.kind}
                 </span>
                 {entry.dependsOn.length > 0 && (
-                  <span className="hidden truncate font-mono text-[11px] text-fg-subtle sm:inline">
+                  <span className="hidden truncate tabular-nums text-[11px] text-fg-subtle sm:inline">
                     needs {entry.dependsOn.join(", ")}
                   </span>
                 )}
@@ -293,13 +293,13 @@ export function ServicePriorityEditor({ nodeId }: { nodeId: string }) {
               value={newService}
               onChange={(e) => setNewService(e.target.value)}
               placeholder="nginx / container / pm2 process"
-              className="h-8 font-mono text-xs"
+              className="h-8 tabular-nums text-xs"
             />
           </div>
           <div className="space-y-1">
             <Label className="text-[11px] text-fg-subtle">Tier</Label>
             <Select value={newTier} onValueChange={(v) => setNewTier((v ?? "low") as ServiceTier)}>
-              <SelectTrigger className="h-8 w-28 font-mono text-xs">
+              <SelectTrigger className="h-8 w-28 tabular-nums text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -314,7 +314,7 @@ export function ServicePriorityEditor({ nodeId }: { nodeId: string }) {
           <div className="space-y-1">
             <Label className="text-[11px] text-fg-subtle">Kind</Label>
             <Select value={newKind} onValueChange={(v) => setNewKind((v ?? "systemd") as ServiceKind)}>
-              <SelectTrigger className="h-8 w-28 font-mono text-xs">
+              <SelectTrigger className="h-8 w-28 tabular-nums text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -332,7 +332,7 @@ export function ServicePriorityEditor({ nodeId }: { nodeId: string }) {
               value={newDeps[0] ?? ""}
               onValueChange={(v) => setNewDeps(v ? [v] : [])}
             >
-              <SelectTrigger className="h-8 w-36 font-mono text-xs">
+              <SelectTrigger className="h-8 w-36 tabular-nums text-xs">
                 <SelectValue placeholder="none" />
               </SelectTrigger>
               <SelectContent>
@@ -378,7 +378,7 @@ export function ServicePriorityEditor({ nodeId }: { nodeId: string }) {
                 value={String(value("metric") ?? "memory")}
                 onValueChange={(v) => setDraft((d) => ({ ...d, metric: (v ?? "memory") as "cpu" | "memory" | "disk" }))}
               >
-                <SelectTrigger className="h-8 font-mono text-xs">
+                <SelectTrigger className="h-8 tabular-nums text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -472,14 +472,14 @@ export function ServicePriorityEditor({ nodeId }: { nodeId: string }) {
                 </StatusPill>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-foreground">
-                    {event.service && <span className="font-mono">{event.service}</span>}
-                    {event.dryRun && <span className="ml-2 font-mono text-[11px] text-fg-subtle">(shadow)</span>}
+                    {event.service && <span className="tabular-nums">{event.service}</span>}
+                    {event.dryRun && <span className="ml-2 tabular-nums text-[11px] text-fg-subtle">(shadow)</span>}
                   </p>
                   <p className="truncate text-[11px] text-fg-subtle" title={event.reason}>
                     {event.reason}
                   </p>
                 </div>
-                <span className="shrink-0 font-mono text-[11px] tabular-nums text-fg-subtle">
+                <span className="shrink-0 text-[11px] tabular-nums text-fg-subtle">
                   {new Date(event.createdAt).toLocaleTimeString()}
                 </span>
               </li>
@@ -505,7 +505,7 @@ function NumberField({
       <Label className="text-[11px] text-fg-subtle">{label}</Label>
       <Input
         type="number"
-        className="h-8 font-mono text-xs tabular-nums"
+        className="h-8 text-xs tabular-nums"
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
       />

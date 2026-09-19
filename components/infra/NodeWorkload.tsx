@@ -225,7 +225,7 @@ export function NodeWorkload({ node }: { node: InfraNode }) {
       <Frame
         crumbs={[node.name, "containers"]}
         right={
-          <span className="font-mono text-[11px] tabular-nums text-fg-subtle">
+          <span className="text-[11px] tabular-nums text-fg-subtle">
             {running.length} running{containers.length > running.length ? ` · ${containers.length - running.length} stopped` : ""}
           </span>
         }
@@ -254,7 +254,7 @@ export function NodeWorkload({ node }: { node: InfraNode }) {
         crumbs={[node.name, "processes"]}
         right={
           processes && processes.length > 0 ? (
-            <span className="font-mono text-[11px] tabular-nums text-fg-subtle">top {processes.length}</span>
+            <span className="text-[11px] tabular-nums text-fg-subtle">top {processes.length}</span>
           ) : undefined
         }
       >
@@ -306,13 +306,13 @@ function Verdict({
       <div className="flex flex-wrap items-center gap-2.5">
         <StatusPill status={PRESSURE_STATUS[pressure.level]}>{pressure.level}</StatusPill>
         <span className="text-[13px] font-medium text-foreground">{pressure.headline}</span>
-        <span className="ml-auto font-mono text-[11px] text-fg-subtle">
+        <span className="ml-auto tabular-nums text-[11px] text-fg-subtle">
           reported {relativeTime(reportedAt)}
         </span>
       </div>
 
       {pressure.reasons.length > 0 && (
-        <p className="font-mono text-[11px] text-fg-subtle">{pressure.reasons.join(" · ")}</p>
+        <p className="tabular-nums text-[11px] text-fg-subtle">{pressure.reasons.join(" · ")}</p>
       )}
 
       {/* a stopped agent keeps its last report forever; rendering it as current is a lie */}
@@ -354,7 +354,7 @@ function CapacityCard({
         {label}
       </div>
       <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">{value}</p>
-      <p className="mt-auto pt-1 font-mono text-[11px] text-fg-subtle">{detail}</p>
+      <p className="mt-auto pt-1 tabular-nums text-[11px] text-fg-subtle">{detail}</p>
     </div>
   );
 }
@@ -485,7 +485,7 @@ function CapacityGauge({
         </span>
       </SegmentedDial>
 
-      <div className="-mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 font-mono text-[11px]">
+      <div className="-mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 tabular-nums text-[11px]">
         <span className="flex items-center gap-1.5">
           <span
             className="size-1.5 rounded-full bg-fg-subtle/40"
@@ -501,7 +501,7 @@ function CapacityGauge({
           <span className="tabular-nums text-muted-foreground">{free ?? "—"}</span>
         </span>
       </div>
-      <p className="mt-2 w-full truncate rounded-md bg-elev-3 px-2 py-1.5 text-center font-mono text-[11px] text-fg-subtle">
+      <p className="mt-2 w-full truncate rounded-md bg-elev-3 px-2 py-1.5 text-center tabular-nums text-[11px] text-fg-subtle">
         {detail}
       </p>
     </div>
@@ -558,37 +558,37 @@ function ContainerTable({
             return (
               <TableRow key={c.id}>
                 <TableCell className="max-w-[22rem]">
-                  <p className="truncate font-mono text-xs text-foreground">{c.name || c.id}</p>
-                  <p className="truncate font-mono text-[11px] text-fg-subtle">{c.image}</p>
+                  <p className="truncate tabular-nums text-xs text-foreground">{c.name || c.id}</p>
+                  <p className="truncate tabular-nums text-[11px] text-fg-subtle">{c.image}</p>
                 </TableCell>
                 <TableCell>
                   <StatusPill status={containerState(c.status, c.health)}>
                     {c.health && c.health !== "healthy" ? `${c.status} · ${c.health}` : c.status}
                   </StatusPill>
                 </TableCell>
-                <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">{pct(c.cpuPct, 1)}</TableCell>
+                <TableCell className="text-right text-xs tabular-nums text-muted-foreground">{pct(c.cpuPct, 1)}</TableCell>
                 <TableCell>
                   {cpuShare == null ? (
-                    <span className="font-mono text-[11px] text-fg-subtle">—</span>
+                    <span className="tabular-nums text-[11px] text-fg-subtle">—</span>
                   ) : (
                     <div className="space-y-1">
                       <Meter value={cpuShare} />
-                      <span className="font-mono text-[11px] tabular-nums text-fg-subtle">{pct(cpuShare, 1)}</span>
+                      <span className="text-[11px] tabular-nums text-fg-subtle">{pct(cpuShare, 1)}</span>
                     </div>
                   )}
                 </TableCell>
-                <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">{mb(c.memMb)}</TableCell>
+                <TableCell className="text-right text-xs tabular-nums text-muted-foreground">{mb(c.memMb)}</TableCell>
                 <TableCell>
                   {limitShare == null ? (
                     // no cgroup limit means this container is bounded by the HOST, which
                     // is the one that can take the machine down — say so, do not blank it
-                    <span className="font-mono text-[11px] text-fg-subtle">
+                    <span className="tabular-nums text-[11px] text-fg-subtle">
                       no limit{memShare != null ? ` · ${pct(memShare, 1)} of host` : ""}
                     </span>
                   ) : (
                     <div className="space-y-1">
                       <Meter value={limitShare} />
-                      <span className="font-mono text-[11px] tabular-nums text-fg-subtle">
+                      <span className="text-[11px] tabular-nums text-fg-subtle">
                         {pct(limitShare, 0)} of {mb(c.memLimitMb)}
                       </span>
                     </div>
@@ -596,13 +596,13 @@ function ContainerTable({
                 </TableCell>
                 <TableCell
                   className={cn(
-                    "text-right font-mono text-xs tabular-nums",
+                    "text-right text-xs tabular-nums",
                     c.restarts > 0 ? "text-warn" : "text-fg-subtle",
                   )}
                 >
                   {c.restarts}
                 </TableCell>
-                <TableCell className="text-right font-mono text-[11px] text-fg-subtle">
+                <TableCell className="text-right tabular-nums text-[11px] text-fg-subtle">
                   {uptime(c.startedAt)}
                 </TableCell>
               </TableRow>
@@ -634,26 +634,26 @@ function ProcessTable({ processes, host }: { processes: NodeProcess[]; host: Nod
             const cpuShare = cores ? p.cpuPct / cores : null;
             return (
               <TableRow key={p.pid}>
-                <TableCell className="font-mono text-xs text-foreground">{p.name}</TableCell>
-                <TableCell className="text-right font-mono text-[11px] tabular-nums text-fg-subtle">
+                <TableCell className="tabular-nums text-xs text-foreground">{p.name}</TableCell>
+                <TableCell className="text-right text-[11px] tabular-nums text-fg-subtle">
                   {p.pid}
                 </TableCell>
-                <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">{pct(p.cpuPct, 1)}</TableCell>
+                <TableCell className="text-right text-xs tabular-nums text-muted-foreground">{pct(p.cpuPct, 1)}</TableCell>
                 <TableCell>
                   {cpuShare == null ? (
-                    <span className="font-mono text-[11px] text-fg-subtle">—</span>
+                    <span className="tabular-nums text-[11px] text-fg-subtle">—</span>
                   ) : (
                     <div className="space-y-1">
                       <Meter value={cpuShare} />
-                      <span className="font-mono text-[11px] tabular-nums text-fg-subtle">{pct(cpuShare, 1)}</span>
+                      <span className="text-[11px] tabular-nums text-fg-subtle">{pct(cpuShare, 1)}</span>
                     </div>
                   )}
                 </TableCell>
-                <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">{mb(p.memMb)}</TableCell>
+                <TableCell className="text-right text-xs tabular-nums text-muted-foreground">{mb(p.memMb)}</TableCell>
                 <TableCell>
                   <div className="space-y-1">
                     <Meter value={p.memPct} />
-                    <span className="font-mono text-[11px] tabular-nums text-fg-subtle">{pct(p.memPct, 1)}</span>
+                    <span className="text-[11px] tabular-nums text-fg-subtle">{pct(p.memPct, 1)}</span>
                   </div>
                 </TableCell>
               </TableRow>

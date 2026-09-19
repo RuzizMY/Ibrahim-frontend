@@ -9,15 +9,17 @@
 import { useMemo } from "react";
 
 import { DiscoverView } from "@/app/elasticsearch/discover/DiscoverView";
+import { DiscoverFrame } from "@/components/query/DiscoverFrame";
 import { eventsDiscoverDriver } from "@/lib/discover-driver";
 
 export default function EventsPage() {
   const driver = useMemo(() => eventsDiscoverDriver(), []);
   return (
-    <div className="flex h-full flex-col overflow-hidden p-4">
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-border/60">
+    <div className="flex h-full flex-col overflow-hidden">
+      {/* the explorer in window chrome — workspace / telemetry / events */}
+      <DiscoverFrame crumbs={["telemetry", "events"]}>
         <DiscoverView driver={driver} visible />
-      </div>
+      </DiscoverFrame>
     </div>
   );
 }

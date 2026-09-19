@@ -228,7 +228,7 @@ export function CompositeAlertRuleSheet({
               </Button>
               }
             />
-            <p className="truncate rounded-md border border-border bg-elev-2 px-2.5 py-1.5 font-mono text-xs text-muted-foreground">
+            <p className="truncate rounded-md border border-border bg-elev-2 px-2.5 py-1.5 tabular-nums text-xs text-muted-foreground">
               {summary}
             </p>
 
@@ -288,17 +288,17 @@ export function CompositeAlertRuleSheet({
                       <StatusDot status={ruleStateStatus(r.state?.status ?? "ok")} />
                       <span
                         className={cn(
-                          "min-w-0 truncate font-mono",
+                          "min-w-0 truncate tabular-nums",
                           draft.ruleIds.includes(r.id) ? "text-foreground" : "text-muted-foreground",
                         )}
                       >
                         {r.name}
                       </span>
-                      <span className="hidden shrink-0 font-mono text-[11px] text-fg-subtle sm:inline">
+                      <span className="hidden shrink-0 tabular-nums text-[11px] text-fg-subtle sm:inline">
                         {r.condition?.query?.kind ?? "metric"}
                       </span>
                       {!r.enabled && (
-                        <Pill className="shrink-0 py-0 font-mono text-[11px]">paused — never counts</Pill>
+                        <Pill className="shrink-0 py-0 tabular-nums text-[11px]">paused — never counts</Pill>
                       )}
                       <StatusPill
                         status={ruleStateStatus(r.state?.status ?? "ok")}
@@ -343,7 +343,7 @@ export function CompositeAlertRuleSheet({
           <div className="flex items-center gap-2 text-[11px] text-fg-subtle">
             <Layers className="size-3.5 text-fg-subtle" />
             Tagged
-            <Pill className="font-mono text-[11px]">composite={draft.op}</Pill>
+            <Pill className="tabular-nums text-[11px]">composite={draft.op}</Pill>
             <StatusPill status={severityStatus[draft.severity]}>{draft.severity}</StatusPill>
           </div>
         </div>

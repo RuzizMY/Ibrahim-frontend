@@ -112,7 +112,7 @@ export function LogDocDrawer({
           <StatusPill status={severityTone(source.severity)}>
             {str(source.severity) || "INFO"}
           </StatusPill>
-          <span className="truncate font-mono text-[11px] tabular-nums text-fg-subtle">
+          <span className="truncate text-[11px] tabular-nums text-fg-subtle">
             {str(source["@timestamp"])}
           </span>
           {source.late === true && (
@@ -136,7 +136,7 @@ export function LogDocDrawer({
                 type="button"
                 onClick={() => filterFor(chip.field, value)}
                 title={onAddFilter ? `Filter by ${chip.field}` : chip.field}
-                className="inline-flex items-center gap-1 rounded-md border border-border bg-elev-2 px-2 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:bg-elev-3 hover:text-foreground"
+                className="inline-flex items-center gap-1 rounded-md border border-border bg-elev-2 px-2 py-0.5 tabular-nums text-[11px] text-muted-foreground transition-colors hover:bg-elev-3 hover:text-foreground"
               >
                 <Icon className="size-3 text-fg-subtle" />
                 {value}
@@ -196,7 +196,7 @@ export function LogDocDrawer({
           />
           {Object.keys(attributes).length > 0 && (
             <>
-              <p className="mb-1.5 mt-4 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-fg-subtle">
+              <p className="mb-1.5 mt-4 tabular-nums text-[11px] font-medium text-fg-subtle">
                 Attributes
               </p>
               <FieldTable
@@ -234,10 +234,10 @@ function FieldTable({
             onFilter ? "grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto]" : "grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"
           }`}
         >
-          <span className="truncate font-mono text-[11px] text-fg-subtle" title={field}>
+          <span className="truncate tabular-nums text-[11px] text-fg-subtle" title={field}>
             {field}
           </span>
-          <span className="truncate font-mono text-xs text-foreground" title={str(value)}>
+          <span className="truncate tabular-nums text-xs text-foreground" title={str(value)}>
             {str(value)}
           </span>
           {onFilter ? (

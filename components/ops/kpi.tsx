@@ -28,7 +28,7 @@ export function KpiTile({
         {value}
         {unit != null && <span className="ml-1 text-xs font-normal text-fg-subtle">{unit}</span>}
       </p>
-      {hint != null && <p className="mt-1 truncate font-mono text-[11px] text-fg-subtle">{hint}</p>}
+      {hint != null && <p className="mt-1 truncate tabular-nums text-[11px] text-fg-subtle">{hint}</p>}
     </div>
   );
 }

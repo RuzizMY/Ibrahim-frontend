@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 import { Database } from "lucide-react";
+import { EmptyState } from "@/components/ops";
+import { DiscoverFrame, useSourceCrumb } from "@/components/query/DiscoverFrame";
 import { useLayoutStore } from "@/lib/store";
 import { useDiscoverTabs } from "@/lib/discover-tabs";
 import { DiscoverTabBar } from "@/components/query/DiscoverTabBar";
@@ -17,6 +19,8 @@ export default function SQLDiscoverPage() {
   const tabs = useDiscoverTabs((s) => s.tabs.sql);
   const activeId = useDiscoverTabs((s) => s.active.sql);
   const { openTab, closeTab, setActive } = useDiscoverTabs();
+  const active = tabs.find((t) => t.id === activeId) ?? null;
+  const sourceName = useSourceCrumb(active?.sourceId);
 
   const isSqlSource =
     !!selectedSource &&
@@ -35,43 +39,48 @@ export default function SQLDiscoverPage() {
 
   if (tabs.length === 0) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 text-muted-foreground">
-        <Database className="h-16 w-16 opacity-10" />
-        <p className="text-sm">Select a SQL table from the sidebar</p>
-        <p className="text-xs opacity-70">Each table opens in its own tab.</p>
+      <div className="flex h-full items-center justify-center p-6">
+        <EmptyState
+          icon={<Database />}
+          title="Select a SQL table from the sidebar"
+          description="Pick a PostgreSQL or MySQL source in the sidebar and choose a table. Each table opens in its own tab."
+        />
       </div>
     );
   }
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <DiscoverTabBar
-        tabs={tabs}
-        activeId={activeId}
-        icon={Database}
-        onSelect={(id) => {
-          closeRightPanel();
-          setActive("sql", id);
-        }}
-        onClose={(id) => {
-          closeRightPanel();
-          closeTab("sql", id);
-        }}
-      />
-      {tabs.map((t) => (
-        // Hidden, not unmounted — unmounting is what used to lose the state.
-        <div key={t.id} className={`flex-1 min-h-0 ${t.id === activeId ? "flex" : "hidden"}`}>
-          <SqlDiscoverView
-            sourceId={t.sourceId}
-            sourceType={t.sourceType}
-            target={t.index}
-            onDropped={() => {
-              closeRightPanel();
-              closeTab("sql", t.id);
-            }}
-          />
-        </div>
-      ))}
+      {/* workspace / sql / source / target */}
+      <DiscoverFrame crumbs={["sql", sourceName, active?.index ?? ""]}>
+        <DiscoverTabBar
+          tabs={tabs}
+          activeId={activeId}
+          icon={Database}
+          onSelect={(id) => {
+            closeRightPanel();
+            setActive("sql", id);
+          }}
+          onClose={(id) => {
+            closeRightPanel();
+            closeTab("sql", id);
+          }}
+        />
+        {tabs.map((t) => (
+          // Hidden, not unmounted — unmounting is what used to lose the state.
+          <div key={t.id} className={`flex-1 min-h-0 ${t.id === activeId ? "flex" : "hidden"}`}>
+            <SqlDiscoverView
+              sourceId={t.sourceId}
+              sourceType={t.sourceType}
+              target={t.index}
+              onDropped={() => {
+                closeRightPanel();
+                closeTab("sql", t.id);
+              }}
+            />
+          </div>
+        ))}
+      </DiscoverFrame>
     </div>
   );
 }

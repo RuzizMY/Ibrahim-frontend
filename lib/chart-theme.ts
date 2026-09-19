@@ -22,11 +22,11 @@ export const chartGrid = {
   vertical: false,
 } as const;
 
-/** No axis line, no ticks, 11px mono subtle labels. */
+/** No axis line, no ticks, 11px subtle tabular labels. */
 export const chartAxis = {
   axisLine: false,
   tickLine: false,
-  tick: { fontSize: 11, fill: "var(--fg-subtle)", fontFamily: "var(--font-jetbrains), ui-monospace, monospace" },
+  tick: { fontSize: 11, fill: "var(--fg-subtle)", fontVariantNumeric: "tabular-nums" },
 } as const;
 
 const tooltipBox: CSSProperties = {
@@ -40,7 +40,7 @@ const tooltipBox: CSSProperties = {
 
 export const chartTooltip = {
   contentStyle: tooltipBox,
-  labelStyle: { color: "var(--fg-subtle)", fontFamily: "var(--font-jetbrains), ui-monospace, monospace", fontSize: 11 },
+  labelStyle: { color: "var(--fg-subtle)", fontSize: 11 },
   itemStyle: { color: "var(--foreground)", fontVariantNumeric: "tabular-nums" },
   cursor: { stroke: "var(--border-strong)", fill: "var(--elev-3)", fillOpacity: 0.4 },
 } as const;
@@ -65,14 +65,13 @@ export const areaStops = (color: string) => [
   { offset: "100%", color, opacity: 0 },
 ];
 
-/** Legend in the frame's meta voice: 11px mono, subtle, 6px dots. */
+/** Legend in the frame's meta voice: 11px subtle, 6px dots. */
 export const chartLegend = {
   iconType: "circle" as const,
   iconSize: 6,
   wrapperStyle: {
     fontSize: 11,
     color: "var(--fg-subtle)",
-    fontFamily: "var(--font-jetbrains), ui-monospace, monospace",
   },
 };
 

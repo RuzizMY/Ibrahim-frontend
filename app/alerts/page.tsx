@@ -285,7 +285,7 @@ export default function AlertsPage() {
           {streamLive ? (
             <LiveIndicator />
           ) : (
-            <span className="font-mono text-[11px] text-fg-subtle">manual refresh</span>
+            <span className="tabular-nums text-[11px] text-fg-subtle">manual refresh</span>
           )}
           {/* the one brand CTA on this screen */}
           <NewAlertRuleButton className="cta" onSaved={() => rulesQuery.refetch()} />
@@ -326,7 +326,7 @@ export default function AlertsPage() {
           <span className="flex items-center gap-2 font-medium text-foreground">
             <Siren className="size-4 text-fg-subtle" /> Recent alerts
           </span>
-          <span className="font-mono text-[11px] text-fg-subtle">newest first</span>
+          <span className="tabular-nums text-[11px] text-fg-subtle">newest first</span>
         </div>
         <FilterChips<AlertFilter>
           className="mt-2 flex-wrap"
@@ -382,7 +382,7 @@ export default function AlertsPage() {
                         parts={[alert.severity, conditionLabel(rule?.condition)]}
                       />
                     </div>
-                    <span className="shrink-0 font-mono text-[11px] tabular-nums text-fg-subtle">
+                    <span className="shrink-0 text-[11px] tabular-nums text-fg-subtle">
                       {relTime(alert.triggeredAt)}
                     </span>
                     <div className="flex shrink-0 items-center gap-1">
@@ -499,16 +499,16 @@ export default function AlertsPage() {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs text-muted-foreground">{target}</span>
+                          <span className="tabular-nums text-xs text-muted-foreground">{target}</span>
                           {rule.labels?.appId && (
-                            <Pill className="px-2 py-0 font-mono text-[11px]">app</Pill>
+                            <Pill className="px-2 py-0 tabular-nums text-[11px]">app</Pill>
                           )}
                           {telemetry && (
-                            <Pill className="px-2 py-0 font-mono text-[11px]">{telemetry}</Pill>
+                            <Pill className="px-2 py-0 tabular-nums text-[11px]">{telemetry}</Pill>
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="max-w-[28rem] truncate font-mono text-[11px] text-fg-subtle">
+                      <TableCell className="max-w-[28rem] truncate tabular-nums text-[11px] text-fg-subtle">
                         {conditionLabel(rule.condition)}
                       </TableCell>
                       <TableCell>

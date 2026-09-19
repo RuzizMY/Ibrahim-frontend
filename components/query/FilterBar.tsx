@@ -78,7 +78,7 @@ export function FilterBar({
           <Filter className="size-3.5 text-fg-subtle" />
           Filter &amp; sort
           {activeCount > 0 && (
-            <span className="ml-0.5 rounded bg-elev-3 text-foreground px-1.5 font-mono text-[11px] tabular-nums">
+            <span className="ml-0.5 rounded bg-elev-3 text-foreground px-1.5 text-[11px] tabular-nums">
               {activeCount}
             </span>
           )}
@@ -91,7 +91,7 @@ export function FilterBar({
           >
             {/* ── Filters ── */}
             <div className="flex items-center justify-between mb-2">
-              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-fg-subtle">Filters</span>
+              <span className="tabular-nums text-[11px] text-fg-subtle">Filters</span>
               <Button variant="ghost" size="sm" className="h-6 px-1.5 text-xs gap-1" onClick={addFilter}>
                 <Plus className="h-3 w-3" /> Add
               </Button>
@@ -103,7 +103,7 @@ export function FilterBar({
                 {filters.map((f) => (
                   <div key={f.id} className="flex items-center gap-1.5">
                     <select
-                      className="h-7 text-xs text-foreground bg-elev-2 border border-input rounded-md px-1.5 font-mono w-[38%]"
+                      className="h-7 text-xs text-foreground bg-elev-2 border border-input rounded-md px-1.5 tabular-nums w-[38%]"
                       value={f.column}
                       onChange={(e) => patchFilter(f.id, { column: e.target.value })}
                     >
@@ -123,7 +123,7 @@ export function FilterBar({
                     </select>
                     {f.op === "is" ? (
                       <select
-                        className="h-7 text-xs text-foreground bg-elev-2 border border-input rounded-md px-1.5 flex-1 font-mono"
+                        className="h-7 text-xs text-foreground bg-elev-2 border border-input rounded-md px-1.5 flex-1 tabular-nums"
                         value={f.value || "NULL"}
                         onChange={(e) => patchFilter(f.id, { value: e.target.value })}
                       >
@@ -131,7 +131,7 @@ export function FilterBar({
                       </select>
                     ) : (
                       <Input
-                        className="h-7 text-xs font-mono flex-1"
+                        className="h-7 text-xs tabular-nums flex-1"
                         placeholder={f.op === "in" ? "a, b, c" : f.op === "like" || f.op === "ilike" ? "%value%" : "value"}
                         value={f.value}
                         onChange={(e) => patchFilter(f.id, { value: e.target.value })}
@@ -151,7 +151,7 @@ export function FilterBar({
 
             {/* ── Sort ── */}
             <div className="flex items-center justify-between mt-3 mb-2 pt-2 border-t border-border">
-              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-fg-subtle">Sort</span>
+              <span className="tabular-nums text-[11px] text-fg-subtle">Sort</span>
               <Button variant="ghost" size="sm" className="h-6 px-1.5 text-xs gap-1" onClick={addSort}>
                 <Plus className="h-3 w-3" /> Add
               </Button>
@@ -163,7 +163,7 @@ export function FilterBar({
                 {sorts.map((s) => (
                   <div key={s.id} className="flex items-center gap-1.5">
                     <select
-                      className="h-7 text-xs text-foreground bg-elev-2 border border-input rounded-md px-1.5 font-mono w-[38%]"
+                      className="h-7 text-xs text-foreground bg-elev-2 border border-input rounded-md px-1.5 tabular-nums w-[38%]"
                       value={s.column}
                       onChange={(e) => patchSort(s.id, { column: e.target.value })}
                     >
@@ -216,7 +216,7 @@ export function FilterBar({
             {applied.map((f) => (
               <span
                 key={f.id}
-                className="inline-flex items-center h-6 px-2 gap-1 rounded-md border border-border bg-elev-2 font-mono text-[11px] shrink-0"
+                className="inline-flex items-center h-6 px-2 gap-1 rounded-md border border-border bg-elev-2 tabular-nums text-[11px] shrink-0"
               >
                 <span className="text-fg-subtle">{f.column}</span>
                 <span className="text-fg-subtle/80">{OP_LABEL[f.op]}</span>
@@ -232,7 +232,7 @@ export function FilterBar({
             {appliedSorts.map((s) => (
               <span
                 key={s.id}
-                className="inline-flex items-center h-6 px-2 gap-1 rounded-md border border-border bg-elev-2 font-mono text-[11px] shrink-0"
+                className="inline-flex items-center h-6 px-2 gap-1 rounded-md border border-border bg-elev-2 tabular-nums text-[11px] shrink-0"
               >
                 <ArrowUpDown className="size-3 text-fg-subtle" />
                 <span className="text-foreground">{s.column}</span>

@@ -42,7 +42,7 @@ export default function NodeDetailPage() {
   return (
     <div className="space-y-3 p-6">
       {/* breadcrumb — workspace / fleet / node, in the frame's mono voice */}
-      <nav className="flex items-center font-mono text-xs text-fg-subtle" aria-label="Breadcrumb">
+      <nav className="flex items-center tabular-nums text-xs text-fg-subtle" aria-label="Breadcrumb">
         <span>{workspace?.slug ?? "workspace"}</span>
         <span className="px-1.5 text-fg-subtle/60">/</span>
         <Link href="/infrastructure" className="transition-colors hover:text-foreground">
@@ -68,10 +68,10 @@ export default function NodeDetailPage() {
                     pulse={nodeStatus(node.status) === "ok"}
                     className="size-2"
                   />
-                  <h1 className="truncate font-mono text-2xl font-semibold tracking-tight">{node.name}</h1>
+                  <h1 className="truncate tabular-nums text-2xl font-semibold tracking-tight">{node.name}</h1>
                   <StatusPill status={nodeStatus(node.status)}>{node.status}</StatusPill>
                   {node.roleTags.map((tag) => (
-                    <Pill key={tag} className="px-2 py-0 font-mono text-[11px]">
+                    <Pill key={tag} className="px-2 py-0 tabular-nums text-[11px]">
                       {tag}
                     </Pill>
                   ))}

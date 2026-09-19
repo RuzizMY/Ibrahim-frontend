@@ -212,7 +212,7 @@ function Row({
             {badge}
           </StatusPill>
         ) : (
-          <Pill className="shrink-0 py-0 font-mono text-[11px]">{badge}</Pill>
+          <Pill className="shrink-0 py-0 tabular-nums text-[11px]">{badge}</Pill>
         ))}
     </button>
   );
@@ -359,7 +359,7 @@ function TargetPicker({
 
         <div className="max-h-80 space-y-0.5 overflow-y-auto rounded-lg border border-border bg-elev-2 p-1">
           {loading && (
-            <div className="flex items-center gap-2 px-2 py-6 font-mono text-[11px] text-fg-subtle">
+            <div className="flex items-center gap-2 px-2 py-6 tabular-nums text-[11px] text-fg-subtle">
               <Loader2 className="size-3.5 animate-spin" />
               Loading…
             </div>

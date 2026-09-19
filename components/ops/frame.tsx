@@ -17,7 +17,7 @@ export function Frame({
 }: ComponentProps<"div"> & { crumbs?: ReactNode[]; right?: ReactNode; bodyClassName?: string }) {
   return (
     <div className={cn("surface-highlight overflow-hidden rounded-xl border border-border bg-card", className)} {...props}>
-      <div className="flex h-9 items-center gap-3 border-b border-border px-4 font-mono text-xs">
+      <div className="flex h-9 items-center gap-3 border-b border-border px-4 tabular-nums text-xs">
         <span className="flex shrink-0 gap-1.5" aria-hidden>
           <span className="size-2.5 rounded-full bg-elev-3" />
           <span className="size-2.5 rounded-full bg-elev-3" />
@@ -58,7 +58,7 @@ export function PanelHeader({
         {icon && <span className="shrink-0 text-fg-subtle [&_svg]:size-4">{icon}</span>}
         <span className="truncate">{title}</span>
       </span>
-      {meta != null && <span className="shrink-0 font-mono text-[11px] text-fg-subtle">{meta}</span>}
+      {meta != null && <span className="shrink-0 tabular-nums text-[11px] text-fg-subtle">{meta}</span>}
     </div>
   );
 }

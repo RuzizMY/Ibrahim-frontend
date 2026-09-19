@@ -41,7 +41,7 @@ export function StatusMix({
             />
           ))}
       </div>
-      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11px] text-fg-subtle">
+      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 tabular-nums text-[11px] text-fg-subtle">
         {segments.map((s) => (
           <span key={s.label} className="inline-flex items-center gap-1.5 tabular-nums">
             <StatusDot status={s.status} />
@@ -84,9 +84,9 @@ export function FocusRow({
       )}
     >
       <StatusDot status={status} />
-      <span className={cn("truncate font-mono", active ? "text-foreground" : "text-muted-foreground")}>{name}</span>
+      <span className={cn("truncate tabular-nums", active ? "text-foreground" : "text-muted-foreground")}>{name}</span>
       {secondary != null && (
-        <span className="ml-auto hidden whitespace-nowrap font-mono text-[11px] text-fg-subtle sm:inline">
+        <span className="ml-auto hidden whitespace-nowrap tabular-nums text-[11px] text-fg-subtle sm:inline">
           {secondary}
         </span>
       )}

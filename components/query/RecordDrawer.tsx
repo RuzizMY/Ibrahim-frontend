@@ -133,7 +133,7 @@ export function RecordDrawer({
                 title={`${m.label}: ${m.value}`}
               >
                 <span className="text-fg-subtle">{m.label}</span>
-                <span className={cn("truncate text-foreground", m.mono !== false && "font-mono")}>{m.value}</span>
+                <span className={cn("truncate text-foreground", m.mono !== false && "tabular-nums")}>{m.value}</span>
               </span>
             ))}
           </div>
@@ -150,7 +150,7 @@ export function RecordDrawer({
           >
             <ChevronLeft className="size-3.5" />
           </Button>
-          <span className="font-mono text-[11px] tabular-nums text-fg-subtle">
+          <span className="text-[11px] tabular-nums text-fg-subtle">
             {records.length === 0 ? "—" : `${bounded + 1} of ${records.length}`}
           </span>
           <Button
@@ -256,11 +256,11 @@ function FieldRow({
         {field.isForeignKey && !field.isPrimaryKey && (
           <Link2 className="mt-0.5 h-3 w-3 shrink-0 text-info" />
         )}
-        <span className="truncate font-mono text-[11px] text-fg-subtle" title={field.name}>
+        <span className="truncate tabular-nums text-[11px] text-fg-subtle" title={field.name}>
           {field.name}
         </span>
         {field.type && (
-          <span className="inline-flex h-4 shrink-0 items-center rounded border border-border bg-elev-2 px-1 font-mono text-[10px] text-fg-subtle">
+          <span className="inline-flex h-4 shrink-0 items-center rounded border border-border bg-elev-2 px-1 tabular-nums text-[10px] text-fg-subtle">
             {field.type}
           </span>
         )}
@@ -272,7 +272,7 @@ function FieldRow({
             type="button"
             onClick={() => long && setExpanded((v) => !v)}
             className={cn(
-              "min-w-0 flex-1 text-left font-mono text-xs text-foreground break-words",
+              "min-w-0 flex-1 text-left tabular-nums text-xs text-foreground break-words",
               !expanded && "line-clamp-3",
               isEmpty(value) && "italic text-fg-subtle/70",
               long && "cursor-pointer hover:text-primary",

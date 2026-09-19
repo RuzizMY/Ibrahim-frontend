@@ -223,12 +223,12 @@ export function CommandConsole({ nodeId, nodeName }: { nodeId: string; nodeName:
             reset();
           }}
         >
-          <SelectTrigger id="command-action" className="font-mono text-xs">
+          <SelectTrigger id="command-action" className="tabular-nums text-xs">
             <SelectValue placeholder="Select an action" />
           </SelectTrigger>
           <SelectContent>
             {available.map((a) => (
-              <SelectItem key={a} value={a} className="font-mono text-xs">
+              <SelectItem key={a} value={a} className="tabular-nums text-xs">
                 {a}
               </SelectItem>
             ))}
@@ -238,7 +238,7 @@ export function CommandConsole({ nodeId, nodeName }: { nodeId: string; nodeName:
 
       {fields.length > 0 && (
         <div className="space-y-3 rounded-lg border border-border bg-elev-2 p-3.5">
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-fg-subtle">
+          <p className="tabular-nums text-[11px] font-medium text-fg-subtle">
             Params
           </p>
           {fields.map((field) => (
@@ -259,7 +259,7 @@ export function CommandConsole({ nodeId, nodeName }: { nodeId: string; nodeName:
                 <Input
                   id={`param-${field.name}`}
                   type={field.kind === "number" ? "number" : "text"}
-                  className="font-mono text-xs tabular-nums"
+                  className="text-xs tabular-nums"
                   placeholder={field.placeholder}
                   value={values[field.name] ?? ""}
                   onChange={(e) => setValues({ ...values, [field.name]: e.target.value })}
@@ -324,21 +324,21 @@ export function CommandConsole({ nodeId, nodeName }: { nodeId: string; nodeName:
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-foreground">
               <AlertTriangle className="size-4 text-error" />
-              Confirm <span className="font-mono">{action}</span>
+              Confirm <span className="tabular-nums">{action}</span>
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-3 text-[13px]">
             <p className="text-muted-foreground">
-              This runs as root on <span className="font-mono text-foreground">{nodeName}</span> and
+              This runs as root on <span className="tabular-nums text-foreground">{nodeName}</span> and
               can take the host or its services offline.
             </p>
             <div className="space-y-1.5">
               <Label htmlFor="typed-confirm" className="text-[11px] font-normal text-fg-subtle">
-                Type <span className="font-mono text-foreground">{nodeName}</span> to confirm
+                Type <span className="tabular-nums text-foreground">{nodeName}</span> to confirm
               </Label>
               <Input
                 id="typed-confirm"
-                className="font-mono text-xs"
+                className="tabular-nums text-xs"
                 value={typed}
                 onChange={(e) => setTyped(e.target.value)}
                 autoComplete="off"
@@ -355,7 +355,7 @@ export function CommandConsole({ nodeId, nodeName }: { nodeId: string; nodeName:
               onClick={() => void submit()}
             >
               {issue.isPending && <Loader2 className="size-4 animate-spin" />}
-              Run <span className="font-mono">{action}</span>
+              Run <span className="tabular-nums">{action}</span>
             </Button>
           </DialogFooter>
         </DialogContent>

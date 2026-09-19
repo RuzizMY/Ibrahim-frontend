@@ -17,7 +17,7 @@ export function ProgressBar({
   return (
     <div className={className}>
       {label != null && (
-        <div className="flex items-center justify-between font-mono text-[11px]">
+        <div className="flex items-center justify-between tabular-nums text-[11px]">
           <span className="text-fg-subtle">{label}</span>
           <span className={cn("tabular-nums", finished ? "text-ok" : "text-deploy")}>{Math.round(p)}%</span>
         </div>

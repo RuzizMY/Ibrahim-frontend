@@ -16,19 +16,29 @@ import {
   AlertTriangle,
   ArrowUpCircle,
   CheckCircle2,
+  History,
   Loader2,
   Package,
   Pause,
   Play,
+  Server,
   ShieldAlert,
   XCircle,
 } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
-import { Badge } from "@/components/ui/badge";
+import {
+  Frame,
+  KpiRow,
+  KpiTile,
+  Meta,
+  Panel,
+  ProgressBar,
+  StatusPill,
+  type Status,
+} from "@/components/ops";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -63,26 +73,32 @@ import type {
   AgentRolloutStatus,
   FleetUpgradeNode,
 } from "@/lib/api/endpoints/infra";
-import { relativeTime, statusColor } from "@/lib/infra-format";
+import { nodeStatus, relativeTime } from "@/lib/infra-format";
+import { cn } from "@/lib/utils";
 
 const errMessage = (err: unknown, fallback: string) => (isApiError(err) ? err.message : fallback);
 
-const ROLLOUT_BADGE: Record<AgentRolloutStatus, string> = {
-  running: "border-primary text-primary",
-  paused: "border-warn text-warn",
-  completed: "border-ok text-ok",
-  failed: "border-destructive text-destructive",
-  cancelled: "border-border text-muted-foreground",
+const ROLLOUT_TONE: Record<AgentRolloutStatus, Status> = {
+  running: "deploy",
+  paused: "warn",
+  completed: "ok",
+  failed: "error",
+  cancelled: "neutral",
 };
 
-const NODE_BADGE: Record<AgentRolloutNodeStatus, string> = {
-  pending: "border-border text-muted-foreground",
-  upgrading: "border-primary text-primary",
-  applied: "border-ok text-ok",
-  failed: "border-destructive text-destructive",
-  rolled_back: "border-destructive text-destructive",
-  skipped: "border-warn text-warn",
+const NODE_TONE: Record<AgentRolloutNodeStatus, Status> = {
+  pending: "neutral",
+  upgrading: "deploy",
+  applied: "ok",
+  failed: "error",
+  rolled_back: "error",
+  skipped: "warn",
 };
+
+/** Full-bleed table inside a Frame body, the NodeWorkload pattern. */
+function FrameTable({ children }: { children: React.ReactNode }) {
+  return <div className="-mx-3 overflow-x-auto border-t border-border sm:-mx-4">{children}</div>;
+}
 
 export function AgentUpdates() {
   const releasesQuery = useAgentReleases();
@@ -97,8 +113,46 @@ export function AgentUpdates() {
   const latest = releases.find((r) => r.verified) ?? null;
   const shownId = selectedId ?? live?.id ?? null;
 
+  const onLatest = latest ? fleet.filter((n) => n.agentVersion === latest.version).length : 0;
+  const versionCount = new Set(fleet.map((n) => n.agentVersion ?? "not enrolled")).size;
+  const blocked = fleet.filter((n) => n.reason).length;
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
+      <KpiRow>
+        <KpiTile
+          label="Latest release"
+          status={latest ? "ok" : "neutral"}
+          value={releasesQuery.isLoading ? "…" : (latest?.version ?? "—")}
+          hint={latest ? `published ${relativeTime(latest.createdAt)}` : "nothing verified yet"}
+        />
+        <KpiTile
+          label="On latest"
+          status={!latest || fleet.length === 0 ? "neutral" : onLatest === fleet.length ? "ok" : "warn"}
+          value={releasesQuery.isLoading ? "…" : onLatest}
+          unit={`/ ${fleet.length}`}
+          hint={fleet.length === 0 ? "no hosts enrolled" : `${fleet.length - onLatest} behind`}
+        />
+        <KpiTile
+          label="Versions in fleet"
+          status={versionCount > 1 ? "warn" : fleet.length === 0 ? "neutral" : "ok"}
+          value={releasesQuery.isLoading ? "…" : versionCount}
+          hint={versionCount > 1 ? "fleet is split" : "one version everywhere"}
+        />
+        <KpiTile
+          label="Rollout"
+          status={live ? ROLLOUT_TONE[live.status] : "neutral"}
+          value={live ? live.status : "idle"}
+          hint={
+            live
+              ? `${live.counts.applied} of ${live.counts.total} applied · ${live.targetVersion}`
+              : blocked > 0
+                ? `${blocked} host${blocked === 1 ? "" : "s"} cannot upgrade`
+                : "no rollout in progress"
+          }
+        />
+      </KpiRow>
+
       <VersionDistribution fleet={fleet} latest={latest?.version ?? null} />
 
       {shownId && (
@@ -108,64 +162,70 @@ export function AgentUpdates() {
         />
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Package className="h-4 w-4 text-primary" />
-            Releases
-          </CardTitle>
-          <CardDescription>
-            Published with <code className="text-xs">npm run agent:release</code> on the plane, which
-            signs the manifest. Only a verified release can be rolled out.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {releasesQuery.data && !releasesQuery.data.storageConfigured && (
-            <Notice>
-              Object storage is not configured on the plane, so there is nowhere to publish releases.
-              Set <code className="text-xs">S3_ENDPOINT</code> / <code className="text-xs">S3_ACCESS_KEY</code> /{" "}
-              <code className="text-xs">S3_SECRET_KEY</code>.
-            </Notice>
-          )}
-          {releasesQuery.data?.storageError && (
-            <Notice>Releases could not be listed: {releasesQuery.data.storageError}</Notice>
-          )}
-          <QueryState
-            isLoading={releasesQuery.isLoading}
-            isError={releasesQuery.isError}
-            error={releasesQuery.error}
-            isEmpty={releases.length === 0}
-            emptyIcon={Package}
-            emptyTitle="No releases published"
-            emptyText="Build with agent-go/build.sh, then run `npm run agent:release -- ../agent-go/dist` in ibrahim-service."
-            onRetry={() => releasesQuery.refetch()}
-          >
+      <Frame
+        crumbs={["fleet", "agent releases"]}
+        right={<Meta parts={[`${releases.length} published`]} />}
+      >
+        <p className="text-[11px] text-fg-subtle">
+          Published with <code className="font-mono">npm run agent:release</code> on the plane, which
+          signs the manifest. Only a verified release can be rolled out.
+        </p>
+        {releasesQuery.data && !releasesQuery.data.storageConfigured && (
+          <Notice>
+            Object storage is not configured on the plane, so there is nowhere to publish releases.
+            Set <code className="font-mono">S3_ENDPOINT</code> / <code className="font-mono">S3_ACCESS_KEY</code> /{" "}
+            <code className="font-mono">S3_SECRET_KEY</code>.
+          </Notice>
+        )}
+        {releasesQuery.data?.storageError && (
+          <Notice>Releases could not be listed: {releasesQuery.data.storageError}</Notice>
+        )}
+        <QueryState
+          isLoading={releasesQuery.isLoading}
+          isError={releasesQuery.isError}
+          error={releasesQuery.error}
+          isEmpty={releases.length === 0}
+          emptyIcon={Package}
+          emptyTitle="No releases published"
+          emptyText="Build with agent-go/build.sh, then run `npm run agent:release -- ../agent-go/dist` in ibrahim-service."
+          onRetry={() => releasesQuery.refetch()}
+        >
+          <FrameTable>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Version</TableHead>
-                  <TableHead>Published</TableHead>
-                  <TableHead>Targets</TableHead>
-                  <TableHead>Signature</TableHead>
+                  <TableHead>version</TableHead>
+                  <TableHead>published</TableHead>
+                  <TableHead>targets</TableHead>
+                  <TableHead>signature</TableHead>
                   <TableHead className="text-right" />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {releases.map((release) => (
                   <TableRow key={release.version}>
-                    <TableCell className="font-medium">{release.version}</TableCell>
-                    <TableCell className="text-muted-foreground">{relativeTime(release.createdAt)}</TableCell>
-                    <TableCell className="text-muted-foreground text-xs">
+                    <TableCell className="text-xs tabular-nums text-foreground">
+                      <span className="inline-flex items-center gap-2">
+                        {release.version}
+                        {release.version === latest?.version && (
+                          <StatusPill status="ok">latest</StatusPill>
+                        )}
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-[11px] tabular-nums text-fg-subtle">
+                      {relativeTime(release.createdAt)}
+                    </TableCell>
+                    <TableCell className="text-[11px] tabular-nums text-muted-foreground">
                       {release.artifacts.map((a) => `${a.os}/${a.arch}`).join(" · ") || "—"}
                     </TableCell>
                     <TableCell>
                       {release.verified ? (
-                        <Badge variant="outline" className="border-ok text-ok">
+                        <StatusPill status="ok" className="w-[74px] justify-center">
                           verified
-                        </Badge>
+                        </StatusPill>
                       ) : (
-                        <span className="flex items-center gap-1 text-xs text-destructive">
-                          <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                        <span className="flex items-center gap-1.5 text-xs text-error">
+                          <ShieldAlert className="size-3.5 shrink-0" />
                           {release.problem ?? "not verified"}
                         </span>
                       )}
@@ -178,7 +238,7 @@ export function AgentUpdates() {
                         title={live ? "Finish, resume or cancel the current rollout first" : undefined}
                         onClick={() => setStartFor(release)}
                       >
-                        <ArrowUpCircle className="h-4 w-4" />
+                        <ArrowUpCircle className="size-3.5" />
                         Roll out
                       </Button>
                     </TableCell>
@@ -186,52 +246,50 @@ export function AgentUpdates() {
                 ))}
               </TableBody>
             </Table>
-          </QueryState>
-        </CardContent>
-      </Card>
+          </FrameTable>
+        </QueryState>
+      </Frame>
 
       <FleetTable fleet={fleet} />
 
       {rollouts.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Rollout history</CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Version</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Nodes</TableHead>
-                  <TableHead>Started</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rollouts.map((r) => (
-                  <TableRow
-                    key={r.id}
-                    className="cursor-pointer"
-                    data-state={shownId === r.id ? "selected" : undefined}
+        <Frame
+          crumbs={["fleet", "rollout history"]}
+          right={<Meta parts={[`${rollouts.length} rollout${rollouts.length === 1 ? "" : "s"}`]} />}
+        >
+          <ul className="-mx-1 space-y-0.5">
+            {rollouts.map((r) => {
+              const active = shownId === r.id;
+              return (
+                <li key={r.id}>
+                  <button
+                    type="button"
+                    aria-pressed={active}
                     onClick={() => setSelectedId(r.id)}
+                    className={cn(
+                      "flex h-9 w-full items-center gap-3 rounded-md px-2 text-left text-xs transition-colors duration-200 hover:bg-elev-3",
+                      active && "bg-elev-3",
+                    )}
                   >
-                    <TableCell className="font-medium">{r.targetVersion}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className={ROLLOUT_BADGE[r.status]}>
-                        {r.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground tabular-nums">
+                    <History className="size-3.5 shrink-0 text-fg-subtle" />
+                    <span className={cn("truncate tabular-nums", active ? "text-foreground" : "text-muted-foreground")}>
+                      {r.targetVersion}
+                    </span>
+                    <span className="ml-auto hidden whitespace-nowrap tabular-nums text-[11px] text-fg-subtle sm:inline">
                       {r.counts.applied} applied of {r.counts.total}
-                      {r.failures > 0 && <span className="text-destructive"> · {r.failures} failed</span>}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{relativeTime(r.createdAt)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+                      {r.failures > 0 && <span className="text-error"> · {r.failures} failed</span>}
+                      {" · "}
+                      {relativeTime(r.createdAt)}
+                    </span>
+                    <StatusPill status={ROLLOUT_TONE[r.status]} className="w-[74px] justify-center max-sm:ml-auto">
+                      {r.status}
+                    </StatusPill>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </Frame>
       )}
 
       {startFor && (
@@ -265,37 +323,48 @@ function VersionDistribution({ fleet, latest }: { fleet: FleetUpgradeNode[]; lat
   if (fleet.length === 0) return null;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Agent versions</CardTitle>
-        <CardDescription>
-          {groups.length === 1
-            ? `All ${fleet.length} host${fleet.length === 1 ? "" : "s"} run the same version.`
-            : `${fleet.length} hosts across ${groups.length} versions.`}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        {groups.map(([version, count]) => (
-          <div key={version} className="flex items-center gap-3 text-sm">
-            <span className="w-32 shrink-0 font-mono text-xs">{version}</span>
-            <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
-              <div
-                className={version === latest ? "h-full bg-ok" : "h-full bg-primary/60"}
-                style={{ width: `${(count / fleet.length) * 100}%` }}
-              />
-            </div>
-            <span className="w-16 shrink-0 text-right tabular-nums text-muted-foreground">
-              {count}
-            </span>
-            {version === latest && (
-              <Badge variant="outline" className="border-ok text-ok">
-                latest
-              </Badge>
-            )}
-          </div>
-        ))}
-      </CardContent>
-    </Card>
+    <Frame
+      crumbs={["fleet", "agent versions"]}
+      right={
+        <Meta
+          parts={[
+            groups.length === 1
+              ? `all ${fleet.length} host${fleet.length === 1 ? "" : "s"} on one version`
+              : `${fleet.length} hosts · ${groups.length} versions`,
+          ]}
+        />
+      }
+    >
+      <ul className="space-y-2">
+        {groups.map(([version, count]) => {
+          const isLatest = version === latest;
+          return (
+            <li key={version} className="flex items-center gap-3 text-xs">
+              <span className={cn("w-32 shrink-0 truncate tabular-nums", isLatest ? "text-foreground" : "text-muted-foreground")}>
+                {version}
+              </span>
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-elev-3">
+                <div
+                  className={cn(
+                    "h-full rounded-full transition-[width] duration-700 ease-out-expo",
+                    isLatest ? "bg-ok" : "bg-fg-subtle/50",
+                  )}
+                  style={{ width: `${(count / fleet.length) * 100}%` }}
+                />
+              </div>
+              <span className="w-10 shrink-0 text-right tabular-nums text-muted-foreground">{count}</span>
+              <span className="w-[74px] shrink-0">
+                {isLatest && (
+                  <StatusPill status="ok" className="w-[74px] justify-center">
+                    latest
+                  </StatusPill>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </Frame>
   );
 }
 
@@ -312,39 +381,34 @@ function RolloutCard({ id, onClose }: { id: string; onClose?: () => void }) {
 
   if (isLoading || !rollout) {
     return (
-      <Card>
-        <CardContent className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading rollout…
-        </CardContent>
-      </Card>
+      <Frame crumbs={["fleet", "rollouts"]}>
+        <p className="flex items-center gap-2 text-xs text-fg-subtle">
+          <Loader2 className="size-3.5 animate-spin" /> Loading rollout…
+        </p>
+      </Frame>
     );
   }
 
   const liveStatus = rollout.status === "running" || rollout.status === "paused";
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
-        <div className="space-y-1">
-          <CardTitle className="flex items-center gap-2 text-base">
-            Rollout to {rollout.targetVersion}
-            <Badge variant="outline" className={ROLLOUT_BADGE[rollout.status]}>
-              {rollout.status}
-            </Badge>
-          </CardTitle>
-          <CardDescription>
-            Stages {rollout.stages.join(" → ")}% · soak {rollout.soakMinutes} min · pauses after{" "}
-            {rollout.maxFailures} failure{rollout.maxFailures === 1 ? "" : "s"} · started{" "}
-            {relativeTime(rollout.createdAt)}
-          </CardDescription>
-          {rollout.statusReason && (
-            <p className="flex items-center gap-1.5 text-sm text-warn">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              {rollout.statusReason}
-            </p>
-          )}
+    <Frame
+      crumbs={["fleet", "rollouts", rollout.targetVersion]}
+      right={<StatusPill status={ROLLOUT_TONE[rollout.status]}>{rollout.status}</StatusPill>}
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 space-y-0.5">
+          <p className="text-[13px] font-medium text-foreground">Rollout to {rollout.targetVersion}</p>
+          <Meta
+            parts={[
+              `stages ${rollout.stages.join(" → ")}%`,
+              `soak ${rollout.soakMinutes} min`,
+              `pauses after ${rollout.maxFailures} failure${rollout.maxFailures === 1 ? "" : "s"}`,
+              `started ${relativeTime(rollout.createdAt)}`,
+            ]}
+          />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2">
           {rollout.status === "running" && (
             <Button
               size="sm"
@@ -356,17 +420,17 @@ function RolloutCard({ id, onClose }: { id: string; onClose?: () => void }) {
                 })
               }
             >
-              <Pause className="h-4 w-4" /> Pause
+              <Pause className="size-3.5" /> Pause
             </Button>
           )}
           {rollout.status === "paused" && (
             <Button size="sm" onClick={() => setResumeOpen(true)}>
-              <Play className="h-4 w-4" /> Resume
+              <Play className="size-3.5" /> Resume
             </Button>
           )}
           {liveStatus && (
             <Button size="sm" variant="outline" onClick={() => setConfirmCancel(true)}>
-              <XCircle className="h-4 w-4" /> Cancel
+              <XCircle className="size-3.5" /> Cancel
             </Button>
           )}
           {onClose && (
@@ -375,89 +439,91 @@ function RolloutCard({ id, onClose }: { id: string; onClose?: () => void }) {
             </Button>
           )}
         </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          {rollout.stageProgress.map((stage) => {
-            const current = liveStatus && stage.index === rollout.currentStage;
-            const settled = stage.total > 0 && stage.pending === 0 && stage.upgrading === 0;
-            return (
-              <div
-                key={stage.index}
-                className={`rounded-lg border p-3 text-sm ${current ? "border-primary bg-primary/5" : "border-border/60"}`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-medium">Stage {stage.index + 1}</span>
-                  <span className="text-xs text-muted-foreground">{stage.percent}%</span>
-                </div>
-                {stage.total === 0 ? (
-                  <p className="mt-1 text-xs text-muted-foreground">No nodes — fleet too small</p>
-                ) : (
-                  <>
-                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
-                      <div
-                        className="h-full bg-ok"
-                        style={{ width: `${(stage.applied / stage.total) * 100}%` }}
-                      />
-                    </div>
-                    <p className="mt-1.5 text-xs text-muted-foreground tabular-nums">
-                      {stage.applied}/{stage.total} applied
-                      {stage.upgrading > 0 && ` · ${stage.upgrading} upgrading`}
-                      {stage.failed > 0 && <span className="text-destructive"> · {stage.failed} failed</span>}
-                      {stage.skipped > 0 && ` · ${stage.skipped} skipped`}
-                    </p>
-                    {/* the engine advances as soon as a soak ends, so a settled current stage IS soaking */}
-                    {current && rollout.status === "running" && settled && stage.soakEndsAt && (
-                      <p className="text-xs text-muted-foreground">
-                        soaking until {new Date(stage.soakEndsAt).toLocaleTimeString()}
-                      </p>
-                    )}
-                  </>
-                )}
-              </div>
-            );
-          })}
-        </div>
+      </div>
 
-        <div className="overflow-x-auto rounded-lg border border-border/60">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Node</TableHead>
-                <TableHead>Stage</TableHead>
-                <TableHead>Version</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Detail</TableHead>
+      {rollout.statusReason && <Notice>{rollout.statusReason}</Notice>}
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {rollout.stageProgress.map((stage) => {
+          const current = liveStatus && stage.index === rollout.currentStage;
+          const settled = stage.total > 0 && stage.pending === 0 && stage.upgrading === 0;
+          return (
+            <Panel
+              key={stage.index}
+              title={`Stage ${stage.index + 1}`}
+              meta={current ? "current" : `${stage.percent}%`}
+              className={cn(current && "border-border-strong bg-elev-3")}
+            >
+              {stage.total === 0 ? (
+                <p className="text-[11px] text-fg-subtle">No nodes — fleet too small</p>
+              ) : (
+                <>
+                  <ProgressBar
+                    pct={(stage.applied / stage.total) * 100}
+                    done={settled && stage.failed === 0}
+                  />
+                  <p className="mt-2 tabular-nums text-[11px] text-fg-subtle">
+                    {stage.applied}/{stage.total} applied
+                    {stage.upgrading > 0 && ` · ${stage.upgrading} upgrading`}
+                    {stage.failed > 0 && <span className="text-error"> · {stage.failed} failed</span>}
+                    {stage.skipped > 0 && ` · ${stage.skipped} skipped`}
+                  </p>
+                  {/* the engine advances as soon as a soak ends, so a settled current stage IS soaking */}
+                  {current && rollout.status === "running" && settled && stage.soakEndsAt && (
+                    <p className="tabular-nums text-[11px] text-fg-subtle">
+                      soaking until {new Date(stage.soakEndsAt).toLocaleTimeString()}
+                    </p>
+                  )}
+                </>
+              )}
+            </Panel>
+          );
+        })}
+      </div>
+
+      <FrameTable>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>node</TableHead>
+              <TableHead className="text-right">stage</TableHead>
+              <TableHead>version</TableHead>
+              <TableHead>status</TableHead>
+              <TableHead>detail</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {(rollout.nodes ?? []).map((n) => (
+              <TableRow key={n.nodeId}>
+                <TableCell className="text-xs text-foreground">{n.name}</TableCell>
+                <TableCell className="text-right text-xs tabular-nums text-muted-foreground">{n.stage + 1}</TableCell>
+                <TableCell className="text-xs tabular-nums text-muted-foreground">
+                  {n.fromVersion ?? "?"}
+                  {n.currentVersion && n.currentVersion !== n.fromVersion && (
+                    <>
+                      <span className="text-fg-subtle"> → </span>
+                      {n.currentVersion}
+                    </>
+                  )}
+                </TableCell>
+                <TableCell>
+                  <StatusPill status={NODE_TONE[n.status]} className="w-[74px] justify-center">
+                    {n.status === "rolled_back" ? "rolled back" : n.status}
+                  </StatusPill>
+                </TableCell>
+                <TableCell className={cn("max-w-md text-[11px]", n.error ? "text-error" : "text-fg-subtle")}>
+                  {n.error ??
+                    (n.status === "applied" && n.appliedAt
+                      ? `heartbeating on ${rollout.targetVersion} since ${relativeTime(n.appliedAt)}`
+                      : n.status === "upgrading" && n.startedAt
+                        ? `command sent ${relativeTime(n.startedAt)}`
+                        : "")}
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {(rollout.nodes ?? []).map((n) => (
-                <TableRow key={n.nodeId}>
-                  <TableCell className="font-medium">{n.name}</TableCell>
-                  <TableCell className="tabular-nums">{n.stage + 1}</TableCell>
-                  <TableCell className="font-mono text-xs text-muted-foreground">
-                    {n.fromVersion ?? "?"}
-                    {n.currentVersion && n.currentVersion !== n.fromVersion && ` → ${n.currentVersion}`}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className={NODE_BADGE[n.status]}>
-                      {n.status === "rolled_back" ? "rolled back" : n.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="max-w-md text-xs text-muted-foreground">
-                    {n.error ??
-                      (n.status === "applied" && n.appliedAt
-                        ? `heartbeating on ${rollout.targetVersion} since ${relativeTime(n.appliedAt)}`
-                        : n.status === "upgrading" && n.startedAt
-                          ? `command sent ${relativeTime(n.startedAt)}`
-                          : "")}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      </CardContent>
+            ))}
+          </TableBody>
+        </Table>
+      </FrameTable>
 
       {resumeOpen && <ResumeDialog rollout={rollout} onClose={() => setResumeOpen(false)} />}
 
@@ -492,7 +558,7 @@ function RolloutCard({ id, onClose }: { id: string; onClose?: () => void }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Card>
+    </Frame>
   );
 }
 
@@ -560,7 +626,7 @@ function ResumeDialog({ rollout, onClose }: { rollout: AgentRollout; onClose: ()
             Close
           </Button>
           <Button disabled={resume.isPending} onClick={submit}>
-            {resume.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+            {resume.isPending && <Loader2 className="size-3.5 animate-spin" />}
             Resume
           </Button>
         </DialogFooter>
@@ -652,7 +718,7 @@ function StartRolloutDialog({
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="rollout-stages">Stages (cumulative %, ending at 100)</Label>
               <Input id="rollout-stages" value={stagesText} onChange={(e) => setStagesText(e.target.value)} />
-              {!stages && <p className="text-xs text-destructive">Ascending whole percentages ending at 100.</p>}
+              {!stages && <p className="text-xs text-error">Ascending whole percentages ending at 100.</p>}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="rollout-soak">Soak per stage (minutes)</Label>
@@ -681,15 +747,15 @@ function StartRolloutDialog({
             </div>
           </div>
           {excluded.length > 0 && (
-            <details className="rounded-lg border border-border/60 p-3">
-              <summary className="cursor-pointer text-muted-foreground">
+            <details className="rounded-lg border border-border bg-elev-2 p-3">
+              <summary className="cursor-pointer text-[13px] text-muted-foreground">
                 {excluded.length} host{excluded.length === 1 ? "" : "s"} will not be touched
               </summary>
               <ul className="mt-2 space-y-1 text-xs">
                 {excluded.map(({ node, reason }) => (
                   <li key={node.nodeId}>
-                    <span className="font-medium">{node.name}</span>{" "}
-                    <span className="text-muted-foreground">— {reason}</span>
+                    <span className="text-foreground">{node.name}</span>{" "}
+                    <span className="text-fg-subtle">— {reason}</span>
                   </li>
                 ))}
               </ul>
@@ -701,7 +767,7 @@ function StartRolloutDialog({
             Close
           </Button>
           <Button disabled={!stages || eligible.length === 0 || create.isPending} onClick={submit}>
-            {create.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+            {create.isPending && <Loader2 className="size-3.5 animate-spin" />}
             Start rollout
           </Button>
         </DialogFooter>
@@ -718,37 +784,42 @@ function FleetTable({ fleet }: { fleet: FleetUpgradeNode[] }) {
   if (fleet.length === 0) return null;
   const blocked = fleet.filter((n) => n.reason).length;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Hosts</CardTitle>
-        <CardDescription>
-          {blocked === 0
-            ? "Every host can upgrade itself."
-            : `${blocked} of ${fleet.length} cannot be upgraded by a rollout — the reason is beside each.`}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="p-0">
+    <Frame
+      crumbs={["fleet", "hosts"]}
+      right={<Meta parts={[`${fleet.length} host${fleet.length === 1 ? "" : "s"}`, blocked > 0 && `${blocked} blocked`]} />}
+    >
+      <p className="text-[11px] text-fg-subtle">
+        {blocked === 0
+          ? "Every host can upgrade itself."
+          : `${blocked} of ${fleet.length} cannot be upgraded by a rollout — the reason is beside each.`}
+      </p>
+      <FrameTable>
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Node</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Agent</TableHead>
-              <TableHead>Platform</TableHead>
-              <TableHead>Upgradable</TableHead>
+              <TableHead>node</TableHead>
+              <TableHead>status</TableHead>
+              <TableHead>agent</TableHead>
+              <TableHead>platform</TableHead>
+              <TableHead>upgradable</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {fleet.map((n) => (
               <TableRow key={n.nodeId}>
-                <TableCell className="font-medium">{n.name}</TableCell>
-                <TableCell>
-                  <Badge variant="outline" className={statusColor(n.status)}>
-                    {n.status}
-                  </Badge>
+                <TableCell className="text-xs text-foreground">
+                  <span className="inline-flex items-center gap-2">
+                    <Server className="size-3.5 shrink-0 text-fg-subtle" />
+                    {n.name}
+                  </span>
                 </TableCell>
-                <TableCell className="font-mono text-xs text-muted-foreground">{n.agentVersion ?? "—"}</TableCell>
-                <TableCell className="text-muted-foreground">
+                <TableCell>
+                  <StatusPill status={nodeStatus(n.status)} className="w-[74px] justify-center">
+                    {n.status}
+                  </StatusPill>
+                </TableCell>
+                <TableCell className="text-xs tabular-nums text-muted-foreground">{n.agentVersion ?? "—"}</TableCell>
+                <TableCell className="text-[11px] tabular-nums text-fg-subtle">
                   {n.platform}
                   {n.agentOs && ` · ${n.agentOs}/${n.agentArch}`}
                 </TableCell>
@@ -756,8 +827,8 @@ function FleetTable({ fleet }: { fleet: FleetUpgradeNode[] }) {
                   {n.reason ? (
                     <span className="text-muted-foreground">{n.reason}</span>
                   ) : (
-                    <span className="flex items-center gap-1 text-ok">
-                      <CheckCircle2 className="h-3.5 w-3.5" /> yes
+                    <span className="inline-flex items-center gap-1.5 text-ok">
+                      <CheckCircle2 className="size-3.5" /> yes
                     </span>
                   )}
                 </TableCell>
@@ -765,16 +836,17 @@ function FleetTable({ fleet }: { fleet: FleetUpgradeNode[] }) {
             ))}
           </TableBody>
         </Table>
-      </CardContent>
-    </Card>
+      </FrameTable>
+    </Frame>
   );
 }
 
+/** Warning line — a 12% warn tint, never a coloured card. */
 function Notice({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-2 rounded-lg border border-warn/40 bg-warn/10 p-3 text-sm text-warn">
-      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-      <div>{children}</div>
-    </div>
+    <p className="flex items-start gap-2 rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
+      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+      <span>{children}</span>
+    </p>
   );
 }

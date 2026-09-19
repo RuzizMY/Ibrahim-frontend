@@ -67,8 +67,7 @@ const TOOLTIP_STYLE = {
 const AXIS_PROPS = {
   stroke: "var(--fg-subtle)",
   fontSize: 11,
-  fontFamily: "var(--font-jetbrains), ui-monospace, monospace",
-  tickLine: false,
+    tickLine: false,
   axisLine: false,
 } as const;
 
