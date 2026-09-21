@@ -20,6 +20,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { EmptyState, Eyebrow, FilterChips, Frame, Panel, StatusPill } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
+import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
 import {
   useCloudflareAccounts,
   useCloudflareCapabilities,
@@ -114,21 +115,31 @@ export default function CloudflareZonePage({ params }: { params: Promise<{ zoneI
         </div>
 
         {zone && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            render={
-              <a
-                href={`https://dash.cloudflare.com/?to=/:account/${zone.name}`}
-                target="_blank"
-                rel="noreferrer"
-              />
-            }
-          >
-            Open in Cloudflare
-            <ExternalLink className="h-3 w-3" />
-          </Button>
+          <div className="flex items-center gap-1.5">
+            {/* Wave 5 (docs/AI_ASSISTANT_TOOLS.md §10.3): the edge is where "healthy app,
+                unreachable site" is decided, and every origin drawer is blind to it. */}
+            <ExplainWithAssistant
+              scope={{ kind: "cloudflare_zone", id: zoneId, label: zone.name }}
+              seed={`What is the edge doing to traffic for ${zone.name} — DNS, cache and firewall?`}
+              variant="ghost"
+              size="sm"
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              render={
+                <a
+                  href={`https://dash.cloudflare.com/?to=/:account/${zone.name}`}
+                  target="_blank"
+                  rel="noreferrer"
+                />
+              }
+            >
+              Open in Cloudflare
+              <ExternalLink className="h-3 w-3" />
+            </Button>
+          </div>
         )}
       </div>
 

@@ -48,6 +48,12 @@ const SUGGESTIONS: Record<AssistantScopeKind, string[]> = {
   trace: ["Where did the time go in this trace?", "What failed here?"],
   log: ["Summarize what these logs are saying", "What is the most common error?"],
   workflow: ["What does this workflow do?", "Why did the last run fail?"],
+  node: ["Why is this host down?", "What is using this machine?", "What happened on it in the last 24 hours?"],
+  cloudflare_zone: [
+    "Where does this domain point?",
+    "Is the firewall blocking real users?",
+    "How much traffic is the edge serving?",
+  ],
   page: ["Explain what this page is showing"],
   support_case: [
     "Summarize this case and what to do next",

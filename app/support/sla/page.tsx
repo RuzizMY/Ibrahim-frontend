@@ -203,7 +203,7 @@ export default function SupportSlaPage() {
       </Frame>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>New SLA policy</DialogTitle>
             <DialogDescription>Targets are minutes from case creation.</DialogDescription>

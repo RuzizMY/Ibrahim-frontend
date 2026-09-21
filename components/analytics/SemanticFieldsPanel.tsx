@@ -186,7 +186,7 @@ function FieldDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{initial.key ? `Edit ${initial.key}` : "New field"}</DialogTitle>
           <DialogDescription>

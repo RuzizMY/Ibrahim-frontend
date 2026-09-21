@@ -270,7 +270,7 @@ export function DatasetJoinsPanel({ datasetId }: { datasetId: string }) {
           if (!next) reset();
         }}
       >
-        <DialogContent className="max-w-xl">
+        <DialogContent className="sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>Add a join as {nextAlias}</DialogTitle>
             <DialogDescription>

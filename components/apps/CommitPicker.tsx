@@ -222,7 +222,7 @@ export function CommitPickerDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl p-0">
+      <DialogContent className="sm:max-w-2xl p-0">
         <DialogTitle className="sr-only">Reference a commit</DialogTitle>
 
         <div className="flex h-9 items-center gap-1 border-b border-border px-3 text-xs text-fg-subtle">

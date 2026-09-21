@@ -116,7 +116,7 @@ export function ConnectClusterDialog({
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Connect a cluster</DialogTitle>
           <DialogDescription>
@@ -125,8 +125,8 @@ export function ConnectClusterDialog({
         </DialogHeader>
 
         <div className="space-y-3">
-          <div className="grid grid-cols-3 gap-3">
-            <div className="col-span-2 space-y-1">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="space-y-1 sm:col-span-2">
               <Label className="text-[11px] font-normal text-fg-subtle">Name</Label>
               <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="prod-eu" />
             </div>
@@ -208,7 +208,7 @@ export function ConnectClusterDialog({
             </TabsContent>
 
             <TabsContent value="cloud" className="space-y-3 pt-3">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <Label className="text-[11px] font-normal text-fg-subtle">Cloud account</Label>
                   <Select

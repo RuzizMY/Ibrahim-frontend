@@ -32,6 +32,10 @@ export type AssistantScopeKind =
   | "trace"
   | "log"
   | "workflow"
+  // Wave 1 (docs/AI_ASSISTANT_TOOLS.md §10.1) — one Fleet Agent host, from /infrastructure
+  | "node"
+  // Wave 5 — one Cloudflare zone, from /cloudflare/[zoneId]
+  | "cloudflare_zone"
   // PLAN_10 Phase 4 — the support case drawer + case AI panel
   | "support_case"
   // the /cloud Cost tab's "Explain this" — one connected provider account

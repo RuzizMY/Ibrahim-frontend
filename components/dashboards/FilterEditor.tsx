@@ -277,7 +277,7 @@ export function FilterEditor({
 
   return (
     <Dialog open={open} onOpenChange={openChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Filters</DialogTitle>
           <DialogDescription>

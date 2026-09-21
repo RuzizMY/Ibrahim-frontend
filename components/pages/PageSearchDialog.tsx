@@ -66,7 +66,7 @@ export function PageSearchDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl p-0">
+      <DialogContent className="sm:max-w-xl p-0">
         <DialogTitle className="sr-only">Search pages</DialogTitle>
 
         <div className="flex items-center gap-2 border-b border-border px-3">

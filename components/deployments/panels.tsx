@@ -719,7 +719,7 @@ function DeployConfigDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>
             Deploy config — <span className="font-normal text-muted-foreground">{service.name}</span>

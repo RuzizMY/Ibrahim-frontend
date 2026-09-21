@@ -218,7 +218,7 @@ function BrowseDialog({
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle className="text-base font-semibold tracking-tight">Pick a script</DialogTitle>
           <DialogDescription>

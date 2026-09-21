@@ -10,6 +10,7 @@ import { Loader2, Trash2 } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
+import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
 import { NodeDetail } from "@/components/infra/NodeDetail";
 import { Meta, Pill, StatusDot, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
@@ -82,20 +83,35 @@ export default function NodeDetailPage() {
                 />
               </div>
 
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-error hover:bg-error/12 hover:text-error"
-                onClick={() => void handleDelete()}
-                disabled={deleteNode.isPending}
-              >
-                {deleteNode.isPending ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <Trash2 className="size-3.5" />
-                )}
-                Delete node
-              </Button>
+              <div className="flex items-center gap-1">
+                {/* Wave 1 (docs/AI_ASSISTANT_TOOLS.md §10.1): the page where "why is this host
+                    down?" is asked had no drawer at all. The scope carries the node id, which is
+                    what narrows searchEvents to this host's own lifecycle. */}
+                <ExplainWithAssistant
+                  scope={{ kind: "node", id: node.id, label: node.name }}
+                  seed={
+                    nodeStatus(node.status) === "ok"
+                      ? `What is using ${node.name}, and is it healthy?`
+                      : `Why is the host ${node.name} ${node.status}? What happened to it?`
+                  }
+                  variant="ghost"
+                  size="sm"
+                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-error hover:bg-error/12 hover:text-error"
+                  onClick={() => void handleDelete()}
+                  disabled={deleteNode.isPending}
+                >
+                  {deleteNode.isPending ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="size-3.5" />
+                  )}
+                  Delete node
+                </Button>
+              </div>
             </div>
 
             <NodeDetail node={node} />

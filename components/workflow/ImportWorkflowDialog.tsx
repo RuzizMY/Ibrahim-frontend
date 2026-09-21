@@ -87,7 +87,7 @@ export function ImportWorkflowDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base font-semibold tracking-tight">
             <Download className="size-4 text-fg-subtle" />

@@ -388,7 +388,7 @@ function RecordDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{record ? "Edit DNS record" : "Add DNS record"}</DialogTitle>
           <DialogDescription>

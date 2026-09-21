@@ -57,7 +57,7 @@ export function LinkedPagePicker({
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="max-w-xl p-0">
+      <DialogContent className="sm:max-w-xl p-0">
         <DialogTitle className="sr-only">Link to a page</DialogTitle>
         <div className="flex items-center gap-2 border-b border-border px-3">
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" />

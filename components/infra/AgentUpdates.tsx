@@ -705,7 +705,7 @@ function StartRolloutDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Roll out {release.version}</DialogTitle>
         </DialogHeader>

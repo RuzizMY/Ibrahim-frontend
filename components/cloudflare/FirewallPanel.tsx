@@ -476,7 +476,7 @@ function RuleEditor({
           }
         }}
       >
-        <DialogContent className="max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Apply {diff.added.length + diff.removed.length + diff.changed.length} change
               {diff.added.length + diff.removed.length + diff.changed.length === 1 ? "" : "s"} to {phase.label}?

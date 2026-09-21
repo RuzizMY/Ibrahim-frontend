@@ -750,7 +750,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
 
       {/* §11 — the switch preview: what changes, before it changes */}
       <Dialog open={!!preview} onOpenChange={(open) => !open && setPreview(null)}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Sparkles className="size-4 text-fg-subtle" />

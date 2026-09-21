@@ -292,7 +292,7 @@ function AdoptDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Import existing work</DialogTitle>
         </DialogHeader>

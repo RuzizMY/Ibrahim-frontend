@@ -143,7 +143,7 @@ export function ConfigImportDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Import from a config file</DialogTitle>
           <DialogDescription>
