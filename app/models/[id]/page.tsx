@@ -15,6 +15,7 @@ import {
   GitFork,
   Globe,
   Layers,
+  Pencil,
   ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -157,6 +158,12 @@ export default function ModelDetailPage() {
                 </p>
               </div>
               <div className="flex gap-2">
+                <Link href={`/models/${model.id}/edit`}>
+                  <Button variant="outline" size="sm">
+                    <Pencil className="size-3.5" />
+                    Edit
+                  </Button>
+                </Link>
                 <Link href="/apps?tab=activity">
                   <Button variant="outline" size="sm">
                     <Layers className="size-3.5" />

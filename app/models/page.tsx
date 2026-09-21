@@ -68,6 +68,7 @@ import {
   Plug,
   Activity,
   ExternalLink,
+  Pencil,
 } from "lucide-react";
 
 /** Production is the one stage that should read as "live" at a glance. */
@@ -248,6 +249,16 @@ export default function ModelsPage() {
                     </Button>
                     {/* PLAN_9 N7 — the model drawer: traffic and stage read first, and
                         promoting or opening the API becomes a proposal, not an act */}
+                    <Link href={`/models/${model.id}/edit`}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8 text-fg-subtle"
+                        title="Edit model"
+                      >
+                        <Pencil className="size-3.5" />
+                      </Button>
+                    </Link>
                     <ExplainWithAssistant
                       iconOnly
                       variant="ghost"
@@ -510,6 +521,13 @@ function ProviderHealth({ model }: { model: Model }) {
           {test.isPending ? <Loader2 className="size-3 animate-spin" /> : <Plug className="size-3" />}
           Test connection
         </Button>
+        {/* the probe says whether the endpoint answers; changing it is one route away */}
+        <Link href={`/models/${model.id}/edit`} className="block">
+          <Button variant="ghost" size="sm" className="h-7 px-0 text-xs text-muted-foreground">
+            <Pencil className="size-3" />
+            Edit connection
+          </Button>
+        </Link>
         {test.isError && (
           <p className="text-[11px] text-error">
             {isApiError(test.error) ? test.error.message : "Connection test failed."}
