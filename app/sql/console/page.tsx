@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { EmptyState, Eyebrow, StatusPill, type Status } from "@/components/ops";
+import { EmptyState, Eyebrow, StatusDot, StatusPill, type Status } from "@/components/ops";
 import { DiscoverFrame } from "@/components/query/DiscoverFrame";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -59,6 +59,8 @@ import {
   type ScriptDraft,
 } from "@/components/sql/ScriptLibrary";
 import { useLayoutStore } from "@/lib/store";
+import { cn } from "@/lib/utils";
+import { splitStatements, statementAt, statementLabel } from "@/lib/sql-statements";
 import { toast } from "@/components/api/toast";
 import { downloadCsv, openInSheet as openSheetTab } from "@/lib/sheet-export";
 
@@ -109,6 +111,30 @@ function parseResult(res: unknown): SqlResult {
 }
 
 const SQL_LABEL: Record<string, string> = { postgresql: "postgres", mysql: "mysql" };
+
+// ── A run is per statement ─────────────────────────────────────────────────
+// The execute route takes one statement per call, so a script of three is three
+// calls and three answers. Keeping them as a list — rather than overwriting one
+// result three times — is what lets the console say WHICH statement failed and
+// still show the rows an earlier one returned.
+
+type RunStatus = "pending" | "running" | "ok" | "error" | "skipped";
+
+interface StatementRun {
+  text: string;
+  status: RunStatus;
+  result: SqlResult | null;
+  elapsed: number | null;
+  error: string | null;
+}
+
+const RUN_TONE: Record<RunStatus, Status> = {
+  pending: "neutral",
+  running: "info",
+  ok: "ok",
+  error: "error",
+  skipped: "neutral",
+};
 
 const SAMPLE = "SELECT * FROM information_schema.tables\nLIMIT 100;";
 
@@ -278,12 +304,22 @@ export default function SqlConsolePage() {
     | { mode: "saveAs"; title: string; initial: ScriptDraft; sql: string }
     | { mode: "rename"; title: string; initial: ScriptDraft; id: string }
   >(null);
-  const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<SqlResult | null>(null);
-  const [elapsed, setElapsed] = useState<number | null>(null);
-  const [ranQuery, setRanQuery] = useState("");
+  // One entry per statement of the last run, and which of them is on screen.
+  // Everything the result pane reads is derived from that entry, so "the result"
+  // and "the statement that produced it" can never drift apart.
+  const [runs, setRuns] = useState<StatementRun[]>([]);
+  const [activeRun, setActiveRun] = useState(0);
   const [saving, setSaving] = useState(false);
+  // Whether the editor has a selection right now, so Run can say what it will do
+  // before it is pressed.
+  const [hasSelection, setHasSelection] = useState(false);
   const textRef = useRef<HTMLTextAreaElement>(null);
+
+  const shown = runs[activeRun] ?? null;
+  const result = shown?.result ?? null;
+  const error = shown?.error ?? null;
+  const elapsed = shown?.elapsed ?? null;
+  const ranQuery = shown?.text ?? "";
 
   const scriptsQuery = useSqlScripts({ limit: 200 });
   const scripts = useMemo(() => scriptsQuery.data?.items ?? [], [scriptsQuery.data]);
@@ -305,27 +341,68 @@ export default function SqlConsolePage() {
     if (s) setSelection(s.id, s.type);
   };
 
-  const runQuery = useCallback(
-    async (query: string) => {
+  /**
+   * Run a list of statements in order, one execute call each. A failure stops
+   * the batch: the statements after it were written against the state the failed
+   * one was meant to leave behind, so running them anyway would be guessing.
+   */
+  const runStatements = useCallback(
+    async (list: string[]) => {
       if (!sourceId) {
         toast.error("Select a data source first");
         return;
       }
-      const q = query.trim();
-      if (!q) return;
+      const queries = list.map((q) => q.trim()).filter(Boolean);
+      if (queries.length === 0) {
+        toast.error("Nothing to run");
+        return;
+      }
       setRunning(true);
-      setError(null);
-      const started = performance.now();
+      // Seed every statement up front, so a long script shows what is queued
+      // rather than appearing one row at a time.
+      let state: StatementRun[] = queries.map((text) => ({
+        text,
+        status: "pending",
+        result: null,
+        elapsed: null,
+        error: null,
+      }));
+      setRuns(state);
+      setActiveRun(0);
+      const at = (i: number, patch: Partial<StatementRun>) => {
+        state = state.map((r, j) => (j === i ? { ...r, ...patch } : r));
+        setRuns(state);
+      };
       try {
-        const res = await api.query.sql.execute(sourceId, { query: q });
-        setResult(parseResult(res));
-        setRanQuery(q);
-        setElapsed(Math.round(performance.now() - started));
-      } catch (e) {
-        const msg = isApiError(e) ? e.message : "Query failed";
-        setError(msg);
-        setResult(null);
-        setElapsed(null);
+        for (let i = 0; i < queries.length; i++) {
+          at(i, { status: "running" });
+          setActiveRun(i);
+          const started = performance.now();
+          try {
+            const res = await api.query.sql.execute(sourceId, { query: queries[i] });
+            at(i, {
+              status: "ok",
+              result: parseResult(res),
+              elapsed: Math.round(performance.now() - started),
+            });
+          } catch (e) {
+            const msg = isApiError(e) ? e.message : "Query failed";
+            state = state.map((r, j) =>
+              j === i
+                ? { ...r, status: "error" as const, error: msg, elapsed: Math.round(performance.now() - started) }
+                : j > i
+                  ? { ...r, status: "skipped" as const }
+                  : r,
+            );
+            setRuns(state);
+            setActiveRun(i);
+            return;
+          }
+        }
+        // Land on the last statement that actually returned columns — after
+        // `DROP …; SELECT …` the rows are what somebody is looking for.
+        const backwards = [...state].reverse().findIndex((r) => r.result && r.result.fields.length > 0);
+        setActiveRun(backwards === -1 ? state.length - 1 : state.length - 1 - backwards);
       } finally {
         setRunning(false);
       }
@@ -333,7 +410,40 @@ export default function SqlConsolePage() {
     [sourceId],
   );
 
-  const run = useCallback(() => runQuery(sql), [runQuery, sql]);
+  /** One statement, re-run — used to refresh the table after a row edit. */
+  const runQuery = useCallback((query: string) => runStatements([query]), [runStatements]);
+
+  // The statements currently in the editor, so Run can say how many it will run.
+  const bufferStatements = useMemo(() => splitStatements(sql, dialect), [sql, dialect]);
+
+  /**
+   * Run: the selection when there is one, otherwise the whole editor. Either way
+   * the text is split first, so "two statements" is two calls and never the
+   * server's `multi_statement` refusal.
+   */
+  const run = useCallback(() => {
+    const el = textRef.current;
+    const selected =
+      el && el.selectionStart !== el.selectionEnd ? sql.slice(el.selectionStart, el.selectionEnd) : "";
+    const target = selected.trim() ? selected : sql;
+    const stmts = splitStatements(target, dialect);
+    if (stmts.length === 0) {
+      toast.error("Nothing to run");
+      return;
+    }
+    runStatements(stmts.map((st) => st.text));
+  }, [sql, dialect, runStatements]);
+
+  /** Run only the statement the caret sits in. */
+  const runCurrentStatement = useCallback(() => {
+    const el = textRef.current;
+    const stmt = statementAt(sql, el?.selectionStart ?? sql.length, dialect);
+    if (!stmt) {
+      toast.error("Nothing to run");
+      return;
+    }
+    runStatements([stmt.text]);
+  }, [sql, dialect, runStatements]);
 
   // ── Script library ────────────────────────────────────────────────────────
 
@@ -343,9 +453,8 @@ export default function SqlConsolePage() {
       setSql(script.sql);
       setSavedSql(script.sql);
       setActiveScriptId(script.id);
-      setResult(null);
-      setError(null);
-      setElapsed(null);
+      setRuns([]);
+      setActiveRun(0);
       // A script remembers where it was written; switch to it when that source
       // still exists, and otherwise leave the current pick alone rather than
       // clearing it — a missing connection is a hint gone stale, not a reset.
@@ -362,9 +471,8 @@ export default function SqlConsolePage() {
     setActiveScriptId(null);
     setSavedSql(null);
     setSql("");
-    setResult(null);
-    setError(null);
-    setElapsed(null);
+    setRuns([]);
+    setActiveRun(0);
   }, []);
 
   /** Create (save-as / duplicate) or rename — one submit path, one 409 handler. */
@@ -535,11 +643,13 @@ export default function SqlConsolePage() {
   // Clean up the drawer when leaving the page.
   useEffect(() => () => closeRightPanel(), [closeRightPanel]);
 
-  // Ctrl/Cmd + Enter runs.
+  // Ctrl/Cmd + Enter runs what the Run button would; add Shift to run only the
+  // statement under the caret.
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
       e.preventDefault();
-      run();
+      if (e.shiftKey) runCurrentStatement();
+      else run();
     }
   };
 
@@ -559,9 +669,8 @@ export default function SqlConsolePage() {
 
   // Clear stale results when the source changes.
   useEffect(() => {
-    setResult(null);
-    setError(null);
-    setElapsed(null);
+    setRuns([]);
+    setActiveRun(0);
   }, [sourceId]);
 
   const exportCsv = () => {
@@ -718,9 +827,21 @@ export default function SqlConsolePage() {
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-                <Button size="sm" className="h-7 text-xs" onClick={run} disabled={running}>
+                {/* The label says what pressing it will do: a selection runs by
+                    itself, and a script of several statements says how many. */}
+                <Button
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={run}
+                  disabled={running}
+                  title="⌘/Ctrl + Enter · add Shift to run only the statement under the cursor"
+                >
                   {running ? <Loader2 className="size-3 animate-spin" /> : <Play className="size-3" />}
-                  Run
+                  {hasSelection
+                    ? "Run selection"
+                    : bufferStatements.length > 1
+                      ? `Run all (${bufferStatements.length})`
+                      : "Run"}
                 </Button>
               </div>
             </div>
@@ -729,11 +850,46 @@ export default function SqlConsolePage() {
               value={sql}
               onChange={(e) => setSql(e.target.value)}
               onKeyDown={onKeyDown}
+              onSelect={(e) => {
+                const el = e.currentTarget;
+                setHasSelection(el.selectionStart !== el.selectionEnd);
+              }}
+              onBlur={() => setHasSelection(false)}
               spellCheck={false}
               placeholder="SELECT * FROM ..."
               className="h-40 w-full resize-none bg-transparent px-4 py-3 font-mono text-xs leading-5 text-muted-foreground outline-none placeholder:text-fg-subtle/60 [scrollbar-width:thin]"
             />
           </div>
+
+          {/* One chip per statement of the last run — the only place that can say
+              which of three statements is the one on screen, and which failed. */}
+          {runs.length > 1 && (
+            <div className="flex h-9 shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border bg-card px-3 sm:px-4 [scrollbar-width:none]">
+              <span className="shrink-0 text-[11px] text-fg-subtle">{runs.length} statements</span>
+              {runs.map((r, i) => (
+                <button
+                  key={i}
+                  onClick={() => setActiveRun(i)}
+                  title={r.error ?? r.text}
+                  className={cn(
+                    "flex h-6 shrink-0 items-center gap-1.5 rounded-md border px-2 text-[11px] transition-colors",
+                    i === activeRun
+                      ? "border-border-strong bg-elev-3 text-foreground"
+                      : "border-border text-muted-foreground hover:bg-elev-2 hover:text-foreground",
+                  )}
+                >
+                  <StatusDot status={RUN_TONE[r.status]} pulse={r.status === "running"} />
+                  <span className="tabular-nums">{i + 1}</span>
+                  <span className="max-w-[140px] truncate text-fg-subtle">{statementLabel(r.text)}</span>
+                  {r.status === "skipped" ? (
+                    <span className="text-fg-subtle">not run</span>
+                  ) : (
+                    r.elapsed !== null && <span className="tabular-nums text-fg-subtle">{r.elapsed} ms</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Result meta: duration · rows, then the result's own actions */}
           {(elapsed !== null || result) && (
@@ -767,11 +923,22 @@ export default function SqlConsolePage() {
           {/* Results */}
           <div className="flex min-h-0 flex-1 flex-col">
             {error ? (
-              <div className="p-4">
+              <div className="space-y-2 p-4">
+                {runs.length > 1 && (
+                  <p className="text-[11px] text-fg-subtle">
+                    Statement {activeRun + 1} of {runs.length} failed
+                    {activeRun < runs.length - 1 ? " — the statements after it were not run." : "."}
+                  </p>
+                )}
                 <div className="flex items-start gap-2 rounded-md bg-error/12 px-2.5 py-2 text-error">
                   <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                   <pre className="whitespace-pre-wrap font-mono text-xs">{error}</pre>
                 </div>
+                {runs.length > 1 && (
+                  <pre className="overflow-x-auto rounded-md bg-elev-2 px-2.5 py-2 font-mono text-[11px] text-muted-foreground">
+                    {ranQuery}
+                  </pre>
+                )}
               </div>
             ) : !result ? (
               <div className="flex flex-1 items-center justify-center">

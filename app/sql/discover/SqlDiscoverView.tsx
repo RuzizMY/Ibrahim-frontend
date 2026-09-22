@@ -51,6 +51,12 @@ import {
   type FilterCond,
 } from "@/lib/query-filter";
 import { RecordDrawer, type RecordFieldDef } from "@/components/query/RecordDrawer";
+import {
+  CellExpandButton,
+  ValueEditorDialog,
+  isExpandableText,
+} from "@/components/query/ValueEditor";
+import { cn } from "@/lib/utils";
 
 // ══════════════════════════════════════════════════════════════════
 // TYPES
@@ -467,6 +473,9 @@ function EditRowPanel({ row, columns, onSave, onClose }: {
     }
     return init;
   });
+  // Which field is open in the full-size editor. A w-80 right panel is even
+  // narrower than the grid cell, so the panel needs the escape hatch more.
+  const [expanded, setExpanded] = useState<ColumnDef | null>(null);
 
   const save = () => {
     const out: Record<string, CellValue> = {};
@@ -500,13 +509,22 @@ function EditRowPanel({ row, columns, onSave, onClose }: {
                 <span className="text-muted-foreground/40 text-[11px]">{col.type}</span>
                 {!col.nullable && <span className="text-error text-[11px] font-bold">NN</span>}
               </label>
-              <Input
-                className="h-8 text-xs"
-                placeholder={col.isPrimaryKey ? "(auto)" : (col.defaultValue ?? "NULL")}
-                value={vals[col.name]}
-                onChange={(e) => setVals((p) => ({ ...p, [col.name]: e.target.value }))}
-                disabled={col.isPrimaryKey}
-              />
+              <div className="relative group/cell">
+                <Input
+                  className={cn("h-8 text-xs", !col.isPrimaryKey && "pr-7")}
+                  placeholder={col.isPrimaryKey ? "(auto)" : (col.defaultValue ?? "NULL")}
+                  value={vals[col.name]}
+                  onChange={(e) => setVals((p) => ({ ...p, [col.name]: e.target.value }))}
+                  disabled={col.isPrimaryKey}
+                />
+                {!col.isPrimaryKey && (
+                  <CellExpandButton
+                    title="Expand value"
+                    className="right-1 opacity-60"
+                    onClick={() => setExpanded(col)}
+                  />
+                )}
+              </div>
             </div>
           ))}
         </div>
@@ -517,6 +535,27 @@ function EditRowPanel({ row, columns, onSave, onClose }: {
           <Check className="h-3.5 w-3.5" /> Save
         </Button>
       </div>
+
+      {/* Edits the draft, not the row: the panel's own Save is still what
+          writes, so expanding a field never sneaks past the confirm. */}
+      {expanded && (
+        <ValueEditorDialog
+          open
+          field={expanded.name}
+          columnType={expanded.type}
+          context="Editing the row draft — Save on the panel still applies it"
+          initial={vals[expanded.name] ?? ""}
+          onSetNull={() => {
+            setVals((p) => ({ ...p, [expanded.name]: "" }));
+            setExpanded(null);
+          }}
+          onSave={(text) => {
+            setVals((p) => ({ ...p, [expanded.name]: text }));
+            setExpanded(null);
+          }}
+          onClose={() => setExpanded(null)}
+        />
+      )}
     </div>
   );
 }
@@ -563,6 +602,10 @@ export function SqlDiscoverView({
   const [selectedRows,    setSelectedRows   ] = useState<Set<string>>(new Set());
   const [editingCell,     setEditingCell    ] = useState<{ rowId: string; colName: string } | null>(null);
   const [editValue,       setEditValue      ] = useState("");
+  // The cell open in the full-size editor. Separate from `editingCell`: the
+  // dialog can be opened straight off a cell nobody is inline-editing, and the
+  // inline editor stays mounted underneath so cancelling returns to it.
+  const [expandedCell,    setExpandedCell   ] = useState<{ rowId: string; colName: string; text: string } | null>(null);
   const [filter,          setFilter         ] = useState("");
   const [ctxMenu,         setCtxMenu        ] = useState<ContextMenuState | null>(null);
   const [colEditor,       setColEditor      ] = useState<ColEditorState | null>(null);
@@ -1023,7 +1066,7 @@ export function SqlDiscoverView({
       setColEditorData({ ...col });
       setColEditor({ colName: col.name, x: rect.left, y: rect.bottom + 2 });
     },
-    cellClassName: (row) => (isDirtyCell(row._rowId, col.name) ? "bg-warn/15" : undefined),
+    cellClassName: (row) => cn("group/cell relative", isDirtyCell(row._rowId, col.name) && "bg-warn/15"),
     onCellDoubleClick: (row, _i, e) => {
       e.stopPropagation();
       if (isDeleted(row._rowId)) return;
@@ -1037,9 +1080,10 @@ export function SqlDiscoverView({
       const del    = isDeleted(row._rowId);
       if (editingCell?.rowId === row._rowId && editingCell?.colName === col.name) {
         return (
+          <>
           <input
             ref={cellRef}
-            className="w-full h-7 bg-primary/5 border border-primary outline-none px-1 text-xs tabular-nums"
+            className="w-full h-7 bg-primary/5 border border-primary outline-none pl-1 pr-6 text-xs tabular-nums"
             value={editValue}
             onChange={(e) => setEditValue(e.target.value)}
             onBlur={() => commitCell(row._rowId, col.name, editValue)}
@@ -1060,12 +1104,31 @@ export function SqlDiscoverView({
             }}
             onClick={(e) => e.stopPropagation()}
           />
+          {/* Mid-edit escape hatch: an input forty characters wide is the wrong
+              place to write a JSON document. */}
+          <CellExpandButton
+            title="Open in editor"
+            className="opacity-100"
+            onClick={() => setExpandedCell({ rowId: row._rowId, colName: col.name, text: editValue })}
+          />
+          </>
         );
       }
+      const text = isNull ? "" : String(v);
       return (
-        <span className={`tabular-nums ${isNull ? "text-muted-foreground/30 italic" : del ? "line-through text-muted-foreground/50" : ""}`}>
-          {isNull ? "NULL" : String(v)}
-        </span>
+        <>
+          <span className={`tabular-nums ${isNull ? "text-muted-foreground/30 italic" : del ? "line-through text-muted-foreground/50" : ""}`}>
+            {isNull ? "NULL" : text}
+          </span>
+          {/* Offered only where the grid is actually hiding something — a
+              20-character cell is fully readable and a button on it is noise. */}
+          {!del && isExpandableText(text, col.type) && (
+            <CellExpandButton
+              title="Expand value"
+              onClick={() => setExpandedCell({ rowId: row._rowId, colName: col.name, text })}
+            />
+          )}
+        </>
       );
     },
   }));
@@ -1430,6 +1493,29 @@ export function SqlDiscoverView({
             </div>
           </div>
         </div>
+      )}
+
+      {/* ══ Full-size value editor ══
+          Commits through `commitCell`, the same path the inline input uses, so
+          a long value and a short one become dirty by exactly one rule. */}
+      {expandedCell && (
+        <ValueEditorDialog
+          open
+          field={expandedCell.colName}
+          context={`${activeTable?.schema}.${activeTable?.name}`}
+          columnType={activeTable?.columns.find((c) => c.name === expandedCell.colName)?.type}
+          initial={expandedCell.text}
+          readOnly={isDeleted(expandedCell.rowId)}
+          onSetNull={() => {
+            commitCell(expandedCell.rowId, expandedCell.colName, "");
+            setExpandedCell(null);
+          }}
+          onSave={(text) => {
+            commitCell(expandedCell.rowId, expandedCell.colName, text);
+            setExpandedCell(null);
+          }}
+          onClose={() => { setExpandedCell(null); setEditingCell(null); }}
+        />
       )}
     </div>
   );
