@@ -900,7 +900,7 @@ export function DiscoverView({
             </TabsList>
           </div>
 
-          <TabsContent value="table" className="flex-1 flex flex-col min-h-0 m-0 data-[state=active]:flex">
+          <TabsContent value="table" className="flex-1 flex flex-col min-h-0 m-0">
             {/* Visualization (Mini Chart) — dropped in expanded mode */}
             <div className={`h-32 border-b border-border bg-card px-4 pt-2.5 pb-2 shrink-0 flex flex-col gap-1.5 ${tableExpanded ? "hidden" : ""}`}>
               <PanelHeader
@@ -1000,7 +1000,7 @@ export function DiscoverView({
             </div>
           </TabsContent>
 
-          <TabsContent value="json" className="flex-1 overflow-hidden m-0 data-[state=active]:flex">
+          <TabsContent value="json" className="flex-1 overflow-hidden m-0">
             <ScrollArea className="h-full w-full p-4">
               <div className="rounded-lg border border-border bg-elev-2 p-4 tabular-nums text-xs">
                 <QueryState
@@ -1018,7 +1018,7 @@ export function DiscoverView({
             </ScrollArea>
           </TabsContent>
 
-          <TabsContent value="visualization" className="flex-1 overflow-hidden m-0 data-[state=active]:flex flex-col p-4">
+          <TabsContent value="visualization" className="flex-1 overflow-hidden m-0 flex-col p-4">
             <div className="surface-highlight rounded-lg border border-border bg-card p-4 flex-1 flex flex-col">
               <PanelHeader
                 title="Log Volume Over Time"
@@ -1059,13 +1059,13 @@ export function DiscoverView({
           </TabsContent>
 
           {driver.renderHealth && (
-            <TabsContent value="health" className="flex-1 overflow-hidden m-0 data-[state=active]:flex flex-col p-4">
+            <TabsContent value="health" className="flex-1 overflow-hidden m-0 flex-col p-4">
               {driver.renderHealth()}
             </TabsContent>
           )}
 
           {driver.renderConsole && (
-            <TabsContent value="console" className="flex-1 overflow-hidden m-0 data-[state=active]:flex flex-col">
+            <TabsContent value="console" className="flex-1 overflow-hidden m-0 flex-col">
               {driver.renderConsole(discoverQuery, { fields })}
             </TabsContent>
           )}

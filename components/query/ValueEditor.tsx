@@ -70,7 +70,81 @@ export function isJsonColumnType(type?: string | null): boolean {
 /** Worth offering the expand button for: long, multi-line, or structured. */
 export function isExpandableText(text: string, columnType?: string | null): boolean {
   if (text.length > EXPAND_MIN_CHARS || text.includes("\n")) return true;
+  if (BUFFER_SHAPE.test(text.trim())) return true;
   return isJsonColumnType(columnType) ? text.trim().length > 0 : looksLikeJson(text);
+}
+
+// ── Binary columns ───────────────────────────────────────────────────────────
+
+/**
+ * `bytea` / `varbinary` arrives from the query proxy as node's JSON view of a
+ * Buffer — `{"type":"Buffer","data":[123,34,…]}` — and the grid stringifies it,
+ * so the cell reads as a list of byte numbers. That is unreadable AND unsafe to
+ * edit: writing the string back would store the literal `{"type":"Buffer"…}`
+ * text into the column. So decode it for reading and refuse the write.
+ */
+export interface DecodedBinary {
+  text: string;
+  encoding: "utf-8" | "hex";
+  bytes: number;
+}
+
+const BUFFER_SHAPE = /^\{\s*"type"\s*:\s*"Buffer"\s*,/;
+
+function toHex(bytes: Uint8Array): string {
+  const out: string[] = [];
+  for (let i = 0; i < bytes.length; i += 16) {
+    out.push(
+      [...bytes.slice(i, i + 16)].map((b) => b.toString(16).padStart(2, "0")).join(" "),
+    );
+  }
+  return out.join("\n");
+}
+
+export function decodeBufferJson(text: string): DecodedBinary | null {
+  const t = text.trim();
+  if (!BUFFER_SHAPE.test(t)) return null;
+  try {
+    const o = JSON.parse(t) as { type?: string; data?: unknown };
+    if (o?.type !== "Buffer" || !Array.isArray(o.data)) return null;
+    const bytes = Uint8Array.from(o.data as number[]);
+    const utf8 = new TextDecoder("utf-8").decode(bytes);
+    // A replacement char or a stray control byte means these bytes are not
+    // text, and showing mojibake would be a worse lie than showing hex.
+    const printable = ![...utf8].some(
+      (ch) => ch === "\uFFFD" || (ch < " " && ch !== "\n" && ch !== "\r" && ch !== "\t"),
+    );
+    return printable
+      ? { text: utf8, encoding: "utf-8", bytes: bytes.length }
+      : { text: toHex(bytes), encoding: "hex", bytes: bytes.length };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * One clipped line for the grid, in place of the byte list.
+ *
+ * Cached because this runs in a cell renderer: a page is fifty rows wide and a
+ * `bytea` of any size would be re-parsed on every keystroke elsewhere in the
+ * grid. The cache is bounded and keyed by the text itself, so a reload or an
+ * edit simply misses.
+ */
+const previewCache = new Map<string, string | null>();
+
+export function binaryPreview(text: string): string | null {
+  if (!BUFFER_SHAPE.test(text.trim())) return null;
+  const hit = previewCache.get(text);
+  if (hit !== undefined) return hit;
+  const d = decodeBufferJson(text);
+  const out = d
+    ? d.encoding === "utf-8"
+      ? d.text.replace(/\s+/g, " ").slice(0, 120)
+      : `${d.bytes} bytes · ${d.text.replace(/\s+/g, " ").slice(0, 120)}`
+    : null;
+  if (previewCache.size > 500) previewCache.clear();
+  previewCache.set(text, out);
+  return out;
 }
 
 type Mode = "json" | "text";
@@ -172,13 +246,23 @@ export function ValueEditorDialog({
   // Seed once per opening. Re-seeding on every render would throw away whatever
   // is being typed; seeding on `initial` alone would not re-open on the same
   // value twice.
+  const binary = decodeBufferJson(initial);
+
   useEffect(() => {
     if (!open) return;
-    setText(initial);
-    setMode(initialMode(initial, columnType));
+    // A binary column opens DECODED. The byte list is what the column is, not
+    // what anybody came to read.
+    const seed = binary ? binary.text : initial;
+    setText(seed);
+    setMode(initialMode(seed, binary ? undefined : columnType));
     // `initial`/`columnType` are the opening snapshot on purpose.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, field, context]);
+
+  // Binary is read-only whatever the caller said: the value on screen is a
+  // decoding, and saving it would write that decoding back as text. Editing a
+  // bytea column is a job for a SQL statement that says what it means.
+  const locked = readOnly || binary !== null;
 
   const err = mode === "json" ? jsonError(text) : null;
   // A text column holding malformed JSON is still a valid text value, so the
@@ -188,9 +272,9 @@ export function ValueEditorDialog({
   const changed = text !== initial;
 
   const save = useCallback(() => {
-    if (readOnly || blocked) return;
+    if (locked || blocked) return;
     onSave(text);
-  }, [readOnly, blocked, onSave, text]);
+  }, [locked, blocked, onSave, text]);
 
   // Monaco swallows key events, so ⌘/Ctrl+Enter is registered on the editor
   // itself; a ref keeps the command calling the CURRENT save, not the one that
@@ -228,8 +312,12 @@ export function ValueEditorDialog({
             {columnType && (
               <span className="text-[11px] font-normal text-fg-subtle">{columnType}</span>
             )}
-            {readOnly && (
-              <span className="text-[11px] font-normal text-fg-subtle">read-only</span>
+            {binary ? (
+              <span className="text-[11px] font-normal text-fg-subtle">
+                binary · {binary.bytes} bytes · decoded as {binary.encoding}
+              </span>
+            ) : (
+              readOnly && <span className="text-[11px] font-normal text-fg-subtle">read-only</span>
             )}
           </DialogTitle>
           <DialogDescription className="text-xs">
@@ -266,7 +354,8 @@ export function ValueEditorDialog({
             </Button>
           </div>
 
-          {mode === "json" && !readOnly && (
+          {/* Offered read-only too: formatting a decoded blob is how you read it. */}
+          {mode === "json" && (
             <>
               <Button variant="ghost" size="sm" className="h-6 px-2 text-xs gap-1.5" onClick={format}>
                 <Wand2 className="h-3 w-3" /> Format
@@ -295,7 +384,7 @@ export function ValueEditorDialog({
               value={text}
               onChange={(next) => setText(next ?? "")}
               options={{
-                readOnly,
+                readOnly: locked,
                 minimap: { enabled: false },
                 fontSize: 13,
                 fontFamily: "var(--font-mono)",
@@ -308,7 +397,7 @@ export function ValueEditorDialog({
           ) : (
             <Textarea
               autoFocus
-              readOnly={readOnly}
+              readOnly={locked}
               value={text}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
@@ -339,7 +428,7 @@ export function ValueEditorDialog({
         )}
 
         <DialogFooter className="flex-row items-center gap-2 border-t border-border px-4 py-3">
-          {onSetNull && !readOnly && (
+          {onSetNull && !locked && (
             <Button
               variant="ghost"
               size="sm"
@@ -351,9 +440,9 @@ export function ValueEditorDialog({
           )}
           <div className="flex-1" />
           <Button variant="outline" size="sm" className="h-8 text-xs" onClick={onClose}>
-            {readOnly ? "Close" : "Cancel"}
+            {locked ? "Close" : "Cancel"}
           </Button>
-          {!readOnly && (
+          {!locked && (
             <Button
               size="sm"
               className="h-8 text-xs gap-1.5"

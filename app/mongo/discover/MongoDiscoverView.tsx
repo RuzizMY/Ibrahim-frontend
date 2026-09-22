@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { JsonViewer } from "@/components/ui/json-viewer";
 import { QueryState } from "@/components/api/QueryState";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Leaf, Play, RefreshCw, ChevronLeft, ChevronRight, LayoutList, Braces, Pencil, Check, X, Code2, SlidersHorizontal } from "lucide-react";
+import { Leaf, Play, RefreshCw, ChevronLeft, ChevronRight, LayoutList, Braces, Pencil, Check, X, Code2, Expand, SlidersHorizontal } from "lucide-react";
 import { api } from "@/lib/api";
 import type { MongoFindInput, MongoUpdateInput } from "@/lib/api/endpoints/query";
 import { toast } from "@/components/api/toast";
@@ -22,6 +22,11 @@ import type { ResultSet } from "@/lib/sheet-export";
 import { useQueryFilters } from "@/hooks/useQueryFilters";
 import { inferFieldType, toMongoFilter, toMongoSort, type FieldDef, type FilterCond } from "@/lib/query-filter";
 import { RecordDrawer, type RecordFieldDef } from "@/components/query/RecordDrawer";
+import {
+  CellExpandButton,
+  ValueEditorDialog,
+  isExpandableText,
+} from "@/components/query/ValueEditor";
 import { useLayoutStore } from "@/lib/store";
 
 // ---- Defensive parsers (proxy response is `unknown`) ------------------------
@@ -120,6 +125,11 @@ export function MongoDiscoverView({ sourceId, collection }: { sourceId: string; 
   const [cellValue, setCellValue] = useState("");
   const [editingDoc, setEditingDoc] = useState<number | null>(null);
   const [docText, setDocText] = useState("");
+  // The value open in the full-size editor. A grid cell clips a nested document
+  // to one line of JSON, which is the one shape you cannot read that way.
+  const [expandedCell, setExpandedCell] = useState<{ row: number; col: string; text: string } | null>(null);
+  // The whole document, opened from the JSON view's inline editor.
+  const [expandedDoc, setExpandedDoc] = useState(false);
 
   const filterCtl = useQueryFilters({
     onApply: () => {
@@ -202,19 +212,28 @@ export function MongoDiscoverView({ sourceId, collection }: { sourceId: string; 
     setCellValue(editText(current));
   };
 
-  const commitCell = () => {
-    if (!editingCell) return;
-    const doc = docs[editingCell.row];
-    const col = editingCell.col;
+  /**
+   * Write one field. Split out of `commitCell` so the inline input and the
+   * full-size editor share ONE update path — a second `$set` caller would be a
+   * second place for "what counts as unchanged" to drift.
+   */
+  const commitCellValue = (rowIndex: number, col: string, raw: string) => {
+    const doc = docs[rowIndex];
     const id = doc?._id;
-    setEditingCell(null);
     if (id === undefined || id === null) {
       toast.error("Document has no _id; cannot update");
       return;
     }
-    const value = parseValue(cellValue);
+    const value = parseValue(raw);
     if (same(value, doc[col])) return; // unchanged
     updateM.mutate({ collection, filter: { _id: id }, set: { [col]: value } });
+  };
+
+  const commitCell = () => {
+    if (!editingCell) return;
+    const { row, col } = editingCell;
+    setEditingCell(null);
+    commitCellValue(row, col, cellValue);
   };
 
   const beginDoc = (row: number, doc: MongoDoc) => {
@@ -388,7 +407,7 @@ export function MongoDiscoverView({ sourceId, collection }: { sourceId: string; 
     key: c,
     cellClassName: (_doc, i) =>
       cn(
-        "tabular-nums",
+        "tabular-nums group/cell relative",
         c !== "_id" && !(editingCell?.row === i && editingCell.col === c) && "cursor-text hover:bg-muted/40",
       ),
     // `_id` is the filter this view updates by, so it is not editable.
@@ -400,21 +419,41 @@ export function MongoDiscoverView({ sourceId, collection }: { sourceId: string; 
     render: (doc, i) => {
       if (editingCell?.row === i && editingCell.col === c) {
         return (
-          <Input
-            autoFocus
-            value={cellValue}
-            onChange={(e) => setCellValue(e.target.value)}
-            onClick={(e) => e.stopPropagation()}
-            onBlur={commitCell}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") commitCell();
-              if (e.key === "Escape") setEditingCell(null);
-            }}
-            className="h-6 text-xs tabular-nums px-1"
-          />
+          <>
+            <Input
+              autoFocus
+              value={cellValue}
+              onChange={(e) => setCellValue(e.target.value)}
+              onClick={(e) => e.stopPropagation()}
+              onBlur={commitCell}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") commitCell();
+                if (e.key === "Escape") setEditingCell(null);
+              }}
+              className="h-6 text-xs tabular-nums pl-1 pr-6"
+            />
+            <CellExpandButton
+              title="Open in editor"
+              className="opacity-100"
+              onClick={() => setExpandedCell({ row: i, col: c, text: cellValue })}
+            />
+          </>
         );
       }
-      return <span className="tabular-nums">{cellText(doc[c])}</span>;
+      const text = cellText(doc[c]);
+      return (
+        <>
+          <span className="tabular-nums">{text}</span>
+          {/* `_id` expands too — it is read-only everywhere, and a compound one
+              is exactly the value the grid cannot show. */}
+          {isExpandableText(text) && (
+            <CellExpandButton
+              title={c === "_id" ? "View value" : "Expand value"}
+              onClick={() => setExpandedCell({ row: i, col: c, text: editText(doc[c]) })}
+            />
+          )}
+        </>
+      );
     },
   }));
 
@@ -513,14 +552,14 @@ export function MongoDiscoverView({ sourceId, collection }: { sourceId: string; 
           onRetry={() => q.refetch()}
         >
           <Tabs value={view} onValueChange={(v) => setView(v ?? "table")} className="flex-1 min-h-0 flex flex-col">
-            <div className="flex items-center justify-between border-b border-border/40 bg-card shrink-0 px-3">
-              <TabsList className="h-8 bg-transparent p-0 gap-0">
-                <TabsTrigger value="table" className="h-8 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 text-xs gap-1.5">
-                  <LayoutList className="h-3.5 w-3.5" />
+            <div className="flex items-center justify-between border-b border-border bg-card shrink-0 px-4 py-2">
+              <TabsList>
+                <TabsTrigger value="table" className="px-3 text-xs">
+                  <LayoutList className="size-3.5" />
                   Table
                 </TabsTrigger>
-                <TabsTrigger value="json" className="h-8 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 text-xs gap-1.5">
-                  <Braces className="h-3.5 w-3.5" />
+                <TabsTrigger value="json" className="px-3 text-xs">
+                  <Braces className="size-3.5" />
                   JSON
                 </TabsTrigger>
               </TabsList>
@@ -561,6 +600,10 @@ export function MongoDiscoverView({ sourceId, collection }: { sourceId: string; 
                               className="text-xs font-mono"
                             />
                             <div className="flex justify-end gap-2">
+                              <Button variant="ghost" size="sm" onClick={() => setExpandedDoc(true)}>
+                                <Expand className="h-3.5 w-3.5" />
+                                Expand
+                              </Button>
                               <Button variant="outline" size="sm" onClick={() => setEditingDoc(null)}>
                                 <X className="h-3.5 w-3.5" />
                                 Cancel
@@ -623,6 +666,43 @@ export function MongoDiscoverView({ sourceId, collection }: { sourceId: string; 
           </Button>
         </div>
       </div>
+
+      {/* ══ Full-size value editor ══
+          One field, through `commitCellValue` — the same `$set` the inline
+          input issues. `_id` opens read-only: it is the update filter. */}
+      {expandedCell && (
+        <ValueEditorDialog
+          open
+          field={expandedCell.col}
+          context={collection}
+          // No column type on purpose. A Mongo field is not declared json, and
+          // `parseValue` already falls back to the raw string when a value does
+          // not parse — so malformed JSON here is a warning, never a refusal.
+          initial={expandedCell.text}
+          readOnly={expandedCell.col === "_id"}
+          onSave={(text) => {
+            commitCellValue(expandedCell.row, expandedCell.col, text);
+            setExpandedCell(null);
+            setEditingCell(null);
+          }}
+          onClose={() => setExpandedCell(null)}
+        />
+      )}
+
+      {/* ══ Whole document ══
+          Writes the draft only; the JSON view's own Save still diffs it into
+          `$set`/`$unset`, so expanding never becomes a second write path. */}
+      {expandedDoc && editingDoc !== null && (
+        <ValueEditorDialog
+          open
+          field="document"
+          context={`${collection} · the panel's Save still applies it`}
+          columnType="json"
+          initial={docText}
+          onSave={(text) => { setDocText(text); setExpandedDoc(false); }}
+          onClose={() => setExpandedDoc(false)}
+        />
+      )}
     </div>
   );
 }

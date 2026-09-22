@@ -22,6 +22,7 @@ import {
   Layers,
   MoreVertical,
   Edit,
+  Expand,
   Check,
   FileCode2,
   Loader2,
@@ -54,8 +55,13 @@ import { RecordDrawer, type RecordFieldDef } from "@/components/query/RecordDraw
 import {
   CellExpandButton,
   ValueEditorDialog,
+  binaryPreview,
+  decodeBufferJson,
   isExpandableText,
+  isJsonColumnType,
+  looksLikeJson,
 } from "@/components/query/ValueEditor";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
 // ══════════════════════════════════════════════════════════════════
@@ -459,6 +465,81 @@ function StructureTab({ table, onDropColumn }: { table: TableDef; onDropColumn: 
 // EDIT ROW PANEL
 // ══════════════════════════════════════════════════════════════════
 
+/**
+ * One field of the row panel.
+ *
+ * The panel is 320px wide, so a single-line `<Input>` shows less of a value
+ * than the grid cell it was opened from — the opposite of what opening a panel
+ * is for. A column that holds prose gets a textarea, a binary column gets a
+ * decoded read-only preview, and the full editor is a LABELLED button in the
+ * field's own header rather than an icon revealed on hover: a 5px target at the
+ * clipped end of a full input is not something anybody finds.
+ */
+function FieldEditor({ col, value, onChange, onExpand }: {
+  col: ColumnDef;
+  value: string;
+  onChange: (next: string) => void;
+  onExpand: () => void;
+}) {
+  const binary = decodeBufferJson(value);
+  const multiline =
+    binary !== null ||
+    value.includes("\n") ||
+    value.length > 64 ||
+    looksLikeJson(value) ||
+    isJsonColumnType(col.type) ||
+    /text|char|xml/i.test(col.type);
+  const canExpand = !col.isPrimaryKey && (binary !== null || value.length > 0 || multiline);
+
+  return (
+    <div>
+      <label className="text-xs text-muted-foreground flex items-center gap-1.5 mb-1">
+        {col.isPrimaryKey && <KeyRound className="h-3 w-3 text-warn" />}
+        {col.isForeignKey && !col.isPrimaryKey && <Link2 className="h-3 w-3 text-fg-subtle" />}
+        <span>{col.name}</span>
+        <span className="text-muted-foreground/40 text-[11px]">{col.type}</span>
+        {!col.nullable && <span className="text-error text-[11px] font-bold">NN</span>}
+        <span className="flex-1" />
+        {binary && <span className="text-fg-subtle text-[11px]">{binary.bytes} bytes</span>}
+        {canExpand && (
+          <button
+            type="button"
+            onClick={onExpand}
+            className="flex items-center gap-1 text-[11px] text-fg-subtle hover:text-foreground"
+          >
+            <Expand className="h-3 w-3" />
+            {binary ? "View" : "Expand"}
+          </button>
+        )}
+      </label>
+      {binary ? (
+        // Editable would mean writing the decoding back as text.
+        <div className="rounded-md border border-border bg-elev-2 px-2 py-1.5 font-mono text-[11px] text-muted-foreground line-clamp-3 break-all">
+          {binary.text.slice(0, 200) || "(empty)"}
+        </div>
+      ) : multiline ? (
+        <Textarea
+          className="min-h-16 text-xs font-mono leading-relaxed"
+          rows={3}
+          placeholder={col.isPrimaryKey ? "(auto)" : (col.defaultValue ?? "NULL")}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          disabled={col.isPrimaryKey}
+          spellCheck={false}
+        />
+      ) : (
+        <Input
+          className="h-8 text-xs"
+          placeholder={col.isPrimaryKey ? "(auto)" : (col.defaultValue ?? "NULL")}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          disabled={col.isPrimaryKey}
+        />
+      )}
+    </div>
+  );
+}
+
 function EditRowPanel({ row, columns, onSave, onClose }: {
   row: TableRow;
   columns: ColumnDef[];
@@ -501,31 +582,13 @@ function EditRowPanel({ row, columns, onSave, onClose }: {
       <ScrollArea className="flex-1 p-4">
         <div className="space-y-3">
           {columns.map((col) => (
-            <div key={col.name}>
-              <label className="text-xs text-muted-foreground flex items-center gap-1.5 mb-1">
-                {col.isPrimaryKey && <KeyRound className="h-3 w-3 text-warn" />}
-                {col.isForeignKey && !col.isPrimaryKey && <Link2 className="h-3 w-3 text-fg-subtle" />}
-                <span>{col.name}</span>
-                <span className="text-muted-foreground/40 text-[11px]">{col.type}</span>
-                {!col.nullable && <span className="text-error text-[11px] font-bold">NN</span>}
-              </label>
-              <div className="relative group/cell">
-                <Input
-                  className={cn("h-8 text-xs", !col.isPrimaryKey && "pr-7")}
-                  placeholder={col.isPrimaryKey ? "(auto)" : (col.defaultValue ?? "NULL")}
-                  value={vals[col.name]}
-                  onChange={(e) => setVals((p) => ({ ...p, [col.name]: e.target.value }))}
-                  disabled={col.isPrimaryKey}
-                />
-                {!col.isPrimaryKey && (
-                  <CellExpandButton
-                    title="Expand value"
-                    className="right-1 opacity-60"
-                    onClick={() => setExpanded(col)}
-                  />
-                )}
-              </div>
-            </div>
+            <FieldEditor
+              key={col.name}
+              col={col}
+              value={vals[col.name]}
+              onChange={(next) => setVals((p) => ({ ...p, [col.name]: next }))}
+              onExpand={() => setExpanded(col)}
+            />
           ))}
         </div>
       </ScrollArea>
@@ -747,9 +810,17 @@ export function SqlDiscoverView({
       const n = parseFloat(rawVal);
       if (!isNaN(n)) parsed = n;
     }
+    const existing = dirty.get(rowId);
+    // Leaving a cell without changing it is not an edit. Without this, opening
+    // the full-size editor blurs the inline input and would mark the cell dirty
+    // before the reader has typed anything — and "1 changed" with no change is
+    // a prompt to write an UPDATE nobody asked for.
+    if (parsed === row[colName] && existing?.type !== "insert") {
+      setEditingCell(null);
+      return;
+    }
     const updatedRow: TableRow = { ...row, [colName]: parsed };
     setRows((p) => p.map((r) => (r._rowId === rowId ? updatedRow : r)));
-    const existing = dirty.get(rowId);
     if (existing?.type === "insert") {
       setDirty((p) => { const n = new Map(p); n.set(rowId, { ...existing, current: updatedRow }); return n; });
     } else {
@@ -1071,8 +1142,15 @@ export function SqlDiscoverView({
       e.stopPropagation();
       if (isDeleted(row._rowId)) return;
       const v = row[col.name];
+      const text = v === null || v === undefined ? "" : String(v);
+      // A binary cell is shown decoded, so an inline editor over it would let
+      // somebody "edit" a rendering and store it back as text.
+      if (decodeBufferJson(text)) {
+        setExpandedCell({ rowId: row._rowId, colName: col.name, text });
+        return;
+      }
       setEditingCell({ rowId: row._rowId, colName: col.name });
-      setEditValue(v === null || v === undefined ? "" : String(v));
+      setEditValue(text);
     },
     render: (row) => {
       const v      = row[col.name];
@@ -1115,10 +1193,13 @@ export function SqlDiscoverView({
         );
       }
       const text = isNull ? "" : String(v);
+      // `bytea` reaches the browser as a list of byte numbers; nobody reads a
+      // column that way, so the cell shows what the bytes decode to.
+      const binary = isNull ? null : binaryPreview(text);
       return (
         <>
-          <span className={`tabular-nums ${isNull ? "text-muted-foreground/30 italic" : del ? "line-through text-muted-foreground/50" : ""}`}>
-            {isNull ? "NULL" : text}
+          <span className={`tabular-nums ${isNull ? "text-muted-foreground/30 italic" : del ? "line-through text-muted-foreground/50" : binary ? "text-muted-foreground" : ""}`}>
+            {isNull ? "NULL" : (binary ?? text)}
           </span>
           {/* Offered only where the grid is actually hiding something — a
               20-character cell is fully readable and a button on it is noise. */}
@@ -1238,19 +1319,25 @@ export function SqlDiscoverView({
 
           {/* Tabs */}
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "data" | "structure")} className="flex-1 flex flex-col overflow-hidden">
-            <div className="border-b border-border/40 bg-card shrink-0 px-3">
-              <TabsList className="h-8 bg-transparent p-0 gap-0">
-                <TabsTrigger value="data"      className="h-8 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 text-xs gap-1.5">
-                  <List className="h-3.5 w-3.5" /> Data
+            {/* The same strip Elasticsearch Discover draws. It used to hand-roll
+                an underline with `data-[state=active]:…`, which is Radix's
+                attribute — base-ui writes `data-active`, so those classes never
+                matched and the default pill showed through half-styled. */}
+            <div className="border-b border-border bg-card shrink-0 px-4 py-2">
+              <TabsList>
+                <TabsTrigger value="data" className="px-3 text-xs">
+                  <List className="size-3.5" />
+                  Data
                 </TabsTrigger>
-                <TabsTrigger value="structure" className="h-8 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 text-xs gap-1.5">
-                  <Layers className="h-3.5 w-3.5" /> Structure
+                <TabsTrigger value="structure" className="px-3 text-xs">
+                  <Layers className="size-3.5" />
+                  Structure
                 </TabsTrigger>
               </TabsList>
             </div>
 
             {/* ─── Data Tab ─── */}
-            <TabsContent value="data" className="flex-1 flex flex-col overflow-hidden m-0 data-[state=active]:flex">
+            <TabsContent value="data" className="flex-1 flex flex-col overflow-hidden m-0">
               {tableLoading ? (
                 <div className="flex-1 flex flex-col items-center justify-center gap-3 text-muted-foreground">
                   <Loader2 className="h-6 w-6 animate-spin" />
@@ -1323,7 +1410,9 @@ export function SqlDiscoverView({
             </TabsContent>
 
             {/* ─── Structure Tab ─── */}
-            <TabsContent value="structure" className="flex-1 overflow-hidden m-0 data-[state=active]:flex flex-col">
+            {/* `flex` was only ever in the dead `data-[state=active]:` class, so this
+                panel has been a block with an ignored `flex-col` since it shipped. */}
+            <TabsContent value="structure" className="flex-1 overflow-hidden m-0 flex flex-col">
               <StructureTab
                 table={activeTable}
                 onDropColumn={(colName) => {

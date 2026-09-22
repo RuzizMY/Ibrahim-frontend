@@ -625,7 +625,7 @@ export default function ApiRequestPage() {
               </TabsList>
             </div>
 
-            <TabsContent value="params" className="flex-1 m-0 min-h-0 data-[state=active]:flex flex-col overflow-hidden">
+            <TabsContent value="params" className="flex-1 m-0 min-h-0 flex-col overflow-hidden">
               <KVTable
                 rows={params}
                 onChange={(i, f, v) => mutateKV(setParams, i, f, v)}
@@ -635,7 +635,7 @@ export default function ApiRequestPage() {
               />
             </TabsContent>
 
-            <TabsContent value="headers" className="flex-1 m-0 min-h-0 data-[state=active]:flex flex-col overflow-hidden">
+            <TabsContent value="headers" className="flex-1 m-0 min-h-0 flex-col overflow-hidden">
               <KVTable
                 rows={headers}
                 onChange={(i, f, v) => mutateKV(setHeaders, i, f, v)}
@@ -645,7 +645,7 @@ export default function ApiRequestPage() {
               />
             </TabsContent>
 
-            <TabsContent value="body" className="relative flex-1 m-0 min-h-0 data-[state=active]:flex flex-col overflow-hidden">
+            <TabsContent value="body" className="relative flex-1 m-0 min-h-0 flex-col overflow-hidden">
               <div className="flex shrink-0 items-center gap-1.5 border-b border-border bg-elev-2 px-3 py-2">
                 <span className="mr-1 text-[11px] text-fg-subtle">Body type</span>
                 {BODY_MODES.map(({ mode, label }) => (
@@ -723,11 +723,11 @@ export default function ApiRequestPage() {
               )}
             </TabsContent>
 
-            <TabsContent value="auth" className="flex-1 m-0 min-h-0 data-[state=active]:flex flex-col overflow-hidden">
+            <TabsContent value="auth" className="flex-1 m-0 min-h-0 flex-col overflow-hidden">
               <AuthEditor auth={auth} onChange={setAuth} />
             </TabsContent>
 
-            <TabsContent value="tests" className="flex-1 m-0 min-h-0 data-[state=active]:flex flex-col overflow-hidden">
+            <TabsContent value="tests" className="flex-1 m-0 min-h-0 flex-col overflow-hidden">
               <ExtractEditor rules={extractRules} onChange={setExtractRules} />
             </TabsContent>
           </Tabs>
@@ -856,7 +856,7 @@ export default function ApiRequestPage() {
                 </TabsList>
               </div>
 
-              <TabsContent value="body" className="relative m-0 min-h-0 flex-1 flex-col overflow-hidden bg-elev-2 data-[state=active]:flex">
+              <TabsContent value="body" className="relative m-0 min-h-0 flex-1 flex-col overflow-hidden bg-elev-2">
                 {respSearch.open && (
                   <SearchBar
                     query={respSearch.query}
@@ -876,7 +876,7 @@ export default function ApiRequestPage() {
                 />
               </TabsContent>
 
-              <TabsContent value="headers" className="flex-1 m-0 min-h-0 data-[state=active]:flex flex-col overflow-hidden">
+              <TabsContent value="headers" className="flex-1 m-0 min-h-0 flex-col overflow-hidden">
                 {/* A cross-origin response hands the page the safelisted headers and
                     whatever Access-Control-Expose-Headers names — not the real set.
                     Showing the subset silently would misreport the response. */}
@@ -902,7 +902,7 @@ export default function ApiRequestPage() {
                 </ScrollArea>
               </TabsContent>
 
-              <TabsContent value="cookies" className="flex-1 m-0 min-h-0 data-[state=active]:flex flex-col overflow-hidden">
+              <TabsContent value="cookies" className="flex-1 m-0 min-h-0 flex-col overflow-hidden">
                 <div className="flex flex-1 flex-col items-center justify-center gap-2 text-xs text-fg-subtle">
                   <span>No cookies in this response</span>
                 </div>
