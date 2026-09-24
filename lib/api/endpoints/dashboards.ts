@@ -250,7 +250,8 @@ export interface SharedDashboard {
   tags: string[];
   variables: { name: string; label: string; defaultValue?: unknown; values: string[] }[];
   panels: Panel[];
-  pages: DashboardPage[];
+  /** panels reduced to what draws them — the reader has no session to resolve a saved viz */
+  pages: { id: string; name: string; order: number; panels: EmbeddedPanel[] }[];
   filters: DashboardFilter[];
   refreshInterval: number | null;
   timeRange: TimeRange;

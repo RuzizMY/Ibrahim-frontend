@@ -149,6 +149,19 @@ export default function AlertsPage() {
   const [alertFilter, setAlertFilter] = useState<AlertFilter>("open");
   /** the SSE stream is up — the header's live dot says so rather than implying it */
   const [streamLive, setStreamLive] = useState(false);
+  /** `?alert=<id>` — the link a notification carries; that row is shown and highlighted */
+  const [focusedAlertId, setFocusedAlertId] = useState<string | null>(null);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("alert");
+    if (id) {
+      setFocusedAlertId(id);
+      setAlertFilter("all");
+    }
+  }, []);
+  useEffect(() => {
+    if (!focusedAlertId || !alertsQuery.data) return;
+    document.getElementById(`alert-${focusedAlertId}`)?.scrollIntoView({ block: "center" });
+  }, [focusedAlertId, alertsQuery.data]);
 
   const alerts = useMemo(() => alertsQuery.data?.items ?? [], [alertsQuery.data]);
   const rules = useMemo(() => rulesQuery.data?.items ?? [], [rulesQuery.data]);
@@ -364,7 +377,11 @@ export default function AlertsPage() {
                 return (
                   <li
                     key={alert.id}
-                    className="flex min-h-[52px] animate-feed-in flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border px-2.5 py-2 text-[13px] last:border-b-0"
+                    id={`alert-${alert.id}`}
+                    className={cn(
+                      "flex min-h-[52px] animate-feed-in flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border px-2.5 py-2 text-[13px] last:border-b-0",
+                      alert.id === focusedAlertId && "bg-elev-3",
+                    )}
                   >
                     <StatusPill
                       status={ALERT_STATUS[alert.status] ?? "neutral"}

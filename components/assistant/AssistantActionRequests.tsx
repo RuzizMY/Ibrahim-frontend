@@ -58,6 +58,8 @@ export function ActionRequestCard({
         <StatusBadge request={request} />
       </div>
 
+      <ProposedSql request={request} />
+
       {pending ? (
         <>
           <p className="text-[11px] text-muted-foreground">
@@ -133,6 +135,28 @@ function StatusBadge({ request }: { request: AssistantActionRequest }) {
     <StatusPill status={tone} className="w-[74px] justify-center">
       {request.status}
     </StatusPill>
+  );
+}
+
+/**
+ * `createDataset` stores SQL the model wrote, so the approver reads the exact
+ * statement — never only a title. Shown in compact mode too: approving without
+ * the query in view is the one thing this card must not make easy.
+ */
+function ProposedSql({ request }: { request: AssistantActionRequest }) {
+  if (request.tool !== "createDataset") return null;
+  const input = request.proposedInput as { query?: string; sourceName?: string; dialect?: string };
+  if (!input.query) return null;
+  return (
+    <div className="space-y-1">
+      <p className="text-[11px] text-fg-subtle">
+        SQL on {input.sourceName ?? "the connection"}
+        {input.dialect ? ` · ${input.dialect}` : ""}
+      </p>
+      <pre className="max-h-48 overflow-auto rounded-md border border-border bg-elev-3 px-2.5 py-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words text-foreground">
+        {input.query}
+      </pre>
+    </div>
   );
 }
 

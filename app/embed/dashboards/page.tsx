@@ -17,26 +17,16 @@
 // a resolved display config, so it never reaches for a visualization or a
 // dashboard endpoint that would need credentials this page does not have.
 
-import { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
-import { DashboardFilterBar } from "@/components/dashboards/DashboardFilterBar";
-import { DashboardGrid } from "@/components/dashboards/DashboardGrid";
 import {
   DashboardInteractionProvider,
   useDashboardInteraction,
 } from "@/components/dashboards/DashboardInteraction";
-import { PageTabs } from "@/components/dashboards/PageTabs";
-import { PanelFrame } from "@/components/dashboards/PanelFrame";
+import { ReadOnlyDashboard } from "@/components/dashboards/ReadOnlyDashboard";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import type {
-  CompareMode,
-  GraphMapping,
-  VizPanelConfig,
-  VizType,
-} from "@/lib/viz-types";
-import type { EmbeddedPanel, Panel } from "@/lib/api/endpoints/dashboards";
 
 /**
  * The host's loader may ask for filter values (`IbrahimEmbed.setFilters`). It is
@@ -103,7 +93,6 @@ function useHeightReporter(enabled: boolean) {
 
 function EmbeddedDashboardView() {
   const token = useUrlToken();
-  const [chosenPageId, setChosenPageId] = useState<string | null>(null);
 
   const dashboard = useQuery({
     queryKey: ["embedded-dashboard", token],
@@ -113,21 +102,9 @@ function EmbeddedDashboardView() {
   });
 
   const data = dashboard.data;
-  const pages = useMemo(() => data?.pages ?? [], [data]);
   const options = data?.options ?? {};
 
-  // Derived, not stored: the open page is the one that was clicked if it still
-  // exists, else the first. Nothing to keep in step, nothing to correct.
-  const activePageId = pages.some((page) => page.id === chosenPageId)
-    ? chosenPageId!
-    : (pages[0]?.id ?? "");
-
   useHeightReporter(!!data);
-
-  const lockedIds = useMemo(
-    () => (data?.filters ?? []).filter((filter) => filter.locked).map((filter) => filter.id),
-    [data],
-  );
 
   if (!token) {
     return <Notice text="This embed has no token." />;
@@ -145,8 +122,6 @@ function EmbeddedDashboardView() {
     // repeating its reasoning in the UI would undo it.
     return <Notice text="This embedded dashboard is not available. The link may have expired." />;
   }
-
-  const page = pages.find((p) => p.id === activePageId) ?? pages[0];
 
   return (
     <DashboardInteractionProvider filters={data.filters}>
@@ -167,75 +142,17 @@ function EmbeddedDashboardView() {
           </div>
         )}
 
-        <PageTabs
-          pages={pages as never}
-          activePageId={activePageId}
-          editing={false}
-          onSelect={setChosenPageId}
-          onAdd={() => {}}
-          onRename={() => {}}
-          onRemove={() => {}}
-          onMove={() => {}}
-        />
-
-        {!options.hideFilters && (
-          <DashboardFilterBar
-            dashboardId={data.id}
-            filters={data.filters}
-            pageId={activePageId}
-            lockedIds={lockedIds}
-            loadOptions={(filterId) => api.dashboards.embedded.filterValues(token, filterId)}
-          />
-        )}
-
-        <DashboardGrid
-          panels={(page?.panels ?? []).map(toPanel)}
-          editing={false}
-          selectedId={null}
-          onSelect={() => {}}
-          onLayoutChange={() => {}}
-          onGestureStart={() => {}}
-          renderPanel={(panel) => {
-            const source = (page?.panels ?? []).find((p) => p.id === panel.id);
-            return (
-              <PanelFrame
-                dashId={data.id}
-                panel={panel}
-                editing={false}
-                readOnly
-                saved
-                display={source?.display ? toDisplay(source.display) : undefined}
-                fetchData={(body) => api.dashboards.embedded.panelData(token, panel.id, body)}
-              />
-            );
-          }}
+        <ReadOnlyDashboard
+          dashboardId={data.id}
+          pages={data.pages}
+          filters={data.filters}
+          hideFilters={options.hideFilters}
+          loadOptions={(filterId) => api.dashboards.embedded.filterValues(token, filterId)}
+          fetchData={(panelId, body) => api.dashboards.embedded.panelData(token, panelId, body)}
         />
       </div>
     </DashboardInteractionProvider>
   );
-}
-
-/** The grid takes the studio's panel shape; an embedded panel carries no binding. */
-function toPanel(panel: EmbeddedPanel): Panel {
-  return {
-    id: panel.id,
-    title: panel.title,
-    layout: panel.layout,
-    locked: true,
-    inline: {},
-  };
-}
-
-function toDisplay(display: NonNullable<EmbeddedPanel["display"]>) {
-  return {
-    type: display.type as VizType,
-    xKey: display.xKey,
-    seriesKeys: display.seriesKeys,
-    compare: display.compare as CompareMode,
-    graph: (display.graph ?? undefined) as GraphMapping | undefined,
-    config: display.config as VizPanelConfig,
-    pageable: display.pageable,
-  };
 }
 
 function Notice({ text }: { text: string }) {

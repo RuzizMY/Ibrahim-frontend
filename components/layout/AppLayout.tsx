@@ -25,6 +25,9 @@ const isPortalRoute = (pathname: string) => pathname === "/portal" || pathname.s
 // would be the opposite of white-label.
 const isEmbedRoute = (pathname: string) => pathname === "/embed" || pathname.startsWith("/embed/");
 
+// A public share link — anyone holding the URL, no session, same reasoning as an embed.
+const isSharedRoute = (pathname: string) => pathname.startsWith("/shared/");
+
 // Product documentation is public: somebody deciding whether to sign up must be
 // able to read it. A signed-in member still gets the full shell around it.
 const isDocsRoute = (pathname: string) => pathname === "/docs" || pathname.startsWith("/docs/");
@@ -34,7 +37,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { isAuthenticated, isLoading } = useAuth();
-  const isBare = AUTH_ROUTES.has(pathname) || isPortalRoute(pathname) || isEmbedRoute(pathname);
+  const isBare = AUTH_ROUTES.has(pathname) || isPortalRoute(pathname) || isEmbedRoute(pathname) || isSharedRoute(pathname);
   const isPublic = isDocsRoute(pathname);
 
   // Close the drawer on Escape while it's open.
