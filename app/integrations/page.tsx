@@ -60,6 +60,7 @@ import { useDataSources } from "@/hooks/api/useDataSources";
 import type { CatalogApp, AppInstall, AppEndpoint } from "@/lib/api/endpoints/apps";
 import { FineractServerDialog } from "@/components/integrations/FineractServerDialog";
 import { thirdPartyApps, type ThirdPartyApp } from "@/lib/integrations";
+import { isSqlSourceType, sqlDialectOf } from "@/lib/sql-introspect";
 
 // ─── Icon maps ──────────────────────────────────────────────────────────────
 
@@ -586,8 +587,6 @@ function InstalledCard({
 
 // ─── Install dialog ─────────────────────────────────────────────────────────
 
-const SQL_TYPES = new Set(["postgresql", "mysql"]);
-
 function InstallDialog({
   app,
   onClose,
@@ -599,7 +598,7 @@ function InstallDialog({
 }) {
   const sourcesQuery = useDataSources();
   const install = useInstallApp();
-  const sqlSources = (sourcesQuery.data?.items ?? []).filter((s) => SQL_TYPES.has(s.type));
+  const sqlSources = (sourcesQuery.data?.items ?? []).filter((s) => isSqlSourceType(s.type));
   // apache-fineract installs a staging schema; delivery needs a separate API connector.
   const needsFineract = app.id === "apache-fineract";
   const fineractConnectors = (sourcesQuery.data?.items ?? []).filter((s) => s.type === "apache_fineract");
@@ -613,7 +612,7 @@ function InstallDialog({
   }, [targetId, sqlSources]);
 
   const target = sqlSources.find((s) => s.id === targetId);
-  const dialect = target?.type === "mysql" ? "mysql" : "postgresql";
+  const dialect = sqlDialectOf(target?.type) ?? "postgresql";
 
   const ddl = useQuery({
     queryKey: ["app-ddl", app.id, dialect, schemaName],

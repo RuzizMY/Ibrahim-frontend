@@ -15,6 +15,7 @@ import type {
   RunStatus,
   TaskSpec,
   UpdateWorkflowInput,
+  WorkflowGenerateInput,
 } from "@/lib/api/endpoints/workflows";
 import type { ListQuery } from "@/lib/api/types";
 import { queryKeys } from "./queryKeys";
@@ -593,5 +594,25 @@ export function useGitSync() {
       void qc.invalidateQueries({ queryKey: queryKeys.workflowVersions(id) });
       void qc.invalidateQueries({ queryKey: ["workflows"] });
     },
+  });
+}
+
+// ── W9 Level 1 — AI-authored workflows + AI repair ──────────────────────────
+
+/** Generate (or revise) a draft. Only `create: true` writes, and then PAUSED. */
+export function useGenerateWorkflow() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: WorkflowGenerateInput) => api.workflows.generate(body),
+    onSuccess: (_res, body) => {
+      if (body.create) void qc.invalidateQueries({ queryKey: ["workflows"] });
+    },
+  });
+}
+
+/** Propose a fix for a failed run. Read-only on the server — applying is `useSaveWorkflowSource`. */
+export function useRepairWorkflowRun() {
+  return useMutation({
+    mutationFn: ({ id, runId }: { id: string; runId: string }) => api.workflows.repairRun(id, runId),
   });
 }

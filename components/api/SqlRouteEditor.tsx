@@ -64,6 +64,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { isSqlSourceType, sqlDialectOf } from "@/lib/sql-introspect";
 
 const TTL_PRESETS = [
   { label: "30s", seconds: 30 },
@@ -187,7 +188,7 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
   // Live SQL data sources (postgres / mysql).
   const sourcesQ = useDataSources();
   const sqlSources = useMemo(
-    () => (sourcesQ.data?.items ?? []).filter((s) => s.type === "postgresql" || s.type === "mysql"),
+    () => (sourcesQ.data?.items ?? []).filter((s) => isSqlSourceType(s.type)),
     [sourcesQ.data],
   );
 
@@ -207,7 +208,7 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
 
   const testM = useMutation({
     mutationFn: (sourceId: string) => {
-      const dialect = sqlSources.find((d) => d.id === sourceId)?.type === "mysql" ? "mysql" : "postgresql";
+      const dialect = sqlDialectOf(sqlSources.find((d) => d.id === sourceId)?.type) ?? "postgresql";
       const bound = bindQuery(query, params, dialect);
       return api.query.sql.execute(sourceId, { query: bound.query, params: bound.params, maxRows: 50 });
     },

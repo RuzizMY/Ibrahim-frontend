@@ -371,7 +371,9 @@ function primaryFilled(type: ConnectorType, vals: FormValues): boolean {
     case "aws_s3": return !!(vals.bucket && vals.accessKeyId && vals.secretAccessKey);
     case "cloudflare_r2": return !!(vals.accountId && vals.bucket && vals.accessKeyId && vals.secretAccessKey);
     case "minio": return !!(vals.endpoint && vals.bucket && vals.accessKeyId && vals.secretAccessKey);
-    case "supabase": return !!(vals.projectUrl && (vals.serviceRoleKey || vals.anonKey || vals.databaseUrl || vals.password));
+    // the database credential, not a key: every query path here is the Postgres
+    // wire, and an anon key would save a connection that can never read a row
+    case "supabase": return !!(vals.projectUrl && (vals.databaseUrl || vals.password));
     case "telegram": return !!vals.botToken;
     case "email_smtp": return !!(vals.host && vals.fromEmail);
     case "resend": return !!(vals.apiKey && vals.fromEmail);
@@ -791,6 +793,9 @@ function SupabaseForm({ values, onChange }: { values: FormValues; onChange: (k: 
       </FieldRow>
       <Field label="Database URL (optional)" full>
         <SecretInput id="supabase-database-url" value={values.databaseUrl} onChange={(v) => onChange("databaseUrl", v)} placeholder="postgresql://postgres:password@db.project.supabase.co:5432/postgres" />
+        <p className="text-[11px] text-fg-subtle">
+          Paste the connection string from Supabase → Project Settings → Database. It carries the pooler host and region, which the project URL does not.
+        </p>
       </Field>
       <div className="flex items-center gap-2 my-1">
         <div className="h-px flex-1 bg-border" />
@@ -805,6 +810,10 @@ function SupabaseForm({ values, onChange }: { values: FormValues; onChange: (k: 
           <Input value={values.port} onChange={(e) => onChange("port", e.target.value)} placeholder="5432" type="number" className="text-sm tabular-nums" />
         </Field>
       </FieldRow>
+      <p className="text-[11px] text-fg-subtle">
+        Leave the host blank to use <span className="font-mono">db.&lt;ref&gt;.supabase.co</span> — direct, and IPv6-only on new projects. The
+        pooler host (<span className="font-mono">…pooler.supabase.com</span>) is IPv4; port 5432 is session mode, 6543 transaction mode.
+      </p>
       <FieldRow>
         <Field label="Database">
           <Input value={values.database} onChange={(e) => onChange("database", e.target.value)} placeholder="postgres" className="text-sm tabular-nums" />

@@ -122,6 +122,7 @@ import { toast } from "@/components/api/toast";
 import { methodTextClass } from "@/components/api/method";
 import type { Source } from "@/lib/api/endpoints/data-sources";
 import type { ApiCollection as ApiCollectionDto } from "@/lib/api/endpoints/api-builder";
+import { isSqlSourceType } from "@/lib/sql-introspect";
 
 // ─── ES / SQL data sources ────────────────────────────────────────────────
 // Connections come from the store (managed in /settings); the tree contents
@@ -578,7 +579,7 @@ export function Sidebar() {
   const { data: sourcesPage } = useDataSources();
   const sources = sourcesPage?.items ?? [];
   const esSources = sources.filter((ds) => ds.type === "elasticsearch");
-  const sqlSources = sources.filter((ds) => ds.type === "postgresql" || ds.type === "mysql");
+  const sqlSources = sources.filter((ds) => isSqlSourceType(ds.type));
   const mongoSources = sources.filter((ds) => ds.type === "mongodb");
 
   // API collections come from the backend; UI tree is mapped from the DTOs.

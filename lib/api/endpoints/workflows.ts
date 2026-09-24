@@ -850,6 +850,40 @@ export interface WorkflowImportResult {
   workflow?: Workflow;
 }
 
+// ── W9 Level 1 — AI-authored workflows + AI repair ─────────────────────────
+
+/** A draft the model wrote and the engine's own validators accepted. Never saved by itself. */
+export interface WorkflowGenerateResult {
+  /** canonical YAML — what the Code tab shows after save */
+  yaml: string;
+  definition: WorkflowDefinition;
+  warnings: string[];
+  /** 1–3: how many tries the validate-and-retry loop needed */
+  attempts: number;
+  model: { id: string; name: string };
+  workflow?: Workflow;
+}
+
+export interface WorkflowGenerateInput {
+  request: string;
+  /** revise this definition instead of starting from nothing */
+  baseYaml?: string;
+  modelId?: string | null;
+  name?: string;
+  create?: boolean;
+}
+
+/** A proposed fix for a failed run, as a diff. Applying it is `saveSource`. */
+export interface WorkflowRepairResult extends WorkflowGenerateResult {
+  diff: string;
+  unchanged: boolean;
+  failedTasks: string[];
+  /** the version the diff is against */
+  baseVersion: number;
+  /** git-backed — the fix belongs in the repo, not here */
+  readOnly: boolean;
+}
+
 export interface GitSyncResult {
   workflow?: Workflow;
   definition?: WorkflowDefinition;
@@ -987,6 +1021,11 @@ export const workflows = {
   /** parses and returns a draft; only writes when `create` is true */
   import: (body: { format: ImportFormat; source: string; name?: string; create?: boolean }) =>
     post<WorkflowImportResult>("/workflows/import", { body }),
+  /** W9 — a sentence in, a validated draft out; saves PAUSED only when `create` */
+  generate: (body: WorkflowGenerateInput) => post<WorkflowGenerateResult>("/workflows/generate", { body }),
+  /** W9 — propose a fix for a failed run; returns a diff, never saves */
+  repairRun: (id: string, runId: string, body?: { modelId?: string | null }) =>
+    post<WorkflowRepairResult>(`/workflows/${id}/runs/${runId}/repair`, { body: body ?? {} }),
   gitSync: (id: string, body?: { connectionId?: string; repo?: string; ref?: string; path?: string; dryRun?: boolean }) =>
     post<GitSyncResult>(`/workflows/${id}/git-sync`, { body: body ?? {} }),
   gitPreview: (body: { connectionId: string; repo: string; ref?: string; path: string }) =>

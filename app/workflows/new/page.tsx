@@ -7,6 +7,10 @@
 // person who wants it in a repo. All three produce the same `tasks[]`, so
 // nothing is lost by starting in the wrong one.
 //
+// Above the tiers (W9 Level 1): describe it in a sentence and the model writes
+// the graph, against this workspace's real connectors. It lands in the same
+// place — a paused workflow — and a dry run is one click from the preview.
+//
 // The template row exists because fan-out over a spilled dataset, a sensor
 // gating a branch, and an interval-keyed incremental load are all things you
 // have to already know exist before you can search for them.
@@ -24,6 +28,7 @@ import {
   Layers,
   Loader2,
   Send,
+  Sparkles,
   Workflow,
   Zap,
 } from "lucide-react";
@@ -33,6 +38,7 @@ import { cn } from "@/lib/utils";
 import { SimpleWorkflowEditor } from "@/components/workflow/SimpleWorkflowEditor";
 import { VisualWorkflowEditor } from "@/components/workflow/VisualWorkflowEditor";
 import { ImportWorkflowDialog } from "@/components/workflow/ImportWorkflowDialog";
+import { GenerateWorkflowPanel } from "@/components/workflow/GenerateWorkflowPanel";
 import { useWorkflowTemplates } from "@/hooks/api/useWorkflows";
 import type { TaskSpec, WorkflowTemplate, WorkflowTrigger } from "@/lib/api/endpoints/workflows";
 
@@ -117,12 +123,24 @@ export default function NewWorkflowPage() {
             <Eyebrow>automation · workflows</Eyebrow>
           </div>
           <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Create Workflow</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">Pick how you want to build it.</p>
+          <p className="mt-1 text-[13px] text-muted-foreground">Describe it, or pick how you want to build it.</p>
         </div>
         <Button variant="outline" size="sm" onClick={() => setImporting(true)}>
           <Download className="size-3.5" />
           Import from Airflow or Prefect
         </Button>
+      </div>
+
+      {/* W9: describe it — the model writes the graph, the engine validates it. */}
+      <div className="max-w-5xl">
+        <div className="mb-3 flex items-center gap-2">
+          <Sparkles className="size-4 text-fg-subtle" />
+          <h2 className="text-sm font-semibold">Describe it</h2>
+          <span className="text-[11px] text-fg-subtle">
+            written by the assistant model · checked against your connectors · saved paused
+          </span>
+        </div>
+        <GenerateWorkflowPanel />
       </div>
 
       <div className="grid max-w-5xl grid-cols-1 gap-3 md:grid-cols-3">

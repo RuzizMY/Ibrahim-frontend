@@ -63,6 +63,7 @@ import { cn } from "@/lib/utils";
 import { splitStatements, statementAt, statementLabel } from "@/lib/sql-statements";
 import { toast } from "@/components/api/toast";
 import { downloadCsv, openInSheet as openSheetTab } from "@/lib/sheet-export";
+import { isSqlSourceType } from "@/lib/sql-introspect";
 
 // ── Result parsing (proxy responses are `unknown`) ──────────────────────────
 
@@ -280,13 +281,12 @@ export default function SqlConsolePage() {
 
   const { data: sourcesPage } = useDataSources();
   const sqlSources = useMemo(
-    () => (sourcesPage?.items ?? []).filter((s) => s.type === "postgresql" || s.type === "mysql"),
+    () => (sourcesPage?.items ?? []).filter((s) => isSqlSourceType(s.type)),
     [sourcesPage],
   );
 
   // Active source: sidebar selection wins if it's a SQL source, else local pick.
-  const sidebarIsSql =
-    !!selectedSource && (selectedSourceType === "postgresql" || selectedSourceType === "mysql");
+  const sidebarIsSql = !!selectedSource && isSqlSourceType(selectedSourceType);
   const [localSource, setLocalSource] = useState<string>("");
   const sourceId = sidebarIsSql ? selectedSource! : localSource;
   const activeSource = sqlSources.find((s) => s.id === sourceId) ?? null;

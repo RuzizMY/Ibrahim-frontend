@@ -222,7 +222,10 @@ export function ServiceFormSheet({
     setTemplateId(null);
   }, [open, service]);
 
-  // applying a template seeds metrics, panels, interval and SLO in one step
+  // applying a template seeds metrics, panels, interval and SLO in one step —
+  // plus the target URL and credential SHAPE when the template knows them, which
+  // is the difference between "point this at Supabase" and eight typed fields.
+  // The secret is never seeded: a template does not carry one.
   const loaded = template.data;
   useEffect(() => {
     if (!loaded || loaded.id !== templateId) return;
@@ -235,6 +238,15 @@ export function ServiceFormSheet({
       p95LatencyMs: String(loaded.slo.p95LatencyMs),
       errorRatePct: String(loaded.slo.errorRatePct),
       uptimePct: String(loaded.slo.uptimePct),
+      // only overwrite a URL the reader has not typed into yet
+      scrapeUrl: loaded.urlTemplate && !f.scrapeUrl.trim() ? loaded.urlTemplate : f.scrapeUrl,
+      ...(loaded.auth
+        ? {
+            authType: loaded.auth.type,
+            authUsername: loaded.auth.type === "basic" ? loaded.auth.username : f.authUsername,
+            authSecret: "",
+          }
+        : {}),
     }));
   }, [loaded, templateId]);
 
@@ -258,8 +270,14 @@ export function ServiceFormSheet({
       form.authUsername.trim().length > 0 &&
       (secretKept || form.authSecret.length > 0));
 
+  // A prefilled URL carries `<project-ref>`-style placeholders, and with one still
+  // in it the string is not a URL — the scrape would throw rather than report a
+  // down target. So the placeholder is refused here, where it can still be read.
+  const urlHasPlaceholder = /[<>]/.test(form.scrapeUrl);
+  // what the applied template says to paste — the one thing it cannot supply
+  const authHint = loaded?.id === templateId ? loaded?.auth?.secretHint : undefined;
   const targetValid = isUrlTarget
-    ? form.scrapeUrl.trim().length > 0 && authValid
+    ? form.scrapeUrl.trim().length > 0 && !urlHasPlaceholder && authValid
     : form.sourceId.length > 0 && form.index.trim().length > 0;
   // an HTTP check knows what it measured — the API fills a default mapping, so a
   // URL alone is enough. Every other driver has to be told what to collect.
@@ -504,6 +522,11 @@ export function ServiceFormSheet({
                       value={form.scrapeUrl}
                       onChange={(e) => set("scrapeUrl", e.target.value)}
                     />
+                    {urlHasPlaceholder && (
+                      <p className="text-[11px] text-warn">
+                        Replace the <code className={codeCls}>&lt;…&gt;</code> part with your own value before saving.
+                      </p>
+                    )}
                     {form.driver === "promql" && (
                       <p className={helpCls}>
                         <code className={codeCls}>/api/v1/query</code> is appended per metric.
@@ -670,7 +693,9 @@ export function ServiceFormSheet({
                     <Input
                       type="password"
                       placeholder={
-                        secretKept ? "leave blank to keep the stored token" : "stored encrypted, never returned"
+                        secretKept
+                          ? "leave blank to keep the stored token"
+                          : (authHint ?? "stored encrypted, never returned")
                       }
                       value={form.authSecret}
                       onChange={(e) => set("authSecret", e.target.value)}
@@ -690,7 +715,7 @@ export function ServiceFormSheet({
                       <Label className={lbl}>Password</Label>
                       <Input
                         type="password"
-                        placeholder={secretKept ? "leave blank to keep" : undefined}
+                        placeholder={secretKept ? "leave blank to keep" : authHint}
                         value={form.authSecret}
                         onChange={(e) => set("authSecret", e.target.value)}
                       />

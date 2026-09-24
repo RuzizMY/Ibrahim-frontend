@@ -55,6 +55,7 @@ import {
   X,
   BrainCircuit,
 } from "lucide-react";
+import { isSqlSourceType } from "@/lib/sql-introspect";
 
 // ─── Node catalog ─────────────────────────────────────────────────────────
 
@@ -462,7 +463,7 @@ function NodeInspector({
   const sources = useDataSources().data?.items ?? [];
   const alertRules = useAlertRules().data?.items ?? [];
   const sqlSourceOpts = sources
-    .filter((s) => s.type === "postgresql" || s.type === "mysql")
+    .filter((s) => isSqlSourceType(s.type))
     .map((s) => ({ value: s.id, label: s.name }));
   // Notify channel -> connector type that carries its sourceId.
   const notifyTypes =

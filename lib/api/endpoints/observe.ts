@@ -342,6 +342,10 @@ export type TemplateCategory =
   | "probe"
   | "logs";
 
+export type TemplateAuth =
+  | { type: "basic"; username: string; secretHint: string }
+  | { type: "bearer"; secretHint: string };
+
 export interface ObserveTemplateSummary {
   id: string;
   name: string;
@@ -352,6 +356,11 @@ export interface ObserveTemplateSummary {
   driver: EditableScrapeDriver;
   requires: string;
   urlHint: string;
+  /** a target URL determined except for the caller's own identifiers, written as
+   * `<placeholder>` — prefilled into the form, where a leftover `<…>` blocks the save */
+  urlTemplate?: string;
+  /** the credential shape the endpoint wants, prefilled on apply; never a secret */
+  auth?: TemplateAuth;
   metricCount: number;
   panelCount: number;
 }

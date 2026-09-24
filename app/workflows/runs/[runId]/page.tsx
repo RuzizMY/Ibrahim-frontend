@@ -19,6 +19,7 @@ import {
   Layers,
   ListChecks,
   RotateCcw,
+  Stethoscope,
   Terminal,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -51,6 +52,7 @@ import { formatDuration } from "@/components/workflow/run-format";
 import { RunDag, statusWord, taskTone } from "@/components/workflow/RunDag";
 import { RunGantt } from "@/components/workflow/RunGantt";
 import { TaskDetailPanel } from "@/components/workflow/TaskDetailPanel";
+import { RepairWorkflowDialog } from "@/components/workflow/RepairWorkflowDialog";
 import type {
   RunLogLine,
   RunStep,
@@ -94,6 +96,7 @@ export default function WorkflowRunPage({ params }: { params: Promise<{ runId: s
 
   const cancelM = useCancelWorkflowRun();
   const retryM = useRetryWorkflowRun();
+  const [repairing, setRepairing] = useState(false);
 
   const tasks = useMemo<TaskSpec[]>(() => run?.tasks ?? [], [run?.tasks]);
   const taskRuns = useMemo(() => run?.taskRuns ?? [], [run?.taskRuns]);
@@ -223,6 +226,12 @@ export default function WorkflowRunPage({ params }: { params: Promise<{ runId: s
                   <Button variant="outline" size="sm" disabled={retryM.isPending} onClick={handleRetryFailed}>
                     <RotateCcw className="size-3.5" />
                     Retry failed tasks
+                  </Button>
+                )}
+                {run.status === "error" && (
+                  <Button variant="outline" size="sm" onClick={() => setRepairing(true)}>
+                    <Stethoscope className="size-3.5" />
+                    Fix with AI
                   </Button>
                 )}
                 <Button
@@ -453,6 +462,12 @@ export default function WorkflowRunPage({ params }: { params: Promise<{ runId: s
                 </Frame>
               </TabsContent>
             </Tabs>
+            <RepairWorkflowDialog
+              workflowId={run.workflowId}
+              runId={runId}
+              open={repairing}
+              onOpenChange={setRepairing}
+            />
           </>
         )}
       </QueryState>

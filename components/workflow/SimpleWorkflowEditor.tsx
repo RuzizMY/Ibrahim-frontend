@@ -32,6 +32,7 @@ import type {
   WorkflowAction,
   WorkflowQuery,
 } from "@/lib/api/endpoints/workflows";
+import { isSqlSourceType } from "@/lib/sql-introspect";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -47,7 +48,7 @@ const defaultNode = `function transform(data) {
 /** Connector type -> query kind (API referential rule). */
 function queryKindFor(type: string): WorkflowQuery["kind"] {
   if (type === "elasticsearch") return "es";
-  if (type === "postgresql" || type === "mysql") return "sql";
+  if (isSqlSourceType(type)) return "sql";
   if (type === "mongodb") return "mongo";
   return "http";
 }

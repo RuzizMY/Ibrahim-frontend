@@ -56,6 +56,7 @@ import type {
   WorkflowAction,
   WorkflowQuery,
 } from "@/lib/api/endpoints/workflows";
+import { SQL_SOURCE_TYPES } from "@/lib/sql-introspect";
 
 export const TASK_KIND_LABEL: Record<TaskKind, string> = {
   dataset_read: "Read dataset",
@@ -126,7 +127,7 @@ const SUPPORT_OP_LABEL: Record<SupportActionOp, string> = {
 /** Connector types a given query kind is allowed to point at (mirrors the API rule). */
 const QUERY_SOURCE_TYPES: Record<WorkflowQuery["kind"], string[]> = {
   es: ["elasticsearch"],
-  sql: ["postgresql", "mysql"],
+  sql: [...SQL_SOURCE_TYPES],
   mongo: ["mongodb"],
   http: ["bearer"],
 };

@@ -69,6 +69,9 @@ function endpointOf(source: Source): string {
     case "postgresql":
     case "mysql":
       return [s("host"), s("port")].filter(Boolean).join(":") + (s("database") ? `/${s("database")}` : "");
+    // the host may be blank (derived from the project ref) or a pooler in another region
+    case "supabase":
+      return s("host") ? [s("host"), s("port")].filter(Boolean).join(":") : s("projectUrl");
     case "mongodb":
       return s("uri") || s("host") || s("database");
     case "bearer":

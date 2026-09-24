@@ -8,6 +8,7 @@ import { useLayoutStore } from "@/lib/store";
 import { useDiscoverTabs } from "@/lib/discover-tabs";
 import { DiscoverTabBar } from "@/components/query/DiscoverTabBar";
 import { SqlDiscoverView } from "./SqlDiscoverView";
+import { isSqlSourceType } from "@/lib/sql-introspect";
 
 /**
  * Tab host. Picking a table in the sidebar opens a tab instead of replacing the
@@ -23,8 +24,7 @@ export default function SQLDiscoverPage() {
   const sourceName = useSourceCrumb(active?.sourceId);
 
   const isSqlSource =
-    !!selectedSource &&
-    (selectedSourceType === "sql" || selectedSourceType === "postgresql" || selectedSourceType === "mysql");
+    !!selectedSource && (selectedSourceType === "sql" || isSqlSourceType(selectedSourceType));
   // The sidebar reports tables as `schema.table`; a bare source click has no table.
   const isTable = isSqlSource && !!selectedIndex && selectedIndex.includes(".");
 

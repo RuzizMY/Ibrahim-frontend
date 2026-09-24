@@ -10,11 +10,33 @@
 
 import type { ConnectorType } from "@/lib/api/types";
 
-/** Datasets and visualizations both refuse a source they cannot query as a table. */
-export const TABULAR_SOURCE_TYPES: ConnectorType[] = ["postgresql", "mysql", "elasticsearch"];
+/**
+ * The connector types that speak SQL, mapped to the dialect their statements are
+ * written in — Supabase is Postgres, so it is one entry here rather than a
+ * branch in every picker. Mirrors `SQL_SOURCE_DIALECTS` in the backend registry;
+ * a new SQL-shaped connector goes in both and nowhere else.
+ */
+export const SQL_SOURCE_DIALECTS: Partial<Record<ConnectorType, "postgresql" | "mysql">> = {
+  postgresql: "postgresql",
+  mysql: "mysql",
+  supabase: "postgresql",
+};
 
-/** The two that speak SQL — an ES dataset carries a search body, not a statement. */
-export const SQL_SOURCE_TYPES = new Set<ConnectorType>(["postgresql", "mysql"]);
+/** The ones that speak SQL — an ES dataset carries a search body, not a statement. */
+export const SQL_SOURCE_TYPES = new Set<ConnectorType>(Object.keys(SQL_SOURCE_DIALECTS) as ConnectorType[]);
+
+/** Datasets and visualizations both refuse a source they cannot query as a table. */
+export const TABULAR_SOURCE_TYPES: ConnectorType[] = [...SQL_SOURCE_TYPES, "elasticsearch"];
+
+/** Which dialect to write for, or null when the type is not a SQL source at all. */
+export function sqlDialectOf(type: string | null | undefined): "postgresql" | "mysql" | null {
+  return (type && SQL_SOURCE_DIALECTS[type as ConnectorType]) || null;
+}
+
+/** Is this a source a SQL editor can be pointed at? */
+export function isSqlSourceType(type: string | null | undefined): boolean {
+  return sqlDialectOf(type) !== null;
+}
 
 export interface SqlReference {
   schema?: string;
