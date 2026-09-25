@@ -88,7 +88,11 @@ export const DEFAULT_FORMS: Record<ConnectorType, FormValues> = {
     host: "",
     port: "5432",
     database: "postgres",
-    username: "postgres",
+    // blank, NOT "postgres": the pooler takes its tenant from the username, so
+    // blank is what lets the server derive `postgres.<ref>`. Prefilling the bare
+    // name made that derivation unreachable and every pooler connection failed
+    // with Supavisor's "Tenant or user not found".
+    username: "",
     password: "",
     sslMode: "require",
   },

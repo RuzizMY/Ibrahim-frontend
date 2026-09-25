@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { persist } from "zustand/middleware";
 
 /** Which Discover surface a tab belongs to. Each keeps its own independent strip. */
 export type DiscoverSurface = "es" | "sql" | "mongo";
@@ -26,9 +27,11 @@ interface DiscoverTabsStore {
   setActive: (surface: DiscoverSurface, id: string) => void;
 }
 
-export const useDiscoverTabs = create<DiscoverTabsStore>()((set) => ({
-  tabs: { es: [], sql: [], mongo: [] },
-  active: { es: null, sql: null, mongo: null },
+export const useDiscoverTabs = create<DiscoverTabsStore>()(
+  persist(
+    (set) => ({
+      tabs: { es: [], sql: [], mongo: [] },
+      active: { es: null, sql: null, mongo: null },
 
   openTab: (surface, tab) =>
     set((st) => {
@@ -66,4 +69,10 @@ export const useDiscoverTabs = create<DiscoverTabsStore>()((set) => ({
     })),
 
   setActive: (surface, id) => set((st) => ({ active: { ...st.active, [surface]: id } })),
-}));
+    }),
+    {
+      name: "discover-tabs-store",
+      version: 1,
+    }
+  )
+);

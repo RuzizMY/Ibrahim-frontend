@@ -869,7 +869,7 @@ function SupabaseForm({ values, onChange }: { values: FormValues; onChange: (k: 
               <Input value={values.database} onChange={(e) => onChange("database", e.target.value)} placeholder="postgres" className="text-sm tabular-nums" />
             </Field>
             <Field label="Username">
-              <Input value={values.username} onChange={(e) => onChange("username", e.target.value)} placeholder="postgres" className="text-sm tabular-nums" />
+              <Input value={values.username} onChange={(e) => onChange("username", e.target.value)} placeholder="postgres — or blank to derive" className="text-sm tabular-nums" />
             </Field>
           </FieldRow>
           <FieldRow>
@@ -892,9 +892,15 @@ function SupabaseForm({ values, onChange }: { values: FormValues; onChange: (k: 
             </Field>
           </FieldRow>
           <p className="text-[11px] text-fg-subtle">
-            Leave the host blank to use <span className="font-mono">db.&lt;ref&gt;.supabase.co</span>. Self-hosting? Point it at your own
-            server on port <span className="font-mono">5432</span> (not 8000, which is Kong) and set SSL Mode to{" "}
-            <span className="font-mono">disable</span> — the Supabase Docker stack does not terminate TLS on Postgres.
+            Leave the host blank to use <span className="font-mono">db.&lt;ref&gt;.supabase.co</span>, and the username blank to derive it —
+            a pooler host needs <span className="font-mono">postgres.&lt;ref&gt;</span>, because that is where the pooler reads its tenant
+            from.
+            <br />
+            Self-hosting? Point the host at your own server on port <span className="font-mono">5432</span> (not 8000, which is Kong) and
+            set SSL Mode to <span className="font-mono">disable</span> — the Supabase Docker stack does not terminate TLS on Postgres. Going
+            through a self-hosted pooler instead means username{" "}
+            <span className="font-mono">postgres.&lt;POOLER_TENANT_ID&gt;</span> from your stack&apos;s{" "}
+            <span className="font-mono">.env</span>.
           </p>
         </>
       )}
