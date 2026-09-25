@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Eyebrow, FilterChips, FocusRow, Frame, GlowCard, Panel, StatusPill, type Status } from "@/components/ops";
+import { AdvancedSection } from "@/components/apps/AdvancedSection";
 import {
   Select,
   SelectContent,
@@ -371,9 +372,12 @@ function primaryFilled(type: ConnectorType, vals: FormValues): boolean {
     case "aws_s3": return !!(vals.bucket && vals.accessKeyId && vals.secretAccessKey);
     case "cloudflare_r2": return !!(vals.accountId && vals.bucket && vals.accessKeyId && vals.secretAccessKey);
     case "minio": return !!(vals.endpoint && vals.bucket && vals.accessKeyId && vals.secretAccessKey);
-    // the database credential, not a key: every query path here is the Postgres
-    // wire, and an anon key would save a connection that can never read a row
-    case "supabase": return !!(vals.projectUrl && (vals.databaseUrl || vals.password));
+    // the database credential named by the toggle, not a key: every query path
+    // here is the Postgres wire, and an anon key would save a connection that can
+    // never read a row. Checking the OTHER mode's field would let Test pass on a
+    // credential the backend is not going to read.
+    case "supabase":
+      return !!vals.projectUrl && !!(vals.connectionMode === "fields" ? vals.password : vals.databaseUrl);
     case "telegram": return !!vals.botToken;
     case "email_smtp": return !!(vals.host && vals.fromEmail);
     case "resend": return !!(vals.apiKey && vals.fromEmail);
@@ -392,11 +396,19 @@ function primaryFilled(type: ConnectorType, vals: FormValues): boolean {
  * one field and it is empty, and a bad one when a reader has filled three boxes
  * and the one that matters is labelled optional.
  */
-const MISSING_HINT: Partial<Record<ConnectorType, string>> = {
-  supabase:
-    "Add the database password, or paste the connection string. The platform queries Supabase over Postgres — an anon or service_role key cannot run a query.",
+const MISSING_HINT: Partial<Record<ConnectorType, string | ((vals: FormValues) => string)>> = {
+  supabase: (vals) =>
+    vals.connectionMode === "fields"
+      ? "Add the database password. Ibrahim queries Supabase over Postgres — an anon or service_role key cannot run a query."
+      : "Paste the connection string, or switch to host and password. Ibrahim queries Supabase over Postgres — an anon or service_role key cannot run a query.",
   apache_fineract: "Add the base URL and the credential for the selected auth mode.",
 };
+
+function missingHint(type: ConnectorType, vals: FormValues): string {
+  const hint = MISSING_HINT[type];
+  if (!hint) return "Fill in the required connection fields first.";
+  return typeof hint === "function" ? hint(vals) : hint;
+}
 
 const lbl = "text-[11px] font-normal text-fg-subtle";
 
@@ -790,91 +802,117 @@ function ObjectStorageForm({
 }
 
 function SupabaseForm({ values, onChange }: { values: FormValues; onChange: (k: string, v: string) => void }) {
-  // the keys are the obvious things to paste and the ones that cannot query, so
-  // the gap is worth naming on screen rather than only when Test refuses
-  const needsDbCredential =
-    !values.databaseUrl && !values.password && !!(values.anonKey || values.serviceRoleKey || values.projectUrl);
+  // One question up front — "which credential do we query with" — because the two
+  // answers are alternatives, not a form to fill twice. The backend reads this
+  // same field, so what is on screen is what will be used: with both a stored URL
+  // and a stored password, nothing has to guess which one wins.
+  const mode = values.connectionMode === "fields" ? "fields" : "url";
+  const missing = mode === "url" ? !values.databaseUrl : !values.password;
   return (
     <div className="space-y-3">
       <Field label="Project URL" full>
         <Input value={values.projectUrl} onChange={(e) => onChange("projectUrl", e.target.value)} placeholder="https://abcxyz.supabase.co" className="text-sm tabular-nums" />
+        <p className="text-[11px] text-fg-subtle">
+          Your project&apos;s URL, or your own origin when self-hosting. Used to derive the database host, and to label the connection.
+        </p>
       </Field>
-      <FieldRow>
-        <Field label="Anon Key (optional)">
-          <SecretInput id="supabase-anon-key" value={values.anonKey} onChange={(v) => onChange("anonKey", v)} placeholder="eyJhbGciOiJIUzI1NiIs…" />
-        </Field>
-        <Field label="Service Role Key (optional)">
-          <SecretInput id="supabase-service-role-key" value={values.serviceRoleKey} onChange={(v) => onChange("serviceRoleKey", v)} placeholder="eyJhbGciOiJIUzI1NiIs…" />
-        </Field>
-      </FieldRow>
-      <p className="text-[11px] text-fg-subtle">
-        The keys are stored for Supabase&apos;s own APIs — nothing here queries with them. Reading tables needs the database
-        credential below.
-      </p>
-      {!needsDbCredential ? null : (
+
+      <div className="space-y-1.5">
+        <Label className={lbl}>How to connect</Label>
+        <FilterChips
+          className="border-b-0 px-0 py-0 sm:px-0"
+          value={mode}
+          onChange={(v) => onChange("connectionMode", v)}
+          options={[
+            { value: "url", label: "Connection string" },
+            { value: "fields", label: "Host and password" },
+          ]}
+        />
+        <p className="text-[11px] text-fg-subtle">
+          Ibrahim queries Supabase over Postgres, so one of these two is required. The API keys below are stored for
+          Supabase&apos;s own REST, auth and storage APIs and cannot run a query.
+        </p>
+      </div>
+
+      {missing && (
         <div className="flex items-start gap-2 rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
           <span>
-            Add the connection string or the password. The platform queries Supabase over Postgres, so an anon or
-            service_role key cannot run a query.
+            {mode === "url"
+              ? "Paste the connection string to enable Test."
+              : "Enter the database password to enable Test."}
           </span>
         </div>
       )}
-      <Field label="Database URL" full>
-        <SecretInput id="supabase-database-url" value={values.databaseUrl} onChange={(v) => onChange("databaseUrl", v)} placeholder="postgresql://postgres:password@db.project.supabase.co:5432/postgres" />
+
+      {mode === "url" ? (
+        <Field label="Connection string" full>
+          <SecretInput id="supabase-database-url" value={values.databaseUrl} onChange={(v) => onChange("databaseUrl", v)} placeholder="postgresql://postgres.abcxyz:password@aws-1-region.pooler.supabase.com:5432/postgres" />
+          <p className="text-[11px] text-fg-subtle">
+            Supabase → Project Settings → Database → Connection string (URI). Replace <span className="font-mono">[YOUR-PASSWORD]</span>.
+            Prefer the <span className="font-mono">Session pooler</span> (port 5432): it is IPv4, and the direct host is IPv6-only on new
+            projects. Carries its own host, port, database and user — the fields below are not used in this mode.
+          </p>
+        </Field>
+      ) : (
+        <>
+          <FieldRow>
+            <Field label="Host">
+              <Input value={values.host} onChange={(e) => onChange("host", e.target.value)} placeholder="db.abcxyz.supabase.co" className="text-sm tabular-nums" />
+            </Field>
+            <Field label="Port">
+              <Input value={values.port} onChange={(e) => onChange("port", e.target.value)} placeholder="5432" type="number" className="text-sm tabular-nums" />
+            </Field>
+          </FieldRow>
+          <FieldRow>
+            <Field label="Database">
+              <Input value={values.database} onChange={(e) => onChange("database", e.target.value)} placeholder="postgres" className="text-sm tabular-nums" />
+            </Field>
+            <Field label="Username">
+              <Input value={values.username} onChange={(e) => onChange("username", e.target.value)} placeholder="postgres" className="text-sm tabular-nums" />
+            </Field>
+          </FieldRow>
+          <FieldRow>
+            <Field label="Password">
+              <SecretInput id="supabase-password" value={values.password} onChange={(v) => onChange("password", v)} />
+            </Field>
+            <Field label="SSL Mode">
+              <Select value={values.sslMode} onValueChange={(v) => onChange("sslMode", v ?? "")}>
+                <SelectTrigger className="w-full text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="disable">Disable</SelectItem>
+                  <SelectItem value="allow">Allow</SelectItem>
+                  <SelectItem value="prefer">Prefer</SelectItem>
+                  <SelectItem value="require">Require</SelectItem>
+                  <SelectItem value="verify-full">Verify Full</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+          </FieldRow>
+          <p className="text-[11px] text-fg-subtle">
+            Leave the host blank to use <span className="font-mono">db.&lt;ref&gt;.supabase.co</span>. Self-hosting? Point it at your own
+            server on port <span className="font-mono">5432</span> (not 8000, which is Kong) and set SSL Mode to{" "}
+            <span className="font-mono">disable</span> — the Supabase Docker stack does not terminate TLS on Postgres.
+          </p>
+        </>
+      )}
+
+      <AdvancedSection title="Supabase API keys" description="Optional. Stored for Supabase's REST, auth and storage APIs — never used to query.">
+        <FieldRow>
+          <Field label="Anon Key">
+            <SecretInput id="supabase-anon-key" value={values.anonKey} onChange={(v) => onChange("anonKey", v)} placeholder="eyJhbGciOiJIUzI1NiIs…" />
+          </Field>
+          <Field label="Service Role Key">
+            <SecretInput id="supabase-service-role-key" value={values.serviceRoleKey} onChange={(v) => onChange("serviceRoleKey", v)} placeholder="eyJhbGciOiJIUzI1NiIs…" />
+          </Field>
+        </FieldRow>
         <p className="text-[11px] text-fg-subtle">
-          Supabase → Project Settings → Database → Connection string (URI). It carries the pooler host and region, which the
-          project URL does not.
+          The service_role key is also what the <span className="font-mono">Supabase project</span> observe template uses to scrape
+          project metrics — that is a monitored service, configured in Observe, not here.
         </p>
-      </Field>
-      <div className="flex items-center gap-2 my-1">
-        <div className="h-px flex-1 bg-border" />
-        <span className="px-2 text-[11px] text-fg-subtle">or fill the database fields yourself</span>
-        <div className="h-px flex-1 bg-border" />
-      </div>
-      <FieldRow>
-        <Field label="Host">
-          <Input value={values.host} onChange={(e) => onChange("host", e.target.value)} placeholder="db.abcxyz.supabase.co" className="text-sm tabular-nums" />
-        </Field>
-        <Field label="Port">
-          <Input value={values.port} onChange={(e) => onChange("port", e.target.value)} placeholder="5432" type="number" className="text-sm tabular-nums" />
-        </Field>
-      </FieldRow>
-      <p className="text-[11px] text-fg-subtle">
-        Leave the host blank to use <span className="font-mono">db.&lt;ref&gt;.supabase.co</span> — direct, and IPv6-only on new projects. The
-        pooler host (<span className="font-mono">…pooler.supabase.com</span>) is IPv4; port 5432 is session mode, 6543 transaction mode.
-        <br />
-        Self-hosting? Point the host at your own server and set SSL Mode to <span className="font-mono">disable</span> — the Supabase
-        Docker stack does not terminate TLS on Postgres. SSL Mode applies to the connection string too, unless it carries its own{" "}
-        <span className="font-mono">?sslmode=</span>.
-      </p>
-      <FieldRow>
-        <Field label="Database">
-          <Input value={values.database} onChange={(e) => onChange("database", e.target.value)} placeholder="postgres" className="text-sm tabular-nums" />
-        </Field>
-        <Field label="Username">
-          <Input value={values.username} onChange={(e) => onChange("username", e.target.value)} placeholder="postgres" className="text-sm tabular-nums" />
-        </Field>
-      </FieldRow>
-      <FieldRow>
-        <Field label="Password">
-          <SecretInput id="supabase-password" value={values.password} onChange={(v) => onChange("password", v)} />
-        </Field>
-        <Field label="SSL Mode">
-          <Select value={values.sslMode} onValueChange={(v) => onChange("sslMode", v ?? "")}>
-            <SelectTrigger className="w-full text-sm">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="disable">Disable</SelectItem>
-              <SelectItem value="allow">Allow</SelectItem>
-              <SelectItem value="prefer">Prefer</SelectItem>
-              <SelectItem value="require">Require</SelectItem>
-              <SelectItem value="verify-full">Verify Full</SelectItem>
-            </SelectContent>
-          </Select>
-        </Field>
-      </FieldRow>
+      </AdvancedSection>
     </div>
   );
 }
@@ -1186,7 +1224,7 @@ function SourceEditor({
   const handleTest = async () => {
     if (!primaryFilled(type, values)) {
       setTest("error");
-      setTestMsg(MISSING_HINT[type] ?? "Fill in the required connection fields first.");
+      setTestMsg(missingHint(type, values));
       return;
     }
     setTest("testing");

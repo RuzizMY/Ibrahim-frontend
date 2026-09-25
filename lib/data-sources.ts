@@ -77,8 +77,11 @@ export const DEFAULT_FORMS: Record<ConnectorType, FormValues> = {
     forcePathStyle: "true",
     sslVerify: "true",
   },
+  // `connectionMode` is the form's answer to "which credential do we query with",
+  // and the backend reads it rather than inferring from whichever secret is set
   supabase: {
     projectUrl: "",
+    connectionMode: "url",
     anonKey: "",
     serviceRoleKey: "",
     databaseUrl: "",
