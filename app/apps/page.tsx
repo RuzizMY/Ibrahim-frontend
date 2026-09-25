@@ -7,7 +7,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { LayoutGrid, Link2, Plus, Rocket, Search } from "lucide-react";
+import { LayoutGrid, Link2, Plus, Rocket, Search, Settings } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +30,7 @@ import { toast } from "@/components/api/toast";
 import { AppCard } from "@/components/apps/AppCard";
 import { InfrastructureCard } from "@/components/apps/InfrastructureCard";
 import { DeploymentsTab } from "@/components/deployments/panels";
+import { InfrastructurePanel } from "@/components/deployments/InfrastructurePanel";
 import {
   useAdoptApplication,
   useAdoptableSources,
@@ -47,8 +48,10 @@ const STATUS_FILTERS: { value: AppStatus | "all"; label: string }[] = [
   { value: "never_deployed", label: "Not deployed" },
 ];
 
+type AppsTab = "apps" | "activity" | "settings";
+
 export default function ApplicationsPage() {
-  const [tab, setTab] = useState<"apps" | "activity">("apps");
+  const [tab, setTab] = useState<AppsTab>("apps");
   const [statusFilter, setStatusFilter] = useState<AppStatus | "all">("all");
   const [search, setSearch] = useState("");
   const [adoptOpen, setAdoptOpen] = useState(false);
@@ -77,11 +80,13 @@ export default function ApplicationsPage() {
     });
   }, [items, search, statusFilter]);
 
-  // PLAN_13 S2 — `?tab=activity` is where `/deployments` now lands. Read after
-  // mount rather than through `useSearchParams`, which would force this page
-  // behind a Suspense boundary for one parameter.
+  // PLAN_13 S2 — `?tab=activity` is where `/deployments` now lands, `?tab=settings`
+  // where every "create a deploy target" pointer does. Read after mount rather
+  // than through `useSearchParams`, which would force this page behind a
+  // Suspense boundary for one parameter.
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("tab") === "activity") setTab("activity");
+    const wanted = new URLSearchParams(window.location.search).get("tab");
+    if (wanted === "activity" || wanted === "settings") setTab(wanted);
   }, []);
 
   const counts = useMemo(() => {
@@ -116,7 +121,7 @@ export default function ApplicationsPage() {
         </div>
       </div>
 
-      <Tabs value={tab} onValueChange={(v) => setTab((v as "apps" | "activity") ?? "apps")}>
+      <Tabs value={tab} onValueChange={(v) => setTab((v as AppsTab) ?? "apps")}>
         <TabsList>
           <TabsTrigger value="apps">
             <LayoutGrid className="size-3.5" />
@@ -128,7 +133,16 @@ export default function ApplicationsPage() {
             <Rocket className="size-3.5" />
             Activity
           </TabsTrigger>
+          {/* Deploy targets + shared secrets: what every application here deploys onto */}
+          <TabsTrigger value="settings">
+            <Settings className="size-3.5" />
+            Settings
+          </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="settings">
+          <InfrastructurePanel />
+        </TabsContent>
 
         <TabsContent value="activity">
           <DeploymentsTab />

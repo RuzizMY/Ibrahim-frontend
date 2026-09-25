@@ -2,7 +2,6 @@
 
 import { Landmark as FineractGlyph, Siren as PagerDutyGlyph } from "lucide-react";
 import { useEffect, useState } from "react";
-import { InfrastructurePanel } from "@/components/deployments/InfrastructurePanel";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -1558,10 +1557,6 @@ const TABS = [
   { id: "sources", label: "Data Sources", title: "Data sources", blurb: "Databases, search clusters, object storage and APIs the platform reads from. Credentials go to the vault." },
   { id: "notifications", label: "Integrations", title: "Notification integrations", blurb: "Where alerts, digests and support replies are delivered — email, chat and on-call." },
   { id: "cloud", label: "Cloud", title: "Cloud accounts", blurb: "Provider accounts for resource inventory, cost and Cloudflare." },
-  // PLAN_13 S2 — deploy targets, shared secrets and the raw deploy services.
-  // Workspace furniture, configured once, so it belongs beside the other
-  // credentials rather than on a top-level page beside My Apps.
-  { id: "infrastructure", label: "Infrastructure", title: "Deploy infrastructure", blurb: "The machines and accounts applications deploy onto, and the secrets they share." },
   { id: "git", label: "Git", title: "Git connections", blurb: "Accounts whose repositories can be imported as applications." },
   // PLAN_11 R2 §42 — the workspace cosign key builds sign pushed images with
   { id: "signing", label: "Signing", title: "Image signing", blurb: "The cosign key every pushed image is signed with." },
@@ -1587,8 +1582,13 @@ export default function SettingsPage() {
   // tab that owns it. Read after mount rather than through `useSearchParams`,
   // which would force this page behind a Suspense boundary.
   useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get("tab") as TabId | null;
-    if (wanted && TABS.some((t) => t.id === wanted)) setView(wanted);
+    const wanted = new URLSearchParams(window.location.search).get("tab");
+    // deploy targets + shared secrets moved to My Apps → Settings
+    if (wanted === "infrastructure") {
+      window.location.replace("/apps?tab=settings");
+      return;
+    }
+    if (wanted && TABS.some((t) => t.id === wanted)) setView(wanted as TabId);
   }, []);
 
   return (
@@ -1611,7 +1611,6 @@ export default function SettingsPage() {
       {view === "sources" && <ConnectionsPanel key="data" category="data" />}
       {view === "notifications" && <ConnectionsPanel key="notification" category="notification" />}
       {view === "cloud" && <CloudAccountsPanel />}
-      {view === "infrastructure" && <InfrastructurePanel />}
       {view === "git" && (
         <div className="flex-1 overflow-y-auto">
           <GitConnectionsPanel />

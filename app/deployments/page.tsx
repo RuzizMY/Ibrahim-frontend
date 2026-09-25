@@ -32,7 +32,7 @@ export default function DeploymentsRedirectPage() {
     const tab = new URLSearchParams(window.location.search).get("tab");
     // only the deploy FEED belongs with the app list; targets, services and
     // secrets are all workspace furniture and land on one Settings tab
-    router.replace(tab && tab !== "deployments" ? "/settings?tab=infrastructure" : "/apps?tab=activity");
+    router.replace(tab && tab !== "deployments" ? "/apps?tab=settings" : "/apps?tab=activity");
   }, [router]);
 
   return (

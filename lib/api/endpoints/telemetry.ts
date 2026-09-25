@@ -505,14 +505,18 @@ export interface AppliedLifecycle {
   managed: boolean;
   /** null = managed but kept forever, or not managed at all */
   retention: string | null;
+  /** the ILM policy managing it, on a cluster below minVersion */
+  policy?: string | null;
 }
 
 export interface TelemetryRetention {
   reachable: boolean;
   esVersion: string | null;
-  /** data stream lifecycle needs Elasticsearch ≥ minVersion; below it nothing expires */
+  /** data stream lifecycle needs Elasticsearch ≥ minVersion; below it retention runs on ILM */
   supported: boolean;
   minVersion: string;
+  /** what enforces retention: data stream lifecycle, or ILM below minVersion; null = unreachable */
+  mechanism?: "dsl" | "ilm" | null;
   signals: Array<{
     signal: RetentionSignal;
     stream: string;

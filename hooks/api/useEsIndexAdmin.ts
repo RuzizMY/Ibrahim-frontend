@@ -44,6 +44,30 @@ export function useEsIlmPolicies(sourceId: string | null) {
   });
 }
 
+/** Retention of the data stream behind `name` (a stream or a `.ds-` backing index). */
+export function useEsDataStreamRetention(sourceId: string | null, name: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.esDataStreamRetention(sourceId ?? "", name),
+    queryFn: () => api.query.es.dataStreamRetention(sourceId!, name),
+    enabled: !!sourceId && !!name && enabled,
+    retry: false,
+  });
+}
+
+export function useUpdateEsDataStreamRetention(sourceId: string | null, name: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (retention: string | null) =>
+      api.query.es.updateDataStreamRetention(sourceId!, name, retention),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.esDataStreamRetention(sourceId ?? "", name) });
+      // the ILM path rewrites index.lifecycle.name on every backing index
+      invalidateIndex(qc, sourceId ?? "", name);
+      qc.invalidateQueries({ queryKey: queryKeys.esIlmPolicies(sourceId ?? "") });
+    },
+  });
+}
+
 export function useUpdateEsIndexSettings(sourceId: string | null, index: string) {
   const qc = useQueryClient();
   return useMutation({

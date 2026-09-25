@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 
 import { toast } from "@/components/api/toast";
+import { DataStreamRetention } from "@/components/elasticsearch/DataStreamRetention";
 import { Pill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
@@ -323,7 +324,7 @@ export function IndexSettingsDialog({
                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                 <span>
                   This is a data-stream backing index. Per-index edits are lost at the next
-                  rollover — change the index template instead for anything permanent.
+                  rollover — set retention for the whole stream on the Lifecycle tab.
                 </span>
               </div>
             )}
@@ -500,6 +501,9 @@ export function IndexSettingsDialog({
 
               {/* --- ILM --------------------------------------------------- */}
               <TabsContent value="lifecycle" className="space-y-4 pt-4">
+                {current.isDataStreamBacking && (
+                  <DataStreamRetention sourceId={sourceId} index={current.index} />
+                )}
                 <Field
                   label="Lifecycle policy"
                   hint={

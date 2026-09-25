@@ -91,6 +91,33 @@ export interface EsIlmPolicy {
   modifiedAt: string | null;
 }
 
+/** Retention of one data stream — set on the stream, so it survives rollover. */
+export interface EsDataStreamRetention {
+  dataStream: string;
+  template: string | null;
+  /** Elastic-managed template: a stack upgrade can reinstall it */
+  templateManaged: boolean;
+  system: boolean;
+  backingIndices: number;
+  esVersion: string | null;
+  /** data stream lifecycle exists (Elasticsearch ≥ 8.14) */
+  dslSupported: boolean;
+  minDslVersion: string;
+  /** what enforces retention today */
+  mechanism: "dsl" | "ilm" | "none";
+  /** what a write would use */
+  writeMechanism: "dsl" | "ilm";
+  /** null = kept forever */
+  retention: string | null;
+  ilmPolicy: string | null;
+  ilmPolicyOwned: boolean;
+}
+
+export interface EsDataStreamRetentionResult extends EsDataStreamRetention {
+  applied: { mechanism: "dsl" | "ilm"; policy?: string; template?: string };
+  warnings: string[];
+}
+
 export type EsIndexActionKind =
   | "refresh"
   | "flush"
@@ -204,6 +231,16 @@ export const query = {
       ),
     ilmPolicies: (sourceId: string) =>
       get<{ items: EsIlmPolicy[] }>(`/query/es/${sourceId}/ilm-policies`),
+    /** `name` is the data stream or one of its `.ds-` backing indices */
+    dataStreamRetention: (sourceId: string, name: string) =>
+      get<EsDataStreamRetention>(`/query/es/${sourceId}/data-stream-retention`, {
+        query: { name },
+      }),
+    /** retention: an ES duration ("30d"), or null to keep forever */
+    updateDataStreamRetention: (sourceId: string, name: string, retention: string | null) =>
+      put<EsDataStreamRetentionResult>(`/query/es/${sourceId}/data-stream-retention`, {
+        body: { name, retention },
+      }),
     indexAction: (sourceId: string, body: EsIndexActionInput) =>
       post<{ action: EsIndexActionKind; result: unknown }>(
         `/query/es/${sourceId}/index-action`,

@@ -1082,7 +1082,7 @@ ORDER BY 1;`}
             <DocSection id="deploy-targets" eyebrow="Ship" title="Deploy targets">
               <p>
                 A deploy target answers <strong>where</strong> an application runs. Ibrahim does not own servers — it
-                deploys onto infrastructure you already have. Create targets in <strong>Settings → Infrastructure</strong>.
+                deploys onto infrastructure you already have. Create targets in <strong>My Apps → Settings</strong>.
               </p>
               <DefList
                 rows={[
@@ -1097,7 +1097,7 @@ ORDER BY 1;`}
                 Mark one target <strong>Make default</strong> and every new application uses it automatically — you name the machine once per workspace, not once per app.
               </Callout>
               <Callout kind="warning" title="Fleet agent targets need an approval">
-                Deploys on an agent host run as an approved script. An admin who did not create the service approves it once in <strong>Settings → Infrastructure → Deploy services</strong>. Editing the script revokes the approval.
+                Deploys on an agent host run as an approved script. An admin who did not create the service approves it once in <strong>the app’s Settings → Environment tab</strong>. Editing the script revokes the approval.
               </Callout>
               <DocImage alt="New deploy target dialog" file="deploy-target-new.png" />
             </DocSection>
@@ -2280,8 +2280,8 @@ tasks:
                     {[
                       ["Login succeeds but you are bounced back to /login", "The web app origin is missing from CORS_ORIGINS on the API. It must match exactly, including the port."],
                       ["Register page says registration is closed", "Set ALLOW_REGISTRATION=1 on the API, or ask an admin to add you in Settings → Members."],
-                      ["First deploy fails with target_required", "Create a deploy target and mark it default in Settings → Infrastructure."],
-                      ["Deploy to a fleet agent host fails closed", "The deploy script needs approval by a second admin — Settings → Infrastructure → Deploy services."],
+                      ["First deploy fails with target_required", "Create a deploy target and mark it default in My Apps → Settings."],
+                      ["Deploy to a fleet agent host fails closed", "The deploy script needs approval by a second admin — the app’s Settings → Environment tab."],
                       ["Kubernetes agents crash-loop with 401", "A one-time ibrjoin_ token was used. Create a fleet token (ibrfleet_) and helm upgrade."],
                       ["Kubernetes logs don’t show on the cluster page", "ibrahim.clusterName must equal the cluster’s name in Ibrahim."],
                       ["Log search says time_range_required / too wide", "Pick a time range — up to 7 days for logs and traces."],

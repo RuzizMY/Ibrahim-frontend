@@ -196,7 +196,7 @@ const NAV_SECTIONS: NavGroup[] = [
       },
       // PLAN_13 S2 — "Deploy History" was a second entry for what My Apps already
       // is: the same feed lives there as the Activity tab, and deploy targets are
-      // workspace furniture that moved to Settings → Infrastructure.
+      // workspace furniture that moved to My Apps → Settings.
     ],
   },
   {

@@ -290,6 +290,8 @@ export const queryKeys = {
   esIndexSettings: (sourceId: string, index: string) => wsKey("es-index-settings", sourceId, index),
   esIndexMeta: (sourceId: string, index: string) => wsKey("es-index-meta", sourceId, index),
   esIlmPolicies: (sourceId: string) => wsKey("es-ilm-policies", sourceId),
+  esDataStreamRetention: (sourceId: string, name: string) =>
+    wsKey("es-data-stream-retention", sourceId, name),
 
   // PLAN_7 T1 — telemetry collector desired state + reported health, per node
   telemetryCollectors: () => wsKey("telemetry-collectors"),

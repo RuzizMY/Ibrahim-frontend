@@ -27,7 +27,8 @@ import {
   useUpdateAppEnvironment,
   useUpdateApplication,
 } from "@/hooks/api/useApplications";
-import { useDeployTargets } from "@/hooks/api/useDeployments";
+import { useDeployService, useDeployTargets } from "@/hooks/api/useDeployments";
+import { AgentScriptApproval } from "@/components/deployments/panels";
 import { isApiError } from "@/lib/api";
 import type {
   AppConfig,
@@ -143,6 +144,8 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
               provisioned={!!appQuery.data?.serviceId}
             />
 
+            <ScriptApproval serviceId={appQuery.data?.serviceId ?? null} />
+
             <PromoteVarsDialog
               appId={id}
               target={environment}
@@ -159,6 +162,21 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
       </QueryState>
     </div>
   );
+}
+
+/**
+ * Dual control for an application on a Fleet Agent target: `run-script` needs a
+ * second approver, so an admin who did not create the service approves the
+ * deploy script ahead of time. Application-wide — the script belongs to the
+ * deploy service, not to one environment. Renders nothing for any other target.
+ */
+function ScriptApproval({ serviceId }: { serviceId: string | null }) {
+  const serviceQuery = useDeployService(serviceId);
+  const targetsQuery = useDeployTargets({ limit: 100 });
+  const service = serviceQuery.data;
+  const target = (targetsQuery.data?.items ?? []).find((t) => t.id === service?.targetId);
+  if (!service || target?.type !== "agent") return null;
+  return <AgentScriptApproval service={service} target={target} />;
 }
 
 /**

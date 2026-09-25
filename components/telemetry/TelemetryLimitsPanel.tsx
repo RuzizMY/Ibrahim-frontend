@@ -89,12 +89,12 @@ export function TelemetryLimitsPanel() {
 // ─── shared chrome ───────────────────────────────────────────────────────────
 
 /** Tinted notice — status is the tint, never a coloured card. */
-function Notice({ tone, children }: { tone: "warn" | "error"; children: ReactNode }) {
+function Notice({ tone, children }: { tone: "info" | "warn" | "error"; children: ReactNode }) {
   return (
     <p
       className={cn(
         "flex items-start gap-2 rounded-md px-2.5 py-2 text-xs",
-        tone === "warn" ? "bg-warn/12 text-warn" : "bg-error/12 text-error",
+        tone === "info" ? "bg-info/12 text-info" : tone === "warn" ? "bg-warn/12 text-warn" : "bg-error/12 text-error",
       )}
     >
       <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
@@ -338,7 +338,14 @@ function RetentionCard() {
               Elasticsearch is unreachable, so what is actually applied cannot be read right now.
             </Notice>
           )}
-          {data.reachable && !data.supported && (
+          {data.reachable && !data.supported && data.mechanism === "ilm" && (
+            <Notice tone="info">
+              Elasticsearch {data.esVersion ?? "(unknown version)"} has no data stream lifecycle (it needs{" "}
+              {data.minVersion}), so retention runs on ILM policies instead — one per stream, rollover then delete.
+              A stream reading &ldquo;not applied&rdquo; picks its policy up the next time the API server boots.
+            </Notice>
+          )}
+          {data.reachable && !data.supported && data.mechanism !== "ilm" && (
             <Notice tone="error">
               Elasticsearch {data.esVersion ?? "(unknown version)"} has no data stream lifecycle — it needs{" "}
               {data.minVersion} or later. Nothing below expires; documents are kept until deleted by hand.
@@ -370,7 +377,7 @@ function RetentionCard() {
                     <td className={cn(td, "text-muted-foreground")}>{stream}</td>
                     <td className={cn(td, "tabular-nums text-muted-foreground")}>{formatRetention(configured)}</td>
                     <td className={cn(td, "text-right")}>
-                      {data.reachable && data.supported ? (
+                      {data.reachable && (data.supported || data.mechanism === "ilm") ? (
                         <AppliedBadge configured={configured} applied={applied} />
                       ) : (
                         <span className="text-fg-subtle">—</span>

@@ -56,6 +56,15 @@ export function useDeployServices(args?: ListQuery) {
   });
 }
 
+/** One deploy service — the record an Application's deploys run through. */
+export function useDeployService(id: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.deployServices({ id }),
+    queryFn: () => api.deployments.services.get(id as string),
+    enabled: !!id,
+  });
+}
+
 export function useCreateDeployService() {
   const qc = useQueryClient();
   return useMutation({
