@@ -26,6 +26,7 @@ import {
   Plus,
   Trash2,
   Send,
+  AlertTriangle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -384,6 +385,18 @@ function primaryFilled(type: ConnectorType, vals: FormValues): boolean {
       return !!vals.baseUrl && (vals.authMode === "basic" ? !!(vals.username && vals.password) : !!vals.accessToken);
   }
 }
+
+/**
+ * Why a test is still blocked. Only the types whose requirement is not obvious
+ * from the form need an entry — "fill the fields" is a fine answer when there is
+ * one field and it is empty, and a bad one when a reader has filled three boxes
+ * and the one that matters is labelled optional.
+ */
+const MISSING_HINT: Partial<Record<ConnectorType, string>> = {
+  supabase:
+    "Add the database password, or paste the connection string. The platform queries Supabase over Postgres — an anon or service_role key cannot run a query.",
+  apache_fineract: "Add the base URL and the credential for the selected auth mode.",
+};
 
 const lbl = "text-[11px] font-normal text-fg-subtle";
 
@@ -777,28 +790,46 @@ function ObjectStorageForm({
 }
 
 function SupabaseForm({ values, onChange }: { values: FormValues; onChange: (k: string, v: string) => void }) {
+  // the keys are the obvious things to paste and the ones that cannot query, so
+  // the gap is worth naming on screen rather than only when Test refuses
+  const needsDbCredential =
+    !values.databaseUrl && !values.password && !!(values.anonKey || values.serviceRoleKey || values.projectUrl);
   return (
     <div className="space-y-3">
       <Field label="Project URL" full>
         <Input value={values.projectUrl} onChange={(e) => onChange("projectUrl", e.target.value)} placeholder="https://abcxyz.supabase.co" className="text-sm tabular-nums" />
       </Field>
       <FieldRow>
-        <Field label="Anon Key">
+        <Field label="Anon Key (optional)">
           <SecretInput id="supabase-anon-key" value={values.anonKey} onChange={(v) => onChange("anonKey", v)} placeholder="eyJhbGciOiJIUzI1NiIs…" />
         </Field>
-        <Field label="Service Role Key">
+        <Field label="Service Role Key (optional)">
           <SecretInput id="supabase-service-role-key" value={values.serviceRoleKey} onChange={(v) => onChange("serviceRoleKey", v)} placeholder="eyJhbGciOiJIUzI1NiIs…" />
         </Field>
       </FieldRow>
-      <Field label="Database URL (optional)" full>
+      <p className="text-[11px] text-fg-subtle">
+        The keys are stored for Supabase&apos;s own APIs — nothing here queries with them. Reading tables needs the database
+        credential below.
+      </p>
+      {!needsDbCredential ? null : (
+        <div className="flex items-start gap-2 rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+          <span>
+            Add the connection string or the password. The platform queries Supabase over Postgres, so an anon or
+            service_role key cannot run a query.
+          </span>
+        </div>
+      )}
+      <Field label="Database URL" full>
         <SecretInput id="supabase-database-url" value={values.databaseUrl} onChange={(v) => onChange("databaseUrl", v)} placeholder="postgresql://postgres:password@db.project.supabase.co:5432/postgres" />
         <p className="text-[11px] text-fg-subtle">
-          Paste the connection string from Supabase → Project Settings → Database. It carries the pooler host and region, which the project URL does not.
+          Supabase → Project Settings → Database → Connection string (URI). It carries the pooler host and region, which the
+          project URL does not.
         </p>
       </Field>
       <div className="flex items-center gap-2 my-1">
         <div className="h-px flex-1 bg-border" />
-        <span className="px-2 text-[11px] text-fg-subtle">or fill database fields</span>
+        <span className="px-2 text-[11px] text-fg-subtle">or fill the database fields yourself</span>
         <div className="h-px flex-1 bg-border" />
       </div>
       <FieldRow>
@@ -812,6 +843,10 @@ function SupabaseForm({ values, onChange }: { values: FormValues; onChange: (k: 
       <p className="text-[11px] text-fg-subtle">
         Leave the host blank to use <span className="font-mono">db.&lt;ref&gt;.supabase.co</span> — direct, and IPv6-only on new projects. The
         pooler host (<span className="font-mono">…pooler.supabase.com</span>) is IPv4; port 5432 is session mode, 6543 transaction mode.
+        <br />
+        Self-hosting? Point the host at your own server and set SSL Mode to <span className="font-mono">disable</span> — the Supabase
+        Docker stack does not terminate TLS on Postgres. SSL Mode applies to the connection string too, unless it carries its own{" "}
+        <span className="font-mono">?sslmode=</span>.
       </p>
       <FieldRow>
         <Field label="Database">
@@ -1151,7 +1186,7 @@ function SourceEditor({
   const handleTest = async () => {
     if (!primaryFilled(type, values)) {
       setTest("error");
-      setTestMsg("Fill in the required connection fields first.");
+      setTestMsg(MISSING_HINT[type] ?? "Fill in the required connection fields first.");
       return;
     }
     setTest("testing");
