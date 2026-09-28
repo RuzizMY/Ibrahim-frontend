@@ -34,7 +34,7 @@ import {
 import { useCreateK8sBinding, useDeleteK8sBinding, useK8sBindings } from "@/hooks/api/useK8s";
 import { useMembers } from "@/hooks/api/useWorkspaces";
 import { isApiError } from "@/lib/api";
-import { K8S_VERBS, type K8sVerb } from "@/lib/api/endpoints/k8s";
+import { K8S_BINDING_VERBS, type K8sBindingVerb } from "@/lib/api/endpoints/k8s";
 import { useAuthStore } from "@/lib/auth-store";
 import { cn } from "@/lib/utils";
 
@@ -49,7 +49,7 @@ export function AccessBindings({ clusterId }: { clusterId: string }) {
 
   const [subjectId, setSubjectId] = useState("");
   const [namespacePattern, setNamespacePattern] = useState("*");
-  const [verbs, setVerbs] = useState<Array<K8sVerb | "*">>(["restart"]);
+  const [verbs, setVerbs] = useState<Array<K8sBindingVerb | "*">>(["restart"]);
   const [allClusters, setAllClusters] = useState(false);
 
   const memberName = (userId: string) => {
@@ -57,7 +57,7 @@ export function AccessBindings({ clusterId }: { clusterId: string }) {
     return found ? `${found.name || found.email} (${found.role})` : `${userId.slice(0, 8)}…`;
   };
 
-  const toggleVerb = (verb: K8sVerb | "*") =>
+  const toggleVerb = (verb: K8sBindingVerb | "*") =>
     setVerbs((prev) => (prev.includes(verb) ? prev.filter((v) => v !== verb) : [...prev, verb]));
 
   const submit = async () => {
@@ -126,7 +126,7 @@ export function AccessBindings({ clusterId }: { clusterId: string }) {
         <div className="space-y-1">
           <Label className="text-[11px] font-normal text-fg-subtle">Verbs</Label>
           <div className="flex flex-wrap gap-1.5">
-            {(["*", ...K8S_VERBS] as Array<K8sVerb | "*">).map((verb) => (
+            {(["*", ...K8S_BINDING_VERBS] as Array<K8sBindingVerb | "*">).map((verb) => (
               <button
                 key={verb}
                 type="button"

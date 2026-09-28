@@ -725,7 +725,7 @@ export default function DocsPage() {
         </div>
       </header>
     )}
-    <div className="p-6">
+    <div className="p-4 sm:p-6">
       <div className="mx-auto mb-8 max-w-6xl">
         <Eyebrow>
           <BookMarked className="size-3.5" /> Docs
@@ -754,7 +754,7 @@ export default function DocsPage() {
 
         <div className="min-w-0">
           {/* Table of contents — collapsible on small screens */}
-          <div className="sticky top-0 z-10 -mx-6 mb-6 border-b border-border bg-background px-6 py-2 lg:hidden">
+          <div className="sticky top-0 z-10 -mx-4 mb-6 border-b border-border bg-background px-4 py-2 sm:-mx-6 sm:px-6 lg:hidden">
             <button
               type="button"
               onClick={() => setMobileOpen((o) => !o)}

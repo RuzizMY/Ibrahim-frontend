@@ -352,7 +352,7 @@ export function WorkflowDesigner({
       <div className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-border bg-card px-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-3">
           <Workflow className="size-4 shrink-0 text-fg-subtle" />
-          <Input value={name} onChange={(e) => setName(e.target.value)} className="h-7 w-56 text-[13px] font-medium text-foreground" />
+          <Input value={name} onChange={(e) => setName(e.target.value)} className="h-7 w-40 text-[13px] font-medium text-foreground sm:w-56" />
           <Pill className="shrink-0 px-2 py-0 text-[11px] tabular-nums">{nodes.length} steps</Pill>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -368,9 +368,9 @@ export function WorkflowDesigner({
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-visible">
         {/* Palette */}
-        <div className="w-56 shrink-0 space-y-4 overflow-y-auto border-r border-border bg-card p-3">
+        <div className="max-h-48 w-full shrink-0 space-y-4 overflow-y-auto border-b border-r border-border bg-card p-3 md:max-h-none md:w-56 md:border-b-0">
           {(["trigger", "action", "logic"] as Category[]).map((cat) => (
             <div key={cat} className="space-y-1">
               <div className="px-1 text-[11px] font-medium text-fg-subtle">
@@ -397,7 +397,7 @@ export function WorkflowDesigner({
         </div>
 
         {/* Canvas */}
-        <div className="min-w-0 flex-1">
+        <div className="h-[60vh] min-w-0 flex-none md:h-auto md:flex-1">
           <ReactFlow
             nodes={nodes}
             edges={displayEdges}
@@ -416,7 +416,7 @@ export function WorkflowDesigner({
         </div>
 
         {/* Inspector */}
-        <div className="w-80 shrink-0 overflow-y-auto border-l border-border bg-card">
+        <div className="w-full shrink-0 overflow-y-auto border-t border-l border-border bg-card md:w-80 md:border-t-0">
           {selectedNode ? (
             <NodeInspector
               node={selectedNode}

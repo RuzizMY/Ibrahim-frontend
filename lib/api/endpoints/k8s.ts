@@ -309,7 +309,7 @@ export interface K8sRoleBinding {
   clusterId: string | null;
   /** exact name or single-`*` glob */
   namespacePattern: string;
-  verbs: Array<K8sVerb | "*">;
+  verbs: Array<K8sBindingVerb | "*">;
   description: string;
   createdBy: string | null;
   createdAt: string;
@@ -321,7 +321,7 @@ export type CreateBindingInput = {
   subjectId: string;
   clusterId?: string | null;
   namespacePattern?: string;
-  verbs: Array<K8sVerb | "*">;
+  verbs: Array<K8sBindingVerb | "*">;
   description?: string;
 };
 
@@ -497,6 +497,59 @@ export interface BulkResult {
   results: Array<{ clusterId: string; name: string; ok: boolean; result?: unknown; error?: string }>;
 }
 
+// ---- manifest apply · YAML edit · delete -f (KUBERNETES.md §4–§6) --------------
+
+export type ApplyMode = "apply" | "replace" | "delete";
+export type ApplyAction = "create" | "update" | "unchanged" | "delete" | "absent";
+export type ApplyObjectStatus = "ok" | "failed" | "skipped" | "not_run";
+export type ApplyOutcome = "validated" | "invalid" | "stale" | "applied" | "failed";
+
+/** What a role binding can grant: the verbs plus the manifest route's `apply`. */
+export type K8sBindingVerb = K8sVerb | "apply";
+export const K8S_BINDING_VERBS: K8sBindingVerb[] = [...K8S_VERBS, "apply"];
+
+export interface ApplyManifestInput {
+  manifest: string;
+  mode?: ApplyMode;
+  /** defaults to true server-side — a preview unless explicitly false */
+  dryRun?: boolean;
+  defaultNamespace?: string;
+  /** server-side apply: take ownership of fields another manager holds */
+  force?: boolean;
+  /** key → live resourceVersion the preview saw ('' = absent); drift refuses the batch */
+  expected?: Record<string, string>;
+}
+
+export interface ApplyObjectResult {
+  key: string;
+  index: number;
+  apiVersion: string;
+  kind: string;
+  namespace: string | null;
+  name: string;
+  /** reader-registry kind (`deployments`) when the console can open it */
+  resource: string | null;
+  action: ApplyAction | null;
+  status: ApplyObjectStatus;
+  liveVersion: string | null;
+  error: string | null;
+  hint: string | null;
+  causes: Array<{ field: string; message: string }>;
+  warnings: string[];
+  /** normalized YAML, Secret values masked */
+  before: string | null;
+  after: string | null;
+}
+
+export interface ApplyResult {
+  mode: ApplyMode;
+  dryRun: boolean;
+  outcome: ApplyOutcome;
+  operationId: string | null;
+  summary: Record<ApplyAction | "failed", number>;
+  objects: ApplyObjectResult[];
+}
+
 export const k8s = {
   meta: () =>
     get<{
@@ -506,6 +559,8 @@ export const k8s = {
       cachedKinds: K8sKind[];
       verbs: K8sVerb[];
       verbKinds: Record<K8sVerb, string[]>;
+      bindingVerbs: K8sBindingVerb[];
+      applyModes: ApplyMode[];
       alertChecks: K8sAlertCheck[];
       unhealthyStatuses: string[];
     }>("/k8s/meta"),
@@ -578,6 +633,12 @@ export const k8s = {
         `/k8s/clusters/${clusterId}/ops/${input.verb}`,
         { body: input },
       ),
+    /** Manifest apply / YAML edit / delete -f. A preview (`dryRun`) unless told otherwise. */
+    apply: (clusterId: string, body: ApplyManifestInput) =>
+      post<ApplyResult>(`/k8s/clusters/${clusterId}/apply`, { body }),
+    /** the object as editable YAML, resourceVersion kept as the save's precondition */
+    editable: (clusterId: string, query: { kind: string; namespace?: string; name: string }) =>
+      get<{ manifest: string; resourceVersion: string }>(`/k8s/clusters/${clusterId}/editable`, { query }),
     /** read-only, so it is deliberately absent from the operations log */
     rollout: (clusterId: string, query: { kind?: string; namespace: string; name: string }) =>
       get<RolloutStatus>(`/k8s/clusters/${clusterId}/rollout`, { query }),
@@ -585,7 +646,7 @@ export const k8s = {
 
   operations: (query?: {
     clusterId?: string;
-    verb?: K8sVerb;
+    verb?: K8sBindingVerb;
     namespace?: string;
     status?: "ok" | "failed";
     limit?: number;

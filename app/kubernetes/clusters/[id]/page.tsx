@@ -10,12 +10,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Boxes, Loader2, RefreshCw } from "lucide-react";
+import { ArrowLeft, Boxes, FileCode2, Loader2, Plus, RefreshCw } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
 import { toast } from "@/components/api/toast";
 import { AccessBindings } from "@/components/k8s/AccessBindings";
+import { ApplyManifestDialog, type OpenObjectTarget } from "@/components/k8s/ApplyManifestDialog";
+import { CreateResourceDialog } from "@/components/k8s/CreateResourceDialog";
 import { ClusterShell } from "@/components/k8s/ClusterShell";
 import { ResourceDetailPanel } from "@/components/k8s/ResourceDetailPanel";
 import { ResourceTable } from "@/components/k8s/ResourceTable";
@@ -189,6 +191,9 @@ export default function ClusterDetailPage() {
   const workspaceSlug = useWorkspaceSlug();
   const [tab, setTab] = useState("overview");
   const [shellTarget, setShellTarget] = useState<{ namespace: string; pod: string; container?: string } | null>(null);
+  const [creating, setCreating] = useState(false);
+  // what the apply dialog opens with — blank for "Apply manifest", generated for a wizard
+  const [applying, setApplying] = useState<{ manifest: string; namespace?: string; title?: string } | null>(null);
 
   const cluster = useCluster(clusterId);
   const overview = useK8sOverview(clusterId);
@@ -211,7 +216,10 @@ export default function ClusterDetailPage() {
     setTab("shell");
   };
 
-  const openDetail = (row: ResourceSummary) => {
+  const openObject = (target: OpenObjectTarget) =>
+    openDetail({ kind: target.kind, namespace: target.namespace || null, name: target.name });
+
+  const openDetail = (row: Pick<ResourceSummary, "kind" | "namespace" | "name">) => {
     setRightPanel(
       `${row.kind.replace(/s$/, "")} · ${row.name}`,
       <ResourceDetailPanel
@@ -237,7 +245,7 @@ export default function ClusterDetailPage() {
   };
 
   return (
-    <div className="space-y-3 p-6">
+    <div className="space-y-3 p-4 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
           <Eyebrow>
@@ -248,7 +256,7 @@ export default function ClusterDetailPage() {
             <span className="text-fg-subtle">· cluster</span>
           </Eyebrow>
           <div className="mt-1.5 flex items-center gap-2.5">
-            <h1 className="truncate text-2xl font-semibold tracking-tight">{cluster.data?.name ?? "Cluster"}</h1>
+            <h1 className="min-w-0 truncate text-2xl font-semibold tracking-tight">{cluster.data?.name ?? "Cluster"}</h1>
             {cluster.data && <ClusterStatusBadge status={cluster.data.status} />}
           </div>
           <Meta
@@ -261,13 +269,21 @@ export default function ClusterDetailPage() {
             ]}
           />
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 md:shrink-0">
           {/* PLAN_9 N7 — read-only by construction: the cluster drawer can list objects
               and read events, and has no operation to run */}
           <ExplainWithAssistant
             scope={{ kind: "cluster", id: clusterId, label: cluster.data?.name ?? "Cluster" }}
             seed="What is unhealthy in this cluster?"
           />
+          <Button variant="outline" onClick={() => setApplying({ manifest: "" })}>
+            <FileCode2 className="mr-2 size-4" />
+            Apply manifest
+          </Button>
+          <Button onClick={() => setCreating(true)}>
+            <Plus className="mr-2 size-4" />
+            Create
+          </Button>
           <Button
             variant="outline"
             onClick={async () => {
@@ -540,6 +556,29 @@ export default function ClusterDetailPage() {
           </Frame>
         </TabsContent>
       </Tabs>
+
+      <CreateResourceDialog
+        open={creating}
+        onClose={() => setCreating(false)}
+        namespaces={namespaces}
+        onPreview={(manifest, namespace) => {
+          setCreating(false);
+          setApplying({ manifest, ...(namespace ? { namespace } : {}), title: "Review and create" });
+        }}
+      />
+      <ApplyManifestDialog
+        clusterId={clusterId}
+        open={applying !== null}
+        onClose={() => setApplying(null)}
+        initialManifest={applying?.manifest ?? ""}
+        namespaces={namespaces}
+        onOpenObject={(target) => {
+          setApplying(null);
+          openObject(target);
+        }}
+        {...(applying?.namespace ? { defaultNamespace: applying.namespace } : {})}
+        {...(applying?.title ? { title: applying.title } : {})}
+      />
 
       {nodeMetrics.data && !nodeMetrics.data.available && (
         <p className="text-[11px] text-fg-subtle">

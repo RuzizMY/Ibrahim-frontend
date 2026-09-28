@@ -124,7 +124,7 @@ export default function ApiEnvironmentsPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="max-w-4xl space-y-6 p-6">
+      <div className="max-w-4xl space-y-6 p-4 sm:p-6">
 
         {/* Header */}
         <div>
@@ -173,7 +173,7 @@ export default function ApiEnvironmentsPage() {
               onChange={(e) => setNewEnvName(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && newEnvName.trim()) { createEnvironment(newEnvName.trim()); setNewEnvName(""); } }}
               placeholder="New environment name…"
-              className="h-8 w-64 text-xs"
+              className="h-8 w-full text-xs sm:w-64"
             />
             <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" disabled={!newEnvName.trim()} onClick={() => { createEnvironment(newEnvName.trim()); setNewEnvName(""); }}>
               <Plus className="size-3.5" />
@@ -188,7 +188,7 @@ export default function ApiEnvironmentsPage() {
                   <Input
                     value={env.name}
                     onChange={(e) => renameEnvironment(env.id, e.target.value)}
-                    className="h-7 w-48 text-xs font-medium"
+                    className="h-7 w-36 text-xs font-medium sm:w-48"
                   />
                   {activeEnvId === env.id && <StatusPill status="ok">active</StatusPill>}
                 </div>
@@ -209,7 +209,7 @@ export default function ApiEnvironmentsPage() {
         >
           <p className="text-[13px] text-muted-foreground">Scoped to one collection.</p>
           <Select value={colId} onValueChange={(v) => setSelectedColId(v ?? "")}>
-            <SelectTrigger className="h-8 w-72 text-xs"><SelectValue placeholder="Select a collection" /></SelectTrigger>
+            <SelectTrigger className="h-8 w-full text-xs sm:w-72"><SelectValue placeholder="Select a collection" /></SelectTrigger>
             <SelectContent>
               {collections.map((c) => (
                 <SelectItem key={c.id} value={c.id} className="text-xs">{c.name}</SelectItem>

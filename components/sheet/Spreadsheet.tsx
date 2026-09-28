@@ -650,7 +650,7 @@ export function Spreadsheet({
       </div>
 
       {/* Status bar */}
-      <div className="flex shrink-0 items-center gap-4 border-t border-border bg-card px-3 py-1.5 tabular-nums text-[11px] text-fg-subtle">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-border bg-card px-3 py-1.5 tabular-nums text-[11px] text-fg-subtle">
         <span className="text-muted-foreground">
           {multi ? `${cellRef(range.r1, range.c1)}:${cellRef(range.r2, range.c2)}` : selRef}
         </span>

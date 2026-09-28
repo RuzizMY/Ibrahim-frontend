@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 export function DiscoverToolbar({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn("flex items-center gap-1.5 px-3 h-10 border-b border-border bg-card shrink-0", className)}>
+    <div className={cn("flex flex-wrap md:flex-nowrap items-center gap-1.5 px-3 min-h-10 py-1.5 md:py-0 md:h-10 border-b border-border bg-card shrink-0", className)}>
       {children}
     </div>
   );

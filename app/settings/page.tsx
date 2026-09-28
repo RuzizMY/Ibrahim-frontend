@@ -1267,7 +1267,7 @@ function SourceEditor({
     : [];
 
   return (
-    <div className="mx-auto max-w-3xl p-6">
+    <div className="mx-auto max-w-3xl p-4 sm:p-6">
       <Frame
         crumbs={["workspace", "settings", isNotification ? "integrations" : "data sources", source ? source.name : "new"]}
         right={sourceStatusPill(source)}
@@ -1431,7 +1431,7 @@ function ConnectorPicker({
 }) {
   const options = CONNECTORS.filter((c) => c.category === category);
   return (
-    <div className="mx-auto max-w-3xl space-y-4 p-6">
+    <div className="mx-auto max-w-3xl space-y-4 p-4 sm:p-6">
       <div>
         <h2 className="text-base font-semibold text-foreground">
           {category === "data" ? "Add a data source" : "Add a notification channel"}
@@ -1554,9 +1554,9 @@ function ConnectionsPanel({ category }: { category: ConnectorCategory }) {
         onRetry={() => query.refetch()}
         className="flex-1"
       >
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         {/* ── Source list ── */}
-        <aside className="w-72 shrink-0 space-y-1 overflow-y-auto border-r border-border px-3 py-4">
+        <aside className="max-h-64 w-full shrink-0 space-y-1 overflow-y-auto border-b border-border px-3 py-4 md:max-h-none md:w-72 md:border-b-0 md:border-r">
           <div className="mb-2 flex items-center justify-between px-2">
             <p className="text-xs font-medium text-fg-subtle">
               Connections
@@ -1671,9 +1671,9 @@ export default function SettingsPage() {
   }, []);
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex flex-col md:h-full">
       {/* ── Header ── */}
-      <div className="shrink-0 space-y-4 border-b border-border px-6 pt-6 pb-3">
+      <div className="shrink-0 space-y-4 border-b border-border px-4 pt-4 pb-3 sm:px-6 sm:pt-6">
         <div>
           <Eyebrow>Settings</Eyebrow>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">{active.title}</h1>

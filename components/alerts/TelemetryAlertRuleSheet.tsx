@@ -353,7 +353,7 @@ export function TelemetryAlertRuleSheet({
         side="right"
         className="w-full gap-0 p-0 sm:max-w-2xl data-[side=right]:sm:max-w-2xl"
       >
-        <SheetHeader className="border-b border-border px-6 py-4 pr-12">
+        <SheetHeader className="border-b border-border py-4 pl-4 pr-12 sm:pl-6">
           <SheetTitle>
             {rule ? "Edit alert rule" : kind === "logs" ? "New log alert" : "New trace alert"}
           </SheetTitle>
@@ -365,7 +365,7 @@ export function TelemetryAlertRuleSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="grid flex-1 content-start gap-3 overflow-y-auto px-6 py-4">
+        <div className="grid flex-1 content-start gap-3 overflow-y-auto px-4 py-4 sm:px-6">
           <div className={sectionCls}>
             <RuleSectionHeader
               title="Rule"
@@ -576,11 +576,11 @@ export function TelemetryAlertRuleSheet({
               {draft.filters.map((f, i) => {
                 const valueless = f.op === "exists" || f.op === "missing";
                 return (
-                  <div key={i} className="flex items-center gap-2">
+                  <div key={i} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                     <Input
                       value={f.field}
                       list="telemetry-log-fields"
-                      className="h-8 flex-1 tabular-nums text-xs"
+                      className="h-8 min-w-full flex-1 tabular-nums text-xs sm:min-w-0"
                       placeholder="service.name"
                       onChange={(e) => setFilter(i, { field: e.target.value })}
                     />
@@ -683,7 +683,7 @@ export function TelemetryAlertRuleSheet({
             }
           />
 
-          <div className="flex items-center gap-2 text-[11px] text-fg-subtle">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-fg-subtle">
             <Bell className="size-3.5 text-fg-subtle" />
             Tagged
             <Pill className="tabular-nums text-[11px]">telemetry={kind}</Pill>
@@ -691,7 +691,7 @@ export function TelemetryAlertRuleSheet({
           </div>
         </div>
 
-        <SheetFooter className="flex-row justify-end gap-2 border-t border-border px-6 py-4">
+        <SheetFooter className="flex-row justify-end gap-2 border-t border-border px-4 py-4 sm:px-6">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>

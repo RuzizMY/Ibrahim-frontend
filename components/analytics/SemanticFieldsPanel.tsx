@@ -387,7 +387,7 @@ export function SemanticFieldsPanel({ datasetId }: { datasetId: string }) {
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader className="flex flex-row items-start justify-between space-y-0">
+        <CardHeader className="flex flex-col items-start justify-between gap-3 space-y-0 sm:flex-row">
           <div>
             <CardTitle className="flex items-center gap-2 text-base">
               <Calculator className="h-4 w-4 text-primary" />
@@ -398,7 +398,7 @@ export function SemanticFieldsPanel({ datasetId }: { datasetId: string }) {
               Charts ask for these names — they never write SQL.
             </CardDescription>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" disabled={derive.isPending} onClick={handleDerive}>
               {derive.isPending ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

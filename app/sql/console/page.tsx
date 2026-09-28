@@ -697,10 +697,10 @@ export default function SqlConsolePage() {
             Read-only queries against a PostgreSQL or MySQL connection, and a library of the ones worth keeping.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="shrink-0 text-[11px] text-fg-subtle">Data source</span>
           <Select value={sourceId} onValueChange={(v) => pickSource(v ?? "")}>
-            <SelectTrigger className="h-8 w-56 text-xs">
+            <SelectTrigger className="h-8 w-44 text-xs sm:w-56">
               <SelectValue placeholder="Choose a SQL connection…" />
             </SelectTrigger>
             <SelectContent>
@@ -742,7 +742,7 @@ export default function SqlConsolePage() {
       {/* Body: the script library beside the editor. The rail stays mounted with
           no connection picked — finding a saved script is not a thing that
           needs a database open. */}
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <ScriptLibrary
           scripts={visibleScripts}
           loading={scriptsQuery.isLoading}

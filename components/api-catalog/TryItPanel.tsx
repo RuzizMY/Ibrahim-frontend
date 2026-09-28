@@ -323,7 +323,7 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
 
           {servers.length > 0 && (
             <Select value={serverChoice} onValueChange={(v) => setServerChoice(v ?? servers[0] ?? CUSTOM)}>
-              <SelectTrigger className="h-9 w-64 text-xs">
+              <SelectTrigger className="h-9 w-64 max-w-full text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -344,7 +344,7 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
               value={customServer}
               onChange={(e) => setCustomServer(e.target.value)}
               placeholder="https://api.example.com or {{base_url}}"
-              className="h-9 w-72 text-xs"
+              className="h-9 w-72 max-w-full text-xs"
               spellCheck={false}
             />
           )}
@@ -566,7 +566,7 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
 
       {/* ---- response ---- */}
       <div className="overflow-hidden rounded-lg border border-border bg-card">
-        <div className="flex h-10 items-center gap-3 border-b border-border bg-elev-2 px-3">
+        <div className="flex h-10 items-center gap-3 overflow-x-auto border-b border-border bg-elev-2 px-3">
           {isSending ? (
             <span className="flex items-center gap-2 text-xs text-fg-subtle">
               <Loader2 className="size-3.5 animate-spin" />
@@ -660,7 +660,7 @@ export function TryItPanel({ endpoint, schemas, servers, securitySchemes, apiNam
                 <div className="divide-y divide-border">
                   {response.headers.map((h, i) => (
                     <div key={i} className="flex items-center gap-4 px-3 py-2 text-xs transition-colors hover:bg-elev-3">
-                      <span className="w-56 shrink-0 truncate text-foreground">{h.key}</span>
+                      <span className="w-32 shrink-0 truncate text-foreground sm:w-56">{h.key}</span>
                       <span className="text-muted-foreground">{h.value}</span>
                     </div>
                   ))}

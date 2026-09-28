@@ -97,7 +97,7 @@ export default function SupportPortalSettingsPage() {
   );
 
   return (
-    <div className="space-y-3 p-6">
+    <div className="space-y-3 p-4 sm:p-6">
       <SupportHeader
         eyebrow="support · portal"
         title="Customer portal"

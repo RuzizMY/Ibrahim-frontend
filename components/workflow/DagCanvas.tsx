@@ -295,9 +295,9 @@ export function DagCanvas({
   const selected = tasks.find((t) => t.id === selectedId) ?? null;
 
   return (
-    <div className="flex-1 flex min-h-0">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-visible">
       {/* Palette */}
-      <div className="w-56 shrink-0 space-y-0.5 overflow-y-auto border-r border-border bg-card p-3">
+      <div className="max-h-48 w-full shrink-0 space-y-0.5 overflow-y-auto border-b border-r border-border bg-card p-3 md:max-h-none md:w-56 md:border-b-0">
         <div className="px-2 pb-1.5 text-xs font-medium text-foreground">Add task</div>
         {PALETTE.map((entry) => {
           const Icon = KIND_ICON[entry.kind];
@@ -323,7 +323,7 @@ export function DagCanvas({
       </div>
 
       {/* Canvas */}
-      <div className="min-w-0 flex-1 bg-elev-2">
+      <div className="h-[60vh] min-w-0 flex-none bg-elev-2 md:h-auto md:flex-1">
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -344,7 +344,7 @@ export function DagCanvas({
       </div>
 
       {/* Inspector */}
-      <div className="w-80 shrink-0 overflow-y-auto border-l border-border bg-card">
+      <div className="w-full shrink-0 overflow-y-auto border-t border-l border-border bg-card md:w-80 md:border-t-0">
         {selected ? (
           <TaskInspector
             key={selected.id}

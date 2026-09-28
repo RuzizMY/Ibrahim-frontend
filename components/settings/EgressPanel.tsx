@@ -52,7 +52,7 @@ export function EgressPanel() {
   };
 
   return (
-    <div className="max-w-3xl space-y-3 p-6">
+    <div className="max-w-3xl space-y-3 p-4 sm:p-6">
       <QueryState
         isLoading={listQ.isLoading}
         isError={listQ.isError}

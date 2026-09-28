@@ -165,10 +165,10 @@ export default function MockServerPage() {
           ) : undefined
         }
       >
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
 
       {/* ── Left: servers + routes ── */}
-      <div className="flex w-72 shrink-0 flex-col border-r border-border">
+      <div className="flex max-h-64 w-full shrink-0 flex-col border-b border-border md:max-h-none md:w-72 md:border-b-0 md:border-r">
         {/* Server bar */}
         <div className="shrink-0 space-y-2 border-b border-border p-3">
           <div className="flex items-center gap-2">

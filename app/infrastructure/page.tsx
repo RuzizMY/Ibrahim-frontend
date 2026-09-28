@@ -68,7 +68,7 @@ import { cn } from "@/lib/utils";
 
 export default function InfrastructurePage() {
   return (
-    <div className="space-y-3 p-6">
+    <div className="space-y-3 p-4 sm:p-6">
       <div className="pb-3">
         <Eyebrow>infrastructure · agents</Eyebrow>
         <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Fleet Agents</h1>
@@ -231,11 +231,11 @@ function NodesTab() {
                   placeholder="Filter by name…"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="h-7 w-48 pl-7 text-xs"
+                  className="h-7 w-40 pl-7 text-xs sm:w-48"
                 />
               </div>
               <Select value={roleFilter} onValueChange={(v) => setRoleFilter(v ?? "all")}>
-                <SelectTrigger size="sm" className="h-7 w-36 text-xs">
+                <SelectTrigger size="sm" className="h-7 w-32 text-xs sm:w-36">
                   <SelectValue placeholder="Role tag" />
                 </SelectTrigger>
                 <SelectContent>
@@ -550,7 +550,7 @@ function EnrollNodeDialog({
                 Join token
               </div>
               <div className="flex items-start gap-2">
-                <pre className="flex-1 overflow-x-auto rounded-md border border-border bg-elev-2 p-3 font-mono text-xs text-muted-foreground">
+                <pre className="min-w-0 flex-1 overflow-x-auto rounded-md border border-border bg-elev-2 p-3 font-mono text-xs text-muted-foreground">
                   {joinToken}
                 </pre>
                 <Button variant="outline" size="icon" onClick={() => copy(joinToken, "Join token")}>
@@ -570,7 +570,7 @@ function EnrollNodeDialog({
                 registers a systemd service, so metrics, services and the docker socket are readable.
               </p>
               <div className="flex items-start gap-2">
-                <pre className="flex-1 overflow-x-auto rounded-md border border-border bg-elev-2 p-3 font-mono text-xs text-muted-foreground whitespace-pre">
+                <pre className="min-w-0 flex-1 overflow-x-auto rounded-md border border-border bg-elev-2 p-3 font-mono text-xs text-muted-foreground whitespace-pre">
                   {agentCommand}
                 </pre>
                 <Button variant="outline" size="icon" onClick={() => copy(agentCommand.replace(/ \\\n/g, " "), "Command")}>
@@ -624,7 +624,7 @@ function EnrollNodeDialog({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-2">
                 <label className="text-sm font-medium">
                   Cloud provider <span className="text-muted-foreground">(optional)</span>
@@ -662,7 +662,7 @@ function EnrollNodeDialog({
             </div>
 
             {provider !== "none" && (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-2">
                   <label className="text-sm font-medium">
                     Region <span className="text-muted-foreground">(optional)</span>

@@ -36,7 +36,7 @@ export function PageCover({
   if (!cover) {
     if (!editable) return null;
     return (
-      <div className="px-12 pt-4">
+      <div className="px-4 pt-4 sm:px-8 lg:px-12">
         <Button
           variant="ghost"
           size="sm"
@@ -69,7 +69,7 @@ export function PageCover({
         style={{ objectPosition: `50% ${cover.offsetY}%` }}
       />
       {editable && (
-        <div className="absolute right-3 top-3 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+        <div className="absolute right-3 top-3 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 max-md:opacity-100">
           <Button variant="outline" size="sm" onClick={() => inputRef.current?.click()}>
             Replace
           </Button>

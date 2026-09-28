@@ -141,7 +141,7 @@ export default function SupportSettingsPage() {
   const slug = useWorkspaceSlug();
 
   return (
-    <div className="space-y-3 p-6">
+    <div className="space-y-3 p-4 sm:p-6">
       <SupportHeader
         eyebrow="support · settings"
         title="Support settings"

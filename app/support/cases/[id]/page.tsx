@@ -242,7 +242,7 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
   };
 
   return (
-    <div className="space-y-3 p-6">
+    <div className="space-y-3 p-4 sm:p-6">
       <QueryState
         isLoading={caseQuery.isLoading}
         isError={caseQuery.isError}
@@ -354,7 +354,7 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
                 >
                 {c.description && (
                   <Panel title="Description">
-                    <p className="whitespace-pre-wrap text-[13px] text-muted-foreground">{c.description}</p>
+                    <p className="whitespace-pre-wrap break-words text-[13px] text-muted-foreground">{c.description}</p>
                   </Panel>
                 )}
 
@@ -397,7 +397,7 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
                             <CommitTokenText
                               text={m.body}
                               snapshots={commitSnapshots}
-                              className="whitespace-pre-wrap text-[13px] text-muted-foreground"
+                              className="whitespace-pre-wrap break-words text-[13px] text-muted-foreground"
                             />
                           </div>
                         ))}

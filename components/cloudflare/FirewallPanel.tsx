@@ -192,7 +192,7 @@ export function FirewallPanel({
 /** Section title + description inside a frame body, action on the right. */
 function SectionHead({ title, description, action }: { title: ReactNode; description?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4">
+    <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
         <p className="text-xs font-medium text-foreground">{title}</p>
         {description && <p className="mt-0.5 text-[13px] text-muted-foreground">{description}</p>}
@@ -545,7 +545,7 @@ function DiffGroup({ title, tone, rules }: { title: string; tone: string; rules:
         {rules.map((r, i) => (
           <li key={r.id ?? `x-${i}`} className="flex gap-2">
             <span className={cn("shrink-0", ACTION_TONE[r.action] ?? "")}>{r.action}</span>
-            <span className="truncate font-mono text-muted-foreground">{r.expression || "—"}</span>
+            <span className="min-w-0 truncate font-mono text-muted-foreground">{r.expression || "—"}</span>
           </li>
         ))}
       </ul>

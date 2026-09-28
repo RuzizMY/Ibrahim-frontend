@@ -466,9 +466,9 @@ function StepList({
     onChange([...steps, newStep(type)]);
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Label className={lblCls}>{title}</Label>
-        <div className="flex gap-1">
+        <div className="flex flex-wrap gap-1">
           {(["command", "wait", "verify", "notify"] as const).map((t) => (
             <Button key={t} variant="outline" size="sm" onClick={() => add(t)}>
               <Plus className="mr-1 size-3" />

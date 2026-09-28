@@ -256,7 +256,7 @@ export default function DatasetDetailPage() {
   };
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <QueryState
         isLoading={datasetQuery.isLoading}
         isError={datasetQuery.isError}
@@ -277,7 +277,7 @@ export default function DatasetDetailPage() {
                   </Link>
                 </Eyebrow>
                 <div className="mt-1.5 flex items-center gap-2">
-                  <h1 className="truncate text-2xl font-semibold tracking-tight">{dataset.label}</h1>
+                  <h1 className="min-w-0 truncate text-2xl font-semibold tracking-tight">{dataset.label}</h1>
                   <Pill className="px-2 text-[11px]">v1</Pill>
                 </div>
                 <p className="mt-1 text-[13px] tabular-nums text-muted-foreground">
@@ -351,7 +351,7 @@ export default function DatasetDetailPage() {
               <FilterChips className="flex-wrap" value={tab} onChange={setTab} options={TABS} />
               <div className="space-y-4 p-3 sm:p-4">
                 {tab === "overview" && (
-                  <div className="grid gap-3 lg:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                     <div className="space-y-3">
                       <Panel title="Query" icon={<Database />}>
                         <pre className="overflow-auto rounded-md border border-border bg-card p-3 font-mono text-xs leading-5 text-muted-foreground">
@@ -481,7 +481,7 @@ export default function DatasetDetailPage() {
                 )}
 
                 {tab === "quality" && (
-                  <div className="grid gap-3 md:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                     {["Schema validation", "Null checks", "Freshness"].map((rule) => (
                       <Panel
                         key={rule}
@@ -525,7 +525,7 @@ export default function DatasetDetailPage() {
                 )}
 
                 {tab === "lineage" && (
-                  <div className="grid gap-3 md:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                     <Panel>
                       <Database className="size-4 text-fg-subtle" />
                       <p className="mt-3 truncate text-[13px] font-medium text-foreground">

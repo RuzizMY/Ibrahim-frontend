@@ -190,7 +190,7 @@ export default function ApiCatalogExplorerPage() {
   };
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <QueryState
         isLoading={apiQuery.isLoading}
         isError={apiQuery.isError}
@@ -234,7 +234,7 @@ export default function ApiCatalogExplorerPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   {versions.length > 0 && (
                     <Select value={versionId} onValueChange={(v) => setVersionId(v ?? CURRENT)}>
-                      <SelectTrigger className="h-8 w-64 text-xs">
+                      <SelectTrigger className="h-8 w-full text-xs sm:w-64">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -349,7 +349,7 @@ export default function ApiCatalogExplorerPage() {
                     placeholder="Filter operations and models"
                     className="h-8 text-xs"
                   />
-                  <ScrollArea className="h-[calc(100vh-18rem)] rounded-lg border border-border bg-elev-2">
+                  <ScrollArea className="h-72 lg:h-[calc(100vh-18rem)] rounded-lg border border-border bg-elev-2">
                     <div className="space-y-4 p-2">
                       <button
                         type="button"

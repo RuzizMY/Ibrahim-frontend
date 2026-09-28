@@ -322,7 +322,7 @@ export function AssistantSettingsPanel() {
           made at the top must not need a scroll to find the button that commits
           it. It only appears once there is something to commit. */}
       {dirty && (
-        <div className="sticky bottom-0 -mx-4 -mb-4 flex items-center gap-2 border-t border-border bg-card/95 px-4 py-3 backdrop-blur">
+        <div className="sticky bottom-0 -mx-4 -mb-4 flex flex-wrap items-center gap-2 border-t border-border bg-card/95 px-4 py-3 backdrop-blur">
           <span className="flex-1 text-[11px] text-fg-subtle">
             {Object.keys(draft).length} unsaved change{Object.keys(draft).length === 1 ? "" : "s"}
           </span>

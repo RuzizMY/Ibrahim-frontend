@@ -46,7 +46,7 @@ export function Popover({
         >
           <PopoverPrimitive.Popup
             className={cn(
-              "max-h-(--available-height) w-72 overflow-y-auto rounded-lg bg-popover p-1 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none",
+              "max-h-(--available-height) w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg bg-popover p-1 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none",
               className,
             )}
           >

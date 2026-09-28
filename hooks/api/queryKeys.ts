@@ -229,6 +229,8 @@ export const queryKeys = {
   // K2 — operations log and role bindings
   k8sOperations: (args?: object) => wsKey("k8s-operations", args),
   k8sRollout: (id: string, args?: object) => wsKey("k8s-rollout", id, args),
+  k8sEditable: (id: string, kind: string, namespace: string, name: string) =>
+    wsKey("k8s-editable", id, kind, namespace, name),
   k8sBindings: (args?: object) => wsKey("k8s-bindings", args),
 
   // K3 — fleet views. All three read the backend's cached health + resource

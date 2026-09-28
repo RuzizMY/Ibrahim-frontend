@@ -177,7 +177,7 @@ export function PromoteVarsDialog({
                         <Icon className="size-3" />
                         {meta.label}
                       </StatusPill>
-                      <span className="text-foreground">{entry.key}</span>
+                      <span className="min-w-0 break-all text-foreground">{entry.key}</span>
                       <span className="tabular-nums ml-auto flex items-center gap-2 text-muted-foreground">
                         <span className="max-w-40 truncate">{shown(entry, entry.toValue)}</span>
                         <ArrowRight className="h-3 w-3 text-fg-subtle" />

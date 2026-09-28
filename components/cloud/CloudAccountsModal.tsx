@@ -43,7 +43,7 @@ export function CloudAccountRow({ account }: { account: CloudAccount }) {
     <div className="space-y-2.5 rounded-lg border border-border bg-elev-2 p-3.5">
       <div className="flex items-center gap-2.5">
         <StatusDot status={statusTone(account.status)} />
-        <span className="truncate text-[13px] font-medium text-foreground">{account.name}</span>
+        <span className="min-w-0 truncate text-[13px] font-medium text-foreground">{account.name}</span>
         <Pill className="shrink-0 px-2 py-0 text-[11px]">{spec?.label ?? account.provider}</Pill>
         <div className="ml-auto flex items-center gap-1">
           <StatusPill status={statusTone(account.status)} className="mr-1 hidden w-[74px] justify-center sm:inline-flex">
@@ -136,15 +136,15 @@ export function CloudAccountsModal({ onClose }: { onClose: () => void }) {
           </Button>
         </div>
 
-        <div className="flex min-h-0 flex-1 overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
           {/* Connect form */}
-          <div className="w-[380px] shrink-0 space-y-4 overflow-y-auto border-r border-border p-4">
+          <div className="w-full shrink-0 space-y-4 border-b border-border p-4 md:w-[380px] md:overflow-y-auto md:border-b-0 md:border-r">
             <div className="text-xs font-medium text-foreground">Connect new</div>
             <CloudConnectForm />
           </div>
 
           {/* Connected list */}
-          <div className="flex-1 space-y-2 overflow-y-auto p-4">
+          <div className="flex-1 space-y-2 p-4 md:overflow-y-auto">
             <div className="mb-1 flex items-center justify-between text-xs">
               <span className="font-medium text-foreground">Connected</span>
               <span className="tabular-nums text-[11px] text-fg-subtle">{accounts.length}</span>

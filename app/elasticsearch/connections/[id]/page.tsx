@@ -163,7 +163,7 @@ export default function EsConnectionOverviewPage() {
   const unassigned = toNumber(health.unassigned_shards);
 
   return (
-    <div className="space-y-3 p-6">
+    <div className="space-y-3 p-4 sm:p-6">
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
@@ -247,13 +247,13 @@ export default function EsConnectionOverviewPage() {
         crumbs={[workspaceSlug, "elasticsearch", source?.name ?? sourceId, "indices"]}
         right={indices.length > 0 ? <Meta parts={[`${filtered.length} of ${indices.length}`]} /> : undefined}
       >
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <PanelHeader
             title="Indices"
             meta="every index on this connection, with its own health"
             className="min-w-0 flex-1"
           />
-          <div className="relative w-64 shrink-0">
+          <div className="relative w-full shrink-0 sm:w-64">
             <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
             <Input
               type="search"

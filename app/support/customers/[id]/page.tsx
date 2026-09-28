@@ -56,7 +56,7 @@ export default function SupportCustomerDetailPage({
   };
 
   return (
-    <div className="space-y-3 p-6">
+    <div className="space-y-3 p-4 sm:p-6">
       <QueryState
         isLoading={customer.isLoading}
         isError={customer.isError}
@@ -73,7 +73,7 @@ export default function SupportCustomerDetailPage({
                 <ArrowLeft className="size-3.5" />
                 Customers
               </Link>
-              <div className="mt-2 flex items-center gap-3">
+              <div className="mt-2 flex flex-wrap items-center gap-3">
                 <h1 className="text-2xl font-semibold tracking-tight">{cust.name}</h1>
                 <Pill className={cust.tier === "enterprise" ? "text-foreground" : undefined}>{cust.tier}</Pill>
               </div>

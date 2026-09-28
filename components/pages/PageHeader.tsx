@@ -115,7 +115,7 @@ export function PageHeader({
           disabled={!editable}
           placeholder="Untitled"
           aria-label="Page title"
-          className="min-w-0 flex-1 bg-transparent text-4xl font-semibold tracking-tight text-foreground outline-none placeholder:text-fg-subtle/50 disabled:cursor-default"
+          className="min-w-0 flex-1 bg-transparent text-3xl font-semibold sm:text-4xl tracking-tight text-foreground outline-none placeholder:text-fg-subtle/50 disabled:cursor-default"
         />
 
         <div className="flex shrink-0 items-center gap-1 pt-3">

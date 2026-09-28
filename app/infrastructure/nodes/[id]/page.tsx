@@ -41,7 +41,7 @@ export default function NodeDetailPage() {
   }
 
   return (
-    <div className="space-y-3 p-6">
+    <div className="space-y-3 p-4 sm:p-6">
       {/* breadcrumb — workspace / fleet / node, in the frame's mono voice */}
       <nav className="flex items-center tabular-nums text-xs text-fg-subtle" aria-label="Breadcrumb">
         <span>{workspace?.slug ?? "workspace"}</span>
@@ -50,7 +50,7 @@ export default function NodeDetailPage() {
           fleet
         </Link>
         <span className="px-1.5 text-fg-subtle/60">/</span>
-        <span className="truncate text-muted-foreground">{node?.name ?? "…"}</span>
+        <span className="min-w-0 truncate text-muted-foreground">{node?.name ?? "…"}</span>
       </nav>
 
       <QueryState

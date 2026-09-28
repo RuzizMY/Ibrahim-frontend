@@ -185,7 +185,7 @@ export function DatasetJoinsPanel({ datasetId }: { datasetId: string }) {
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-start justify-between space-y-0">
+      <CardHeader className="flex flex-col items-start justify-between gap-3 space-y-0 sm:flex-row">
         <div>
           <CardTitle className="text-base">Joins</CardTitle>
           <CardDescription>
@@ -327,7 +327,7 @@ export function DatasetJoinsPanel({ datasetId }: { datasetId: string }) {
             <div className="space-y-2">
               <Label className="text-xs">Matching columns</Label>
               {pairs.map((pair, index) => (
-                <div key={index} className="grid grid-cols-[1fr_auto_1fr_auto] items-center gap-2">
+                <div key={index} className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-center gap-2">
                   <ColumnPicker
                     value={pair.left}
                     onChange={(v) => setPairs((prev) => prev.map((p, i) => (i === index ? { ...p, left: v } : p)))}

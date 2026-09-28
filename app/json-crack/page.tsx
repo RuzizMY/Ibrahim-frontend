@@ -554,10 +554,10 @@ export default function JsonCrackPage() {
         }
       >
         <h1 className="sr-only">JSON Crack</h1>
-        <div className="flex min-h-0 flex-1 overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
           {/* ── Input panel ──────────────────────────────────────────────────── */}
           {showInput && (
-            <div className="flex w-72 shrink-0 flex-col border-r border-border bg-card xl:w-80">
+            <div className="flex h-[40vh] w-full shrink-0 flex-col border-b border-border bg-card md:h-auto md:w-72 md:border-b-0 md:border-r xl:w-80">
               <div className="flex shrink-0 items-center justify-between border-b border-border px-3 py-2">
                 <span className="flex items-center gap-2 text-[11px] text-fg-subtle">
                   <Braces className="size-3.5" />
@@ -619,7 +619,7 @@ export default function JsonCrackPage() {
             {/* Toolbar */}
             <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2">
               {/* Search */}
-              <div className="relative w-52">
+              <div className="relative w-40 sm:w-52">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3 -translate-y-1/2 text-fg-subtle" />
                 <Input
                   placeholder="Search keys & values…"

@@ -60,7 +60,7 @@ export function AssistantComposer({
           }}
           disabled={disabled}
           placeholder={placeholder ?? "Ask about a service, a deploy, an alert…"}
-          className="min-h-16 flex-1 bg-elev-3 text-[13px]"
+          className="min-h-16 min-w-0 flex-1 bg-elev-3 text-[13px]"
         />
         {pending && onStop ? (
           <Button onClick={onStop} size="icon" variant="outline" title="Stop generating">

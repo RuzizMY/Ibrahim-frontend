@@ -692,7 +692,7 @@ function DefaultOverview() {
   };
 
   return (
-    <div className="space-y-3 p-6">
+    <div className="space-y-3 p-4 sm:p-6">
       {/* Page header — title, one muted line, live state on the right. */}
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
@@ -781,7 +781,7 @@ function DefaultOverview() {
                 onValueChange={(v) => setFocusId(v ?? null)}
                 disabled={serviceItems.length === 0}
               >
-                <SelectTrigger size="sm" className="h-6 w-[170px] font-sans text-xs">
+                <SelectTrigger size="sm" className="h-6 w-[140px] font-sans text-xs sm:w-[170px]">
                   <SelectValue placeholder="Pick a service" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1251,7 +1251,7 @@ export default function OverviewPage() {
 
   if (chosenId && chosenId !== unavailableId) {
     return (
-      <div className="space-y-3 p-6">
+      <div className="space-y-3 p-4 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
           <div className="min-w-0">
             <h1 className="text-2xl font-semibold tracking-tight">Home</h1>

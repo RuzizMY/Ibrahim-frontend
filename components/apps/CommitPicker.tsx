@@ -225,7 +225,7 @@ export function CommitPickerDialog({
       <DialogContent className="sm:max-w-2xl p-0">
         <DialogTitle className="sr-only">Reference a commit</DialogTitle>
 
-        <div className="flex h-9 items-center gap-1 border-b border-border px-3 text-xs text-fg-subtle">
+        <div className="flex h-9 min-w-0 items-center gap-1 overflow-hidden border-b border-border px-3 text-xs text-fg-subtle">
           <button
             type="button"
             onClick={() => {
@@ -242,7 +242,7 @@ export function CommitPickerDialog({
               <button
                 type="button"
                 onClick={() => goto("branch")}
-                className={cn("rounded px-1 py-0.5 transition-colors", step === "commit" ? "hover:bg-elev-3 hover:text-foreground" : "text-muted-foreground")}
+                className={cn("min-w-0 truncate rounded px-1 py-0.5 transition-colors", step === "commit" ? "hover:bg-elev-3 hover:text-foreground" : "text-muted-foreground")}
               >
                 {app.name}
               </button>
@@ -251,7 +251,7 @@ export function CommitPickerDialog({
           {step === "commit" && branch && (
             <>
               <ChevronRight className="size-3 text-fg-subtle/60" />
-              <span className="px-1 py-0.5 text-muted-foreground">{branch}</span>
+              <span className="min-w-0 truncate px-1 py-0.5 text-muted-foreground">{branch}</span>
             </>
           )}
         </div>

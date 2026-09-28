@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Loader2 } from "lucide-react";
+import { Bell, Check, Loader2, Menu } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { KillSwitchIndicator } from "@/components/remediation/KillSwitch";
@@ -41,6 +41,7 @@ export function Topbar() {
   const logout = useLogout();
   const assistantOpen = useLayoutStore((s) => s.isAssistantDockOpen);
   const toggleAssistant = useLayoutStore((s) => s.toggleAssistantDock);
+  const setMobileNavOpen = useLayoutStore((s) => s.setMobileNavOpen);
 
   const handleLogout = async () => {
     await logout.mutateAsync();
@@ -48,8 +49,18 @@ export function Topbar() {
   };
 
   return (
-    <header className="app-type flex h-14 shrink-0 items-center justify-between gap-4 bg-transparent px-4 lg:px-6">
-      <div className="flex items-center gap-4 flex-1">
+    <header className="app-type flex h-14 shrink-0 items-center justify-between gap-2 bg-transparent px-3 sm:gap-4 sm:px-4 lg:px-6">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-4 md:flex-1">
+        <Button
+          variant="ghost"
+          size="icon"
+          title="Open menu"
+          aria-label="Open menu"
+          onClick={() => setMobileNavOpen(true)}
+          className="h-8 w-8 text-muted-foreground hover:bg-elev-3 hover:text-foreground md:hidden"
+        >
+          <Menu className="size-5" />
+        </Button>
         <div className="w-48 hidden md:block">
           <Select
             value={activeWorkspaceId ?? null}
@@ -69,7 +80,7 @@ export function Topbar() {
         </div>
       </div>
 
-      <div className="flex items-center gap-2 flex-1 justify-end">
+      <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2">
         {/* PLAN_2 §2.6: only rendered while automated actuation is halted, so its
             presence is the signal — an always-on "actuation: live" chip would be noise. */}
         <KillSwitchIndicator />
@@ -102,7 +113,7 @@ export function Topbar() {
 
         <ThemeToggle />
 
-        <Button variant="ghost" size="icon" className="relative h-8 w-8 text-fg-subtle hover:bg-elev-3 hover:text-foreground">
+        <Button variant="ghost" size="icon" className="relative hidden h-8 w-8 text-fg-subtle hover:bg-elev-3 hover:text-foreground sm:inline-flex">
           <Bell className="size-4" />
           <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-error ring-2 ring-background"></span>
         </Button>
@@ -125,6 +136,19 @@ export function Topbar() {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            {/* The topbar's workspace picker is hidden below `md`; the switch lives here instead. */}
+            {workspaces.length > 1 && (
+              <div className="md:hidden">
+                <DropdownMenuLabel className="text-xs font-normal text-fg-subtle">Workspace</DropdownMenuLabel>
+                {workspaces.map((ws) => (
+                  <DropdownMenuItem key={ws.id} onClick={() => switchWorkspace(ws.id)}>
+                    <span className="truncate">{ws.name}</span>
+                    {ws.id === activeWorkspaceId && <Check className="ml-auto h-3.5 w-3.5" />}
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator />
+              </div>
+            )}
             <DropdownMenuItem onClick={() => router.push("/settings")}>Settings</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleLogout} disabled={logout.isPending}>

@@ -201,7 +201,7 @@ export function EnvVarEditor({
                 value={draft.key}
                 placeholder="DATABASE_URL"
                 className={cn(
-                  "w-56 font-mono text-xs",
+                  "w-full font-mono text-xs sm:w-56",
                   draft.key.trim() && !KEY_RE.test(draft.key.trim()) && "border-error",
                 )}
                 onChange={(e) => update(index, { key: e.target.value })}

@@ -196,7 +196,7 @@ function EvidenceEntry({ evidence }: { evidence: SupportCaseEvidence }) {
               </p>
               <div className={`max-h-48 space-y-1 overflow-y-auto ${RAW}`}>
                 {errors.map((e, i) => (
-                  <div key={i}>
+                  <div key={i} className="break-all">
                     <span className="text-error">{e.message}</span>
                     {e.source && (
                       <span className="text-fg-subtle">

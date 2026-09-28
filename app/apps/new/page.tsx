@@ -330,7 +330,7 @@ export default function NewApplicationPage() {
     : "Nowhere to deploy yet — pick where and how it runs";
 
   return (
-    <div className="p-6 space-y-6 max-w-3xl">
+    <div className="p-4 sm:p-6 space-y-6 max-w-3xl">
       <Link
         href="/apps"
         className="inline-flex items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"
@@ -880,10 +880,10 @@ function DetectionCard({
   if (error) {
     return (
       <Widget>
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-start gap-2 text-[13px] text-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-2 text-[13px] text-foreground">
             <TriangleAlert className="mt-0.5 size-4 shrink-0 text-error" />
-            <span>We could not read {repo}: {error}</span>
+            <span className="min-w-0 break-words">We could not read {repo}: {error}</span>
           </div>
           <Button size="sm" variant="outline" onClick={onRetry}>
             Try again

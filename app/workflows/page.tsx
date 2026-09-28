@@ -185,7 +185,7 @@ export default function WorkflowsPage() {
   const ws = workspace?.slug ?? "workspace";
 
   return (
-    <div className="flex h-full flex-1 flex-col space-y-6 overflow-y-auto p-6">
+    <div className="flex h-full flex-1 flex-col space-y-6 overflow-y-auto p-4 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Eyebrow>automation · workflows</Eyebrow>
@@ -303,7 +303,7 @@ export default function WorkflowsPage() {
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-2 pl-[86px] md:pl-0">
+                      <div className="flex min-w-0 shrink-0 items-center gap-2 overflow-x-auto pl-[86px] md:pl-0">
                         <span className="hidden text-[11px] text-fg-subtle lg:inline">Last runs</span>
                         <RunStrip
                           runs={strips.data?.items?.[workflow.id] ?? []}
@@ -311,7 +311,7 @@ export default function WorkflowsPage() {
                         />
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-1 pl-[86px] md:pl-0">
+                      <div className="flex shrink-0 flex-wrap items-center gap-1 pl-[86px] md:pl-0">
                         <Button
                           variant="ghost"
                           size="sm"

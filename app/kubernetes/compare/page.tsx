@@ -98,7 +98,7 @@ function CompareView() {
   );
 
   return (
-    <div className="space-y-3 p-6">
+    <div className="space-y-3 p-4 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
           <Eyebrow>platform · kubernetes</Eyebrow>

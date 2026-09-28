@@ -164,7 +164,7 @@ export default function ApplicationsPage() {
     visible === total ? `${total} ${noun}` : `${visible} of ${total} shown`;
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 sm:p-6 space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -175,7 +175,7 @@ export default function ApplicationsPage() {
             third-party services. For software you deploy yourself, see My Apps.
           </p>
         </div>
-        <div className="relative w-64">
+        <div className="relative w-full sm:w-64">
           <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
           <Input
             placeholder="Search applications…"

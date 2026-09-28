@@ -172,7 +172,7 @@ export function CachePanel({
 
         {/* Save bar — only present when there is something to save */}
         {dirty.length > 0 && (
-          <div className="surface-highlight sticky bottom-4 flex items-center justify-between gap-4 rounded-lg border border-border-strong bg-card px-4 py-3">
+          <div className="surface-highlight sticky bottom-4 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border-strong bg-card px-4 py-3">
             <span className="tabular-nums text-[13px] text-foreground">
               {dirty.length} unsaved change{dirty.length === 1 ? "" : "s"}
               {risky.length > 0 && (
@@ -269,7 +269,7 @@ function SettingRow({
   const locked = setting.readOnly || !setting.editable;
 
   return (
-    <div className="flex items-start justify-between gap-6 py-3">
+    <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <span className="text-[13px] text-foreground">{setting.label}</span>
@@ -289,7 +289,7 @@ function SettingRow({
         )}
       </div>
 
-      <div className="shrink-0 w-56">
+      <div className="w-full shrink-0 sm:w-56">
         {locked ? (
           <p className="truncate text-right text-xs text-muted-foreground">{String(setting.value ?? "—")}</p>
         ) : setting.kind === "toggle" ? (

@@ -35,7 +35,7 @@ export default function PageDetailRoute({ params }: { params: Promise<{ pageId: 
 
   if (isLoading || blocksLoading) {
     return (
-      <div className="w-full space-y-4 px-12 py-10">
+      <div className="w-full space-y-4 px-4 py-10 sm:px-8 lg:px-12">
         <div className="h-10 w-2/3 animate-pulse rounded bg-elev-2" />
         <div className="h-64 animate-pulse rounded-lg bg-elev-2" />
       </div>
@@ -44,7 +44,7 @@ export default function PageDetailRoute({ params }: { params: Promise<{ pageId: 
 
   if (error || !page) {
     return (
-      <div className="p-6">
+      <div className="p-4 sm:p-6">
         <EmptyState
           className="py-24"
           icon={<FileQuestion />}
@@ -68,7 +68,7 @@ export default function PageDetailRoute({ params }: { params: Promise<{ pageId: 
 
       {/* full-bleed cover above, full-width content below — blocks use the
           whole viewport rather than a centred reading column */}
-      <div className="w-full px-12 pt-6">
+      <div className="w-full px-4 pt-6 sm:px-8 lg:px-12">
         <PageHeader page={page} editable={editable} onCoverChange={setCover} />
 
         {lookup?.row && (

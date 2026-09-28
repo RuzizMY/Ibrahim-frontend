@@ -41,7 +41,7 @@ export function BulkActionBar({ searching }: { searching: boolean }) {
     <div
       role="toolbar"
       aria-label="Bulk actions"
-      className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1 rounded-xl border border-border bg-popover px-2 py-1.5 text-sm text-popover-foreground shadow-xl"
+      className="fixed bottom-6 left-1/2 z-50 flex max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1 rounded-xl border border-border bg-popover px-2 py-1.5 text-sm text-popover-foreground shadow-xl"
     >
       <span className="px-2 font-medium tabular-nums">
         {selection.all ? `All ${count} matching` : `${count} selected`}

@@ -207,7 +207,7 @@ export default function DataSourcesPage() {
   const visible = statusFilter === "all" ? sources : sources.filter((s) => s.status === statusFilter);
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 sm:p-6 space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Eyebrow>platform · connectors</Eyebrow>

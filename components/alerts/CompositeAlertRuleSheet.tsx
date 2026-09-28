@@ -189,7 +189,7 @@ export function CompositeAlertRuleSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-2xl data-[side=right]:sm:max-w-2xl">
-        <SheetHeader className="border-b border-border px-6 py-4 pr-12">
+        <SheetHeader className="border-b border-border py-4 pl-4 pr-12 sm:pl-6">
           <SheetTitle>{rule ? "Edit composite rule" : "New composite rule"}</SheetTitle>
           <SheetDescription>
             Fires when all — or any — of the rules you pick are firing. It watches their state, so it reacts as
@@ -197,7 +197,7 @@ export function CompositeAlertRuleSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="grid flex-1 content-start gap-3 overflow-y-auto px-6 py-4">
+        <div className="grid flex-1 content-start gap-3 overflow-y-auto px-4 py-4 sm:px-6">
           <div className={sectionCls}>
             <RuleSectionHeader
               title="Rule"
@@ -234,7 +234,7 @@ export function CompositeAlertRuleSheet({
 
             <div className={fieldCls}>
               <Label className={lblCls}>Fire when</Label>
-              <div className="inline-flex gap-1 rounded-md border border-border bg-card p-0.5">
+              <div className="inline-flex flex-wrap gap-1 rounded-md border border-border bg-card p-0.5">
                 {(
                   [
                     ["and", "All of them are firing"],
@@ -340,7 +340,7 @@ export function CompositeAlertRuleSheet({
             autoResolveLabel="Auto-resolve when the combination stops holding"
           />
 
-          <div className="flex items-center gap-2 text-[11px] text-fg-subtle">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-fg-subtle">
             <Layers className="size-3.5 text-fg-subtle" />
             Tagged
             <Pill className="tabular-nums text-[11px]">composite={draft.op}</Pill>
@@ -348,7 +348,7 @@ export function CompositeAlertRuleSheet({
           </div>
         </div>
 
-        <SheetFooter className="flex-row justify-end gap-2 border-t border-border px-6 py-4">
+        <SheetFooter className="flex-row justify-end gap-2 border-t border-border px-4 py-4 sm:px-6">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>

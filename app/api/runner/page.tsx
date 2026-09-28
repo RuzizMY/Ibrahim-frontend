@@ -360,7 +360,7 @@ export default function ApiRunnerPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="max-w-5xl space-y-6 p-6">
+      <div className="max-w-5xl space-y-6 p-4 sm:p-6">
 
         {/* Header */}
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -407,9 +407,9 @@ export default function ApiRunnerPage() {
                 <p className="text-xs font-medium text-foreground">Endpoint</p>
                 <p className="text-[11px] text-fg-subtle">Pick the request to hammer.</p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Select value={activeColId} onValueChange={(v) => selectCollection(v ?? "")}>
-                  <SelectTrigger className="h-8 text-xs w-48"><SelectValue placeholder="Collection" /></SelectTrigger>
+                  <SelectTrigger className="h-8 text-xs w-full sm:w-48"><SelectValue placeholder="Collection" /></SelectTrigger>
                   <SelectContent>
                     {collections.map((c) => (
                       <SelectItem key={c.id} value={c.id} className="text-xs">{c.name}</SelectItem>
@@ -417,7 +417,7 @@ export default function ApiRunnerPage() {
                   </SelectContent>
                 </Select>
                 <Select value={activeReqId} onValueChange={(v) => selectRequest(v ?? "")}>
-                  <SelectTrigger className="h-8 text-xs w-56"><SelectValue placeholder="Request" /></SelectTrigger>
+                  <SelectTrigger className="h-8 text-xs w-full sm:w-56"><SelectValue placeholder="Request" /></SelectTrigger>
                   <SelectContent>
                     {entries.map(({ req, folder }) => (
                       <SelectItem key={req.id} value={req.id} className="text-xs">
@@ -493,7 +493,7 @@ export default function ApiRunnerPage() {
                   </p>
                 )}
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5" onClick={() => setDataOpen((o) => !o)}>
                     <Table2 className="size-3.5" /> Bulk data
                   </Button>
@@ -772,7 +772,7 @@ function KVEditor({
                 onChange={(e) => patch(i, { key: e.target.value })}
                 disabled={disabled}
                 placeholder="key"
-                className="h-7 w-44 text-xs"
+                className="h-7 w-28 text-xs sm:w-44"
               />
               <Input
                 value={row.value}

@@ -9,7 +9,7 @@
 // "which Deployment owns this crashing pod" is usually the real question.
 
 import { useState } from "react";
-import { Loader2, RefreshCw, TerminalSquare } from "lucide-react";
+import { FilePen, Loader2, RefreshCw, TerminalSquare } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { Meta, Panel } from "@/components/ops";
@@ -27,6 +27,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useK8sEvents, useK8sLogs, useK8sOwners, useK8sResource } from "@/hooks/api/useK8s";
 import type { K8sVerb, PodContainerSummary, ResourceSummary } from "@/lib/api/endpoints/k8s";
 import { cn } from "@/lib/utils";
+import { EditObjectDialog, type OpenObjectTarget } from "./ApplyManifestDialog";
 import { OperationDialog, verbsForKind, type OperationTarget } from "./OperationDialog";
 import { relTime, StatusBadge } from "./shared";
 
@@ -56,7 +57,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-1 text-xs">
       <span className="text-[11px] text-fg-subtle">{label}</span>
-      <span className="truncate text-right tabular-nums text-foreground">{value ?? "—"}</span>
+      <span className="min-w-0 truncate text-right tabular-nums text-foreground">{value ?? "—"}</span>
     </div>
   );
 }
@@ -142,6 +143,7 @@ function LogsTab({ clusterId, namespace, pod, containers }: { clusterId: string;
 
 export function ResourceDetailPanel({ clusterId, kind, namespace, name, onNavigate, onOpenShell }: Props) {
   const [operation, setOperation] = useState<OperationTarget | null>(null);
+  const [editing, setEditing] = useState<OpenObjectTarget | null>(null);
   const detail = useK8sResource(clusterId, kind, namespace, name);
   const owners = useK8sOwners(clusterId, kind, namespace, name, Boolean(namespace));
   const events = useK8sEvents(
@@ -196,6 +198,17 @@ export function ResourceDetailPanel({ clusterId, kind, namespace, name, onNaviga
                   {VERB_LABEL[verb]}
                 </Button>
               ))}
+              {/* events are the cluster's record, not something an operator edits */}
+              {kind !== "events" && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditing({ kind, namespace: summary.namespace ?? "", name: summary.name })}
+                >
+                  <FilePen className="mr-1.5 size-3.5" />
+                  Edit YAML
+                </Button>
+              )}
               {isPod && onOpenShell && (
                 <Button
                   variant="outline"
@@ -300,6 +313,7 @@ export function ResourceDetailPanel({ clusterId, kind, namespace, name, onNaviga
       </QueryState>
 
       <OperationDialog clusterId={clusterId} target={operation} onClose={() => setOperation(null)} />
+      <EditObjectDialog clusterId={clusterId} target={editing} onClose={() => setEditing(null)} />
     </div>
   );
 }

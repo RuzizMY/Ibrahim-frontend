@@ -37,7 +37,7 @@ export function WebhookUrlField({
           value={url}
           onFocus={(e) => e.currentTarget.select()}
           title={`POST here to start a run — ${url}`}
-          className="h-7 w-64 text-[11px]"
+          className="h-7 w-44 text-[11px] sm:w-64"
         />
         <Button
           variant="ghost"

@@ -458,7 +458,7 @@ function DatasetForm({
       </DialogHeader>
 
       <div className="-mr-1 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
-        <div className="grid gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {[
             { value: "connection", label: "Connection", icon: Database },
             { value: "file", label: "Upload", icon: Upload },
@@ -1011,7 +1011,7 @@ function DatasetForm({
                   key={field.key}
                   className="flex items-center gap-2 rounded-md border border-border bg-elev-2 p-2"
                 >
-                  <span className="w-40 shrink-0 truncate text-xs text-muted-foreground">
+                  <span className="w-24 shrink-0 truncate text-xs text-muted-foreground sm:w-40">
                     {field.key}
                   </span>
                   <Input
@@ -1025,6 +1025,7 @@ function DatasetForm({
                         key={kind}
                         type="button"
                         onClick={() => setField(field.key, { kind })}
+                        title={kind}
                         className={cn(
                           "flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 text-[11px] transition-colors duration-200",
                           field.kind === kind
@@ -1037,7 +1038,7 @@ function DatasetForm({
                         ) : (
                           <Tag className="size-3" />
                         )}
-                        {kind}
+                        <span className="hidden sm:inline">{kind}</span>
                       </button>
                     ))}
                   </div>

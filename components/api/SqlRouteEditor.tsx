@@ -380,7 +380,7 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
     <>
       {/* ── Query ── */}
       <Panel>
-          <div className="flex items-start justify-between gap-4">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="space-y-1.5">
               <div className="flex items-center gap-2 text-xs font-medium text-foreground">
                 <DatabaseZap className="size-4 text-fg-subtle" />
@@ -412,7 +412,7 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
         <div className="mt-4 space-y-4">
           <Field label="Data source">
             <Select value={datasourceId} onValueChange={(v) => setSql({ datasourceId: v ?? "" })}>
-              <SelectTrigger className="h-8 text-xs w-72">
+              <SelectTrigger className="h-8 text-xs w-full sm:w-72">
                 <SelectValue placeholder={sqlSources.length ? "Select a SQL source" : "No SQL sources connected"} />
               </SelectTrigger>
               <SelectContent>
@@ -459,7 +459,7 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
             ) : (
               <>
                 {params.map((p, i) => (
-                  <div key={p.name} className="flex items-center gap-2">
+                  <div key={p.name} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                     <span className="inline-flex h-7 w-32 shrink-0 items-center truncate rounded-md border border-border bg-elev-3 px-2 text-[11px] text-foreground">
                       {p.name}
                     </span>
@@ -483,7 +483,7 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
                       value={p.example}
                       onChange={(e) => patchParam(i, { example: e.target.value })}
                       placeholder="test value"
-                      className="h-7 text-xs flex-1"
+                      className="h-7 text-xs flex-1 min-w-32 sm:min-w-0"
                       spellCheck={false}
                     />
                     <label className="flex shrink-0 cursor-pointer select-none items-center gap-1 text-[11px] text-fg-subtle">
@@ -762,7 +762,7 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
               </div>
 
               {deployed && (
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {[
                     { label: "Requests 24h", value: statsQ.data?.requests24h },
                     { label: "p95", value: statsQ.data ? `${statsQ.data.p95Ms}ms` : undefined },

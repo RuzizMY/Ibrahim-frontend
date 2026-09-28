@@ -92,7 +92,7 @@ export default function DatasetsPage() {
   const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Eyebrow>analytics · datasets</Eyebrow>
@@ -101,7 +101,7 @@ export default function DatasetsPage() {
             Registry for data assets, source queries, immutable versions, quality and lineage.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link href="/data-sources">
             <Button variant="outline" size="sm">
               <Database className="size-3.5" />
@@ -135,7 +135,7 @@ export default function DatasetsPage() {
           emptyAction={<NewDatasetButton />}
           onRetry={() => datasetsQuery.refetch()}
         >
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             {datasets.map((dataset) => (
               <DatasetCard
                 key={dataset.id}

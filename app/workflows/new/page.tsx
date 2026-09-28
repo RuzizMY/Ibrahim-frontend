@@ -109,7 +109,7 @@ export default function NewWorkflowPage() {
   };
 
   return (
-    <div className="flex h-full flex-1 flex-col space-y-6 overflow-y-auto p-6">
+    <div className="flex h-full flex-1 flex-col space-y-6 overflow-y-auto p-4 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Link
@@ -133,7 +133,7 @@ export default function NewWorkflowPage() {
 
       {/* W9: describe it — the model writes the graph, the engine validates it. */}
       <div className="max-w-5xl">
-        <div className="mb-3 flex items-center gap-2">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
           <Sparkles className="size-4 text-fg-subtle" />
           <h2 className="text-sm font-semibold">Describe it</h2>
           <span className="text-[11px] text-fg-subtle">

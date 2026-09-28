@@ -240,7 +240,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
       : null;
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <Link
         href={`/apps/${id}`}
         className="inline-flex items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"
@@ -258,7 +258,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
         </div>
         {environments.length > 0 && (
           <FilterChips
-            className="border-b-0 p-0 sm:p-0"
+            className="flex-wrap border-b-0 p-0 sm:p-0"
             options={environments.map((env) => ({ value: env.id, label: env.name }))}
             value={environmentId ?? view?.approval?.environmentId ?? ""}
             onChange={(v) => setEnvironmentId(v)}
@@ -276,7 +276,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
           <div className="space-y-6">
             {/* §11 — the four templates */}
             <section className="space-y-3">
-              <div className="flex items-center justify-between gap-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
                 <span className="font-medium text-foreground">How this application ships</span>
                 <span className="text-[11px] text-fg-subtle">Pick the amount of ceremony the release needs</span>
               </div>

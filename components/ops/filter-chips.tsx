@@ -21,7 +21,7 @@ export function FilterChips<T extends string>({
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-center gap-1.5 border-b border-border px-3 py-2.5 sm:px-4", className)}>
+    <div className={cn("flex flex-wrap items-center gap-1.5 border-b border-border px-3 py-2.5 sm:px-4", className)}>
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -40,7 +40,7 @@ export function FilterChips<T extends string>({
           </button>
         );
       })}
-      {right && <div className="ml-auto flex items-center gap-2">{right}</div>}
+      {right && <div className="ml-auto flex flex-wrap items-center gap-2">{right}</div>}
     </div>
   );
 }

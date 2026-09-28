@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { openStream } from "@/lib/api/realtime";
 import type {
+  ApplyManifestInput,
   BulkInput,
   CreateBindingInput,
   CreateClusterInput,
@@ -220,6 +221,42 @@ export function useK8sOperations(query?: Parameters<typeof api.k8s.operations>[0
   return useQuery({
     queryKey: queryKeys.k8sOperations(query),
     queryFn: () => api.k8s.operations(query),
+  });
+}
+
+/**
+ * Manifest apply / YAML edit / delete -f. A preview (`dryRun: true`) changes
+ * nothing, so only a real write invalidates — the lists it could have moved,
+ * the object reads, and the operations log it was recorded in.
+ */
+export function useK8sApply(clusterId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ApplyManifestInput) => api.k8s.ops.apply(clusterId, input),
+    onSuccess: (_data, input) => {
+      if (input.dryRun !== false) return;
+      qc.invalidateQueries({
+        predicate: (q) =>
+          ["k8s-resources", "k8s-resource", "k8s-events"].includes(String(q.queryKey[0])) &&
+          q.queryKey[2] === clusterId,
+      });
+      qc.invalidateQueries({ queryKey: queryKeys.k8sOverview(clusterId) });
+      qc.invalidateQueries({ queryKey: queryKeys.k8sOperations() });
+    },
+  });
+}
+
+/** The object as editable YAML. Never cached across opens — a stale buffer is a guaranteed conflict. */
+export function useK8sEditable(
+  clusterId: string,
+  target: { kind: string; namespace: string; name: string } | null,
+) {
+  return useQuery({
+    queryKey: queryKeys.k8sEditable(clusterId, target?.kind ?? "", target?.namespace ?? "", target?.name ?? ""),
+    queryFn: () => api.k8s.ops.editable(clusterId, target!),
+    enabled: !!clusterId && !!target,
+    staleTime: 0,
+    gcTime: 0,
   });
 }
 

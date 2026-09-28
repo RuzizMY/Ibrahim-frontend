@@ -301,7 +301,7 @@ export default function ObjectStoragePage() {
   );
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Eyebrow>analytics · object storage</Eyebrow>

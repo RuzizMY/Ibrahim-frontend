@@ -105,7 +105,7 @@ export function RuleSectionHeader({
   icon?: ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-3">
+    <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         <p className="flex items-center gap-2 text-[13px] font-medium text-foreground">
           {icon && <span className="shrink-0 text-fg-subtle [&_svg]:size-4">{icon}</span>}
@@ -255,8 +255,8 @@ export function RuleIdentityFields({
 }) {
   return (
     <>
-      <div className="grid grid-cols-3 gap-4">
-        <div className={cn(fieldCls, "col-span-2")}>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className={cn(fieldCls, "sm:col-span-2")}>
           <Label className={lblCls}>Rule name</Label>
           <Input
             className="text-[13px]"
@@ -362,7 +362,7 @@ export function RuleThresholdFields({
             </span>
           </label>
           {draft.warningEnabled && (
-            <div className="flex items-center gap-2 pl-6">
+            <div className="flex flex-wrap items-center gap-2 pl-6">
               <span className="tabular-nums text-xs text-muted-foreground">at {draft.operator}</span>
               <Input
                 className="h-8 w-32 tabular-nums text-xs"
@@ -603,9 +603,9 @@ export function RuleNotifyEditor({
               </Button>
             </div>
 
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className={eyebrowCls}>Message</span>
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 <Select
                   // stays empty: picking a preset writes the template rather
                   // than selecting a value
@@ -690,7 +690,7 @@ export function RuleNotifyEditor({
                         <button
                           key={v.path}
                           type="button"
-                          className="grid w-full grid-cols-[10rem_1fr_auto] items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-elev-3"
+                          className="grid w-full grid-cols-1 items-center gap-x-2 gap-y-0.5 rounded-md sm:grid-cols-[10rem_1fr_auto] sm:gap-2 px-1.5 py-1 text-left transition-colors hover:bg-elev-3"
                           onClick={() => insertVar(i, v.path)}
                           title={`Insert {{${v.path}}}`}
                         >
@@ -698,7 +698,7 @@ export function RuleNotifyEditor({
                           <span className="truncate text-[11px] text-muted-foreground">
                             {v.description}
                           </span>
-                          <span className="max-w-[8rem] truncate tabular-nums text-[11px] text-fg-subtle">
+                          <span className="hidden max-w-[8rem] truncate tabular-nums text-[11px] text-fg-subtle sm:block">
                             {v.sample}
                           </span>
                         </button>
@@ -804,7 +804,7 @@ export function RuleBehaviourEditor({
 
       {draft.escalationEnabled && (
         <div className="space-y-2 border-l border-border pl-5 ml-1.5">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Label className={lblCls}>After</Label>
             <Input
               className="h-8 w-20 tabular-nums text-xs"

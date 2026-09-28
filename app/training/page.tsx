@@ -36,7 +36,7 @@ export default function TrainingJobsPage() {
   const modelsWithTraining = models.filter((model) => model.registry?.lineage?.trainingJobId).length;
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Eyebrow>ml · training</Eyebrow>

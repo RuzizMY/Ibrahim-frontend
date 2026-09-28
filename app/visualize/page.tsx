@@ -328,7 +328,7 @@ function MockGallery() {
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-base font-semibold">Mock data</h2>
           <StatusPill status="warn">sample</StatusPill>
         </div>
@@ -337,7 +337,7 @@ function MockGallery() {
           heatmap, and relationship graphs — drawn from static seed data.
         </p>
       </div>
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         {mockTemplates.map((viz) => (
           <MockTemplateCard key={viz.id} viz={viz} />
         ))}
@@ -364,7 +364,7 @@ export default function VisualizePage() {
   };
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Eyebrow>analytics · visualize</Eyebrow>
@@ -373,7 +373,7 @@ export default function VisualizePage() {
             Build charts from any connected source, compare metrics, and map relationships.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="outline" onClick={() => router.push("/visualize/graph")}>
             <GitFork className="size-3.5" />
             Relationship graph
@@ -394,7 +394,7 @@ export default function VisualizePage() {
         emptyTitle="No visualizations yet"
         onRetry={() => query.refetch()}
       >
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {items.map((viz) => (
             <VizCard key={viz.id} viz={viz} onDelete={handleDelete} />
           ))}

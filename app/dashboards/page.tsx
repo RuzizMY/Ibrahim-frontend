@@ -226,7 +226,7 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
     // live here for the life of the view. None of it is saved: a reload puts the
     // dashboard back the way its author arranged it.
     <DashboardInteractionProvider filters={editor.filters}>
-    <div className="space-y-5 p-6">
+    <div className="space-y-5 p-4 sm:p-6">
       <QueryState
         isLoading={query.isLoading}
         isError={query.isError}
@@ -565,7 +565,7 @@ function DashboardList({ onOpen }: { onOpen: (id: string) => void }) {
   const items = query.data?.items ?? [];
 
   return (
-    <div className="space-y-5 p-6">
+    <div className="space-y-5 p-4 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Eyebrow>analytics · dashboards</Eyebrow>
@@ -592,7 +592,7 @@ function DashboardList({ onOpen }: { onOpen: (id: string) => void }) {
         emptyText="Create a dashboard to start assembling panels."
         onRetry={() => query.refetch()}
       >
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
           {items.map((d) => {
             const isFirstPage = firstPage.firstPageId === d.id;
             return (

@@ -717,7 +717,7 @@ function Stage({
 export function AddDataEmptyState() {
   const [open, setOpen] = useState(false);
   return (
-    <div className="relative flex h-full flex-col items-center justify-center overflow-hidden p-6 text-center">
+    <div className="relative flex h-full flex-col items-center justify-center overflow-hidden p-4 text-center sm:p-6">
       <div aria-hidden className="grid-backdrop pointer-events-none absolute inset-0" />
       <div className="relative flex flex-col items-center gap-4">
         <Radio className="size-6 text-fg-subtle" />

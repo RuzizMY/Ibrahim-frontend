@@ -507,7 +507,7 @@ LIMIT 100;`);
   };
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 items-start gap-2">
           <Button variant="ghost" size="icon" className="-ml-2 mt-4" onClick={() => router.push("/visualize")}>
@@ -533,7 +533,7 @@ LIMIT 100;`);
         </Button>
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         {/* ── Config ── */}
         <Frame
           className="h-fit lg:col-span-1"
@@ -806,7 +806,7 @@ LIMIT 100;`);
 
             {isPlatform ? null : isGraph ? (
               <Panel title="Edges">
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label className="text-[11px] font-normal text-fg-subtle">Source node</Label>
                     <Select value={graphSource} onValueChange={(v) => setGraphSource(v ?? "")}>

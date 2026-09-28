@@ -577,7 +577,7 @@ function AgentCredentialPanel({ node }: { node: InfraNode }) {
             already revoked.
           </p>
           <div className="flex items-center gap-2">
-            <code className="flex-1 overflow-x-auto rounded-md border border-border bg-card px-2 py-1.5 font-mono text-xs text-muted-foreground">
+            <code className="min-w-0 flex-1 overflow-x-auto rounded-md border border-border bg-card px-2 py-1.5 font-mono text-xs text-muted-foreground">
               {issuedToken}
             </code>
             <Button

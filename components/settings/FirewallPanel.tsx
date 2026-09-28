@@ -96,7 +96,7 @@ export function FirewallPanel() {
   };
 
   return (
-    <div className="space-y-3 p-6">
+    <div className="space-y-3 p-4 sm:p-6">
       <div className="grid gap-3 sm:grid-cols-3">
         <KpiTile label="Requests blocked" value={totalHits.toLocaleString()} status={totalHits > 0 ? "error" : "neutral"} />
         <KpiTile label="Active rules" value={activeCount} unit={`/ ${rules.length}`} status={activeCount > 0 ? "ok" : "neutral"} />

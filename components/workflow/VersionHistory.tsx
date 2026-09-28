@@ -60,8 +60,8 @@ export function VersionHistory({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid min-h-[22rem] grid-cols-[220px_1fr] gap-3">
-          <div className="max-h-[26rem] space-y-0.5 overflow-y-auto pr-1">
+        <div className="grid min-h-[22rem] grid-cols-1 gap-3 sm:grid-cols-[220px_1fr]">
+          <div className="max-h-48 space-y-0.5 sm:max-h-[26rem] overflow-y-auto pr-1">
             {versions.isLoading && (
               <div className="flex items-center gap-2 p-2 text-xs text-fg-subtle">
                 <Loader2 className="size-3.5 animate-spin" /> Loading…

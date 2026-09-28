@@ -706,9 +706,9 @@ export default function StateMachinesPage() {
         crumbs={["state machines", machineName || "untitled"]}
         right={<Meta parts={[`${nodes.length} states`, `${edges.length} transitions`]} />}
       >
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
       {/* Machines list rail */}
-      <div className="flex w-56 shrink-0 flex-col border-r border-border">
+      <div className="flex max-h-56 w-full shrink-0 flex-col border-b border-r border-border md:max-h-none md:w-56 md:border-b-0">
         <div className="flex h-11 shrink-0 items-center justify-between border-b border-border px-3">
           <span className="text-xs font-medium text-foreground">Machines</span>
           <Button variant="ghost" size="icon-sm" onClick={startNewMachine} title="New machine">
@@ -764,15 +764,15 @@ export default function StateMachinesPage() {
       </div>
 
       {/* Editor column */}
-      <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+      <div className="flex flex-none flex-col min-h-0 md:flex-1 md:overflow-hidden">
       {/* Header */}
-      <div className="flex h-11 shrink-0 items-center justify-between gap-4 border-b border-border px-3">
+      <div className="flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border px-3 py-2 lg:h-11 lg:flex-nowrap lg:py-0">
         <div className="flex min-w-0 items-center gap-2.5">
           <GitFork className="size-4 shrink-0 text-fg-subtle" />
           <Input
             value={machineName}
             onChange={(e) => setMachineName(e.target.value)}
-            className="h-8 w-56 font-medium"
+            className="h-8 w-40 font-medium sm:w-56"
           />
           {simulating && (
             <StatusPill status="deploy" className="gap-1.5">
@@ -781,7 +781,7 @@ export default function StateMachinesPage() {
             </StatusPill>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 lg:flex-nowrap">
           {simulating ? (
             <Button variant="outline" size="sm" onClick={stopSimulation}>
               <Square className="mr-2 size-3.5" />
@@ -863,10 +863,10 @@ export default function StateMachinesPage() {
         </div>
       )}
 
-      <div className="flex-1 flex flex-col min-h-0">
-        <div className={cn("flex min-h-0", designingWorkflow ? "h-[55%]" : "flex-1")}>
+      <div className="flex flex-col min-h-0 md:flex-1">
+        <div className={cn("flex min-h-0 flex-col md:flex-row", designingWorkflow ? "md:h-[55%]" : "md:flex-1")}>
         {/* Canvas */}
-        <div className="flex-1 min-w-0 relative">
+        <div className="relative h-[60vh] min-w-0 flex-none md:h-auto md:flex-1">
           <ReactFlow
             nodes={displayNodes}
             edges={displayEdges}
@@ -898,7 +898,7 @@ export default function StateMachinesPage() {
 
           {/* Simulation overlay — driven by real machine instances */}
           {simulating && (
-            <div className="surface-highlight absolute bottom-4 left-4 flex max-h-[26rem] w-[26rem] flex-col space-y-2.5 rounded-lg border border-border bg-card/95 p-3.5 text-[13px] backdrop-blur-sm">
+            <div className="surface-highlight absolute bottom-4 left-4 flex max-h-[calc(100%-2rem)] w-[26rem] max-w-[calc(100%-2rem)] flex-col space-y-2.5 md:max-h-[26rem] rounded-lg border border-border bg-card/95 p-3.5 text-[13px] backdrop-blur-sm">
               <div className="flex shrink-0 items-center gap-2 text-xs font-medium text-foreground">
                 <Zap className="size-4 text-fg-subtle" />
                 Instances — run &amp; drive the machine
@@ -996,7 +996,7 @@ export default function StateMachinesPage() {
         </div>
 
         {/* Inspector panel */}
-        <div className="w-96 shrink-0 overflow-y-auto border-l border-border">
+        <div className="w-full shrink-0 overflow-y-auto border-t border-l border-border md:w-96 md:border-t-0">
           {selectedNode && (
             <StateInspector
               node={selectedNode}
@@ -1034,7 +1034,7 @@ export default function StateMachinesPage() {
 
         {/* Inline workflow designer */}
         {designingWorkflow && (
-          <div className="flex h-[45%] min-h-0 flex-col border-t border-border">
+          <div className="flex h-[80vh] min-h-0 flex-col border-t border-border md:h-[45%]">
             <WorkflowDesigner
               key={designingWorkflow.id}
               workflow={designingWorkflow}

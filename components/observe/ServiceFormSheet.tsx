@@ -392,7 +392,7 @@ export function ServiceFormSheet({
         side="right"
         className="w-full gap-0 p-0 sm:max-w-2xl data-[side=right]:sm:max-w-2xl"
       >
-        <SheetHeader className="border-b border-border px-6 py-4 pr-12">
+        <SheetHeader className="border-b border-border py-4 pl-4 pr-12 sm:pl-6">
           <SheetTitle>{isEdit ? "Edit service" : "Add service"}</SheetTitle>
           <SheetDescription>
             {isEdit
@@ -401,7 +401,7 @@ export function ServiceFormSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="grid flex-1 content-start gap-3 overflow-y-auto px-6 py-4">
+        <div className="grid flex-1 content-start gap-3 overflow-y-auto px-4 py-4 sm:px-6">
           {/* ── Template (create only — editing has its own apply-template flow) ── */}
           {!isEdit && (
             <div className={sectionCls}>
@@ -502,8 +502,8 @@ export function ServiceFormSheet({
             {/* ── Target ── */}
             {isUrlTarget ? (
               <>
-                <div className="grid grid-cols-3 gap-4">
-                  <div className={cn(field, "col-span-2")}>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div className={cn(field, "sm:col-span-2")}>
                     <Label className={lbl}>
                       {form.driver === "promql"
                         ? "Query API base URL"
@@ -549,7 +549,7 @@ export function ServiceFormSheet({
                 {/* ── Probe options ── */}
                 {isProbe && (
                   <>
-                    <div className="grid grid-cols-4 gap-4">
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
                       <div className={field}>
                         <Label className={lbl}>Method</Label>
                         <Select
@@ -585,7 +585,7 @@ export function ServiceFormSheet({
                         />
                       </div>
                     </div>
-                    <div className="grid grid-cols-4 gap-4">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
                       <div className={field}>
                         <Label className={lbl}>Timeout (ms)</Label>
                         <Input
@@ -597,7 +597,7 @@ export function ServiceFormSheet({
                           onChange={(e) => set("timeoutMs", e.target.value)}
                         />
                       </div>
-                      <p className={cn(helpCls, "col-span-3 self-center")}>
+                      <p className={cn(helpCls, "self-center sm:col-span-3")}>
                         A failing check is recorded as <code className={codeCls}>probe.down</code>, not
                         as a broken scrape — an outage shows up on the chart.{" "}
                         <code className={codeCls}>2xx</code>, <code className={codeCls}>200</code>,{" "}
@@ -610,8 +610,8 @@ export function ServiceFormSheet({
               </>
             ) : (
               <>
-                <div className="grid grid-cols-3 gap-4">
-                  <div className={cn(field, "col-span-2")}>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div className={cn(field, "sm:col-span-2")}>
                     <Label className={lbl}>Elasticsearch data source</Label>
                     <Select value={form.sourceId} onValueChange={(v) => set("sourceId", v ?? "")}>
                       <SelectTrigger className="text-xs">
@@ -667,7 +667,7 @@ export function ServiceFormSheet({
 
             {/* ── Auth (HTTP drivers only) ── */}
             {isUrlTarget && (
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className={field}>
                   <Label className={lbl}>Auth</Label>
                   <Select
@@ -688,7 +688,7 @@ export function ServiceFormSheet({
                   </Select>
                 </div>
                 {form.authType === "bearer" && (
-                  <div className={cn(field, "col-span-2")}>
+                  <div className={cn(field, "sm:col-span-2")}>
                     <Label className={lbl}>Token</Label>
                     <Input
                       type="password"
@@ -742,7 +742,7 @@ export function ServiceFormSheet({
 
           <div className={sectionCls}>
             <RuleSectionHeader title="SLO & retention" />
-            <div className="grid grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <div className={field}>
                 <Label className={lbl}>P95 (ms)</Label>
                 <Input
@@ -795,7 +795,7 @@ export function ServiceFormSheet({
           )}
         </div>
 
-        <SheetFooter className="flex-row justify-end gap-2 border-t border-border px-6 py-4">
+        <SheetFooter className="flex-row justify-end gap-2 border-t border-border px-4 py-4 sm:px-6">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>

@@ -86,7 +86,7 @@ export function FilterBar({
 
         {open && (
           <div
-            className="absolute left-0 top-full mt-1 z-40 w-[560px] bg-card border border-border rounded-md shadow-2xl p-3"
+            className="absolute left-0 top-full mt-1 z-40 w-[560px] max-w-[calc(100vw-2rem)] bg-card border border-border rounded-md shadow-2xl p-3"
             onClick={(e) => e.stopPropagation()}
           >
             {/* ── Filters ── */}

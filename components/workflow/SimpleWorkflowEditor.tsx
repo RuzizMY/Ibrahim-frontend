@@ -371,7 +371,7 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
 
   return (
     <div className="flex h-full flex-1 flex-col overflow-hidden bg-background">
-      <div className="flex shrink-0 items-end justify-between gap-4 border-b border-border p-6">
+      <div className="flex shrink-0 flex-wrap items-end justify-between gap-4 border-b border-border p-4 sm:p-6">
         <div className="min-w-0">
           <Eyebrow>Workflows</Eyebrow>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
@@ -388,7 +388,7 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
         </div>
       </div>
 
-      <ScrollArea className="min-h-0 flex-1 p-6">
+      <ScrollArea className="min-h-0 flex-1 p-4 sm:p-6">
         <div className="mx-auto max-w-4xl pb-12">
           <Frame crumbs={["workflows", workflow ? workflow.name || "workflow" : "new", "editor"]}>
           {/* Basic */}
@@ -410,7 +410,7 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
           <section className={sectionCls}>
             <RuleSectionHeader icon={<Clock />} title="Scheduler / trigger" meta={triggerType} />
             <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label className={lblCls}>Trigger type</Label>
                   <Select value={triggerType} onValueChange={(v) => setTriggerType((v as WorkflowTrigger["type"]) ?? "schedule")}>
@@ -552,7 +552,7 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
               icon={<Code2 />}
               title="Transform script"
               actions={
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center justify-end gap-3">
                 <Button variant="outline" size="sm" onClick={() => {
                   const next = !scriptOn;
                   setScriptOn(next);
@@ -567,7 +567,7 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
                     if (!code.trim() || code === defaultPython || code === defaultNode) {
                       setCode(l === "python" ? defaultPython : defaultNode);
                     }
-                  }} className="w-[200px]">
+                  }} className="w-[160px] sm:w-[200px]">
                     <TabsList className="grid w-full grid-cols-2">
                       <TabsTrigger value="python">Python</TabsTrigger>
                       <TabsTrigger value="nodejs">Node.js</TabsTrigger>
@@ -602,7 +602,7 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
           <section className={sectionCls}>
             <RuleSectionHeader icon={<Bell />} title="Action" meta={actionType} />
             <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label className={lblCls}>Action type</Label>
                   <Select value={actionType} onValueChange={(v) => { setActionType((v as WorkflowAction["type"]) ?? "slack"); setActionSource(""); }}>

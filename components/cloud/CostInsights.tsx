@@ -48,7 +48,7 @@ const Section = ({
   action?: React.ReactNode;
 }) => (
   <div className="space-y-3 rounded-lg border border-border bg-elev-2 p-3.5">
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex items-center gap-2 text-xs font-medium text-foreground">
         <Icon className="size-4 text-fg-subtle" />
         {title}
@@ -145,7 +145,7 @@ export function CostExtrasPanel({
           <div className="space-y-1">
             {data.credits.map((c, i) => (
               <div key={`${c.service}-${i}`} className="flex items-center justify-between text-[11px]">
-                <span className="truncate text-muted-foreground">{c.service}</span>
+                <span className="min-w-0 truncate text-muted-foreground">{c.service}</span>
                 <span className={cn("tabular-nums", c.cost < 0 ? "text-ok" : "text-foreground")}>
                   {fmtMoney(c.cost, c.currency)}
                 </span>

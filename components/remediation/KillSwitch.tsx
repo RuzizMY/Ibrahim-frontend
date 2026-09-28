@@ -134,13 +134,13 @@ export function KillSwitchPanel({ className }: { className?: string }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {!halted && (
             <Input
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="Reason (optional)"
-              className="h-9 w-52"
+              className="h-9 w-full sm:w-52"
             />
           )}
           {halted ? (

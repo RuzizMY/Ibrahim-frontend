@@ -94,7 +94,7 @@ function ChartTooltip({
 
 function Legend({ keys }: { keys: (keyof typeof SERIES)[] }) {
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
       {keys.map((key) => (
         <div key={key} className="flex items-center gap-1.5">
           <span className="size-1.5 rounded-full" style={{ backgroundColor: SERIES[key].color }} />

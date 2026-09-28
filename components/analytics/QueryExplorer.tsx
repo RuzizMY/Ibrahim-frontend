@@ -83,7 +83,7 @@ interface FilterRow {
 function Row({ children, onRemove }: { children: React.ReactNode; onRemove: () => void }) {
   return (
     <div className="flex items-end gap-2">
-      <div className="grid flex-1 gap-2 sm:grid-cols-3">{children}</div>
+      <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-3">{children}</div>
       <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={onRemove}>
         <Trash2 className="h-3.5 w-3.5" />
       </Button>
@@ -374,7 +374,7 @@ export function QueryExplorer({ datasetId }: { datasetId: string }) {
           </div>
 
           {/* time + limit */}
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="space-y-1.5">
               <Label className="text-xs">Time field</Label>
               <Select
@@ -447,7 +447,7 @@ export function QueryExplorer({ datasetId }: { datasetId: string }) {
 
       {result && (
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
             <div>
               <CardTitle className="text-base">Result</CardTitle>
               <CardDescription>

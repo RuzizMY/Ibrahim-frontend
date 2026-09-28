@@ -32,6 +32,10 @@ interface LayoutStore {
   isAssistantDockOpen: boolean;
   toggleAssistantDock: () => void;
   closeAssistantDock: () => void;
+
+  /** The sidebar as a slide-in drawer below `md` — the rail has no room on a phone. */
+  isMobileNavOpen: boolean;
+  setMobileNavOpen: (open: boolean) => void;
 }
 
 export const useLayoutStore = create<LayoutStore>()((set) => ({
@@ -63,4 +67,7 @@ export const useLayoutStore = create<LayoutStore>()((set) => ({
   isAssistantDockOpen: false,
   toggleAssistantDock: () => set((state) => ({ isAssistantDockOpen: !state.isAssistantDockOpen })),
   closeAssistantDock: () => set({ isAssistantDockOpen: false }),
+
+  isMobileNavOpen: false,
+  setMobileNavOpen: (open) => set({ isMobileNavOpen: open }),
 }));

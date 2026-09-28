@@ -45,9 +45,9 @@ export function CloudAccountsPanel() {
         onRetry={() => query.refetch()}
         className="flex-1"
       >
-        <div className="flex flex-1 min-h-0">
+        <div className="flex flex-1 min-h-0 flex-col md:flex-row">
           {/* ── Account list ── */}
-          <aside className="w-72 shrink-0 space-y-1 overflow-y-auto border-r border-border px-3 py-5">
+          <aside className="max-h-64 w-full shrink-0 space-y-1 overflow-y-auto border-b border-border px-3 py-5 md:max-h-none md:w-72 md:border-b-0 md:border-r">
             <div className="mb-3 flex items-center justify-between px-2">
               <p className="text-xs font-medium text-foreground">Cloud accounts</p>
               <Button
@@ -103,7 +103,7 @@ export function CloudAccountsPanel() {
 
           {/* ── Connect form / account detail ── */}
           <main className="flex-1 overflow-y-auto">
-            <div className="mx-auto max-w-2xl px-8 py-7">
+            <div className="mx-auto max-w-2xl px-4 py-5 sm:px-8 sm:py-7">
               {effectiveMode.kind === "add" ? (
                 <>
                   <h2 className="mb-1 text-base font-semibold">Connect Cloud Account</h2>

@@ -82,7 +82,7 @@ export default function IndicesPage() {
   const countBy = (h: string) => indices.filter((idx) => idx.health === h).length;
 
   return (
-    <div className="space-y-3 p-6">
+    <div className="space-y-3 p-4 sm:p-6">
       <div className="pb-3">
         <Eyebrow>data · elasticsearch</Eyebrow>
         <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Indices</h1>
@@ -106,9 +106,9 @@ export default function IndicesPage() {
           ) : undefined
         }
       >
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <PanelHeader title="Index management" meta="every index in the current cluster" className="min-w-0 flex-1" />
-          <div className="relative w-64 shrink-0">
+          <div className="relative w-full shrink-0 sm:w-64">
             <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
             <Input
               type="search"

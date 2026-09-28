@@ -18,6 +18,7 @@ import {
   Globe,
   BookOpen,
   PanelLeftClose,
+  X,
   PanelLeftOpen,
   Folder,
   FolderOpen,
@@ -67,7 +68,7 @@ import {
   BookMarked,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { useLayoutStore } from "@/lib/store";
 import { Button } from "@/components/ui/button";
@@ -535,12 +536,16 @@ function NavIconMenu({ group, pathname }: { group: NavGroup; pathname: string })
 
 // ─── Sidebar ──────────────────────────────────────────────────────────────
 
-export function Sidebar() {
+export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile" }) {
   const pathname = usePathname();
   const router = useRouter();
+  const isMobile = variant === "mobile";
   // The rail is the default: every group is one dropdown away, and the full
-  // tree sidebar is opt-in.
-  const [isCollapsed, setIsCollapsed] = useState(true);
+  // tree sidebar is opt-in. The mobile drawer is always the full tree — it is
+  // already a deliberate open, and a rail inside a drawer would be two steps.
+  const [railCollapsed, setIsCollapsed] = useState(true);
+  const isCollapsed = !isMobile && railCollapsed;
+  const setMobileNavOpen = useLayoutStore((s) => s.setMobileNavOpen);
   // Gated nav (Cloudflare appears only when connected) — one array, both layouts.
   const navSections = useNavSections();
 
@@ -635,6 +640,22 @@ export function Sidebar() {
   const toggleFolder = (id: string) =>
     setExpandedFolders((prev) => ({ ...prev, [id]: !prev[id] }));
 
+  // The drawer covers the page it navigates, so any navigation closes it —
+  // a route change, or a tree pick that only changes the selection.
+  const openedAt = useRef({ pathname, selectedSource, selectedIndex, selectedApiRequest });
+  useEffect(() => {
+    if (!isMobile) return;
+    const o = openedAt.current;
+    if (
+      o.pathname !== pathname ||
+      o.selectedSource !== selectedSource ||
+      o.selectedIndex !== selectedIndex ||
+      o.selectedApiRequest !== selectedApiRequest
+    ) {
+      setMobileNavOpen(false);
+    }
+  }, [isMobile, pathname, selectedSource, selectedIndex, selectedApiRequest, setMobileNavOpen]);
+
   const handleRequestClick = (req: ApiRequest) => {
     setApiRequest(req);
     router.push(req.source === "sql" ? "/api/mock" : "/api/request");
@@ -705,7 +726,12 @@ export function Sidebar() {
   // ─── Full sidebar ──────────────────────────────────────────────────────
 
   return (
-    <div className="app-rail app-type m-3 flex w-64 shrink-0 flex-col overflow-hidden">
+    <div
+      className={cn(
+        "app-rail app-type flex shrink-0 flex-col overflow-hidden",
+        isMobile ? "h-full w-full rounded-l-none border-l-0" : "m-3 w-64",
+      )}
+    >
       {/* Header */}
       <div className="flex h-14 shrink-0 items-center justify-between px-4">
         <Link href="/" className="flex items-center gap-2.5">
@@ -719,15 +745,27 @@ export function Sidebar() {
           />
           <span className="text-sm font-semibold tracking-tight text-foreground">Ibrahim</span>
         </Link>
-        <button
-          type="button"
-          title="Collapse sidebar"
-          aria-label="Collapse sidebar"
-          onClick={() => setIsCollapsed(true)}
-          className="nav-orb h-8 w-8 shrink-0 cursor-pointer"
-        >
-          <PanelLeftClose className="h-4 w-4" />
-        </button>
+        {isMobile ? (
+          <button
+            type="button"
+            title="Close menu"
+            aria-label="Close menu"
+            onClick={() => setMobileNavOpen(false)}
+            className="nav-orb h-8 w-8 shrink-0 cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            title="Collapse sidebar"
+            aria-label="Collapse sidebar"
+            onClick={() => setIsCollapsed(true)}
+            className="nav-orb h-8 w-8 shrink-0 cursor-pointer"
+          >
+            <PanelLeftClose className="h-4 w-4" />
+          </button>
+        )}
       </div>
       <div className="rail-rule mx-4 shrink-0" />
 

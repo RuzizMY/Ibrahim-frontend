@@ -5,7 +5,7 @@
 // charts. A service with metrics but no saved panels falls back to an
 // auto-generated layout (one chart per mapped metric) until one is saved.
 
-import { useEffect, useMemo, useState, use } from "react";
+import { useEffect, useMemo, useState, use, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -303,7 +303,7 @@ function MetricsSheet({
         side="right"
         className="w-full gap-0 p-0 sm:max-w-2xl data-[side=right]:sm:max-w-2xl"
       >
-        <SheetHeader className="border-b border-border px-6 py-4 pr-12">
+        <SheetHeader className="border-b border-border py-4 pl-4 pr-12 sm:pl-6">
           <SheetTitle>Metrics</SheetTitle>
           <SheetDescription>
             What this service collects on every scrape. Removing a metric also removes it from any
@@ -311,7 +311,7 @@ function MetricsSheet({
             {metricsRequired ? "." : "; clearing them all restores the default probe metrics."}
           </SheetDescription>
         </SheetHeader>
-        <div className="flex-1 overflow-y-auto px-6 py-4">
+        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6">
           <MetricsEditor
             driver={service.scrape.type}
             entries={entries}
@@ -319,7 +319,7 @@ function MetricsSheet({
             optional={!metricsRequired}
           />
         </div>
-        <SheetFooter className="flex-row justify-end gap-2 border-t border-border px-6 py-4">
+        <SheetFooter className="flex-row justify-end gap-2 border-t border-border px-4 py-4 sm:px-6">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
@@ -653,7 +653,7 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
             return (
               <>
                 {/* ── Topbar ── */}
-                <div className="sticky top-0 z-10 shrink-0 border-b border-border bg-background/80 px-6 pb-3 pt-4 backdrop-blur">
+                <div className="sticky top-0 z-10 shrink-0 border-b border-border bg-background/80 px-4 pb-3 pt-4 sm:px-6 backdrop-blur">
                   {/* breadcrumb — services / service, in the frame's voice */}
                   <nav className="flex items-center text-xs text-fg-subtle" aria-label="Breadcrumb">
                     <Link
@@ -842,11 +842,11 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                 </div>
 
                 {tab === "alerts" && !editing ? (
-                  <div className="p-6">
+                  <div className="p-4 sm:p-6">
                     <ServiceAlerts service={service} />
                   </div>
                 ) : tab === "domain" && !editing && edgeAccountId && edgeZone && probeHost ? (
-                  <div className="p-6">
+                  <div className="p-4 sm:p-6">
                     <HostEdgePanel
                       accountId={edgeAccountId}
                       zoneId={edgeZone.id}
@@ -856,7 +856,7 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                     />
                   </div>
                 ) : (
-                <div className="space-y-3 p-6">
+                <div className="space-y-3 p-4 sm:p-6">
                   {/* ── SLO summary ── */}
                   <KpiRow>
                     <KpiTile
@@ -923,8 +923,9 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                       {panels.map((panel) => (
                         <div
                           key={panel.id}
-                          className="col-span-12"
-                          style={{ gridColumn: `span ${panel.layout.w} / span ${panel.layout.w}` }}
+                          // full width on phones; the stored span applies from md up
+                          className="col-span-12 md:col-span-(--panel-span)"
+                          style={{ "--panel-span": panel.layout.w } as CSSProperties}
                         >
                           <MetricPanel
                             panel={panel}
@@ -1065,7 +1066,8 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                           No metrics mapped — this service records nothing on each scrape.
                         </p>
                       ) : (
-                        <div className="-mx-1 divide-y divide-border">
+                        <div className="-mx-1 overflow-x-auto">
+                        <div className="min-w-[28rem] divide-y divide-border">
                           <div className="grid grid-cols-[8rem_1fr_5rem_3rem] gap-2 px-1 pb-1.5 text-[11px] text-fg-subtle">
                             <span>key</span>
                             <span>expression</span>
@@ -1083,6 +1085,7 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                               <span className="text-[11px] text-fg-subtle">{def.agg}</span>
                             </div>
                           ))}
+                        </div>
                         </div>
                       )}
                     </div>

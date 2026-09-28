@@ -458,7 +458,7 @@ export default function ApiRequestPage() {
         {/* Environment selector */}
         <VariableIcon className="size-3 shrink-0 text-fg-subtle" />
         <Select value={activeEnvId ?? "none"} onValueChange={(v) => setActiveEnv(v === "none" ? null : v)}>
-          <SelectTrigger className="h-6 w-40 text-xs">
+          <SelectTrigger className="h-6 w-32 text-xs sm:w-40">
             <SelectValue placeholder="No environment" />
           </SelectTrigger>
           <SelectContent>
@@ -481,7 +481,7 @@ export default function ApiRequestPage() {
           style={resCollapsed ? undefined : { height: `${splitPct}%` }}
         >
           {/* URL bar */}
-          <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-3">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-4 py-3 sm:flex-nowrap">
             {/* Method selector */}
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -510,7 +510,7 @@ export default function ApiRequestPage() {
             <Input
               value={url}
               onChange={(e) => setUrl(e.target.value)}
-              className="h-9 flex-1 text-xs"
+              className="h-9 min-w-0 flex-1 basis-48 text-xs sm:basis-0"
               placeholder="Enter URL — use {{base_url}} for variables"
               spellCheck={false}
             />
@@ -750,7 +750,7 @@ export default function ApiRequestPage() {
           className={cn("flex flex-col overflow-hidden", resCollapsed ? "shrink-0" : "flex-1 min-h-0")}
         >
           {/* Response status bar */}
-          <div className="flex h-10 shrink-0 items-center gap-3 border-b border-border bg-elev-2 px-4">
+          <div className="flex h-10 shrink-0 items-center gap-3 overflow-x-auto border-b border-border bg-elev-2 px-4">
             <button
               onClick={() => setResCollapsed((c) => !c)}
               title={resCollapsed ? "Expand response" : "Collapse response"}
@@ -894,7 +894,7 @@ export default function ApiRequestPage() {
                   <div className="divide-y divide-border">
                     {response.headers.map((h, i) => (
                       <div key={i} className="flex items-center gap-4 px-4 py-2 text-xs transition-colors hover:bg-elev-3">
-                        <span className="w-56 shrink-0 truncate text-foreground">{h.key}</span>
+                        <span className="w-32 shrink-0 truncate text-foreground sm:w-56">{h.key}</span>
                         <span className="text-muted-foreground">{h.value}</span>
                       </div>
                     ))}
@@ -961,7 +961,7 @@ function ExtractEditor({ rules, onChange }: { rules: ExtractRule[]; onChange: (r
                   value={r.varName}
                   onChange={(e) => update(i, { varName: e.target.value })}
                   placeholder="access_token"
-                  className="h-8 text-xs w-36"
+                  className="h-8 text-xs w-24 sm:w-36"
                   spellCheck={false}
                 />
                 <span className="shrink-0 text-xs text-fg-subtle">{"}}"}</span>
@@ -974,7 +974,7 @@ function ExtractEditor({ rules, onChange }: { rules: ExtractRule[]; onChange: (r
                   spellCheck={false}
                 />
                 <Select value={r.scope} onValueChange={(v) => update(i, { scope: (v as VarScope) ?? "environment" })}>
-                  <SelectTrigger className="h-8 text-xs w-32 shrink-0"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="h-8 text-xs w-28 shrink-0 sm:w-32"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {(["environment", "collection", "global"] as VarScope[]).map((s) => (
                       <SelectItem key={s} value={s} className="text-xs">{SCOPE_LABEL[s]}</SelectItem>

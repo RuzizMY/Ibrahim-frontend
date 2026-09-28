@@ -131,7 +131,7 @@ export default function ModelDetailPage() {
   const metrics = useMemo(() => Object.entries(model?.registry?.metrics ?? {}), [model]);
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <QueryState
         isLoading={modelQuery.isLoading}
         isError={modelQuery.isError}
@@ -157,7 +157,7 @@ export default function ModelDetailPage() {
                   {SOURCE_KIND_LABEL[model.source.kind]} · v{model.version} · {model.task ?? "general"}
                 </p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Link href={`/models/${model.id}/edit`}>
                   <Button variant="outline" size="sm">
                     <Pencil className="size-3.5" />

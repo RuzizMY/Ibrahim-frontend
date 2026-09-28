@@ -239,7 +239,7 @@ export function DatasetPoliciesPanel({ datasetId }: { datasetId: string }) {
       )}
 
       <Card>
-        <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
+        <CardHeader className="flex flex-col items-start justify-between gap-3 space-y-0 sm:flex-row sm:gap-4">
           <div>
             <CardTitle className="flex items-center gap-2 text-base">
               <Shield className="h-4 w-4 text-primary" />
@@ -529,7 +529,7 @@ export function DatasetPoliciesPanel({ datasetId }: { datasetId: string }) {
               ) : (
                 <div className="space-y-2">
                   {drafts.map((draft, index) => (
-                    <div key={index} className="grid grid-cols-[1fr_1fr_1fr_auto] items-center gap-2">
+                    <div key={index} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2">
                       <Select
                         value={draft.field}
                         onValueChange={(v) =>

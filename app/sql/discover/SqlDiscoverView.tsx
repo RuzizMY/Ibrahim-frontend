@@ -1388,7 +1388,7 @@ export function SqlDiscoverView({
 
                   {/* Bottom Action Bar */}
                   {totalDirty > 0 && (
-                    <div className="shrink-0 border-t border-border/40 bg-card px-4 h-10 flex items-center gap-3 text-xs">
+                    <div className="shrink-0 border-t border-border/40 bg-card px-4 min-h-10 py-1.5 md:py-0 md:h-10 flex flex-wrap md:flex-nowrap items-center gap-3 text-xs">
                       <div className="flex items-center gap-3 flex-1">
                         {insertCount > 0 && <span className="text-ok">+{insertCount} added</span>}
                         {updateCount > 0 && <span className="text-warn">~{updateCount} modified</span>}
@@ -1465,7 +1465,7 @@ export function SqlDiscoverView({
       {/* ══ Column Editor Popover ══ */}
       {colEditor && (
         <div
-          className="fixed z-50 bg-card border border-border/60 rounded-md shadow-2xl p-4 w-72 text-xs"
+          className="fixed z-50 bg-card border border-border/60 rounded-md shadow-2xl p-4 w-72 max-w-[calc(100vw-2rem)] text-xs"
           style={{ left: colEditor.x, top: colEditor.y }}
           onClick={(e) => e.stopPropagation()}
         >
@@ -1532,7 +1532,7 @@ export function SqlDiscoverView({
       {/* ══ Preview SQL Modal ══ */}
       {previewOpen && (
         <div className="fixed inset-0 z-50 bg-background/80 flex items-center justify-center" onClick={() => setPreviewOpen(false)}>
-          <div className="bg-card border border-border/60 rounded-md shadow-2xl w-[640px] max-h-[70vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-card border border-border/60 rounded-md shadow-2xl w-[640px] max-w-[calc(100vw-2rem)] max-h-[70vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-4 py-3 border-b border-border/40 shrink-0">
               <div className="flex items-center gap-2">
                 <FileCode2 className="h-4 w-4 text-muted-foreground" />
@@ -1561,7 +1561,7 @@ export function SqlDiscoverView({
       {/* ══ Drop Table Dialog ══ */}
       {dropTarget && (
         <div className="fixed inset-0 z-50 bg-background/80 flex items-center justify-center" onClick={() => { setDropTarget(null); setDropConfirm(""); }}>
-          <div className="bg-card border border-border/60 rounded-md shadow-2xl w-[480px] p-6" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-card border border-border/60 rounded-md shadow-2xl w-[480px] max-w-[calc(100vw-2rem)] p-6" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-2 mb-3">
               <AlertTriangle className="h-5 w-5 text-error shrink-0" />
               <h2 className="font-semibold text-sm text-error">Drop Table — Irreversible</h2>

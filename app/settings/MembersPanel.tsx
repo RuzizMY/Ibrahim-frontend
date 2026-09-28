@@ -330,7 +330,7 @@ function MemberRow({
 
   return (
     <li className="flex h-[52px] items-center gap-3 px-2.5 text-[13px] transition-colors duration-200 hover:bg-elev-3">
-      <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-elev-3">
+      <div className="hidden size-7 shrink-0 items-center justify-center rounded-full bg-elev-3 sm:flex">
         <UserRound className="size-3.5 text-fg-subtle" />
       </div>
       <div className="min-w-0 flex-1">
@@ -401,14 +401,14 @@ export function MembersPanel() {
 
   if (!workspaceId) {
     return (
-      <div className="max-w-3xl p-6">
+      <div className="max-w-3xl p-4 sm:p-6">
         <EmptyState icon={<Users />} title="No active workspace" description="Pick a workspace to manage its members." />
       </div>
     );
   }
 
   return (
-    <div className="max-w-3xl space-y-3 p-6">
+    <div className="max-w-3xl space-y-3 p-4 sm:p-6">
       {isAdmin ? (
         <InviteForm workspaceId={workspaceId} actorRole={actorRole} />
       ) : (

@@ -1046,7 +1046,7 @@ export function SourceFields({ form, mode }: { form: ModelFormState; mode: Model
               )}
               {probe && (
                 <div className="space-y-1 rounded-md border border-border bg-elev-2 p-3">
-                  <div className="flex items-center gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
                     {probe.status === "ok" ? (
                       <>
                         <CheckCircle2 className="size-3.5 text-ok" />
@@ -1360,9 +1360,9 @@ export function PredictionContract({ form, mode }: { form: ModelFormState; mode:
       }
       className="space-y-4"
     >
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <StatusPill status="ok">POST</StatusPill>
-        <span className="text-xs">{endpointPath(form.slug)}</span>
+        <span className="min-w-0 break-all text-xs">{endpointPath(form.slug)}</span>
         {hasBinaryInput(form.inputs) && <StatusPill status="warn">multipart/form-data</StatusPill>}
       </div>
 

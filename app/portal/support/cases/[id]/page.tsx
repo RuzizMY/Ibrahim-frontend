@@ -176,7 +176,7 @@ function CaseDetail({ id }: { id: string }) {
                     <span className="text-xs font-medium text-foreground">{m.author === "you" ? "You" : brandName}</span>
                     <span className="text-[11px] tabular-nums text-fg-subtle">{timeAgo(m.createdAt)}</span>
                   </div>
-                  <p className="whitespace-pre-wrap text-[13px] text-muted-foreground">{m.body}</p>
+                  <p className="whitespace-pre-wrap break-words text-[13px] text-muted-foreground">{m.body}</p>
                 </div>
               ))}
             </div>

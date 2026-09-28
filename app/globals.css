@@ -417,6 +417,25 @@
   box-shadow: none;
 }
 
+/* Phones: a row of tabs wider than the screen scrolls sideways instead of
+   pushing the page wider (start-aligned, or the first tabs would be cut off). */
+@media (max-width: 767px) {
+  [data-orientation="horizontal"] > [data-slot="tabs-list"] {
+    max-width: 100%;
+    overflow-x: auto;
+    justify-content: flex-start;
+    scrollbar-width: none;
+  }
+  [data-orientation="horizontal"] > [data-slot="tabs-list"]::-webkit-scrollbar { display: none; }
+}
+
+/* A dialog taller than the window scrolls inside itself rather than running
+   off the top and bottom of the screen with its buttons unreachable. */
+[data-slot="dialog-content"] {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+
 @keyframes pulse-dot {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.4; transform: scale(0.8); }

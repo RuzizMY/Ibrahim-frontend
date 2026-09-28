@@ -76,7 +76,7 @@ export function BillingRangeControl({ value, onChange }: { value: CostRange; onC
         </button>
       </div>
       {custom && (
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <input
             type="date"
             value={from}

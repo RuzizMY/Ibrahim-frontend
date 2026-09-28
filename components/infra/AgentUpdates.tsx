@@ -341,7 +341,7 @@ function VersionDistribution({ fleet, latest }: { fleet: FleetUpgradeNode[]; lat
           const isLatest = version === latest;
           return (
             <li key={version} className="flex items-center gap-3 text-xs">
-              <span className={cn("w-32 shrink-0 truncate tabular-nums", isLatest ? "text-foreground" : "text-muted-foreground")}>
+              <span className={cn("w-24 shrink-0 truncate tabular-nums sm:w-32", isLatest ? "text-foreground" : "text-muted-foreground")}>
                 {version}
               </span>
               <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-elev-3">

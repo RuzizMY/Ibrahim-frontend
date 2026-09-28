@@ -104,7 +104,7 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
   const live = server?.live ?? null;
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <Link
         href={`/apps/${id}`}
         className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
@@ -117,7 +117,7 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
 
       {environments.length > 0 && (
         <FilterChips
-          className="rounded-lg border border-border bg-card px-2 sm:px-2"
+          className="flex-wrap rounded-lg border border-border bg-card px-2 sm:px-2"
           value={envId ?? environment?.id ?? ""}
           onChange={(v) => setEnvId(v)}
           options={environments.map((env) => ({ value: env.id, label: env.name }))}

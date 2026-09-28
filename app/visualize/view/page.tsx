@@ -107,7 +107,7 @@ function ViewContent() {
 
   return (
     <div ref={pageRef} className="flex h-full flex-col">
-      <div className="flex shrink-0 items-center justify-between gap-4 border-b border-border bg-card px-6 py-3">
+      <div className="flex shrink-0 items-center justify-between gap-2 sm:gap-4 border-b border-border bg-card px-4 py-3 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <Button variant="ghost" size="icon" onClick={() => router.push("/visualize")}>
             <ArrowLeft className="size-4" />
@@ -138,7 +138,7 @@ function ViewContent() {
         </div>
       </div>
 
-      <div ref={bodyRef} className={cn("min-h-0 flex-1 bg-background", isGraph ? "p-3" : "p-6")}>
+      <div ref={bodyRef} className={cn("min-h-0 flex-1 bg-background", isGraph ? "p-3" : "p-4 sm:p-6")}>
         {readsData && dataLoading ? (
           <div className="flex h-full items-center justify-center text-fg-subtle">
             <Loader2 className="size-5 animate-spin" />

@@ -60,7 +60,7 @@ function VizGraphView() {
     ) : undefined;
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Eyebrow>analytics · visualize</Eyebrow>
@@ -71,9 +71,9 @@ function VizGraphView() {
           </p>
         </div>
         {graphVizs.length > 0 && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Select value={viz?.id ?? ""} onValueChange={(v) => setPicked(v ?? null)}>
-              <SelectTrigger size="sm" className="w-56 text-xs">
+              <SelectTrigger size="sm" className="w-full text-xs sm:w-56">
                 <SelectValue placeholder="Select a graph" />
               </SelectTrigger>
               <SelectContent>

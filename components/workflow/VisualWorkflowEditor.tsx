@@ -193,12 +193,12 @@ export function VisualWorkflowEditor({
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
-      <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-3 sm:px-4">
-        <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-3 py-2 sm:px-4 lg:h-12 lg:flex-nowrap lg:py-0">
+        <div className="flex min-w-0 flex-wrap items-center gap-3 lg:flex-nowrap">
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="h-7 w-56 text-[13px] font-medium text-foreground"
+            className="h-7 w-40 text-[13px] font-medium text-foreground sm:w-56"
           />
           <TriggerPicker
             trigger={trigger}
@@ -283,7 +283,7 @@ export function VisualWorkflowEditor({
             </StatusPill>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 lg:flex-nowrap">
           {/* W7 — canvas and code are two views of ONE object; both need a saved
               workflow to address, which is why they appear after the first save */}
           {savedId && (
@@ -430,7 +430,7 @@ function TriggerPicker({
   workflows: { id: string; name: string }[];
 }) {
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-1.5 lg:flex-nowrap">
       <Select
         value={trigger.type}
         onValueChange={(v) => {

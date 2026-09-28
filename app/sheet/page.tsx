@@ -143,9 +143,9 @@ function SheetWorkspace() {
               <StatusPill status="warn">first {MAX_SHEET_ROWS.toLocaleString()} rows</StatusPill>
             )}
             {payload && (
-              <Button variant="ghost" size="xs" className="gap-1.5" onClick={resetToResult}>
+              <Button variant="ghost" size="xs" className="gap-1.5" onClick={resetToResult} title="Reset to result">
                 <RotateCcw className="size-3" />
-                Reset to result
+                <span className="hidden sm:inline">Reset to result</span>
               </Button>
             )}
             <Link href={payload?.backHref ?? "/sql/console"}>

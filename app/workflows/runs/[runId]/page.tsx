@@ -156,7 +156,7 @@ export default function WorkflowRunPage({ params }: { params: Promise<{ runId: s
   }
 
   return (
-    <div className="flex h-full flex-1 flex-col space-y-6 overflow-y-auto p-6">
+    <div className="flex h-full flex-1 flex-col space-y-6 overflow-y-auto p-4 sm:p-6">
       <QueryState isLoading={q.isLoading} isError={q.isError} error={q.error} onRetry={() => q.refetch()}>
         {run && (
           <>
@@ -216,7 +216,7 @@ export default function WorkflowRunPage({ params }: { params: Promise<{ runId: s
                   </div>
                 )}
               </div>
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
                 {active ? (
                   <Button variant="outline" size="sm" disabled={cancelM.isPending} onClick={handleCancel}>
                     <Ban className="size-3.5" />

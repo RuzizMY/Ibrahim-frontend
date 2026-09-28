@@ -176,9 +176,9 @@ export function AssistantShell() {
           </>
         }
       >
-        <div className="flex min-h-0 flex-1">
+        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
           {/* sessions */}
-          <aside className="flex w-64 shrink-0 flex-col border-r border-border">
+          <aside className="flex max-h-40 w-full shrink-0 flex-col border-b border-r border-border md:max-h-none md:w-64 md:border-b-0">
             <div className="flex h-10 items-center justify-between border-b border-border px-3">
               <span className="text-xs font-medium text-foreground">Conversations</span>
               <Button
@@ -241,7 +241,7 @@ export function AssistantShell() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="size-6 opacity-0 group-hover:opacity-100"
+                      className="size-6 opacity-100 md:opacity-0 md:group-hover:opacity-100"
                       title="Delete conversation"
                       onClick={() => {
                         deleteSession.mutate(session.id);
@@ -258,7 +258,7 @@ export function AssistantShell() {
           </aside>
 
           {/* conversation */}
-          <section className="flex min-w-0 flex-1 flex-col">
+          <section className="flex min-h-0 min-w-0 flex-1 flex-col">
             <div className="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-border px-4">
               <div className="flex min-w-0 items-center gap-2">
                 <Bot className="size-4 shrink-0 text-fg-subtle" />

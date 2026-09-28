@@ -88,7 +88,7 @@ export default function CloudflareZonePage({ params }: { params: Promise<{ zoneI
   const crumbs = (section: string) => [workspaceSlug, "cloudflare", zone?.name ?? zoneId, section];
 
   return (
-    <div className="space-y-3 p-6">
+    <div className="space-y-3 p-4 sm:p-6">
       {/* ── Header ── */}
       <Link
         href="/cloudflare"
@@ -104,7 +104,7 @@ export default function CloudflareZonePage({ params }: { params: Promise<{ zoneI
             <CloudflareMark className="size-3.5" />
             cloudflare · zone
           </Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">{zone?.name ?? zoneId}</h1>
+          <h1 className="mt-1.5 break-all text-2xl font-semibold tracking-tight">{zone?.name ?? zoneId}</h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             {zone && <ZoneStatusBadge zone={zone} />}
             {zone && <PlanBadge plan={zone.plan} />}
@@ -115,7 +115,7 @@ export default function CloudflareZonePage({ params }: { params: Promise<{ zoneI
         </div>
 
         {zone && (
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {/* Wave 5 (docs/AI_ASSISTANT_TOOLS.md §10.3): the edge is where "healthy app,
                 unreachable site" is decided, and every origin drawer is blind to it. */}
             <ExplainWithAssistant

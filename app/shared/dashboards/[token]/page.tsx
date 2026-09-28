@@ -39,7 +39,7 @@ export default function SharedDashboardPage({ params }: { params: Promise<{ toke
 
   return (
     <DashboardInteractionProvider filters={data.filters}>
-      <div className="space-y-3 p-6">
+      <div className="space-y-3 p-4 sm:p-6">
         <div className="min-w-0">
           <h1 className="truncate text-lg font-semibold tracking-tight">{data.name}</h1>
           {data.description && (

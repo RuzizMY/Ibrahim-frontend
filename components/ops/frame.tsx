@@ -17,8 +17,8 @@ export function Frame({
 }: ComponentProps<"div"> & { crumbs?: ReactNode[]; right?: ReactNode; bodyClassName?: string }) {
   return (
     <div className={cn("surface-highlight overflow-hidden rounded-xl border border-border bg-card", className)} {...props}>
-      <div className="flex h-9 items-center gap-3 border-b border-border px-4 tabular-nums text-xs">
-        <span className="flex shrink-0 gap-1.5" aria-hidden>
+      <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border px-3 py-1.5 tabular-nums text-xs sm:h-9 sm:flex-nowrap sm:px-4 sm:py-0">
+        <span className="hidden shrink-0 gap-1.5 sm:flex" aria-hidden>
           <span className="size-2.5 rounded-full bg-elev-3" />
           <span className="size-2.5 rounded-full bg-elev-3" />
           <span className="size-2.5 rounded-full bg-elev-3" />
@@ -33,7 +33,7 @@ export function Frame({
             ))}
           </span>
         )}
-        {right && <div className="ml-auto flex shrink-0 items-center gap-2">{right}</div>}
+        {right && <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 sm:shrink-0 sm:flex-nowrap">{right}</div>}
       </div>
       <div className={cn("space-y-3 p-3 text-[13px] sm:p-4", bodyClassName)}>{children}</div>
     </div>

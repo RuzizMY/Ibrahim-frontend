@@ -515,6 +515,7 @@ export function DeploymentsTab() {
         bodyClassName="space-y-0 p-0 sm:p-0"
       >
         <FilterChips<Environment | "all">
+          className="flex-wrap"
           value={envFilter}
           onChange={setEnvFilter}
           options={[

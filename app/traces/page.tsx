@@ -76,7 +76,7 @@ export default function TracesPage() {
   const items = traces.data?.items ?? [];
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Eyebrow>telemetry · traces</Eyebrow>
@@ -85,7 +85,7 @@ export default function TracesPage() {
             Distributed traces from applications shipping OTLP to this workspace.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* PLAN_7 × alerts — carry the filters on screen into a rule over the
               spans they match, rather than retyping them in the alert editor */}
           <Button

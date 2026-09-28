@@ -102,7 +102,7 @@ export function FleetAgentMonitor() {
               onValueChange={(v) => setFocusId(v ?? null)}
               disabled={items.length === 0}
             >
-              <SelectTrigger size="sm" className="h-6 w-[170px] font-sans text-xs">
+              <SelectTrigger size="sm" className="h-6 w-[140px] font-sans text-xs sm:w-[170px]">
                 <SelectValue placeholder="Pick a node" />
               </SelectTrigger>
               <SelectContent>

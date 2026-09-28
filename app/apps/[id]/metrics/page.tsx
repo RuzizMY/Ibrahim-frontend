@@ -95,7 +95,7 @@ export default function ApplicationMetricsPage({ params }: { params: Promise<{ i
   const current = metrics?.current;
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <Link
         href={`/apps/${id}`}
         className="inline-flex items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"
@@ -114,7 +114,7 @@ export default function ApplicationMetricsPage({ params }: { params: Promise<{ i
         <div className="flex flex-wrap items-center gap-3">
           {environments.length > 0 && (
             <FilterChips
-              className="border-b-0 p-0 sm:p-0"
+              className="flex-wrap border-b-0 p-0 sm:p-0"
               options={environments.map((env) => ({ value: env.id, label: env.name }))}
               value={environmentId ?? metrics?.environment.id ?? ""}
               onChange={(v) => setEnvironmentId(v)}
@@ -192,6 +192,7 @@ export default function ApplicationMetricsPage({ params }: { params: Promise<{ i
               bodyClassName="space-y-0 p-0 sm:p-0"
             >
               <FilterChips
+                className="flex-wrap"
                 options={RANGES.map((r) => ({ value: r, label: r }))}
                 value={range}
                 onChange={setRange}

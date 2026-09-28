@@ -296,7 +296,7 @@ export function IndexSettingsDialog({
             <div className="flex flex-wrap items-center gap-2">
               {items.length > 1 ? (
                 <Select value={target} onValueChange={(v) => setTarget(v ?? target)}>
-                  <SelectTrigger className="w-[320px] text-xs">
+                  <SelectTrigger className="w-full text-xs sm:w-[320px]">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -366,7 +366,7 @@ export function IndexSettingsDialog({
                         value={form.refreshInterval}
                         onChange={(e) => set("refreshInterval", e.target.value)}
                         placeholder="1s"
-                        className="text-sm"
+                        className="min-w-0 text-sm"
                       />
                       {["1s", "30s", "-1"].map((v) => (
                         <Button

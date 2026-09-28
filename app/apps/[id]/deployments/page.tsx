@@ -67,7 +67,7 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
   const latestFailure = app?.status === "failed" || phase === "failed" ? (failures[0] ?? null) : null;
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 sm:p-6 space-y-6">
       <Link
         href={`/apps/${id}`}
         className="inline-flex items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"
@@ -168,7 +168,7 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
                         {new Date(d.createdAt).toLocaleString()}
                       </p>
                     </div>
-                    <div className="flex shrink-0 items-center gap-3 text-xs">
+                    <div className="flex max-w-full shrink-0 flex-wrap items-center gap-3 text-xs">
                       {failureByDeployment.has(d.id) && (
                         <Link
                           href={`/apps/${id}/logs?deploymentId=${d.id}`}

@@ -29,7 +29,7 @@ export function DiscoverFrame({
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col p-4", className)}>
       <div className="surface-highlight flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card">
-        <div className="flex h-9 shrink-0 items-center gap-3 border-b border-border px-4 tabular-nums text-xs">
+        <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-1 tabular-nums text-xs sm:h-9 sm:flex-nowrap sm:gap-3 sm:py-0">
           <span className="flex shrink-0 gap-1.5" aria-hidden>
             <span className="size-2.5 rounded-full bg-elev-3" />
             <span className="size-2.5 rounded-full bg-elev-3" />
@@ -43,7 +43,7 @@ export function DiscoverFrame({
               </Fragment>
             ))}
           </span>
-          {right && <div className="ml-auto flex shrink-0 items-center gap-2">{right}</div>}
+          {right && <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap">{right}</div>}
         </div>
         {children}
       </div>

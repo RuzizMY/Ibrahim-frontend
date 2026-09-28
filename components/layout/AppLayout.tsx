@@ -33,7 +33,7 @@ const isSharedRoute = (pathname: string) => pathname.startsWith("/shared/");
 const isDocsRoute = (pathname: string) => pathname === "/docs" || pathname.startsWith("/docs/");
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
-  const { rightPanelContent, rightPanelTitle, rightPanelWidth, isRightPanelOpen, closeRightPanel } = useLayoutStore();
+  const { rightPanelContent, rightPanelTitle, rightPanelWidth, isRightPanelOpen, closeRightPanel, isMobileNavOpen, setMobileNavOpen } = useLayoutStore();
   const pathname = usePathname();
   const router = useRouter();
   const { isAuthenticated, isLoading } = useAuth();
@@ -49,6 +49,25 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [isRightPanelOpen, closeRightPanel]);
+
+  // Same for the mobile nav drawer, and drop it once the window widens past
+  // `md`, where the rail takes over — otherwise it would reappear on the next shrink.
+  useEffect(() => {
+    if (!isMobileNavOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileNavOpen(false);
+    };
+    const mq = window.matchMedia("(min-width: 768px)");
+    const onWide = () => {
+      if (mq.matches) setMobileNavOpen(false);
+    };
+    mq.addEventListener("change", onWide);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      mq.removeEventListener("change", onWide);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [isMobileNavOpen, setMobileNavOpen]);
 
   // Guard: bounce unauthenticated users to /login once the session resolves.
   useEffect(() => {
@@ -78,8 +97,26 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="app-canvas flex h-screen w-full overflow-hidden text-foreground">
-      {/* Left Panel */}
-      <Sidebar />
+      {/* Left Panel — the rail from `md` up; below it the sidebar is a drawer
+          opened from the topbar, since a 68px rail is a fifth of a phone. */}
+      <div className="hidden md:flex">
+        <Sidebar />
+      </div>
+
+      {isMobileNavOpen && (
+        <div className="md:hidden">
+          <div
+            className="fixed inset-0 z-40 bg-black/50 animate-in fade-in duration-200"
+            onClick={() => setMobileNavOpen(false)}
+          />
+          <nav
+            aria-label="Main navigation"
+            className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] animate-in slide-in-from-left-8 duration-200"
+          >
+            <Sidebar variant="mobile" />
+          </nav>
+        </div>
+      )}
 
       {/* Center Panel — topbar and main are transparent: both sit on the canvas
           gradient painted by the shell, so the accent field runs unbroken from
@@ -103,7 +140,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             className="fixed inset-0 z-40 bg-black/50 animate-in fade-in duration-200"
             onClick={closeRightPanel}
           />
-          <div className={`fixed inset-y-0 right-0 z-50 ${rightPanelWidth} max-w-[92vw] overflow-hidden rounded-l-2xl border-l border-border bg-card flex flex-col animate-in slide-in-from-right-8 duration-200`}>
+          <div className={`fixed inset-y-0 right-0 z-50 ${rightPanelWidth} max-w-full sm:max-w-[92vw] overflow-hidden rounded-l-2xl border-l border-border bg-card flex flex-col animate-in slide-in-from-right-8 duration-200`}>
             <div className="p-4 border-b border-border/60 flex items-center justify-between bg-muted/40 shrink-0">
               <h2 className="text-sm font-semibold">{rightPanelTitle}</h2>
               <Button variant="ghost" size="icon" className="h-6 w-6 rounded-full" onClick={closeRightPanel}>

@@ -246,7 +246,7 @@ function PageTreeNode({
                 variant="ghost"
                 size="icon"
                 aria-label="Page actions"
-                className="h-5 w-5 shrink-0 opacity-0 group-hover:opacity-100"
+                className="h-5 w-5 shrink-0 opacity-0 group-hover:opacity-100 max-md:opacity-100"
               >
                 <MoreHorizontal className="h-3.5 w-3.5" />
               </Button>

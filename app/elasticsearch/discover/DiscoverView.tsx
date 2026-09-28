@@ -612,9 +612,9 @@ export function DiscoverView({
         }));
 
   return (
-    <div className="flex h-full overflow-hidden bg-background">
+    <div className="flex h-full flex-col overflow-hidden bg-background md:flex-row">
       {/* Left Panel: Facets + Fields */}
-      <div className="w-64 border-r border-border bg-elev-2 flex flex-col shrink-0 min-h-0 overflow-hidden">
+      <div className="w-full max-h-40 border-b md:w-64 md:max-h-none md:border-b-0 md:border-r border-border bg-elev-2 flex flex-col shrink-0 min-h-0 overflow-hidden">
         {/* Value facets — only for drivers that expose them (platform telemetry).
             Click = toggle the value in that field's `in` filter; several values on
             one field combine as OR, fields combine as AND. The selections appear
@@ -760,7 +760,7 @@ export function DiscoverView({
       {/* Center Panel: Search, Visualization, Table */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Toolbar */}
-        <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-card shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-border bg-card shrink-0">
           <div className="flex min-w-0 items-center gap-2 tabular-nums text-xs">
             <Database className="size-4 shrink-0 text-fg-subtle" />
             <span className="truncate text-foreground">{driver.sourceLabel}</span>
@@ -802,8 +802,8 @@ export function DiscoverView({
 
         {/* Query Bar */}
         <div className="bg-card border-b border-border p-4 flex flex-col gap-3 shrink-0">
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
+          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+            <div className="relative min-w-0 flex-1 basis-full sm:basis-0">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-fg-subtle" />
               <Input
                 className="pl-9 tabular-nums text-sm h-10"
@@ -902,7 +902,7 @@ export function DiscoverView({
 
           <TabsContent value="table" className="flex-1 flex flex-col min-h-0 m-0">
             {/* Visualization (Mini Chart) — dropped in expanded mode */}
-            <div className={`h-32 border-b border-border bg-card px-4 pt-2.5 pb-2 shrink-0 flex flex-col gap-1.5 ${tableExpanded ? "hidden" : ""}`}>
+            <div className={`h-32 border-b border-border bg-card px-4 pt-2.5 pb-2 shrink-0 flex-col gap-1.5 ${tableExpanded ? "hidden" : "hidden md:flex"}`}>
               <PanelHeader
                 title="Hits over time"
                 meta={<Meta parts={[`${total.toLocaleString()} hits`, timeField ? histogramInterval : "no time field"]} />}

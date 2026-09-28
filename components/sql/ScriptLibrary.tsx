@@ -79,7 +79,7 @@ export function ScriptLibrary({
   onDelete: (script: SqlScript) => void;
 }) {
   return (
-    <div className="flex w-64 shrink-0 flex-col border-r border-border">
+    <div className="flex max-h-48 w-full shrink-0 flex-col border-b border-border md:max-h-none md:w-64 md:border-b-0 md:border-r">
       <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
         <span className="flex items-center gap-2 text-xs font-medium text-foreground">
           Saved scripts

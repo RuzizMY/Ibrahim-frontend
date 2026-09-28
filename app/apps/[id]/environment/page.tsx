@@ -64,7 +64,7 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
   };
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <Link
         href={`/apps/${id}`}
         className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
@@ -84,7 +84,7 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
         {environments.length > 0 && environment && (
           <div className="space-y-6">
             <FilterChips
-              className="rounded-lg border border-border bg-card px-2 sm:px-2"
+              className="flex-wrap rounded-lg border border-border bg-card px-2 sm:px-2"
               value={selectedEnvId ?? ""}
               onChange={(v) => setEnvId(v)}
               options={environments.map((env) => ({

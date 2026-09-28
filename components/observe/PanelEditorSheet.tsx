@@ -109,7 +109,7 @@ export function PanelEditorSheet({
         side="right"
         className="w-full gap-0 p-0 sm:max-w-xl data-[side=right]:sm:max-w-xl"
       >
-        <SheetHeader className="border-b border-border px-6 py-4 pr-12">
+        <SheetHeader className="border-b border-border py-4 pl-4 pr-12 sm:pl-6">
           <SheetTitle>{isNew ? "Add panel" : "Edit panel"}</SheetTitle>
           <SheetDescription>
             Panels plot metrics this service already collects. Map a new metric first if the one you
@@ -117,7 +117,7 @@ export function PanelEditorSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="grid flex-1 content-start gap-3 overflow-y-auto px-6 py-4">
+        <div className="grid flex-1 content-start gap-3 overflow-y-auto px-4 py-4 sm:px-6">
           <div className={sectionCls}>
             <RuleSectionHeader title="Panel" meta={draft.type} />
             <div className="grid grid-cols-3 gap-4">
@@ -191,7 +191,7 @@ export function PanelEditorSheet({
             />
 
             {draft.series.map((s, i) => (
-              <div key={i} className="grid grid-cols-[1fr_1fr_7rem_auto] gap-2 items-center">
+              <div key={i} className="grid grid-cols-2 gap-2 items-center sm:grid-cols-[1fr_1fr_7rem_auto]">
                 <Select
                   value={s.key}
                   onValueChange={(v) =>
@@ -279,7 +279,7 @@ export function PanelEditorSheet({
           {/* ── Axis ── */}
           <div className={sectionCls}>
             <RuleSectionHeader title="Axis" />
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
               <div className={field}>
                 <Label className={lbl}>Unit</Label>
                 <Select
@@ -447,7 +447,7 @@ export function PanelEditorSheet({
               </div>
             </div>
 
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-4">
               <label className="flex items-center gap-2 text-xs text-foreground">
                 <input
                   type="checkbox"
@@ -477,7 +477,7 @@ export function PanelEditorSheet({
           </div>
         </div>
 
-        <SheetFooter className="flex-row justify-end gap-2 border-t border-border px-6 py-4">
+        <SheetFooter className="flex-row justify-end gap-2 border-t border-border px-4 py-4 sm:px-6">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>

@@ -256,7 +256,7 @@ export function DefList({ rows }: { rows: [ReactNode, ReactNode][] }) {
         <tbody>
           {rows.map(([term, meaning], i) => (
             <tr key={i} className="border-b border-border last:border-b-0">
-              <td className="w-48 whitespace-nowrap bg-elev-2 px-3 py-2 align-top font-medium text-foreground">
+              <td className="w-32 bg-elev-2 sm:w-48 sm:whitespace-nowrap px-3 py-2 align-top font-medium text-foreground">
                 {term}
               </td>
               <td className="px-3 py-2 align-top text-muted-foreground">{meaning}</td>

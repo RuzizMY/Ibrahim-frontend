@@ -38,7 +38,7 @@ export default function SupportOverviewPage() {
   const kpiLink = "block rounded-lg transition-colors [&>div]:hover:border-border-strong";
 
   return (
-    <div className="space-y-3 p-6">
+    <div className="space-y-3 p-4 sm:p-6">
       <SupportHeader
         eyebrow="support · overview"
         title="Support"

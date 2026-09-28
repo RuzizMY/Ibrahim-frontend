@@ -158,7 +158,7 @@ export const ButtonBlock = createReactBlockSpec(
                   aria-label="Button settings"
                   className={cn(
                     "rounded-md p-1 text-muted-foreground hover:bg-elev-3 hover:text-foreground",
-                    !problem && !settingsOpen && "opacity-0 group-hover:opacity-100",
+                    !problem && !settingsOpen && "opacity-0 group-hover:opacity-100 max-md:opacity-100",
                   )}
                 >
                   <Settings2 className="h-4 w-4" />

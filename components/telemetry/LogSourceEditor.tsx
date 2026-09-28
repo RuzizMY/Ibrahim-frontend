@@ -139,7 +139,7 @@ export function LogSourceEditor({ nodeId, data }: { nodeId: string; data: NodeCo
 
   return (
     <div className="space-y-3">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="flex items-center gap-2 text-xs font-medium text-foreground">
             <ScrollText className="size-4 text-fg-subtle" />

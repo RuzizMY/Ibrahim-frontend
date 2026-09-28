@@ -507,9 +507,9 @@ export function MongoDiscoverView({ sourceId, collection }: { sourceId: string; 
 
       {/* Query bar — structured filter + sort, or the raw JSON escape hatch */}
       {rawMode ? (
-        <div className="border-b border-border px-6 py-3 space-y-2 shrink-0">
-          <div className="flex items-start gap-2">
-            <div className="flex-1 space-y-1">
+        <div className="border-b border-border px-4 sm:px-6 py-3 space-y-2 shrink-0">
+          <div className="flex flex-wrap items-start gap-2 md:flex-nowrap">
+            <div className="min-w-0 flex-1 basis-full md:basis-0 space-y-1">
               <span className="text-[11px] text-muted-foreground">Filter (JSON)</span>
               <Input
                 value={filterText}
@@ -519,7 +519,7 @@ export function MongoDiscoverView({ sourceId, collection }: { sourceId: string; 
                 className="h-8 text-xs font-mono"
               />
             </div>
-            <div className="w-64 space-y-1">
+            <div className="min-w-0 flex-1 md:w-64 md:flex-none space-y-1">
               <span className="text-[11px] text-muted-foreground">Sort (JSON)</span>
               <Input
                 value={sortText}

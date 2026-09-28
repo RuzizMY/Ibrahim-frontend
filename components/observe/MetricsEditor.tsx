@@ -246,7 +246,7 @@ export function MetricsEditor({
       <div className="space-y-2">
         {entries.map((entry, i) => (
           <div key={i} className="space-y-1.5 rounded-md border border-border bg-card p-2.5">
-            <div className="grid grid-cols-[9rem_1fr_auto] gap-2">
+            <div className="grid grid-cols-[7rem_1fr_auto] gap-2 sm:grid-cols-[9rem_1fr_auto]">
               <Input
                 className={cn("h-8 tabular-nums text-xs", errors[i] && "border-error")}
                 placeholder="metric_name"
@@ -269,7 +269,7 @@ export function MetricsEditor({
                 <Trash2 className="size-3.5" />
               </Button>
             </div>
-            <div className="grid grid-cols-[9rem_1fr_7rem_6rem_2rem] gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-[9rem_1fr_7rem_6rem_2rem]">
               <span className="self-center text-[11px] text-fg-subtle">Display</span>
               <Input
                 className="h-7 text-xs"
@@ -307,7 +307,7 @@ export function MetricsEditor({
                   ))}
                 </SelectContent>
               </Select>
-              <span />
+              <span className="hidden sm:block" />
             </div>
             {errors[i] && <p className="text-[11px] text-error">{errors[i]}</p>}
           </div>
