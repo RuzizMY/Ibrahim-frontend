@@ -89,6 +89,7 @@ import { CloudflareMark } from "@/components/cloudflare/shared";
 import { MetricPanel } from "@/components/observe/MetricPanel";
 import { ServiceAlerts } from "@/components/observe/ServiceAlerts";
 import { PanelEditorSheet } from "@/components/observe/PanelEditorSheet";
+import { suggestPanel } from "@/components/observe/panel-suggest";
 import { ServiceFormSheet } from "@/components/observe/ServiceFormSheet";
 import { TemplatePicker } from "@/components/observe/TemplatePicker";
 import {
@@ -711,8 +712,15 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                             variant="outline"
                             size="sm"
                             onClick={() => {
+                              // seeded from the first mapped metric the same way the
+                              // editor would suggest it, so a new panel opens drawn
+                              // rather than as a bare line chart titled with a key
+                              const firstKey = Object.keys(mapping)[0] ?? "";
                               setEditingPanel(
-                                emptyPanel(effective.panels, Object.keys(mapping)[0] ?? ""),
+                                suggestPanel([firstKey], mapping, {
+                                  existing: effective.panels,
+                                  service,
+                                })?.panel ?? emptyPanel(effective.panels, firstKey),
                               );
                               setPanelEditorOpen(true);
                             }}
@@ -1122,6 +1130,7 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                   panel={editingPanel}
                   isNew={!!editingPanel && !effective.panels.some((p) => p.id === editingPanel.id)}
                   mapping={mapping}
+                  service={service}
                   onSave={upsertPanel}
                 />
                 <MetricsSheet

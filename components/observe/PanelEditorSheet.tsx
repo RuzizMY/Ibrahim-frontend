@@ -23,11 +23,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { AlertTriangle, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Plus, Sparkles, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type {
   MetricMapping,
   MetricUnit,
+  MonitoredService,
   PanelColor,
   PanelConfig,
   PanelThreshold,
@@ -45,7 +46,9 @@ import {
   lblCls as lbl,
   sectionCls,
 } from "@/components/alerts/rule-shared";
+import { Notice } from "@/components/ops";
 import { metricLabel } from "./panel-utils";
+import { matchesSuggestion, suggestPanel } from "./panel-suggest";
 import { SERIES_STROKE, THRESHOLD_STROKE } from "./MetricPanel";
 
 const WIDTHS: Array<{ value: number; label: string }> = [
@@ -73,6 +76,8 @@ interface PanelEditorSheetProps {
   /** adding rather than editing — only changes the wording */
   isNew?: boolean;
   mapping: MetricMapping;
+  /** only sharpens the suggestion: a latency threshold comes from the declared SLO */
+  service?: Pick<MonitoredService, "slo"> | null;
   onSave: (panel: PanelConfig) => void;
 }
 
@@ -82,6 +87,7 @@ export function PanelEditorSheet({
   panel,
   isNew,
   mapping,
+  service,
   onSave,
 }: PanelEditorSheetProps) {
   const metricKeys = Object.keys(mapping);
@@ -98,6 +104,37 @@ export function PanelEditorSheet({
     setDraft((d) => (d ? { ...d, [k]: v } : d));
 
   const singleValue = SINGLE_VALUE_TYPES.includes(draft.type);
+
+  // Proposed from the metrics currently picked. Never written behind the user:
+  // the strip below the series list offers it, and Apply is a click.
+  const suggestion = suggestPanel(
+    draft.series.map((s) => s.key),
+    mapping,
+    { base: draft, service },
+  );
+  const applySuggestion = () => {
+    if (!suggestion) return;
+    const next = suggestion.panel;
+    setDraft((d) =>
+      d
+        ? {
+            ...d,
+            // a title the user typed is theirs; the default one is the metric key
+            title: d.title.trim() && !metricKeys.includes(d.title.trim()) ? d.title : next.title,
+            type: next.type,
+            series: next.series,
+            unit: next.unit,
+            min: next.min,
+            max: next.max,
+            stacked: next.stacked,
+            percentiles: next.percentiles,
+            thresholds: next.thresholds,
+            layout: { ...d.layout, w: next.layout.w, h: next.layout.h },
+          }
+        : d,
+    );
+  };
+  const suggestionApplied = suggestion ? matchesSuggestion(draft, suggestion.panel) : true;
   const canSave =
     draft.title.trim().length > 0 &&
     draft.series.length > 0 &&
@@ -272,6 +309,41 @@ export function PanelEditorSheet({
               <div className="flex items-start gap-2 rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                 <span>This service maps no metrics yet — add one under Metrics first.</span>
+              </div>
+            )}
+
+            {suggestion && (
+              <div className="rounded-md border border-border bg-elev-2 px-2.5 py-2">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-xs text-foreground">
+                      <Sparkles className="size-3.5 text-primary" />
+                      {suggestionApplied ? "Drawn the way these metrics read best" : "Suggested for what you picked"}
+                    </div>
+                    <ul className="mt-1 space-y-0.5">
+                      {suggestion.reasons.map((r, i) => (
+                        <li key={i} className={helpCls}>
+                          {r}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 shrink-0 text-xs"
+                    disabled={suggestionApplied}
+                    onClick={applySuggestion}
+                  >
+                    {suggestionApplied ? "Applied" : "Apply"}
+                  </Button>
+                </div>
+                {suggestion.warning && (
+                  <Notice tone="warn" icon={<AlertTriangle />} className="mt-2">
+                    {suggestion.warning}
+                  </Notice>
+                )}
               </div>
             )}
           </div>
