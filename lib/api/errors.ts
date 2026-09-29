@@ -31,3 +31,24 @@ export class ApiError extends Error {
 export function isApiError(err: unknown): err is ApiError {
   return err instanceof ApiError;
 }
+
+/**
+ * The field-level reasons behind a `validation_error`, one line each — zod issues
+ * (`{ path, message }`) or Fastify's AJV list (`{ instancePath, message }`). Without
+ * them "Request failed schema validation" names no field at all.
+ */
+export function validationIssues(err: unknown): string[] {
+  if (!isApiError(err)) return [];
+  const raw = err.details?.issues;
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 5).map((i) => {
+    const issue = (i ?? {}) as { path?: unknown; instancePath?: unknown; message?: unknown };
+    const path = Array.isArray(issue.path)
+      ? issue.path.join(".")
+      : typeof issue.instancePath === "string"
+        ? issue.instancePath.replace(/^\//, "").replace(/\//g, ".")
+        : "";
+    const message = typeof issue.message === "string" ? issue.message : "invalid";
+    return path ? `${path}: ${message}` : message;
+  });
+}

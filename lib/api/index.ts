@@ -86,7 +86,7 @@ export const api = {
   portal,
 };
 
-export { ApiError, isApiError } from "./errors";
+export { ApiError, isApiError, validationIssues } from "./errors";
 export { API_BASE, API_ORIGIN } from "./config";
 export * from "./realtime";
 export * from "./types";

@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import type {
   CreateMonitoredServiceInput,
   MetricKey,
+  MetricsBatchResponse,
   ObserveRange,
   UpdateMonitoredServiceInput,
 } from "@/lib/api/endpoints/observe";
@@ -54,6 +55,10 @@ export function useServiceMetrics(
  * page may plot a dozen keys and one query per panel would fan out badly.
  * Passing no keys reads everything the service maps.
  */
+/** Server cap per batch read (`MAX_BATCH_METRICS`): one request is one ES aggregation of
+ * keys × buckets. A service may map up to 60 metrics, so a wider dashboard is split. */
+const MAX_BATCH_KEYS = 20;
+
 export function useServiceMetricsBatch(
   id: string,
   keys: MetricKey[] | undefined,
@@ -62,8 +67,20 @@ export function useServiceMetricsBatch(
   const sorted = keys ? [...keys].sort() : undefined;
   return useQuery({
     queryKey: queryKeys.services({ id, batch: sorted ?? "all", range: args?.range, step: args?.step }),
-    queryFn: () =>
-      api.observe.services.metricsBatch(id, { keys: sorted, range: args?.range, step: args?.step }),
+    queryFn: async (): Promise<MetricsBatchResponse> => {
+      const read = (chunk: MetricKey[] | undefined) =>
+        api.observe.services.metricsBatch(id, { keys: chunk, range: args?.range, step: args?.step });
+      if (!sorted || sorted.length <= MAX_BATCH_KEYS) return read(sorted);
+      const chunks: MetricKey[][] = [];
+      for (let i = 0; i < sorted.length; i += MAX_BATCH_KEYS) chunks.push(sorted.slice(i, i + MAX_BATCH_KEYS));
+      // same range + step on every chunk, so the server picks the same buckets for each
+      const parts = await Promise.all(chunks.map(read));
+      return {
+        ...parts[0]!,
+        metrics: Object.assign({}, ...parts.map((p) => p.metrics)) as MetricsBatchResponse["metrics"],
+        series: Object.assign({}, ...parts.map((p) => p.series)) as MetricsBatchResponse["series"],
+      };
+    },
     // a service with no mapped metrics has nothing to batch
     enabled: !!id && (keys == null || keys.length > 0),
     refetchInterval: args?.refetchInterval ?? false,

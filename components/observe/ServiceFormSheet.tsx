@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/select";
 import { AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { isApiError } from "@/lib/api";
+import { isApiError, validationIssues } from "@/lib/api";
 import {
   useCreateService,
   useObserveTemplate,
@@ -790,6 +790,11 @@ export function ServiceFormSheet({
               <span>
                 {(mutationError as Error)?.message ??
                   `Failed to ${isEdit ? "update" : "create"} service.`}
+                {validationIssues(mutationError).map((line) => (
+                  <span key={line} className="mt-0.5 block font-mono text-[11px]">
+                    {line}
+                  </span>
+                ))}
               </span>
             </div>
           )}
