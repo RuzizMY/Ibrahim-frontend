@@ -365,6 +365,65 @@ export interface ObserveTemplateSummary {
   panelCount: number;
 }
 
+/** `POST /observe/services/test` — one scrape of the form's target, nothing stored. */
+export interface ScrapeTestResult {
+  ok: boolean;
+  /** `reach`: nothing usable came back; `metrics`: the target answered and the mapping was evaluated */
+  stage: "reach" | "metrics";
+  target: { status: number; latencyMs: number; bytes?: number; contentType?: string | null } | null;
+  error: { code: string; message: string } | null;
+  /** series on an exposition page — the wrong URL tends to read 0 */
+  seriesOnPage?: number;
+  metrics: Array<{
+    key: MetricKey;
+    label?: string;
+    /** `pending`: the series is there, but a rate/mean needs a second scrape */
+    status: "ok" | "pending" | "missing";
+    value?: number;
+    points?: number;
+  }>;
+}
+
+/** `POST /observe/services/browse` — the target's own catalog of metrics. */
+export interface CatalogMetric {
+  name: string;
+  type: "counter" | "gauge" | "histogram" | "summary" | "untyped";
+  help: string | null;
+  /** label key → the distinct values seen, capped. Empty for a promql target. */
+  labels: Record<string, string[]>;
+  seriesCount: number;
+  /** one value, so the scale is visible before the metric is mapped */
+  sample: number | null;
+  /** the expression to drop into a mapping row */
+  suggested: string;
+  unit: MetricUnit;
+  /** every series reads the exporter's "statistic off" sentinel — charting it would lie */
+  allSentinel?: boolean;
+}
+
+export interface MetricCatalog {
+  source: "exposition" | "promql";
+  target: { status: number; latencyMs: number; bytes?: number } | null;
+  series: number;
+  truncated: boolean;
+  /** a promql target's label values are not enumerated — one call per metric name */
+  labelsKnown: boolean;
+  metrics: CatalogMetric[];
+}
+
+/** `POST /observe/services/evaluate` — one expression against the target, right now. */
+export interface ExprEvaluation {
+  ok: boolean;
+  /** `pending`: the series is there, but a rate/mean needs a second reading */
+  status: "ok" | "pending" | "missing" | "invalid";
+  error: string | null;
+  values: Array<{ value: number; labels: Record<string, string> }>;
+  matched: number;
+}
+
+/** Drivers whose target carries a metric catalog to browse. */
+export const BROWSABLE_DRIVERS = ["prometheus", "promql"] as const;
+
 export interface ObserveTemplate extends Omit<ObserveTemplateSummary, "metricCount" | "panelCount"> {
   intervalSeconds: number;
   slo: Slo;
@@ -457,6 +516,18 @@ export const observe = {
       }),
     events: (id: string, query?: { range?: ObserveRange }) =>
       get<{ range: string; items: unknown[] }>(`/services/${id}/events`, { query }),
+    /** Test connection: scrape once and evaluate the mapping, storing nothing. `serviceId`
+     * lets an edit reuse the vaulted credential when the secret field is left blank. */
+    test: (body: { scrape: ScrapeConfigInput; serviceId?: string }) =>
+      post<ScrapeTestResult>("/services/test", { body }),
+    /** The target's metric catalog — what it exposes, so a mapping is picked rather
+     * than typed. Nothing stored; same editor gate and SSRF guard as `test`. */
+    browse: (body: { scrape: ScrapeConfigInput; serviceId?: string }) =>
+      post<MetricCatalog>("/services/browse", { body }),
+    /** Evaluate ONE expression against the target now. A `rate()` reads `pending` the
+     * first time and answers with a number on a second call. */
+    evaluate: (body: { scrape: ScrapeConfigInput; expr: string; serviceId?: string }) =>
+      post<ExprEvaluation>("/services/evaluate", { body }),
     /** Replace mapping + panels from a template, keeping target, auth and SLO. */
     applyTemplate: (id: string, templateId: string) =>
       post<MonitoredService>(`/services/${id}/apply-template`, { body: { templateId } }),

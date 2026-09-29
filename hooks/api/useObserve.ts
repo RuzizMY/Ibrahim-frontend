@@ -8,6 +8,7 @@ import type {
   MetricKey,
   MetricsBatchResponse,
   ObserveRange,
+  ScrapeConfigInput,
   UpdateMonitoredServiceInput,
 } from "@/lib/api/endpoints/observe";
 import type { ListQuery } from "@/lib/api/types";
@@ -111,6 +112,28 @@ export function useApplyTemplate() {
     mutationFn: ({ id, templateId }: { id: string; templateId: string }) =>
       api.observe.services.applyTemplate(id, templateId),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["services"] }),
+  });
+}
+
+/** Dry-run scrape for the service form — reads nothing back into the cache. */
+export function useTestScrape() {
+  return useMutation({
+    mutationFn: (body: { scrape: ScrapeConfigInput; serviceId?: string }) => api.observe.services.test(body),
+  });
+}
+
+/** The target's metric catalog. A mutation, not a query: it makes the server fetch a
+ * URL, so it runs when the reader asks and never on mount. */
+export function useBrowseTarget() {
+  return useMutation({
+    mutationFn: (body: { scrape: ScrapeConfigInput; serviceId?: string }) => api.observe.services.browse(body),
+  });
+}
+
+export function useEvaluateExpr() {
+  return useMutation({
+    mutationFn: (body: { scrape: ScrapeConfigInput; expr: string; serviceId?: string }) =>
+      api.observe.services.evaluate(body),
   });
 }
 

@@ -98,6 +98,7 @@ import {
   validateEntries,
   type MetricEntry,
 } from "@/components/observe/MetricsEditor";
+import { MetricBrowser, useExprEvaluator } from "@/components/observe/MetricBrowser";
 import {
   autoDashboard,
   dashboardMetricKeys,
@@ -246,6 +247,12 @@ function MetricsSheet({
 
   const errors = validateEntries(entries);
   const mapping = entriesToMapping(entries);
+  // the stored scrape is the target — an edit here never changes where it points
+  const evaluator = useExprEvaluator(
+    () => service.scrape as ScrapeConfigInput,
+    service.id,
+    service.scrape.type,
+  );
   // an HTTP check refills its own defaults, so clearing every metric is allowed
   const metricsRequired = service.scrape.type !== "http";
   const canSave =
@@ -311,12 +318,25 @@ function MetricsSheet({
             {metricsRequired ? "." : "; clearing them all restores the default probe metrics."}
           </SheetDescription>
         </SheetHeader>
-        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+        <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6">
+          <MetricBrowser
+            driver={service.scrape.type}
+            buildScrape={() => service.scrape as ScrapeConfigInput}
+            serviceId={service.id}
+            entries={entries}
+            onAdd={(entry) =>
+              setEntries((prev) => [
+                ...prev.filter((e) => e.key.trim() || e.def.expr.trim()),
+                entry,
+              ])
+            }
+          />
           <MetricsEditor
             driver={service.scrape.type}
             entries={entries}
             onChange={setEntries}
             optional={!metricsRequired}
+            evaluator={evaluator}
           />
         </div>
         <SheetFooter className="flex-row justify-end gap-2 border-t border-border px-4 py-4 sm:px-6">

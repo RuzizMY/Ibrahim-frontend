@@ -13,7 +13,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { AlertTriangle, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Play, Plus, Trash2 } from "lucide-react";
+import {
+  EvalVerdict,
+  METRIC_DND_MIME,
+  type ExprEvaluator,
+} from "@/components/observe/MetricBrowser";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type {
   MetricAgg,
@@ -146,6 +152,9 @@ interface MetricsEditorProps {
   onChange: (entries: MetricEntry[]) => void;
   /** true when leaving this empty is fine — the probe fills its own defaults */
   optional?: boolean;
+  /** per-row "does this read anything", from `useExprEvaluator`. Absent for a driver
+   * with no target to evaluate against. */
+  evaluator?: ExprEvaluator;
   className?: string;
 }
 
@@ -154,10 +163,32 @@ export function MetricsEditor({
   entries,
   onChange,
   optional,
+  evaluator,
   className,
 }: MetricsEditorProps) {
   const errors = validateEntries(entries);
   const atLimit = entries.length >= MAX_METRICS_PER_SERVICE;
+  const [dragOver, setDragOver] = useState(false);
+
+  /** A metric dragged out of the browser. The dropped row carries its own key, which
+   * the browser derived against the keys in use at drag time — a second drop of the
+   * same metric would collide, so it is re-derived here against what is in the list
+   * now. */
+  const acceptDrop = (raw: string) => {
+    let dropped: MetricEntry;
+    try {
+      dropped = JSON.parse(raw) as MetricEntry;
+    } catch {
+      return;
+    }
+    if (!dropped?.def?.expr) return;
+    const kept = entries.filter((e) => e.key.trim() || e.def.expr.trim());
+    if (kept.length >= MAX_METRICS_PER_SERVICE) return;
+    const taken = new Set(kept.map((e) => e.key.trim()));
+    let key = dropped.key;
+    for (let n = 2; taken.has(key); n++) key = `${dropped.key}_${n}`;
+    onChange([...kept, { ...dropped, key }]);
+  };
 
   const update = (index: number, patch: { key?: string; def?: Partial<MetricDef> }) =>
     onChange(
@@ -169,7 +200,31 @@ export function MetricsEditor({
   const remove = (index: number) => onChange(entries.filter((_, i) => i !== index));
 
   return (
-    <div className={cn("space-y-3 rounded-lg border border-border bg-elev-2 p-3.5", className)}>
+    <div
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes(METRIC_DND_MIME)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+        setDragOver(true);
+      }}
+      onDragLeave={(e) => {
+        // a drag moving between children fires leave on the parent; ignore those
+        if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+        setDragOver(false);
+      }}
+      onDrop={(e) => {
+        const raw = e.dataTransfer.getData(METRIC_DND_MIME);
+        if (!raw) return;
+        e.preventDefault();
+        setDragOver(false);
+        acceptDrop(raw);
+      }}
+      className={cn(
+        "space-y-3 rounded-lg border bg-elev-2 p-3.5 transition-colors duration-200",
+        dragOver ? "border-primary bg-primary/5" : "border-border",
+        className,
+      )}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[13px] font-medium text-foreground">
@@ -177,6 +232,7 @@ export function MetricsEditor({
           </p>
           <p className="mt-0.5 text-[11px] text-fg-subtle">
             {EXPR_HINT[driver]} Add as many as you need — each becomes a series you can plot.
+            {evaluator?.supported && " Drag a metric in from the browser above."}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -259,15 +315,30 @@ export function MetricsEditor({
                 value={entry.def.expr}
                 onChange={(e) => update(i, { def: { expr: e.target.value } })}
               />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-8 text-fg-subtle hover:text-error"
-                onClick={() => remove(i)}
-              >
-                <Trash2 className="size-3.5" />
-              </Button>
+              <div className="flex items-center gap-0.5">
+                {evaluator?.supported && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-8 text-fg-subtle hover:text-foreground"
+                    disabled={!entry.def.expr.trim()}
+                    onClick={() => evaluator.run(entry.def.expr)}
+                    title="Evaluate this expression against the target now"
+                  >
+                    <Play className="size-3.5" />
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 text-fg-subtle hover:text-error"
+                  onClick={() => remove(i)}
+                >
+                  <Trash2 className="size-3.5" />
+                </Button>
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-[9rem_1fr_7rem_6rem_2rem]">
               <span className="self-center text-[11px] text-fg-subtle">Display</span>
@@ -309,6 +380,10 @@ export function MetricsEditor({
               </Select>
               <span className="hidden sm:block" />
             </div>
+            {(() => {
+              const verdict = evaluator?.state(entry.def.expr.trim());
+              return verdict ? <EvalVerdict state={verdict} /> : null;
+            })()}
             {errors[i] && <p className="text-[11px] text-error">{errors[i]}</p>}
           </div>
         ))}

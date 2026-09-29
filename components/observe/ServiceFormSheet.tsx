@@ -43,6 +43,8 @@ import {
   type MetricEntry,
 } from "@/components/observe/MetricsEditor";
 import { reflowPanels } from "@/components/observe/panel-utils";
+import { MetricBrowser, useExprEvaluator } from "@/components/observe/MetricBrowser";
+import { ScrapeTestPanel } from "@/components/observe/ScrapeTestPanel";
 import {
   RuleSectionHeader,
   fieldCls as field,
@@ -282,6 +284,13 @@ export function ServiceFormSheet({
   // an HTTP check knows what it measured — the API fills a default mapping, so a
   // URL alone is enough. Every other driver has to be told what to collect.
   const metricsRequired = !isProbe;
+  // per-row "evaluate now". Held here rather than inside the editor so a verdict
+  // survives the editor re-rendering as other fields change.
+  const evaluator = useExprEvaluator(
+    () => buildScrape(),
+    isEdit ? service?.id : undefined,
+    form.driver,
+  );
   const canSubmit =
     form.name.trim().length > 0 &&
     targetValid &&
@@ -724,14 +733,41 @@ export function ServiceFormSheet({
                 )}
               </div>
             )}
+
+            {/* ── Test connection — the same scrape Save would schedule, run once ── */}
+            <ScrapeTestPanel
+              buildScrape={buildScrape}
+              serviceId={isEdit ? service?.id : undefined}
+              disabled={
+                !targetValid ||
+                (metricsRequired && mappedCount === 0) ||
+                Object.keys(metricErrors).length > 0
+              }
+            />
           </div>
 
-          {/* ── Metrics ── */}
+          {/* ── The target's own catalog, then the mapping built from it ── */}
+          <MetricBrowser
+            driver={form.driver}
+            buildScrape={buildScrape}
+            serviceId={isEdit ? service?.id : undefined}
+            entries={entries}
+            onAdd={(entry) =>
+              setEntries((prev) => [
+                // a blank starter row would otherwise sit above the added metric
+                ...prev.filter((e) => e.key.trim() || e.def.expr.trim()),
+                entry,
+              ])
+            }
+            disabled={!targetValid}
+          />
+
           <MetricsEditor
             driver={form.driver}
             entries={entries}
             onChange={setEntries}
             optional={!metricsRequired}
+            evaluator={targetValid ? evaluator : undefined}
           />
           {mappedCount === 0 && metricsRequired && (
             <div className="flex items-start gap-2 rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
