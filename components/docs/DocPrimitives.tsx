@@ -168,7 +168,7 @@ export function CodeTabs({ tabs }: { tabs: CodeTab[] }) {
   );
   return (
     <div className="surface-highlight rounded-lg border border-border bg-card">
-      <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-border px-3 py-2">
+      <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-border px-3 py-2 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -177,7 +177,7 @@ export function CodeTabs({ tabs }: { tabs: CodeTab[] }) {
             aria-selected={t.id === tab.id}
             onClick={() => setActive(t.id)}
             className={cn(
-              "whitespace-nowrap rounded-md px-2 py-1 text-xs transition-colors",
+              "shrink-0 whitespace-nowrap rounded-md px-2 py-1 text-xs transition-colors",
               t.id === tab.id ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
             )}
           >

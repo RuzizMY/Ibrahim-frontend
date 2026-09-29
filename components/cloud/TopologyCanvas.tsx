@@ -460,8 +460,8 @@ function AddServiceModal({
         </div>
 
         {/* Provider filter */}
-        <div className="flex shrink-0 items-center gap-1.5 border-b border-border px-5 py-2.5">
-          <span className="mr-1 text-[11px] text-fg-subtle">Provider</span>
+        <div className="flex shrink-0 items-center gap-1.5 border-b border-border px-5 py-2.5 max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden">
+          <span className="mr-1 shrink-0 text-[11px] text-fg-subtle">Provider</span>
           {Object.entries(PROVIDER_FILTER_LABELS).map(([key, label]) => (
             <button
               key={key}
@@ -469,7 +469,7 @@ function AddServiceModal({
               aria-pressed={providerFilter === key}
               onClick={() => setProviderFilter(key)}
               className={cn(
-                "rounded-md px-2 py-1 text-xs transition-colors duration-200",
+                "shrink-0 whitespace-nowrap rounded-md px-2 py-1 text-xs transition-colors duration-200",
                 providerFilter === key ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
               )}
             >

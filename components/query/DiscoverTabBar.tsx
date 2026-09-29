@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -22,8 +23,25 @@ export function DiscoverTabBar({
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
 }) {
+  const stripRef = useRef<HTMLDivElement>(null);
+
+  // Keep the active tab in view when the strip overflows (narrow screens, many
+  // tabs). Scrolls the strip only — never the page.
+  useEffect(() => {
+    const strip = stripRef.current;
+    const el = strip?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!strip || !el) return;
+    const s = strip.getBoundingClientRect();
+    const e = el.getBoundingClientRect();
+    if (e.left < s.left) strip.scrollLeft -= s.left - e.left;
+    else if (e.right > s.right) strip.scrollLeft += e.right - s.right;
+  }, [activeId, tabs.length]);
+
   return (
-    <div className="flex items-center gap-1 px-2 h-9 border-b border-border bg-card shrink-0 overflow-x-auto">
+    <div
+      ref={stripRef}
+      className="flex min-w-0 items-center gap-1 px-2 h-9 border-b border-border bg-card shrink-0 overflow-x-auto max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden"
+    >
       {tabs.map((t) => {
         const active = t.id === activeId;
         return (
@@ -41,7 +59,7 @@ export function DiscoverTabBar({
               }
             }}
             className={cn(
-              "group flex items-center gap-1.5 h-7 pl-2 pr-1 rounded-md text-xs cursor-pointer select-none whitespace-nowrap transition-colors duration-200",
+              "group flex max-md:shrink-0 items-center gap-1.5 h-7 pl-2 pr-1 rounded-md text-xs cursor-pointer select-none whitespace-nowrap transition-colors duration-200",
               active
                 ? "bg-elev-3 text-foreground"
                 : "text-fg-subtle hover:text-foreground",
@@ -57,7 +75,8 @@ export function DiscoverTabBar({
               }}
               className={cn(
                 "shrink-0 rounded p-0.5 text-fg-subtle hover:text-error hover:bg-elev-2",
-                active ? "opacity-70" : "opacity-0 group-hover:opacity-100",
+                // no hover on touch — keep the close button visible below md
+                active ? "opacity-70" : "opacity-0 group-hover:opacity-100 max-md:opacity-70",
               )}
             >
               <X className="size-3" />

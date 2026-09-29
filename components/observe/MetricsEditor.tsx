@@ -95,7 +95,7 @@ const EXPR_PLACEHOLDER: Record<ScrapeDriver, string> = {
 const EXPR_HINT: Record<ScrapeDriver, string> = {
   http: "A probe field (below), or a dotted path into a JSON response body.",
   prometheus:
-    'Series name (one point per label set), or name{label="v"} · sum/avg/min/max/count(…) · rate(…) · mean(timer) · ratio(a, b) · … * 1000. Rates compare against the previous scrape.',
+    'Series name (one point per label set), or name{label="v"} · {__name__=~"a(_total)?"} · sum/avg/min/max/count(…) · rate(…) · mean(timer) · ratio(a, b) · … * 1000. Rates compare against the previous scrape.',
   promql: "PromQL expression, evaluated server-side each interval.",
   elasticsearch: "Numeric field on the index, aggregated over each interval.",
   telemetry: "count() · rate(severity>=ERROR) · p95(durationMs) · avg(system.cpu.utilization)",

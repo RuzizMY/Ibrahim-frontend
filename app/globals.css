@@ -420,13 +420,19 @@
 /* Phones: a row of tabs wider than the screen scrolls sideways instead of
    pushing the page wider (start-aligned, or the first tabs would be cut off). */
 @media (max-width: 767px) {
-  [data-orientation="horizontal"] > [data-slot="tabs-list"] {
+  [data-slot="tabs"] { min-width: 0; }
+  [data-slot="tabs-list"]:not([data-orientation="vertical"]) {
+    min-width: 0;
     max-width: 100%;
     overflow-x: auto;
+    overflow-y: hidden;
     justify-content: flex-start;
     scrollbar-width: none;
   }
-  [data-orientation="horizontal"] > [data-slot="tabs-list"]::-webkit-scrollbar { display: none; }
+  /* The line variant's underline hangs 1px below the list; keep it inside the scroller. */
+  [data-slot="tabs-list"][data-variant="line"]:not([data-orientation="vertical"]) { padding-bottom: 1px; }
+  [data-slot="tabs-list"]:not([data-orientation="vertical"])::-webkit-scrollbar { display: none; }
+  [data-slot="tabs-list"]:not([data-orientation="vertical"]) > [data-slot="tabs-trigger"] { flex-shrink: 0; }
 }
 
 /* A dialog taller than the window scrolls inside itself rather than running
