@@ -12,6 +12,7 @@ import {
   CircleSlash,
   GitBranch,
   Loader2,
+  Pencil,
   Rocket,
   ScrollText,
   Settings2,
@@ -19,6 +20,7 @@ import {
   Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Eyebrow,
   Frame,
@@ -49,8 +51,10 @@ import {
   useApplication,
   useApplicationDeployments,
   useDeployApplication,
+  useUpdateApplication,
 } from "@/hooks/api/useApplications";
-import type { AppStatus } from "@/lib/api/endpoints/applications";
+import { isApiError } from "@/lib/api";
+import type { AppConfig, AppStatus } from "@/lib/api/endpoints/applications";
 import { cn } from "@/lib/utils";
 
 const STATUS_META: Record<AppStatus, { tone: Status; label: string }> = {
@@ -286,7 +290,7 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                 <div className="space-y-1 text-xs">
                   <ConfigRow label="Build" value={app.config.buildCommand} code />
                   <ConfigRow label="Start" value={app.config.startCommand} code />
-                  <ConfigRow label="Port" value={app.config.port ? String(app.config.port) : null} />
+                  <PortRow appId={app.id} config={app.config} />
                   <ConfigRow label="Root" value={app.config.rootDir} />
                 </div>
               </Widget>
@@ -418,6 +422,75 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
           </div>
         )}
       </QueryState>
+    </div>
+  );
+}
+
+/**
+ * The one build setting that is safe to correct after the first deploy: the next
+ * deploy moves the readiness check and the Service to it. Build and start are
+ * baked into the pipeline, so they are edited there.
+ */
+function PortRow({ appId, config }: { appId: string; config: AppConfig }) {
+  const update = useUpdateApplication();
+  const [draft, setDraft] = useState<string | null>(null);
+  const stored = config.port ? String(config.port) : "";
+
+  if (draft === null) {
+    return (
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-fg-subtle">Port</span>
+        <span className="flex items-center gap-1.5">
+          <span className="tabular-nums text-foreground">{stored || "—"}</span>
+          <button
+            type="button"
+            aria-label="Change port"
+            className="text-fg-subtle hover:text-foreground"
+            onClick={() => setDraft(stored)}
+          >
+            <Pencil className="size-3" />
+          </button>
+        </span>
+      </div>
+    );
+  }
+
+  const port = Number(draft);
+  const valid = Number.isInteger(port) && port >= 1 && port <= 65535;
+  const save = async () => {
+    if (!valid) return;
+    try {
+      // config is replaced whole by the PATCH, so the rest rides along
+      await update.mutateAsync({ id: appId, body: { config: { ...config, port } } });
+      toast.success(`Port set to ${port} — takes effect on the next deploy`);
+      setDraft(null);
+    } catch (err) {
+      toast.error(isApiError(err) ? err.message : "Could not save the port");
+    }
+  };
+
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-fg-subtle">Port</span>
+      <span className="flex items-center gap-1.5">
+        <Input
+          autoFocus
+          inputMode="numeric"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value.replace(/\D/g, ""))}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void save();
+            if (e.key === "Escape") setDraft(null);
+          }}
+          className="h-6 w-20 px-1.5 text-xs tabular-nums"
+        />
+        <Button size="sm" className="h-6 px-2 text-xs" disabled={!valid || update.isPending} onClick={() => void save()}>
+          Save
+        </Button>
+        <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setDraft(null)}>
+          Cancel
+        </Button>
+      </span>
     </div>
   );
 }
