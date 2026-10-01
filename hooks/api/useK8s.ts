@@ -7,14 +7,18 @@ import { api } from "@/lib/api";
 import { openStream } from "@/lib/api/realtime";
 import type {
   ApplyManifestInput,
+  BlueprintInput,
   BulkInput,
   CreateBindingInput,
   CreateClusterInput,
   ExecSessionInput,
+  HelmReleaseInput,
   LogQuery,
   OperationInput,
   ResourceListQuery,
   SearchQuery,
+  SetupFixInput,
+  SetupRoutingInput,
   UpdateClusterInput,
 } from "@/lib/api/endpoints/k8s";
 import { queryKeys } from "./queryKeys";
@@ -237,7 +241,7 @@ export function useK8sApply(clusterId: string) {
       if (input.dryRun !== false) return;
       qc.invalidateQueries({
         predicate: (q) =>
-          ["k8s-resources", "k8s-resource", "k8s-events"].includes(String(q.queryKey[0])) &&
+          ["k8s-resources", "k8s-resource", "k8s-events", "k8s-traffic", "k8s-node-pools"].includes(String(q.queryKey[0])) &&
           q.queryKey[2] === clusterId,
       });
       qc.invalidateQueries({ queryKey: queryKeys.k8sOverview(clusterId) });
@@ -403,4 +407,220 @@ export function useClusterStream(clusterId: string | null) {
       close?.();
     };
   }, [clusterId, qc]);
+}
+
+// ---- Helm releases (KUBERNETES.md §9) ----------------------------------------
+
+export function useHelmRepos() {
+  return useQuery({ queryKey: queryKeys.k8sHelmRepos(), queryFn: () => api.k8s.helm.repos.list() });
+}
+
+export function useAddHelmRepo() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { name: string; url: string }) => api.k8s.helm.repos.add(body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.k8sHelmRepos() }),
+  });
+}
+
+export function useRemoveHelmRepo() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (repoId: string) => api.k8s.helm.repos.remove(repoId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.k8sHelmRepos() }),
+  });
+}
+
+/** The repository's index is cached server-side for minutes, so a search is cheap to repeat. */
+export function useHelmCharts(repoId: string | null, q: string) {
+  return useQuery({
+    queryKey: queryKeys.k8sHelmCharts(repoId ?? "", q),
+    queryFn: () => api.k8s.helm.repos.charts(repoId!, q),
+    enabled: !!repoId,
+    staleTime: 60_000,
+  });
+}
+
+/** Downloads and unpacks the chart on the server to read its values — fetched only once a chart is chosen. */
+export function useHelmChart(repoId: string | null, chart: string | null, version?: string) {
+  return useQuery({
+    queryKey: queryKeys.k8sHelmChart(repoId ?? "", chart ?? "", version),
+    queryFn: () => api.k8s.helm.repos.chart(repoId!, chart!, version),
+    enabled: !!repoId && !!chart,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useHelmReleases(clusterId: string, namespace?: string) {
+  return useQuery({
+    queryKey: queryKeys.k8sHelmReleases(clusterId, namespace),
+    queryFn: () => api.k8s.helm.releases.list(clusterId, namespace),
+    enabled: !!clusterId,
+    staleTime: LIVE_STALE_MS,
+  });
+}
+
+export function useHelmRelease(clusterId: string, namespace: string, name: string, revision?: number) {
+  return useQuery({
+    queryKey: queryKeys.k8sHelmRelease(clusterId, namespace, name, revision),
+    queryFn: () => api.k8s.helm.releases.get(clusterId, namespace, name, revision),
+    enabled: !!clusterId && !!namespace && !!name,
+    staleTime: 0,
+  });
+}
+
+/** A preview changes nothing; only a real write moves the release lists and whatever it applied. */
+export function useHelmReleaseRun(clusterId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: HelmReleaseInput) => api.k8s.helm.releases.run(clusterId, input),
+    onSuccess: (_data, input) => {
+      if (input.dryRun !== false) return;
+      qc.invalidateQueries({
+        predicate: (q) =>
+          ["k8s-helm-releases", "k8s-helm-release", "k8s-resources", "k8s-resource", "k8s-events", "k8s-baseline"].includes(
+            String(q.queryKey[0]),
+          ) && q.queryKey[2] === clusterId,
+      });
+      // a blueprint's status is keyed by blueprint, not cluster — any of them may name this one
+      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === "k8s-blueprint-status" });
+      qc.invalidateQueries({ queryKey: queryKeys.k8sOverview(clusterId) });
+      qc.invalidateQueries({ queryKey: queryKeys.k8sOperations() });
+    },
+  });
+}
+
+// ---- §13 node pools + §12 upgrade preflight -----------------------------------
+
+/** Lists every node and every running pod, so it is not polled: Refresh re-reads it. */
+export function useNodePools(clusterId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.k8sNodePools(clusterId),
+    queryFn: () => api.k8s.nodePools(clusterId),
+    enabled: enabled && !!clusterId,
+    staleTime: LIVE_STALE_MS,
+  });
+}
+
+// ---- §11 add-on catalog + blueprints ------------------------------------------
+
+export function useAddons() {
+  return useQuery({ queryKey: queryKeys.k8sAddons(), queryFn: () => api.k8s.addons(), staleTime: 60 * 60_000 });
+}
+
+export function useBlueprints() {
+  return useQuery({ queryKey: queryKeys.k8sBlueprints(), queryFn: () => api.k8s.blueprints.list() });
+}
+
+/**
+ * Live: it reads each assigned cluster's Helm records. Not polled — a baseline
+ * moves when somebody installs something, and the screen refetches after that.
+ */
+export function useBlueprintStatus(id: string | null) {
+  return useQuery({
+    queryKey: queryKeys.k8sBlueprintStatus(id ?? ""),
+    queryFn: () => api.k8s.blueprints.status(id!),
+    enabled: !!id,
+    staleTime: LIVE_STALE_MS,
+  });
+}
+
+export function useClusterBaseline(clusterId: string) {
+  return useQuery({
+    queryKey: queryKeys.k8sBaseline(clusterId),
+    queryFn: () => api.k8s.blueprints.baseline(clusterId),
+    enabled: !!clusterId,
+    staleTime: LIVE_STALE_MS,
+  });
+}
+
+export function useSaveBlueprint() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string | null; body: BlueprintInput }) =>
+      id ? api.k8s.blueprints.update(id, body) : api.k8s.blueprints.create(body),
+    onSuccess: (bp) => {
+      qc.invalidateQueries({ queryKey: queryKeys.k8sBlueprints() });
+      qc.invalidateQueries({ queryKey: queryKeys.k8sBlueprintStatus(bp.id) });
+      for (const c of bp.clusters) qc.invalidateQueries({ queryKey: queryKeys.k8sBaseline(c.clusterId) });
+    },
+  });
+}
+
+export function useDeleteBlueprint() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.k8s.blueprints.remove(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.k8sBlueprints() }),
+  });
+}
+
+/** A plan for the Helm dialog. It writes nothing, so there is nothing to invalidate. */
+export function useBlueprintPlan(id: string) {
+  return useMutation({
+    mutationFn: (body: { clusterId: string; itemId: string }) => api.k8s.blueprints.plan(id, body),
+  });
+}
+
+// ---- §28 cluster setup ------------------------------------------------------
+
+/**
+ * The readiness checklist. Not polled: every line is a live read of the cluster,
+ * and the panel refetches after a fix lands, which is the only time it changes.
+ */
+export function useClusterSetup(clusterId: string | null, opts?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: queryKeys.k8sSetup(clusterId ?? ""),
+    queryFn: () => api.k8s.setup.get(clusterId!),
+    enabled: !!clusterId && (opts?.enabled ?? true),
+    staleTime: LIVE_STALE_MS,
+    retry: false,
+  });
+}
+
+/** Plan a fix. Only `pull-secret` and a non-dry-run `certificate` write anything. */
+export function useClusterSetupFix(clusterId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SetupFixInput) => api.k8s.setup.fix(clusterId, input),
+    onSuccess: (plan, input) => {
+      const wrote = plan.kind === "done" || (plan.kind === "applied" && input.fix === "certificate" && input.dryRun === false);
+      if (wrote) qc.invalidateQueries({ queryKey: queryKeys.k8sSetup(clusterId) });
+    },
+  });
+}
+
+export function useClusterSetupRouting(clusterId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SetupRoutingInput) => api.k8s.setup.routing(clusterId, input),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.k8sSetup(clusterId) });
+      qc.invalidateQueries({ queryKey: queryKeys.deployTargets() });
+    },
+  });
+}
+
+// ---- §7 · §8 · §20 traffic paths ---------------------------------------------
+
+/** The joined traffic path. Nine list calls against the API server, so it is not polled. */
+export function useK8sTraffic(clusterId: string | null, namespace?: string, opts?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: queryKeys.k8sTraffic(clusterId ?? "", namespace),
+    queryFn: () => api.k8s.traffic.get(clusterId!, namespace),
+    enabled: !!clusterId && (opts?.enabled ?? true),
+    staleTime: LIVE_STALE_MS,
+  });
+}
+
+export function useK8sTrafficTimeline(
+  clusterId: string,
+  query: { namespace: string; service: string; hours?: number } | null,
+) {
+  return useQuery({
+    queryKey: queryKeys.k8sTrafficTimeline(clusterId, query ?? undefined),
+    queryFn: () => api.k8s.traffic.timeline(clusterId, query!),
+    enabled: !!clusterId && !!query,
+    staleTime: LIVE_STALE_MS,
+  });
 }

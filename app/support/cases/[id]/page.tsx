@@ -52,6 +52,7 @@ import { EvidenceViewer } from "@/components/support/EvidenceViewer";
 import { CaseAiPanel } from "@/components/support/CaseAiPanel";
 import { CaseAutomationPanel } from "@/components/support/CaseAutomationPanel";
 import { CaseTechnicalPanel } from "@/components/support/CaseTechnicalPanel";
+import { TrackerCard } from "@/components/trackers/TrackerCard";
 import { CommitTokenText, type CommitSnapshot } from "@/components/support/CommitChip";
 import { CommitPickerDialog, type PickedCommit } from "@/components/apps/CommitPicker";
 import { commitTargetId, commitToken, hasCommitToken } from "@/lib/support/commit-token";
@@ -617,6 +618,9 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
                     </div>
                   </div>
                 </Panel>
+
+                {/* TRACKER_SYNC.md — Jira issues opened from or linked to this case */}
+                <TrackerCard caseId={id} caseTitle={c.title} />
 
                 {/* Phase 5 — workflow runs on this case + run-by-hand */}
                 <CaseAutomationPanel caseId={id} />

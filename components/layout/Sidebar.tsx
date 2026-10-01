@@ -229,6 +229,7 @@ const NAV_SECTIONS: NavGroup[] = [
         icon: Boxes,
         match: (p) => p === "/kubernetes" || p.startsWith("/kubernetes/clusters"),
       },
+      { href: "/kubernetes/blueprints", label: "Blueprints", icon: Layers },
       { href: "/kubernetes/search", label: "Search", icon: Search },
       { href: "/kubernetes/compare", label: "Compare", icon: Columns3 },
     ],

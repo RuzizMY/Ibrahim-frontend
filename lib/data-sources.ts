@@ -20,10 +20,11 @@ export type ConnectorType =
   | "whatsapp"
   | "teams"
   | "pagerduty"
-  | "apache_fineract";
+  | "apache_fineract"
+  | "jira";
 
 /** Integrations are grouped by what they do, not by vendor. */
-export type ConnectorCategory = "data" | "notification";
+export type ConnectorCategory = "data" | "notification" | "tracker";
 
 export type FormValues = Record<string, string>;
 
@@ -126,6 +127,22 @@ export const DEFAULT_FORMS: Record<ConnectorType, FormValues> = {
     password: "",
     accessToken: "",
   },
+  // TRACKER_SYNC.md step 1 — a Jira site a case can open or link issues in.
+  // `deployment` decides auth and REST version, so it is asked, never guessed
+  // from the hostname. priorityP1..P4 are Jira priority ids (config is flat).
+  jira: {
+    deployment: "cloud",
+    siteUrl: "",
+    email: "",
+    apiToken: "",
+    personalAccessToken: "",
+    defaultProjectKey: "",
+    defaultIssueTypeId: "",
+    priorityP1: "",
+    priorityP2: "",
+    priorityP3: "",
+    priorityP4: "",
+  },
 };
 
 /** Which tab a connector lives under in /settings. */
@@ -148,6 +165,7 @@ export const CONNECTOR_CATEGORY: Record<ConnectorType, ConnectorCategory> = {
   teams: "notification",
   pagerduty: "notification",
   apache_fineract: "data",
+  jira: "tracker",
 };
 
 export const seedDataSources: DataSourceEntry[] = [

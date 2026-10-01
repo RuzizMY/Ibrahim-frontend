@@ -58,10 +58,21 @@
       "Bash(perl -ni -e 'print unless $. == 9' app/support/cases/page.tsx)",
       "Bash(grep -A 12 \"app/alerts/page.tsx$\")",
       "Bash(grep -B3 -A8 \"discover-driver.ts$\")",
-      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:9200/_cluster/health --max-time 3)"
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:9200/_cluster/health --max-time 3)",
+      "Bash(helm version *)",
+      "Bash(kubectl config *)",
+      "Bash(curl -s -m 3 localhost:3000/health)",
+      "Bash(kubectl get *)",
+      "Bash(lsof -iTCP:3000 -sTCP:LISTEN)",
+      "Bash(psql postgres://localhost:5432/ibrahim -f drizzle/0062_app_environment_traffic_router.sql)",
+      "Bash(sed -n *)",
+      "Bash(npx -y tsx -e 'import {bootstrapScript} from \"./lib/k8s-bootstrap\"; process.stdout.write\\(bootstrapScript\\({binding:\"namespace\",namespace:\"production\"}\\)\\)')",
+      "Bash(sh -n /private/tmp/claude-501/-Users-haqim-asolution-website-ibrahim/3bf6b5b3-d4b5-446d-87f8-9c9ef08d5340/scratchpad/boot.sh)",
+      "Bash(grep -n \"CA=\\\\|TOKEN=\\\\$\" /private/tmp/claude-501/-Users-haqim-asolution-website-ibrahim/3bf6b5b3-d4b5-446d-87f8-9c9ef08d5340/scratchpad/boot.sh)"
     ],
     "additionalDirectories": [
-      "/Users/haqim/asolution/website/ibrahim/app/observe/[id]"
+      "/Users/haqim/asolution/website/ibrahim/app/observe/[id]",
+      "/Users/haqim/asolution/website/ibrahim/components/api"
     ]
   }
 }

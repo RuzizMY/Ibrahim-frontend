@@ -8,7 +8,7 @@
 // lib/k8s-manifests.ts, and the YAML shown under "Manifest" is byte-for-byte
 // what the preview receives.
 
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   ChevronRight,
@@ -19,6 +19,7 @@ import {
   Layers,
   Network,
   Plus,
+  Shield,
   ShieldCheck,
   TrendingUp,
   X,
@@ -37,11 +38,23 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { useK8sEditable, useK8sResources, useK8sTraffic } from "@/hooks/api/useK8s";
+import { isApiError } from "@/lib/api";
 import {
   CREATABLE_KINDS,
   defaultValues,
+  draftFromObject,
+  INGRESS_ANNOTATION_PRESETS,
   ingressRuleRow,
+  ingressTlsRow,
   kvRow,
+  mergeEdit,
+  netPolRuleRow,
+  type EditableKind,
+  type IngressTlsRow,
+  type NetPolPeer,
+  type NetPolRuleRow,
+  type NetworkPolicyValues,
   manifestNamespace,
   secretRequiredKeys,
   servicePortRow,
@@ -65,7 +78,15 @@ import {
 } from "@/lib/k8s-manifests";
 import { cn } from "@/lib/utils";
 
+import { ApplyManifestDialog, type OpenObjectTarget } from "./ApplyManifestDialog";
 import { Notice } from "./shared";
+
+/**
+ * What a form may ask the cluster while it is being filled in. Absent (no
+ * `clusterId`) the forms still work — they just cannot say which pods a
+ * selector matches or which Services exist.
+ */
+const FormContext = createContext<{ clusterId?: string; locked?: boolean }>({});
 
 interface Props {
   open: boolean;
@@ -76,6 +97,8 @@ interface Props {
   onPreview: (manifest: string, defaultNamespace: string | undefined) => void;
   /** preselect a kind (skips the kind picker) */
   initialKind?: CreatableKind;
+  /** lets the forms read live state: pods a selector matches, Services a route can target */
+  clusterId?: string;
 }
 
 const KIND_ICON: Record<CreatableKind, ReactNode> = {
@@ -83,6 +106,7 @@ const KIND_ICON: Record<CreatableKind, ReactNode> = {
   deployment: <Layers />,
   service: <Network />,
   ingress: <Globe />,
+  networkpolicy: <Shield />,
   configmap: <FileText />,
   secret: <KeyRound />,
   hpa: <TrendingUp />,
@@ -106,7 +130,7 @@ function draftFor(kind: CreatableKind, namespace: string): ResourceDraft {
   return { kind, values: defaultValues(kind, namespace) } as ResourceDraft;
 }
 
-function CreateResourceBody({ onClose, namespaces, onPreview, initialKind }: Props) {
+function CreateResourceBody({ onClose, namespaces, onPreview, initialKind, clusterId }: Props) {
   const defaultNs = namespaces.includes("default") ? "default" : (namespaces[0] ?? "default");
   const [draft, setDraft] = useState<ResourceDraft | null>(() =>
     initialKind ? draftFor(initialKind, defaultNs) : null,
@@ -170,7 +194,9 @@ function CreateResourceBody({ onClose, namespaces, onPreview, initialKind }: Pro
           </div>
         ) : (
           <>
-            <KindForm draft={draft} setDraft={setDraft} namespaces={namespaces} err={err} />
+            <FormContext.Provider value={{ ...(clusterId ? { clusterId } : {}) }}>
+              <KindForm draft={draft} setDraft={setDraft} namespaces={namespaces} err={err} />
+            </FormContext.Provider>
 
             {attempted && errorCount > 0 && (
               <Notice tone="error">
@@ -225,6 +251,129 @@ function CreateResourceBody({ onClose, namespaces, onPreview, initialKind }: Pro
   );
 }
 
+// ── Editing an existing object with the same form (§7 · §8) ────────────────
+
+interface EditProps {
+  clusterId: string;
+  /** which form — only kinds `editableKindFor` names */
+  kind: EditableKind;
+  target: OpenObjectTarget | null;
+  namespaces: string[];
+  onClose: () => void;
+  /** the form cannot represent this object — hand over to the YAML editor */
+  onEditYaml: (target: OpenObjectTarget) => void;
+}
+
+/**
+ * The create form, opened on a live object. It changes the fields it models ON
+ * that object (`mergeEdit`) and saves through the same replace → dry-run → diff
+ * flow as "Edit YAML", so the resourceVersion lock and the preview are §6's.
+ */
+export function EditResourceDialog(props: EditProps) {
+  if (!props.target) return null;
+  return <EditResourceBody key={`${props.target.namespace}/${props.target.name}`} {...props} target={props.target} />;
+}
+
+function EditResourceBody({ clusterId, kind, target, namespaces, onClose, onEditYaml }: EditProps & { target: OpenObjectTarget }) {
+  const editable = useK8sEditable(clusterId, target);
+  const live = editable.data?.object;
+  const loaded = useMemo(() => (live ? draftFromObject(kind, live) : null), [kind, live]);
+  const [edited, setEdited] = useState<ResourceDraft | null>(null);
+  const [attempted, setAttempted] = useState(false);
+  const [manifest, setManifest] = useState<string | null>(null);
+
+  const unsupported = loaded && "unsupported" in loaded ? loaded.unsupported : null;
+  const draft: ResourceDraft | null = edited ?? (loaded && !("unsupported" in loaded) ? (loaded as ResourceDraft) : null);
+  const errors = useMemo(() => (draft ? validate(draft.kind, draft.values) : {}), [draft]);
+  const warns = useMemo(() => (draft ? warnings(draft.kind, draft.values) : []), [draft]);
+  const err: ErrFn = (field) => (attempted ? errors[field] : undefined);
+  const errorCount = Object.keys(errors).length;
+  const label = kind === "ingress" ? "ingress" : "service";
+
+  if (manifest !== null) {
+    return (
+      <ApplyManifestDialog
+        clusterId={clusterId}
+        open
+        onClose={onClose}
+        mode="replace"
+        title={`Review changes · ${target.name}`}
+        initialManifest={manifest}
+      />
+    );
+  }
+
+  const submit = () => {
+    if (!draft || !live || (draft.kind !== "ingress" && draft.kind !== "service")) return;
+    setAttempted(true);
+    if (errorCount > 0) return;
+    setManifest(mergeEdit(draft, live));
+  };
+
+  return (
+    <Dialog open onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>
+            Edit {label} · {target.name}
+          </DialogTitle>
+          <DialogDescription>
+            Changes the fields below on the live object and leaves everything else on it as it is. Nothing is saved
+            until you review the server dry-run.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="-mx-1 max-h-[70vh] space-y-4 overflow-y-auto px-1">
+          {editable.isLoading && <p className="text-xs text-fg-subtle">Loading object…</p>}
+          {editable.isError && (
+            <Notice tone="error">
+              {isApiError(editable.error) ? editable.error.message : "Could not load the object"}
+            </Notice>
+          )}
+          {unsupported && (
+            <Notice tone="info">
+              {unsupported}, which this form cannot represent — editing it here would drop it. Use the YAML editor
+              instead.
+            </Notice>
+          )}
+          {draft && (
+            <>
+              <FormContext.Provider value={{ clusterId, locked: true }}>
+                <KindForm draft={draft} setDraft={setEdited} namespaces={namespaces} err={err} />
+              </FormContext.Provider>
+              {attempted && errorCount > 0 && (
+                <Notice tone="error">
+                  {errorCount === 1 ? "One field needs attention" : `${errorCount} fields need attention`} before the
+                  change can be previewed.
+                </Notice>
+              )}
+              {warns.length > 0 && (
+                <Notice tone="warn">
+                  <ul className="space-y-1">
+                    {warns.map((w) => (
+                      <li key={w}>{w}</li>
+                    ))}
+                  </ul>
+                </Notice>
+              )}
+            </>
+          )}
+        </div>
+
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => onEditYaml(target)} className="sm:mr-auto">
+            Edit YAML instead
+          </Button>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          {draft && <Button onClick={submit}>Preview changes</Button>}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // ── Per-kind forms ─────────────────────────────────────────────────────────
 
 function KindForm({
@@ -270,6 +419,15 @@ function KindForm({
         <IngressForm
           values={draft.values}
           set={(p) => setDraft({ kind: "ingress", values: { ...draft.values, ...p } })}
+          namespaces={namespaces}
+          err={err}
+        />
+      );
+    case "networkpolicy":
+      return (
+        <NetworkPolicyForm
+          values={draft.values}
+          set={(p) => setDraft({ kind: "networkpolicy", values: { ...draft.values, ...p } })}
           namespaces={namespaces}
           err={err}
         />
@@ -336,6 +494,16 @@ function NameAndNamespace({
   err: ErrFn;
   placeholder: string;
 }) {
+  // an existing object: its name and namespace are its identity, not a field
+  const { locked } = useContext(FormContext);
+  if (locked) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        <span className="text-foreground">{name}</span>
+        <span className="text-fg-subtle"> · {namespace}</span>
+      </p>
+    );
+  }
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <Field label="Name" error={err("name")}>
@@ -343,6 +511,53 @@ function NameAndNamespace({
       </Field>
       <NamespaceField value={namespace} onChange={onNamespace} namespaces={namespaces} error={err("namespace")} />
     </div>
+  );
+}
+
+function useDebounced<T>(value: T, ms = 400): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(timer);
+  }, [value, ms]);
+  return settled;
+}
+
+/**
+ * Which pods the selector being typed would match, live (§8). A Service whose
+ * selector matches nothing is the commonest reason a route answers 503, and it
+ * is invisible until somebody goes looking.
+ */
+function MatchingPods({ namespace, selector }: { namespace: string; selector: KeyValueRow[] }) {
+  const { clusterId } = useContext(FormContext);
+  const complete = selector.length > 0 && selector.every((r) => r.key.trim() && r.value.trim());
+  const labelSelector = useDebounced(complete ? selector.map((r) => `${r.key.trim()}=${r.value.trim()}`).join(",") : "");
+  const ns = useDebounced(namespace.trim());
+  const pods = useK8sResources(clusterId ?? "", "pods", { namespace: ns, labelSelector, limit: 200 }, !!clusterId && !!labelSelector && !!ns);
+  if (!clusterId || !labelSelector || !ns) return null;
+  if (pods.isLoading) return <p className="text-[11px] text-fg-subtle">Looking for matching pods…</p>;
+  if (pods.isError) return <p className="text-[11px] text-fg-subtle">Could not check which pods match.</p>;
+  const items = pods.data?.items ?? [];
+  if (items.length === 0) {
+    return (
+      <p className="text-[11px] text-warn">
+        No pod in {ns} carries {labelSelector} right now — the Service would have no endpoints.
+      </p>
+    );
+  }
+  const ready = items.filter((p) => p.status === "Running").length;
+  return (
+    <p className="text-[11px] text-fg-subtle">
+      <span className="text-ok">
+        {items.length} pod{items.length === 1 ? "" : "s"} match
+      </span>{" "}
+      · {ready} running ·{" "}
+      {items
+        .slice(0, 4)
+        .map((p) => p.name)
+        .join(", ")}
+      {items.length > 4 ? ` +${items.length - 4}` : ""}
+    </p>
   );
 }
 
@@ -560,6 +775,7 @@ function ServiceForm({ values, set, namespaces, err }: FormProps<ServiceValues> 
           valuePlaceholder="value"
           addLabel="Add selector"
         />
+        <MatchingPods namespace={values.namespace} selector={values.selector} />
       </RowsSection>
 
       <RowsSection label="Ports" error={err("ports")}>
@@ -622,8 +838,33 @@ function ServiceForm({ values, set, namespaces, err }: FormProps<ServiceValues> 
 const PATH_TYPES: IngressRuleRow["pathType"][] = ["Prefix", "Exact", "ImplementationSpecific"];
 
 function IngressForm({ values, set, namespaces, err }: FormProps<IngressValues> & { namespaces: string[] }) {
+  const { clusterId } = useContext(FormContext);
+  const classListId = useId();
+  const serviceListId = useId();
+  // the same read the Network tab makes — it names the classes and the Services a route can target
+  const traffic = useK8sTraffic(clusterId ?? null, values.namespace.trim() || undefined, {
+    enabled: !!clusterId && !!values.namespace.trim(),
+  });
+  const classes = traffic.data?.ingressClasses ?? [];
+  const services = (traffic.data?.services ?? []).filter((s) => s.namespace === values.namespace.trim());
+
   const updateRule = (id: string, patch: Partial<IngressRuleRow>) =>
     set({ rules: values.rules.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
+  const updateTls = (id: string, patch: Partial<IngressTlsRow>) =>
+    set({ tls: values.tls.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
+
+  const ruleHosts = [...new Set(values.rules.map((r) => r.host.trim()).filter(Boolean))];
+
+  /** a backend the cluster does not have — said while typing, not after the apply */
+  const backendHint = (r: IngressRuleRow): string | null => {
+    if (!traffic.data || !r.serviceName.trim()) return null;
+    const svc = services.find((s) => s.name === r.serviceName.trim());
+    if (!svc) return `No Service ${r.serviceName.trim()} in ${values.namespace.trim()}`;
+    const port = r.servicePort.trim();
+    if (!port) return null;
+    const exposed = svc.ports.some((p) => String(p.port) === port || p.name === port);
+    return exposed ? null : `${svc.name} exposes ${svc.ports.map((p) => p.port).join(", ") || "no port"}`;
+  };
 
   return (
     <div className="space-y-4">
@@ -637,82 +878,299 @@ function IngressForm({ values, set, namespaces, err }: FormProps<IngressValues> 
         placeholder="web"
       />
 
-      <Field label="Ingress class (optional)" error={err("ingressClassName")} className="sm:w-1/2">
+      <Field
+        label="Ingress class"
+        error={err("ingressClassName")}
+        hint={
+          classes.length
+            ? `On this cluster: ${classes.map((c) => `${c.name}${c.isDefault ? " (default)" : ""}`).join(", ")}`
+            : "Empty = the cluster's default class, if it has one."
+        }
+        className="sm:w-1/2"
+      >
         <Input
           value={values.ingressClassName}
           onChange={(e) => set({ ingressClassName: e.target.value })}
-          placeholder="nginx"
+          placeholder={classes.find((c) => c.isDefault)?.name ?? "traefik"}
+          list={classListId}
         />
+        <datalist id={classListId}>
+          {classes.map((c) => (
+            <option key={c.name} value={c.name} />
+          ))}
+        </datalist>
       </Field>
 
       <RowsSection label="Rules" hint="Rules with the same host are grouped under one host entry." error={err("rules")}>
-        <div className="space-y-2">
-          {values.rules.map((r, i) => (
-            <div key={r.id} className="space-y-2 rounded-lg border border-border bg-elev-2 p-2.5">
-              <div className="grid items-start gap-2 grid-cols-[1fr_1fr_28px]">
-                <RowInput
-                  value={r.host}
-                  onChange={(host) => updateRule(r.id, { host })}
-                  placeholder="host (empty = any)"
-                  error={err(`rules.${i}.host`)}
-                />
-                <RowInput
-                  value={r.path}
-                  onChange={(path) => updateRule(r.id, { path })}
-                  placeholder="/"
-                  error={err(`rules.${i}.path`)}
-                />
-                <RemoveButton onClick={() => set({ rules: values.rules.filter((x) => x.id !== r.id) })} />
-              </div>
-              <div className="grid items-start gap-2 grid-cols-[1fr_1fr_88px_28px]">
-                <Select
-                  value={r.pathType}
-                  onValueChange={(v) => updateRule(r.id, { pathType: (v ?? "Prefix") as IngressRuleRow["pathType"] })}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {PATH_TYPES.map((t) => (
-                      <SelectItem key={t} value={t}>
-                        {t}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <RowInput
-                  value={r.serviceName}
-                  onChange={(serviceName) => updateRule(r.id, { serviceName })}
-                  placeholder="service"
-                  error={err(`rules.${i}.serviceName`)}
-                />
-                <RowInput
-                  value={r.servicePort}
-                  onChange={(servicePort) => updateRule(r.id, { servicePort })}
-                  placeholder="port"
-                  numeric
-                  error={err(`rules.${i}.servicePort`)}
-                />
-                <span />
-              </div>
-            </div>
+        <datalist id={serviceListId}>
+          {services.map((s) => (
+            <option key={s.name} value={s.name} />
           ))}
+        </datalist>
+        <div className="space-y-2">
+          {values.rules.map((r, i) => {
+            const hint = backendHint(r);
+            return (
+              <div key={r.id} className="space-y-2 rounded-lg border border-border bg-elev-2 p-2.5">
+                <div className="grid grid-cols-[1fr_1fr_28px] items-start gap-2">
+                  <RowInput
+                    value={r.host}
+                    onChange={(host) => updateRule(r.id, { host })}
+                    placeholder="host (empty = any)"
+                    error={err(`rules.${i}.host`)}
+                  />
+                  <RowInput
+                    value={r.path}
+                    onChange={(path) => updateRule(r.id, { path })}
+                    placeholder="/"
+                    error={err(`rules.${i}.path`)}
+                  />
+                  <RemoveButton onClick={() => set({ rules: values.rules.filter((x) => x.id !== r.id) })} />
+                </div>
+                <div className="grid grid-cols-[1fr_1fr_88px_28px] items-start gap-2">
+                  <Select
+                    value={r.pathType}
+                    onValueChange={(v) => updateRule(r.id, { pathType: (v ?? "Prefix") as IngressRuleRow["pathType"] })}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PATH_TYPES.map((t) => (
+                        <SelectItem key={t} value={t}>
+                          {t}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <RowInput
+                    value={r.serviceName}
+                    onChange={(serviceName) => updateRule(r.id, { serviceName })}
+                    placeholder="service"
+                    list={serviceListId}
+                    error={err(`rules.${i}.serviceName`)}
+                  />
+                  <RowInput
+                    value={r.servicePort}
+                    onChange={(servicePort) => updateRule(r.id, { servicePort })}
+                    placeholder="port"
+                    error={err(`rules.${i}.servicePort`)}
+                  />
+                  <span />
+                </div>
+                {hint && <p className="text-[11px] text-warn">{hint}</p>}
+              </div>
+            );
+          })}
           <AddButton onClick={() => set({ rules: [...values.rules, ingressRuleRow()] })}>Add rule</AddButton>
         </div>
       </RowsSection>
 
-      <Field
-        label="TLS secret (optional)"
-        error={err("tlsSecretName")}
-        hint="One kubernetes.io/tls secret covering every host above."
-        className="sm:w-1/2"
+      <RowsSection
+        label="TLS"
+        hint="One block per certificate: the hosts it is served for, and the kubernetes.io/tls secret holding it."
       >
-        <Input
-          value={values.tlsSecretName}
-          onChange={(e) => set({ tlsSecretName: e.target.value })}
-          placeholder="web-tls"
+        <div className="space-y-2">
+          {values.tls.map((t, i) => (
+            <div key={t.id} className="grid grid-cols-[1fr_1fr_28px] items-start gap-2">
+              <RowInput
+                value={t.hosts}
+                onChange={(hosts) => updateTls(t.id, { hosts })}
+                placeholder="hosts, comma-separated"
+                error={err(`tls.${i}.hosts`)}
+              />
+              <RowInput
+                value={t.secretName}
+                onChange={(secretName) => updateTls(t.id, { secretName })}
+                placeholder="secret (empty = controller default)"
+                error={err(`tls.${i}.secretName`)}
+              />
+              <RemoveButton onClick={() => set({ tls: values.tls.filter((x) => x.id !== t.id) })} />
+            </div>
+          ))}
+          <AddButton
+            onClick={() =>
+              set({
+                tls: [
+                  ...values.tls,
+                  // the block somebody means nine times in ten: every routed host, one secret named after the Ingress
+                  ingressTlsRow({
+                    hosts: values.tls.length === 0 ? ruleHosts.join(", ") : "",
+                    secretName: values.tls.length === 0 && values.name.trim() ? `${values.name.trim()}-tls` : "",
+                  }),
+                ],
+              })
+            }
+          >
+            Add TLS block
+          </AddButton>
+        </div>
+      </RowsSection>
+
+      <RowsSection label="Annotations" hint="Controller behaviour lives here — the keys differ per controller.">
+        <KeyValueRows
+          rows={values.annotations}
+          onChange={(annotations) => set({ annotations })}
+          field="annotations"
+          err={err}
+          keyPlaceholder="key"
+          valuePlaceholder="value"
+          addLabel="Add annotation"
         />
-      </Field>
+        <div className="sm:w-1/2">
+          <Select
+            value=""
+            onValueChange={(v) => {
+              const preset = INGRESS_ANNOTATION_PRESETS.find((p) => p.key === v);
+              if (!preset || values.annotations.some((a) => a.key.trim() === preset.key)) return;
+              set({ annotations: [...values.annotations, kvRow(preset.key, preset.value)] });
+            }}
+          >
+            <SelectTrigger size="sm" className="w-full">
+              <SelectValue placeholder="Add a common annotation…" />
+            </SelectTrigger>
+            <SelectContent>
+              {INGRESS_ANNOTATION_PRESETS.map((p) => (
+                <SelectItem key={p.key} value={p.key}>
+                  <span className="text-fg-subtle">{p.group} · </span>
+                  {p.description}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </RowsSection>
+    </div>
+  );
+}
+
+const NETPOL_PEERS: Array<{ value: NetPolPeer; label: string }> = [
+  { value: "pods", label: "Pods with labels" },
+  { value: "namespaces", label: "Namespaces with labels" },
+  { value: "cidr", label: "Address range" },
+  { value: "anywhere", label: "Anywhere" },
+];
+
+function PolicyRules({
+  rows,
+  onChange,
+  field,
+  err,
+  addLabel,
+}: {
+  rows: NetPolRuleRow[];
+  onChange: (rows: NetPolRuleRow[]) => void;
+  field: string;
+  err: ErrFn;
+  addLabel: string;
+}) {
+  const update = (id: string, patch: Partial<NetPolRuleRow>) =>
+    onChange(rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  return (
+    <div className="space-y-2">
+      {rows.map((r, i) => (
+        <div key={r.id} className="grid grid-cols-[170px_1fr_120px_28px] items-start gap-2">
+          <Select value={r.peer} onValueChange={(v) => update(r.id, { peer: (v ?? "pods") as NetPolPeer })}>
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {NETPOL_PEERS.map((p) => (
+                <SelectItem key={p.value} value={p.value}>
+                  {p.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {r.peer === "cidr" ? (
+            <RowInput
+              value={r.cidr}
+              onChange={(cidr) => update(r.id, { cidr })}
+              placeholder="10.0.0.0/8"
+              error={err(`${field}.${i}.cidr`)}
+            />
+          ) : r.peer === "anywhere" ? (
+            <p className="py-2 text-xs text-fg-subtle">any source, on the ports listed</p>
+          ) : (
+            <RowInput
+              value={r.selector}
+              onChange={(selector) => update(r.id, { selector })}
+              placeholder={r.peer === "pods" ? "app=web" : "labels (empty = every namespace)"}
+              error={err(`${field}.${i}.selector`)}
+            />
+          )}
+          <RowInput
+            value={r.ports}
+            onChange={(ports) => update(r.id, { ports })}
+            placeholder="ports (all)"
+            error={err(`${field}.${i}.ports`)}
+          />
+          <RemoveButton onClick={() => onChange(rows.filter((x) => x.id !== r.id))} />
+        </div>
+      ))}
+      <AddButton onClick={() => onChange([...rows, netPolRuleRow()])}>{addLabel}</AddButton>
+    </div>
+  );
+}
+
+function NetworkPolicyForm({ values, set, namespaces, err }: FormProps<NetworkPolicyValues> & { namespaces: string[] }) {
+  return (
+    <div className="space-y-4">
+      <NameAndNamespace
+        name={values.name}
+        namespace={values.namespace}
+        onName={(name) => set({ name })}
+        onNamespace={(namespace) => set({ namespace })}
+        namespaces={namespaces}
+        err={err}
+        placeholder="allow-web"
+      />
+      <RowsSection label="Applies to pods with" hint="No labels = every pod in the namespace.">
+        <KeyValueRows
+          rows={values.podSelector}
+          onChange={(podSelector) => set({ podSelector })}
+          field="podSelector"
+          err={err}
+          keyPlaceholder="key"
+          valuePlaceholder="value"
+          addLabel="Add label"
+        />
+        <MatchingPods namespace={values.namespace} selector={values.podSelector} />
+      </RowsSection>
+
+      {(["ingress", "egress"] as const).map((side) => {
+        const enabled = side === "ingress" ? values.ingressEnabled : values.egressEnabled;
+        const rows = side === "ingress" ? values.ingress : values.egress;
+        return (
+          <div key={side} className="space-y-3 rounded-lg border border-border bg-elev-2 px-3 py-2.5">
+            <label className="flex items-start gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={enabled}
+                onChange={(e) =>
+                  set(side === "ingress" ? { ingressEnabled: e.target.checked } : { egressEnabled: e.target.checked })
+                }
+                className="mt-0.5 accent-primary"
+              />
+              <span className="text-muted-foreground">
+                {side === "ingress"
+                  ? "Restrict incoming traffic — only the sources below may connect to these pods."
+                  : "Restrict outgoing traffic — these pods may only connect to the destinations below."}
+              </span>
+            </label>
+            {enabled && (
+              <PolicyRules
+                rows={rows}
+                onChange={(next) => set(side === "ingress" ? { ingress: next } : { egress: next })}
+                field={side}
+                err={err}
+                addLabel={side === "ingress" ? "Allow a source" : "Allow a destination"}
+              />
+            )}
+          </div>
+        );
+      })}
+      {err("direction") && <p className="text-[11px] text-error">{err("direction")}</p>}
     </div>
   );
 }
@@ -1032,12 +1490,15 @@ function RowInput({
   placeholder,
   error,
   numeric,
+  list,
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder: string;
   error?: string;
   numeric?: boolean;
+  /** id of a <datalist> to suggest from */
+  list?: string;
 }) {
   return (
     <div className="min-w-0 space-y-1">
@@ -1045,6 +1506,7 @@ function RowInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
+        list={list}
         inputMode={numeric ? "numeric" : undefined}
         className={cn(numeric && "tabular-nums")}
         aria-invalid={!!error}

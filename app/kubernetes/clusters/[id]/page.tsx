@@ -17,10 +17,15 @@ import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistan
 import { toast } from "@/components/api/toast";
 import { AccessBindings } from "@/components/k8s/AccessBindings";
 import { ApplyManifestDialog, type OpenObjectTarget } from "@/components/k8s/ApplyManifestDialog";
+import { ClusterBaseline } from "@/components/k8s/BlueprintStatus";
+import { ClusterSetupPanel } from "@/components/k8s/ClusterSetupPanel";
+import { HelmReleases } from "@/components/k8s/HelmReleases";
+import { NodePools } from "@/components/k8s/NodePools";
 import { CreateResourceDialog } from "@/components/k8s/CreateResourceDialog";
 import { ClusterShell } from "@/components/k8s/ClusterShell";
 import { ResourceDetailPanel } from "@/components/k8s/ResourceDetailPanel";
 import { ResourceTable } from "@/components/k8s/ResourceTable";
+import { TrafficPaths } from "@/components/k8s/TrafficPaths";
 import {
   ClusterStatusBadge,
   formatBytes,
@@ -62,12 +67,13 @@ import {
 } from "@/hooks/api/useK8s";
 import { isApiError } from "@/lib/api";
 import type { ResourceSummary } from "@/lib/api/endpoints/k8s";
+import type { CreatableKind } from "@/lib/k8s-manifests";
 import { useLayoutStore } from "@/lib/store";
 
 /** Which kinds each tab offers. Cluster-scoped kinds get no namespace control. */
 const TAB_KINDS: Record<string, string[]> = {
   workloads: ["deployments", "statefulsets", "daemonsets", "pods", "jobs", "cronjobs", "replicasets"],
-  network: ["services", "ingresses", "endpoints"],
+  network: ["services", "ingresses", "networkpolicies", "endpoints"],
   storage: ["persistentvolumeclaims", "persistentvolumes", "storageclasses"],
   config: ["configmaps", "secrets", "serviceaccounts", "horizontalpodautoscalers", "poddisruptionbudgets"],
   nodes: ["nodes"],
@@ -191,7 +197,8 @@ export default function ClusterDetailPage() {
   const workspaceSlug = useWorkspaceSlug();
   const [tab, setTab] = useState("overview");
   const [shellTarget, setShellTarget] = useState<{ namespace: string; pod: string; container?: string } | null>(null);
-  const [creating, setCreating] = useState(false);
+  // `true` opens the kind picker; a kind opens straight on its form
+  const [creating, setCreating] = useState<CreatableKind | boolean>(false);
   // what the apply dialog opens with — blank for "Apply manifest", generated for a wizard
   const [applying, setApplying] = useState<{ manifest: string; namespace?: string; title?: string } | null>(null);
 
@@ -316,6 +323,7 @@ export default function ClusterDetailPage() {
           <TabsTrigger value="network">Network</TabsTrigger>
           <TabsTrigger value="storage">Storage</TabsTrigger>
           <TabsTrigger value="config">Config</TabsTrigger>
+          <TabsTrigger value="helm">Helm</TabsTrigger>
           <TabsTrigger value="events">Events</TabsTrigger>
           <TabsTrigger value="operations">Operations</TabsTrigger>
           <TabsTrigger value="shell">Shell</TabsTrigger>
@@ -358,6 +366,15 @@ export default function ClusterDetailPage() {
           {latest && latest.nodeVersions.length > 1 && (
             <Notice>Kubelet version skew across nodes: {latest.nodeVersions.join(", ")}</Notice>
           )}
+
+          <ClusterSetupPanel
+            clusterId={clusterId}
+            namespaces={namespaces}
+            crumbs={[...crumbs, "setup"]}
+            onOpenObject={openObject}
+          />
+
+          <ClusterBaseline clusterId={clusterId} crumbs={crumbs} onOpenObject={openObject} />
 
           <Frame
             crumbs={[...crumbs, "namespaces"]}
@@ -460,7 +477,19 @@ export default function ClusterDetailPage() {
         </TabsContent>
 
         {Object.entries(TAB_KINDS).map(([key, kinds]) => (
-          <TabsContent key={key} value={key} className="pt-3">
+          <TabsContent key={key} value={key} className="space-y-3 pt-3">
+            {/* the path first: on this tab the question is usually "why does it not answer" */}
+            {key === "network" && (
+              <TrafficPaths
+                clusterId={clusterId}
+                namespaces={namespaces}
+                crumbs={crumbs}
+                onOpenObject={openObject}
+                onCreate={setCreating}
+              />
+            )}
+            {/* pools and capacity first: the flat node list below answers "which node", not "is there room" */}
+            {key === "nodes" && <NodePools clusterId={clusterId} crumbs={crumbs} onOpenObject={openObject} />}
             <ResourceBrowser
               clusterId={clusterId}
               kinds={kinds}
@@ -470,6 +499,15 @@ export default function ClusterDetailPage() {
             />
           </TabsContent>
         ))}
+
+        <TabsContent value="helm" className="pt-3">
+          <HelmReleases
+            clusterId={clusterId}
+            namespaces={namespaces}
+            crumbs={crumbs}
+            onOpenObject={openObject}
+          />
+        </TabsContent>
 
         <TabsContent value="operations" className="pt-3">
           <Frame
@@ -558,9 +596,11 @@ export default function ClusterDetailPage() {
       </Tabs>
 
       <CreateResourceDialog
-        open={creating}
+        open={creating !== false}
         onClose={() => setCreating(false)}
         namespaces={namespaces}
+        clusterId={clusterId}
+        {...(typeof creating === "string" ? { initialKind: creating } : {})}
         onPreview={(manifest, namespace) => {
           setCreating(false);
           setApplying({ manifest, ...(namespace ? { namespace } : {}), title: "Review and create" });

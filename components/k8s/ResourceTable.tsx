@@ -120,6 +120,27 @@ const COLUMNS: Record<string, Column[]> = {
     { key: "hosts", label: "hosts", render: (r) => <span className="tabular-nums text-xs text-muted-foreground">{list(r, "hosts").join(", ") || "*"}</span> },
     { key: "address", label: "address", render: (r) => <span className="tabular-nums text-xs text-muted-foreground">{list(r, "address").join(", ") || "—"}</span> },
   ],
+  networkpolicies: [
+    {
+      key: "selector",
+      label: "applies to",
+      render: (r) => {
+        const selector = Object.entries((r.detail.podSelector as Record<string, string> | undefined) ?? {});
+        return (
+          <span className="tabular-nums text-xs text-muted-foreground">
+            {r.detail.selectsAll ? "every pod" : selector.map(([k, v]) => `${k}=${v}`).join(", ") || "expression selector"}
+          </span>
+        );
+      },
+    },
+    { key: "types", label: "restricts", render: (r) => list(r, "policyTypes").join(" + ").toLowerCase() || "—" },
+    {
+      key: "rules",
+      label: "allow rules",
+      // zero rules on a restricted direction is "deny all" — the number is the whole story
+      render: (r) => <span className="tabular-nums">{num(r, "ingressRules")} in · {num(r, "egressRules")} out</span>,
+    },
+  ],
   persistentvolumeclaims: [
     { key: "capacity", label: "capacity", render: (r) => text(r, "capacity") },
     { key: "class", label: "storage class", render: (r) => text(r, "storageClass") },

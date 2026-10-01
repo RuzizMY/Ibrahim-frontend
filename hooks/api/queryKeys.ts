@@ -129,6 +129,7 @@ export const queryKeys = {
   mockServers: (args?: object) => wsKey("mock-servers", args),
   endpoints: (args?: object) => wsKey("endpoints", args),
   egressAllowlist: () => wsKey("egress-allowlist"),
+  containerRegistry: () => wsKey("container-registry"),
 
   // PLAN_4 — API catalog. Child lists are keyed by (api, version) because a
   // revision owns its endpoints/schemas outright: switching versions must
@@ -235,6 +236,22 @@ export const queryKeys = {
 
   // K3 — fleet views. All three read the backend's cached health + resource
   // tables, so they are cheap to poll and stay useful while clusters are down.
+  k8sSetup: (id: string) => wsKey("k8s-setup", id),
+  k8sTraffic: (id: string, namespace?: string) => wsKey("k8s-traffic", id, namespace),
+  k8sTrafficTimeline: (id: string, args?: object) => wsKey("k8s-traffic-timeline", id, args),
+  k8sHelmRepos: () => wsKey("k8s-helm-repos"),
+  k8sHelmCharts: (repoId: string, q?: string) => wsKey("k8s-helm-charts", repoId, q),
+  k8sHelmChart: (repoId: string, chart: string, version?: string) => wsKey("k8s-helm-chart", repoId, chart, version),
+  k8sHelmReleases: (id: string, namespace?: string) => wsKey("k8s-helm-releases", id, namespace),
+  k8sHelmRelease: (id: string, namespace: string, name: string, revision?: number) =>
+    wsKey("k8s-helm-release", id, namespace, name, revision),
+  // §11 — catalog (static) and blueprints; status and baseline are live cluster reads
+  k8sNodePools: (id: string) => wsKey("k8s-node-pools", id),
+  k8sAddons: () => wsKey("k8s-addons"),
+  k8sBlueprints: () => wsKey("k8s-blueprints"),
+  k8sBlueprint: (id: string) => wsKey("k8s-blueprint", id),
+  k8sBlueprintStatus: (id: string) => wsKey("k8s-blueprint-status", id),
+  k8sBaseline: (clusterId: string) => wsKey("k8s-baseline", clusterId),
   k8sFleet: () => wsKey("k8s-fleet"),
   k8sSearch: (args?: object) => wsKey("k8s-search", args),
   k8sCompare: (ids: string[]) => wsKey("k8s-compare", ids.join(",")),
@@ -377,4 +394,10 @@ export const queryKeys = {
   // PLAN_10 Phase 7 — customer portal
   supportPortalSettings: () => wsKey("support-portal-settings"),
   supportPortalCases: () => wsKey("support-portal-cases"),
+  // TRACKER_SYNC.md — tracker connectors, discovery, and a case's linked records
+  trackerConnectors: () => wsKey("tracker-connectors"),
+  trackerTargets: (connectorId: string, q?: string) => wsKey("tracker-targets", connectorId, q ?? ""),
+  trackerDescribe: (connectorId: string, partial: object) => wsKey("tracker-describe", connectorId, partial),
+  trackerSearch: (connectorId: string, q: string, advanced: boolean) => wsKey("tracker-search", connectorId, q, advanced),
+  supportCaseTrackers: (id: string) => wsKey("support-cases", id, "trackers"),
 };

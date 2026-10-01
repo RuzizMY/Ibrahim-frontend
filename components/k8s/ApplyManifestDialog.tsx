@@ -47,7 +47,7 @@ export interface OpenObjectTarget {
   name: string;
 }
 
-const EDITOR_OPTIONS = {
+export const EDITOR_OPTIONS = {
   minimap: { enabled: false },
   fontSize: 12,
   fontFamily: "var(--font-mono)",
@@ -89,7 +89,7 @@ function ObjectChip({ object }: { object: ApplyObjectResult }) {
   );
 }
 
-function ObjectRow({
+export function ObjectRow({
   object,
   defaultOpen,
   onOpenObject,
@@ -191,7 +191,7 @@ function ObjectRow({
   );
 }
 
-function Summary({ result }: { result: ApplyResult }) {
+export function Summary({ result }: { result: ApplyResult }) {
   const s = result.summary;
   const parts = [
     s.create && `${s.create} to create`,
@@ -204,7 +204,7 @@ function Summary({ result }: { result: ApplyResult }) {
   return <span className="tabular-nums">{parts.join(" · ") || "nothing to do"}</span>;
 }
 
-const OUTCOME_COPY: Record<ApplyResult["outcome"], { tone: Status; text: string }> = {
+export const OUTCOME_COPY: Record<ApplyResult["outcome"], { tone: Status; text: string }> = {
   validated: { tone: "ok", text: "The API server accepted every object in a dry run." },
   invalid: { tone: "error", text: "The API server rejected part of this manifest. Nothing was changed." },
   stale: {
@@ -234,6 +234,8 @@ interface Props {
   /** replace mode: the editable buffer is still loading */
   loading?: boolean;
   loadError?: string | null;
+  /** a real write went through — cluster setup stores its follow-up on this */
+  onApplied?: (result: ApplyResult) => void;
 }
 
 /**
@@ -259,6 +261,7 @@ function ApplyManifestBody({
   onOpenObject,
   loading,
   loadError,
+  onApplied,
 }: Props) {
   const apply = useK8sApply(clusterId);
   const [mode, setMode] = useState<ApplyMode>(initialMode);
@@ -317,6 +320,7 @@ function ApplyManifestBody({
     if (!result) return;
     setDone(result);
     if (result.outcome === "applied") {
+      onApplied?.(result);
       toast.success(
         mode === "replace" ? "Saved" : mode === "delete" ? "Deleted" : "Applied",
         `${result.objects.length} object${result.objects.length === 1 ? "" : "s"}`,

@@ -43,6 +43,8 @@ import { telemetry } from "./endpoints/telemetry";
 import { assistant } from "./endpoints/assistant";
 import { portal } from "./endpoints/portal";
 import { support } from "./endpoints/support";
+import { trackers } from "./endpoints/trackers";
+import { registry } from "./endpoints/registry";
 
 export const api = {
   auth,
@@ -84,6 +86,10 @@ export const api = {
   assistant,
   support,
   portal,
+  // TRACKER_SYNC.md — Jira (and later Notion, ClickUp) records linked from cases
+  trackers,
+  // KUBERNETES.md §28 CS4 — the workspace container registry
+  registry,
 };
 
 export { ApiError, isApiError, validationIssues } from "./errors";
@@ -126,3 +132,5 @@ export * from "./endpoints/health";
 export * from "./endpoints/assistant";
 export * from "./endpoints/support";
 export * from "./endpoints/portal";
+export * from "./endpoints/trackers";
+export * from "./endpoints/registry";

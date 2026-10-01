@@ -9,7 +9,7 @@
 // "which Deployment owns this crashing pod" is usually the real question.
 
 import { useState } from "react";
-import { FilePen, Loader2, RefreshCw, TerminalSquare } from "lucide-react";
+import { FilePen, Loader2, Pencil, RefreshCw, TerminalSquare } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { Meta, Panel } from "@/components/ops";
@@ -26,7 +26,9 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useK8sEvents, useK8sLogs, useK8sOwners, useK8sResource } from "@/hooks/api/useK8s";
 import type { K8sVerb, PodContainerSummary, ResourceSummary } from "@/lib/api/endpoints/k8s";
+import { editableKindFor } from "@/lib/k8s-manifests";
 import { cn } from "@/lib/utils";
+import { EditResourceDialog } from "./CreateResourceDialog";
 import { EditObjectDialog, type OpenObjectTarget } from "./ApplyManifestDialog";
 import { OperationDialog, verbsForKind, type OperationTarget } from "./OperationDialog";
 import { relTime, StatusBadge } from "./shared";
@@ -144,6 +146,9 @@ function LogsTab({ clusterId, namespace, pod, containers }: { clusterId: string;
 export function ResourceDetailPanel({ clusterId, kind, namespace, name, onNavigate, onOpenShell }: Props) {
   const [operation, setOperation] = useState<OperationTarget | null>(null);
   const [editing, setEditing] = useState<OpenObjectTarget | null>(null);
+  // Ingress and Service have a form (§7 · §8); every kind has the YAML editor
+  const [formEditing, setFormEditing] = useState<OpenObjectTarget | null>(null);
+  const formKind = editableKindFor(kind);
   const detail = useK8sResource(clusterId, kind, namespace, name);
   const owners = useK8sOwners(clusterId, kind, namespace, name, Boolean(namespace));
   const events = useK8sEvents(
@@ -198,6 +203,16 @@ export function ResourceDetailPanel({ clusterId, kind, namespace, name, onNaviga
                   {VERB_LABEL[verb]}
                 </Button>
               ))}
+              {formKind && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setFormEditing({ kind, namespace: summary.namespace ?? "", name: summary.name })}
+                >
+                  <Pencil className="mr-1.5 size-3.5" />
+                  Edit
+                </Button>
+              )}
               {/* events are the cluster's record, not something an operator edits */}
               {kind !== "events" && (
                 <Button
@@ -314,6 +329,19 @@ export function ResourceDetailPanel({ clusterId, kind, namespace, name, onNaviga
 
       <OperationDialog clusterId={clusterId} target={operation} onClose={() => setOperation(null)} />
       <EditObjectDialog clusterId={clusterId} target={editing} onClose={() => setEditing(null)} />
+      {formKind && (
+        <EditResourceDialog
+          clusterId={clusterId}
+          kind={formKind}
+          target={formEditing}
+          namespaces={[]}
+          onClose={() => setFormEditing(null)}
+          onEditYaml={(target) => {
+            setFormEditing(null);
+            setEditing(target);
+          }}
+        />
+      )}
     </div>
   );
 }

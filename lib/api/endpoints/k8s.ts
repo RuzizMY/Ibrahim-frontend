@@ -7,7 +7,7 @@
 //
 // Nothing here replaces `/infra/k8s/:targetId/*`; those four routes still exist
 // and still work. This is a new surface at `/k8s`.
-import { get, post, patch, del } from "../client";
+import { get, post, put, patch, del } from "../client";
 
 export const K8S_PROVIDERS = ["aws", "gcp", "azure", "digitalocean", "onprem", "other"] as const;
 export type K8sProvider = (typeof K8S_PROVIDERS)[number];
@@ -135,6 +135,7 @@ export const K8S_KINDS = [
   "services",
   "endpoints",
   "ingresses",
+  "networkpolicies",
   "configmaps",
   "secrets",
   "serviceaccounts",
@@ -550,6 +551,560 @@ export interface ApplyResult {
   objects: ApplyObjectResult[];
 }
 
+// ---- Helm releases (KUBERNETES.md §9) ----------------------------------------------
+
+export type HelmReleaseStatus =
+  | "deployed"
+  | "superseded"
+  | "failed"
+  | "uninstalled"
+  | "pending-install"
+  | "pending-upgrade";
+
+export interface HelmRepository {
+  id: string;
+  name: string;
+  url: string;
+  lastSyncedAt: string | null;
+  lastError: string | null;
+  createdAt: string;
+}
+
+export interface HelmChartSummary {
+  name: string;
+  version: string;
+  appVersion: string;
+  description: string;
+  icon: string;
+  deprecated: boolean;
+  versions: number;
+}
+
+export interface HelmChartDetail {
+  chart: string;
+  version: string;
+  appVersion: string;
+  description: string;
+  icon: string;
+  versions: Array<{ version: string; appVersion: string; created: string; deprecated: boolean }>;
+  /** the chart's default values.yaml — the install dialog is seeded from it */
+  values: string;
+  readme: string;
+}
+
+export interface HelmRelease {
+  name: string;
+  namespace: string;
+  revision: number;
+  status: HelmReleaseStatus;
+  chart: string;
+  chartVersion: string;
+  appVersion: string;
+  description: string;
+  updated: string;
+  firstDeployed: string;
+}
+
+export interface HelmChartSource {
+  repoId: string;
+  repoName: string;
+  repoUrl: string;
+  chart: string;
+  version: string;
+  appVersion: string;
+  description: string;
+  icon: string;
+}
+
+export interface HelmReleaseDetail {
+  release: HelmRelease;
+  history: Array<
+    Pick<HelmRelease, "revision" | "status" | "chart" | "chartVersion" | "appVersion" | "updated" | "description">
+  >;
+  /** null for a viewer — values routinely carry credentials */
+  values: string | null;
+  valuesHidden: boolean;
+  /** the applied manifest, Secret values masked */
+  manifest: string;
+  objects: Array<{ apiVersion: string; kind: string; name: string; namespace: string | null }>;
+  hooks: Array<{ name: string; kind: string; events: string[] }>;
+  source: HelmChartSource | null;
+}
+
+interface HelmWriteBase {
+  releaseName: string;
+  namespace: string;
+  /** defaults to true server-side — a preview unless explicitly false */
+  dryRun?: boolean;
+  force?: boolean;
+  /** key → live resourceVersion the preview saw; drift refuses the batch */
+  expected?: Record<string, string>;
+}
+
+interface HelmChartFields {
+  repoId: string;
+  chart: string;
+  version?: string;
+  /** the whole configuration for this revision as YAML, not a diff from the defaults */
+  values?: string;
+}
+
+export type HelmReleaseInput =
+  | ({ op: "install"; createNamespace?: boolean } & HelmWriteBase & HelmChartFields)
+  | ({ op: "upgrade" } & HelmWriteBase & HelmChartFields)
+  | ({ op: "rollback"; revision: number } & HelmWriteBase)
+  | ({ op: "uninstall" } & HelmWriteBase);
+
+export interface HelmReleaseOutcome {
+  op: HelmReleaseInput["op"];
+  dryRun: boolean;
+  /** the release after a real write; null for a preview or an uninstall */
+  release: HelmRelease | null;
+  apply: ApplyResult;
+  /** objects the previous revision had that this one drops */
+  prune: ApplyResult | null;
+  hooksSkipped: Array<{ kind: string; name: string; hook: string }>;
+  warnings: string[];
+}
+
+// ---- §28 cluster setup -----------------------------------------------------
+
+export type SetupCheckStatus = "ok" | "warn" | "fail" | "unknown";
+export type SetupFixId = "namespace" | "traefik" | "https" | "pull-secret";
+export type TlsMode = "acme" | "external" | "certificate" | "none";
+
+export interface SetupCheck {
+  id: string;
+  title: string;
+  status: SetupCheckStatus;
+  detail: string;
+  /** a named fix that runs through the apply / Helm preview */
+  fix?: { id: SetupFixId; label: string; available: boolean; unavailableReason?: string };
+  /** where the fix is outside the cluster: the exact steps */
+  manual?: string[];
+  link?: { href: string; label: string };
+}
+
+export interface TargetRouting {
+  ingressClass: string;
+  tlsMode: TlsMode;
+  clusterIssuer: string;
+  source: { ingressClass: "target" | "env" | "none"; tls: "target" | "env" | "none" };
+}
+
+export interface SetupNode {
+  name: string;
+  hostname: string;
+  controlPlane: boolean;
+  address: string;
+}
+
+export interface ClusterSetup {
+  checks: SetupCheck[];
+  summary: { ok: number; total: number };
+  can: { createNamespace: boolean; createCrd: boolean; createClusterRole: boolean; createDaemonSet: boolean } | null;
+  /** the deploy target this cluster was adopted from; null for a pasted kubeconfig or a cloud import */
+  target: { id: string; name: string; namespace: string } | null;
+  routing: TargetRouting;
+  nodes: SetupNode[];
+  ingressClasses: Array<{ name: string; controller: string; isDefault: boolean }>;
+  controller: { kind: "traefik" | "ingress-nginx"; namespace: string } | null;
+  certManagerInstalled: boolean;
+  addons: {
+    traefik: { chart: string; version: string; ingressClass: string };
+    certManager: { chart: string; version: string; clusterIssuer: string };
+  };
+}
+
+export type SetupFixInput =
+  | { fix: "namespace" }
+  | { fix: "pull-secret" }
+  | { fix: "traefik"; nodes: string[]; exposure: "hostPort" | "loadBalancer"; address?: string }
+  | { fix: "cert-manager" }
+  | { fix: "cluster-issuer"; email: string; staging?: boolean }
+  | { fix: "certificate"; certificate: string; privateKey: string; dryRun?: boolean; expected?: Record<string, string> };
+
+export interface CertificateInfo {
+  subject: string;
+  names: string[];
+  notBefore: string;
+  notAfter: string;
+}
+
+export type SetupFixPlan =
+  | { kind: "manifest"; title: string; manifest: string; defaultNamespace?: string; warnings: string[] }
+  | {
+      kind: "helm";
+      title: string;
+      addon: "traefik" | "cert-manager";
+      repoId: string;
+      chart: string;
+      version: string;
+      releaseName: string;
+      namespace: string;
+      createNamespace: boolean;
+      values: string;
+      warnings: string[];
+    }
+  | { kind: "done"; message: string }
+  | { kind: "applied"; certificate: CertificateInfo; secret: { namespace: string; name: string }; result: ApplyResult };
+
+export interface SetupRoutingInput {
+  ingressClass?: string;
+  tls?: { mode: TlsMode; clusterIssuer?: string };
+}
+
+// ---- §13 node pools + §12 upgrade preflight ----------------------------------------
+
+export type NodePoolSource = "eks" | "gke" | "aks" | "doks" | "karpenter" | "role" | "none";
+
+export interface NodeTaint {
+  key: string;
+  value: string;
+  effect: string;
+}
+
+/** cores for cpu, bytes for memory. `null` = that input could not be read — never zero */
+export interface NodeMeasure {
+  allocatable: number;
+  requested: number | null;
+  used: number | null;
+}
+
+export interface PoolNode {
+  name: string;
+  ready: boolean;
+  notReadyReason: string | null;
+  cordoned: boolean;
+  instanceType: string | null;
+  zone: string | null;
+  capacityType: "spot" | "on-demand" | null;
+  kubeletVersion: string;
+  cpu: NodeMeasure;
+  memory: NodeMeasure;
+  pods: { count: number | null; capacity: number };
+  taints: NodeTaint[];
+  labels: Record<string, string>;
+  createdAt: string | null;
+}
+
+export interface NodePoolFinding {
+  code: string;
+  severity: "error" | "warn" | "info";
+  message: string;
+}
+
+export interface NodePool {
+  name: string;
+  /** where the grouping came from; `none` = the nodes name no pool */
+  source: NodePoolSource;
+  nodes: PoolNode[];
+  ready: number;
+  instanceTypes: string[];
+  zones: string[];
+  capacityTypes: Array<"spot" | "on-demand">;
+  kubeletVersions: string[];
+  taints: NodeTaint[];
+  cpu: NodeMeasure;
+  memory: NodeMeasure;
+  pods: { count: number | null; capacity: number };
+  findings: NodePoolFinding[];
+}
+
+export interface UpgradePreflightCheck {
+  id: string;
+  title: string;
+  status: "ok" | "warn" | "fail" | "unknown";
+  message: string;
+  items: string[];
+}
+
+export interface UpgradeRunbook {
+  distribution: string;
+  owner: string;
+  steps: Array<{ title: string; detail: string; command?: string }>;
+}
+
+export interface NodePoolsView {
+  version: string | null;
+  pools: NodePool[];
+  unread: Array<{ what: "nodes" | "pods" | "metrics" | "version"; error: string }>;
+  /** false = no metrics-server; usage is absent, not zero */
+  metrics: boolean;
+  podsTruncated: boolean;
+  preflight: UpgradePreflightCheck[];
+  runbook: UpgradeRunbook;
+  checkedAt: string;
+}
+
+// ---- §11 add-on catalog + cluster blueprints --------------------------------------
+
+export interface Addon {
+  id: string;
+  title: string;
+  category: "ingress" | "certificates" | "metrics" | "secrets" | "policy";
+  description: string;
+  repoUrl: string;
+  chart: string;
+  /** the catalog's pinned version — what a new blueprint item starts from */
+  version: string;
+  releaseName: string;
+  namespace: string;
+  defaultValues: string;
+  notes: string[];
+}
+
+export interface BlueprintItem {
+  /** stable key — per-cluster overrides name it */
+  id: string;
+  /** a catalog entry, or … */
+  addon?: string;
+  /** … any chart from a registered repository */
+  repoId?: string;
+  chart: string;
+  /** pinned, always */
+  version: string;
+  releaseName: string;
+  namespace: string;
+  /** YAML. null for a viewer — values routinely carry credentials */
+  values: string | null;
+}
+
+export interface BlueprintOverride {
+  skip?: boolean;
+  /** YAML merged over the item's values on this cluster. null for a viewer */
+  values?: string | null;
+}
+
+export interface Blueprint {
+  id: string;
+  name: string;
+  description: string;
+  items: BlueprintItem[];
+  clusters: Array<{ clusterId: string; clusterName: string; overrides: Record<string, BlueprintOverride> }>;
+  valuesHidden: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BlueprintInput {
+  name: string;
+  description?: string;
+  items: Array<Omit<BlueprintItem, "values"> & { values: string }>;
+  clusters: Array<{ clusterId: string; overrides: Record<string, { skip?: boolean; values?: string }> }>;
+}
+
+export type BlueprintItemState =
+  | "in_sync"
+  | "missing"
+  | "version_drift"
+  | "values_drift"
+  | "unhealthy"
+  | "failed"
+  | "pending"
+  | "conflict"
+  | "elsewhere"
+  | "skipped"
+  | "unknown";
+
+export interface BlueprintItemStatus {
+  itemId: string;
+  state: BlueprintItemState;
+  message: string;
+  wanted: { chart: string; version: string; releaseName: string; namespace: string };
+  live: {
+    name: string;
+    namespace: string;
+    chartVersion: string;
+    appVersion: string;
+    revision: number;
+    status: HelmReleaseStatus;
+    updated: string;
+  } | null;
+  /** value key paths that differ — never the values */
+  drift: string[];
+  health: { ready: number; total: number; notReady: string[] } | null;
+  /** what the Helm dialog would be opened with */
+  action: "install" | "upgrade" | null;
+}
+
+export interface BlueprintClusterStatus {
+  clusterId: string;
+  clusterName: string;
+  items: BlueprintItemStatus[];
+  inSync: number;
+  /** everything not skipped */
+  total: number;
+}
+
+export interface BlueprintPlan {
+  op: "install" | "upgrade";
+  title: string;
+  repoId: string;
+  chart: string;
+  version: string;
+  releaseName: string;
+  namespace: string;
+  createNamespace: boolean;
+  values: string;
+  source: HelmChartSource | null;
+  warnings: string[];
+}
+
+// ---- §7 · §8 · §20 traffic paths ----------------------------------------------
+
+export type TrafficSeverity = "error" | "warn" | "info";
+export type HopStatus = "ok" | "warn" | "error";
+
+export interface TrafficObjectRef {
+  /** reader kind — opens in the detail drawer */
+  kind: string;
+  namespace: string;
+  name: string;
+}
+
+export interface TrafficFinding {
+  severity: TrafficSeverity;
+  code: string;
+  message: string;
+  hint?: string;
+  ref?: TrafficObjectRef;
+}
+
+export interface TrafficPod {
+  namespace: string;
+  name: string;
+  status: string;
+  ready: boolean;
+  ip: string | null;
+  node: string | null;
+  /** null = the node list could not be read */
+  nodeReady: boolean | null;
+  restarts: number;
+  /** why this pod takes no traffic; null when it does */
+  problem: string | null;
+}
+
+export interface TrafficServicePort {
+  name: string | null;
+  port: number;
+  protocol: string;
+  targetPort: string | number;
+  nodePort: number | null;
+  /** null = nothing to check the target port against */
+  resolves: boolean | null;
+}
+
+export interface TrafficService {
+  key: string;
+  namespace: string;
+  name: string;
+  type: string;
+  clusterIP: string | null;
+  headless: boolean;
+  externalName: string | null;
+  externalAddresses: string[];
+  selector: Record<string, string> | null;
+  ports: TrafficServicePort[];
+  /** null = EndpointSlices could not be read */
+  endpoints: { ready: number; notReady: number } | null;
+  /** capped; `podsTotal` / `podsReady` are complete */
+  pods: TrafficPod[];
+  podsTotal: number;
+  podsReady: number;
+  nodes: Array<{ name: string; ready: boolean | null }>;
+  policies: string[];
+  dnsNames: string[];
+  routedBy: Array<{ namespace: string; name: string }>;
+  status: HopStatus;
+  findings: TrafficFinding[];
+}
+
+export interface TrafficIngressRule {
+  host: string;
+  path: string;
+  pathType: string;
+  service: string | null;
+  port: string | number | null;
+  /** key of the backend TrafficService when it exists */
+  serviceKey: string | null;
+  /** this rule's own break, not one inherited from the Service behind it */
+  problem: "backend-missing" | "backend-port" | null;
+  status: HopStatus;
+}
+
+export type TrafficTlsState = "ok" | "expiring" | "expired" | "missing" | "pending" | "wrong-type" | "default" | "unknown";
+
+export interface TrafficIngressTls {
+  hosts: string[];
+  secretName: string | null;
+  state: TrafficTlsState;
+  notAfter: string | null;
+  names: string[];
+  message: string;
+}
+
+export interface TrafficIngress {
+  key: string;
+  namespace: string;
+  name: string;
+  className: string | null;
+  classSource: "spec" | "annotation" | "default" | "none";
+  controller: string | null;
+  addresses: string[];
+  hosts: string[];
+  issuer: string | null;
+  tls: TrafficIngressTls[];
+  rules: TrafficIngressRule[];
+  defaultBackend: { service: string | null; port: string | number | null } | null;
+  status: HopStatus;
+  findings: TrafficFinding[];
+}
+
+export interface TrafficRouteConflict {
+  className: string | null;
+  host: string;
+  path: string;
+  pathType: string;
+  ingresses: Array<{ namespace: string; name: string; service: string | null }>;
+}
+
+export interface TrafficView {
+  namespace: string | null;
+  ingresses: TrafficIngress[];
+  services: TrafficService[];
+  conflicts: TrafficRouteConflict[];
+  ingressClasses: Array<{ name: string; controller: string; isDefault: boolean }>;
+  /** null = cluster DNS could not be read */
+  dns: {
+    status: HopStatus;
+    podsReady: number;
+    podsTotal: number;
+    clusterIP: string | null;
+    clusterDomain: string;
+    findings: TrafficFinding[];
+  } | null;
+  summary: { ingresses: number; services: number; broken: number; warnings: number; conflicts: number };
+  /** reads that failed — every check that needed one was skipped, never passed */
+  unread: Array<{ what: string; error: string }>;
+  truncated: string[];
+}
+
+export interface TrafficTimelineEntry {
+  at: string;
+  source: "event" | "operation" | "deployment" | "alert";
+  tone: "ok" | "info" | "warn" | "error";
+  title: string;
+  detail: string;
+  ref?: TrafficObjectRef;
+}
+
+export interface TrafficTimeline {
+  items: TrafficTimelineEntry[];
+  unread: Array<{ what: string; error: string }>;
+  since: string;
+}
+
 export const k8s = {
   meta: () =>
     get<{
@@ -638,7 +1193,10 @@ export const k8s = {
       post<ApplyResult>(`/k8s/clusters/${clusterId}/apply`, { body }),
     /** the object as editable YAML, resourceVersion kept as the save's precondition */
     editable: (clusterId: string, query: { kind: string; namespace?: string; name: string }) =>
-      get<{ manifest: string; resourceVersion: string }>(`/k8s/clusters/${clusterId}/editable`, { query }),
+      get<{ manifest: string; resourceVersion: string; object: Record<string, unknown> }>(
+        `/k8s/clusters/${clusterId}/editable`,
+        { query },
+      ),
     /** read-only, so it is deliberately absent from the operations log */
     rollout: (clusterId: string, query: { kind?: string; namespace: string; name: string }) =>
       get<RolloutStatus>(`/k8s/clusters/${clusterId}/rollout`, { query }),
@@ -680,4 +1238,91 @@ export const k8s = {
 
   /** One action, N clusters. The K2 binding gate re-runs per cluster for `op`. */
   bulk: (body: BulkInput) => post<BulkResult>("/k8s/fleet/bulk", { body }),
+
+  // ---- §7 · §8 · §20 traffic paths ---------------------------------------
+
+  traffic: {
+    /** Ingress → Service → endpoints → pod → node, joined, with the break named. Live, read-only. */
+    get: (clusterId: string, namespace?: string) =>
+      get<TrafficView>(`/k8s/clusters/${clusterId}/traffic`, { query: { namespace } }),
+    /** events · operations · deployments · alerts around one Service's path, newest first */
+    timeline: (clusterId: string, query: { namespace: string; service: string; hours?: number }) =>
+      get<TrafficTimeline>(`/k8s/clusters/${clusterId}/traffic/timeline`, { query }),
+  },
+
+  // ---- §28 cluster setup -------------------------------------------------
+
+  setup: {
+    /** The readiness checklist. Every line is a read the server ran; `unknown` is never `ok`. */
+    get: (clusterId: string) => get<ClusterSetup>(`/k8s/clusters/${clusterId}/setup`),
+    /** A plan for the apply / Helm dialog — or, for a certificate, a dry-run-first apply. */
+    fix: (clusterId: string, body: SetupFixInput) =>
+      post<SetupFixPlan>(`/k8s/clusters/${clusterId}/setup/fix`, { body }),
+    /** Ingress class + HTTPS mode, merged onto the adopted deploy target. */
+    routing: (clusterId: string, body: SetupRoutingInput) =>
+      post<{ targetId: string; routing: TargetRouting; trafficRouting: string | null }>(
+        `/k8s/clusters/${clusterId}/setup/routing`,
+        { body },
+      ),
+  },
+
+  /** §13 + §12 preflight: pools from the nodes' own labels, requests vs allocatable, upgrade readiness. Live, read-only. */
+  nodePools: (clusterId: string) => get<NodePoolsView>(`/k8s/clusters/${clusterId}/node-pools`),
+
+  // ---- §11 add-ons + blueprints -------------------------------------------
+
+  /** The curated catalog a blueprint item can start from. */
+  addons: () => get<{ items: Addon[] }>("/k8s/addons"),
+
+  blueprints: {
+    list: () => get<{ items: Blueprint[] }>("/k8s/blueprints"),
+    get: (id: string) => get<Blueprint>(`/k8s/blueprints/${id}`),
+    /** Admin+. Saving installs nothing — each install is still a reviewed Helm operation. */
+    create: (body: BlueprintInput) => post<Blueprint>("/k8s/blueprints", { body }),
+    update: (id: string, body: BlueprintInput) => put<Blueprint>(`/k8s/blueprints/${id}`, { body }),
+    /** Removes the declaration; releases it installed stay on their clusters. */
+    remove: (id: string) => del<void>(`/k8s/blueprints/${id}`),
+    /** Every assigned cluster measured against the blueprint — live, from the clusters' Helm records. */
+    status: (id: string, clusterId?: string) =>
+      get<{ clusters: BlueprintClusterStatus[]; checkedAt: string }>(`/k8s/blueprints/${id}/status`, {
+        query: { clusterId },
+      }),
+    /** A prefilled install/upgrade for the Helm dialog. Writes nothing. */
+    plan: (id: string, body: { clusterId: string; itemId: string }) =>
+      post<BlueprintPlan>(`/k8s/blueprints/${id}/plan`, { body }),
+    /** The blueprints one cluster is assigned to, judged against a single read of it. */
+    baseline: (clusterId: string) =>
+      get<{ items: Array<{ blueprint: { id: string; name: string }; status: BlueprintClusterStatus }>; checkedAt: string }>(
+        `/k8s/clusters/${clusterId}/baseline`,
+      ),
+  },
+
+  // ---- §9 Helm -----------------------------------------------------------
+
+  helm: {
+    repos: {
+      list: () => get<{ items: HelmRepository[] }>("/k8s/helm/repositories"),
+      /** Admin+ — it makes the server fetch the URL, so the index is read before anything is stored */
+      add: (body: { name: string; url: string }) => post<HelmRepository>("/k8s/helm/repositories", { body }),
+      remove: (repoId: string) => del<void>(`/k8s/helm/repositories/${repoId}`),
+      charts: (repoId: string, q?: string) =>
+        get<{ items: HelmChartSummary[] }>(`/k8s/helm/repositories/${repoId}/charts`, { query: { q } }),
+      chart: (repoId: string, chart: string, version?: string) =>
+        get<HelmChartDetail>(`/k8s/helm/repositories/${repoId}/charts/${encodeURIComponent(chart)}`, {
+          query: { version },
+        }),
+    },
+    releases: {
+      list: (clusterId: string, namespace?: string) =>
+        get<{ items: HelmRelease[] }>(`/k8s/clusters/${clusterId}/helm/releases`, { query: { namespace } }),
+      get: (clusterId: string, namespace: string, name: string, revision?: number) =>
+        get<HelmReleaseDetail>(
+          `/k8s/clusters/${clusterId}/helm/releases/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}`,
+          { query: { revision } },
+        ),
+      /** install · upgrade · rollback · uninstall — a preview unless `dryRun: false` */
+      run: (clusterId: string, body: HelmReleaseInput) =>
+        post<HelmReleaseOutcome>(`/k8s/clusters/${clusterId}/helm/releases`, { body }),
+    },
+  },
 };

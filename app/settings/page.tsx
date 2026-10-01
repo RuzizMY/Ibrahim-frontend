@@ -1,6 +1,6 @@
 "use client";
 
-import { Landmark as FineractGlyph, Siren as PagerDutyGlyph } from "lucide-react";
+import { Landmark as FineractGlyph, Siren as PagerDutyGlyph, Ticket as JiraGlyph } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -58,6 +58,7 @@ import { CloudAccountsPanel } from "@/components/cloud/CloudAccountsPanel";
 import { GitConnectionsPanel } from "@/components/settings/GitConnectionsPanel";
 import { FirewallPanel } from "@/components/settings/FirewallPanel";
 import { SigningKeyPanel } from "@/components/settings/SigningKeyPanel";
+import { RegistryPanel } from "@/components/settings/RegistryPanel";
 import { EgressPanel } from "@/components/settings/EgressPanel";
 import { TelemetryLimitsPanel } from "@/components/telemetry/TelemetryLimitsPanel";
 import { ApiTokensPanel } from "./ApiTokensPanel";
@@ -355,7 +356,46 @@ const CONNECTORS: ConnectorMeta[] = [
     category: "notification",
     icon: <PagerDutyGlyph className="h-5 w-5" />,
   },
+  // TRACKER_SYNC.md — where a case's engineering work is tracked
+  {
+    id: "jira",
+    name: "Jira",
+    tagline: "Cloud or Data Center — open and link issues from cases",
+    category: "tracker",
+    icon: <JiraGlyph className="h-5 w-5" />,
+  },
 ];
+
+/** Words that differ per settings tab — one table instead of a ternary per string. */
+const CATEGORY_COPY: Record<
+  ConnectorCategory,
+  { crumb: string; noun: string; add: string; empty: string; pickTitle: string; pickBlurb: string }
+> = {
+  data: {
+    crumb: "data sources",
+    noun: "source",
+    add: "Add data source",
+    empty: "No connections yet. Add your first data source.",
+    pickTitle: "Add a data source",
+    pickBlurb: "Pick a connector type. You can add as many connections of the same type as you need.",
+  },
+  notification: {
+    crumb: "integrations",
+    noun: "channel",
+    add: "Add notification channel",
+    empty: "No channels yet. Add SMTP, Telegram, or Resend.",
+    pickTitle: "Add a notification channel",
+    pickBlurb: "Pick a provider. Each integration keeps its own credentials and can be tested independently.",
+  },
+  tracker: {
+    crumb: "trackers",
+    noun: "tracker",
+    add: "Add issue tracker",
+    empty: "No trackers yet. Connect a Jira site to open issues from cases.",
+    pickTitle: "Connect an issue tracker",
+    pickBlurb: "One connection per site. Cases and incidents can then open or link issues in it.",
+  },
+};
 
 const META: Record<ConnectorType, ConnectorMeta> = Object.fromEntries(
   CONNECTORS.map((c) => [c.id, c])
@@ -387,6 +427,8 @@ function primaryFilled(type: ConnectorType, vals: FormValues): boolean {
     case "pagerduty": return !!vals.routingKey;
     case "apache_fineract":
       return !!vals.baseUrl && (vals.authMode === "basic" ? !!(vals.username && vals.password) : !!vals.accessToken);
+    case "jira":
+      return !!vals.siteUrl && (vals.deployment === "datacenter" ? !!vals.personalAccessToken : !!(vals.email && vals.apiToken));
   }
 }
 
@@ -1146,6 +1188,93 @@ function FineractForm({ values, onChange }: { values: FormValues; onChange: (k: 
   );
 }
 
+function JiraForm({ values, onChange }: { values: FormValues; onChange: (k: string, v: string) => void }) {
+  const cloud = (values.deployment || "cloud") === "cloud";
+  return (
+    <div className="space-y-3">
+      {/* Asked, never inferred: a Data Center site can live on any hostname, and the
+          answer decides auth, REST version and the body format. */}
+      <Field label="Deployment">
+        <Select value={values.deployment || "cloud"} onValueChange={(v) => onChange("deployment", v ?? "cloud")}>
+          <SelectTrigger className="w-full text-sm">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="cloud">Jira Cloud (atlassian.net)</SelectItem>
+            <SelectItem value="datacenter">Jira Data Center / Server</SelectItem>
+          </SelectContent>
+        </Select>
+      </Field>
+      <Field label="Site URL" full>
+        <Input
+          value={values.siteUrl}
+          onChange={(e) => onChange("siteUrl", e.target.value)}
+          placeholder={cloud ? "https://your-team.atlassian.net" : "https://jira.internal.example.com"}
+          className="text-sm"
+        />
+      </Field>
+      {cloud ? (
+        <FieldRow>
+          <Field label="Account email">
+            <Input value={values.email} onChange={(e) => onChange("email", e.target.value)} placeholder="ibrahim-bot@your-team.com" className="text-sm" />
+          </Field>
+          <Field label="API token">
+            <SecretInput id="jira-token" value={values.apiToken} onChange={(v) => onChange("apiToken", v)} placeholder="from id.atlassian.com → Security" />
+          </Field>
+        </FieldRow>
+      ) : (
+        <Field label="Personal access token" full>
+          <SecretInput id="jira-pat" value={values.personalAccessToken} onChange={(v) => onChange("personalAccessToken", v)} placeholder="Profile → Personal Access Tokens" />
+        </Field>
+      )}
+      <p className="text-[11px] text-fg-subtle">
+        Use a dedicated service account: issues are created as that account, and the case only sees projects it can see.
+        {cloud ? null : " A site on a private network also needs an entry in Server Egress."}
+      </p>
+      <AdvancedSection
+        title="Defaults"
+        description="Preselected in the Create issue dialog. The dialog can always pick another project or type."
+      >
+        <div className="space-y-3">
+          <FieldRow>
+            <Field label="Default project key">
+              <Input
+                value={values.defaultProjectKey}
+                onChange={(e) => onChange("defaultProjectKey", e.target.value.toUpperCase())}
+                placeholder="OPS"
+                className="text-sm tabular-nums"
+              />
+            </Field>
+            <Field label="Default issue type id">
+              <Input
+                value={values.defaultIssueTypeId}
+                onChange={(e) => onChange("defaultIssueTypeId", e.target.value)}
+                placeholder="10001"
+                className="text-sm tabular-nums"
+              />
+            </Field>
+          </FieldRow>
+          <p className="text-[11px] text-fg-subtle">
+            Jira priority id per case priority. Blank leaves the issue at Jira&apos;s default priority.
+          </p>
+          <FieldRow>
+            {(["P1", "P2", "P3", "P4"] as const).map((p) => (
+              <Field key={p} label={p}>
+                <Input
+                  value={values[`priority${p}`]}
+                  onChange={(e) => onChange(`priority${p}`, e.target.value)}
+                  placeholder={{ P1: "1", P2: "2", P3: "3", P4: "4" }[p]}
+                  className="text-sm tabular-nums"
+                />
+              </Field>
+            ))}
+          </FieldRow>
+        </div>
+      </AdvancedSection>
+    </div>
+  );
+}
+
 function ConnectorForm({ type, values, onChange }: { type: ConnectorType; values: FormValues; onChange: (k: string, v: string) => void }) {
   switch (type) {
     case "elasticsearch": return <ElasticsearchForm values={values} onChange={onChange} />;
@@ -1165,6 +1294,7 @@ function ConnectorForm({ type, values, onChange }: { type: ConnectorType; values
     case "whatsapp": return <WhatsAppForm values={values} onChange={onChange} />;
     case "teams": return <TeamsForm values={values} onChange={onChange} />;
     case "apache_fineract": return <FineractForm values={values} onChange={onChange} />;
+    case "jira": return <JiraForm values={values} onChange={onChange} />;
   }
 }
 
@@ -1198,6 +1328,8 @@ function SourceEditor({
   const [sending, setSending] = useState(false);
 
   const isNotification = meta.category === "notification";
+  const category = meta.category;
+  const copy = CATEGORY_COPY[category];
   // The backend has no probe driver for Fineract yet, so a test would always fail.
   const canTest = type !== "apache_fineract";
 
@@ -1269,7 +1401,7 @@ function SourceEditor({
   return (
     <div className="mx-auto max-w-3xl p-4 sm:p-6">
       <Frame
-        crumbs={["workspace", "settings", isNotification ? "integrations" : "data sources", source ? source.name : "new"]}
+        crumbs={["workspace", "settings", copy.crumb, source ? source.name : "new"]}
         right={sourceStatusPill(source)}
         bodyClassName="space-y-4"
       >
@@ -1280,7 +1412,7 @@ function SourceEditor({
           </div>
           <div className="min-w-0">
             <h2 className="truncate text-base font-semibold text-foreground">
-              {source ? source.name : `New ${meta.name} ${isNotification ? "channel" : "source"}`}
+              {source ? source.name : `New ${meta.name} ${copy.noun}`}
             </h2>
             <p className="truncate text-[13px] text-muted-foreground">
               {source ? `${meta.name} · ${meta.tagline}` : meta.tagline}
@@ -1379,7 +1511,7 @@ function SourceEditor({
 
           <Button size="sm" onClick={handleSave} disabled={!canSave} className="gap-1.5">
             {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
-            {source ? "Save changes" : isNotification ? "Create channel" : "Create data source"}
+            {source ? "Save changes" : category === "data" ? "Create data source" : `Create ${copy.noun}`}
           </Button>
 
           {onCancel && (
@@ -1434,12 +1566,10 @@ function ConnectorPicker({
     <div className="mx-auto max-w-3xl space-y-4 p-4 sm:p-6">
       <div>
         <h2 className="text-base font-semibold text-foreground">
-          {category === "data" ? "Add a data source" : "Add a notification channel"}
+          {CATEGORY_COPY[category].pickTitle}
         </h2>
         <p className="mt-0.5 text-[13px] text-muted-foreground">
-          {category === "data"
-            ? "Pick a connector type. You can add as many connections of the same type as you need."
-            : "Pick a provider. Each integration keeps its own credentials and can be tested independently."}
+          {CATEGORY_COPY[category].pickBlurb}
         </p>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1566,7 +1696,7 @@ function ConnectionsPanel({ category }: { category: ConnectorCategory }) {
               variant="ghost"
               size="icon"
               className="size-6 text-fg-subtle hover:text-foreground"
-              title={category === "data" ? "Add data source" : "Add notification channel"}
+              title={CATEGORY_COPY[category].add}
               onClick={() => setMode({ kind: "pick" })}
             >
               <Plus className="size-3.5" />
@@ -1575,9 +1705,7 @@ function ConnectionsPanel({ category }: { category: ConnectorCategory }) {
 
           {dataSources.length === 0 && (
             <p className="px-2 text-[11px] text-fg-subtle">
-              {category === "data"
-                ? "No connections yet. Add your first data source."
-                : "No channels yet. Add SMTP, Telegram, or Resend."}
+              {CATEGORY_COPY[category].empty}
             </p>
           )}
 
@@ -1635,10 +1763,14 @@ function ConnectionsPanel({ category }: { category: ConnectorCategory }) {
 const TABS = [
   { id: "sources", label: "Data Sources", title: "Data sources", blurb: "Databases, search clusters, object storage and APIs the platform reads from. Credentials go to the vault." },
   { id: "notifications", label: "Integrations", title: "Notification integrations", blurb: "Where alerts, digests and support replies are delivered — email, chat and on-call." },
+  // TRACKER_SYNC.md — external issue trackers a case or incident is mirrored into
+  { id: "trackers", label: "Trackers", title: "Issue trackers", blurb: "Jira sites a case or incident can open and link issues in. Credentials go to the vault." },
   { id: "cloud", label: "Cloud", title: "Cloud accounts", blurb: "Provider accounts for resource inventory, cost and Cloudflare." },
   { id: "git", label: "Git", title: "Git connections", blurb: "Accounts whose repositories can be imported as applications." },
   // PLAN_11 R2 §42 — the workspace cosign key builds sign pushed images with
   { id: "signing", label: "Signing", title: "Image signing", blurb: "The cosign key every pushed image is signed with." },
+  // KUBERNETES.md §28 CS4 — where built images go; the REGISTRY_* env values are only the default now
+  { id: "registry", label: "Container registry", title: "Container registry", blurb: "Where builds push images and your servers pull them from." },
   // The platform's own edge rules — NOT Cloudflare's. See CLOUDFLARE.md §8.1.
   { id: "firewall", label: "Edge Firewall", title: "Edge firewall rules", blurb: "The platform's own inbound rules — separate from any Cloudflare zone's firewall." },
   // §22.4 — which private hosts the SERVER may fetch. Inbound rules live on the
@@ -1689,6 +1821,7 @@ export default function SettingsPage() {
 
       {view === "sources" && <ConnectionsPanel key="data" category="data" />}
       {view === "notifications" && <ConnectionsPanel key="notification" category="notification" />}
+      {view === "trackers" && <ConnectionsPanel key="tracker" category="tracker" />}
       {view === "cloud" && <CloudAccountsPanel />}
       {view === "git" && (
         <div className="flex-1 overflow-y-auto">
@@ -1708,6 +1841,11 @@ export default function SettingsPage() {
       {view === "signing" && (
         <div className="flex-1 overflow-y-auto">
           <SigningKeyPanel />
+        </div>
+      )}
+      {view === "registry" && (
+        <div className="flex-1 overflow-y-auto">
+          <RegistryPanel />
         </div>
       )}
       {view === "firewall" && (

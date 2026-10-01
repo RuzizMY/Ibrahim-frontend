@@ -68,6 +68,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { QueryState } from "@/components/api/QueryState";
+import { ClusterSetupChip } from "@/components/k8s/ClusterSetupChip";
+import { CopyBlock } from "@/components/telemetry/CopyBlock";
+import { bootstrapScript, isValidNamespace, isValidServer, type BootstrapBinding } from "@/lib/k8s-bootstrap";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
 import { deploymentLogs, type StreamHandle } from "@/lib/api/realtime";
@@ -215,6 +218,9 @@ const TARGET_FIELDS: Record<
     config: [
       { key: "namespace", label: "Namespace", placeholder: "default" },
       { key: "context", label: "Context", placeholder: "leave blank for the current one" },
+      // §28 CS1 — per target, with the deployment-wide env value as the default.
+      // Cluster setup fills it when it installs a controller.
+      { key: "ingressClass", label: "Ingress class", placeholder: "blank = the cluster's default" },
     ],
   },
   ssh: {
@@ -705,6 +711,98 @@ export function AgentScriptApproval({
 // Targets tab
 // ---------------------------------------------------------------------------
 
+/**
+ * §28 CS5 — "Generate setup script". Ibrahim cannot reach a cluster it holds no
+ * kubeconfig for, so this prints a script to run where kubectl already works.
+ * The script carries no secret: it makes a ServiceAccount token on the cluster
+ * and prints a kubeconfig to paste into the box below.
+ */
+function BootstrapScriptSection({
+  open,
+  onToggle,
+  binding,
+  onBinding,
+  server,
+  onServer,
+  namespace,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  binding: BootstrapBinding;
+  onBinding: (b: BootstrapBinding) => void;
+  server: string;
+  onServer: (s: string) => void;
+  namespace: string;
+}) {
+  const valid = isValidNamespace(namespace) && isValidServer(server.trim());
+  return (
+    <div className="rounded-lg border border-border bg-elev-2 p-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs text-foreground">No kubeconfig yet?</p>
+          <p className="mt-0.5 text-[11px] text-fg-subtle">
+            Generate a script that creates a service account on the cluster and prints one.
+          </p>
+        </div>
+        <Button variant="outline" size="xs" onClick={onToggle}>
+          {open ? "Hide" : "Generate setup script"}
+        </Button>
+      </div>
+      {open && (
+        <div className="mt-3 space-y-3">
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(
+              [
+                ["cluster-admin", "Full setup", "Cluster admin. Needed for Ibrahim to install the ingress controller and HTTPS for you."],
+                ["namespace", "Deploys only", `Edit rights on the ${namespace} namespace and nothing else. The setup fixes will show as unavailable.`],
+              ] as const
+            ).map(([value, title, text]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={binding === value}
+                onClick={() => onBinding(value)}
+                className={cn(
+                  "rounded-lg border px-3 py-2 text-left transition-colors",
+                  binding === value ? "border-border-strong bg-elev-3" : "border-border hover:border-border-strong",
+                )}
+              >
+                <p className="text-xs text-foreground">{title}</p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">{text}</p>
+              </button>
+            ))}
+          </div>
+          <div className="space-y-1.5">
+            <label className={lbl}>API server address (optional)</label>
+            <Input
+              value={server}
+              onChange={(e) => onServer(e.target.value)}
+              placeholder="https://203.0.113.10:6443 — blank uses the address kubectl uses there"
+              aria-invalid={!isValidServer(server.trim())}
+            />
+            <p className="text-[11px] text-fg-subtle">
+              Set it when the control plane talks to itself on a private address Ibrahim cannot reach.
+            </p>
+          </div>
+          {valid ? (
+            <CopyBlock
+              label="Run on the control plane, then paste what it prints below"
+              text={bootstrapScript({ binding, namespace, server: server.trim() })}
+              className="max-h-64"
+            />
+          ) : (
+            <p className="text-[11px] text-error">
+              {isValidNamespace(namespace)
+                ? "The server address must start with https://"
+                : "Enter a valid namespace above first."}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function TargetsTab() {
   const workspace = useWorkspaceSlug();
   const query = useDeployTargets();
@@ -724,6 +822,10 @@ export function TargetsTab() {
   const [tTls, setTTls] = useState({ cert: "", key: "" });
   // ssh: key or password. One or the other, never both.
   const [tAltAuth, setTAltAuth] = useState(false);
+  // §28 CS5 — the first kubeconfig is the one thing that cannot be a Fix
+  const [scriptOpen, setScriptOpen] = useState(false);
+  const [scriptBinding, setScriptBinding] = useState<BootstrapBinding>("cluster-admin");
+  const [scriptServer, setScriptServer] = useState("");
 
   const fields = TARGET_FIELDS[tType];
   const missingRequired = fields.config.some((f) => f.required && !(tConfig[f.key] ?? "").trim());
@@ -834,6 +936,8 @@ export function TargetsTab() {
                     <span className="flex items-center gap-2">
                       {t.name}
                       {t.isDefault && <StatusPill status="ok">default</StatusPill>}
+                      {/* §28 — what still stands between this target and a working deploy */}
+                      {t.type === "kubernetes" && <ClusterSetupChip targetId={t.id} targetName={t.name} />}
                     </span>
                   </TableCell>
                   <TableCell className={td}>
@@ -886,7 +990,7 @@ export function TargetsTab() {
           <DialogHeader>
             <DialogTitle>New deploy target</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
             <div className="space-y-1.5">
               <label className={lbl}>Name</label>
               <Input
@@ -943,6 +1047,18 @@ export function TargetsTab() {
                   </div>
                 ))}
               </div>
+            )}
+
+            {tType === "kubernetes" && (
+              <BootstrapScriptSection
+                open={scriptOpen}
+                onToggle={() => setScriptOpen(!scriptOpen)}
+                binding={scriptBinding}
+                onBinding={setScriptBinding}
+                server={scriptServer}
+                onServer={setScriptServer}
+                namespace={(tConfig.namespace ?? "").trim() || "default"}
+              />
             )}
 
             {!fields.noSecret && (

@@ -34,7 +34,8 @@ export type ConnectorType =
   | "whatsapp"
   | "teams"
   | "pagerduty"
-  | "apache_fineract";
+  | "apache_fineract"
+  | "jira";
 
 export type SourceStatus = "connected" | "error" | "unknown";
 

@@ -10,13 +10,23 @@
 // booleans. It quotes conservatively — a string that could be read back as
 // anything other than itself is quoted.
 
-export type CreatableKind = "namespace" | "deployment" | "service" | "ingress" | "configmap" | "secret" | "hpa" | "pdb";
+export type CreatableKind =
+  | "namespace"
+  | "deployment"
+  | "service"
+  | "ingress"
+  | "networkpolicy"
+  | "configmap"
+  | "secret"
+  | "hpa"
+  | "pdb";
 
 export const CREATABLE_KINDS: Array<{ kind: CreatableKind; label: string; description: string }> = [
   { kind: "namespace", label: "Namespace", description: "A scope for names, quotas and access rules." },
   { kind: "deployment", label: "Deployment", description: "Runs a container image as a set of replicated pods." },
   { kind: "service", label: "Service", description: "A stable address in front of a set of pods." },
   { kind: "ingress", label: "Ingress", description: "Routes outside HTTP(S) traffic to services by host and path." },
+  { kind: "networkpolicy", label: "Network policy", description: "Limits which pods, namespaces and addresses may talk to a set of pods." },
   { kind: "configmap", label: "ConfigMap", description: "Plain configuration values and files for pods." },
   { kind: "secret", label: "Secret", description: "Credentials, certificates and registry logins." },
   { kind: "hpa", label: "Horizontal pod autoscaler", description: "Scales a workload's replicas on CPU or memory." },
@@ -57,6 +67,27 @@ export interface IngressRuleRow {
   servicePort: string;
 }
 
+/** One `spec.tls` entry. `hosts` is comma-separated; empty emits no `hosts` key. */
+export interface IngressTlsRow {
+  id: string;
+  hosts: string;
+  /** empty = the controller's default certificate */
+  secretName: string;
+}
+
+export type NetPolPeer = "anywhere" | "pods" | "namespaces" | "cidr";
+
+/** One allow rule. Which of `selector` / `cidr` is read depends on `peer`. */
+export interface NetPolRuleRow {
+  id: string;
+  peer: NetPolPeer;
+  /** `app=web,tier=frontend` — pod labels for `pods`, namespace labels for `namespaces` (empty = all) */
+  selector: string;
+  cidr: string;
+  /** `80, 443/UDP, http` — empty = every port */
+  ports: string;
+}
+
 export interface NamespaceValues {
   name: string;
   labels: KeyValueRow[];
@@ -92,8 +123,20 @@ export interface IngressValues {
   namespace: string;
   ingressClassName: string;
   rules: IngressRuleRow[];
-  /** one TLS secret covering every host in the rules; empty = no TLS */
-  tlsSecretName: string;
+  tls: IngressTlsRow[];
+  annotations: KeyValueRow[];
+}
+
+export interface NetworkPolicyValues {
+  name: string;
+  namespace: string;
+  /** empty = every pod in the namespace */
+  podSelector: KeyValueRow[];
+  /** restrict incoming traffic; with no rule, that is "deny all incoming" */
+  ingressEnabled: boolean;
+  ingress: NetPolRuleRow[];
+  egressEnabled: boolean;
+  egress: NetPolRuleRow[];
 }
 
 export interface ConfigMapValues {
@@ -135,6 +178,7 @@ export interface FormValuesMap {
   deployment: DeploymentValues;
   service: ServiceValues;
   ingress: IngressValues;
+  networkpolicy: NetworkPolicyValues;
   configmap: ConfigMapValues;
   secret: SecretValues;
   hpa: HpaValues;
@@ -163,6 +207,35 @@ export function servicePortRow(partial: Partial<Omit<ServicePortRow, "id">> = {}
 export function ingressRuleRow(partial: Partial<Omit<IngressRuleRow, "id">> = {}): IngressRuleRow {
   return { id: rowId(), host: "", path: "/", pathType: "Prefix", serviceName: "", servicePort: "80", ...partial };
 }
+
+export function ingressTlsRow(partial: Partial<Omit<IngressTlsRow, "id">> = {}): IngressTlsRow {
+  return { id: rowId(), hosts: "", secretName: "", ...partial };
+}
+
+export function netPolRuleRow(partial: Partial<Omit<NetPolRuleRow, "id">> = {}): NetPolRuleRow {
+  return { id: rowId(), peer: "pods", selector: "", cidr: "", ports: "", ...partial };
+}
+
+/**
+ * Annotations people actually reach for, by controller. A starting value, not a
+ * schema: the row it adds is an ordinary editable annotation.
+ */
+export const INGRESS_ANNOTATION_PRESETS: Array<{ group: string; key: string; value: string; description: string }> = [
+  { group: "cert-manager", key: "cert-manager.io/cluster-issuer", value: "letsencrypt", description: "Issue the TLS secret through this ClusterIssuer" },
+  { group: "nginx", key: "nginx.ingress.kubernetes.io/ssl-redirect", value: "true", description: "Redirect HTTP to HTTPS" },
+  { group: "nginx", key: "nginx.ingress.kubernetes.io/proxy-body-size", value: "50m", description: "Largest request body accepted" },
+  { group: "nginx", key: "nginx.ingress.kubernetes.io/proxy-read-timeout", value: "120", description: "Seconds to wait for the backend" },
+  { group: "nginx", key: "nginx.ingress.kubernetes.io/rewrite-target", value: "/", description: "Rewrite the matched path before forwarding" },
+  { group: "nginx", key: "nginx.ingress.kubernetes.io/backend-protocol", value: "HTTPS", description: "Speak HTTPS (or GRPC) to the pods" },
+  { group: "traefik", key: "traefik.ingress.kubernetes.io/router.entrypoints", value: "websecure", description: "Which entry points serve this route" },
+  { group: "traefik", key: "traefik.ingress.kubernetes.io/router.tls", value: "true", description: "Terminate TLS on this route" },
+  { group: "traefik", key: "traefik.ingress.kubernetes.io/router.middlewares", value: "default-redirect@kubernetescrd", description: "Middlewares, as <namespace>-<name>@kubernetescrd" },
+  { group: "aws alb", key: "alb.ingress.kubernetes.io/scheme", value: "internet-facing", description: "internet-facing or internal" },
+  { group: "aws alb", key: "alb.ingress.kubernetes.io/target-type", value: "ip", description: "Route to pod IPs (ip) or node ports (instance)" },
+  { group: "aws alb", key: "alb.ingress.kubernetes.io/listen-ports", value: '[{"HTTP":80},{"HTTPS":443}]', description: "Listener ports" },
+  { group: "aws alb", key: "alb.ingress.kubernetes.io/certificate-arn", value: "", description: "ACM certificate ARN for HTTPS" },
+  { group: "aws alb", key: "alb.ingress.kubernetes.io/healthcheck-path", value: "/healthz", description: "Target group health check path" },
+];
 
 /** The keys a typed Secret must carry. */
 export function secretRequiredKeys(type: SecretType): string[] {
@@ -196,7 +269,16 @@ export function defaultValues<K extends CreatableKind>(kind: K, namespace = "def
       selector: [kvRow("app", "")],
       ports: [servicePortRow({ port: "80", targetPort: "8080" })],
     }),
-    ingress: () => ({ name: "", namespace, ingressClassName: "", rules: [ingressRuleRow()], tlsSecretName: "" }),
+    ingress: () => ({ name: "", namespace, ingressClassName: "", rules: [ingressRuleRow()], tls: [], annotations: [] }),
+    networkpolicy: () => ({
+      name: "",
+      namespace,
+      podSelector: [kvRow("app", "")],
+      ingressEnabled: true,
+      ingress: [netPolRuleRow()],
+      egressEnabled: false,
+      egress: [],
+    }),
     configmap: () => ({ name: "", namespace, data: [kvRow()] }),
     secret: () => ({ name: "", namespace, type: "Opaque", data: [kvRow()] }),
     hpa: () => ({
@@ -331,6 +413,74 @@ function memBytes(v: string): number {
   return Number(m[1]) * MEM_FACTOR[m[2] ?? ""];
 }
 
+/** A Service port reference: a number, or an IANA service name (a named port). */
+function portRefError(v: string, what = "Port"): string | null {
+  if (!v) return `${what} is required`;
+  if (INT.test(v)) return portError(v);
+  if (v.length > 15 || !PORT_NAME.test(v) || !/[a-z]/.test(v)) return `${what} must be a number or a port name (up to 15 lowercase characters)`;
+  return null;
+}
+
+function hostError(host: string): string | null {
+  const bare = host.startsWith("*.") ? host.slice(2) : host;
+  if (bare.length > 253 || !DNS_SUBDOMAIN.test(bare)) return "Host must be a DNS name (lowercase), optionally starting with '*.'";
+  return null;
+}
+
+export function splitList(v: string): string[] {
+  return v
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+
+/** `app=web,tier=frontend` → pairs, or the first problem found. */
+export function parseSelector(v: string): { labels: Record<string, string> } | { error: string } {
+  const labels: Record<string, string> = {};
+  for (const part of splitList(v)) {
+    const eq = part.indexOf("=");
+    if (eq < 0) return { error: `"${part}" is not key=value` };
+    const key = part.slice(0, eq).trim();
+    const value = part.slice(eq + 1).trim();
+    const ke = labelKeyError(key);
+    if (ke) return { error: `${key || "(empty)"}: ${ke}` };
+    const ve = labelValueError(value);
+    if (ve) return { error: `${key}: ${ve}` };
+    labels[key] = value;
+  }
+  return { labels };
+}
+
+/** `80, 443/UDP, http` → NetworkPolicy ports, or the first problem found. */
+export function parsePolicyPorts(v: string): { ports: Array<{ port: number | string; protocol: string }> } | { error: string } {
+  const ports: Array<{ port: number | string; protocol: string }> = [];
+  for (const part of splitList(v)) {
+    const [rawPort = "", rawProto = "TCP"] = part.split("/");
+    const protocol = rawProto.trim().toUpperCase();
+    if (!["TCP", "UDP", "SCTP"].includes(protocol)) return { error: `"${part}": protocol must be TCP, UDP or SCTP` };
+    const e = portRefError(rawPort.trim());
+    if (e) return { error: `"${part}": ${e}` };
+    ports.push({ port: intOrString(rawPort.trim()), protocol });
+  }
+  return { ports };
+}
+
+const CIDR = /^(\d{1,3}\.){3}\d{1,3}\/\d{1,2}$|^[0-9a-fA-F:]+\/\d{1,3}$/;
+
+function validatePolicyRules(rows: NetPolRuleRow[], field: string, errors: Record<string, string>) {
+  rows.forEach((r, i) => {
+    if (r.peer === "pods" || r.peer === "namespaces") {
+      const parsed = parseSelector(r.selector);
+      if ("error" in parsed) errors[`${field}.${i}.selector`] = parsed.error;
+      else if (r.peer === "pods" && Object.keys(parsed.labels).length === 0)
+        errors[`${field}.${i}.selector`] = "Give at least one label, e.g. app=web";
+    }
+    if (r.peer === "cidr" && !CIDR.test(r.cidr.trim())) errors[`${field}.${i}.cidr`] = "A CIDR block, e.g. 10.0.0.0/8";
+    const ports = parsePolicyPorts(r.ports);
+    if ("error" in ports) errors[`${field}.${i}.ports`] = ports.error;
+  });
+}
+
 function validateNamespaceField(ns: string, errors: Record<string, string>) {
   const e = dnsLabelError(ns.trim(), "Namespace");
   if (e) errors.namespace = e;
@@ -449,20 +599,39 @@ function validateDraft(draft: ResourceDraft): Record<string, string> {
       if (v.rules.length === 0) errors.rules = "At least one rule is required";
       v.rules.forEach((r, i) => {
         const host = r.host.trim();
-        if (host) {
-          const bare = host.startsWith("*.") ? host.slice(2) : host;
-          if (bare.length > 253 || !DNS_SUBDOMAIN.test(bare))
-            errors[`rules.${i}.host`] = "Host must be a DNS name (lowercase), optionally starting with '*.'";
-        }
+        if (host) set(`rules.${i}.host`, hostError(host));
         const path = r.path.trim();
         if (!path) errors[`rules.${i}.path`] = "Path is required";
         else if (!path.startsWith("/")) errors[`rules.${i}.path`] = "Path must start with '/'";
         else if (/\s/.test(path)) errors[`rules.${i}.path`] = "Path may not contain whitespace";
         set(`rules.${i}.serviceName`, serviceNameError(r.serviceName.trim(), "Service"));
-        set(`rules.${i}.servicePort`, portError(r.servicePort.trim()));
+        set(`rules.${i}.servicePort`, portRefError(r.servicePort.trim()));
       });
-      const tls = v.tlsSecretName.trim();
-      if (tls) set("tlsSecretName", dnsSubdomainError(tls, "TLS secret"));
+      v.tls.forEach((t, i) => {
+        const bad = splitList(t.hosts).map(hostError).find(Boolean);
+        if (bad) errors[`tls.${i}.hosts`] = bad;
+        const secret = t.secretName.trim();
+        if (secret) set(`tls.${i}.secretName`, dnsSubdomainError(secret, "Secret"));
+      });
+      const seen = new Set<string>();
+      v.annotations.forEach((a, i) => {
+        const k = a.key.trim();
+        const ke = labelKeyError(k);
+        if (ke) errors[`annotations.${i}.key`] = ke;
+        else if (seen.has(k)) errors[`annotations.${i}.key`] = "Duplicate key";
+        seen.add(k);
+      });
+      break;
+    }
+
+    case "networkpolicy": {
+      const v = draft.values;
+      set("name", dnsSubdomainError(v.name.trim()));
+      validateNamespaceField(v.namespace, errors);
+      validateLabelRows(v.podSelector, "podSelector", errors);
+      if (!v.ingressEnabled && !v.egressEnabled) errors.direction = "Restrict incoming traffic, outgoing traffic, or both";
+      if (v.ingressEnabled) validatePolicyRules(v.ingress, "ingress", errors);
+      if (v.egressEnabled) validatePolicyRules(v.egress, "egress", errors);
       break;
     }
 
@@ -570,9 +739,27 @@ export function warnings<K extends CreatableKind>(kind: K, values: FormValuesMap
     }
     case "ingress": {
       const v = draft.values;
-      if (v.tlsSecretName.trim() && !v.rules.some((r) => r.host.trim()))
-        out.push("TLS is set but no rule names a host, so the certificate covers nothing.");
+      const ruleHosts = new Set(v.rules.map((r) => r.host.trim()).filter(Boolean));
+      const stray = v.tls.flatMap((t) => splitList(t.hosts)).filter((h) => !ruleHosts.has(h));
+      if (stray.length) out.push(`TLS lists ${stray.join(", ")}, which no rule routes.`);
+      if (v.tls.some((t) => !splitList(t.hosts).length))
+        out.push("A TLS block lists no hosts — which hosts the certificate is served for is then up to the controller.");
+      const issuer = v.annotations.some((a) => /^cert-manager\.io\/(cluster-)?issuer$/.test(a.key.trim()));
+      if (issuer && !v.tls.some((t) => t.secretName.trim()))
+        out.push("A cert-manager issuer is annotated but no TLS block names a secret, so no certificate is requested.");
       if (!v.ingressClassName.trim()) out.push("No ingress class — only picked up if the cluster has a default IngressClass.");
+      break;
+    }
+    case "networkpolicy": {
+      const v = draft.values;
+      if (v.podSelector.length === 0) out.push("An empty pod selector applies this policy to every pod in the namespace.");
+      if (v.ingressEnabled && v.ingress.length === 0)
+        out.push("Incoming traffic is restricted with no allow rule: every connection into these pods is refused, including the ingress controller's.");
+      if (v.egressEnabled) {
+        const dns = v.egress.some((r) => !r.ports.trim() || /(^|[,\s])53(\/|,|\s|$)/.test(r.ports));
+        if (!dns) out.push("Outgoing traffic is restricted and no rule allows port 53, so these pods cannot resolve DNS names.");
+      }
+      out.push("A NetworkPolicy only takes effect when the cluster's network plugin enforces it (Calico, Cilium, …). Flannel alone does not.");
       break;
     }
     case "secret":
@@ -602,7 +789,7 @@ export function warnings<K extends CreatableKind>(kind: K, values: FormValuesMap
 
 // ── toManifest ─────────────────────────────────────────────────────────────
 
-type YamlValue = string | number | boolean | YamlValue[] | { [key: string]: YamlValue };
+type YamlValue = string | number | boolean | null | YamlValue[] | { [key: string]: YamlValue };
 type YamlObject = { [key: string]: YamlValue };
 
 function rowsToMap(rows: KeyValueRow[], trimValue = true): YamlObject {
@@ -720,7 +907,12 @@ function buildDocs(draft: ResourceDraft): YamlObject[] {
         list.push({
           path: r.path.trim(),
           pathType: r.pathType,
-          backend: { service: { name: r.serviceName.trim(), port: { number: Number(r.servicePort.trim()) } } },
+          backend: {
+            service: {
+              name: r.serviceName.trim(),
+              port: INT.test(r.servicePort.trim()) ? { number: Number(r.servicePort.trim()) } : { name: r.servicePort.trim() },
+            },
+          },
         });
         byHost.set(host, list);
       }
@@ -732,16 +924,44 @@ function buildDocs(draft: ResourceDraft): YamlObject[] {
       });
       const spec: YamlObject = {};
       if (v.ingressClassName.trim()) spec.ingressClassName = v.ingressClassName.trim();
-      const tls = v.tlsSecretName.trim();
-      if (tls) {
-        const hosts = [...byHost.keys()].filter(Boolean);
+      const tls = v.tls.map((t) => {
         const entry: YamlObject = {};
+        const hosts = splitList(t.hosts);
         if (hosts.length) entry.hosts = hosts;
-        entry.secretName = tls;
-        spec.tls = [entry];
-      }
+        if (t.secretName.trim()) entry.secretName = t.secretName.trim();
+        return entry;
+      });
+      if (tls.length) spec.tls = tls;
       spec.rules = rules;
-      return [{ apiVersion: "networking.k8s.io/v1", kind: "Ingress", metadata: meta(v.name, v.namespace), spec }];
+      const metadata = meta(v.name, v.namespace);
+      const annotations = rowsToMap(v.annotations);
+      if (nonEmpty(annotations)) metadata.annotations = annotations;
+      return [{ apiVersion: "networking.k8s.io/v1", kind: "Ingress", metadata, spec }];
+    }
+
+    case "networkpolicy": {
+      const v = draft.values;
+      const rule = (r: NetPolRuleRow, side: "from" | "to"): YamlObject => {
+        const out: YamlObject = {};
+        const parsed = parseSelector(r.selector);
+        const labels = "labels" in parsed ? parsed.labels : {};
+        const selector: YamlObject = nonEmpty(labels) ? { matchLabels: labels } : {};
+        if (r.peer === "pods") out[side] = [{ podSelector: selector }];
+        else if (r.peer === "namespaces") out[side] = [{ namespaceSelector: selector }];
+        else if (r.peer === "cidr") out[side] = [{ ipBlock: { cidr: r.cidr.trim() } }];
+        const ports = parsePolicyPorts(r.ports);
+        if ("ports" in ports && ports.ports.length) out.ports = ports.ports.map((p) => ({ protocol: p.protocol, port: p.port }));
+        return out;
+      };
+      const selector = rowsToMap(v.podSelector);
+      const spec: YamlObject = {
+        podSelector: nonEmpty(selector) ? { matchLabels: selector } : {},
+        policyTypes: [...(v.ingressEnabled ? ["Ingress"] : []), ...(v.egressEnabled ? ["Egress"] : [])],
+      };
+      // an enabled direction with no rule is written as an empty list: deny everything that way
+      if (v.ingressEnabled) spec.ingress = v.ingress.map((r) => rule(r, "from"));
+      if (v.egressEnabled) spec.egress = v.egress.map((r) => rule(r, "to"));
+      return [{ apiVersion: "networking.k8s.io/v1", kind: "NetworkPolicy", metadata: meta(v.name, v.namespace), spec }];
     }
 
     case "configmap": {
@@ -817,6 +1037,152 @@ export function manifestNamespace<K extends CreatableKind>(kind: K, values: Form
   return (values as { namespace: string }).namespace.trim() || undefined;
 }
 
+// ── Editing a live object (KUBERNETES.md §7 · §8) ──────────────────────────
+//
+// The form edits the fields it models ON the live object and leaves the rest of
+// it exactly as it was — labels, finalizers, a defaultBackend, session affinity,
+// fields this file has never heard of. Rebuilding the object from the form would
+// silently drop all of those. What the form cannot represent at all (a path
+// that routes to a non-Service backend) is refused, so the YAML editor is used
+// instead of a form that would lose it.
+
+export type EditableKind = "ingress" | "service";
+
+/** reader kind (`ingresses`) → the form that can edit it, when there is one */
+export function editableKindFor(readerKind: string): EditableKind | null {
+  if (readerKind === "ingresses") return "ingress";
+  if (readerKind === "services") return "service";
+  return null;
+}
+
+type Obj = Record<string, unknown>;
+const asObj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {});
+const asList = (v: unknown): Obj[] => (Array.isArray(v) ? (v as Obj[]) : []);
+const str = (v: unknown): string => (v === undefined || v === null ? "" : String(v));
+const mapToRows = (v: unknown): KeyValueRow[] => Object.entries(asObj(v)).map(([k, val]) => kvRow(k, str(val)));
+
+export type EditDraft =
+  | { kind: "ingress"; values: IngressValues }
+  | { kind: "service"; values: ServiceValues }
+  | { unsupported: string };
+
+export function draftFromObject(kind: EditableKind, object: Obj): EditDraft {
+  const metadata = asObj(object.metadata);
+  const spec = asObj(object.spec);
+  const name = str(metadata.name);
+  const namespace = str(metadata.namespace);
+
+  if (kind === "ingress") {
+    const rules: IngressRuleRow[] = [];
+    for (const rule of asList(spec.rules)) {
+      const paths = asList(asObj(rule.http).paths);
+      if (paths.length === 0) return { unsupported: `The rule for ${str(rule.host) || "any host"} has no paths` };
+      for (const p of paths) {
+        const service = asObj(asObj(p.backend).service);
+        if (!service.name) return { unsupported: `${str(rule.host) || "*"}${str(p.path)} routes to a non-Service backend` };
+        const port = asObj(service.port);
+        rules.push(
+          ingressRuleRow({
+            host: str(rule.host),
+            path: str(p.path) || "/",
+            pathType: (str(p.pathType) || "ImplementationSpecific") as PathType,
+            serviceName: str(service.name),
+            servicePort: str(port.number ?? port.name),
+          }),
+        );
+      }
+    }
+    return {
+      kind,
+      values: {
+        name,
+        namespace,
+        ingressClassName: str(spec.ingressClassName),
+        rules,
+        tls: asList(spec.tls).map((t) =>
+          ingressTlsRow({ hosts: (Array.isArray(t.hosts) ? t.hosts : []).map(str).join(", "), secretName: str(t.secretName) }),
+        ),
+        annotations: mapToRows(metadata.annotations),
+      },
+    };
+  }
+
+  const type = str(spec.type) || "ClusterIP";
+  if (type === "ExternalName") return { unsupported: "An ExternalName Service is a DNS alias, with no selector or pods to edit here" };
+  return {
+    kind,
+    values: {
+      name,
+      namespace,
+      type: (type === "ClusterIP" && spec.clusterIP === "None" ? "Headless" : type) as ServiceType,
+      selector: mapToRows(spec.selector),
+      ports: asList(spec.ports).map((p) =>
+        servicePortRow({
+          name: str(p.name),
+          port: str(p.port),
+          targetPort: str(p.targetPort),
+          protocol: (str(p.protocol) || "TCP") as PortProtocol,
+          nodePort: str(p.nodePort),
+        }),
+      ),
+    },
+  };
+}
+
+/**
+ * The live object with the form's fields written onto it, as YAML for a
+ * `replace` — `metadata.resourceVersion` rides along untouched, which is what
+ * makes the save refuse if somebody else wrote the object in between.
+ */
+export function mergeEdit(draft: Exclude<EditDraft, { unsupported: string }>, live: Obj): string {
+  const out = JSON.parse(JSON.stringify(live)) as Obj;
+  const metadata = asObj(out.metadata);
+  const spec = asObj(out.spec);
+  out.metadata = metadata;
+  out.spec = spec;
+  const built = asObj(buildDocs(draft as ResourceDraft)[0]!.spec);
+
+  if (draft.kind === "ingress") {
+    for (const key of ["ingressClassName", "tls", "rules"]) {
+      if (key in built) spec[key] = built[key];
+      else delete spec[key];
+    }
+    const annotations = rowsToMap(draft.values.annotations);
+    if (nonEmpty(annotations)) metadata.annotations = annotations;
+    else delete metadata.annotations;
+    return toYaml(out as YamlObject);
+  }
+
+  const v = draft.values;
+  const wasHeadless = spec.clusterIP === "None";
+  spec.type = built.type;
+  if (v.type === "Headless") {
+    spec.clusterIP = "None";
+    spec.clusterIPs = ["None"];
+  } else if (wasHeadless) {
+    // leaving headless: the address is the API server's to allocate
+    delete spec.clusterIP;
+    delete spec.clusterIPs;
+  }
+  if ("selector" in built) spec.selector = built.selector;
+  else delete spec.selector;
+
+  // a port keeps what the form does not model (appProtocol) when it is still the same port
+  const livePorts = asList(live.spec ? asObj(live.spec).ports : []);
+  const nodePorts = v.type === "NodePort" || v.type === "LoadBalancer";
+  const ports = asList(built.ports).map((p) => {
+    const base = livePorts.find((l) => (p.name && l.name === p.name) || l.port === p.port) ?? {};
+    const merged: Obj = { ...base, ...p };
+    if (!("name" in p)) delete merged.name;
+    if (!("targetPort" in p)) delete merged.targetPort;
+    if (!nodePorts) delete merged.nodePort;
+    return merged;
+  });
+  if (ports.length) spec.ports = ports;
+  else delete spec.ports;
+  return toYaml(out as YamlObject);
+}
+
 // ── YAML emitter ───────────────────────────────────────────────────────────
 
 const RESERVED_WORD = /^(true|false|yes|no|on|off|y|n|null|~)$/i;
@@ -867,11 +1233,12 @@ function multiline(s: string, indent: string): string {
 }
 
 function isObject(v: YamlValue): v is YamlObject {
-  return typeof v === "object" && !Array.isArray(v);
+  return v !== null && typeof v === "object" && !Array.isArray(v);
 }
 
 /** The text after `key:` or `- ` for a scalar / empty collection, with a leading space. */
 function inline(v: YamlValue, indent: string): string | null {
+  if (v === null) return " null";
   if (typeof v === "number") return ` ${Number.isFinite(v) ? String(v) : quote(String(v))}`;
   if (typeof v === "boolean") return ` ${v}`;
   if (typeof v === "string") return v.includes("\n") ? multiline(v, indent) : ` ${scalar(v)}`;
@@ -907,6 +1274,105 @@ function emitArray(a: YamlValue[], indent: string): string {
     }
   }
   return out;
+}
+
+// ---- node labels + taints (KUBERNETES.md §13) -------------------------------------------
+
+export interface NodeTaintRow {
+  key: string;
+  value: string;
+  effect: string;
+}
+
+export const TAINT_EFFECTS = ["NoSchedule", "PreferNoSchedule", "NoExecute"] as const;
+
+/**
+ * Labels the kubelet or the cloud provider writes and re-writes. Editing one is
+ * either reverted on the next sync or — worse — believed by a scheduler rule
+ * while the machine underneath says otherwise, so the form shows them and does
+ * not offer them.
+ */
+const OWNED_LABEL_PREFIXES = [
+  "kubernetes.io/",
+  "beta.kubernetes.io/",
+  "topology.kubernetes.io/",
+  "failure-domain.beta.kubernetes.io/",
+  "node.kubernetes.io/",
+  "eks.amazonaws.com/",
+  "alpha.eksctl.io/",
+  "cloud.google.com/",
+  "kubernetes.azure.com/",
+  "doks.digitalocean.com/",
+  "karpenter.sh/",
+  "karpenter.k8s.aws/",
+  "k8s.io/",
+];
+
+export const isOwnedNodeLabel = (key: string): boolean => OWNED_LABEL_PREFIXES.some((p) => key.startsWith(p));
+
+/** `node.kubernetes.io/*` taints (not-ready, unreachable, unschedulable, pressure) belong to the node controller. */
+export const isOwnedNodeTaint = (key: string): boolean => key.startsWith("node.kubernetes.io/");
+
+/** The first thing wrong with the rows, or null. The API server stays the final validator. */
+export function validateNodeEdit(labels: Array<{ key: string; value: string }>, taints: NodeTaintRow[]): string | null {
+  const seen = new Set<string>();
+  for (const l of labels) {
+    const err = labelKeyError(l.key);
+    if (err) return `Label "${l.key}": ${err}`;
+    if (isOwnedNodeLabel(l.key)) return `"${l.key}" is written by the kubelet or the provider and cannot be set here`;
+    if (l.value && (l.value.length > 63 || !LABEL_NAME.test(l.value))) return `The value of "${l.key}" must be letters, digits, - _ . (63 at most)`;
+    if (seen.has(l.key)) return `The label "${l.key}" is listed twice`;
+    seen.add(l.key);
+  }
+  const taintSeen = new Set<string>();
+  for (const t of taints) {
+    const err = labelKeyError(t.key);
+    if (err) return `Taint "${t.key}": ${err}`;
+    if (isOwnedNodeTaint(t.key)) return `"${t.key}" is managed by the node controller and cannot be set here`;
+    if (t.value && (t.value.length > 63 || !LABEL_NAME.test(t.value))) return `The value of taint "${t.key}" must be letters, digits, - _ . (63 at most)`;
+    if (!(TAINT_EFFECTS as readonly string[]).includes(t.effect)) return `Taint "${t.key}" needs an effect`;
+    const id = `${t.key}:${t.effect}`;
+    if (taintSeen.has(id)) return `The taint ${id} is listed twice`;
+    taintSeen.add(id);
+  }
+  return null;
+}
+
+/**
+ * The live Node with its editable labels and taints replaced by the rows —
+ * for a `replace`, so `resourceVersion` rides along. Owned labels and taints
+ * are carried over from the live object untouched, whatever the rows say, and
+ * a taint that is still there keeps its `timeAdded`.
+ */
+export function mergeNodeEdit(live: Obj, labels: Array<{ key: string; value: string }>, taints: NodeTaintRow[]): string {
+  const out = JSON.parse(JSON.stringify(live)) as Obj;
+  const metadata = asObj(out.metadata);
+  const spec = asObj(out.spec);
+  out.metadata = metadata;
+  out.spec = spec;
+
+  const liveLabels = asObj(asObj(live.metadata).labels) as Record<string, string>;
+  const next: Record<string, string> = {};
+  for (const [k, v] of Object.entries(liveLabels)) if (isOwnedNodeLabel(k)) next[k] = v;
+  for (const l of labels) if (!isOwnedNodeLabel(l.key)) next[l.key] = l.value;
+  if (Object.keys(next).length) metadata.labels = next;
+  else delete metadata.labels;
+
+  const liveTaints = asList(asObj(live.spec).taints);
+  const kept = liveTaints.filter((t) => isOwnedNodeTaint(String(t.key ?? "")));
+  const edited = taints
+    .filter((t) => !isOwnedNodeTaint(t.key))
+    .map((t) => {
+      const before = liveTaints.find((l) => l.key === t.key && l.effect === t.effect) ?? {};
+      const merged: Obj = { ...before, key: t.key, effect: t.effect };
+      if (t.value) merged.value = t.value;
+      else delete merged.value;
+      return merged;
+    });
+  if (kept.length + edited.length) spec.taints = [...kept, ...edited];
+  else delete spec.taints;
+
+  return toYaml(out as YamlObject);
 }
 
 /** Serialize a plain object/array tree as a YAML document (trailing newline included). */
