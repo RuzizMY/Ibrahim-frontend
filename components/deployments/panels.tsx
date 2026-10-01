@@ -986,7 +986,7 @@ export function TargetsTab() {
 
       {/* New target dialog */}
       <Dialog open={newOpen} onOpenChange={setNewOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>New deploy target</DialogTitle>
           </DialogHeader>
@@ -1095,7 +1095,7 @@ export function TargetsTab() {
                   placeholder={
                     tAltAuth && fields.altSecret ? fields.altSecret.placeholder : fields.secretPlaceholder
                   }
-                  className="font-mono text-xs"
+                  className="max-h-72 overflow-y-auto font-mono text-xs"
                 />
                 <p className="flex items-center gap-1 text-[11px] text-fg-subtle">
                   <GitCommitHorizontal className="h-3 w-3" />

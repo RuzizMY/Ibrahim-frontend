@@ -288,7 +288,7 @@ export const pipelines = {
     branches: (id: string) => get<{ items: GitBranch[] }>(`/projects/${id}/branches`),
     commits: (id: string, query?: { branch?: string; limit?: number }) =>
       get<{ items: ProjectCommit[] }>(`/projects/${id}/commits`, { query }),
-    listSecrets: (id: string) => get<{ items: string[] }>(`/projects/${id}/secrets`),
+    listSecrets: (id: string) => get<{ items: Array<{ id: string; key: string }> }>(`/projects/${id}/secrets`),
     setSecret: (id: string, body: { key: string; value: string }) =>
       put<void>(`/projects/${id}/secrets`, { body }),
     deleteSecret: (id: string, key: string) => del<void>(`/projects/${id}/secrets/${key}`),

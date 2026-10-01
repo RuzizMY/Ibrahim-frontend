@@ -8,7 +8,7 @@
 // Runtime environment variables are per-environment and stay under Environment;
 // what lives here is what the *builder* needs, not what the process reads.
 
-import { use, useEffect, useState, type ReactNode } from "react";
+import { use, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft, Copy, KeyRound, Loader2, Plus, Save, Trash2, TriangleAlert,
   FileUp,
@@ -471,7 +471,8 @@ function BuildSecrets({ projectId, appName }: { projectId: string; appName: stri
   const [importing, setImporting] = useState(false);
   const [importCount, setImportCount] = useState(0);
 
-  const keys = secretsQ.data?.items ?? [];
+  // The vault lists `{ id, key }` rows; only the name is ever shown.
+  const keys = useMemo(() => (secretsQ.data?.items ?? []).map((s) => s.key), [secretsQ.data]);
 
   /**
    * A build secret has no draft state — each one is its own PUT — so an import
