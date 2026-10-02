@@ -45,6 +45,7 @@ import {
 import { useCloudAccounts } from "@/hooks/api/useCloudAccounts";
 import { isApiError } from "@/lib/api";
 import type { AcmeState, AppDomain, DomainProvider, DomainStatus } from "@/lib/api/endpoints/applications";
+import { ChangeDomain } from "@/components/apps/AppDomainsCard";
 import { cn } from "@/lib/utils";
 
 const STATUS_META: Record<DomainStatus, { label: string; status: Status }> = {
@@ -281,7 +282,8 @@ function DomainRow({ appId, domain }: { appId: string; domain: AppDomain }) {
           </StatusPill>
           {domain.provider === "cloudflare" && <Pill className="text-[11px]">cloudflare</Pill>}
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <ChangeDomain appId={appId} domain={domain} />
           <Button
             variant="outline"
             size="xs"

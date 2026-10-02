@@ -55,6 +55,7 @@ import {
 } from "@/hooks/api/useApplications";
 import { isApiError } from "@/lib/api";
 import type { AppConfig, AppStatus } from "@/lib/api/endpoints/applications";
+import { AppDomainsCard } from "@/components/apps/AppDomainsCard";
 import { liveByEnvironment } from "@/lib/app-live";
 import { cn } from "@/lib/utils";
 
@@ -316,6 +317,10 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                 </div>
               </Widget>
             </div>
+
+            {/* the address people reach it on — shown and changeable here, with
+                DNS records and SSL one hop away on the Domains tab */}
+            <AppDomainsCard appId={app.id} provisioned={!!app.serviceId} />
 
             {/* Environments */}
             <Frame
