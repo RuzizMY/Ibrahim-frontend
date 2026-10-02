@@ -23,6 +23,8 @@ import {
   Check,
   Container,
   Cpu,
+  Folder,
+  FolderTree,
   GitBranch,
   Globe,
   Layers,
@@ -62,6 +64,7 @@ import type {
   DetectionResult,
   PipelineProposal,
   PipelineTemplate,
+  RepoPackage,
 } from "@/lib/api/endpoints/applications";
 import { cn } from "@/lib/utils";
 
@@ -134,6 +137,10 @@ export default function NewApplicationPage() {
   const [startCommand, setStartCommand] = useState("");
   const [port, setPort] = useState("");
   const [rootDir, setRootDir] = useState("");
+  // The folder list comes from the detect at the repository root. A detect
+  // inside a folder returns none, so it is kept here — keyed by repo — or the
+  // picker would vanish the moment a folder was picked.
+  const [repoPackages, setRepoPackages] = useState<{ repo: string; items: RepoPackage[] } | null>(null);
   const [targetId, setTargetId] = useState<string | null>(null);
   // PLAN_13 S1 — the HOW half of the placement question. `container` is the
   // default and what every application created before PLAN_13 reads as.
@@ -159,10 +166,13 @@ export default function NewApplicationPage() {
   const repos = useMemo(() => reposQuery.data?.items ?? [], [reposQuery.data]);
   const branches = branchesQuery.data?.items ?? [];
 
+  const packages = repoPackages?.repo === repo ? repoPackages.items : [];
+
   const applyDetection = (d: DetectionResult) => {
     setDetection(d);
     setDetectFailed(null);
     setRootDir(d.rootDir ?? "");
+    if (!d.rootDir) setRepoPackages({ repo, items: d.packages ?? [] });
     if (!kindTouched && d.kind) setKind(d.kind);
     // R5 §9 — the kind and the detected test suite decide where the pipeline
     // starts. A user who has already picked a template keeps theirs.
@@ -551,39 +561,83 @@ export default function NewApplicationPage() {
             />
           )}
 
-          {detection?.monorepo && (
+          {(detection?.monorepo || packages.length > 0) && (
             <div className="space-y-3 rounded-lg border border-border bg-elev-2 p-3.5">
-                <div className="flex items-start gap-2 text-[13px] text-foreground">
-                  <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" />
-                  <span>{detection.monorepoNote}</span>
+              <div className="flex items-start gap-2 text-[13px] text-foreground">
+                <FolderTree className="mt-0.5 size-4 shrink-0 text-fg-subtle" />
+                <span>
+                  {rootDir.trim() && detection && !detection.monorepo
+                    ? `Deploying the ${rootDir.trim()} folder of this repository.`
+                    : (detection?.monorepoNote ?? "This repository holds several packages.")}
+                </span>
+              </div>
+              {detection?.workspace && (
+                <div className="text-[11px] text-fg-subtle">
+                  Part of a {detection.workspace.packageManager ?? "node"} workspace
+                  {detection.workspace.tool ? ` built with ${detection.workspace.tool}` : ""} — dependencies install
+                  from the repository root, and the build includes the packages this one imports.
                 </div>
-                {(detection.monorepoPackages ?? []).length > 0 && (
+              )}
+              {packages.length > 0 ? (
+                <div className="grid gap-1.5 sm:grid-cols-2">
+                  {packages.map((p) => {
+                    const active = rootDir.trim() === p.path;
+                    return (
+                      <button
+                        key={p.path}
+                        disabled={detectM.isPending}
+                        onClick={() => {
+                          setRootDir(p.path);
+                          runDetect(p.path);
+                        }}
+                        className={cn(
+                          "flex items-center gap-2 rounded-md border px-2.5 py-2 text-left text-xs transition-colors duration-200",
+                          active
+                            ? "border-primary/60 bg-elev-3 text-foreground"
+                            : "border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground",
+                          !p.deployable && !active && "opacity-60",
+                        )}
+                      >
+                        <Folder className="size-3.5 shrink-0 text-fg-subtle" />
+                        <span className="min-w-0 flex-1 truncate">{p.path}</span>
+                        <span className="shrink-0 text-[11px] text-fg-subtle">
+                          {p.deployable ? (p.framework ?? p.language ?? "app") : "library"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                (detection?.monorepoPackages ?? []).length > 0 && (
                   <div className="text-[11px] text-fg-subtle">
-                    Workspaces: <span className="text-muted-foreground">{detection.monorepoPackages?.join(", ")}</span>
+                    Workspaces:{" "}
+                    <span className="text-muted-foreground">{detection?.monorepoPackages?.join(", ")}</span>
                   </div>
-                )}
-                <div className="flex items-end gap-2">
-                  <div className="flex-1 space-y-1.5">
-                    <span className="text-xs text-fg-subtle">Root directory</span>
-                    <Input
-                      value={rootDir}
-                      onChange={(e) => setRootDir(e.target.value)}
-                      placeholder="packages/api"
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={detectM.isPending || !rootDir.trim()}
-                    onClick={() => runDetect(rootDir.trim())}
-                  >
-                    Detect again
-                  </Button>
+                )
+              )}
+              <div className="flex items-end gap-2">
+                <div className="flex-1 space-y-1.5">
+                  <span className="text-xs text-fg-subtle">
+                    {packages.length > 0 ? "Or type a folder" : "Root directory"}
+                  </span>
+                  <Input
+                    value={rootDir}
+                    onChange={(e) => setRootDir(e.target.value)}
+                    placeholder="apps/web"
+                    className="h-8 text-xs"
+                  />
                 </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={detectM.isPending || rootDir.trim() === (detection?.rootDir ?? "")}
+                  onClick={() => runDetect(rootDir.trim())}
+                >
+                  Detect again
+                </Button>
+              </div>
             </div>
           )}
-
 
           <Frame crumbs={[workspace?.slug ?? "workspace", "apps", "new application", "review"]}>
             <div>

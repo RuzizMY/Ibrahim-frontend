@@ -31,11 +31,26 @@ export interface AppDetected {
   monorepo?: boolean;
   monorepoPackages?: string[];
   monorepoNote?: string | null;
+  /** folders that could be the application — only filled for a detect at the repository root */
+  packages?: RepoPackage[];
+  /** set when `rootDir` is a package inside a workspace: lockfile + task runner live at the root */
+  workspace?: { tool: "turbo" | "nx" | "lerna" | null; packageManager: string | null } | null;
   confidence?: number;
   needsReview?: boolean;
   /** files and dependencies that produced this answer */
   evidence?: string[];
   probedAt?: string;
+}
+
+export interface RepoPackage {
+  /** relative to the repository root — what `rootDir` is set to */
+  path: string;
+  name: string | null;
+  framework: string | null;
+  language: string | null;
+  kind: AppKind | null;
+  /** false for a shared library: nothing to start, no Dockerfile */
+  deployable: boolean;
 }
 
 /** `POST /applications/detect` — the resolved ref plus everything above. */
