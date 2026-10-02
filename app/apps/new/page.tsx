@@ -137,6 +137,9 @@ export default function NewApplicationPage() {
   const [startCommand, setStartCommand] = useState("");
   const [port, setPort] = useState("");
   const [rootDir, setRootDir] = useState("");
+  // the repository's own Dockerfile; blank means "build it for me"
+  const [dockerfilePath, setDockerfilePath] = useState("");
+  const [dockerContext, setDockerContext] = useState("");
   // The folder list comes from the detect at the repository root. A detect
   // inside a folder returns none, so it is kept here — keyed by repo — or the
   // picker would vanish the moment a folder was picked.
@@ -172,6 +175,8 @@ export default function NewApplicationPage() {
     setDetection(d);
     setDetectFailed(null);
     setRootDir(d.rootDir ?? "");
+    setDockerfilePath(d.dockerfilePath ?? "");
+    setDockerContext(d.dockerContext ?? "");
     if (!d.rootDir) setRepoPackages({ repo, items: d.packages ?? [] });
     if (!kindTouched && d.kind) setKind(d.kind);
     // R5 §9 — the kind and the detected test suite decide where the pipeline
@@ -231,7 +236,10 @@ export default function NewApplicationPage() {
     startCommand: startCommand.trim() || null,
     port: port.trim() ? Number(port) : null,
     rootDir: rootDir.trim() || undefined,
-    dockerfilePath: detection?.dockerfilePath ?? null,
+    // "" (not null) when the reader cleared a detected Dockerfile: null would
+    // fall back to detection and bring it straight back
+    dockerfilePath: dockerfilePath.trim() || (detection?.dockerfilePath ? "" : null),
+    dockerContext: dockerfilePath.trim() ? dockerContext.trim() : null,
     nodeVersion: detection?.nodeVersion ?? null,
     template,
   });
@@ -647,13 +655,17 @@ export default function NewApplicationPage() {
             <div className="divide-y divide-border">
               <Reveal
                 summary={
-                  buildCommand.trim() || startCommand.trim()
+                  dockerfilePath.trim() && placement.runtime === "container"
+                    ? `Built from the repository's ${dockerfilePath.trim()}${
+                        dockerContext.trim() ? `, inside ${dockerContext.trim()}` : ""
+                      }`
+                    : buildCommand.trim() || startCommand.trim()
                     ? `${KINDS.find((k) => k.value === kind)?.label ?? "App"}, built with ${
                         buildCommand.trim() || "no build step"
                       } and started with ${startCommand.trim() || "its default command"}`
                     : "How to build and start it — we could not work this out"
                 }
-                warn={!buildCommand.trim() && !startCommand.trim()}
+                warn={!dockerfilePath.trim() && !buildCommand.trim() && !startCommand.trim()}
               >
                 <div className="space-y-4">
                   <div>
@@ -695,6 +707,18 @@ export default function NewApplicationPage() {
                 placeholder="repository root"
                 className="sm:col-span-2"
               />
+              <Field label="Dockerfile" value={dockerfilePath} onChange={setDockerfilePath} placeholder="none — we write one" />
+              <Field
+                label="Build from folder"
+                value={dockerContext}
+                onChange={setDockerContext}
+                placeholder="repository root"
+              />
+              <p className="text-[11px] text-fg-subtle sm:col-span-2">
+                {dockerfilePath.trim()
+                  ? "The image is built from this Dockerfile, so the install and build commands above are not run. Clear the field to have the image built from those commands instead."
+                  : "No Dockerfile in use. The commands above run, then the result is packaged into an image for you."}
+              </p>
                               </div>
                 </div>
               </Reveal>
@@ -985,7 +1009,9 @@ function DetectionCard({
           {detection.nodeVersion && (
             <Pill className="px-2 py-0 text-[11px] tabular-nums">node {detection.nodeVersion}</Pill>
           )}
-          {detection.dockerfilePath && <Pill className="px-2 py-0 text-[11px]">Dockerfile</Pill>}
+          {detection.dockerfilePath && (
+            <Pill className="px-2 py-0 text-[11px]">{detection.dockerfilePath.split("/").pop()}</Pill>
+          )}
           <span className="ml-auto tabular-nums text-[11px] text-fg-subtle">
             {Math.round((detection.confidence ?? 0) * 100)}% confident
           </span>

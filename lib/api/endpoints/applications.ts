@@ -27,6 +27,8 @@ export interface AppDetected {
   port?: number | null;
   rootDir?: string;
   dockerfilePath?: string | null;
+  /** folder the image is built from, repository-relative; "" is the whole checkout */
+  dockerContext?: string;
   nodeVersion?: string | null;
   monorepo?: boolean;
   monorepoPackages?: string[];
@@ -92,7 +94,9 @@ export interface AppConfig {
   installCommand?: string | null;
   port?: number | null;
   rootDir?: string;
+  /** null follows detection; "" opts out of the repository's Dockerfile */
   dockerfilePath?: string | null;
+  dockerContext?: string | null;
   nodeVersion?: string | null;
   template?: "simple" | "automatic" | "safe" | "enterprise";
   runtime?: AppRuntime;
