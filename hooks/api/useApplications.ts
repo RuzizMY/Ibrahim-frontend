@@ -12,6 +12,7 @@ import type {
   AppLogLine,
   AppLogs,
   AppLogsQuery,
+  InstanceLogsQuery,
   ApprovalDecisionResult,
   AutofixInput,
   CopyVarsInput,
@@ -263,6 +264,25 @@ export function useAppLogs(id: string | null | undefined, query?: AppLogsQuery) 
     queryKey: queryKeys.applicationLogs(id ?? "", query),
     queryFn: () => api.applications.logs(id!, query),
     enabled: !!id,
+  });
+}
+
+/**
+ * A tail of what the instances print, read from the cluster. `refetchMs` polls:
+ * the read is one list plus one log call per pod, and there is no stream to
+ * subscribe to without a collector.
+ */
+export function useAppInstanceLogs(
+  id: string | null | undefined,
+  query: InstanceLogsQuery,
+  opts?: { enabled?: boolean; refetchMs?: number | false },
+) {
+  return useQuery({
+    queryKey: queryKeys.applicationInstanceLogs(id ?? "", query),
+    queryFn: () => api.applications.instanceLogs(id!, query),
+    enabled: !!id && (opts?.enabled ?? true),
+    refetchInterval: opts?.refetchMs ?? false,
+    placeholderData: (prev) => prev,
   });
 }
 

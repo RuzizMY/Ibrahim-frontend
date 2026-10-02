@@ -206,6 +206,29 @@ export interface ListApplicationsQuery extends ListQuery {
   includeArchived?: boolean;
 }
 
+export interface InstanceLogsQuery {
+  environmentId?: string;
+  tailLines?: number;
+  /** the container's previous run — what it printed before it last restarted */
+  previous?: boolean;
+}
+
+export interface InstanceLog {
+  pod: string;
+  phase: string;
+  ready: boolean;
+  restarts: number;
+  startedAt: string | null;
+  container: string | null;
+  logs: string;
+  /** why this pod could not be read — never the same thing as an empty log */
+  error: string | null;
+}
+
+export type InstanceLogs =
+  | { available: true; namespace: string; workload: string; pods: InstanceLog[]; truncatedPods: number }
+  | { available: false; reason: "not_deployed" | "unsupported_target" | "unreachable"; message: string };
+
 export interface CreateApplicationInput {
   name: string;
   slug?: string;
@@ -964,6 +987,9 @@ export const applications = {
     post<AutofixResult>(`/applications/${id}/failures/${failureId}/autofix`, { body: body ?? {} }),
   /** A3 §15 — the same stream read two ways. */
   logs: (id: string, query?: AppLogsQuery) => get<AppLogs>(`/applications/${id}/logs`, { query }),
+  /** What the instances are printing right now, read from the cluster — needs no collector. */
+  instanceLogs: (id: string, query?: InstanceLogsQuery) =>
+    get<InstanceLogs>(`/applications/${id}/logs/instances`, { query }),
   environments: {
     list: (id: string) => get<{ items: AppEnvironment[] }>(`/applications/${id}/environments`),
     create: (id: string, body: CreateEnvironmentInput) =>

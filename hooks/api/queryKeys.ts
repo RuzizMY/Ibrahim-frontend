@@ -167,6 +167,7 @@ export const queryKeys = {
   applicationFailures: (id: string, limit?: number) => wsKey("applications", id, "failures", limit),
   applicationFailure: (id: string, ref: string) => wsKey("applications", id, "failure", ref),
   applicationLogs: (id: string, args?: object) => wsKey("applications", id, "logs", args),
+  applicationInstanceLogs: (id: string, args?: object) => wsKey("applications", id, "instance-logs", args),
   // PLAN_6 A4 — variables, secrets and the promotion diff, per environment
   applicationVars: (id: string, envId: string) => wsKey("applications", id, "vars", envId),
   applicationVarsDiff: (id: string, envId: string, fromEnvId: string) =>
