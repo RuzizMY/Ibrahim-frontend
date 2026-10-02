@@ -11,7 +11,7 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, HelpCircle, Loader2, Rocket, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Eyebrow, Frame, Meta, Pill, StatusPill, statusTone } from "@/components/ops";
+import { Eyebrow, Frame, Meta, StatusPill, statusTone } from "@/components/ops";
 import {
   Dialog,
   DialogContent,
@@ -37,6 +37,7 @@ import { useRollbackDeployment } from "@/hooks/api/useDeployments";
 import type { Deployment } from "@/lib/api/endpoints/deployments";
 import type { AppEventPhase } from "@/lib/api/endpoints/applications";
 import { useAuthStore } from "@/lib/auth-store";
+import { liveByEnvironment } from "@/lib/app-live";
 import { cn } from "@/lib/utils";
 
 export default function ApplicationDeploymentsPage({ params }: { params: Promise<{ id: string }> }) {
@@ -56,7 +57,10 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
   const timeline = timelineQuery.data;
   const deployments = deploymentsQuery.data?.items ?? [];
   const phase = timeline?.phase ?? "pending";
-  const current = deployments.find((d) => d.id === app?.currentDeploymentId) ?? deployments[0];
+  // what each environment is serving — the newest HEALTHY deployment, not the
+  // newest attempt, which may have failed and left the previous version running
+  const live = liveByEnvironment(deployments);
+  const current = live.get("production") ?? [...live.values()][0] ?? deployments[0];
 
   // A3 §14 — one classified explanation per failed attempt, so a version row can
   // say WHY it failed instead of only that it did
@@ -130,7 +134,8 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
         bodyClassName="space-y-0 p-0 sm:p-0"
       >
         <p className="border-b border-border px-3 py-2.5 text-[11px] text-fg-subtle sm:px-4">
-          Deployment records are immutable — rollback redeploys one of them
+          Deployment records are immutable — rollback redeploys one of them. &quot;Live&quot; marks the version each
+          environment is serving now.
         </p>
         <div className="p-3 sm:p-4">
           <QueryState
@@ -144,7 +149,7 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
           >
             <ul className="-mx-1">
               {deployments.map((d) => {
-                const isCurrent = d.id === current?.id;
+                const isCurrent = live.get(d.environment)?.id === d.id;
                 return (
                   <li
                     key={d.id}
@@ -161,7 +166,7 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
                         <span className="truncate tabular-nums text-foreground">{d.version}</span>
                         <span className="text-fg-subtle">→</span>
                         <span className="truncate text-muted-foreground">{d.environment}</span>
-                        {isCurrent && <Pill className="px-2 py-0 text-[11px]">current</Pill>}
+                        {isCurrent && <StatusPill status="ok">live · {d.environment}</StatusPill>}
                         <PhaseBadge phase={(d as Deployment & { phase: AppEventPhase }).phase} />
                       </p>
                       <p className="mt-0.5 truncate tabular-nums text-[11px] text-fg-subtle">

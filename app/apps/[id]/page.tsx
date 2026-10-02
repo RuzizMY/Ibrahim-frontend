@@ -55,6 +55,7 @@ import {
 } from "@/hooks/api/useApplications";
 import { isApiError } from "@/lib/api";
 import type { AppConfig, AppStatus } from "@/lib/api/endpoints/applications";
+import { liveByEnvironment } from "@/lib/app-live";
 import { cn } from "@/lib/utils";
 
 const STATUS_META: Record<AppStatus, { tone: Status; label: string }> = {
@@ -73,7 +74,7 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
   const [branch, setBranch] = useState<string>(DEFAULT_BRANCH);
   const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
   const appQuery = useApplication(id);
-  const deploymentsQuery = useApplicationDeployments(id, 10);
+  const deploymentsQuery = useApplicationDeployments(id, 25);
   const timelineQuery = useAppTimeline(id);
   const deployM = useDeployApplication();
   // live: events land on `app:<id>` and are pushed into the cached timeline
@@ -86,6 +87,11 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
   const app = appQuery.data;
   const status = STATUS_META[app?.status ?? "never_deployed"];
   const deployments = deploymentsQuery.data?.items ?? [];
+  // what each environment is serving right now — not the newest attempt, which
+  // may have failed and left the previous version running
+  const live = liveByEnvironment(deployments);
+  const liveProduction = live.get("production") ?? null;
+  const latest = deployments[0] ?? null;
   const timeline = timelineQuery.data;
   const phase = timeline?.phase ?? "pending";
   const busy = deployM.isPending || isInFlight(phase);
@@ -272,16 +278,31 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
               </Widget>
 
               <Widget
-                title="Last deployment"
+                title="Live in production"
                 icon={<Rocket />}
-                meta={app.lastDeployedAt ? new Date(app.lastDeployedAt).toLocaleString() : "never deployed"}
+                meta={
+                  liveProduction
+                    ? new Date(liveProduction.finishedAt ?? liveProduction.createdAt).toLocaleString()
+                    : "nothing live yet"
+                }
               >
                 <div className="space-y-1.5">
-                  <div className="tabular-nums text-xs text-foreground">
-                    {app.commitSha ? app.commitSha.slice(0, 7) : app.version ?? "—"}
-                  </div>
-                  {app.lastEnvironment && (
-                    <div className="text-[11px] text-fg-subtle">to {app.lastEnvironment}</div>
+                  {liveProduction ? (
+                    <div className="flex items-center gap-2">
+                      <StatusDot status="ok" />
+                      <span className="truncate tabular-nums text-xs text-foreground">
+                        {liveProduction.commitSha ? liveProduction.commitSha.slice(0, 7) : liveProduction.version}
+                      </span>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">No healthy production deployment in recent history.</p>
+                  )}
+                  {/* the newest attempt is a different thing from what is serving */}
+                  {latest && latest.id !== liveProduction?.id && (
+                    <div className="text-[11px] text-fg-subtle">
+                      Latest attempt: <span className="tabular-nums">{latest.version}</span> to {latest.environment} —{" "}
+                      {latest.status.replace(/_/g, " ")}
+                    </div>
                   )}
                 </div>
               </Widget>
@@ -351,6 +372,7 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
             <LatestChanges
               appId={app.id}
               environmentId={app.environments?.find((e) => e.slot === "production")?.id}
+              liveSha={liveProduction?.commitSha}
               onDeploy={(sha) => deploy(undefined, sha)}
               deploying={busy}
             />
@@ -370,7 +392,7 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                 className="py-8"
               >
                 <ul className="-mx-1">
-                  {deployments.map((d) => (
+                  {deployments.slice(0, 10).map((d) => (
                     <li
                       key={d.id}
                       className="flex h-9 items-center gap-3 border-b border-border px-1 text-xs last:border-b-0"
@@ -380,6 +402,9 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                       </StatusPill>
                       <span className="truncate tabular-nums text-foreground">{d.version}</span>
                       <span className="hidden text-fg-subtle sm:inline">{d.environment}</span>
+                      {live.get(d.environment)?.id === d.id && (
+                        <StatusPill status="ok">live · {d.environment}</StatusPill>
+                      )}
                       <span className="ml-auto whitespace-nowrap tabular-nums text-[11px] text-fg-subtle">
                         {new Date(d.createdAt).toLocaleString()}
                       </span>

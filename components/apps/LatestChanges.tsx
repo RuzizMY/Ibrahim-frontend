@@ -41,9 +41,12 @@ export function LatestChanges({
   environmentId,
   onDeploy,
   deploying,
+  liveSha,
 }: {
   appId: string;
   environmentId?: string;
+  /** the commit this environment is serving right now, when the caller knows it */
+  liveSha?: string | null;
   onDeploy?: (sha: string) => void;
   deploying?: boolean;
 }) {
@@ -93,10 +96,18 @@ export function LatestChanges({
                       <Pill className="px-2 py-0 text-[11px]">not built</Pill>
                     )}
                   </div>
-                  {change.deployed && (
+                  {/* "shipped" only says this commit's run finished; "live" says it
+                      is the one being served. Green is kept for the second. */}
+                  {liveSha && change.sha === liveSha ? (
                     <StatusPill status="ok" className="w-[74px] justify-center">
-                      shipped
+                      live
                     </StatusPill>
+                  ) : (
+                    change.deployed && (
+                      <Pill className="w-[74px] justify-center px-2 py-0 text-[11px]" title="Built and deployed earlier — not the version being served now">
+                        shipped
+                      </Pill>
+                    )
                   )}
                   {change.run && (
                     <Button variant="ghost" size="xs" render={<Link href={`/apps/${appId}/logs?runId=${change.run.id}`} />}>
