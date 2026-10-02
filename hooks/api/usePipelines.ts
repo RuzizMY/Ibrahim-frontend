@@ -25,6 +25,28 @@ export function useProject(id: string) {
   });
 }
 
+/** The repo webhook as the provider reports it — a provider call, so not refetched on focus. */
+export function useProjectWebhook(id: string) {
+  return useQuery({
+    queryKey: queryKeys.projectWebhook(id),
+    queryFn: () => api.pipelines.projects.webhook(id),
+    enabled: !!id,
+    refetchOnWindowFocus: false,
+    staleTime: 60_000,
+  });
+}
+
+export function useInstallProjectWebhook() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.pipelines.projects.installWebhook(id),
+    onSuccess: (status, id) => {
+      qc.setQueryData(queryKeys.projectWebhook(id), status);
+      qc.invalidateQueries({ queryKey: ["git-connections"] });
+    },
+  });
+}
+
 export function useProjectRuns(id: string, args?: ListQuery & { status?: PipelineRunStatus; branch?: string }) {
   return useQuery({
     queryKey: queryKeys.projects({ id, runs: true, ...args }),
@@ -272,6 +294,16 @@ export function useDeleteGitConnection() {
   return useMutation({
     mutationFn: (id: string) => api.pipelines.gitConnections.remove(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["git-connections"] }),
+  });
+}
+
+/** One provider call per project on the connection, so it runs only when asked for. */
+export function useGitConnectionWebhooks(connectionId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.gitConnectionWebhooks(connectionId),
+    queryFn: () => api.pipelines.gitConnections.webhooks(connectionId),
+    enabled: enabled && !!connectionId,
+    refetchOnWindowFocus: false,
   });
 }
 

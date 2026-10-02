@@ -202,6 +202,37 @@ export interface GitConnection {
   updatedAt: string;
 }
 
+/**
+ * The repo webhook as the provider reports it. `installed: null` means the
+ * provider would not say — never render it as "missing".
+ */
+export interface WebhookStatus {
+  url: string;
+  installed: boolean | null;
+  hookId: string | null;
+  active: boolean | null;
+  /** GitHub only; null = not reported, not "it worked" */
+  lastDelivery: { ok: boolean; code: number | null; message: string | null } | null;
+  publicUrl: { ok: boolean; origin: string; reason: string | null };
+  reason: string | null;
+}
+
+/** Every project on one connection, plus what is true of the connection itself. */
+export interface ConnectionWebhookCheck {
+  provider: GitConnection["provider"];
+  publicUrl: WebhookStatus["publicUrl"];
+  token: {
+    ok: boolean;
+    login: string | null;
+    scopes: string[];
+    /** null = the provider does not report scopes for this kind of token */
+    canManageHooks: boolean | null;
+    reason: string | null;
+  };
+  projects: Array<WebhookStatus & { projectId: string; name: string; repo: string }>;
+  truncated: boolean;
+}
+
 /** Repository as the provider reports it — the source picker's row. */
 export interface GitRepo {
   id: string;
@@ -296,6 +327,9 @@ export const pipelines = {
       get<Page<PipelineRun>>(`/projects/${id}/runs`, { query }),
     dispatchRun: (id: string, body?: { branch?: string; sha?: string }) =>
       post<PipelineRun>(`/projects/${id}/runs`, { body: body ?? {} }),
+    webhook: (id: string) => get<WebhookStatus>(`/projects/${id}/webhook`),
+    /** A provider refusal is the answer, not an error: 200 with `installed: false` and a reason. */
+    installWebhook: (id: string) => post<WebhookStatus>(`/projects/${id}/webhook`),
     /** PLAN_11 R6 §30 — the asset bundles still being served, newest first. */
     staticAssets: (id: string) => get<StaticAssets>(`/projects/${id}/static-assets`),
   },
@@ -339,6 +373,7 @@ export const pipelines = {
     remove: (id: string) => del<void>(`/git-connections/${id}`),
     repos: (id: string, query?: { search?: string }) =>
       get<{ items: GitRepo[] }>(`/git-connections/${id}/repos`, { query }),
+    webhooks: (id: string) => get<ConnectionWebhookCheck>(`/git-connections/${id}/webhooks`),
     /** Branches of a repo that is not a project yet — the PLAN_6 A1 wizard. */
     branches: (id: string, repo: string) =>
       get<{ items: GitBranch[] }>(`/git-connections/${id}/branches`, { query: { repo } }),

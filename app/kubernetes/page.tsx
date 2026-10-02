@@ -16,6 +16,7 @@ import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { BulkActionBar } from "@/components/k8s/BulkActionBar";
 import { ConnectClusterDialog } from "@/components/k8s/ConnectClusterDialog";
+import { FleetIngressRoutes } from "@/components/k8s/FleetIngressRoutes";
 import { K8sAlertRules } from "@/components/k8s/K8sAlertRules";
 import {
   ClusterStatusBadge,
@@ -257,87 +258,6 @@ export default function KubernetesPage() {
 
       {summary && <FreshnessNotice fleet={summary} />}
 
-      <Frame crumbs={[workspaceSlug, "kubernetes", "fleet"]} right={<Meta parts={["from the resource cache"]} />}>
-        <div className="grid gap-3 lg:grid-cols-3">
-          <Panel title="Version distribution" meta="server version per cluster">
-            <Distribution
-              rows={(summary?.versions ?? []).map((v) => ({ key: v.version, count: v.clusters }))}
-              emptyText="No clusters registered."
-            />
-          </Panel>
-          <Panel title="Providers" meta="provider · distribution">
-            <Distribution
-              rows={(summary?.providers ?? []).map((p) => ({
-                key: `${p.provider} · ${p.distribution}`,
-                count: p.clusters,
-              }))}
-              emptyText="No clusters registered."
-            />
-          </Panel>
-          <Panel title="Cache coverage" meta="what search can find">
-            <Distribution
-              rows={(summary?.cache.kinds ?? []).slice(0, 6).map((k) => ({ key: k.kind, count: k.objects }))}
-              emptyText="Nothing indexed yet — the cache syncs on a backend schedule."
-            />
-          </Panel>
-        </div>
-      </Frame>
-
-      <Frame
-        crumbs={[workspaceSlug, "kubernetes", "unhealthy objects"]}
-        right={
-          <Meta
-            parts={[summary?.problems.total ? `${summary.problems.total} across the fleet` : null, "newest first"]}
-          />
-        }
-      >
-        <p className="text-[13px] text-muted-foreground">Objects the last cache sync found in a broken state.</p>
-        <QueryState
-          isLoading={fleet.isLoading}
-          isError={fleet.isError}
-          error={fleet.error}
-          isEmpty={(summary?.problems.items.length ?? 0) === 0}
-          emptyIcon={Activity}
-          emptyTitle="Nothing broken in the cache"
-          emptyText="Every indexed object was in a healthy state at the last sync."
-        >
-          <FrameTable>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="pl-4">cluster</TableHead>
-                  <TableHead>kind</TableHead>
-                  <TableHead>namespace</TableHead>
-                  <TableHead>name</TableHead>
-                  <TableHead>status</TableHead>
-                  <TableHead className="pr-4 text-right">seen</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {(summary?.problems.items ?? []).slice(0, 25).map((p) => (
-                  <TableRow key={`${p.clusterId}-${p.kind}-${p.namespace}-${p.name}`}>
-                    <TableCell className="pl-4 text-xs">
-                      <Link href={`/kubernetes/clusters/${p.clusterId}`} className="text-foreground hover:text-primary">
-                        {p.clusterName}
-                      </Link>
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{p.kind}</TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{p.namespace || "—"}</TableCell>
-                    <TableCell className="text-xs text-foreground">{p.name}</TableCell>
-                    <TableCell>
-                      <StatusBadge status={p.status} fixed />
-                    </TableCell>
-                    <TableCell className="pr-4 text-right tabular-nums text-[11px] text-fg-subtle">
-                      {relTime(p.seenAt)} ago
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </FrameTable>
-        </QueryState>
-      </Frame>
-
       <BulkActionBar selected={selected} onClear={() => setSelected([])} totalVisible={items.length} />
 
       <Frame
@@ -459,6 +379,89 @@ export default function KubernetesPage() {
                           <Trash2 className="size-3.5" />
                         </Button>
                       </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </FrameTable>
+        </QueryState>
+      </Frame>
+
+      <FleetIngressRoutes />
+
+      <Frame crumbs={[workspaceSlug, "kubernetes", "fleet"]} right={<Meta parts={["from the resource cache"]} />}>
+        <div className="grid gap-3 lg:grid-cols-3">
+          <Panel title="Version distribution" meta="server version per cluster">
+            <Distribution
+              rows={(summary?.versions ?? []).map((v) => ({ key: v.version, count: v.clusters }))}
+              emptyText="No clusters registered."
+            />
+          </Panel>
+          <Panel title="Providers" meta="provider · distribution">
+            <Distribution
+              rows={(summary?.providers ?? []).map((p) => ({
+                key: `${p.provider} · ${p.distribution}`,
+                count: p.clusters,
+              }))}
+              emptyText="No clusters registered."
+            />
+          </Panel>
+          <Panel title="Cache coverage" meta="what search can find">
+            <Distribution
+              rows={(summary?.cache.kinds ?? []).slice(0, 6).map((k) => ({ key: k.kind, count: k.objects }))}
+              emptyText="Nothing indexed yet — the cache syncs on a backend schedule."
+            />
+          </Panel>
+        </div>
+      </Frame>
+
+      <Frame
+        crumbs={[workspaceSlug, "kubernetes", "unhealthy objects"]}
+        right={
+          <Meta
+            parts={[summary?.problems.total ? `${summary.problems.total} across the fleet` : null, "newest first"]}
+          />
+        }
+      >
+        <p className="text-[13px] text-muted-foreground">Objects the last cache sync found in a broken state.</p>
+        <QueryState
+          isLoading={fleet.isLoading}
+          isError={fleet.isError}
+          error={fleet.error}
+          isEmpty={(summary?.problems.items.length ?? 0) === 0}
+          emptyIcon={Activity}
+          emptyTitle="Nothing broken in the cache"
+          emptyText="Every indexed object was in a healthy state at the last sync."
+        >
+          <FrameTable>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pl-4">cluster</TableHead>
+                  <TableHead>kind</TableHead>
+                  <TableHead>namespace</TableHead>
+                  <TableHead>name</TableHead>
+                  <TableHead>status</TableHead>
+                  <TableHead className="pr-4 text-right">seen</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {(summary?.problems.items ?? []).slice(0, 25).map((p) => (
+                  <TableRow key={`${p.clusterId}-${p.kind}-${p.namespace}-${p.name}`}>
+                    <TableCell className="pl-4 text-xs">
+                      <Link href={`/kubernetes/clusters/${p.clusterId}`} className="text-foreground hover:text-primary">
+                        {p.clusterName}
+                      </Link>
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{p.kind}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{p.namespace || "—"}</TableCell>
+                    <TableCell className="text-xs text-foreground">{p.name}</TableCell>
+                    <TableCell>
+                      <StatusBadge status={p.status} fixed />
+                    </TableCell>
+                    <TableCell className="pr-4 text-right tabular-nums text-[11px] text-fg-subtle">
+                      {relTime(p.seenAt)} ago
                     </TableCell>
                   </TableRow>
                 ))}

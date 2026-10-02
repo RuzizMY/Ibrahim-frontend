@@ -8,9 +8,9 @@
 // the granted scopes rather than a repo name.
 
 import { useState } from "react";
-import { Github, Gitlab, GitBranch, Link2, Loader2, Plus, Trash2 } from "lucide-react";
+import { Github, Gitlab, GitBranch, Link2, Loader2, Plus, RefreshCw, Trash2, TriangleAlert, Webhook } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { Frame, Meta, Pill, StatusPill } from "@/components/ops";
+import { Frame, Meta, Notice, Pill, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,8 +26,10 @@ import { toast } from "@/components/api/toast";
 import {
   useCreateGitConnection,
   useDeleteGitConnection,
+  useGitConnectionWebhooks,
   useGitConnections,
 } from "@/hooks/api/usePipelines";
+import { InstallWebhookButton, WebhookReason, WebhookStatusPill } from "@/components/apps/WebhookSetup";
 import { isApiError } from "@/lib/api";
 
 type Provider = "github" | "gitlab" | "bitbucket";
@@ -35,7 +37,7 @@ type Provider = "github" | "gitlab" | "bitbucket";
 const lbl = "text-[11px] font-normal text-fg-subtle";
 
 const PROVIDER_HINTS: Record<Provider, string> = {
-  github: "ghp_… — needs repo and read:org",
+  github: "ghp_… — needs repo, read:org and admin:repo_hook",
   gitlab: "glpat-… — needs read_api and read_repository",
   bitbucket: "app password with repository:read",
 };
@@ -46,6 +48,97 @@ const PROVIDER_META: Record<Provider, { label: string; icon: LucideIcon }> = {
   bitbucket: { label: "Bitbucket", icon: GitBranch },
 };
 
+/**
+ * "Will a push reach us" for one connection: the token, the address the provider
+ * has to call, then every application's repository. Fetched only once opened —
+ * it is one provider call per repository.
+ */
+function ConnectionWebhooks({ connectionId }: { connectionId: string }) {
+  const q = useGitConnectionWebhooks(connectionId, true);
+  const check = q.data;
+
+  if (q.isLoading) {
+    return (
+      <p className="mt-2 flex items-center gap-2 pl-10 text-xs text-fg-subtle">
+        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Asking the provider…
+      </p>
+    );
+  }
+  if (q.isError || !check) {
+    return (
+      <Notice tone="warn" icon={<TriangleAlert />} className="mt-2 ml-10">
+        {isApiError(q.error) ? q.error.message : "Could not check webhooks."}
+      </Notice>
+    );
+  }
+
+  return (
+    <div className="mt-2 space-y-2 pl-10">
+      {!check.token.ok && (
+        <Notice tone="error" icon={<TriangleAlert />}>
+          {check.token.reason}
+        </Notice>
+      )}
+      {!check.publicUrl.ok && (
+        <Notice tone="error" icon={<TriangleAlert />}>
+          {check.publicUrl.reason}
+        </Notice>
+      )}
+      {check.token.ok && check.token.canManageHooks === false && (
+        <Notice tone="warn" icon={<TriangleAlert />}>
+          This token&apos;s scopes do not include webhooks, so installing will be refused. Add admin:repo_hook (or repo)
+          and reconnect.
+        </Notice>
+      )}
+
+      {check.token.ok && check.projects.length === 0 && (
+        <p className="text-xs text-fg-subtle">
+          No application uses this account yet. The webhook is installed when one is created
+          {check.publicUrl.ok ? " — the token and this server’s address both look right." : "."}
+        </p>
+      )}
+
+      {check.projects.length > 0 && (
+        <ul className="divide-y divide-border rounded-md border border-border bg-card">
+          {check.projects.map((p) => (
+            <li key={p.projectId} className="space-y-2 px-2.5 py-2">
+              <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs text-foreground" title={p.name}>
+                    {p.name}
+                  </p>
+                  <p className="truncate text-[11px] text-fg-subtle" title={p.repo}>
+                    {p.repo}
+                  </p>
+                </div>
+                <WebhookStatusPill status={p} className="w-[74px] justify-center" />
+                <InstallWebhookButton projectId={p.projectId} status={p} size="xs" />
+              </div>
+              <WebhookReason status={p} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {check.truncated && (
+        <p className="text-[11px] text-fg-subtle">Showing the first {check.projects.length} applications.</p>
+      )}
+
+      <div className="flex justify-end">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 px-2 text-xs text-fg-subtle"
+          disabled={q.isFetching}
+          onClick={() => q.refetch()}
+        >
+          {q.isFetching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+          Check again
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function GitConnectionsPanel() {
   const q = useGitConnections();
   const createM = useCreateGitConnection();
@@ -55,6 +148,7 @@ export function GitConnectionsPanel() {
   const [token, setToken] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [webhooksId, setWebhooksId] = useState<string | null>(null);
 
   const connections = q.data?.items ?? [];
 
@@ -132,6 +226,16 @@ export function GitConnectionsPanel() {
                       connected
                     </StatusPill>
                     <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-7 shrink-0 px-2 text-xs"
+                      aria-expanded={webhooksId === c.id}
+                      onClick={() => setWebhooksId(webhooksId === c.id ? null : c.id)}
+                    >
+                      <Webhook className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Test webhooks</span>
+                    </Button>
+                    <Button
                       variant="ghost"
                       size="icon"
                       aria-label={`Remove ${c.accountLogin}`}
@@ -160,6 +264,8 @@ export function GitConnectionsPanel() {
                       ))}
                     </div>
                   )}
+
+                  {webhooksId === c.id && <ConnectionWebhooks connectionId={c.id} />}
 
                   {confirming && (
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md bg-error/12 px-2.5 py-2 pl-3">

@@ -116,7 +116,9 @@ export const queryKeys = {
   /** PLAN_11 R2 §12 */
   runScans: (runId: string) => wsKey("run-scans", runId),
   signingKey: () => wsKey("pipeline-signing-key"),
+  projectWebhook: (id: string) => wsKey("projects", id, "webhook"),
   gitConnections: (args?: object) => wsKey("git-connections", args),
+  gitConnectionWebhooks: (id: string) => wsKey("git-connections", id, "webhooks"),
   firewallRules: (args?: object) => wsKey("firewall-rules", args),
 
   deployTargets: (args?: object) => wsKey("deploy-targets", args),

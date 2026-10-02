@@ -10,7 +10,7 @@
 
 import { use, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, Copy, KeyRound, Loader2, Plus, Save, Trash2, TriangleAlert,
+import { ArrowLeft, KeyRound, Loader2, Plus, Save, Trash2, TriangleAlert,
   FileUp,
 } from "lucide-react";
 import { EmptyState, Frame } from "@/components/ops";
@@ -40,6 +40,7 @@ import {
 import { ConfigImportDialog, type ImportedVar } from "@/components/apps/ConfigImportDialog";
 import { AdvancedSection } from "@/components/apps/AdvancedSection";
 import { StaticAssetsCard } from "@/components/apps/StaticAssetsCard";
+import { WebhookSetup } from "@/components/apps/WebhookSetup";
 import { useApplication, useUpdateApplication } from "@/hooks/api/useApplications";
 import {
   useDeleteProject,
@@ -358,27 +359,7 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
                   ))}
                 </div>
 
-                {project?.webhookUrl && (
-                  <div className="space-y-1.5">
-                    <Label className={lbl}>Webhook URL</Label>
-                    <div className="flex gap-2">
-                      <Input readOnly value={project.webhookUrl} className="tabular-nums text-xs" />
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        onClick={() => {
-                          navigator.clipboard.writeText(project.webhookUrl!);
-                          toast.success("Copied");
-                        }}
-                      >
-                        <Copy className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                    <p className="text-[11px] text-fg-subtle">
-                      Point your git provider at this to build on every push.
-                    </p>
-                  </div>
-                )}
+                {project && <WebhookSetup projectId={project.id} />}
 
                 <div className="flex justify-end">
                   <Button size="sm" disabled={updateProjectM.isPending} onClick={saveBuild}>
