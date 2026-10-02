@@ -220,6 +220,18 @@ export interface CreateApplicationInput {
   targetId?: string | null;
   /** bind a repository at create time — mutually exclusive with projectId */
   source?: ApplicationSource;
+  /** variables given in the wizard, each filed where its `scope` says */
+  vars?: CreateAppVar[];
+}
+
+/** Where a variable is needed: the running app, the build (a build secret), or both. */
+export type AppVarScope = "runtime" | "build" | "both";
+
+export interface CreateAppVar {
+  key: string;
+  value: string;
+  isSecret: boolean;
+  scope: AppVarScope;
 }
 
 export type UpdateApplicationInput = Partial<

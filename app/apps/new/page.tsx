@@ -49,6 +49,13 @@ import {
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { RunPlacement } from "@/components/apps/RunPlacement";
+import {
+  NewAppVariables,
+  filledVars,
+  invalidVarKey,
+  variablesSummary,
+  type WizardVar,
+} from "@/components/apps/NewAppVariables";
 import { PipelineDiffList } from "@/components/apps/PipelineDiffList";
 import {
   useCreateApplication,
@@ -150,6 +157,8 @@ export default function NewApplicationPage() {
   const [placement, setPlacement] = useState<AppConfig>({ runtime: "container" });
   const [withStaging, setWithStaging] = useState(false);
   const [withDev, setWithDev] = useState(false);
+  // variables ride in the create request — nothing is stored before Create
+  const [vars, setVars] = useState<WizardVar[]>([]);
 
   // step 4 (R5)
   const [template, setTemplate] = useState<PipelineTemplate>("simple");
@@ -275,6 +284,11 @@ export default function NewApplicationPage() {
 
   const submit = () => {
     if (!name.trim() || createM.isPending || generateM.isPending) return;
+    const badKey = invalidVarKey(vars);
+    if (badKey) {
+      toast.error(`"${badKey}" is not a valid variable name`);
+      return;
+    }
     const environments: AppEnvSlot[] = ["production"];
     if (withStaging) environments.push("staging");
     if (withDev) environments.push("dev");
@@ -290,6 +304,7 @@ export default function NewApplicationPage() {
         targetId,
         detected: detection ?? undefined,
         config: appConfig(),
+        vars: filledVars(vars),
         ...(skippedSource || !repo
           ? {}
           : { source: { connectionId, repo, defaultBranch: branch || "main" } }),
@@ -894,6 +909,10 @@ export default function NewApplicationPage() {
                   </label>
                 </div>
               </Reveal>
+
+              <Reveal summary={variablesSummary(vars)} action="Add">
+                <NewAppVariables value={vars} onChange={setVars} canBuild={!skippedSource && !!repo} />
+              </Reveal>
             </div>
           </Frame>
 
@@ -1073,10 +1092,13 @@ function prettyName(fullName: string): string {
 function Reveal({
   summary,
   warn,
+  action = "Change",
   children,
 }: {
   summary: string;
   warn?: boolean;
+  /** what the closed control says — "Add" where there is nothing to change yet */
+  action?: string;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -1089,7 +1111,7 @@ function Reveal({
           onClick={() => setOpen((v) => !v)}
           className="shrink-0 text-xs text-primary transition-colors hover:text-primary/80"
         >
-          {open ? "Done" : "Change"}
+          {open ? "Done" : action}
         </button>
       </div>
       {open && <div className="mt-3">{children}</div>}

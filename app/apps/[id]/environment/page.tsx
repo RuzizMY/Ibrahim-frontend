@@ -117,6 +117,15 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
                 <p className="mt-0.5 text-[13px] text-muted-foreground">
                   Configuration {environment.name} runs with. Secrets are stored in the vault and never shown again.
                 </p>
+                <p className="mt-1 text-xs text-fg-subtle">
+                  {!appQuery.data?.serviceId && "Not deployed yet — what you save here is applied on the first deploy. "}
+                  These reach the running application only. A value the build itself needs (an npm token, anything
+                  inlined like NEXT_PUBLIC_*) is a{" "}
+                  <Link href={`/apps/${id}/settings`} className="text-primary hover:underline">
+                    build secret
+                  </Link>
+                  .
+                </p>
               </div>
               <QueryState
                 isLoading={varsQuery.isLoading}
