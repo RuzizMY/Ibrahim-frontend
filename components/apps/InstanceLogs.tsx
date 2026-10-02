@@ -177,7 +177,9 @@ export function InstanceLogs({ appId, environments }: { appId: string; environme
           {active.error ? (
             <Notice>
               {previous
-                ? `No earlier run to read for this instance: ${active.error}`
+                ? active.restarts === 0
+                  ? "This instance has not restarted, so there is no earlier run to read. Untick \"Before last restart\"."
+                  : `The earlier run is no longer on the node: ${active.error}`
                 : `This instance could not be read: ${active.error}`}
             </Notice>
           ) : active.logs.trim().length === 0 ? (
