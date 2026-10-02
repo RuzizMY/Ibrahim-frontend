@@ -368,6 +368,8 @@ export const pipelines = {
       provider: "github" | "gitlab" | "bitbucket";
       authType: "oauth" | "pat";
       token: string;
+      /** Bitbucket only: the Atlassian email an API token is paired with */
+      username?: string;
       baseUrl?: string;
     }) => post<GitConnection>("/git-connections", { body }),
     remove: (id: string) => del<void>(`/git-connections/${id}`),

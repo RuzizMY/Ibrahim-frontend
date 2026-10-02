@@ -39,7 +39,7 @@ const lbl = "text-[11px] font-normal text-fg-subtle";
 const PROVIDER_HINTS: Record<Provider, string> = {
   github: "ghp_… — needs repo, read:org and admin:repo_hook",
   gitlab: "glpat-… — needs read_api and read_repository",
-  bitbucket: "app password with repository:read",
+  bitbucket: "ATATT… — API token with read:user, read:repository and webhook scopes",
 };
 
 const PROVIDER_META: Record<Provider, { label: string; icon: LucideIcon }> = {
@@ -146,6 +146,7 @@ export function GitConnectionsPanel() {
 
   const [provider, setProvider] = useState<Provider>("github");
   const [token, setToken] = useState("");
+  const [username, setUsername] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [webhooksId, setWebhooksId] = useState<string | null>(null);
@@ -155,10 +156,17 @@ export function GitConnectionsPanel() {
   const connect = () => {
     if (!token.trim()) return;
     createM.mutate(
-      { provider, authType: "pat", token: token.trim(), baseUrl: baseUrl.trim() || undefined },
+      {
+        provider,
+        authType: "pat",
+        token: token.trim(),
+        username: provider === "bitbucket" ? username.trim() || undefined : undefined,
+        baseUrl: baseUrl.trim() || undefined,
+      },
       {
         onSuccess: () => {
           setToken("");
+          setUsername("");
           setBaseUrl("");
           toast.success("Git connection added");
         },
@@ -326,6 +334,23 @@ export function GitConnectionsPanel() {
             />
           </div>
         </div>
+        {provider === "bitbucket" && (
+          <div className="space-y-1.5">
+            <Label className={lbl}>Atlassian account email</Label>
+            <Input
+              value={username}
+              type="email"
+              autoComplete="off"
+              placeholder="you@company.com"
+              className="text-xs"
+              onChange={(e) => setUsername(e.target.value)}
+            />
+            <p className="text-[11px] text-fg-subtle">
+              An API token is sent together with the email of the account that created it. Leave this blank only for a
+              repository or workspace access token.
+            </p>
+          </div>
+        )}
         <div className="space-y-1.5">
           <Label className={lbl}>Access token</Label>
           <Input

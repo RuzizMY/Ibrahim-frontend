@@ -283,6 +283,7 @@ export function useCreateGitConnection() {
       provider: "github" | "gitlab" | "bitbucket";
       authType: "oauth" | "pat";
       token: string;
+      username?: string;
       baseUrl?: string;
     }) => api.pipelines.gitConnections.create(body),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["git-connections"] }),
