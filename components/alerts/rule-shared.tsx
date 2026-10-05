@@ -11,6 +11,7 @@
 // Used by `components/observe/AlertRuleSheet.tsx` (metric) and
 // `components/alerts/TelemetryAlertRuleSheet.tsx` (logs + traces).
 
+import { useTrackerConnectors } from "@/hooks/api/useTrackers";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -143,6 +144,8 @@ export interface BaseRuleDraft {
   warningThreshold: string;
   /** O4 — open a support incident case when the rule fires */
   openIncident: boolean;
+  /** TRACKER_SYNC §6.3 — tracker connectors the incident also gets a record in */
+  incidentTrackerIds: string[];
 }
 
 export function baseDraftFromRule(rule: AlertRule | null, defaults?: Partial<BaseRuleDraft>): BaseRuleDraft {
@@ -163,6 +166,7 @@ export function baseDraftFromRule(rule: AlertRule | null, defaults?: Partial<Bas
     warningEnabled: !!rule?.condition?.warning,
     warningThreshold: rule?.condition?.warning ? String(rule.condition.warning.threshold) : "",
     openIncident: !!rule?.condition?.openIncident,
+    incidentTrackerIds: rule?.condition?.incidentTrackers?.map((t) => t.connectorId) ?? [],
   };
 }
 
@@ -170,12 +174,17 @@ export function baseDraftFromRule(rule: AlertRule | null, defaults?: Partial<Bas
 export function baseConditionExtras(draft: BaseRuleDraft): {
   warning?: { threshold: number };
   openIncident?: boolean;
+  incidentTrackers?: Array<{ connectorId: string }>;
 } {
   return {
     ...(draft.warningEnabled && draft.warningThreshold.trim() !== ""
       ? { warning: { threshold: Number(draft.warningThreshold) } }
       : {}),
     ...(draft.openIncident ? { openIncident: true } : {}),
+    // a tracker record belongs to the incident: without one there is nothing to open it for
+    ...(draft.openIncident && draft.incidentTrackerIds.length > 0
+      ? { incidentTrackers: draft.incidentTrackerIds.map((connectorId) => ({ connectorId })) }
+      : {}),
   };
 }
 
@@ -787,6 +796,12 @@ export function RuleBehaviourEditor({
         </span>
       </label>
 
+      <IncidentTrackers
+        enabled={draft.openIncident}
+        value={draft.incidentTrackerIds}
+        onChange={(incidentTrackerIds) => onChange({ incidentTrackerIds })}
+      />
+
       <label className="flex items-start gap-2 text-xs text-foreground">
         <input
           type="checkbox"
@@ -920,6 +935,48 @@ export function RuleTransitionsStrip({ ruleId }: { ruleId: string }) {
           ))}
         </ol>
       )}
+    </div>
+  );
+}
+
+/**
+ * TRACKER_SYNC §6.3 — "Also open in…". One record per INCIDENT, never per alert: a
+ * re-fire comments on the record it already has. Renders nothing until a tracker is
+ * connected, and offers only connectors with a default target, because a rule has
+ * nobody to ask where the record should go at 3am.
+ */
+function IncidentTrackers({ enabled, value, onChange }: { enabled: boolean; value: string[]; onChange: (ids: string[]) => void }) {
+  const connectors = useTrackerConnectors().data?.items ?? [];
+  if (connectors.length === 0) return null;
+  const MAX = 3;
+  return (
+    <div className={enabled ? "ml-5.5 space-y-1.5" : "ml-5.5 space-y-1.5 opacity-50"}>
+      <p className="text-[11px] text-fg-subtle">
+        Also open in… {enabled ? "one record per incident; firing again comments on it." : "turn on the incident first."}
+      </p>
+      {connectors.map((c) => {
+        const checked = value.includes(c.id);
+        const usable = c.defaultTarget !== null;
+        return (
+          <label key={c.id} className="flex items-start gap-2 text-xs text-foreground">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-3.5 accent-primary"
+              disabled={!enabled || !usable || (!checked && value.length >= MAX)}
+              checked={checked}
+              onChange={(e) => onChange(e.target.checked ? [...value, c.id] : value.filter((id) => id !== c.id))}
+            />
+            <span>
+              {c.name} <span className="text-fg-subtle">{c.label}</span>
+              {!usable && (
+                <span className="mt-0.5 block text-[11px] text-fg-subtle">
+                  No default target — set one on the connector in Settings → Trackers.
+                </span>
+              )}
+            </span>
+          </label>
+        );
+      })}
     </div>
   );
 }

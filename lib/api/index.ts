@@ -44,6 +44,7 @@ import { assistant } from "./endpoints/assistant";
 import { portal } from "./endpoints/portal";
 import { support } from "./endpoints/support";
 import { trackers } from "./endpoints/trackers";
+import { loadTests } from "./endpoints/loadtests";
 import { registry } from "./endpoints/registry";
 
 export const api = {
@@ -88,6 +89,7 @@ export const api = {
   portal,
   // TRACKER_SYNC.md — Jira (and later Notion, ClickUp) records linked from cases
   trackers,
+  loadTests,
   // KUBERNETES.md §28 CS4 — the workspace container registry
   registry,
 };
@@ -133,4 +135,5 @@ export * from "./endpoints/assistant";
 export * from "./endpoints/support";
 export * from "./endpoints/portal";
 export * from "./endpoints/trackers";
+export * from "./endpoints/loadtests";
 export * from "./endpoints/registry";

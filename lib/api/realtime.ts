@@ -81,6 +81,10 @@ export const workflowRunLogs = (runId: string, handlers: StreamHandlers, lastEve
 export const pipelineRunLogs = (runId: string, handlers: StreamHandlers, lastEventId = "0-0") =>
   openStream(`pipeline-run:${runId}`, handlers, { lastEventId });
 
+/** K6_TESTING L0 — `status` · `point` · `log` frames for one performance test run. */
+export const loadTestRunStream = (runId: string, handlers: StreamHandlers, lastEventId?: string) =>
+  openStream(`loadtest-run:${runId}`, handlers, { lastEventId });
+
 export const deploymentLogs = (deploymentId: string, handlers: StreamHandlers, lastEventId = "0-0") =>
   openStream(`deployment:${deploymentId}`, handlers, { lastEventId });
 

@@ -149,8 +149,25 @@ export const compositeComparison = (q: Pick<CompositeAlertQuery, "ruleIds" | "op
 /** O4 — the condition kinds that accept a warning threshold. */
 export const WARNING_KINDS = ["metric", "logs", "traces", "analytics", "es", "sql"] as const;
 
+/**
+ * K6_TESTING L3 — a condition over performance test runs. `run-failure` counts
+ * runs in `window` that failed, crossed a threshold or timed out (no `testId` =
+ * every test). The other three read the LATEST run with a result and need the
+ * test: `p95` in ms, `error-rate` in percent, `regression` as p95 against the
+ * baseline in percent. A test with no such run is an evaluation error, never 0.
+ */
+export type LoadTestAlertCheck = "run-failure" | "p95" | "error-rate" | "regression";
+
+export interface LoadTestAlertQuery {
+  kind: "loadtest";
+  check: LoadTestAlertCheck;
+  testId?: string;
+  window?: string;
+}
+
 export type AlertQuery =
   | CompositeAlertQuery
+  | LoadTestAlertQuery
   | AnalyticsAlertQuery
   | MetricAlertQuery
   | K8sAlertQuery
@@ -172,6 +189,8 @@ export interface AlertCondition {
   warning?: { threshold: number };
   /** O4 — open a support case of type incident when this fires */
   openIncident?: boolean;
+  /** TRACKER_SYNC §6.3 — also open a record in these trackers when the incident opens (max 3) */
+  incidentTrackers?: Array<{ connectorId: string; target?: Record<string, unknown> }>;
 }
 
 /** Dry-run result for a rule that may not be saved yet. */

@@ -100,6 +100,20 @@ export type WorkflowAction =
       modelId?: string;
     }
   /**
+   * TRACKER_SYNC.md §6.4 — act on the tracker records of a support case.
+   * `sourceId` is the tracker connector: required for create / link /
+   * publish_postmortem; "" for comment / set_status means every record linked
+   * to the case. `status` is the REMOTE status, by name or id.
+   */
+  | {
+      type: "tracker";
+      op: TrackerActionOp;
+      caseId: string;
+      sourceId: string;
+      status?: string;
+      template: string;
+    }
+  /**
    * PLAN_12 D6 §20 — the scheduled report, as a DIGEST.
    *
    * PLAN_12_IMPLT §2.1 removed server-side export, so there is no attachment to
@@ -120,6 +134,20 @@ export type WorkflowAction =
       /** prepended to the values, templated like every other action */
       template: string;
       dashboardUrl?: string;
+    }
+  /**
+   * K6_TESTING L3 — run a saved performance test, as the workflow's author.
+   * `wait` (default true) holds the task until the run ends and fails it on a
+   * crossed threshold; with a cron trigger this is a scheduled test.
+   */
+  | {
+      type: "loadtest";
+      testId: string;
+      wait?: boolean;
+      /** wait only: also fail when slower than the test's baseline */
+      failOnRegression?: boolean;
+      /** must be true for a production test */
+      confirmProduction?: boolean;
     };
 
 export const SUPPORT_AI_ACTION_OPS = [
@@ -143,6 +171,9 @@ export const SUPPORT_ACTION_OPS = [
   "ai_summarize",
 ] as const;
 export type SupportActionOp = (typeof SUPPORT_ACTION_OPS)[number];
+
+export const TRACKER_ACTION_OPS = ["create", "comment", "set_status", "link", "publish_postmortem"] as const;
+export type TrackerActionOp = (typeof TRACKER_ACTION_OPS)[number];
 
 /** Actions a workflow may queue — `logs` is stream-only, so it is not one. */
 export const WORKFLOW_NODE_COMMAND_ACTIONS = COMMAND_ACTIONS.filter(

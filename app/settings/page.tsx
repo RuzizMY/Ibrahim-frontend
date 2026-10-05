@@ -1,6 +1,7 @@
 "use client";
 
-import { Landmark as FineractGlyph, Siren as PagerDutyGlyph, Ticket as JiraGlyph } from "lucide-react";
+import { TrackerSyncPanel } from "@/components/trackers/TrackerSyncPanel";
+import { Landmark as FineractGlyph, ListChecks as ClickUpGlyph, Siren as PagerDutyGlyph, Table2 as NotionGlyph, Ticket as JiraGlyph } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -364,6 +365,20 @@ const CONNECTORS: ConnectorMeta[] = [
     category: "tracker",
     icon: <JiraGlyph className="h-5 w-5" />,
   },
+  {
+    id: "notion",
+    name: "Notion",
+    tagline: "Internal integration — open and link database rows from cases",
+    category: "tracker",
+    icon: <NotionGlyph className="h-5 w-5" />,
+  },
+  {
+    id: "clickup",
+    name: "ClickUp",
+    tagline: "Personal API token — open and link tasks from cases",
+    category: "tracker",
+    icon: <ClickUpGlyph className="h-5 w-5" />,
+  },
 ];
 
 /** Words that differ per settings tab — one table instead of a ternary per string. */
@@ -391,9 +406,9 @@ const CATEGORY_COPY: Record<
     crumb: "trackers",
     noun: "tracker",
     add: "Add issue tracker",
-    empty: "No trackers yet. Connect a Jira site to open issues from cases.",
+    empty: "No trackers yet. Connect Jira, Notion or ClickUp to open records from cases.",
     pickTitle: "Connect an issue tracker",
-    pickBlurb: "One connection per site. Cases and incidents can then open or link issues in it.",
+    pickBlurb: "One connection per Jira site, Notion workspace or ClickUp workspace. Cases and incidents can then open or link records in it.",
   },
 };
 
@@ -429,6 +444,8 @@ function primaryFilled(type: ConnectorType, vals: FormValues): boolean {
       return !!vals.baseUrl && (vals.authMode === "basic" ? !!(vals.username && vals.password) : !!vals.accessToken);
     case "jira":
       return !!vals.siteUrl && (vals.deployment === "datacenter" ? !!vals.personalAccessToken : !!(vals.email && vals.apiToken));
+    case "notion": return !!vals.integrationToken;
+    case "clickup": return !!vals.apiToken;
   }
 }
 
@@ -1275,6 +1292,171 @@ function JiraForm({ values, onChange }: { values: FormValues; onChange: (k: stri
   );
 }
 
+function NotionForm({ values, onChange }: { values: FormValues; onChange: (k: string, v: string) => void }) {
+  return (
+    <div className="space-y-3">
+      <Field label="Integration token" full>
+        <SecretInput
+          id="notion-token"
+          value={values.integrationToken}
+          onChange={(v) => onChange("integrationToken", v)}
+          placeholder="ntn_… from notion.so/profile/integrations"
+        />
+      </Field>
+      {/* The integration reaches nothing until a database is shared with it — the
+          step people miss, so it is written out rather than left to an empty picker. */}
+      <ol className="list-decimal space-y-1 pl-4 text-[11px] text-fg-subtle">
+        <li>
+          Create an internal integration at notion.so/profile/integrations with Read content, Update content, Insert content,
+          Read comments and Insert comments.
+        </li>
+        <li>Paste its token here and save.</li>
+        <li>In Notion, open the tracker database → ••• → Connections → add the integration.</li>
+      </ol>
+      <p className="text-[11px] text-fg-subtle">
+        Rows are created as the integration, and it only sees what was shared with it. Which column is the status, the
+        priority or the case link is set in the Create dialog on a case, where the database&apos;s own columns are listed.
+      </p>
+      {/* NOTION.md §8 — a postmortem page is shared wider than the case, so what it may
+          carry is opted INTO here, by whoever administers the connector. */}
+      <AdvancedSection
+        title="Postmortems"
+        description="Where a case is published as a postmortem page, and what the page may include."
+      >
+        <div className="space-y-3">
+          <FieldRow>
+            <Field label="Publish under">
+              <Select value={values.postmortemParentKind || "page"} onValueChange={(v) => onChange("postmortemParentKind", v ?? "page")}>
+                <SelectTrigger className="w-full text-sm">
+                  <SelectValue>{(v: string) => (v === "data_source" ? "A database (one row per postmortem)" : "A page (as sub-pages)")}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="page">A page (as sub-pages)</SelectItem>
+                  <SelectItem value="data_source">A database (one row per postmortem)</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field label="Link to that page or database">
+              <Input
+                value={values.postmortemParent}
+                onChange={(e) => onChange("postmortemParent", e.target.value.trim())}
+                placeholder="https://www.notion.so/…"
+                className="text-sm"
+              />
+            </Field>
+          </FieldRow>
+          <p className="text-[11px] text-fg-subtle">
+            Share it with the integration first (••• → Connections). A page never includes the customer conversation, request
+            details or screenshots, and its root cause is always left for the team to write.
+          </p>
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={values.postmortemIncludeNotes === "true"}
+              onChange={(e) => onChange("postmortemIncludeNotes", e.target.checked ? "true" : "false")}
+            />
+            Include internal notes in the timeline
+          </label>
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={values.postmortemIncludeCustomer === "true"}
+              onChange={(e) => onChange("postmortemIncludeCustomer", e.target.checked ? "true" : "false")}
+            />
+            Name the customer (name only — never an email or contact)
+          </label>
+        </div>
+      </AdvancedSection>
+      <AdvancedSection
+        title="Defaults"
+        description="The database preselected in the Create dialog, and which priority option each case priority becomes."
+      >
+        <div className="space-y-3">
+          <Field label="Default database (data source id)" full>
+            <Input
+              value={values.defaultDataSourceId}
+              onChange={(e) => onChange("defaultDataSourceId", e.target.value.trim())}
+              placeholder="set from the Create dialog → Preselect this next time"
+              className="text-sm tabular-nums"
+            />
+          </Field>
+          <p className="text-[11px] text-fg-subtle">
+            Priority option name per case priority. Blank, or a name the database does not have, leaves the row&apos;s priority
+            empty — Ibrahim never adds an option to your database.
+          </p>
+          <FieldRow>
+            {(["P1", "P2", "P3", "P4"] as const).map((p) => (
+              <Field key={p} label={p}>
+                <Input
+                  value={values[`priority${p}`]}
+                  onChange={(e) => onChange(`priority${p}`, e.target.value)}
+                  placeholder={{ P1: "Urgent", P2: "High", P3: "Medium", P4: "Low" }[p]}
+                  className="text-sm"
+                />
+              </Field>
+            ))}
+          </FieldRow>
+        </div>
+      </AdvancedSection>
+    </div>
+  );
+}
+
+function ClickUpForm({ values, onChange }: { values: FormValues; onChange: (k: string, v: string) => void }) {
+  return (
+    <div className="space-y-3">
+      <Field label="API token" full>
+        <SecretInput id="clickup-token" value={values.apiToken} onChange={(v) => onChange("apiToken", v)} placeholder="pk_… from ClickUp → Settings → Apps" />
+      </Field>
+      <Field label="Workspace id" full>
+        <Input
+          value={values.teamId}
+          onChange={(e) => onChange("teamId", e.target.value.trim())}
+          placeholder="blank when the token is in one workspace — Test names them when there are several"
+          className="text-sm tabular-nums"
+        />
+      </Field>
+      {/* A personal token acts as that person: use a dedicated MEMBER. A guest cannot
+          see custom fields, and the case-link field is what a create depends on. */}
+      <p className="text-[11px] text-fg-subtle">
+        Use the token of a dedicated member account (an “Ibrahim bot” user): tasks are created as that account. A guest is not
+        enough — guests cannot see custom fields, and each list needs a URL custom field named “Ibrahim case” to hold the link
+        back to the case. The Create dialog checks for it.
+      </p>
+      <AdvancedSection
+        title="Defaults"
+        description="The list preselected in the Create dialog, and which ClickUp priority each case priority becomes."
+      >
+        <div className="space-y-3">
+          <Field label="Default list id" full>
+            <Input
+              value={values.defaultListId}
+              onChange={(e) => onChange("defaultListId", e.target.value.trim())}
+              placeholder="set from the Create dialog → Preselect this next time"
+              className="text-sm tabular-nums"
+            />
+          </Field>
+          <p className="text-[11px] text-fg-subtle">
+            ClickUp priority per case priority: 1 Urgent · 2 High · 3 Normal · 4 Low. Blank uses P1→1 … P4→4.
+          </p>
+          <FieldRow>
+            {(["P1", "P2", "P3", "P4"] as const).map((p) => (
+              <Field key={p} label={p}>
+                <Input
+                  value={values[`priority${p}`]}
+                  onChange={(e) => onChange(`priority${p}`, e.target.value)}
+                  placeholder={{ P1: "1", P2: "2", P3: "3", P4: "4" }[p]}
+                  className="text-sm tabular-nums"
+                />
+              </Field>
+            ))}
+          </FieldRow>
+        </div>
+      </AdvancedSection>
+    </div>
+  );
+}
+
 function ConnectorForm({ type, values, onChange }: { type: ConnectorType; values: FormValues; onChange: (k: string, v: string) => void }) {
   switch (type) {
     case "elasticsearch": return <ElasticsearchForm values={values} onChange={onChange} />;
@@ -1295,6 +1477,8 @@ function ConnectorForm({ type, values, onChange }: { type: ConnectorType; values
     case "teams": return <TeamsForm values={values} onChange={onChange} />;
     case "apache_fineract": return <FineractForm values={values} onChange={onChange} />;
     case "jira": return <JiraForm values={values} onChange={onChange} />;
+    case "notion": return <NotionForm values={values} onChange={onChange} />;
+    case "clickup": return <ClickUpForm values={values} onChange={onChange} />;
   }
 }
 
@@ -1464,6 +1648,9 @@ function SourceEditor({
             </div>
           </div>
         )}
+
+        {/* TRACKER_SYNC §6.2 — status mapping, sync toggles and the webhook, once the tracker is saved */}
+        {meta.category === "tracker" && source && <TrackerSyncPanel key={source.id} connectorId={source.id} />}
 
         {/* Send a real test message — notification channels, saved sources only */}
         {isNotification && source && (
@@ -1764,7 +1951,7 @@ const TABS = [
   { id: "sources", label: "Data Sources", title: "Data sources", blurb: "Databases, search clusters, object storage and APIs the platform reads from. Credentials go to the vault." },
   { id: "notifications", label: "Integrations", title: "Notification integrations", blurb: "Where alerts, digests and support replies are delivered — email, chat and on-call." },
   // TRACKER_SYNC.md — external issue trackers a case or incident is mirrored into
-  { id: "trackers", label: "Trackers", title: "Issue trackers", blurb: "Jira sites a case or incident can open and link issues in. Credentials go to the vault." },
+  { id: "trackers", label: "Trackers", title: "Issue trackers", blurb: "Jira sites, Notion workspaces and ClickUp workspaces a case or incident can open and link records in. Credentials go to the vault." },
   { id: "cloud", label: "Cloud", title: "Cloud accounts", blurb: "Provider accounts for resource inventory, cost and Cloudflare." },
   { id: "git", label: "Git", title: "Git connections", blurb: "Accounts whose repositories can be imported as applications." },
   // PLAN_11 R2 §42 — the workspace cosign key builds sign pushed images with

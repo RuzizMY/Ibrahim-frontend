@@ -35,6 +35,8 @@ export const SECRET_KEYS: Record<ConnectorType, readonly string[]> = {
   pagerduty: ["routingKey"],
   apache_fineract: ["username", "password", "clientId", "clientSecret", "accessToken"],
   jira: ["apiToken", "personalAccessToken"],
+  notion: ["integrationToken"],
+  clickup: ["apiToken"],
 };
 
 const FORM_TYPES = new Set<ConnectorType>(Object.keys(DEFAULT_FORMS) as ConnectorType[]);
@@ -74,6 +76,17 @@ export function toCreateInput(name: string, type: ConnectorType, values: FormVal
 
 export function toUpdateInput(name: string, type: ConnectorType, values: FormValues): UpdateSourceInput {
   const { config, secrets } = splitValues(type, values);
+  // Notion's property roles and ClickUp's case-link fields are saved from the
+  // Create dialog against the live schema. This form never edits them, so it must
+  // not send back the copy it loaded — PATCH merges, and omitting the key keeps
+  // whatever is stored now.
+  if (type === "notion") delete config.roles;
+  if (type === "clickup") delete config.caseLinkFields;
+  // same for the sync settings and the registered webhook id, which the sync panel owns
+  if (type === "jira" || type === "notion" || type === "clickup") {
+    delete config.sync;
+    delete config.webhookId;
+  }
   // Only non-empty secret fields are sent (replace); blank ones are omitted so
   // the stored value is kept (PATCH semantics).
   return { name: name.trim(), config, secrets: secrets as SecretWrites };

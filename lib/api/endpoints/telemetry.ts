@@ -193,8 +193,16 @@ export const NODE_EVENT_KINDS = {
   collectorFailed: "node.collector_config_failed",
 } as const;
 
+/** K6_TESTING L2 — a load test that watches a resource marks its charts when it starts and ends. */
+export const LOADTEST_EVENT_KINDS = {
+  started: "loadtest.run_started",
+  finished: "loadtest.run_finished",
+} as const;
+
 /** What a node chart draws — container churn stays on /events, it would bury the rest. */
 export const NODE_MARKER_EVENT_KINDS: string[] = [
+  LOADTEST_EVENT_KINDS.started,
+  LOADTEST_EVENT_KINDS.finished,
   NODE_EVENT_KINDS.connected,
   NODE_EVENT_KINDS.disconnected,
   NODE_EVENT_KINDS.reboot,
@@ -210,6 +218,8 @@ export const EVENT_KIND_LABEL: Record<string, string> = {
   [NODE_EVENT_KINDS.containerStopped]: "container stopped",
   [NODE_EVENT_KINDS.collectorApplied]: "collector config applied",
   [NODE_EVENT_KINDS.collectorFailed]: "collector config failed",
+  [LOADTEST_EVENT_KINDS.started]: "load test started",
+  [LOADTEST_EVENT_KINDS.finished]: "load test ended",
 };
 
 export interface HistogramBucket {

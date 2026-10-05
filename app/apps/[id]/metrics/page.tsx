@@ -17,6 +17,7 @@ import {
   Area,
   AreaChart,
   CartesianGrid,
+  ReferenceArea,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -28,7 +29,7 @@ import { QueryState } from "@/components/api/QueryState";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { NewAlertRuleButton } from "@/components/alerts/AlertRuleLauncher";
 import { useAppMetrics, useApplication } from "@/hooks/api/useApplications";
-import type { AppMetricKey, MetricPoint, MetricRange } from "@/lib/api/endpoints/applications";
+import type { AppMetricKey, AppMetrics, MetricPoint, MetricRange } from "@/lib/api/endpoints/applications";
 import { useAuthStore } from "@/lib/auth-store";
 import { areaStops, chartAxis, chartGrid, chartLine, chartTooltip } from "@/lib/chart-theme";
 
@@ -196,7 +197,7 @@ export default function ApplicationMetricsPage({ params }: { params: Promise<{ i
                 options={RANGES.map((r) => ({ value: r, label: r }))}
                 value={range}
                 onChange={setRange}
-                right={<span className="text-[11px] text-fg-subtle">deploys marked on every chart</span>}
+                right={<span className="text-[11px] text-fg-subtle">deploys marked on every chart · load tests shaded</span>}
               />
               <div className="grid gap-3 p-3 sm:p-4 lg:grid-cols-2">
                 {SERIES.map((meta) => (
@@ -206,6 +207,7 @@ export default function ApplicationMetricsPage({ params }: { params: Promise<{ i
                     points={metrics.series[meta.key] ?? []}
                     source={metrics.sources[meta.key] ?? "none"}
                     markers={metrics.deployMarkers}
+                    loadTests={metrics.loadTestMarkers ?? []}
                   />
                 ))}
               </div>
@@ -230,13 +232,28 @@ function MetricCard({
   points,
   source,
   markers,
+  loadTests,
 }: {
   meta: SeriesMeta;
   points: MetricPoint[];
   source: "runtime" | "probe" | "none";
   markers: { id: string; at: string; version: string; status: string }[];
+  /** K6_TESTING L2 — load tests that watched this application */
+  loadTests: NonNullable<AppMetrics["loadTestMarkers"]>;
 }) {
   const data = points.map((p) => ({ time: p.time, value: p.value }));
+  // The time axis is categorical, so a band is drawn between the SAMPLES nearest
+  // a run's start and end; a run with no sample inside it is not drawn at all.
+  const bands = loadTests.flatMap((run) => {
+    const from = Date.parse(run.at);
+    // still running: the band reaches the newest sample
+    const to = run.endedAt ? Date.parse(run.endedAt) : Number.POSITIVE_INFINITY;
+    const inside = points.filter((p) => {
+      const t = Date.parse(p.time);
+      return t >= from && t <= to;
+    });
+    return inside.length > 0 ? [{ id: run.id, x1: inside[0].time, x2: inside[inside.length - 1].time }] : [];
+  });
   const measured = points.some((p) => p.value !== null);
   const last = [...points].reverse().find((p) => p.value !== null)?.value ?? null;
 
@@ -273,6 +290,10 @@ function MetricCard({
                 labelFormatter={(t) => new Date(t as string).toLocaleString()}
                 formatter={(v) => [formatValue(v as number, meta.unit), meta.title]}
               />
+              {/* K6_TESTING L2 — while a load test ran: the line moved because we pushed it */}
+              {bands.map((band) => (
+                <ReferenceArea key={band.id} x1={band.x1} x2={band.x2} fill="var(--deploy)" fillOpacity={0.08} stroke="var(--deploy)" strokeOpacity={0.25} />
+              ))}
               {/* §21 — the release that explains the shape of the line */}
               {markers.map((marker) => (
                 <ReferenceLine key={marker.id} x={marker.at} stroke="var(--deploy)" strokeOpacity={0.6} strokeDasharray="2 4" />

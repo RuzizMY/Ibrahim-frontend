@@ -78,6 +78,12 @@ function conditionLabel(c: AlertCondition | undefined): string {
   if (c.query.kind === "composite") {
     return `${c.query.op === "and" ? "all" : "any"} of ${c.query.ruleIds.length} rules firing`;
   }
+  if (c.query.kind === "loadtest") {
+    const q = c.query;
+    if (q.check === "run-failure") return `failed performance test runs in ${q.window ?? "24h"} ${c.operator} ${c.threshold}`;
+    const what = q.check === "p95" ? "p95 (ms)" : q.check === "error-rate" ? "error rate (%)" : "p95 vs baseline (%)";
+    return `latest performance test run: ${what} ${c.operator} ${c.threshold}`;
+  }
   const base = baseConditionLabel(c);
   return c.warning ? `${base} · warn ${c.operator} ${c.warning.threshold}` : base;
 }
@@ -106,6 +112,11 @@ function baseConditionLabel(c: AlertCondition): string {
 function ruleServiceId(rule: AlertRule): string | null {
   if (rule.condition?.query?.kind === "metric") return rule.condition.query.serviceId || null;
   return rule.labels?.serviceId || null;
+}
+
+/** K6_TESTING L3 — a performance test rule is edited by its own sheet. */
+function ruleIsLoadTest(rule: AlertRule): boolean {
+  return rule.condition?.query?.kind === "loadtest";
 }
 
 /** O4 — a composite rule is edited by its own sheet. */
@@ -253,6 +264,10 @@ export default function AlertsPage() {
   const startEdit = (rule: AlertRule) => {
     if (ruleIsComposite(rule)) {
       setEditing({ target: { composite: true }, rule });
+      return;
+    }
+    if (ruleIsLoadTest(rule)) {
+      setEditing({ target: { loadTest: true }, rule });
       return;
     }
     const telemetry = ruleTelemetryKind(rule);
@@ -491,6 +506,7 @@ export default function AlertsPage() {
                     rule.labels?.service ||
                     (telemetry === "logs" ? "log search" : telemetry === "traces" ? "spans" : "") ||
                     (ruleIsComposite(rule) ? "other rules" : "") ||
+                    (ruleIsLoadTest(rule) ? rule.labels?.test || "performance tests" : "") ||
                     (serviceId ? "service" : "—");
                   const busy = updateRule.isPending || deleteRule.isPending;
                   const state = rule.state?.status;
@@ -554,7 +570,7 @@ export default function AlertsPage() {
                             variant="ghost"
                             size="icon-sm"
                             title="Edit"
-                            disabled={busy || (!serviceId && !telemetry && !ruleIsComposite(rule))}
+                            disabled={busy || (!serviceId && !telemetry && !ruleIsComposite(rule) && !ruleIsLoadTest(rule))}
                             onClick={() => startEdit(rule)}
                           >
                             <Pencil className="size-3.5" />

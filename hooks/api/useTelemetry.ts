@@ -89,6 +89,19 @@ export function useLogFields() {
   });
 }
 
+/**
+ * One bounded log search — for a panel that shows "the errors inside this
+ * window" beside something else. The explorer itself searches through its
+ * Discover driver; this is not a second explorer.
+ */
+export function useLogSearch(input: LogSearchInput, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.telemetryLogSearch(input),
+    queryFn: () => api.telemetry.logs.search(input),
+    enabled,
+  });
+}
+
 export function useLogFacets(input: LogSearchInput & { size?: number }, enabled = true) {
   return useQuery({
     queryKey: queryKeys.telemetryLogFacets(input),

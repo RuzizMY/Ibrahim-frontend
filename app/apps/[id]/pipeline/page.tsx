@@ -19,6 +19,7 @@ import {
   GitBranch,
   Loader2,
   Minus,
+  Gauge,
   Plus,
   Save,
   ShieldCheck,
@@ -29,6 +30,7 @@ import { Eyebrow, FilterChips, Frame, GlowCard, Meta, Panel, Pill, StatusPill, s
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -39,6 +41,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { QueryState } from "@/components/api/QueryState";
+import { useLoadTests } from "@/hooks/api/useLoadTests";
 import { toast } from "@/components/api/toast";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { PipelineDiffList } from "@/components/apps/PipelineDiffList";
@@ -84,6 +87,8 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
   const [draft, setDraft] = useState<PipelineDefinition | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [preview, setPreview] = useState<TemplateSwitchResult | null>(null);
+  // K6_TESTING L3 — a `load-test` step names a saved test (names are unique per workspace)
+  const loadTestNames = (useLoadTests({ limit: 100 }).data?.items ?? []).map((t) => t.name);
 
   const view = pipelineQuery.data;
   const environments = appQuery.data?.environments ?? [];
@@ -217,6 +222,20 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
         : prev,
     );
   };
+
+  const addLoadTestStep = (jobId: string) =>
+    setDraft((prev) =>
+      prev
+        ? {
+            ...prev,
+            jobs: prev.jobs.map((job) =>
+              job.id === jobId
+                ? { ...job, steps: [...job.steps, { name: "Performance test", uses: "load-test", with: { test: "" } }] }
+                : job,
+            ),
+          }
+        : prev,
+    );
 
   const addStep = (jobId: string) =>
     setDraft((prev) =>
@@ -364,6 +383,13 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                         Step in {job.name}
                       </Button>
                     ))}
+                    {/* K6_TESTING L3 — a saved performance test as a gate; it goes last, after the deploy it tests */}
+                    {draft.jobs.length > 0 && (
+                      <Button variant="ghost" size="xs" onClick={() => addLoadTestStep(draft.jobs[draft.jobs.length - 1].id)}>
+                        <Gauge className="size-3" />
+                        Performance test in {draft.jobs[draft.jobs.length - 1].name}
+                      </Button>
+                    )}
                     <span className="inline-flex items-center gap-1 text-[11px] text-fg-subtle">
                       <GitBranch className="size-3" />
                       runs on {draft.triggers.push.branches.join(", ")}
@@ -579,6 +605,55 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                     </div>
                   )}
 
+                  {/* K6_TESTING L3 — which saved test gates this job */}
+                  {selectedStep.uses === "load-test" && (
+                    <div className="space-y-2">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs">Performance test</Label>
+                        <Select
+                          value={String(selectedStep.with?.test ?? "") || null}
+                          onValueChange={(v) =>
+                            updateStep(selectedJobId, selectedIndex, { with: { ...(selectedStep.with ?? {}), test: v ?? "" } })
+                          }
+                        >
+                          <SelectTrigger className="text-xs">
+                            <SelectValue placeholder={loadTestNames.length ? "Select a test" : "No performance tests yet"} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {loadTestNames.map((name) => (
+                              <SelectItem key={name} value={name} className="text-xs">
+                                {name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      {(
+                        [
+                          ["failOnRegression", "Also fail when it is slower than the test's baseline"],
+                          ["confirmProduction", "The test targets production — generate real traffic there"],
+                        ] as const
+                      ).map(([key, label]) => (
+                        <label key={key} className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <input
+                            type="checkbox"
+                            className="size-3.5 cursor-pointer rounded accent-primary"
+                            checked={selectedStep.with?.[key] === true}
+                            onChange={(e) =>
+                              updateStep(selectedJobId, selectedIndex, { with: { ...(selectedStep.with ?? {}), [key]: e.target.checked } })
+                            }
+                          />
+                          {label}
+                        </label>
+                      ))}
+                      <p className="text-[11px] text-fg-subtle">
+                        The job fails when a threshold is crossed or the run produces no result. The load comes from the
+                        test&apos;s own load generator, under its limits — nothing here can raise them. It cannot be retried:
+                        every attempt would generate the load again.
+                      </p>
+                    </div>
+                  )}
+
                   {/* PLAN_11 R2 §12 — what this scan looks at, and the bar it holds it to */}
                   {selectedStep.uses === "scan" && (
                     <div className="grid gap-3 sm:grid-cols-2">
@@ -628,6 +703,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                   {selectedStep.uses &&
                     selectedStep.uses !== "test-report" &&
                     selectedStep.uses !== "http-test" &&
+                    selectedStep.uses !== "load-test" &&
                     selectedStep.uses !== "scan" && (
                     <p className="text-xs text-muted-foreground">
                       Built-in steps are configured by the application&apos;s build settings. Change them under

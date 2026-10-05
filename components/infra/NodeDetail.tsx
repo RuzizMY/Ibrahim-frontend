@@ -43,7 +43,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useNodeCredential, useNodeMetrics, useRotateNodeCert } from "@/hooks/api/useInfra";
 import { useResourceEvents } from "@/hooks/api/useTelemetry";
-import { EVENT_KIND_LABEL, NODE_EVENT_KINDS, NODE_MARKER_EVENT_KINDS } from "@/lib/api/endpoints/telemetry";
+import { EVENT_KIND_LABEL, LOADTEST_EVENT_KINDS, NODE_EVENT_KINDS, NODE_MARKER_EVENT_KINDS } from "@/lib/api/endpoints/telemetry";
 import { isApiError } from "@/lib/api";
 import type { InfraNode, InfraRange, NodeMetric } from "@/lib/api/endpoints/infra";
 import { useLayoutStore } from "@/lib/store";
@@ -272,6 +272,9 @@ const MARKER_STROKE: Record<string, string> = {
   [NODE_EVENT_KINDS.reboot]: "var(--error)",
   [NODE_EVENT_KINDS.disconnected]: "var(--warn)",
   [NODE_EVENT_KINDS.collectorFailed]: "var(--error)",
+  // a load test is not a fault: it gets the colour a deploy does
+  [LOADTEST_EVENT_KINDS.started]: "var(--deploy)",
+  [LOADTEST_EVENT_KINDS.finished]: "var(--deploy)",
 };
 
 function markerStatus(kind: string): Status {

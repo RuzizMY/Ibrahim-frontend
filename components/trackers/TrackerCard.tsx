@@ -2,7 +2,7 @@
 
 // TRACKER_SYNC.md §6.2 — the case's tracker card: every linked record as a row,
 // plus Create and Link. The rows render the SNAPSHOT the server stored, so the card
-// draws without calling Jira; Refresh is the one action that does.
+// draws without calling the tracker; Refresh is the one action that does.
 import Link from "next/link";
 import { useState } from "react";
 import { ExternalLink, Link2, Plus, RefreshCw, Ticket, Unlink } from "lucide-react";
@@ -18,8 +18,9 @@ import {
   useUnlinkTrackerRecord,
 } from "@/hooks/api/useTrackers";
 import { timeAgo } from "@/components/support/shared";
-import { TrackerMark, TrackerStatusPill } from "./shared";
+import { RECORD_NOUN, recordNoun, TrackerMark, TrackerStatusPill } from "./shared";
 import { CreateRecordDialog, LinkRecordDialog } from "./TrackerDialogs";
+import { PostmortemRow } from "@/components/support/PostmortemDialog";
 
 function LinkRow({ caseId, link }: { caseId: string; link: TrackerLink }) {
   const refresh = useRefreshTrackerLink();
@@ -35,7 +36,7 @@ function LinkRow({ caseId, link }: { caseId: string; link: TrackerLink }) {
   };
   const onUnlink = async () => {
     const name = link.key ?? link.title;
-    if (!window.confirm(`Unlink ${name} from this case? The issue in ${link.connectorName || "the tracker"} is not changed.`)) return;
+    if (!window.confirm(`Unlink ${name} from this case? The ${RECORD_NOUN[link.provider] ?? "record"} in ${link.connectorName || "the tracker"} is not changed.`)) return;
     try {
       await unlink.mutateAsync({ caseId, linkId: link.id });
     } catch (err) {
@@ -47,18 +48,33 @@ function LinkRow({ caseId, link }: { caseId: string; link: TrackerLink }) {
     <div className="group rounded-md px-1 py-1.5 transition-colors hover:bg-elev-3">
       <div className="flex items-center gap-2">
         <TrackerMark provider={link.provider} />
-        <a
-          href={link.url}
-          target="_blank"
-          rel="noreferrer"
-          className="shrink-0 text-xs font-medium tabular-nums text-foreground hover:underline"
-          title={`Open in ${link.connectorName}`}
-        >
-          {link.key ?? "record"}
-        </a>
-        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={link.title}>
-          {link.title}
-        </span>
+        {/* a Notion row may have no display key — then the title is the link */}
+        {link.key ? (
+          <>
+            <a
+              href={link.url}
+              target="_blank"
+              rel="noreferrer"
+              className="shrink-0 text-xs font-medium tabular-nums text-foreground hover:underline"
+              title={`Open in ${link.connectorName}`}
+            >
+              {link.key}
+            </a>
+            <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={link.title}>
+              {link.title}
+            </span>
+          </>
+        ) : (
+          <a
+            href={link.url}
+            target="_blank"
+            rel="noreferrer"
+            className="min-w-0 flex-1 truncate text-xs font-medium text-foreground hover:underline"
+            title={link.title}
+          >
+            {link.title || "record"}
+          </a>
+        )}
         <TrackerStatusPill status={link.status} category={link.statusCategory} />
       </div>
       <div className="mt-0.5 flex items-center justify-between gap-2 pl-5.5">
@@ -107,6 +123,7 @@ export function TrackerCard({ caseId, caseTitle }: { caseId: string; caseTitle: 
 
   const items = links.data?.items ?? [];
   const available = connectors.data?.items ?? [];
+  const noun = recordNoun(available.map((c) => c.provider));
 
   return (
     <Panel title="Trackers" icon={<Ticket />} meta={items.length > 0 ? `${items.length} linked` : undefined}>
@@ -119,24 +136,24 @@ export function TrackerCard({ caseId, caseTitle }: { caseId: string; caseTitle: 
           </div>
         ) : available.length > 0 ? (
           <p className="text-[13px] text-muted-foreground">
-            Open an issue for the engineering side of this case, or link one that already exists.
+            Open {noun === "issue" ? "an issue" : `a ${noun}`} for the engineering side of this case, or link one that already exists.
           </p>
         ) : null}
 
         {connectors.isSuccess && available.length === 0 ? (
           <p className="text-[13px] text-muted-foreground">
-            No issue tracker is connected.{" "}
+            No tracker is connected.{" "}
             <Link href="/settings?tab=trackers" className="text-foreground underline-offset-2 hover:underline">
-              Connect Jira in Settings
+              Connect Jira, Notion or ClickUp in Settings
             </Link>{" "}
-            to open issues from cases.
+            to open records from cases.
           </p>
         ) : (
           available.length > 0 && (
             <div className="flex gap-2">
               <Button size="sm" variant="outline" className="flex-1 gap-1.5" onClick={() => setDialog("create")}>
                 <Plus className="size-3.5" />
-                Create issue
+                Create {noun}
               </Button>
               <Button size="sm" variant="outline" className="flex-1 gap-1.5" onClick={() => setDialog("link")}>
                 <Link2 className="size-3.5" />
@@ -146,6 +163,8 @@ export function TrackerCard({ caseId, caseTitle }: { caseId: string; caseTitle: 
           )
         )}
       </div>
+
+      <PostmortemRow caseId={caseId} />
 
       {/* mounted only while open: each opening starts fresh from the connector defaults */}
       {dialog === "create" && (

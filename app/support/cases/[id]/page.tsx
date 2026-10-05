@@ -619,7 +619,7 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
                   </div>
                 </Panel>
 
-                {/* TRACKER_SYNC.md — Jira issues opened from or linked to this case */}
+                {/* TRACKER_SYNC.md — tracker records (Jira issues, Notion rows, ClickUp tasks) opened from or linked to this case */}
                 <TrackerCard caseId={id} caseTitle={c.title} />
 
                 {/* Phase 5 — workflow runs on this case + run-by-hand */}

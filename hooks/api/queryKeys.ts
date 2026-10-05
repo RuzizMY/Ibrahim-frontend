@@ -28,6 +28,16 @@ export const queryKeys = {
   dataSource: (id: string) => wsKey("data-sources", id),
 
   savedSearches: (args?: object) => wsKey("saved-searches", args),
+  // K6_TESTING L0 — performance tests, runs and load generator hosts
+  loadTests: (args?: object) => wsKey("load-tests", args),
+  loadTest: (id: string) => wsKey("load-tests", id),
+  loadTestRuns: (args?: object) => wsKey("load-test-runs", args),
+  loadTestRun: (id: string) => wsKey("load-test-runs", id),
+  loadTestRunners: () => wsKey("load-test-runners"),
+  loadTestLimits: () => wsKey("load-test-limits"),
+  loadTestTargets: () => wsKey("load-test-targets"),
+  loadTestTargetCheck: (baseUrl: string) => wsKey("load-test-targets", "check", baseUrl),
+
   sqlScripts: (args?: object) => wsKey("sql-scripts", args),
   sqlScript: (id: string) => wsKey("sql-scripts", id),
   datasets: (args?: object) => wsKey("datasets", args),
@@ -323,6 +333,7 @@ export const queryKeys = {
   // PLAN_7 T2/T3 — the platform's own log and trace store
   telemetryLogFields: () => wsKey("telemetry-log-fields"),
   telemetryLogFacets: (args?: object) => wsKey("telemetry-log-facets", args),
+  telemetryLogSearch: (args?: object) => wsKey("telemetry-log-search", args),
   telemetryTraces: (args?: object) => wsKey("telemetry-traces", args),
   telemetryTrace: (traceId: string) => wsKey("telemetry-traces", traceId),
   telemetryTraceLogs: (traceId: string, spanId?: string) =>
@@ -402,5 +413,8 @@ export const queryKeys = {
   trackerTargets: (connectorId: string, q?: string) => wsKey("tracker-targets", connectorId, q ?? ""),
   trackerDescribe: (connectorId: string, partial: object) => wsKey("tracker-describe", connectorId, partial),
   trackerSearch: (connectorId: string, q: string, advanced: boolean) => wsKey("tracker-search", connectorId, q, advanced),
+  supportCasePostmortem: (id: string) => wsKey("support-cases", id, "postmortem"),
+  supportCasePostmortemPreview: (id: string, connectorId: string) => wsKey("support-cases", id, "postmortem-preview", connectorId),
+  trackerSync: (connectorId: string) => wsKey("tracker-sync", connectorId),
   supportCaseTrackers: (id: string) => wsKey("support-cases", id, "trackers"),
 };

@@ -700,6 +700,8 @@ export interface AppMetrics {
   monitoredServiceId: string | null;
   /** deploys inside the window — the annotations that explain a spike */
   deployMarkers: { id: string; at: string; version: string; status: string }[];
+  /** K6_TESTING L2 — load tests that watched this application inside the window */
+  loadTestMarkers?: { id: string; at: string; endedAt: string | null; name: string; number: number; status: string }[];
 }
 
 export interface InfrastructureSummary {

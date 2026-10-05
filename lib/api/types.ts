@@ -35,7 +35,9 @@ export type ConnectorType =
   | "teams"
   | "pagerduty"
   | "apache_fineract"
-  | "jira";
+  | "jira"
+  | "notion"
+  | "clickup";
 
 export type SourceStatus = "connected" | "error" | "unknown";
 

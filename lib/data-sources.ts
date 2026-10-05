@@ -21,7 +21,9 @@ export type ConnectorType =
   | "teams"
   | "pagerduty"
   | "apache_fineract"
-  | "jira";
+  | "jira"
+  | "notion"
+  | "clickup";
 
 /** Integrations are grouped by what they do, not by vendor. */
 export type ConnectorCategory = "data" | "notification" | "tracker";
@@ -143,6 +145,35 @@ export const DEFAULT_FORMS: Record<ConnectorType, FormValues> = {
     priorityP3: "",
     priorityP4: "",
   },
+  // NOTION.md §4 — one Notion internal integration. It reaches only what was shared
+  // with it. priorityP1..P4 are option NAMES of the tracker's priority property;
+  // `roles` (which property plays which role) is edited from the Create dialog,
+  // against the live schema, so it has no field here.
+  notion: {
+    integrationToken: "",
+    defaultDataSourceId: "",
+    // NOTION.md §8 — where a postmortem is published, and what it may include
+    postmortemParent: "",
+    postmortemParentKind: "page",
+    postmortemIncludeNotes: "false",
+    postmortemIncludeCustomer: "false",
+    priorityP1: "",
+    priorityP2: "",
+    priorityP3: "",
+    priorityP4: "",
+  },
+  // CLICKUP.md §3 — one ClickUp workspace. `teamId` can stay blank while the token
+  // sees exactly one. priorityP1..P4 are ClickUp's fixed ids (1 Urgent … 4 Low);
+  // blank = P1→1 … P4→4. `caseLinkFields` is edited from the Create dialog.
+  clickup: {
+    apiToken: "",
+    teamId: "",
+    defaultListId: "",
+    priorityP1: "",
+    priorityP2: "",
+    priorityP3: "",
+    priorityP4: "",
+  },
 };
 
 /** Which tab a connector lives under in /settings. */
@@ -166,6 +197,8 @@ export const CONNECTOR_CATEGORY: Record<ConnectorType, ConnectorCategory> = {
   pagerduty: "notification",
   apache_fineract: "data",
   jira: "tracker",
+  notion: "tracker",
+  clickup: "tracker",
 };
 
 export const seedDataSources: DataSourceEntry[] = [

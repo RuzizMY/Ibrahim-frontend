@@ -66,6 +66,7 @@ import {
   FlaskConical,
   CalendarClock,
   BookMarked,
+  Gauge,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -252,6 +253,13 @@ const NAV_SECTIONS: NavGroup[] = [
       // DATADOG_IMPLT_2 O7 — ibrahim-events: alerts, deploys, audit and the agent lifecycle
       { href: "/events", label: "Events", icon: CalendarClock },
       { href: "/alerts", label: "Alerts", icon: Bell },
+      // K6_TESTING L0 — load tests run from a Docker host the workspace chooses
+      {
+        href: "/performance",
+        label: "Performance",
+        icon: Gauge,
+        match: (p) => p === "/performance" || p.startsWith("/performance/"),
+      },
       // DATADOG_IMPLT_2 O4 — support cases of type incident, opened by alert rules or by hand
       { href: "/incidents", label: "Incidents", icon: Siren },
     ],

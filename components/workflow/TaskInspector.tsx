@@ -24,12 +24,15 @@ import { useDatasets } from "@/hooks/api/useDatasets";
 import { useDashboards } from "@/hooks/api/useDashboards";
 import Link from "next/link";
 import { useInfraNodes } from "@/hooks/api/useInfra";
+import { useLoadTests } from "@/hooks/api/useLoadTests";
 import { useModelProviders, useModels } from "@/hooks/api/useModels";
 import { useSavedSearches } from "@/hooks/api/useSavedSearches";
 import { DUAL_CONTROL_ACTIONS } from "@/lib/api/endpoints/infra";
 import {
   SUPPORT_ACTION_OPS,
   SUPPORT_AI_ACTION_OPS,
+  TRACKER_ACTION_OPS,
+  type TrackerActionOp,
   WORKFLOW_NODE_COMMAND_ACTIONS,
 } from "@/lib/api/endpoints/workflows";
 import { cn } from "@/lib/utils";
@@ -88,9 +91,30 @@ const ACTION_TYPES: WorkflowAction["type"][] = [
   "support",
   // PLAN_10 — ask the case AI (analysis only)
   "support_ai",
+  // TRACKER_SYNC §6.4 — open, link, comment on or move a case's tracker records
+  "tracker",
   // PLAN_12 D6 — mail a dashboard's numbers on a schedule
   "report",
+  // K6_TESTING L3 — run a saved performance test (a scheduled test is this + a cron trigger)
+  "loadtest",
 ];
+
+const TRACKER_SOURCE_TYPES = ["jira", "notion", "clickup"];
+const TRACKER_OP_LABEL: Record<TrackerActionOp, string> = {
+  create: "Open a record",
+  comment: "Comment on linked records",
+  set_status: "Set the record's status",
+  link: "Link an existing record",
+  publish_postmortem: "Publish the postmortem (Notion)",
+};
+const TRACKER_OP_NOTE: Record<TrackerActionOp, string> = {
+  create:
+    "Opens one record in the connector's default target and links it to the case. Running again for the same case finds that record instead of opening a second.",
+  comment: "Posted as the connector's account, marked as coming from this workflow. It is not pulled back as a note.",
+  set_status: "Sets the tracker's status directly. To mirror the case's own status instead, map it on the connector — no workflow needed.",
+  link: "Attaches a record that already exists. Nothing in the tracker is changed.",
+  publish_postmortem: "Writes the case up as a Notion page, or updates the page it already published. The connector needs a postmortem destination.",
+};
 
 /** Deprecated in favour of the `support_ai` action; hidden unless already set. */
 const LEGACY_SUPPORT_OPS: SupportActionOp[] = ["ai_triage", "ai_summarize"];
@@ -2493,6 +2517,8 @@ function ActionConfig({
         </>
       )}
 
+      {action.type === "loadtest" && <LoadTestActionFields action={action} onAction={onAction} />}
+
       {action.type === "report" && (
         <>
           <SelectField
@@ -2555,6 +2581,59 @@ function ActionConfig({
         </>
       )}
 
+      {action.type === "tracker" && (
+        <>
+          <SelectField
+            label="Operation"
+            value={action.op}
+            options={TRACKER_ACTION_OPS.map((op) => ({ value: op, label: TRACKER_OP_LABEL[op] }))}
+            onChange={(v) => onAction({ ...action, op: (v as TrackerActionOp) ?? "create" })}
+          />
+          <Field
+            label="Case"
+            value={action.caseId}
+            hint="A case id or SUP-n key. On a support trigger, {{ctx.caseId}} is the case that fired the run."
+            onChange={(v) => onAction({ ...action, caseId: v })}
+          />
+          <SelectField
+            label="Tracker"
+            value={action.sourceId}
+            options={[
+              // comment and set_status may act on whatever is linked; the others need to know where
+              ...(action.op === "comment" || action.op === "set_status" ? [{ value: "", label: "Every record linked to the case" }] : []),
+              ...sources
+                .filter((s) => (action.op === "publish_postmortem" ? s.type === "notion" : TRACKER_SOURCE_TYPES.includes(s.type)))
+                .map((s) => ({ value: s.id, label: s.name })),
+            ]}
+            placeholder={action.op === "publish_postmortem" ? "Select a Notion connection" : "Select a tracker"}
+            onChange={(v) => onAction({ ...action, sourceId: v ?? "" })}
+          />
+          {action.op === "set_status" && (
+            <Field
+              label="Status in the tracker"
+              value={action.status ?? ""}
+              hint="The tracker's own status, by name — e.g. In Progress. A record that has no such status is skipped and the case timeline says so."
+              onChange={(v) => onAction({ ...action, status: v || undefined })}
+            />
+          )}
+          {action.op !== "set_status" && action.op !== "publish_postmortem" && (
+            <TextField
+              label={action.op === "comment" ? "Comment" : action.op === "link" ? "Record to link" : "Title"}
+              value={action.template ?? ""}
+              onChange={(v) => onAction({ ...action, template: v })}
+              hint={
+                action.op === "link"
+                  ? "A key, id or link — or a template that renders one."
+                  : action.op === "create"
+                    ? "Blank uses the case title. Templates: {{ctx.title}}, {{ctx.caseKey}}"
+                    : "Templates: {{ctx.title}}, {{ctx.priority}}, {{ctx.caseKey}}, {{workflow.name}}"
+              }
+            />
+          )}
+          <p className="text-[11px] text-fg-subtle">{TRACKER_OP_NOTE[action.op]}</p>
+        </>
+      )}
+
       {action.type === "support_ai" && (
         <>
           <SelectField
@@ -2591,6 +2670,57 @@ function ActionConfig({
   );
 }
 
+/**
+ * K6_TESTING L3 — the test to run and whether the task waits for its verdict.
+ * A component of its own so the test list is only fetched when this action is
+ * the one being edited.
+ */
+function LoadTestActionFields({
+  action,
+  onAction,
+}: {
+  action: Extract<WorkflowAction, { type: "loadtest" }>;
+  onAction: (action: WorkflowAction) => void;
+}) {
+  const tests = useLoadTests({ limit: 100 }).data?.items ?? [];
+  const picked = tests.find((t) => t.id === action.testId);
+  const production = picked?.definition.environment === "production";
+  const wait = action.wait !== false;
+  const check = (label: string, checked: boolean, onChange: (next: boolean) => void) => (
+    <label className="flex items-center gap-2 text-xs text-muted-foreground">
+      <input type="checkbox" className="size-3.5 cursor-pointer rounded accent-primary" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      {label}
+    </label>
+  );
+  return (
+    <>
+      <SelectField
+        label="Performance test"
+        value={action.testId}
+        options={tests.map((t) => ({ value: t.id, label: t.name }))}
+        placeholder={tests.length ? "Select a test" : "No performance tests yet"}
+        onChange={(v) => onAction({ ...action, testId: v ?? "" })}
+      />
+      {check("Wait for the result, and fail this task when a threshold is crossed", wait, (next) =>
+        onAction({ ...action, wait: next, failOnRegression: next ? action.failOnRegression : false }),
+      )}
+      {wait &&
+        check("Also fail when it is slower than the test's baseline", action.failOnRegression === true, (next) =>
+          onAction({ ...action, failOnRegression: next }),
+        )}
+      {production &&
+        check("This test targets production — generate real traffic there", action.confirmProduction === true, (next) =>
+          onAction({ ...action, confirmProduction: next }),
+        )}
+      <p className="text-[11px] text-fg-subtle">
+        Runs as this workflow&apos;s author, under the same limits and approved-target rule as the Run button. With a schedule
+        trigger this is a scheduled test. {wait ? "The task holds a worker for as long as the test runs." : "The task ends as soon as the run is queued; its result is on the run page."}{" "}
+        A dry run starts nothing.
+      </p>
+    </>
+  );
+}
+
 function blankAction(type: WorkflowAction["type"]): WorkflowAction {
   switch (type) {
     case "slack":
@@ -2611,8 +2741,12 @@ function blankAction(type: WorkflowAction["type"]): WorkflowAction {
       return { type: "support", op: "add_note", caseId: "{{ctx.caseId}}", template: "" };
     case "support_ai":
       return { type: "support_ai", op: "triage", caseId: "{{ctx.caseId}}" };
+    case "tracker":
+      return { type: "tracker", op: "create", caseId: "{{ctx.caseId}}", sourceId: "", template: "" };
     case "report":
       return { type: "report", dashboardId: "", channels: [], subject: "{{workflow.name}}", template: "" };
+    case "loadtest":
+      return { type: "loadtest", testId: "", wait: true, failOnRegression: false, confirmProduction: false };
     case "webhook":
     default:
       return { type: "webhook", url: "", method: "POST", bodyTemplate: "" };
