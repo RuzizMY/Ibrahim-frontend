@@ -90,6 +90,7 @@ import {
   useCreateDeployService,
   useUpdateDeployService,
   useCreateDeployTarget,
+  useDeleteDeployTarget,
   useCreateSecretGroup,
   useDeleteSecretKey,
   useDeployServices,
@@ -809,6 +810,7 @@ export function TargetsTab() {
   const test = useTestDeployTarget();
   const setDefault = useSetDefaultTarget();
   const createTarget = useCreateDeployTarget();
+  const deleteTarget = useDeleteDeployTarget();
   const targets = query.data?.items ?? [];
 
   const [testingId, setTestingId] = useState<string | null>(null);
@@ -836,6 +838,17 @@ export function TargetsTab() {
       toast.success(`New applications now deploy to ${t.name}`);
     } catch (err) {
       toast.error(isApiError(err) ? err.message : "Could not set the default");
+    }
+  }
+
+  async function handleDelete(t: DeployTarget) {
+    if (!window.confirm(`Delete deploy target "${t.name}"? Its stored credential is removed too.`)) return;
+    try {
+      await deleteTarget.mutateAsync(t.id);
+      toast.success(`Deleted ${t.name}`);
+    } catch (err) {
+      // 409 target_in_use — the message names what still points at it
+      toast.error(isApiError(err) ? err.message : "Could not delete the target");
     }
   }
 
@@ -974,6 +987,17 @@ export function TargetsTab() {
                       >
                         <ServerCog className="h-3.5 w-3.5" />
                         Test
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label={`Delete ${t.name}`}
+                        title="Delete target"
+                        className="text-fg-subtle hover:text-error"
+                        disabled={deleteTarget.isPending}
+                        onClick={() => handleDelete(t)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </div>
                   </TableCell>

@@ -26,6 +26,15 @@ export function useCreateDeployTarget() {
   });
 }
 
+/** Refused with `target_in_use` (409) while a service, environment or cluster still names it. */
+export function useDeleteDeployTarget() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.deployments.targets.remove(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["deploy-targets"] }),
+  });
+}
+
 export function useTestDeployTarget() {
   return useMutation({ mutationFn: (id: string) => api.deployments.targets.test(id) });
 }
