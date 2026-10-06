@@ -184,6 +184,7 @@ export const queryKeys = {
     wsKey("applications", id, "vars", envId, "diff", fromEnvId),
   // PLAN_6 A5 — domains and scaling
   applicationDomains: (id: string) => wsKey("applications", id, "domains"),
+  applicationDomainDetect: (id: string, domain: string) => wsKey("applications", id, "domains", "detect", domain),
   applicationScaling: (id: string, envId?: string) => wsKey("applications", id, "scaling", envId),
   // PLAN_6 A6 — app metrics and the workspace infrastructure rollup
   applicationMetrics: (id: string, args?: object) => wsKey("applications", id, "metrics", args),

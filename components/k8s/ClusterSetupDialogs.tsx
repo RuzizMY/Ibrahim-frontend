@@ -58,6 +58,157 @@ function Choice({
   );
 }
 
+// ---- Entry point: where app domains point --------------------------------------
+
+const ADDRESS_PATTERN =
+  /^((25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}|([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]{2,63})$/i;
+
+/**
+ * Two ways a cluster gets a front door. Stating an address writes nothing to the
+ * cluster — it is stored on the deploy target and read when a domain is added.
+ * Letting the cluster create one is a Helm upgrade, reviewed like any other.
+ */
+export function EntryPointDialog({
+  setup,
+  saving,
+  planning,
+  onClose,
+  onAddress,
+  onLoadBalancer,
+}: {
+  setup: ClusterSetup;
+  saving: boolean;
+  planning: boolean;
+  onClose: () => void;
+  onAddress: (address: string) => void | Promise<void>;
+  onLoadBalancer: () => void | Promise<void>;
+}) {
+  const stated = setup.routing.entryAddress ?? "";
+  const services = setup.controller?.services ?? [];
+  const lb = services.find((s) => s.type === "LoadBalancer");
+  const [mode, setMode] = useState<"address" | "cluster">("address");
+  const [address, setAddress] = useState(stated);
+
+  const cleaned = address.trim().replace(/\.$/, "");
+  const invalid = cleaned !== "" && !ADDRESS_PATTERN.test(cleaned);
+  const looksLikeUrl = /:\/\/|\//.test(address);
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Where app domains point</DialogTitle>
+          <DialogDescription>
+            When you add a domain to an app, its DNS record points at this cluster&apos;s front door. This is how
+            the platform learns where that is.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="max-h-[66vh] space-y-4 overflow-y-auto pr-1">
+          <div className="space-y-1.5 rounded-lg border border-border bg-elev-2 px-3 py-2.5 text-xs">
+            <p className="text-fg-subtle">On the cluster now</p>
+            {services.length === 0 ? (
+              <p className="text-muted-foreground">The controller has no Service.</p>
+            ) : (
+              services.map((s) => (
+                <p key={s.name} className="flex flex-wrap items-center gap-2 text-foreground">
+                  <span>{s.name}</span>
+                  <StatusPill status={s.type === "LoadBalancer" ? (s.externalAddress ? "ok" : "warn") : "info"}>
+                    {s.type}
+                  </StatusPill>
+                  <span className="break-all text-muted-foreground">
+                    {s.type === "LoadBalancer" ? (s.externalAddress ?? "address pending") : "no public address of its own"}
+                  </span>
+                </p>
+              ))
+            )}
+            {setup.controller?.usesHostPort && (
+              <p className="text-muted-foreground">It also listens on ports 80 and 443 of its servers.</p>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <Choice
+              selected={mode === "address"}
+              onSelect={() => setMode("address")}
+              title="I have a load balancer or a fixed IP"
+            >
+              You made it yourself (for example in the AWS console) and it forwards ports 80 and 443 to this
+              cluster. Nothing is changed on the cluster.
+            </Choice>
+            <Choice
+              selected={mode === "cluster"}
+              onSelect={() => setMode("cluster")}
+              title="Let the cluster create a load balancer"
+            >
+              The controller&apos;s Service becomes a LoadBalancer and your cloud makes one for it. The address
+              is then read automatically.
+            </Choice>
+          </div>
+
+          {mode === "address" ? (
+            <div className="space-y-1.5">
+              <Label className="text-xs text-foreground">Public address</Label>
+              <Input
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="my-lb-123456.ap-southeast-1.elb.amazonaws.com"
+                className="text-xs"
+              />
+              <p className="text-[11px] text-fg-subtle">
+                A load balancer&apos;s DNS name, or an IP address. A name becomes a CNAME record, an IP an A
+                record. Leave empty to go back to what the cluster reports
+                {lb?.externalAddress ? ` (${lb.externalAddress})` : ""}.
+              </p>
+              {invalid && (
+                <p className="text-[11px] text-error">
+                  {looksLikeUrl
+                    ? "Only the name or IP — no http://, port or path."
+                    : "That is not an IP address or a hostname."}
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <Notice tone="info">
+                No AWS key is given to this platform. The cluster itself asks AWS for the load balancer, so the
+                permission belongs on the cluster&apos;s servers (an IAM role), and only on clusters you run
+                yourself — EKS, GKE, AKS and DigitalOcean have it built in.
+              </Notice>
+              {setup.controller?.kind !== "traefik" && (
+                <Notice tone="warn">
+                  This is available for Traefik installed as a Helm release. For another controller, change its
+                  Service from the Helm tab.
+                </Notice>
+              )}
+              <p className="text-[11px] text-fg-subtle">
+                Next you review the exact change as a Helm upgrade. Nothing is written until you apply it.
+              </p>
+            </div>
+          )}
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          {mode === "address" ? (
+            <Button disabled={invalid || saving || cleaned === stated} onClick={() => void onAddress(cleaned)}>
+              {saving && <Loader2 className="size-3.5 animate-spin" />}
+              {cleaned === "" && stated ? "Use what the cluster reports" : "Save address"}
+            </Button>
+          ) : (
+            <Button disabled={planning} onClick={() => void onLoadBalancer()}>
+              {planning && <Loader2 className="size-3.5 animate-spin" />}
+              Review the change
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // ---- Traefik (CS2) -----------------------------------------------------------
 
 export interface TraefikAnswers {

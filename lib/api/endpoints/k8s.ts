@@ -670,7 +670,7 @@ export interface HelmReleaseOutcome {
 // ---- §28 cluster setup -----------------------------------------------------
 
 export type SetupCheckStatus = "ok" | "warn" | "fail" | "unknown";
-export type SetupFixId = "namespace" | "traefik" | "https" | "pull-secret";
+export type SetupFixId = "namespace" | "traefik" | "https" | "pull-secret" | "entry";
 export type TlsMode = "acme" | "external" | "certificate" | "none";
 
 export interface SetupCheck {
@@ -689,6 +689,8 @@ export interface TargetRouting {
   ingressClass: string;
   tlsMode: TlsMode;
   clusterIssuer: string;
+  /** the public address app domains point at, when stated; "" = what the cluster reports */
+  entryAddress?: string;
   source: { ingressClass: "target" | "env" | "none"; tls: "target" | "env" | "none" };
 }
 
@@ -708,7 +710,12 @@ export interface ClusterSetup {
   routing: TargetRouting;
   nodes: SetupNode[];
   ingressClasses: Array<{ name: string; controller: string; isDefault: boolean }>;
-  controller: { kind: "traefik" | "ingress-nginx"; namespace: string } | null;
+  controller: {
+    kind: "traefik" | "ingress-nginx";
+    namespace: string;
+    usesHostPort?: boolean;
+    services?: Array<{ name: string; type: string; externalAddress: string | null }>;
+  } | null;
   certManagerInstalled: boolean;
   addons: {
     traefik: { chart: string; version: string; ingressClass: string };
@@ -721,6 +728,7 @@ export type SetupFixInput =
   | { fix: "pull-secret" }
   | { fix: "traefik"; nodes: string[]; exposure: "hostPort" | "loadBalancer"; address?: string }
   | { fix: "cert-manager" }
+  | { fix: "entry-loadbalancer" }
   | { fix: "cluster-issuer"; email: string; staging?: boolean }
   | { fix: "certificate"; certificate: string; privateKey: string; dryRun?: boolean; expected?: Record<string, string> };
 
@@ -746,11 +754,22 @@ export type SetupFixPlan =
       values: string;
       warnings: string[];
     }
+  | {
+      kind: "helm-upgrade";
+      title: string;
+      releaseName: string;
+      namespace: string;
+      source: HelmChartSource | null;
+      values: string;
+      warnings: string[];
+    }
   | { kind: "done"; message: string }
   | { kind: "applied"; certificate: CertificateInfo; secret: { namespace: string; name: string }; result: ApplyResult };
 
 export interface SetupRoutingInput {
   ingressClass?: string;
+  /** "" clears it, back to what the cluster reports */
+  entryAddress?: string;
   tls?: { mode: TlsMode; clusterIssuer?: string };
 }
 

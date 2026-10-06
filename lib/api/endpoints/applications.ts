@@ -602,10 +602,21 @@ export interface AppDomain {
   createdAt: string;
 }
 
+/** Which connected DNS provider holds a hostname — looked up, so nobody has to pick. */
+export interface DnsDetection {
+  provider: DomainProvider;
+  cloudAccountId: string | null;
+  accountName: string | null;
+  zone: string | null;
+  /** connected accounts that could not be asked */
+  unreadable: Array<{ name: string; reason: string }>;
+}
+
 export interface CreateDomainInput {
   domain: string;
   environmentId?: string;
-  provider?: DomainProvider;
+  /** `auto` = the server publishes the record when a connected account holds the zone */
+  provider?: DomainProvider | "auto";
   /** required when the provider publishes the record for the user */
   cloudAccountId?: string | null;
 }
@@ -1035,6 +1046,9 @@ export const applications = {
   domains: {
     list: (id: string) => get<{ items: AppDomain[] }>(`/applications/${id}/domains`),
     create: (id: string, body: CreateDomainInput) => post<AppDomain>(`/applications/${id}/domains`, { body }),
+    /** Reads only: which connected account, if any, can publish the record for this name. */
+    detect: (id: string, domain: string) =>
+      get<DnsDetection>(`/applications/${id}/domains/detect`, { query: { domain } }),
     /** "Check now" — the same check the background sweep runs */
     verify: (id: string, domainId: string) =>
       post<AppDomain>(`/applications/${id}/domains/${domainId}/verify`, { body: {} }),

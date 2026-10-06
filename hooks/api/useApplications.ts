@@ -420,6 +420,17 @@ export function useAppDomains(id: string | null | undefined) {
   });
 }
 
+/** Which connected DNS provider holds this name. Asked only for something shaped like a hostname. */
+export function useDetectAppDomain(id: string, domain: string) {
+  return useQuery({
+    queryKey: queryKeys.applicationDomainDetect(id, domain),
+    queryFn: () => api.applications.domains.detect(id, domain),
+    enabled: !!id && !!domain,
+    staleTime: 60_000,
+    retry: false,
+  });
+}
+
 export function useCreateAppDomain() {
   const qc = useQueryClient();
   return useMutation({

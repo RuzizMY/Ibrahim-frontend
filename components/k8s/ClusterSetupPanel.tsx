@@ -27,7 +27,7 @@ import type { ClusterSetup, SetupCheck, SetupCheckStatus, SetupFixPlan } from "@
 
 import { ApplyManifestDialog, type OpenObjectTarget } from "./ApplyManifestDialog";
 import { HelmReleaseDialog, type HelmInstallPreset } from "./HelmReleaseDialog";
-import { HttpsSetupDialog, TraefikSetupDialog } from "./ClusterSetupDialogs";
+import { EntryPointDialog, HttpsSetupDialog, TraefikSetupDialog } from "./ClusterSetupDialogs";
 import { Notice } from "./shared";
 
 const TONE: Record<SetupCheckStatus, Status> = { ok: "ok", warn: "warn", fail: "error", unknown: "neutral" };
@@ -36,7 +36,8 @@ const WORD: Record<SetupCheckStatus, string> = { ok: "ready", warn: "check", fai
 /** What a plan opens, and what is stored on the target once it has been applied. */
 type Pending =
   | { kind: "manifest"; plan: Extract<SetupFixPlan, { kind: "manifest" }>; after?: () => Promise<unknown> }
-  | { kind: "helm"; plan: Extract<SetupFixPlan, { kind: "helm" }>; after?: () => Promise<unknown> };
+  | { kind: "helm"; plan: Extract<SetupFixPlan, { kind: "helm" }>; after?: () => Promise<unknown> }
+  | { kind: "helm-upgrade"; plan: Extract<SetupFixPlan, { kind: "helm-upgrade" }>; after?: () => Promise<unknown> };
 
 const errorText = (err: unknown): string => (isApiError(err) ? err.message : "The request failed");
 
@@ -56,7 +57,7 @@ export function ClusterSetupPanel({
   const routing = useClusterSetupRouting(clusterId);
 
   const [pending, setPending] = useState<Pending | null>(null);
-  const [dialog, setDialog] = useState<"traefik" | "https" | null>(null);
+  const [dialog, setDialog] = useState<"traefik" | "https" | "entry" | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   const data = setup.data;
@@ -70,6 +71,7 @@ export function ClusterSetupPanel({
       const result = await fix.mutateAsync(input);
       if (result.kind === "manifest") setPending({ kind: "manifest", plan: result, after });
       else if (result.kind === "helm") setPending({ kind: "helm", plan: result, after });
+      else if (result.kind === "helm-upgrade") setPending({ kind: "helm-upgrade", plan: result, after });
       else if (result.kind === "done") toast.success(result.message);
       return true;
     } catch (err) {
@@ -91,6 +93,7 @@ export function ClusterSetupPanel({
     if (!check.fix) return;
     if (check.fix.id === "traefik") return setDialog("traefik");
     if (check.fix.id === "https") return setDialog("https");
+    if (check.fix.id === "entry") return setDialog("entry");
     setBusy(check.id);
     await plan({ fix: check.fix.id });
     setBusy(null);
@@ -208,6 +211,29 @@ export function ClusterSetupPanel({
         />
       )}
 
+      {data && dialog === "entry" && (
+        <EntryPointDialog
+          setup={data}
+          saving={routing.isPending}
+          planning={fix.isPending}
+          onClose={() => setDialog(null)}
+          onAddress={async (address) => {
+            try {
+              await routing.mutateAsync({ entryAddress: address });
+              toast.success(
+                address ? `App domains now point at ${address}` : "App domains follow what the cluster reports",
+              );
+              setDialog(null);
+            } catch (err) {
+              toast.error(errorText(err), "Could not save the address");
+            }
+          }}
+          onLoadBalancer={async () => {
+            if (await plan({ fix: "entry-loadbalancer" })) setDialog(null);
+          }}
+        />
+      )}
+
       {data && dialog === "https" && (
         <HttpsSetupDialog
           clusterId={clusterId}
@@ -246,12 +272,24 @@ export function ClusterSetupPanel({
 
       <HelmReleaseDialog
         clusterId={clusterId}
-        target={pending?.kind === "helm" ? { op: "install", preset: preset(pending.plan) } : null}
+        target={
+          pending?.kind === "helm"
+            ? { op: "install", preset: preset(pending.plan) }
+            : pending?.kind === "helm-upgrade"
+              ? {
+                  op: "upgrade",
+                  name: pending.plan.releaseName,
+                  namespace: pending.plan.namespace,
+                  source: pending.plan.source,
+                  values: pending.plan.values,
+                }
+              : null
+        }
         namespaces={namespaces}
         onClose={() => setPending(null)}
         onOpenObject={onOpenObject}
         onApplied={() => void applied()}
-        notes={pending?.kind === "helm" ? pending.plan.warnings : undefined}
+        notes={pending?.kind === "helm" || pending?.kind === "helm-upgrade" ? pending.plan.warnings : undefined}
       />
     </>
   );

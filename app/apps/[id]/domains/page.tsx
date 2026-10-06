@@ -12,7 +12,7 @@
 // is not installed the page says exactly that instead of showing a pending spinner
 // forever.
 
-import { use, useState } from "react";
+import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -40,11 +40,11 @@ import {
   useApplication,
   useCreateAppDomain,
   useDeleteAppDomain,
+  useDetectAppDomain,
   useVerifyAppDomain,
 } from "@/hooks/api/useApplications";
-import { useCloudAccounts } from "@/hooks/api/useCloudAccounts";
 import { isApiError } from "@/lib/api";
-import type { AcmeState, AppDomain, DomainProvider, DomainStatus } from "@/lib/api/endpoints/applications";
+import type { AcmeState, AppDomain, DomainStatus } from "@/lib/api/endpoints/applications";
 import { ChangeDomain } from "@/components/apps/AppDomainsCard";
 import { cn } from "@/lib/utils";
 
@@ -120,6 +120,11 @@ export default function ApplicationDomainsPage({ params }: { params: Promise<{ i
   );
 }
 
+const HOSTNAME = /^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
+
+// One field. Which environment and who publishes the DNS record are both things
+// the platform already knows, so they are stated as sentences with a Change,
+// not asked as questions.
 function AddDomainCard({
   appId,
   appName,
@@ -130,33 +135,46 @@ function AddDomainCard({
   environments: { id: string; name: string; slot: string }[];
 }) {
   const [domain, setDomain] = useState("");
+  const [lookup, setLookup] = useState("");
   const [environmentId, setEnvironmentId] = useState<string>("");
-  const [provider, setProvider] = useState<DomainProvider>("manual");
-  const [cloudAccountId, setCloudAccountId] = useState<string>("");
+  const [changing, setChanging] = useState(false);
+  // the one override: publish it myself even though the platform could
+  const [byHand, setByHand] = useState(false);
   const create = useCreateAppDomain();
-  // only Cloudflare can publish a record for the user today; other providers
-  // stay on the manual path rather than being offered and then failing
-  const accounts = useCloudAccounts({ provider: "cloudflare" });
-  const cloudflareAccounts = accounts.data?.items ?? [];
+
+  const typed = domain.trim().toLowerCase().replace(/\.$/, "");
+  const valid = HOSTNAME.test(typed);
+  // look up after the typing stops, and never for half a hostname
+  useEffect(() => {
+    const timer = setTimeout(() => setLookup(valid ? typed : ""), 400);
+    return () => clearTimeout(timer);
+  }, [typed, valid]);
+  const detect = useDetectAppDomain(appId, lookup);
+  const found = lookup === typed ? detect.data : undefined;
+  const automatic = found?.provider === "cloudflare" && !byHand;
+
+  const production = environments.find((e) => e.slot === "production") ?? environments[0];
+  const environment = environments.find((e) => e.id === environmentId) ?? production;
 
   const submit = () => {
     create.mutate(
       {
         id: appId,
         body: {
-          domain: domain.trim(),
-          environmentId: environmentId || undefined,
-          provider,
-          cloudAccountId: provider === "cloudflare" ? cloudAccountId : null,
+          domain: typed,
+          environmentId: environment?.id,
+          // the server looks the zone up again, so what is stored is what was done
+          provider: byHand ? "manual" : "auto",
         },
       },
       {
         onSuccess: (created) => {
           setDomain("");
+          setChanging(false);
           toast.success(
-            created.record
-              ? `${created.domain} added — publish the DNS record below`
-              : `${created.domain} added — the record was published for you`,
+            created.provider === "cloudflare"
+              ? `${created.domain} added. The DNS record is published for you`
+              : `${created.domain} added. Create the DNS record shown below`,
           );
         },
         onError: (err) => toast.error(isApiError(err) ? err.message : "Could not add the domain"),
@@ -168,83 +186,109 @@ function AddDomainCard({
     <Frame crumbs={[appName, "domains", "add"]}>
       <div>
         <p className="text-xs font-medium text-foreground">Add a domain</p>
-        <p className="mt-0.5 text-[13px] text-muted-foreground">Point a hostname you own at this application</p>
+        <p className="mt-0.5 text-[13px] text-muted-foreground">Type the address people will use to open this app</p>
       </div>
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1.5">
           <Label className="text-[11px] font-normal text-fg-subtle">Domain</Label>
           <Input
             value={domain}
-            placeholder="api.mycompany.com"
-            className="w-64 tabular-nums text-xs"
+            placeholder="app.mycompany.com"
+            className="w-72 text-xs"
             onChange={(e) => setDomain(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && valid && !create.isPending) submit();
+            }}
           />
         </div>
-
-        <div className="space-y-1.5">
-          <Label className="text-[11px] font-normal text-fg-subtle">Environment</Label>
-          <Select value={environmentId} onValueChange={(v) => setEnvironmentId(v ?? "")}>
-            <SelectTrigger className="w-44">
-              <SelectValue placeholder="Production" />
-            </SelectTrigger>
-            <SelectContent>
-              {environments.map((env) => (
-                <SelectItem key={env.id} value={env.id}>
-                  {env.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-1.5">
-          <Label className="text-[11px] font-normal text-fg-subtle">DNS</Label>
-          <Select value={provider} onValueChange={(v) => setProvider((v ?? "manual") as DomainProvider)}>
-            <SelectTrigger className="w-52">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="manual">I&apos;ll add the record myself</SelectItem>
-              <SelectItem value="cloudflare">Cloudflare — add it for me</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        {provider === "cloudflare" && (
-          <div className="space-y-1.5">
-            <Label className="text-[11px] font-normal text-fg-subtle">Cloudflare account</Label>
-            <Select value={cloudAccountId} onValueChange={(v) => setCloudAccountId(v ?? "")}>
-              <SelectTrigger className="w-52">
-                <SelectValue placeholder="Pick an account" />
-              </SelectTrigger>
-              <SelectContent>
-                {cloudflareAccounts.map((account) => (
-                  <SelectItem key={account.id} value={account.id}>
-                    {account.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
-
-        <Button
-          disabled={!domain.trim() || create.isPending || (provider === "cloudflare" && !cloudAccountId)}
-          onClick={submit}
-        >
+        <Button className="cta" disabled={!valid || create.isPending} onClick={submit}>
           {create.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
           Add domain
         </Button>
       </div>
 
-      {provider === "cloudflare" && cloudflareAccounts.length === 0 && !accounts.isLoading && (
-        <p className="rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
-          No Cloudflare account is connected.{" "}
-          <Link href="/settings" className="underline">
-            Connect one
-          </Link>{" "}
-          or publish the record yourself.
+      {typed && !valid && (
+        <p className="text-[11px] text-fg-subtle">
+          Just the name, like app.mycompany.com. No https:// and no path.
         </p>
+      )}
+
+      {valid && (
+        <div className="space-y-1 text-xs text-muted-foreground">
+          <p>
+            Goes to <span className="text-foreground">{environment?.name ?? "Production"}</span>.
+          </p>
+          {lookup !== typed || detect.isLoading ? (
+            <p className="flex items-center gap-1.5 text-fg-subtle">
+              <Loader2 className="h-3 w-3 animate-spin" /> Checking who manages this domain…
+            </p>
+          ) : detect.isError ? (
+            <p>
+              Could not check your connected DNS accounts. You can still add it and create the DNS record
+              yourself.
+            </p>
+          ) : automatic ? (
+            <p>
+              <span className="text-foreground">{found!.zone}</span> is on your Cloudflare
+              {found!.accountName ? ` (${found!.accountName})` : ""}. The DNS record is added for you.
+            </p>
+          ) : found?.provider === "cloudflare" ? (
+            <p>You will create the DNS record yourself. It is shown after you add the domain.</p>
+          ) : (
+            <p>
+              This domain is not on a connected Cloudflare account, so you create one DNS record at your
+              provider. It is shown after you add the domain.{" "}
+              <Link href="/settings" className="underline">
+                Connect Cloudflare
+              </Link>{" "}
+              to skip this.
+            </p>
+          )}
+          {found?.unreadable.map((u) => (
+            <p key={u.name} className="text-warn">
+              Could not ask Cloudflare account {u.name}: {u.reason}
+            </p>
+          ))}
+          <button
+            type="button"
+            className="text-[11px] text-fg-subtle underline hover:text-foreground"
+            onClick={() => setChanging(!changing)}
+          >
+            {changing ? "Done" : "Change"}
+          </button>
+        </div>
+      )}
+
+      {valid && changing && (
+        <div className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-elev-2 p-3">
+          <div className="space-y-1.5">
+            <Label className="text-[11px] font-normal text-fg-subtle">Environment</Label>
+            <Select value={environment?.id ?? ""} onValueChange={(v) => setEnvironmentId(v ?? "")}>
+              <SelectTrigger className="w-44">
+                <SelectValue>{environment?.name}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {environments.map((env) => (
+                  <SelectItem key={env.id} value={env.id}>
+                    {env.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-[11px] font-normal text-fg-subtle">DNS record</Label>
+            <Select value={byHand ? "manual" : "auto"} onValueChange={(v) => setByHand(v === "manual")}>
+              <SelectTrigger className="w-56">
+                <SelectValue>{byHand ? "I\u2019ll add it myself" : "Add it for me when possible"}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="auto">Add it for me when possible</SelectItem>
+                <SelectItem value="manual">I&apos;ll add it myself</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
       )}
     </Frame>
   );
