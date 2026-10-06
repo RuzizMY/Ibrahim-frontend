@@ -34,7 +34,7 @@ import { AppTabs } from "@/components/apps/AppTabs";
 import { ConfirmEnvironmentDialog, needsConfirmation } from "@/components/apps/ConfirmEnvironmentDialog";
 import { useAppScaling, useApplication, usePutAppScaling } from "@/hooks/api/useApplications";
 import { isApiError } from "@/lib/api";
-import type { DrainConfig, ScalingIntent } from "@/lib/api/endpoints/applications";
+import type { DrainConfig, InstanceResources, ScalingIntent } from "@/lib/api/endpoints/applications";
 import { cn } from "@/lib/utils";
 
 export default function ApplicationScalingPage({ params }: { params: Promise<{ id: string }> }) {
@@ -48,6 +48,8 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
   const [intent, setIntent] = useState<ScalingIntent | null>(null);
   // PLAN_11 R3 §29 — edited beside scaling, stored on the deployable service
   const [drain, setDrain] = useState<DrainConfig | null>(null);
+  // what one copy asks the scheduler for — null = not set from here
+  const [resources, setResources] = useState<InstanceResources | null>(null);
   const [advanced, setAdvanced] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
@@ -67,12 +69,21 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
       memoryTargetPct: server.memoryTargetPct,
     });
     setDrain(server.drain);
-  }, [server?.environment.id, server?.appliedAt, server?.instances, server?.autoscale]); // eslint-disable-line react-hooks/exhaustive-deps
+    setResources(server.resources ?? null);
+  }, [server?.environment.id, server?.appliedAt, server?.instances, server?.autoscale, JSON.stringify(server?.resources)]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const resourcesDirty = !!server && JSON.stringify(resources) !== JSON.stringify(server.resources ?? null);
+  const resourcesInvalid =
+    !!resources &&
+    (resources.cpuMillis < 10 ||
+      resources.memoryMb < 16 ||
+      (resources.memoryLimitMb !== null && resources.memoryLimitMb < resources.memoryMb));
 
   const dirty =
     !!server &&
     !!intent &&
-    (intent.instances !== server.instances ||
+    (resourcesDirty ||
+      intent.instances !== server.instances ||
       intent.autoscale !== server.autoscale ||
       intent.minInstances !== server.minInstances ||
       intent.maxInstances !== server.maxInstances ||
@@ -83,7 +94,17 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
   const apply = (confirmEnvironment?: string) => {
     if (!intent || !environment) return;
     save.mutate(
-      { id, body: { ...intent, drain, environmentId: environment.id, confirmEnvironment } },
+      {
+        id,
+        body: {
+          ...intent,
+          drain,
+          // sent only when changed: writing it replaces the instances
+          ...(resourcesDirty ? { resources } : {}),
+          environmentId: environment.id,
+          confirmEnvironment,
+        },
+      },
       {
         onSuccess: (result) => {
           setConfirming(false);
@@ -225,8 +246,75 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
                 </div>
               )}
 
+              {/* without a request the scheduler treats a copy as needing nothing,
+                  so it cannot tell a small machine from a large one */}
+              <div className="space-y-3 rounded-lg border border-border bg-elev-2 p-3.5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <p className="text-[13px] text-foreground">How much machine each copy needs</p>
+                    <p className="max-w-xl text-[11px] text-fg-subtle">
+                      The cluster places a copy only on a machine with this much free, so small and large
+                      machines are filled by size. Kubernetes targets only.
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className={cn("w-16", resources ? "text-ok" : "text-muted-foreground")}
+                    onClick={() =>
+                      setResources(resources ? null : { cpuMillis: 250, memoryMb: 256, memoryLimitMb: null })
+                    }
+                  >
+                    <StatusDot status={resources ? "ok" : "neutral"} />
+                    {resources ? "set" : "off"}
+                  </Button>
+                </div>
+                {resources && (
+                  <div className="flex flex-wrap items-start gap-3">
+                    <NumberField
+                      label="CPU (millicores)"
+                      value={resources.cpuMillis}
+                      min={10}
+                      hint="1000 = one core"
+                      onChange={(v) => setResources({ ...resources, cpuMillis: v })}
+                    />
+                    <NumberField
+                      label="Memory (MB)"
+                      value={resources.memoryMb}
+                      min={16}
+                      onChange={(v) => setResources({ ...resources, memoryMb: v })}
+                    />
+                    <NumberField
+                      label="Memory limit (MB)"
+                      value={resources.memoryLimitMb ?? 0}
+                      min={0}
+                      hint="0 = no limit. Above it the copy is restarted"
+                      onChange={(v) => setResources({ ...resources, memoryLimitMb: v === 0 ? null : v })}
+                    />
+                  </div>
+                )}
+                {resources && resources.memoryLimitMb !== null && resources.memoryLimitMb < resources.memoryMb && (
+                  <p className="text-[11px] text-error">The memory limit must be at least the memory request.</p>
+                )}
+                <p className="tabular-nums text-[11px] text-fg-subtle">
+                  {live?.resources
+                    ? live.resources.cpuRequest || live.resources.memoryRequest
+                      ? `On the cluster now: ${live.resources.cpuRequest ?? "no"} CPU · ${live.resources.memoryRequest ?? "no"} memory${
+                          live.resources.memoryLimit ? ` · limit ${live.resources.memoryLimit}` : ""
+                        }`
+                      : "On the cluster now: no request set"
+                    : "Not readable from this target"}
+                  {resourcesDirty && " · Applying replaces the copies one at a time."}
+                </p>
+                {intent.autoscale && !resources && !live?.resources?.cpuRequest && (
+                  <p className="text-[11px] text-warn">
+                    Autoscaling on CPU % needs a CPU request to measure against. Without one it does nothing.
+                  </p>
+                )}
+              </div>
+
               <div className="flex flex-wrap items-center gap-3">
-                <Button disabled={!dirty || save.isPending} onClick={submit}>
+                <Button disabled={!dirty || resourcesInvalid || save.isPending} onClick={submit}>
                   {save.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
                   Apply
                 </Button>

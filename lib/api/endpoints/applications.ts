@@ -622,9 +622,18 @@ export interface ScalingIntent {
   memoryTargetPct: number | null;
 }
 
+/** What one instance asks the scheduler for. Requests, plus an optional memory ceiling. */
+export interface InstanceResources {
+  cpuMillis: number;
+  memoryMb: number;
+  memoryLimitMb: number | null;
+}
+
 export interface LiveScaling {
   replicas: number | null;
   readyReplicas: number | null;
+  /** raw cluster quantities ("250m", "512Mi"); absent from a server older than this field */
+  resources?: { cpuRequest: string | null; memoryRequest: string | null; memoryLimit: string | null };
   hpa: {
     min: number;
     max: number;
@@ -649,6 +658,8 @@ export interface AppScaling extends ScalingIntent {
   appliedAt: string | null;
   lastError: string | null;
   drain: DrainConfig | null;
+  /** null = never set here; the Deployment's own resources are left alone */
+  resources: InstanceResources | null;
   /** what the cluster is running — null when it cannot be read */
   live: LiveScaling | null;
 }
@@ -658,6 +669,8 @@ export interface PutScalingInput extends Partial<ScalingIntent> {
   confirmEnvironment?: string;
   /** omitted leaves it alone; explicit null clears it to the cluster defaults */
   drain?: DrainConfig | null;
+  /** omitted leaves it alone; explicit null removes the requests this screen wrote */
+  resources?: InstanceResources | null;
 }
 
 export interface PutScalingResult extends AppScaling {
