@@ -64,6 +64,7 @@ const TOC: TocGroup[] = [
       { id: "pipelines", title: "Pipelines & builds" },
       { id: "releases", title: "Releases, promotion & rollback" },
       { id: "domains-scaling", title: "Domains, env vars & scaling" },
+      { id: "performance", title: "Performance tests" },
     ],
   },
   {
@@ -130,6 +131,7 @@ const TOC: TocGroup[] = [
       { id: "support-widget", title: "Embed the website widget" },
       { id: "support-channels", title: "Channels" },
       { id: "support-cases", title: "Replies, notes & commits" },
+      { id: "support-trackers", title: "Trackers — Jira, Notion, ClickUp" },
       { id: "support-ai", title: "AI triage & correlation" },
       { id: "support-answers", title: "Answering questions" },
       { id: "support-automation", title: "Automate with workflows" },
@@ -1121,6 +1123,12 @@ ORDER BY 1;`}
                     ]}
                   />
                   <DocImage alt="New application — detected settings as sentences" file="app-new-review.png" />
+                  <p>
+                    <strong>Monorepo?</strong> The folder line lists the real packages of a pnpm, npm / yarn, turbo, nx
+                    or lerna workspace — or the top-level folders of a repository that simply keeps{" "}
+                    <Kbd>backend/</Kbd> beside <Kbd>frontend/</Kbd>. Pick one and the build command is written so the
+                    packages it imports are built too. A committed <Kbd>Dockerfile</Kbd> in that folder is found and used.
+                  </p>
                 </Step>
                 <Step title="Create & deploy">
                   <p>The first build starts immediately. The app page shows a live timeline: build → release → deploy → healthy.</p>
@@ -1129,6 +1137,11 @@ ORDER BY 1;`}
               </Steps>
               <Callout title="When a deploy fails">
                 The app page explains the failure in plain language and, where it can, offers an <strong>Auto-fix</strong>. Switch logs between <strong>Simple</strong> and <strong>Technical</strong> for detail.
+              </Callout>
+              <Callout kind="warning" title="Builds on your laptop, fails here with “Module not found”">
+                Builds run on Linux, where file names are <strong>case-sensitive</strong>. macOS and Windows are not, so an
+                import of <Kbd>./Dno.module.css</Kbd> finds a file named <Kbd>DNo.module.css</Kbd> locally and fails in the
+                build. Make the import match the file name exactly, commit and deploy again.
               </Callout>
               <p>An application has six tabs: <strong>Overview · Deployments · Pipeline · Observability · Domains · Settings</strong>.</p>
             </DocSection>
@@ -1145,6 +1158,7 @@ ORDER BY 1;`}
                   ["Services", "Sidecar Postgres / Redis / Kafka for tests, reachable by name."],
                   ["Scan", "Container, filesystem, secret and dependency scanning that can stop the build."],
                   ["HTTP test", "Checks the deployed environment after a deploy."],
+                  ["Performance test", "Runs a saved load test and fails the build when its pass rules — or its baseline — are not met."],
                   ["Approvals", "Pause before production until someone approves."],
                 ]}
               />
@@ -1181,6 +1195,79 @@ ORDER BY 1;`}
             </DocSection>
 
             {/* ─── Observe ────────────────────────────────────────────── */}
+            <DocSection id="performance" eyebrow="Ship" title="Performance tests">
+              <p>
+                <strong>Performance</strong> sends real load at a service and tells you whether it held up. A test is
+                saved once and run many times; every run keeps its own copy of the test, so editing a test never rewrites
+                an old result.
+              </p>
+              <Steps>
+                <Step title="Approve the target">
+                  A run is refused unless the host is a verified domain of your workspace or an admin approved it in{" "}
+                  <strong>Performance → Targets</strong>. This stops anyone pointing load at a host you do not own.
+                </Step>
+                <Step title="Build the scenario">
+                  <p>
+                    <strong>Performance → Tests → New</strong>. Add the requests in the builder, or paste a script.
+                    Import an existing collection from the Endpoint Runner if you have one.
+                  </p>
+                  <DefList
+                    rows={[
+                      ["Save values", "Take a value from a response (a token, an id) and use it in later steps as {{name}}."],
+                      ["Checks", "Assert on status, body, a header or response time. A failed check is listed by name on the run."],
+                      ["Authentication", "Bearer, basic, API key or OAuth2 client credentials — the same editor as the API Client."],
+                      ["Test data", "An uploaded CSV; each virtual user takes its own row."],
+                      ["Generated values", "{{$uuid}} and friends for unique input on every pass."],
+                    ]}
+                  />
+                </Step>
+                <Step title="Shape the load and the pass rules">
+                  Stages ramp virtual users up and down. <strong>Pass when</strong> sets the thresholds — p95 latency, error
+                  rate, requests per second — that decide whether the run passed.
+                </Step>
+                <Step title="Choose where it runs">
+                  The platform’s own Docker host needs no setup. Add your own in{" "}
+                  <strong>Performance → Load generators</strong>: a Docker daemon by address, or a namespace on a connected
+                  Kubernetes cluster. <strong>Runs on → Several</strong> splits one run across generators by weight and
+                  merges the result.
+                </Step>
+                <Step title="Run and read it">
+                  The run page is live: requests per second, latency percentiles, error share and the mix of status codes.
+                  When it ends you get a verdict per pass rule and the failed checks by name.
+                </Step>
+              </Steps>
+              <DocImage alt="Performance run — live charts and verdict" file="performance-run.png" />
+              <DocSubheading>See what the load did to the system</DocSubheading>
+              <p>
+                <strong>What to watch</strong> on a test names an application, a host or a monitored service. The run page
+                then shows that system’s traces, error logs and metrics for the run window, and the run appears as a marker
+                on its charts. These are shown as happening <em>during</em> the run — not as proof the run caused them.
+              </p>
+              <DocSubheading>Baselines and regressions</DocSubheading>
+              <p>
+                Press <strong>Use as baseline</strong> on a good run. Later runs are compared against it, and the table says
+                when the two runs are not like for like (different version, users, generator or environment).
+              </p>
+              <DocSubheading>Browser journeys</DocSubheading>
+              <p>
+                Add a <strong>Browser journey</strong> — open, click, type, expect — and a few real browsers repeat it beside
+                the requests. The result adds web vitals (LCP, FCP, TTFB, INP, CLS), which you can also use as pass rules.
+              </p>
+              <DocSubheading>Automate it</DocSubheading>
+              <DefList
+                rows={[
+                  ["In a pipeline", "Add the Performance test step; a failed verdict fails the build."],
+                  ["On a schedule", "A workflow with a cron trigger and the loadtest action."],
+                  ["As an alert", "Alerts → New alert rule → Performance test: run failures, p95, error rate or a regression."],
+                ]}
+              />
+              <Callout kind="note" title="Limits apply everywhere">
+                Caps on users, duration and request rate — tighter for production, which also asks for confirmation — are
+                checked on every run, however it was started. A pipeline step or a workflow can only name a saved test; it
+                cannot raise a limit.
+              </Callout>
+            </DocSection>
+
             <DocSection id="logs-traces" eyebrow="Observe" title="Logs, traces & events">
               <DefList
                 rows={[
@@ -1251,6 +1338,11 @@ ORDER BY 1;`}
                   Each metric key reads one thing — a series name, a PromQL expression, a field. Name it, choose a unit
                   (%, ms, bytes, ops…) and how to aggregate (avg, sum, min, max, last, p95). The keys{" "}
                   <Kbd>requests</Kbd>, <Kbd>errors</Kbd> and <Kbd>latency</Kbd> power the SLO and status.
+                  <p>
+                    Not sure what the target exposes? Press <strong>Browse metrics</strong>: Ibrahim reads the target’s own
+                    list, grouped by name with its labels. Drag a metric into the mapping — a sensible expression is
+                    suggested — and press ▶ on any row to evaluate it against the target right now.
+                  </p>
                 </Step>
                 <Step title="Set the SLO">Targets for p95 latency (ms), error rate (%) and uptime (%).</Step>
                 <Step title="Save">The service page shows status, uptime, error budget and panels from 15 minutes to 7 days.</Step>
@@ -1381,12 +1473,14 @@ Interval        60s`,
                   ["Traces", "Error spans, error rate, p95/p99 latency."],
                   ["Business metric", "A number from a dataset, e.g. orders per hour."],
                   ["Composite", "Fire when several other rules fire together."],
+                  ["Performance test", "A test’s runs failing, or its latest p95, error rate or regression against the baseline."],
                 ]}
               />
               <ul className="list-disc space-y-1 pl-5">
                 <li><strong>Warn earlier</strong> — a softer threshold that notifies before the real one.</li>
                 <li><strong>Channels</strong> — email, Telegram, Slack, Teams, WhatsApp, PagerDuty; with escalation steps.</li>
                 <li><strong>Open an incident</strong> — firing creates an incident in <strong>Incidents</strong> with a timeline, and repeat firings add to it.</li>
+                <li><strong>Also open in…</strong> — open the incident in Jira, Notion or ClickUp too. One record per incident, never one per alert; repeat firings become a comment.</li>
                 <li>From the alert table you can <strong>acknowledge</strong> or <strong>silence</strong> a firing alert.</li>
               </ul>
               <Callout kind="tip">In Logs or Traces, press <strong>Alert on this search</strong> to turn the current query into a rule.</Callout>
@@ -1415,7 +1509,7 @@ Interval        60s`,
               <DefList
                 rows={[
                   ["Triggers", "Schedule (cron), webhook, alert firing, support case event, another workflow finishing."],
-                  ["Task kinds", "Script, HTTP, SQL transform, model question, container, sensor, subworkflow, report digest…"],
+                  ["Task kinds", "Script, HTTP, SQL transform, model question, container, sensor, subworkflow, report digest, tracker (create / comment / set status / publish postmortem), performance test…"],
                   ["Runs on", "The platform, a Fleet Agent host, a Kubernetes Job or Docker."],
                   ["Reliability", "Per-task retry, resume from a failed task, skip or mark success, SLA alerts."],
                   ["Scale", "Fan out over a list, concurrency pools, backfill a date range."],
@@ -1611,6 +1705,40 @@ GROUP BY customer_id;`}
                 search every cluster at once, run operations (scale, restart), manage access and open a pod shell.
               </p>
               <DocImage alt="Cluster detail — resources" file="k8s-cluster.png" />
+              <DocSubheading>Get a cluster ready</DocSubheading>
+              <p>
+                <strong>Overview → Setup</strong> is a checklist — namespace, ingress controller (Traefik), HTTPS, image pull
+                secret — each with a <strong>Fix</strong> button. A fix opens a preview you confirm; nothing is installed
+                silently. Set the workspace’s <strong>Container registry</strong> in Settings, and each deploy target can
+                choose its ingress class and HTTPS mode. No kubeconfig yet? <strong>New target → Generate setup script</strong>.
+              </p>
+              <DocSubheading>Change things safely</DocSubheading>
+              <DefList
+                rows={[
+                  ["Apply manifest", "Paste YAML. The preview is the cluster’s own dry run with a diff; the real apply refuses if anything changed since the preview."],
+                  ["Edit YAML / Edit", "Change a live object as YAML, or an Ingress, Service or NetworkPolicy as a form. Secret values are masked."],
+                  ["Create", "Wizards that write the YAML for you and hand it to the same preview."],
+                  ["Helm", "Add chart repositories, then install, upgrade, roll back or uninstall a release — with the same dry-run diff. Matches what helm list shows."],
+                ]}
+              />
+              <DocSubheading>See why traffic does not arrive</DocSubheading>
+              <p>
+                <strong>Network → Traffic</strong> draws each route as one line: route → Service → endpoints → pods → nodes.
+                The broken hop is named — a selector label that does not match, a pod that cannot pull its image, a failing
+                readiness probe — along with route conflicts, certificate status and cluster DNS health.
+              </p>
+              <DocSubheading>Nodes and upgrades</DocSubheading>
+              <p>
+                <strong>Nodes</strong> groups nodes into pools, shows requested capacity against what is allocatable, and
+                runs an upgrade preflight (version skew, disruption budgets, room to drain). It prints the exact commands
+                for your distribution — Ibrahim does not upgrade or scale a cluster for you. Labels and taints can be edited.
+              </p>
+              <DocSubheading>Blueprints</DocSubheading>
+              <p>
+                <strong>Kubernetes → Blueprints</strong> declares what every cluster should run — charts with a pinned
+                version and the values that must hold. Assign clusters and see each one as in sync, drifted or missing.
+                Saving a blueprint installs nothing; you install from the plan it gives you.
+              </p>
             </DocSection>
 
             <DocSection id="cloud-cost" eyebrow="Infrastructure" title="Cloud & cost">
@@ -1730,8 +1858,22 @@ LIMIT 50;`}
                 <Step title="Choose it for the assistant">Assistant → Settings.</Step>
                 <Step title="Ask">Open <strong>Assistant</strong>, or press <strong>Explain this</strong> on any supported page.</Step>
               </Steps>
+              <DocSubheading>What it can read</DocSubheading>
+              <DefList
+                rows={[
+                  ["Telemetry", "Logs, traces, events, metrics by name, ingest usage and metric cardinality."],
+                  ["Services & alerts", "SLO status, probes, alert rules and their state changes, Auto-Fix policies."],
+                  ["Shipping", "Applications, builds (step exit codes, failing tests, scan findings), deployments, deploy targets."],
+                  ["Infrastructure", "Fleet nodes, containers, agent commands and rollouts, cluster resources, Cloudflare zones, cloud cost."],
+                  ["Data & automation", "Datasets (asked as a question, never raw SQL), dashboards, workflows and their runs, state machines."],
+                  ["Your library", "Wiki pages, saved searches, SQL scripts, saved visualizations and the API catalog — read, never run."],
+                  ["Performance & trackers", "Load test results; linked Jira / Notion / ClickUp records."],
+                ]}
+              />
               <Callout kind="note" title="It never changes things on its own">
-                When the assistant wants to create or change something, it becomes a <strong>proposed change</strong> that a person approves.
+                When the assistant wants to create or change something, it becomes a <strong>proposed change</strong> that a
+                person approves — acknowledge or silence an alert, retry a build or a workflow task, create a tracker record.
+                Rolling back a deployment or running an Auto-Fix policy needs an admin’s approval.
               </Callout>
               <DocImage alt="Assistant conversation with tool calls" file="assistant.png" />
             </DocSection>
@@ -1989,6 +2131,50 @@ export function SupportWidget({ user }: { user?: { id: string; email: string; na
                   ["Tags", "Free-form labels for filtering and reporting."],
                 ]}
               />
+            </DocSection>
+
+            <DocSection id="support-trackers" eyebrow="Support desk" title="Trackers — Jira, Notion & ClickUp">
+              <p>
+                Send a case or an incident to the tool your engineers already work in. The case stays the source of truth;
+                the tracker record is a linked copy shown as a chip on the case.
+              </p>
+              <Steps>
+                <Step title="Connect the tracker">
+                  <p><strong>Settings → Trackers</strong>, then press <strong>Test</strong>.</p>
+                  <DefList
+                    rows={[
+                      ["Jira", "Cloud or Data Center; several sites per workspace. A private Data Center host needs a Server Egress entry."],
+                      ["Notion", "An internal integration token. Share the database with the integration — it sees nothing else."],
+                      ["ClickUp", "A personal token of a dedicated member (not a guest)."],
+                    ]}
+                  />
+                </Step>
+                <Step title="Create or link from the case">
+                  On the case’s <strong>Trackers</strong> card, create an issue, row or task — or link an existing one.
+                  Pressing twice does not create two.
+                </Step>
+                <Step title="Turn on two-way sync (optional)">
+                  In the tracker’s settings, map which statuses move together. Case status, priority and internal notes go
+                  out; the tracker’s status and comments come back as internal notes.
+                </Step>
+              </Steps>
+              <Callout kind="note" title="Nothing moves until you map it">
+                Sync maps no status by default, and a tracker record marked done does not close the case unless you say so.
+                A closed case is never reopened by a tracker, and a tracker being unreachable never blocks work on the case
+                — the failure is a line on the timeline.
+              </Callout>
+              <Callout kind="tip" title="Notion and ClickUp need one column">
+                Both use a URL column named <Kbd>Ibrahim case</Kbd> to recognise a record they already made. Notion can add
+                it for you from the Create dialog; in ClickUp add the custom field to the list yourself, then press Re-check.
+              </Callout>
+              <DocSubheading>Publish a postmortem</DocSubheading>
+              <p>
+                <strong>Trackers → Publish postmortem</strong> writes the case up as a Notion page: summary, impact, timeline,
+                evidence and action items. You see a preview first. The customer conversation is never included, and the
+                root cause is left for a person to write. Publishing again updates the same page and keeps anything people
+                added to it.
+              </p>
+              <DocImage alt="Case Trackers card with linked Jira issue" file="support-trackers.png" />
             </DocSection>
 
             <DocSection id="support-ai" eyebrow="Support desk" title="AI triage, summary & investigation">
@@ -2281,6 +2467,10 @@ tasks:
                       ["Login succeeds but you are bounced back to /login", "The web app origin is missing from CORS_ORIGINS on the API. It must match exactly, including the port."],
                       ["Register page says registration is closed", "Set ALLOW_REGISTRATION=1 on the API, or ask an admin to add you in Settings → Members."],
                       ["First deploy fails with target_required", "Create a deploy target and mark it default in My Apps → Settings."],
+                      ["Build fails with “Module not found” but works on your laptop", "File-name case. Builds run on Linux, which is case-sensitive — make the import match the file name exactly."],
+                      ["Performance run refused with target_not_approved", "Verify the domain on the application, or have an admin add the host in Performance → Targets."],
+                      ["App domain on Kubernetes never gets an address or certificate", "Open the cluster’s Overview → Setup and fix what is not ready — ingress controller, HTTPS, pull secret."],
+                      ["Tracker create refused: no “Ibrahim case” column", "Add a URL column / custom field with that name to the Notion database or ClickUp list."],
                       ["Deploy to a fleet agent host fails closed", "The deploy script needs approval by a second admin — the app’s Settings → Environment tab."],
                       ["Kubernetes agents crash-loop with 401", "A one-time ibrjoin_ token was used. Create a fleet token (ibrfleet_) and helm upgrade."],
                       ["Kubernetes logs don’t show on the cluster page", "ibrahim.clusterName must equal the cluster’s name in Ibrahim."],
@@ -2320,15 +2510,19 @@ tasks:
               <DefList
                 rows={[
                   ["Artifact", "A file produced by a build, stored with the release."],
+                  ["Baseline", "A performance run chosen as the one later runs are compared against."],
+                  ["Blueprint", "What every Kubernetes cluster should run — pinned charts and the values that must hold."],
                   ["Canary", "Sending a small share of traffic to a new release before all of it."],
                   ["Connector / Connection", "Saved credentials for an external system."],
                   ["Enrollment token", "One-time (ibrjoin_) or fleet (ibrfleet_) token an agent exchanges for its identity."],
                   ["Error budget", "How much failure an SLO still allows in its window."],
                   ["Incident", "A case opened when an alert fires, tracking the response."],
+                  ["Load generator", "The machine or cluster namespace a performance test sends its load from."],
                   ["OTLP", "OpenTelemetry protocol — the standard way apps send logs, traces and metrics."],
                   ["Runtime", "How an app runs: container, script, static or managed."],
                   ["Semantic field", "A named, typed dataset column (dimension or metric) that charts use."],
                   ["SLO", "Service level objective — a reliability target such as 99.9% success."],
+                  ["Tracker", "An external work tool — Jira, Notion or ClickUp — a case can be linked to."],
                   ["Vault", "Encrypted server-side storage for secrets."],
                 ]}
               />
