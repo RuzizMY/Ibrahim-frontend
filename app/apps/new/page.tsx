@@ -116,7 +116,12 @@ const TEMPLATES: { id: PipelineTemplate; title: string; summary: string }[] = [
 // PLAN_13 S3 — two steps, not four. The kind picker that opened the wizard was
 // a question detection answers a moment later, and "review configuration" and
 // "how it gets built" were two pages of the same confirmation.
-const STEPS = ["Connect the repo", "Confirm & deploy"];
+const STEPS = ["Pick the source", "Confirm & deploy"];
+
+// The server's own grammar for an image name and a tag (applications/schemas.ts).
+// Checked here only so Continue can say no before a round trip does.
+const IMAGE_RE = /^[a-z0-9][a-z0-9._-]*(:[0-9]{1,5})?(\/[a-z0-9][a-z0-9._-]*)*$/;
+const IMAGE_TAG_RE = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/;
 
 export default function NewApplicationPage() {
   const router = useRouter();
@@ -135,6 +140,10 @@ export default function NewApplicationPage() {
   const [branch, setBranch] = useState("");
   const [repoSearch, setRepoSearch] = useState("");
   const [skippedSource, setSkippedSource] = useState(false);
+  // an image somebody else already built — no repository, nothing to detect
+  const [sourceMode, setSourceMode] = useState<"repo" | "image">("repo");
+  const [image, setImage] = useState("");
+  const [imageTag, setImageTag] = useState("");
 
   // step 3
   const [detection, setDetection] = useState<DetectionResult | null>(null);
@@ -244,7 +253,21 @@ export default function NewApplicationPage() {
     if (!skippedSource) runDetect();
   };
 
-  const appConfig = (): AppConfig => ({
+  const fromImage = sourceMode === "image";
+
+  const appConfig = (): AppConfig =>
+    fromImage ? imageConfig() : repoConfig();
+
+  // Nothing is built, so nothing about building is sent: a stale build command
+  // from an earlier repository attempt would describe an image nobody makes.
+  const imageConfig = (): AppConfig => ({
+    runtime: "container",
+    image: image.trim(),
+    imageTag: imageTag.trim() || "latest",
+    port: port.trim() ? Number(port) : null,
+  });
+
+  const repoConfig = (): AppConfig => ({
     ...placement,
     installCommand: installCommand.trim() || null,
     buildCommand: buildCommand.trim() || null,
@@ -311,10 +334,10 @@ export default function NewApplicationPage() {
         // the deploy service against it. Without one, Deploy answers
         // `target_required` and the app has nowhere to run.
         targetId,
-        detected: detection ?? undefined,
+        detected: fromImage ? undefined : (detection ?? undefined),
         config: appConfig(),
         vars: filledVars(vars),
-        ...(skippedSource || !repo
+        ...(fromImage || skippedSource || !repo
           ? {}
           : { source: { connectionId, repo, defaultBranch: branch || "main" } }),
       },
@@ -355,7 +378,9 @@ export default function NewApplicationPage() {
   };
 
   const canLeaveStep1 = name.trim().length > 0;
-  const canLeaveStep2 = skippedSource || (!!connectionId && !!repo);
+  const imageValid =
+    IMAGE_RE.test(image.trim()) && (!imageTag.trim() || IMAGE_TAG_RE.test(imageTag.trim()));
+  const canLeaveStep2 = fromImage ? imageValid : skippedSource || (!!connectionId && !!repo);
   // only ever used to preview a generated deploy script, so a rough slug is
   // enough — the server assigns the real one
   const slugPreview = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "app";
@@ -387,7 +412,7 @@ export default function NewApplicationPage() {
         <Eyebrow>delivery · applications</Eyebrow>
         <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">New Application</h1>
         <p className="mt-1 text-[13px] text-muted-foreground">
-          Connect a repository and we work out how to build and run it.
+          Connect a repository and we work out how to build and run it — or run an image that already exists.
         </p>
       </div>
 
@@ -423,13 +448,73 @@ export default function NewApplicationPage() {
       {/* ── Step 1: connect the repository ── */}
       {step === 0 && (
         <Frame crumbs={[workspace?.slug ?? "workspace", "apps", "new application"]} bodyClassName="space-y-5">
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(
+              [
+                { id: "repo", icon: GitBranch, title: "Build from a repository", hint: "We read it, build an image and deploy it" },
+                { id: "image", icon: Container, title: "Run an existing image", hint: "Debezium, a database, anything already built" },
+              ] as const
+            ).map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                onClick={() => setSourceMode(option.id)}
+                className={cn(
+                  "flex items-start gap-2.5 rounded-lg border p-3 text-left transition-colors duration-200",
+                  sourceMode === option.id
+                    ? "border-primary/60 bg-elev-3"
+                    : "border-border bg-elev-2 hover:border-border-strong hover:bg-elev-3",
+                )}
+              >
+                <option.icon className="mt-0.5 size-3.5 shrink-0 text-fg-subtle" />
+                <span>
+                  <span className="block text-xs font-medium text-foreground">{option.title}</span>
+                  <span className="mt-0.5 block text-[11px] text-fg-subtle">{option.hint}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+
           <div>
-            <PanelHeader title="Where does the code live?" className="text-[13px]" />
+            <PanelHeader
+              title={fromImage ? "Which image?" : "Where does the code live?"}
+              className="text-[13px]"
+            />
             <p className="mt-1 text-xs text-muted-foreground">
-              We read the repository to work out how to build it. Nothing is cloned or run.
+              {fromImage
+                ? "Nothing is built. Each deploy pulls the tag and runs it on the target you pick next."
+                : "We read the repository to work out how to build it. Nothing is cloned or run."}
             </p>
           </div>
 
+          {fromImage ? (
+            <div className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Field
+                  label="Image"
+                  value={image}
+                  onChange={(v) => {
+                    setImage(v);
+                    // the last path segment is the name people would have typed
+                    if (!nameTouched && IMAGE_RE.test(v.trim())) setName(prettyName(v.trim()));
+                  }}
+                  placeholder="quay.io/debezium/connect"
+                  className="sm:col-span-2"
+                />
+                <Field label="Tag" value={imageTag} onChange={setImageTag} placeholder="latest" />
+              </div>
+              {image.trim() && !imageValid && (
+                <p className="text-[11px] text-warn">
+                  The image name goes without its tag — lowercase, e.g. registry.example.com/team/app — and the
+                  tag in its own box.
+                </p>
+              )}
+              <p className="text-[11px] text-fg-subtle">
+                A private image must already be pullable from the target: the platform&apos;s own registry
+                credentials are not used for an image it did not build.
+              </p>
+            </div>
+          ) : (
             <QueryState
               isLoading={connectionsQuery.isLoading}
               isError={connectionsQuery.isError}
@@ -532,6 +617,7 @@ export default function NewApplicationPage() {
                 )}
               </div>
             </QueryState>
+          )}
 
             {/* Named last, and prefilled from the repository: asking for a name
                 before knowing which repo it is was a question with no context. */}
@@ -550,22 +636,37 @@ export default function NewApplicationPage() {
             </div>
 
             <div className="flex items-center justify-between">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setSkippedSource(true);
-                  setRepo("");
-                  setStep(1);
-                }}
-              >
-                Skip — connect later
-              </Button>
+              {fromImage ? (
+                <span />
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setSkippedSource(true);
+                    setRepo("");
+                    setStep(1);
+                  }}
+                >
+                  Skip — connect later
+                </Button>
+              )}
               <Button
                 size="sm"
                 className="cta"
                 disabled={!canLeaveStep2 || !canLeaveStep1}
                 onClick={() => {
+                  if (fromImage) {
+                    // no repository, so no detection: straight to the review
+                    setSkippedSource(true);
+                    setRepo("");
+                    setDetection(null);
+                    setDetectFailed(null);
+                    if (!kindTouched) setKind("docker");
+                    setPlacement((p) => ({ ...p, runtime: "container" }));
+                    setStep(1);
+                    return;
+                  }
                   setSkippedSource(false);
                   goToReview();
                 }}
@@ -679,6 +780,32 @@ export default function NewApplicationPage() {
               <p className="mt-1 text-xs text-muted-foreground">Check each line. Change anything that looks wrong.</p>
             </div>
             <div className="divide-y divide-border">
+              {fromImage && (
+                <Reveal
+                  summary={`Runs ${image.trim()}:${imageTag.trim() || "latest"}${
+                    port.trim() ? `, listening on port ${port.trim()}` : ", publishing no port"
+                  }`}
+                >
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field
+                      label="Image"
+                      value={image}
+                      onChange={setImage}
+                      placeholder="quay.io/debezium/connect"
+                      className="sm:col-span-2"
+                    />
+                    <Field label="Tag" value={imageTag} onChange={setImageTag} placeholder="latest" />
+                    <Field label="Port" value={port} onChange={setPort} placeholder="none" />
+                    <p className="text-[11px] text-fg-subtle sm:col-span-2">
+                      Leave the port empty for something that listens on nothing — a worker, a connector. With
+                      a port, it is published on the host and checked after every deploy. The variables below
+                      are passed into the container.
+                    </p>
+                  </div>
+                </Reveal>
+              )}
+
+              {!fromImage && (
               <Reveal
                 summary={
                   dockerfilePath.trim() && placement.runtime === "container"
@@ -752,6 +879,7 @@ export default function NewApplicationPage() {
                               </div>
                 </div>
               </Reveal>
+              )}
 
               {/* PLAN_13 S1 — WHERE it runs and WHAT runs there, the two halves of
                   one question. The workspace default answers the first and
@@ -787,6 +915,7 @@ export default function NewApplicationPage() {
                 )}
               </Reveal>
 
+              {!fromImage && (
               <Reveal
                 summary={`Builds on every push to ${branch || "main"}, using the ${
                   TEMPLATES.find((t) => t.id === template)?.title ?? template
@@ -900,6 +1029,7 @@ export default function NewApplicationPage() {
 
                 </div>
               </Reveal>
+              )}
 
               <Reveal
                 summary={`Environments: production${withStaging ? " · staging" : ""}${withDev ? " · development" : ""}`}
@@ -907,7 +1037,7 @@ export default function NewApplicationPage() {
                 <div className="space-y-2">
                   <label className="flex items-center gap-2 text-xs text-fg-subtle">
                     <input type="checkbox" checked disabled className="accent-primary" />
-                    Production — deploys {branch || "main"}
+                    {fromImage ? "Production" : `Production — deploys ${branch || "main"}`}
                   </label>
                   <label className="flex cursor-pointer items-center gap-2 text-xs">
                     <input

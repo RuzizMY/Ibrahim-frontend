@@ -37,7 +37,7 @@ const Label = ({ children }: { children: React.ReactNode }) => (
   <span className="text-[11px] text-fg-subtle">{children}</span>
 );
 
-function CopyBlock({ text, label, className }: { text: string; label?: React.ReactNode; className?: string }) {
+export function CopyBlock({ text, label, className }: { text: string; label?: React.ReactNode; className?: string }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -322,7 +322,7 @@ function FleetDeploy({ opts, setOpts }: { opts: FineractStackOptions; setOpts: (
   );
 }
 
-function Step({ label, done, failed, pending }: { label: string; done?: boolean; failed?: boolean; pending?: boolean }) {
+export function Step({ label, done, failed, pending }: { label: string; done?: boolean; failed?: boolean; pending?: boolean }) {
   return (
     <div className="flex items-start gap-2">
       {failed ? (

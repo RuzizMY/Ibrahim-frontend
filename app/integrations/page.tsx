@@ -24,6 +24,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
+  Boxes,
   CreditCard,
   Database,
   Github,
@@ -59,6 +60,7 @@ import {
 import { useDataSources } from "@/hooks/api/useDataSources";
 import type { CatalogApp, AppInstall, AppEndpoint } from "@/lib/api/endpoints/apps";
 import { FineractServerDialog } from "@/components/integrations/FineractServerDialog";
+import { StacksPanel } from "@/components/integrations/StacksPanel";
 import { thirdPartyApps, type ThirdPartyApp } from "@/lib/integrations";
 import { isSqlSourceType, sqlDialectOf } from "@/lib/sql-introspect";
 
@@ -209,6 +211,10 @@ export default function ApplicationsPage() {
             <LayoutGrid className="size-3.5" />
             App Store
           </TabsTrigger>
+          <TabsTrigger value="stacks">
+            <Boxes className="size-3.5" />
+            Stacks
+          </TabsTrigger>
           <TabsTrigger value="third-party">
             <Plug className="size-3.5" />
             Third-Party
@@ -294,6 +300,11 @@ export default function ApplicationsPage() {
               </div>
             </QueryState>
           </Frame>
+        </TabsContent>
+
+        {/* ── Container stacks: compose bundles on a Docker-only host ── */}
+        <TabsContent value="stacks">
+          <StacksPanel crumbs={crumbs("stacks")} search={search} />
         </TabsContent>
 
         {/* ── Third-Party ── */}

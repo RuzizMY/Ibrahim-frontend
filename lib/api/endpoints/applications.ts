@@ -93,6 +93,14 @@ export type ScriptRecipe = "pm2" | "systemd" | "plain" | "python_venv" | "java_j
 
 /** The reviewed config A2 provisions a pipeline + deploy service from. */
 export interface AppConfig {
+  /**
+   * Run an image somebody else built, named WITHOUT its tag
+   * (`quay.io/debezium/connect`). No repository, no pipeline, no registry
+   * setting — mutually exclusive with a repository.
+   */
+  image?: string | null;
+  /** `image` only — the tag a plain Deploy runs; absent reads as `latest` */
+  imageTag?: string | null;
   buildCommand?: string | null;
   startCommand?: string | null;
   installCommand?: string | null;
@@ -348,6 +356,8 @@ export interface DeployInput {
   environmentId?: string;
   branch?: string;
   sha?: string;
+  /** a prebuilt-image application only: run this tag instead of the configured one */
+  tag?: string;
 }
 
 export interface DeployResult {

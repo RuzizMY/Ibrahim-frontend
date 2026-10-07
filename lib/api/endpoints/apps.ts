@@ -77,6 +77,126 @@ export interface FineractHealth {
   error: string | null;
 }
 
+// ─── Container stacks ───────────────────────────────────────────────────────
+// Compose bundles (Debezium + Kafka, PostgreSQL, Redis) installed on a fleet
+// node that has Docker and nothing else. The catalog is served, never duplicated.
+
+export type StackOptionValue = string | number | boolean;
+
+/**
+ * WHERE a stack runs. `kubernetes` is the production path and is listed first;
+ * `docker` is one server with a compose file and no promise of availability.
+ */
+export type StackTarget = "kubernetes" | "docker";
+
+export interface StackOption {
+  key: string;
+  label: string;
+  type: "port" | "tag" | "boolean" | "host" | "name" | "int" | "optional-name";
+  default: StackOptionValue;
+  help: string | null;
+  min: number | null;
+  max: number | null;
+  /** which targets ask this question */
+  targets: StackTarget[];
+}
+
+export interface Stack {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  tags: string[];
+  homepageUrl: string;
+  docsUrl: string;
+  minMemoryMb: number;
+  /** in the order a picker should offer them */
+  targets: StackTarget[];
+  options: StackOption[];
+  /** labels of the passwords an install generates */
+  secrets: string[];
+  /**
+   * Configuration the operator writes — Debezium Server's `application.properties`.
+   * `template` is a starting point with CHANGE_ME placeholders; the filled file
+   * goes to the target and is never stored by the platform.
+   */
+  files: { key: string; label: string; help: string; template: string }[];
+  nextSteps: string[];
+  kubernetes: {
+    /** installed once per cluster, shared, never removed with a stack */
+    operator: { title: string; chart: string; version: string; namespace: string } | null;
+    nextSteps: string[];
+  } | null;
+}
+
+export interface StackEndpoint {
+  label: string;
+  protocol: "http" | "tcp" | "postgresql" | "redis" | "kafka";
+  port: number;
+  /** null while the stack is bound to loopback */
+  url: string | null;
+  localUrl: string;
+}
+
+export interface StackServiceState {
+  service: string;
+  state: string;
+  health: string;
+  status: string;
+}
+
+export interface StackInstall {
+  id: string;
+  stackId: string;
+  stackName: string;
+  target: StackTarget;
+  nodeId: string | null;
+  clusterId: string | null;
+  /** kubernetes only — the namespace the stack owns */
+  namespace: string | null;
+  name: string;
+  options: Record<string, StackOptionValue>;
+  host: string | null;
+  /** the LAST RECORDED reading, not a live one — refresh asks the host */
+  status: "installing" | "running" | "degraded" | "failed";
+  services: StackServiceState[];
+  error: string | null;
+  endpoints: StackEndpoint[];
+  checkedAt: string | null;
+  createdAt: string;
+}
+
+export interface StackManualBundle {
+  installDir: string;
+  files: { path: string; content: string; mode: string }[];
+  commands: string[];
+  endpoints: StackEndpoint[];
+  requirements: string[];
+  warnings: string[];
+  nextSteps: string[];
+}
+
+export interface StackDeployInput {
+  /** exactly one of these: a registered cluster, or a fleet node with Docker */
+  clusterId?: string;
+  nodeId?: string;
+  options: Record<string, StackOptionValue>;
+  /** operator-written files by key; required when the stack lists any */
+  files?: Record<string, string>;
+  publicHost?: string;
+  approvedBy?: string;
+}
+
+export interface StackDeployResult {
+  install: StackInstall;
+  /** null on a cluster, where no agent command is involved */
+  commandId: string | null;
+  /** generated passwords by variable name — returned here and nowhere else */
+  secrets: Record<string, string>;
+  warnings: string[];
+  nextSteps: string[];
+}
+
 export interface AppInstall {
   id: string;
   appId: string;
@@ -117,6 +237,22 @@ export const apps = {
         additions: unknown[];
         applied?: unknown;
       }>(`/apps/installs/${id}/upgrade`),
+  },
+  stacks: {
+    catalog: () => get<{ stacks: Stack[] }>("/apps/stacks"),
+    manual: (stackId: string, target: StackTarget, options: Record<string, StackOptionValue>) =>
+      get<StackManualBundle>(`/apps/stacks/${stackId}/manual`, { query: { target, ...options } }),
+    deploy: (stackId: string, body: StackDeployInput) =>
+      post<StackDeployResult>(`/apps/stacks/${stackId}/deploy`, { body }),
+    installs: () => get<{ items: StackInstall[] }>("/apps/stacks/installs"),
+    refresh: (id: string, body?: { approvedBy?: string }) =>
+      post<StackInstall>(`/apps/stacks/installs/${id}/refresh`, { body: body ?? {} }),
+    // DELETE carries a body, so use request directly.
+    remove: (id: string, body?: { removeVolumes?: boolean; forget?: boolean; approvedBy?: string }) =>
+      request<{ removed: true; commandId: string | null }>(`/apps/stacks/installs/${id}`, {
+        method: "DELETE",
+        body: body ?? {},
+      }),
   },
   fineract: {
     manual: (query: FineractStackOptions) =>

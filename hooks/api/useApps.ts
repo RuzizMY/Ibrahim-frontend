@@ -3,7 +3,14 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { AppInstall, FineractDeployInput, FineractStackOptions } from "@/lib/api/endpoints/apps";
+import type {
+  AppInstall,
+  FineractDeployInput,
+  FineractStackOptions,
+  StackDeployInput,
+  StackOptionValue,
+  StackTarget,
+} from "@/lib/api/endpoints/apps";
 import type { ListQuery } from "@/lib/api/types";
 import { queryKeys } from "./queryKeys";
 
@@ -71,5 +78,68 @@ export function useFineractHealth(dataSourceId: string | null) {
     queryFn: () => api.apps.fineract.health(dataSourceId!),
     enabled: !!dataSourceId,
     refetchInterval: (q) => (q.state.data?.ready ? false : 5000),
+  });
+}
+
+// ─── Container stacks ───────────────────────────────────────────────────────
+
+const stackInstallsKey = () => [...queryKeys.apps(), "stack-installs"];
+
+export function useStackCatalog() {
+  return useQuery({ queryKey: [...queryKeys.apps(), "stacks"], queryFn: () => api.apps.stacks.catalog() });
+}
+
+export function useStackManual(
+  stackId: string,
+  target: StackTarget,
+  options: Record<string, StackOptionValue>,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: [...queryKeys.apps(), "stack-manual", stackId, target, options],
+    queryFn: () => api.apps.stacks.manual(stackId, target, options),
+    enabled,
+    // each fetch mints fresh passwords; keep the ones the user is copying
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
+export function useStackInstalls() {
+  return useQuery({ queryKey: stackInstallsKey(), queryFn: () => api.apps.stacks.installs() });
+}
+
+export function useDeployStack() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ stackId, body }: { stackId: string; body: StackDeployInput }) =>
+      api.apps.stacks.deploy(stackId, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: stackInstallsKey() }),
+  });
+}
+
+/** Asks the HOST what is running — a command to a machine, so never fired on an interval. */
+export function useRefreshStack() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, approvedBy }: { id: string; approvedBy?: string }) =>
+      api.apps.stacks.refresh(id, { approvedBy }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: stackInstallsKey() }),
+  });
+}
+
+export function useRemoveStack() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      ...body
+    }: {
+      id: string;
+      removeVolumes?: boolean;
+      forget?: boolean;
+      approvedBy?: string;
+    }) => api.apps.stacks.remove(id, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: stackInstallsKey() }),
   });
 }
