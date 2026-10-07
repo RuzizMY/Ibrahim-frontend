@@ -37,6 +37,13 @@ const CAUSE_LABEL: Record<string, string> = {
   test_failed: "Tests failed",
   crash_on_boot: "Crashed on start",
   health_check_timeout: "Never became healthy",
+  java_heap_exhausted: "Out of Java heap",
+  java_version_mismatch: "Wrong Java version",
+  build_tool_missing: "Build tool missing",
+  java_compile_failed: "Does not compile",
+  java_dependency_resolve_failed: "Dependencies failed",
+  java_test_failed: "Tests failed",
+  java_jar_not_runnable: "Jar not runnable",
   unknown: "Unrecognised error",
 };
 

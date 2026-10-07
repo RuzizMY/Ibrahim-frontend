@@ -1119,7 +1119,7 @@ export function TargetsTab() {
                   placeholder={
                     tAltAuth && fields.altSecret ? fields.altSecret.placeholder : fields.secretPlaceholder
                   }
-                  className="max-h-72 overflow-y-auto font-mono text-xs"
+                  className="max-h-72 field-sizing-fixed overflow-auto font-mono text-xs"
                 />
                 <p className="flex items-center gap-1 text-[11px] text-fg-subtle">
                   <GitCommitHorizontal className="h-3 w-3" />
@@ -1137,7 +1137,7 @@ export function TargetsTab() {
                     value={tTls.cert}
                     rows={4}
                     placeholder="-----BEGIN CERTIFICATE-----"
-                    className="font-mono text-xs"
+                    className="field-sizing-fixed font-mono text-xs"
                     onChange={(e) => setTTls({ ...tTls, cert: e.target.value })}
                   />
                 </div>
@@ -1147,7 +1147,7 @@ export function TargetsTab() {
                     value={tTls.key}
                     rows={4}
                     placeholder="-----BEGIN PRIVATE KEY-----"
-                    className="font-mono text-xs"
+                    className="field-sizing-fixed font-mono text-xs"
                     onChange={(e) => setTTls({ ...tTls, key: e.target.value })}
                   />
                 </div>

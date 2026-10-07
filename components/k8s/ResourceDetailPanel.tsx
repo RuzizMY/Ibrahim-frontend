@@ -162,7 +162,7 @@ export function ResourceDetailPanel({ clusterId, kind, namespace, name, onNaviga
   const containers = (summary?.detail.containers as PodContainerSummary[] | undefined) ?? [];
 
   return (
-    <div className="space-y-3">
+    <div className="min-w-0 space-y-3 p-4">
       <QueryState isLoading={detail.isLoading} isError={detail.isError} error={detail.error}>
         {summary && (
           <>

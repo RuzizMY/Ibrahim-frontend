@@ -13,7 +13,7 @@
 // operator opens the same component and gets the whole surface, including their
 // own script.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, RotateCcw, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,8 +37,16 @@ export interface RunPlacementValue {
   config: AppConfig;
 }
 
+/**
+ * The half of the config this component does not edit but the generated script
+ * is written FROM. Without it the preview is a script for `npm start` on 3000
+ * whatever the application is.
+ */
+export type RunPlacementApp = Pick<AppConfig, "startCommand" | "installCommand" | "port">;
+
 export function RunPlacement({
   slug,
+  app,
   value,
   onChange,
   disabled,
@@ -48,6 +56,8 @@ export function RunPlacement({
 }: {
   /** used only to generate a preview script; a wizard passes its draft slug */
   slug: string;
+  /** how the application starts, as currently entered — read, never changed here */
+  app?: RunPlacementApp;
   value: RunPlacementValue;
   onChange: (next: RunPlacementValue) => void;
   disabled?: boolean;
@@ -134,7 +144,7 @@ export function RunPlacement({
       </Field>
 
       {runtime === "script" && (
-        <ScriptRuntimeFields slug={slug} value={value} onChange={onChange} disabled={disabled} />
+        <ScriptRuntimeFields slug={slug} app={app} value={value} onChange={onChange} disabled={disabled} />
       )}
 
       {runtime === "static" && (
@@ -168,50 +178,72 @@ export function RunPlacement({
  *
  * The script is EDITABLE and the generated one is only a starting point: the
  * whole reason this runtime exists is that the operator knows something about
- * their host that we do not. Once they have edited it we never regenerate over
- * it — "Reset" is a button they press, not something a re-render does.
+ * their host that we do not.
+ *
+ * What is shown and what is stored are two things. Until somebody types in the
+ * box, `deployScript` stays absent and the box shows a PREVIEW of what the
+ * server will write from the final config — so a start command changed after
+ * this panel was opened cannot leave a stale script behind, and a recipe nobody
+ * picked stays the server's to choose (a JVM start command gets the Java one).
+ * Typing makes the script theirs; "Reset" hands it back.
  */
 function ScriptRuntimeFields({
   slug,
+  app,
   value,
   onChange,
   disabled,
 }: {
   slug: string;
+  app?: RunPlacementApp;
   value: RunPlacementValue;
   onChange: (next: RunPlacementValue) => void;
   disabled?: boolean;
 }) {
   const catalog = useRuntimeCatalog();
-  const recipe: ScriptRecipe = value.config.scriptRecipe ?? "pm2";
+  const [preview, setPreview] = useState<{ script: string; recipe: ScriptRecipe | null } | null>(null);
   const [generating, setGenerating] = useState(false);
   const setConfig = (patch: Partial<AppConfig>) => onChange({ ...value, config: { ...value.config, ...patch } });
 
-  const generate = async (next: ScriptRecipe) => {
+  const chosen = value.config.scriptRecipe;
+  const recipe: ScriptRecipe = chosen ?? preview?.recipe ?? "pm2";
+  const edited = typeof value.config.deployScript === "string";
+  const { installDir } = value.config;
+  const { startCommand, installCommand, port } = app ?? {};
+
+  // only the newest answer counts — a slow reply to an older keystroke must not
+  // overwrite the preview for what is on screen now
+  const latest = useRef(0);
+  useEffect(() => {
+    if (chosen === "custom") return;
+    const ticket = ++latest.current;
+    const timer = setTimeout(() => {
+      setGenerating(true);
+      api.applications
+        .runtimeScript({
+          slug,
+          config: { startCommand, installCommand, port, installDir, runtime: "script", scriptRecipe: chosen },
+        })
+        .then((res) => {
+          if (ticket === latest.current) setPreview({ script: res.script, recipe: res.recipe ?? chosen ?? null });
+        })
+        // a preview that could not be fetched must not clear what is there
+        .catch(() => {})
+        .finally(() => {
+          if (ticket === latest.current) setGenerating(false);
+        });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [slug, chosen, startCommand, installCommand, port, installDir]);
+
+  const pick = (next: ScriptRecipe) => {
     // `custom` generates nothing on purpose — a script somebody did not ask for
     // is a script they have to read before they can delete it
     if (next === "custom") return setConfig({ scriptRecipe: next, deployScript: value.config.deployScript ?? "" });
-    setGenerating(true);
-    try {
-      const { script } = await api.applications.runtimeScript({
-        slug,
-        config: { ...value.config, runtime: "script", scriptRecipe: next },
-      });
-      setConfig({ scriptRecipe: next, deployScript: script });
-    } catch {
-      // a preview that could not be fetched must not clear what is there
-      setConfig({ scriptRecipe: next });
-    } finally {
-      setGenerating(false);
-    }
+    // another recipe is another script: an edit made to the previous one does
+    // not carry over, and neither does the empty box `custom` leaves behind
+    setConfig({ scriptRecipe: next, deployScript: undefined });
   };
-
-  // first open with nothing stored: show the default recipe's script rather than
-  // an empty box the user has to discover a button to fill
-  useEffect(() => {
-    if (value.config.deployScript == null && recipe !== "custom") void generate(recipe);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   return (
     <div className="space-y-4 rounded-lg border border-border bg-elev-2 p-3.5">
@@ -220,7 +252,7 @@ function ScriptRuntimeFields({
           <Select
             value={recipe}
             disabled={disabled}
-            onValueChange={(v) => void generate((v ?? "pm2") as ScriptRecipe)}
+            onValueChange={(v) => pick((v ?? "pm2") as ScriptRecipe)}
           >
             <SelectTrigger className="h-8 w-full max-w-sm text-[13px]">
               <SelectValue placeholder="Pick one" />
@@ -251,13 +283,13 @@ function ScriptRuntimeFields({
       <div>
         <div className="mb-1.5 flex items-center justify-between gap-3">
           <label className="text-[13px] font-medium text-foreground">Deploy script</label>
-          {recipe !== "custom" && (
+          {recipe !== "custom" && edited && (
             <Button
               type="button"
               size="sm"
               variant="ghost"
               disabled={disabled || generating}
-              onClick={() => void generate(recipe)}
+              onClick={() => setConfig({ deployScript: undefined })}
             >
               {generating ? <Loader2 className="size-3.5 animate-spin" /> : <RotateCcw className="size-3.5" />}
               Reset to generated
@@ -270,9 +302,16 @@ function ScriptRuntimeFields({
           disabled={disabled}
           className="font-mono text-xs"
           placeholder={"# runs on the host after every successful build\ncurl -fsSL \"$IBRAHIM_ARTIFACT_URL\" -o release.tar"}
-          value={value.config.deployScript ?? ""}
+          value={value.config.deployScript ?? (recipe === "custom" ? "" : (preview?.script ?? ""))}
           onChange={(e) => setConfig({ deployScript: e.target.value })}
         />
+        {recipe !== "custom" && (
+          <p className="mt-1.5 text-[11px] text-fg-subtle">
+            {edited
+              ? "This is your script now. It is used as written and no longer follows the start command or port."
+              : "Written for you from the start command and port, and kept in step with them. Edit it to make it yours."}
+          </p>
+        )}
         <p className="mt-1.5 text-[11px] text-fg-subtle">
           Runs on the target after each successful build. The build&apos;s files arrive as{" "}
           <span>$IBRAHIM_ARTIFACT_URL</span>, alongside{" "}

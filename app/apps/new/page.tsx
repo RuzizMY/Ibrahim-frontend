@@ -143,6 +143,10 @@ export default function NewApplicationPage() {
   const [buildCommand, setBuildCommand] = useState("");
   const [startCommand, setStartCommand] = useState("");
   const [port, setPort] = useState("");
+  // facts read off the repository rather than guesses, so they are prefilled
+  // even when the commands are not; blank follows detection
+  const [javaVersion, setJavaVersion] = useState("");
+  const [healthPath, setHealthPath] = useState("");
   const [rootDir, setRootDir] = useState("");
   // the repository's own Dockerfile; blank means "build it for me"
   const [dockerfilePath, setDockerfilePath] = useState("");
@@ -186,6 +190,8 @@ export default function NewApplicationPage() {
     setRootDir(d.rootDir ?? "");
     setDockerfilePath(d.dockerfilePath ?? "");
     setDockerContext(d.dockerContext ?? "");
+    setJavaVersion(d.javaVersion ?? "");
+    setHealthPath(d.healthPath ?? "");
     if (!d.rootDir) setRepoPackages({ repo, items: d.packages ?? [] });
     if (!kindTouched && d.kind) setKind(d.kind);
     // R5 §9 — the kind and the detected test suite decide where the pipeline
@@ -250,6 +256,9 @@ export default function NewApplicationPage() {
     dockerfilePath: dockerfilePath.trim() || (detection?.dockerfilePath ? "" : null),
     dockerContext: dockerfilePath.trim() ? dockerContext.trim() : null,
     nodeVersion: detection?.nodeVersion ?? null,
+    javaVersion: javaVersion.trim() || null,
+    // the server wants a path; "health" typed without its slash still means one
+    healthPath: healthPath.trim() ? `/${healthPath.trim().replace(/^\/+/, "")}` : null,
     template,
   });
 
@@ -352,7 +361,9 @@ export default function NewApplicationPage() {
   const slugPreview = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "app";
   const runtimeLabel: Record<string, string> = {
     container: "as a container",
-    script: `as a process on the host (${placement.scriptRecipe ?? "pm2"})`,
+    // a recipe nobody picked is the server's to choose from the start command,
+    // so there is no name to print until somebody picks one
+    script: placement.scriptRecipe ? `as a process on the host (${placement.scriptRecipe})` : "as a process on the host",
     static: "as static files",
     managed: "by the provider",
   };
@@ -715,6 +726,10 @@ export default function NewApplicationPage() {
               <Field label="Build command" value={buildCommand} onChange={setBuildCommand} placeholder="npm run build" />
               <Field label="Start command" value={startCommand} onChange={setStartCommand} placeholder="npm run start" />
               <Field label="Port" value={port} onChange={setPort} placeholder="3000" />
+              {(detection?.language === "java" || javaVersion.trim()) && (
+                <Field label="Java version" value={javaVersion} onChange={setJavaVersion} placeholder="21" />
+              )}
+              <Field label="Health check path" value={healthPath} onChange={setHealthPath} placeholder="/health" />
               <Field
                 label="Root directory"
                 value={rootDir}
@@ -747,6 +762,11 @@ export default function NewApplicationPage() {
               >
                 <RunPlacement
                   slug={slugPreview}
+                  app={{
+                    startCommand: startCommand.trim() || null,
+                    installCommand: installCommand.trim() || null,
+                    port: port.trim() ? Number(port) : null,
+                  }}
                   value={{ targetId, config: placement }}
                   onChange={(next) => {
                     setTargetId(next.targetId);
@@ -1027,6 +1047,9 @@ function DetectionCard({
           )}
           {detection.nodeVersion && (
             <Pill className="px-2 py-0 text-[11px] tabular-nums">node {detection.nodeVersion}</Pill>
+          )}
+          {detection.javaVersion && (
+            <Pill className="px-2 py-0 text-[11px] tabular-nums">java {detection.javaVersion}</Pill>
           )}
           {detection.dockerfilePath && (
             <Pill className="px-2 py-0 text-[11px]">{detection.dockerfilePath.split("/").pop()}</Pill>

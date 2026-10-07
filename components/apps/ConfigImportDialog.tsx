@@ -156,7 +156,7 @@ export function ConfigImportDialog({
         </DialogHeader>
 
         {rows.length === 0 ? (
-          <div className="space-y-3">
+          <div className="min-w-0 space-y-3">
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -200,7 +200,7 @@ export function ConfigImportDialog({
                 value={paste}
                 onChange={(e) => setPaste(e.target.value)}
                 placeholder={"DATABASE_URL=postgres://…\nspring.datasource.password=…"}
-                className="h-28 font-mono text-xs"
+                className="h-28 max-h-[40vh] w-full resize-y field-sizing-fixed overflow-auto font-mono text-xs break-all whitespace-pre-wrap"
               />
               <Button
                 variant="outline"
@@ -221,7 +221,7 @@ export function ConfigImportDialog({
             )}
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="min-w-0 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2">
                 <Pill className="px-2 py-0 text-[11px]">{result ? FORMAT_LABEL[result.format] : "config"}</Pill>

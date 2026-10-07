@@ -30,6 +30,10 @@ export interface AppDetected {
   /** folder the image is built from, repository-relative; "" is the whole checkout */
   dockerContext?: string;
   nodeVersion?: string | null;
+  /** the JDK major the build declares (`17`, `21`), for a java stack */
+  javaVersion?: string | null;
+  /** a health endpoint the manifest proves the application serves */
+  healthPath?: string | null;
   monorepo?: boolean;
   monorepoPackages?: string[];
   monorepoNote?: string | null;
@@ -85,7 +89,7 @@ export interface ApplicationSource {
  * reads as.
  */
 export type AppRuntime = "container" | "script" | "static" | "managed";
-export type ScriptRecipe = "pm2" | "systemd" | "plain" | "python_venv" | "custom";
+export type ScriptRecipe = "pm2" | "systemd" | "plain" | "python_venv" | "java_jar" | "custom";
 
 /** The reviewed config A2 provisions a pipeline + deploy service from. */
 export interface AppConfig {
@@ -98,6 +102,10 @@ export interface AppConfig {
   dockerfilePath?: string | null;
   dockerContext?: string | null;
   nodeVersion?: string | null;
+  /** a JDK major; null follows detection */
+  javaVersion?: string | null;
+  /** where the application answers "are you up"; null follows detection */
+  healthPath?: string | null;
   template?: "simple" | "automatic" | "safe" | "enterprise";
   runtime?: AppRuntime;
   scriptRecipe?: ScriptRecipe;
@@ -107,7 +115,10 @@ export interface AppConfig {
   webRoot?: string | null;
   /** `static` only — the folder the build writes, relative to rootDir */
   outputDir?: string | null;
-  /** the operator's own script; generated when absent, never overwritten */
+  /**
+   * The operator's own script. Absent means "the generated one": the server
+   * writes it from the final config, so a preview is never sent back as this.
+   */
   deployScript?: string | null;
 }
 
@@ -980,9 +991,12 @@ export const applications = {
   adoptable: () => get<Adoptable>("/applications/adoptable"),
   /** PLAN_13 S0 — which runtimes exist and which targets can honour each. */
   runtimes: () => get<RuntimeCatalog>("/applications/runtimes"),
-  /** The script a runtime + recipe would generate. Pure; writes nothing. */
+  /**
+   * The script a runtime + recipe would generate. Pure; writes nothing.
+   * `recipe` is the one the config means when it names none.
+   */
   runtimeScript: (body: { slug: string; config: AppConfig }) =>
-    post<{ script: string }>("/applications/runtime-script", { body }),
+    post<{ script: string; recipe?: ScriptRecipe }>("/applications/runtime-script", { body }),
   deployments: (id: string, limit?: number) =>
     get<{ items: (Deployment & { phase: AppEventPhase })[] }>(`/applications/${id}/deployments`, {
       query: { limit },
