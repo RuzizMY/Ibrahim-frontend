@@ -372,22 +372,47 @@
 
   /* Grid backdrop — empty states, onboarding, login. */
   /* ── Status wash ───────────────────────────────────────────────────────────
-     A card that carries a state gets that state as a gradient from its top-right
-     corner and a tinted hairline. Strongest where the chip or icon sits, gone by
-     the left edge where the 11px labels are, so label contrast is unchanged.
+     A card that carries a state is FILLED with that state: an even tint with only
+     a slight lean toward the far corner, plus a tinted hairline. The fill is mixed
+     from the bright step of each tone on both themes — the light-mode inks are the
+     -700 step for text contrast, and a tint of those reads muddy, not coloured.
      Use through `statusWashClass()` in components/ops — never for decoration. */
   .tone-wash {
-    background-image:
-      radial-gradient(120% 150% at 100% 0%, color-mix(in oklab, var(--tone) 18%, transparent), transparent 62%),
-      linear-gradient(to top, color-mix(in oklab, var(--tone) 5%, transparent), transparent 45%);
-    border-color: color-mix(in oklab, var(--tone) 26%, var(--border));
+    background-image: linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--tone-fill) 13%, transparent),
+      color-mix(in oklab, var(--tone-fill) 20%, transparent)
+    );
+    border-color: color-mix(in oklab, var(--tone-fill) 45%, var(--border));
   }
-  .tone-wash:hover { border-color: color-mix(in oklab, var(--tone) 42%, var(--border)); }
-  .tone-ok { --tone: var(--ok); }
-  .tone-info { --tone: var(--info); }
-  .tone-warn { --tone: var(--warn); }
-  .tone-error { --tone: var(--error); }
-  .tone-deploy { --tone: var(--deploy); }
+  .tone-wash:hover { border-color: color-mix(in oklab, var(--tone-fill) 70%, var(--border)); }
+  /* Light: chips and labels now sit on the tint, so inside a washed card the inks
+     drop one step (-800) to stay at AA. The fill itself stays bright. */
+  :root:not(.dark) .tone-wash {
+    --ok: #166534;
+    --info: #155E75;
+    --warn: #713F12;
+    --error: #9F1239;
+    --deploy: #5B21B6;
+    --fg-subtle: #565D69;
+  }
+  .dark .tone-wash {
+    background-image: linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--tone-fill) 9%, transparent),
+      color-mix(in oklab, var(--tone-fill) 14%, transparent)
+    );
+    border-color: color-mix(in oklab, var(--tone-fill) 26%, var(--border));
+    /* 11px labels sit on the tint now, not on the bare surface: one step lighter
+       keeps them at AA. */
+    --fg-subtle: #979EAA;
+  }
+  .dark .tone-wash:hover { border-color: color-mix(in oklab, var(--tone-fill) 42%, var(--border)); }
+  .tone-ok { --tone: var(--ok); --tone-fill: #22C55E; }
+  .tone-info { --tone: var(--info); --tone-fill: #22D3EE; }
+  .tone-warn { --tone: var(--warn); --tone-fill: #FACC15; }
+  .tone-error { --tone: var(--error); --tone-fill: #FB7185; }
+  .tone-deploy { --tone: var(--deploy); --tone-fill: #A78BFA; }
 
   .grid-backdrop {
     background-image:
