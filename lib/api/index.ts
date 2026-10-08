@@ -46,6 +46,7 @@ import { support } from "./endpoints/support";
 import { trackers } from "./endpoints/trackers";
 import { loadTests } from "./endpoints/loadtests";
 import { registry } from "./endpoints/registry";
+import { security } from "./endpoints/security";
 
 export const api = {
   auth,
@@ -90,6 +91,8 @@ export const api = {
   // TRACKER_SYNC.md — Jira (and later Notion, ClickUp) records linked from cases
   trackers,
   loadTests,
+  // BURPSUITE Phase 3 — security targets, plans, passive runs and findings
+  security,
   // KUBERNETES.md §28 CS4 — the workspace container registry
   registry,
 };
@@ -137,3 +140,4 @@ export * from "./endpoints/portal";
 export * from "./endpoints/trackers";
 export * from "./endpoints/loadtests";
 export * from "./endpoints/registry";
+export * from "./endpoints/security";

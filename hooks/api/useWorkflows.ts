@@ -16,6 +16,7 @@ import type {
   TaskSpec,
   UpdateWorkflowInput,
   WorkflowGenerateInput,
+  WorkflowRunInput,
 } from "@/lib/api/endpoints/workflows";
 import type { ListQuery } from "@/lib/api/types";
 import { queryKeys } from "./queryKeys";
@@ -90,8 +91,8 @@ export function useSetWorkflowEnabled() {
 export function useRunWorkflow() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, dryRun }: { id: string; dryRun?: boolean }) =>
-      api.workflows.run(id, { dryRun }),
+    mutationFn: ({ id, dryRun, input }: { id: string; dryRun?: boolean; input?: WorkflowRunInput }) =>
+      api.workflows.run(id, { dryRun, input }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["workflows"] });
       void qc.invalidateQueries({ queryKey: ["workflow-runs"] });

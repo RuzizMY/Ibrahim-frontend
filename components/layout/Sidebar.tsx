@@ -67,6 +67,10 @@ import {
   CalendarClock,
   BookMarked,
   Gauge,
+  Crosshair,
+  ListChecks,
+  History,
+  ShieldAlert,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -262,6 +266,22 @@ const NAV_SECTIONS: NavGroup[] = [
       },
       // DATADOG_IMPLT_2 O4 — support cases of type incident, opened by alert rules or by hand
       { href: "/incidents", label: "Incidents", icon: Siren },
+    ],
+  },
+  {
+    // BURPSUITE Phase 3 — scoped, approved security testing: target → plan → run → finding
+    title: "Security",
+    icon: ShieldAlert,
+    items: [
+      {
+        href: "/security",
+        label: "Targets",
+        icon: Crosshair,
+        match: (p) => p === "/security" || p.startsWith("/security/targets"),
+      },
+      { href: "/security/plans", label: "Plans", icon: ListChecks },
+      { href: "/security/runs", label: "Runs", icon: History },
+      { href: "/security/findings", label: "Findings", icon: ShieldAlert },
     ],
   },
   {

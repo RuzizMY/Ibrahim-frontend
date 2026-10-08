@@ -37,6 +37,16 @@ export const queryKeys = {
   loadTestLimits: () => wsKey("load-test-limits"),
   loadTestTargets: () => wsKey("load-test-targets"),
   loadTestTargetCheck: (baseUrl: string) => wsKey("load-test-targets", "check", baseUrl),
+  // BURPSUITE Phase 3 — security targets, plans, runs and findings
+  securityChecks: () => wsKey("security-checks"),
+  securitySettings: () => wsKey("security-settings"),
+  securityTargets: (args?: object) => wsKey("security-targets", args),
+  securityTarget: (id: string) => wsKey("security-targets", id),
+  securityPlan: (targetId: string, mode: string) => wsKey("security-plan", targetId, mode),
+  securityRuns: (args?: object) => wsKey("security-runs", args),
+  securityRun: (id: string) => wsKey("security-runs", id),
+  securityFindings: (args?: object) => wsKey("security-findings", args),
+  securityFinding: (id: string) => wsKey("security-findings", id),
 
   sqlScripts: (args?: object) => wsKey("sql-scripts", args),
   sqlScript: (id: string) => wsKey("sql-scripts", id),

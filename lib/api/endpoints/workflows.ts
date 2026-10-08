@@ -647,6 +647,8 @@ export type UpdateWorkflowInput = Partial<CreateWorkflowInput>;
 
 export type RunStatus = "queued" | "running" | "success" | "error" | "skipped" | "canceled";
 
+export type WorkflowRunInput = Record<string, string | number | boolean | null>;
+
 /** Rollup of one task in a run — `name` is the TaskSpec id. */
 export interface RunStep {
   name: string;
@@ -934,7 +936,7 @@ export const workflows = {
   remove: (id: string) => del<void>(`/workflows/${id}`),
   enable: (id: string) => post<Workflow>(`/workflows/${id}/enable`),
   disable: (id: string) => post<Workflow>(`/workflows/${id}/disable`),
-  run: (id: string, body?: { dryRun?: boolean }) =>
+  run: (id: string, body?: { dryRun?: boolean; input?: WorkflowRunInput }) =>
     post<{ runId: string; status: RunStatus }>(`/workflows/${id}/run`, { body: body ?? {} }),
   runs: (id: string, query?: ListQuery & { status?: RunStatus }) =>
     get<Page<WorkflowRun>>(`/workflows/${id}/runs`, { query }),

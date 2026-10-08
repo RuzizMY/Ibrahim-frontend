@@ -3,6 +3,16 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Workflow,
@@ -39,6 +49,7 @@ import type {
   WorkflowSource,
   WorkflowAction,
   RunStripEntry,
+  WorkflowRunInput,
 } from "@/lib/api/endpoints/workflows";
 
 /** Run-strip squares: the status tone as a bar, in flight pulses. */
@@ -49,6 +60,11 @@ const STRIP_FILL: Record<Status, string> = {
   error: "bg-error",
   deploy: "bg-deploy animate-pulse",
   neutral: "bg-fg-subtle/40",
+};
+
+type RunInputRow = {
+  key: string;
+  value: string;
 };
 
 // ── Display helpers: Workflow trigger/source/action are discriminated unions.
@@ -137,6 +153,11 @@ function RunStrip({ runs, onOpen }: { runs: RunStripEntry[]; onOpen: (runId: str
 export default function WorkflowsPage() {
   const router = useRouter();
   const [tab, setTab] = useState("workflows");
+  const [runWorkflow, setRunWorkflow] = useState<WorkflowType | null>(null);
+  const [runInputs, setRunInputs] = useState<RunInputRow[]>([
+    { key: "input1", value: "" },
+    { key: "input2", value: "" },
+  ]);
 
   const q = useWorkflows();
   const workflows = q.data?.items ?? [];
@@ -159,10 +180,43 @@ export default function WorkflowsPage() {
     }
   }
 
-  async function handleRun(wf: WorkflowType) {
+  function openRunDialog(wf: WorkflowType) {
+    setRunWorkflow(wf);
+    setRunInputs([
+      { key: "input1", value: "" },
+      { key: "input2", value: "" },
+    ]);
+  }
+
+  function updateRunInput(index: number, patch: Partial<RunInputRow>) {
+    setRunInputs((rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  }
+
+  function buildRunInput(): WorkflowRunInput | null {
+    const input: WorkflowRunInput = {};
+    for (const row of runInputs) {
+      const key = row.key.trim();
+      if (!key) {
+        toast.error("Input names are required");
+        return null;
+      }
+      if (Object.prototype.hasOwnProperty.call(input, key)) {
+        toast.error(`Input "${key}" is duplicated`);
+        return null;
+      }
+      input[key] = row.value;
+    }
+    return input;
+  }
+
+  async function handleRun(dryRun: boolean) {
+    if (!runWorkflow) return;
+    const input = buildRunInput();
+    if (!input) return;
     try {
-      const res = await runM.mutateAsync({ id: wf.id, dryRun: true });
-      toast.success(`Run ${res.status}`);
+      const res = await runM.mutateAsync({ id: runWorkflow.id, dryRun, input });
+      toast.success(dryRun ? `Dry run ${res.status}` : `Run ${res.status}`);
+      setRunWorkflow(null);
       router.push(`/workflows/runs/${res.runId}`);
     } catch (err) {
       toast.error(isApiError(err) ? err.message : "Failed to run workflow");
@@ -325,10 +379,10 @@ export default function WorkflowsPage() {
                           variant="ghost"
                           size="sm"
                           disabled={runM.isPending}
-                          onClick={() => handleRun(workflow)}
+                          onClick={() => openRunDialog(workflow)}
                         >
                           <Play className="size-3.5" />
-                          Test Run
+                          Run
                         </Button>
                         <Button
                           variant="outline"
@@ -407,6 +461,63 @@ export default function WorkflowsPage() {
           <PoolsPanel />
         </TabsContent>
       </Tabs>
+
+      <Dialog open={!!runWorkflow} onOpenChange={(open) => !open && setRunWorkflow(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Run workflow</DialogTitle>
+            <DialogDescription>
+              These values are sent as <span className="font-mono text-xs">ctx.input</span> for this run.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <div className="rounded-md border border-border bg-elev-2 px-3 py-2">
+              <p className="truncate text-[13px] font-medium text-foreground">{runWorkflow?.name}</p>
+              <p className="mt-0.5 text-[11px] text-fg-subtle">
+                Reference these as <span className="font-mono">{"{{ctx.input.input1}}"}</span> and{" "}
+                <span className="font-mono">{"{{ctx.input.input2}}"}</span>.
+              </p>
+            </div>
+
+            {runInputs.map((row, index) => (
+              <div key={index} className="grid gap-2 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+                <div className="space-y-1.5">
+                  <Label htmlFor={`workflow-run-input-key-${index}`}>Input name {index + 1}</Label>
+                  <Input
+                    id={`workflow-run-input-key-${index}`}
+                    value={row.key}
+                    placeholder={index === 0 ? "input1" : "input2"}
+                    onChange={(e) => updateRunInput(index, { key: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor={`workflow-run-input-value-${index}`}>Value {index + 1}</Label>
+                  <Input
+                    id={`workflow-run-input-value-${index}`}
+                    value={row.value}
+                    placeholder={index === 0 ? "First user value" : "Second user value"}
+                    onChange={(e) => updateRunInput(index, { value: e.target.value })}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" disabled={runM.isPending} onClick={() => setRunWorkflow(null)}>
+              Cancel
+            </Button>
+            <Button variant="outline" disabled={runM.isPending} onClick={() => handleRun(true)}>
+              Dry run
+            </Button>
+            <Button className="cta" disabled={runM.isPending} onClick={() => handleRun(false)}>
+              <Play className="size-3.5" />
+              Run workflow
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
