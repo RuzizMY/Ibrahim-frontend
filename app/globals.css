@@ -20,6 +20,7 @@
     --color-warn: var(--warn);
     --color-error: var(--error);
     --color-deploy: var(--deploy);
+    --color-brand-2: var(--brand-2);
     --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
     --animate-pulse-dot: pulse-dot 2s ease-in-out infinite;
     --animate-log-in: log-in 400ms ease-out;
@@ -69,15 +70,17 @@
 }
 
 :root {
-    --background: oklch(0.988 0.004 264);
+    /* Sky, not paper: a pale blue canvas so white cards lift off it instead of
+       the whole page glaring. Cards stay pure white. */
+    --background: oklch(0.965 0.016 228);
     --foreground: oklch(0.17 0.02 264);
     --card: oklch(1 0 0);
     --card-foreground: oklch(0.17 0.02 264);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.145 0 0);
-    /* teal-700: 5.5:1 on white. teal-600 (#0D9488) was 3.7:1 — fine for a fill,
-       not for the links and eyebrows that also read --primary. */
-    --primary: #0F766E;
+    /* blue-700: 6.7:1 on white (blue-600 is 5.2:1 but drops to 4.4:1 on its own
+       12% tint, and links and eyebrows read --primary too). */
+    --primary: #1D4ED8;
     --primary-foreground: #FFFFFF;
     --secondary: oklch(0.97 0.005 264);
     --secondary-foreground: oklch(0.205 0 0);
@@ -88,21 +91,23 @@
     --destructive: oklch(0.577 0.245 27.325);
     --border: oklch(0.9 0.012 264);
     --input: oklch(0.9 0.012 264);
-    --ring: #0F766E;
+    --ring: #1D4ED8;
     /* Mock-frame extras — light. Status inks are the -700 step: the -600 step
        (§2.2's first proposal) put ok and warn near 3:1 on white — below AA for
        the 11px chip text they are used for. Every value here is ≥ 4.25:1 on its
        own 12% tint and ≥ 4.6:1 on elev-2. */
-    --elev-2: #F4F5F7;
-    --elev-3: #ECEEF1;
+    --elev-2: #F1F5F9;
+    --elev-3: #E5ECF3;
     --border-strong: oklch(0.85 0.012 264);
     --fg-subtle: #5F6672;
     --grid-line: rgb(0 0 0 / 0.04);
     --ok: #15803D;
-    --info: #1D4ED8;
-    --warn: #B45309;
+    --info: #0E7490;
+    --warn: #854D0E;
     --error: #BE123C;
     --deploy: #7C3AED;
+    /* Secondary brand (orange-700, 5.2:1 on white). Decoration only — never a state. */
+    --brand-2: #C2410C;
     /* Categorical palette — fixed slot order is the CVD-safety mechanism, do not reorder */
     --chart-1: #2a78d6;
     --chart-2: #1baf7a;
@@ -116,12 +121,12 @@
     --chrome: oklch(1 0 0);
     --sidebar: oklch(1 0 0);
     --sidebar-foreground: oklch(0.48 0.02 264);
-    --sidebar-primary: #0F766E;
+    --sidebar-primary: #1D4ED8;
     --sidebar-primary-foreground: #FFFFFF;
-    --sidebar-accent: #ECEEF1;
+    --sidebar-accent: #E5ECF3;
     --sidebar-accent-foreground: oklch(0.17 0.02 264);
     --sidebar-border: oklch(0.9 0.012 264);
-    --sidebar-ring: #0F766E;
+    --sidebar-ring: #1D4ED8;
 }
 
 .dark {
@@ -133,8 +138,8 @@
     --card-foreground: #F4F5F7;
     --popover: #0D0F12;
     --popover-foreground: #F4F5F7;
-    --primary: #2DD4BF;
-    --primary-foreground: #04201C;
+    --primary: #4C8DFF;
+    --primary-foreground: #04122B;
     --secondary: #14171C;
     --secondary-foreground: #F4F5F7;
     --muted: #14171C;
@@ -144,7 +149,7 @@
     --destructive: #FB7185;
     --border: rgb(255 255 255 / 0.08);
     --input: rgb(255 255 255 / 0.14);
-    --ring: #2DD4BF;
+    --ring: #4C8DFF;
     /* Same hues re-stepped for dark surface — validated as a set, do not reorder */
     --chart-1: #3987e5;
     --chart-2: #199e70;
@@ -157,12 +162,12 @@
     --chrome: #0D0F12;
     --sidebar: #0D0F12;
     --sidebar-foreground: #A1A7B3;
-    --sidebar-primary: #2DD4BF;
-    --sidebar-primary-foreground: #04201C;
+    --sidebar-primary: #4C8DFF;
+    --sidebar-primary-foreground: #04122B;
     --sidebar-accent: #1B1F26;
     --sidebar-accent-foreground: #F4F5F7;
     --sidebar-border: rgb(255 255 255 / 0.08);
-    --sidebar-ring: #2DD4BF;
+    --sidebar-ring: #4C8DFF;
     /* Mock-frame extras */
     --elev-2: #14171C;
     --elev-3: #1B1F26;
@@ -170,30 +175,29 @@
     --fg-subtle: #818894;
     --grid-line: rgb(255 255 255 / 0.04);
     --ok: #22C55E;
-    --info: #60A5FA;
-    --warn: #F59E0B;
+    --info: #22D3EE;
+    --warn: #FACC15;
     --error: #FB7185;
     --deploy: #A78BFA;
+    --brand-2: #FB923C;
 }
 
 @layer components {
   /* ── The canvas ────────────────────────────────────────────────────────────
-     Flat surface with one faint teal glow at the top (STYLING_WEB.md §8) — the
+     Flat surface with one faint blue glow at the top (STYLING_WEB.md §8) — the
      old blue/green/yellow wash fought the control-room look on both themes.
      `fixed` attachment keeps it pinned while main scrolls. */
   .app-canvas {
     background-color: var(--background);
-    background-image: radial-gradient(
-      60% 40% at 50% -12%,
-      color-mix(in oklab, var(--primary) 6%, transparent),
-      transparent 70%
-    );
+    background-image:
+      radial-gradient(70% 45% at 30% -12%, oklch(0.88 0.07 232 / 0.6), transparent 70%),
+      radial-gradient(45% 38% at 100% 0%, oklch(0.9 0.06 195 / 0.5), transparent 70%);
     background-attachment: fixed;
   }
   .dark .app-canvas {
     background-image: radial-gradient(
       60% 40% at 50% -12%,
-      rgb(45 212 191 / 0.07),
+      rgb(76 141 255 / 0.07),
       transparent 70%
     );
   }
@@ -292,7 +296,7 @@
     box-shadow: inset 0 0 0 1px var(--border-strong);
   }
 
-  /* Where you are: the active-chip surface (elev-3 + fg), a teal icon and a teal
+  /* Where you are: the active-chip surface (elev-3 + fg), a blue icon and an orange
      tick on the rail edge — three encodings, no halo, no glow. */
   .nav-orb-active,
   .nav-orb-active:hover {
@@ -309,7 +313,7 @@
     width: 2px;
     height: 16px;
     border-radius: 2px;
-    background-color: var(--primary);
+    background-color: var(--brand-2);
   }
 
   /* The flyout a rail button opens: the rail's own surface, hairline, no shadow. */
@@ -319,8 +323,8 @@
   }
 
   /* Active nav row in the expanded sidebar — the selected-row surface (§5.6:
-     elev-3 + fg) with a teal leading tick. Teal stays off the fill, so the one
-     CTA on the page is still the only teal block on screen. */
+     elev-3 + fg) with an orange leading tick. Blue stays off the fill, so the one
+     CTA on the page is still the only blue block on screen. */
   .nav-pill-active {
     position: relative;
     color: var(--foreground);
@@ -336,7 +340,7 @@
     bottom: 18%;
     width: 2px;
     border-radius: 2px;
-    background-color: var(--primary);
+    background-color: var(--brand-2);
   }
 }
 
@@ -367,6 +371,24 @@
   :root:not(.dark) .surface-highlight { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7); }
 
   /* Grid backdrop — empty states, onboarding, login. */
+  /* ── Status wash ───────────────────────────────────────────────────────────
+     A card that carries a state gets that state as a gradient from its top-right
+     corner and a tinted hairline. Strongest where the chip or icon sits, gone by
+     the left edge where the 11px labels are, so label contrast is unchanged.
+     Use through `statusWashClass()` in components/ops — never for decoration. */
+  .tone-wash {
+    background-image:
+      radial-gradient(120% 150% at 100% 0%, color-mix(in oklab, var(--tone) 18%, transparent), transparent 62%),
+      linear-gradient(to top, color-mix(in oklab, var(--tone) 5%, transparent), transparent 45%);
+    border-color: color-mix(in oklab, var(--tone) 26%, var(--border));
+  }
+  .tone-wash:hover { border-color: color-mix(in oklab, var(--tone) 42%, var(--border)); }
+  .tone-ok { --tone: var(--ok); }
+  .tone-info { --tone: var(--info); }
+  .tone-warn { --tone: var(--warn); }
+  .tone-error { --tone: var(--error); }
+  .tone-deploy { --tone: var(--deploy); }
+
   .grid-backdrop {
     background-image:
       linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
@@ -397,8 +419,8 @@
 .dark [data-slot="table-row"]:hover { background-color: var(--elev-3); }
 .dark [data-slot="table-cell"] { font-variant-numeric: tabular-nums; }
 
-/* Buttons: primary is WHITE; teal is reserved for the one brand CTA per
-   screen. Opt a default button into teal with the `cta` class. */
+/* Buttons: primary is WHITE; blue is reserved for the one brand CTA per
+   screen. Opt a default button into blue with the `cta` class. */
 .dark [data-slot="button"].bg-primary:not(.cta) {
   background-color: var(--foreground);
   color: var(--background);

@@ -12,6 +12,7 @@ export const chartColors = {
   warn: "var(--warn)",
   error: "var(--error)",
   deploy: "var(--deploy)",
+  brand2: "var(--brand-2)",
   subtle: "var(--fg-subtle)",
   grid: "var(--grid-line)",
 } as const;

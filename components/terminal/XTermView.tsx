@@ -49,29 +49,29 @@ export interface XTermViewProps {
 
 // Concrete colours: the canvas renderer cannot resolve CSS variables, so the
 // palette lives here and mirrors the app's dark theme.
-// Mock-frame palette (STYLING_WEB.md §2): card surface, muted text, teal
+// Mock-frame palette (STYLING_WEB.md §2): card surface, muted text, blue
 // cursor, and the ANSI colours mapped onto the five status tones.
 const THEME = {
   background: "#0D0F12",
   foreground: "#A1A7B3",
-  cursor: "#2DD4BF",
+  cursor: "#4C8DFF",
   cursorAccent: "#0D0F12",
-  selectionBackground: "#2DD4BF40",
+  selectionBackground: "#4C8DFF40",
   black: "#1B1F26",
   red: "#FB7185",
   green: "#22C55E",
-  yellow: "#F59E0B",
-  blue: "#60A5FA",
+  yellow: "#FACC15",
+  blue: "#4C8DFF",
   magenta: "#A78BFA",
-  cyan: "#2DD4BF",
+  cyan: "#22D3EE",
   white: "#A1A7B3",
   brightBlack: "#818894",
   brightRed: "#FDA4AF",
   brightGreen: "#4ADE80",
-  brightYellow: "#FBBF24",
+  brightYellow: "#FDE047",
   brightBlue: "#93C5FD",
   brightMagenta: "#C4B5FD",
-  brightCyan: "#5EEAD4",
+  brightCyan: "#67E8F9",
   brightWhite: "#F4F5F7",
 } as const;
 

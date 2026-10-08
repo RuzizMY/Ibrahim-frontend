@@ -312,7 +312,7 @@ function ServiceCard({ svc }: { svc: ServiceDef }) {
       href={`/observe/${svc.id}`}
       className="group block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
-      <GlowCard className="flex h-full flex-col gap-3.5 p-4">
+      <GlowCard status={tone} className="flex h-full flex-col gap-3.5 p-4">
         {/* header — dot, name, scrape description, state chip */}
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">

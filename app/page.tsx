@@ -53,6 +53,7 @@ import {
   FocusRow,
   Frame,
   KpiTile,
+  statusWashClass,
   LiveIndicator,
   Meta,
   Panel,
@@ -311,7 +312,7 @@ function Kpi({
   const id = `spark-${label.replace(/\W+/g, "-").toLowerCase()}`;
   const stroke = TONE_STROKE[tone];
   return (
-    <div className="surface-highlight flex flex-col rounded-lg border border-border bg-card p-3.5">
+    <div className={cn("surface-highlight flex flex-col rounded-lg border border-border bg-card p-3.5", statusWashClass(TONE_STATUS[tone]))}>
       <div className="flex items-center gap-2 text-[11px] text-fg-subtle">
         <StatusDot status={TONE_STATUS[tone]} />
         <span className="truncate">{label}</span>

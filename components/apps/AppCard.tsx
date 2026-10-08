@@ -69,7 +69,7 @@ export function AppCard({
   const environment = app.lastEnvironment ?? app.environments?.slice(-1)[0]?.slot ?? null;
 
   return (
-    <GlowCard className="group flex h-full flex-col gap-3.5 p-4">
+    <GlowCard status={status.tone} className="group flex h-full flex-col gap-3.5 p-4">
       <div className="flex items-start gap-3">
         <div className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-elev-2 text-fg-subtle">
           <Icon className="size-4" />

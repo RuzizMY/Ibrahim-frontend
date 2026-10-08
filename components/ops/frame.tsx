@@ -28,7 +28,7 @@ export function Frame({
             {crumbs.map((c, i) => (
               <Fragment key={i}>
                 {i > 0 && <span className="px-1.5 text-fg-subtle/60">/</span>}
-                <span className={i === crumbs.length - 1 ? "text-muted-foreground" : undefined}>{c}</span>
+                <span className={i === crumbs.length - 1 ? "text-brand-2" : undefined}>{c}</span>
               </Fragment>
             ))}
           </span>

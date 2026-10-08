@@ -319,7 +319,7 @@ function NodeCard({ node }: { node: InfraNode }) {
       href={`/infrastructure/nodes/${node.id}`}
       className="group block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
-      <GlowCard className="flex h-full flex-col gap-3.5 p-4">
+      <GlowCard status={st} className="flex h-full flex-col gap-3.5 p-4">
         {/* header — dot, mono name, platform, state chip */}
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">

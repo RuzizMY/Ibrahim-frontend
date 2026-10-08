@@ -96,12 +96,12 @@ export function LiveIndicator({
   );
 }
 
-/** Small teal group heading above a page title. */
+/** Small group heading above a page title, in the secondary brand colour. */
 export function Eyebrow({ className, ...props }: ComponentProps<"p">) {
   return (
     <p
       className={cn(
-        "inline-flex items-center gap-2 text-xs font-medium text-primary",
+        "inline-flex items-center gap-2 text-xs font-medium text-brand-2",
         className,
       )}
       {...props}
@@ -125,3 +125,5 @@ export function statusTone(value: string | null | undefined): Status {
 
 export const statusTextClass = (s: Status) => textTone[s];
 export const statusBgClass = (s: Status) => dotTone[s];
+/** Gradient wash + tinted hairline for a card that carries a state (globals.css `.tone-wash`). Neutral stays plain. */
+export const statusWashClass = (s: Status | null | undefined) => (s && s !== "neutral" ? `tone-wash tone-${s}` : "");
