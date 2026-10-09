@@ -1,5 +1,5 @@
 // API token management (admin + session only). Plaintext returned only on create.
-import { get, post, del } from "../client";
+import { get, post, patch, del } from "../client";
 
 export type TokenScope =
   | "read:*"
@@ -43,5 +43,8 @@ export const apiTokens = {
   list: () => get<{ items: ApiToken[] }>("/api-tokens"),
   create: (body: { name: string; scopes: TokenScope[]; expiresAt?: string }) =>
     post<CreatedApiToken>("/api-tokens", { body }),
+  /** Same secret, new name and/or scope set — applies to the token's next request. */
+  update: (id: string, body: { name?: string; scopes?: TokenScope[] }) =>
+    patch<ApiToken>(`/api-tokens/${id}`, { body }),
   revoke: (id: string) => del<void>(`/api-tokens/${id}`),
 };

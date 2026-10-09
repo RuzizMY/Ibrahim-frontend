@@ -19,6 +19,15 @@ export function useCreateApiToken() {
   });
 }
 
+export function useUpdateApiToken() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; name?: string; scopes?: TokenScope[] }) =>
+      api.apiTokens.update(id, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["api-tokens"] }),
+  });
+}
+
 export function useRevokeApiToken() {
   const qc = useQueryClient();
   return useMutation({

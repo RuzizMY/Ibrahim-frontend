@@ -1,13 +1,15 @@
 "use client";
 
 // API tokens management (Settings → API Tokens). Plaintext token is shown once,
-// on create; thereafter only metadata is available.
+// on create; thereafter only metadata is available. Name and scopes stay editable
+// — the secret does not change, and new scopes apply to the token's next request.
 import { useState } from "react";
 import {
   Copy,
   Check,
   KeyRound,
   Loader2,
+  Pencil,
   Plus,
   Trash2,
   TriangleAlert,
@@ -22,6 +24,7 @@ import {
   useApiTokens,
   useCreateApiToken,
   useRevokeApiToken,
+  useUpdateApiToken,
 } from "@/hooks/api/useApiTokens";
 import type { ApiToken, TokenScope } from "@/lib/api/endpoints/api-tokens";
 import { isApiError } from "@/lib/api";
@@ -56,16 +59,45 @@ function tokenStatus(t: ApiToken): { label: string; tone: Status } {
   return { label: "active", tone: "ok" };
 }
 
+function ScopePicker({
+  value,
+  onChange,
+}: {
+  value: TokenScope[];
+  onChange: (next: TokenScope[]) => void;
+}) {
+  const toggle = (scope: TokenScope) =>
+    onChange(value.includes(scope) ? value.filter((s) => s !== scope) : [...value, scope]);
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {ALL_SCOPES.map((scope) => {
+        const on = value.includes(scope);
+        return (
+          <button
+            key={scope}
+            type="button"
+            aria-pressed={on}
+            onClick={() => toggle(scope)}
+            className={cn(
+              "rounded-md border px-2 py-1 text-xs transition-colors duration-200",
+              on
+                ? "border-border-strong bg-elev-3 text-foreground"
+                : "border-border text-fg-subtle hover:text-foreground",
+            )}
+          >
+            {scope}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function CreateTokenForm({ onCreated }: { onCreated: (plaintext: string) => void }) {
   const create = useCreateApiToken();
   const [name, setName] = useState("");
   const [scopes, setScopes] = useState<TokenScope[]>(["read:*"]);
   const [expiresAt, setExpiresAt] = useState("");
-
-  const toggle = (scope: TokenScope) =>
-    setScopes((prev) =>
-      prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope],
-    );
 
   const canCreate = name.trim().length > 0 && scopes.length > 0 && !create.isPending;
 
@@ -116,26 +148,7 @@ function CreateTokenForm({ onCreated }: { onCreated: (plaintext: string) => void
 
       <div className="space-y-2">
         <Label className={lbl}>Scopes</Label>
-        <div className="flex flex-wrap gap-1.5">
-          {ALL_SCOPES.map((scope) => {
-            const on = scopes.includes(scope);
-            return (
-              <button
-                key={scope}
-                type="button"
-                onClick={() => toggle(scope)}
-                className={cn(
-                  "rounded-md border px-2 py-1 text-xs transition-colors duration-200",
-                  on
-                    ? "border-border-strong bg-elev-3 text-foreground"
-                    : "border-border text-fg-subtle hover:text-foreground",
-                )}
-              >
-                {scope}
-              </button>
-            );
-          })}
-        </div>
+        <ScopePicker value={scopes} onChange={setScopes} />
       </div>
 
       <div className="flex justify-end">
@@ -177,8 +190,63 @@ function PlaintextBanner({ token, onDismiss }: { token: string; onDismiss: () =>
   );
 }
 
+function TokenEditor({ token, onClose }: { token: ApiToken; onClose: () => void }) {
+  const update = useUpdateApiToken();
+  const [name, setName] = useState(token.name);
+  const [scopes, setScopes] = useState<TokenScope[]>(token.scopes);
+
+  const trimmed = name.trim();
+  const scopesChanged =
+    scopes.length !== token.scopes.length || scopes.some((s) => !token.scopes.includes(s));
+  const dirty = trimmed !== token.name || scopesChanged;
+  const canSave = dirty && trimmed.length > 0 && scopes.length > 0 && !update.isPending;
+
+  const handleSave = async () => {
+    if (!canSave) return;
+    try {
+      await update.mutateAsync({
+        id: token.id,
+        ...(trimmed !== token.name ? { name: trimmed } : {}),
+        ...(scopesChanged ? { scopes } : {}),
+      });
+      toast.success(`Updated "${trimmed}".`);
+      onClose();
+    } catch (err) {
+      toast.error(isApiError(err) ? err.message : "Could not update token.");
+    }
+  };
+
+  return (
+    <div className="space-y-3 px-2.5 pb-3 pt-1">
+      <div className="space-y-1.5 sm:max-w-xs">
+        <Label className={lbl}>Name</Label>
+        <Input value={name} onChange={(e) => setName(e.target.value)} />
+      </div>
+      <div className="space-y-2">
+        <Label className={lbl}>Scopes</Label>
+        <ScopePicker value={scopes} onChange={setScopes} />
+        <p className="text-[11px] text-fg-subtle">
+          {scopes.length === 0
+            ? "Pick at least one scope."
+            : "The token value stays the same. New scopes apply on its next request."}
+        </p>
+      </div>
+      <div className="flex justify-end gap-2">
+        <Button variant="ghost" size="sm" onClick={onClose} disabled={update.isPending}>
+          Cancel
+        </Button>
+        <Button size="sm" onClick={handleSave} disabled={!canSave}>
+          {update.isPending && <Loader2 className="size-3.5 animate-spin" />}
+          Save changes
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function TokenRow({ token }: { token: ApiToken }) {
   const revoke = useRevokeApiToken();
+  const [editing, setEditing] = useState(false);
   const status = tokenStatus(token);
   const isRevoked = !!token.revokedAt;
 
@@ -193,26 +261,41 @@ function TokenRow({ token }: { token: ApiToken }) {
   };
 
   return (
-    <li className="flex min-h-[52px] items-center gap-3 px-2.5 py-2 text-[13px] transition-colors duration-200 hover:bg-elev-3">
-      <StatusPill status={status.tone} className="w-[74px] justify-center">
-        {status.label}
-      </StatusPill>
-      <div className="min-w-0 flex-1">
-        <p className={cn("truncate", isRevoked ? "text-muted-foreground" : "text-foreground")}>{token.name}</p>
-        <p className="truncate tabular-nums text-[11px] text-fg-subtle">{token.scopes.join(" · ")}</p>
+    <li className="text-[13px]">
+      <div className="flex min-h-[52px] items-center gap-3 px-2.5 py-2 transition-colors duration-200 hover:bg-elev-3">
+        <StatusPill status={status.tone} className="w-[74px] justify-center">
+          {status.label}
+        </StatusPill>
+        <div className="min-w-0 flex-1">
+          <p className={cn("truncate", isRevoked ? "text-muted-foreground" : "text-foreground")}>{token.name}</p>
+          <p className="truncate tabular-nums text-[11px] text-fg-subtle">{token.scopes.join(" · ")}</p>
+        </div>
+        {!isRevoked && (
+          <>
+            <Button
+              variant="ghost"
+              size="icon"
+              className={cn("size-7 text-fg-subtle hover:text-foreground", editing && "bg-elev-3 text-foreground")}
+              onClick={() => setEditing((open) => !open)}
+              aria-expanded={editing}
+              title="Edit name and scopes"
+            >
+              <Pencil className="size-3.5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-7 text-fg-subtle hover:text-error"
+              onClick={handleRevoke}
+              disabled={revoke.isPending}
+              title="Revoke token"
+            >
+              {revoke.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
+            </Button>
+          </>
+        )}
       </div>
-      {!isRevoked && (
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-7 text-fg-subtle hover:text-error"
-          onClick={handleRevoke}
-          disabled={revoke.isPending}
-          title="Revoke token"
-        >
-          {revoke.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
-        </Button>
-      )}
+      {editing && !isRevoked && <TokenEditor token={token} onClose={() => setEditing(false)} />}
     </li>
   );
 }
