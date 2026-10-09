@@ -5,11 +5,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/lib/auth-store";
 import type {
+  CreateSecurityScheduleInput,
   CreateSecurityTargetInput,
+  FileSecurityFindingInput,
+  ListSecurityExchangesQuery,
   ListSecurityFindingsQuery,
   ListSecurityRunsQuery,
   ListSecurityTargetsQuery,
+  ReplaySecurityExchangeInput,
   SecurityFindingStatus,
+  SendSecurityRequestInput,
+  StartSecurityGateInput,
   StartSecurityRunInput,
   UpdateSecurityFindingInput,
   UpdateSecurityTargetInput,
@@ -164,8 +170,14 @@ export function useSecurityFindings(args?: ListSecurityFindingsQuery, opts?: { e
   });
 }
 
+/** A finding whose validation is waiting on an active run refreshes itself until the run settles it. */
 export function useSecurityFinding(id: string | null | undefined) {
-  return useQuery({ queryKey: queryKeys.securityFinding(id ?? ""), queryFn: () => api.security.findings.get(id!), enabled: !!id });
+  return useQuery({
+    queryKey: queryKeys.securityFinding(id ?? ""),
+    queryFn: () => api.security.findings.get(id!),
+    enabled: !!id,
+    refetchInterval: (query) => (query.state.data?.validation?.status === "pending" ? 2000 : false),
+  });
 }
 
 /** Triage moves a target's open-finding count, so the target list goes stale too. */
@@ -245,5 +257,186 @@ export function useSecurityFindingClusters() {
 export function useAnalyzeSecurityPlan() {
   return useMutation({
     mutationFn: ({ targetId, mode }: { targetId: string; mode?: "passive" | "safe_active" }) => api.security.targets.analyzePlan(targetId, mode),
+  });
+}
+
+// ---- captured traffic and the repeater (Phase 6) --------------------------------------
+
+export function useSecurityExchanges(args?: ListSecurityExchangesQuery, opts?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: queryKeys.securityExchanges(args),
+    queryFn: () => api.security.exchanges.list(args),
+    enabled: opts?.enabled ?? true,
+  });
+}
+
+/** A stored exchange never changes, so it is not refetched. */
+export function useSecurityExchange(id: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.securityExchange(id ?? ""),
+    queryFn: () => api.security.exchanges.get(id!),
+    enabled: !!id,
+    staleTime: Infinity,
+  });
+}
+
+export function useSecurityExchangeHistory(id: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.securityExchangeHistory(id ?? ""),
+    queryFn: () => api.security.exchanges.history(id!),
+    enabled: !!id,
+  });
+}
+
+export function useSecurityExchangeDiff(id: string | null | undefined, against: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.securityExchangeDiff(id ?? "", against ?? ""),
+    queryFn: () => api.security.exchanges.diff(id!, against!),
+    enabled: !!id && !!against && id !== against,
+    staleTime: Infinity,
+  });
+}
+
+export function useImportSecurityHar() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ targetId, har }: { targetId: string; har: unknown }) => api.security.exchanges.importHar(targetId, har),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["security-exchanges"] }),
+  });
+}
+
+/** Both send a request to the target — never retried, never fired by anything but a click. */
+export function useSendSecurityRequest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: SendSecurityRequestInput) => api.security.exchanges.send(body),
+    retry: false,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["security-exchanges"] }),
+  });
+}
+
+export function useReplaySecurityExchange() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body?: ReplaySecurityExchangeInput }) => api.security.exchanges.replay(id, body),
+    retry: false,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["security-exchanges"] }),
+  });
+}
+
+export function useDeleteSecurityExchange() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.security.exchanges.remove(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["security-exchanges"] }),
+  });
+}
+
+export function useClearSecurityExchanges() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (targetId: string) => api.security.exchanges.clear(targetId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["security-exchanges"] }),
+  });
+}
+
+export function useFileSecurityFinding() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: FileSecurityFindingInput }) => api.security.exchanges.fileFinding(id, body),
+    onSuccess: () => {
+      invalidateFindings(qc);
+      qc.invalidateQueries({ queryKey: ["security-exchanges"] });
+    },
+  });
+}
+
+// ---- continuous security (Phase 7) -----------------------------------------------------
+
+/** Reads the catalog; changes only when a version is imported. */
+export function useSecuritySpecDiff(args: { targetId?: string; apiId?: string; from?: string; to?: string }, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.securitySpecDiff(args),
+    queryFn: () => api.security.specDiff(args),
+    enabled: enabled && (!!args.targetId || !!args.apiId),
+    staleTime: 60_000,
+  });
+}
+
+/** Starts a run (and, for an active check, sends a request) — a mutation, never fired on mount. */
+export function useValidateSecurityFinding() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, confirmActive, confirmProduction }: { id: string; confirmActive?: boolean; confirmProduction?: boolean }) =>
+      api.security.validateFinding(id, { confirmActive, confirmProduction }),
+    retry: false,
+    onSuccess: (finding) => {
+      qc.setQueryData(queryKeys.securityFinding(finding.id), finding);
+      invalidateFindings(qc);
+      qc.invalidateQueries({ queryKey: ["security-runs"] });
+    },
+  });
+}
+
+/** A list holding a pending gate refreshes itself until the gate is judged. */
+export function useSecurityGates(args?: { targetId?: string; status?: "pending" | "passed" | "failed" | "error"; limit?: number }) {
+  return useQuery({
+    queryKey: queryKeys.securityGates(args),
+    queryFn: () => api.security.gates.list(args),
+    refetchInterval: (query) => (query.state.data?.items.some((g) => g.status === "pending") ? 3000 : false),
+  });
+}
+
+export function useStartSecurityGate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: StartSecurityGateInput) => api.security.gates.start(body),
+    retry: false,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["security-gates"] });
+      qc.invalidateQueries({ queryKey: ["security-runs"] });
+      invalidateFindings(qc);
+    },
+  });
+}
+
+export function useSecuritySchedules(args?: { targetId?: string; limit?: number }) {
+  return useQuery({ queryKey: queryKeys.securitySchedules(args), queryFn: () => api.security.schedules.list(args) });
+}
+
+export function useCreateSecuritySchedule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CreateSecurityScheduleInput) => api.security.schedules.create(body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["security-schedules"] }),
+  });
+}
+
+export function useUpdateSecuritySchedule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: { name?: string; cron?: string; enabled?: boolean } }) => api.security.schedules.update(id, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["security-schedules"] }),
+  });
+}
+
+export function useDeleteSecuritySchedule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.security.schedules.remove(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["security-schedules"] }),
+  });
+}
+
+export function useRunSecurityScheduleNow() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.security.schedules.runNow(id),
+    retry: false,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["security-schedules"] });
+      qc.invalidateQueries({ queryKey: ["security-runs"] });
+      invalidateFindings(qc);
+    },
   });
 }

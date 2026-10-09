@@ -22,7 +22,7 @@ export function ActiveRunDialog({
   onClose,
 }: {
   target: SecurityTarget;
-  /** checks that will each send one request */
+  /** the most requests the selected checks send between them */
   activeCount: number;
   passiveCount: number;
   pending: boolean;
@@ -56,7 +56,7 @@ export function ActiveRunDialog({
             <dd className="break-all font-mono text-foreground">{target.baseUrl}</dd>
             <dt className="text-fg-subtle">Requests</dt>
             <dd className="tabular-nums text-foreground">
-              up to {requests} — one per check, no retries
+              up to {requests} — a fixed number per check, no retries
               {passiveCount > 0 && <span className="text-fg-subtle"> · plus {passiveCount} read from the specification</span>}
             </dd>
             <dt className="text-fg-subtle">Methods</dt>

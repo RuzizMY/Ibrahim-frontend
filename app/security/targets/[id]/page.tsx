@@ -22,6 +22,7 @@ import {
 import { isApiError } from "@/lib/api/errors";
 import { useWorkspaceSlug } from "@/lib/auth-store";
 import { PlanBuilder } from "@/components/security/PlanBuilder";
+import { SpecDiffPanel } from "@/components/security/SpecDiffPanel";
 import { TargetDialog } from "@/components/security/TargetDialog";
 import {
   AUTH_LABEL,
@@ -226,6 +227,25 @@ export default function SecurityTargetPage() {
         <PlanBuilder target={target} />
       </Frame>
 
+      {(target.sourceKind === "catalog_api" || target.sourceKind === "catalog_spec_version") && (
+        <Frame
+          crumbs={[slug, "security", target.name, "specification changes"]}
+          bodyClassName="p-0 space-y-0 sm:p-0"
+          right={
+            <>
+              <Link href={`/security/schedules?target=${target.id}`} className="text-fg-subtle hover:text-foreground">
+                Schedules
+              </Link>
+              <Link href={`/security/gates?target=${target.id}`} className="text-fg-subtle hover:text-foreground">
+                Gates
+              </Link>
+            </>
+          }
+        >
+          <SpecDiffPanel targetId={target.id} />
+        </Frame>
+      )}
+
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Frame
           crumbs={[slug, "security", target.name, "open findings"]}
@@ -263,9 +283,14 @@ export default function SecurityTargetPage() {
           crumbs={[slug, "security", target.name, "runs"]}
           bodyClassName="p-0 space-y-0 sm:p-0"
           right={
-            <Link href={`/security/runs?target=${target.id}`} className="text-fg-subtle hover:text-foreground">
-              All runs
-            </Link>
+            <>
+              <Link href={`/security/traffic?target=${target.id}`} className="text-fg-subtle hover:text-foreground">
+                Traffic
+              </Link>
+              <Link href={`/security/runs?target=${target.id}`} className="text-fg-subtle hover:text-foreground">
+                All runs
+              </Link>
+            </>
           }
         >
           {runItems.length === 0 ? (

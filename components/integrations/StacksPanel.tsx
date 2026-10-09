@@ -16,6 +16,7 @@ import {
   Database,
   Loader2,
   RefreshCw,
+  Settings2,
   Rocket,
   Server,
   ShieldAlert,
@@ -42,6 +43,7 @@ import type {
 } from "@/lib/api/endpoints/apps";
 import {
   useDeployStack,
+  useReconfigureStack,
   useRefreshStack,
   useRemoveStack,
   useStackCatalog,
@@ -144,12 +146,15 @@ function OptionForm({
   value,
   onChange,
   disabled,
+  lockInitOnly,
 }: {
   stack: Stack;
   target: StackTarget;
   value: Values;
   onChange: (v: Values) => void;
   disabled?: boolean;
+  /** editing a running install: what was read once at first start cannot change */
+  lockInitOnly?: boolean;
 }) {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -159,7 +164,7 @@ function OptionForm({
           option={option}
           value={value[option.key] ?? option.default}
           onChange={(v) => onChange({ ...value, [option.key]: v })}
-          disabled={disabled}
+          disabled={disabled || (lockInitOnly && option.initOnly)}
         />
       ))}
     </div>
@@ -179,11 +184,14 @@ function FilesForm({
   value,
   onChange,
   disabled,
+  keepWhenEmpty,
 }: {
   stack: Stack;
   value: Files;
   onChange: (v: Files) => void;
   disabled?: boolean;
+  /** editing a running install: an empty box leaves the file on the host alone */
+  keepWhenEmpty?: boolean;
 }) {
   if (stack.files.length === 0) return null;
   return (
@@ -200,16 +208,31 @@ function FilesForm({
                   {left} {PLACEHOLDER} left to replace
                 </span>
               )}
+              {keepWhenEmpty && !content.trim() && (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  onClick={() => onChange({ ...value, [file.key]: file.template })}
+                  disabled={disabled}
+                >
+                  Start from the template
+                </Button>
+              )}
             </div>
             <textarea
               value={content}
               onChange={(e) => onChange({ ...value, [file.key]: e.target.value })}
               disabled={disabled}
               spellCheck={false}
-              rows={14}
+              placeholder={keepWhenEmpty ? "Empty keeps the file that is on the host. Paste the whole new file to replace it." : undefined}
+              rows={keepWhenEmpty && !content.trim() ? 4 : 14}
               className="w-full rounded-lg border border-border bg-elev-2 p-3 font-mono text-xs leading-5 text-foreground outline-none focus:border-primary/60"
             />
-            <p className="text-[11px] text-fg-subtle">{file.help}</p>
+            <p className="text-[11px] text-fg-subtle">
+              {keepWhenEmpty
+                ? "This file holds credentials, so the platform never kept a copy and cannot show the current one. What you paste replaces the whole file."
+                : file.help}
+            </p>
           </div>
         );
       })}
@@ -878,9 +901,124 @@ function RemoveDialog({ install, onClose }: { install: StackInstall; onClose: ()
   );
 }
 
-function InstalledStack({ install, where }: { install: StackInstall; where: string }) {
+/**
+ * Change a running install where it stands. Same directory and compose project,
+ * so the volumes are kept — which is the difference from removing and
+ * installing again, where a new name means a new, empty volume.
+ */
+function ReconfigureDialog({ install, stack, onClose }: { install: StackInstall; stack: Stack; onClose: () => void }) {
+  const reconfigure = useReconfigureStack();
+  const asked = optionsFor(stack, "docker");
+  const current: Values = Object.fromEntries(asked.map((o) => [o.key, install.options[o.key] ?? o.default]));
+  const [opts, setOpts] = useState<Values>(current);
+  const [files, setFiles] = useState<Files>({});
+  const [warnings, setWarnings] = useState<string[] | null>(null);
+
+  const policy = useNodePolicy(install.nodeId ?? "").data;
+  const needsApproval = !!policy?.requiresApproval.includes("run-script");
+  const workspaceId = useAuthStore((s) => s.activeWorkspaceId);
+  const currentUserId = useAuthStore((s) => s.user?.id);
+  const membersQuery = useMembers(workspaceId ?? "");
+  // the server rejects self-approval and non-admins — do not offer them
+  const approvers = (membersQuery.data?.items ?? []).filter(
+    (m) => (m.role === "admin" || m.role === "owner") && m.userId !== currentUserId,
+  );
+  const [approvedBy, setApprovedBy] = useState("");
+
+  const changed = Object.fromEntries(asked.filter((o) => opts[o.key] !== current[o.key]).map((o) => [o.key, opts[o.key]]));
+  const replaced = Object.fromEntries(Object.entries(files).filter(([, content]) => content.trim()));
+  const unfilled = Object.values(replaced).some((content) => content.includes(PLACEHOLDER));
+  const nothing = Object.keys(changed).length === 0 && Object.keys(replaced).length === 0;
+  const restarts = Object.keys(replaced).length > 0;
+
+  const submit = async () => {
+    try {
+      const res = await reconfigure.mutateAsync({
+        id: install.id,
+        options: changed,
+        files: replaced,
+        ...(approvedBy ? { approvedBy } : {}),
+      });
+      toast.success("Applied — the containers are coming back up. Check it in a moment.");
+      if (res.warnings.length > 0) setWarnings(res.warnings);
+      else onClose();
+    } catch (err) {
+      toast.error(isApiError(err) ? err.message : "Could not change the stack.");
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Edit {install.stackName}</DialogTitle>
+        </DialogHeader>
+        {warnings ? (
+          <Warnings items={warnings} />
+        ) : (
+          <div className="space-y-4">
+            <p className="text-[13px] text-muted-foreground">
+              Changes <code className="font-mono">{install.name}</code> in place. Its data volumes are kept, so nothing
+              it stored is lost.
+            </p>
+            <OptionForm
+              stack={stack}
+              target="docker"
+              value={opts}
+              onChange={setOpts}
+              disabled={reconfigure.isPending}
+              lockInitOnly
+            />
+            <FilesForm stack={stack} value={files} onChange={setFiles} disabled={reconfigure.isPending} keepWhenEmpty />
+            {restarts && (
+              <Notice tone="warn">
+                Replacing the file restarts the containers. A file with a mistake in it does not fail here — the
+                container starts and exits, so check it afterwards.
+              </Notice>
+            )}
+            {needsApproval && (
+              <div className="space-y-1.5">
+                <Label>Second approver (this node requires one for scripts)</Label>
+                <Select value={approvedBy} onValueChange={(v) => setApprovedBy(v ?? "")}>
+                  <SelectTrigger className="h-8 w-full text-xs">
+                    <SelectValue placeholder={approvers.length ? "Select an admin…" : "No other admin in this workspace"} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {approvers.map((m) => (
+                      <SelectItem key={m.userId} value={m.userId}>
+                        {m.name || m.email} · {m.role}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+          </div>
+        )}
+        <DialogFooter>
+          <Button variant="outline" size="sm" onClick={onClose}>
+            {warnings ? "Close" : "Cancel"}
+          </Button>
+          {!warnings && (
+            <Button
+              size="sm"
+              onClick={submit}
+              disabled={nothing || unfilled || reconfigure.isPending || (needsApproval && !approvedBy)}
+            >
+              {reconfigure.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Settings2 className="size-3.5" />}
+              Apply
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function InstalledStack({ install, where, stack }: { install: StackInstall; where: string; stack?: Stack }) {
   const refresh = useRefreshStack();
   const [removing, setRemoving] = useState(false);
+  const [editing, setEditing] = useState(false);
   const check = async () => {
     try {
       await refresh.mutateAsync({ id: install.id });
@@ -921,12 +1059,19 @@ function InstalledStack({ install, where }: { install: StackInstall; where: stri
             {refresh.isPending ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />}
             Check
           </Button>
+          {stack && install.target === "docker" && (
+            <Button variant="outline" size="xs" onClick={() => setEditing(true)}>
+              <Settings2 className="size-3" />
+              Edit
+            </Button>
+          )}
           <Button variant="outline" size="xs" onClick={() => setRemoving(true)}>
             <Trash2 className="size-3" />
             Remove
           </Button>
         </div>
       </div>
+      {editing && stack && <ReconfigureDialog install={install} stack={stack} onClose={() => setEditing(false)} />}
       {removing && <RemoveDialog install={install} onClose={() => setRemoving(false)} />}
     </div>
   );
@@ -1010,7 +1155,12 @@ export function StacksPanel({ crumbs, search }: { crumbs: string[]; search: stri
         <Frame crumbs={[...crumbs, "installed"]} right={<Meta parts={[`${installs.length} installed`]} />}>
           <div className="grid gap-3 lg:grid-cols-2">
             {installs.map((install) => (
-              <InstalledStack key={install.id} install={install} where={whereOf(install)} />
+              <InstalledStack
+                key={install.id}
+                install={install}
+                where={whereOf(install)}
+                stack={stacks.find((s) => s.id === install.stackId)}
+              />
             ))}
           </div>
         </Frame>

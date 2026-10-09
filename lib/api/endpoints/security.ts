@@ -27,7 +27,9 @@ export type SecurityCheckCategory =
   | "cors"
   | "error_disclosure"
   | "method_exposure"
-  | "auth_enforcement";
+  | "auth_enforcement"
+  | "cookie_flags"
+  | "exposed_files";
 export type SecurityAuthKind = "none" | "bearer" | "basic" | "api_key_header" | "api_key_query";
 
 export interface SecurityScope {
@@ -107,8 +109,12 @@ export interface SecuritySettings {
     maxRequestsPerRun: number;
     maxAuthProbes: number;
     requestTimeoutMs: number;
+    /** captured and replayed exchanges kept per target; the oldest go first */
+    maxExchangesPerTarget?: number;
     executableCategories: SecurityCheckCategory[];
     methods: string[];
+    /** Phase 7: every check an active run can execute */
+    scanners?: SecurityScanner[];
   };
 }
 
@@ -181,6 +187,8 @@ export interface SecurityRun extends SecurityRunBrief {
   /** per-check outcomes of an active run; empty for a passive one */
   results: SecurityCheckResult[];
   targetSnapshot: SecurityTarget;
+  /** what started it, when not a person */
+  context?: { findingId?: string; gateId?: string; scheduleId?: string };
 }
 
 export interface SecurityGuidance {
@@ -273,7 +281,8 @@ export interface SecurityPlanAnalysis {
 export interface SecurityFindingBrief {
   id: string;
   targetId: string;
-  runId: string;
+  /** null for a finding a person filed from a captured request */
+  runId: string | null;
   title: string;
   category: SecurityCheckCategory;
   severity: SecuritySeverity;
@@ -287,10 +296,15 @@ export interface SecurityFindingBrief {
   evidence: Record<string, unknown>;
   impact: string;
   recommendation: string;
-  replay: { method: string | null; url: string; note: string } | null;
+  replay: { method: string | null; url: string; note: string; exchangeId?: string } | null;
   /** the support case opened for it */
   caseId: string | null;
   aiPriority: SecurityAiPriority | null;
+  /** times it came back after being marked fixed */
+  regressions: number;
+  lastRegressedAt: string | null;
+  /** the last "is this still there" */
+  validation: SecurityFindingValidation | null;
   firstSeenAt: string;
   lastSeenAt: string;
   createdAt: string;
@@ -311,6 +325,245 @@ export interface SecurityCaseRef {
   status: string;
   priority: string;
   severity: string;
+}
+
+// ---- Phase 6 — captured traffic and the repeater ---------------------------------------
+
+export type SecurityExchangeSource = "har" | "repeater";
+
+/** An exchange without its bodies — a history row. */
+export interface SecurityExchangeBrief {
+  id: string;
+  targetId: string;
+  source: SecurityExchangeSource;
+  /** the exchange this one was replayed from */
+  parentId: string | null;
+  /** the first request of its replay chain; null on the original itself */
+  rootId: string | null;
+  method: string;
+  /** credentials in the query are already redacted */
+  url: string;
+  /** relative to the target's base URL, no query */
+  path: string;
+  status: number | null;
+  durationMs: number | null;
+  responseBytes: number | null;
+  contentType: string | null;
+  /** why a sent request has no response */
+  error: string | null;
+  findingId: string | null;
+  occurredAt: string;
+  createdBy: string | null;
+  createdAt: string;
+}
+
+/** Stored after redaction: a sensitive header reads `[REDACTED]`, and is not sent on replay. */
+export interface SecurityExchange extends SecurityExchangeBrief {
+  request: { headers: Record<string, string>; body: string | null; bodyTruncated: boolean };
+  response: { status: number; headers: Record<string, string>; body: string; bodyTruncated: boolean } | null;
+}
+
+export interface SecurityDiffLine {
+  op: "equal" | "add" | "remove";
+  text: string;
+}
+
+export interface SecurityTextDiff {
+  identical: boolean;
+  added: number;
+  removed: number;
+  lines: SecurityDiffLine[];
+  truncated: boolean;
+}
+
+export interface SecurityHeaderDiff {
+  added: Record<string, string>;
+  removed: Record<string, string>;
+  changed: Record<string, { from: string; to: string }>;
+  unchanged: number;
+}
+
+export interface SecurityExchangeDiff {
+  from: SecurityExchangeBrief;
+  to: SecurityExchangeBrief;
+  diff: {
+    method: { from: string; to: string; changed: boolean };
+    url: { from: string; to: string; changed: boolean };
+    status: { from: number | null; to: number | null; changed: boolean };
+    durationMs: { from: number | null; to: number | null };
+    request: { headers: SecurityHeaderDiff; body: SecurityTextDiff };
+    response: { headers: SecurityHeaderDiff; body: SecurityTextDiff };
+    /** nothing the server sent back differs, volatile headers aside */
+    sameResponse: boolean;
+  };
+}
+
+export interface SecurityImportResult {
+  captured: number;
+  outOfScope: number;
+  invalid: number;
+  overLimit: number;
+}
+
+export interface ListSecurityExchangesQuery extends ListQuery {
+  targetId?: string;
+  source?: SecurityExchangeSource;
+  method?: SecurityMethod;
+  /** 2 → 2xx, 4 → 4xx … */
+  statusClass?: number;
+  q?: string;
+  /** only the first request of each replay chain */
+  originals?: boolean;
+}
+
+export interface SendSecurityRequestInput {
+  targetId: string;
+  method: SecurityMethod;
+  /** relative to the target's base URL; may carry a query */
+  path: string;
+  headers?: Record<string, string>;
+  body?: string | null;
+  /** `profile` adds the target's stored credential at send time */
+  auth?: "none" | "profile";
+  confirmProduction?: boolean;
+}
+
+export type ReplaySecurityExchangeInput = Partial<Omit<SendSecurityRequestInput, "targetId">>;
+
+export interface FileSecurityFindingInput {
+  title: string;
+  category: SecurityCheckCategory;
+  severity?: SecuritySeverity;
+  confidence?: SecurityConfidence;
+  impact?: string;
+}
+
+// ---- Phase 7 — scanner registry, spec diff, validation, gates, schedules ----------------
+
+/** One check an active run can execute: what it sends and what makes it file a finding. */
+export interface SecurityScanner {
+  category: SecurityCheckCategory;
+  level: "target" | "endpoint";
+  methods: string[];
+  /** the most requests one check of this kind sends */
+  maxRequests: number;
+  sends: string;
+  filesWhen: string;
+}
+
+export type SecurityValidationStatus = "pending" | "still_present" | "not_reproduced" | "inconclusive";
+
+/** An answer, not a decision: it never marks a finding fixed. */
+export interface SecurityFindingValidation {
+  status: SecurityValidationStatus;
+  detail: string;
+  runId: string | null;
+  requestedBy: string | null;
+  requestedAt: string;
+  settledAt: string | null;
+}
+
+export interface SecuritySpecChange {
+  kind: string;
+  severity: SecuritySeverity;
+  /** true when the change widens what is reachable or exposed */
+  regression: boolean;
+  method: string | null;
+  path: string | null;
+  title: string;
+  detail: string;
+}
+
+export interface SecuritySpecDiff {
+  apiId: string;
+  /** null when the API has one version: nothing to compare */
+  from: { id: string; version: string; createdAt: string } | null;
+  to: { id: string; version: string; createdAt: string };
+  changes: SecuritySpecChange[];
+  summary: { regressions: number; improvements: number; bySeverity: Record<SecuritySeverity, number> };
+}
+
+export type SecurityGateStatus = "pending" | "passed" | "failed" | "error";
+export type SecurityFailOn = SecuritySeverity | "none";
+
+export interface SecurityGatePolicy {
+  mode: "passive" | "safe_active";
+  failOn: SecurityFailOn;
+  newOnly: boolean;
+  failOnRegression: boolean;
+  failOnSpecRegression: boolean;
+  baseVersionId?: string;
+}
+
+export interface SecurityGateBlocker {
+  findingId: string;
+  title: string;
+  severity: SecuritySeverity;
+  category: SecurityCheckCategory;
+  method: string | null;
+  path: string | null;
+  status: SecurityFindingStatus;
+  why: "severity" | "regression";
+}
+
+export interface SecurityGate {
+  id: string;
+  targetId: string;
+  runId: string | null;
+  status: SecurityGateStatus;
+  /** null while pending */
+  passed: boolean | null;
+  policy: SecurityGatePolicy;
+  result: {
+    reasons: string[];
+    blocking: SecurityGateBlocker[];
+    considered: number;
+    bySeverity: Record<SecuritySeverity, number>;
+    specChanges: Array<SecuritySpecChange & { blocking: boolean }>;
+    runStatus: string;
+  } | null;
+  /** api · pipeline · manual */
+  trigger: string;
+  ref: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  evaluatedAt: string | null;
+}
+
+export interface StartSecurityGateInput extends Partial<SecurityGatePolicy> {
+  targetId: string;
+  confirmActive?: boolean;
+  confirmProduction?: boolean;
+  ref?: string;
+}
+
+export interface SecuritySchedule {
+  id: string;
+  targetId: string;
+  name: string;
+  mode: "passive" | "safe_active";
+  /** five fields, UTC */
+  cron: string;
+  enabled: boolean;
+  nextRunAt: string | null;
+  lastRunAt: string | null;
+  lastRunId: string | null;
+  /** why the last fire started nothing */
+  lastError: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateSecurityScheduleInput {
+  targetId: string;
+  name: string;
+  mode?: "passive" | "safe_active";
+  cron: string;
+  enabled?: boolean;
+  /** `safe_active`: an admin's standing confirmation for every time it fires */
+  confirmActive?: boolean;
+  confirmProduction?: boolean;
 }
 
 export interface CreateSecurityTargetInput {
@@ -340,6 +593,8 @@ export interface ListSecurityTargetsQuery extends ListQuery {
 }
 
 export interface ListSecurityRunsQuery extends ListQuery {
+  /** manual · schedule · validation · api · pipeline · gate */
+  trigger?: string;
   targetId?: string;
   status?: SecurityRunStatus;
   mode?: SecurityRunMode;
@@ -423,5 +678,46 @@ export const security = {
       ),
     /** The grouping needs no model; `explain` asks one to name each group's root cause. */
     clusters: (body: { targetId?: string; explain?: boolean } = {}) => post<SecurityClusters>("/security/findings/clusters", { body }),
+  },
+
+  // Phase 6 — captured traffic and the repeater. Capturing sends nothing; sending is held
+  // to the target's approval, scope, rate limit and the production switch.
+  exchanges: {
+    list: (query?: ListSecurityExchangesQuery) => get<Page<SecurityExchangeBrief>>("/security/exchanges", { query }),
+    get: (id: string) => get<SecurityExchange>(`/security/exchanges/${id}`),
+    /** A request and every replay of it, oldest first. */
+    history: (id: string) => get<{ rootId: string; items: SecurityExchangeBrief[] }>(`/security/exchanges/${id}/history`),
+    /** Without `against`, the request this one was replayed from. */
+    diff: (id: string, against?: string) => get<SecurityExchangeDiff>(`/security/exchanges/${id}/diff`, { query: against ? { against } : undefined }),
+    remove: (id: string) => del<void>(`/security/exchanges/${id}`),
+    clear: (targetId: string) => del<{ removed: number }>(`/security/targets/${targetId}/exchanges`),
+    /** A HAR exported from a browser. Only entries inside the target's scope are kept. */
+    importHar: (targetId: string, har: unknown) => post<SecurityImportResult>(`/security/targets/${targetId}/exchanges/import`, { body: { har } }),
+    send: (body: SendSecurityRequestInput) => post<SecurityExchange>("/security/repeater/send", { body }),
+    replay: (id: string, body: ReplaySecurityExchangeInput = {}) => post<SecurityExchange>(`/security/exchanges/${id}/replay`, { body }),
+    fileFinding: (id: string, body: FileSecurityFindingInput) =>
+      post<{ created: boolean; finding: SecurityFinding }>(`/security/exchanges/${id}/finding`, { body }),
+  },
+
+  // Phase 7 — continuous security.
+  scanners: () => get<{ items: SecurityScanner[] }>("/security/scanners"),
+  /** What a specification change did to security: current version measured from the one before, unless named. */
+  specDiff: (query: { targetId?: string; apiId?: string; from?: string; to?: string }) => get<SecuritySpecDiff>("/security/spec-diff", { query }),
+  /** Re-run the one check behind a finding. An answer, never a triage decision. */
+  validateFinding: (id: string, body: { confirmActive?: boolean; confirmProduction?: boolean } = {}) =>
+    post<SecurityFinding>(`/security/findings/${id}/validate`, { body }),
+  gates: {
+    list: (query?: ListQuery & { targetId?: string; status?: SecurityGateStatus }) => get<Page<SecurityGate>>("/security/gates", { query }),
+    get: (id: string) => get<SecurityGate>(`/security/gates/${id}`),
+    /** Runs the target and judges it. A passive gate answers at once; an active one answers `pending`. */
+    start: (body: StartSecurityGateInput) => post<SecurityGate>("/security/gates", { body }),
+  },
+  schedules: {
+    list: (query?: ListQuery & { targetId?: string }) => get<Page<SecuritySchedule> & { minIntervalMinutes: number }>("/security/schedules", { query }),
+    create: (body: CreateSecurityScheduleInput) => post<SecuritySchedule>("/security/schedules", { body }),
+    update: (id: string, body: { name?: string; cron?: string; enabled?: boolean }) => patch<SecuritySchedule>(`/security/schedules/${id}`, { body }),
+    remove: (id: string) => del<void>(`/security/schedules/${id}`),
+    /** Start its scan now, without moving its next time. */
+    runNow: (id: string) => post<SecurityRun>(`/security/schedules/${id}/run`, { body: {} }),
   },
 };

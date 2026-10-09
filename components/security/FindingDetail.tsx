@@ -12,6 +12,7 @@ import { useOpenSecurityFindingCase, useSecurityFinding, useSecurityRole, useSec
 import { isApiError } from "@/lib/api/errors";
 import type { SecurityConfidence, SecurityFindingStatus, SecuritySeverity, UpdateSecurityFindingInput } from "@/lib/api/endpoints/security";
 import { AiAnalysis } from "./AiAnalysis";
+import { FindingValidation } from "./FindingValidation";
 import {
   CONFIDENCE_HINT,
   EndpointLabel,
@@ -32,7 +33,7 @@ const CONFIDENCES: SecurityConfidence[] = ["high", "medium", "low"];
 
 /** `source` and `expected` are shown in their own places; the rest is what was observed. */
 function observed(evidence: Record<string, unknown>): Record<string, unknown> {
-  const { kind: _kind, source: _source, expected: _expected, ...rest } = evidence;
+  const { kind: _kind, source: _source, expected: _expected, exchangeId: _exchangeId, ...rest } = evidence;
   return rest;
 }
 
@@ -55,7 +56,10 @@ export function FindingDetail({ id }: { id: string }) {
       onError: (err) => toast.error(message(err, "Could not open a case")),
     });
 
-  const source = finding.evidence.source as { apiId?: string; version?: string } | null | undefined;
+  // a specification finding names its source as an object; one filed from traffic as "har" / "repeater"
+  const rawSource = finding.evidence.source;
+  const source = rawSource && typeof rawSource === "object" ? (rawSource as { apiId?: string; version?: string }) : null;
+  const exchangeId = typeof finding.evidence.exchangeId === "string" ? finding.evidence.exchangeId : null;
   const expected = typeof finding.evidence.expected === "string" ? finding.evidence.expected : null;
   const seen = observed(finding.evidence);
   const guidance = finding.guidance;
@@ -70,6 +74,11 @@ export function FindingDetail({ id }: { id: string }) {
         </div>
         <h2 className="mt-2 text-base font-semibold leading-snug text-foreground">{finding.title}</h2>
         <Meta className="mt-1 block" parts={[`first seen ${when(finding.firstSeenAt)}`, `last seen ${when(finding.lastSeenAt)}`]} />
+        {finding.regressions > 0 && (
+          <Notice tone="warn" className="mt-2">
+            Came back after being marked fixed {finding.regressions === 1 ? "once" : `${finding.regressions} times`} — last on {when(finding.lastRegressedAt)}.
+          </Notice>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-3">
@@ -109,9 +118,19 @@ export function FindingDetail({ id }: { id: string }) {
               Open the API in the catalog
             </Link>
           )}
-          <Link href={`/security/runs/${finding.runId}`} className="text-muted-foreground underline underline-offset-2 hover:text-foreground">
-            Run that last saw it
-          </Link>
+          {finding.runId && (
+            <Link href={`/security/runs/${finding.runId}`} className="text-muted-foreground underline underline-offset-2 hover:text-foreground">
+              Run that last saw it
+            </Link>
+          )}
+          {exchangeId && (
+            <Link
+              href={`/security/traffic?target=${finding.targetId}&exchange=${exchangeId}`}
+              className="text-muted-foreground underline underline-offset-2 hover:text-foreground"
+            >
+              Open the request in the repeater
+            </Link>
+          )}
         </div>
       </Panel>
 
@@ -146,6 +165,8 @@ export function FindingDetail({ id }: { id: string }) {
           </>
         )}
       </Panel>
+
+      <FindingValidation finding={finding} target={target.data} />
 
       <AiAnalysis finding={finding} />
 

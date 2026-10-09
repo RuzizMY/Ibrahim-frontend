@@ -10,13 +10,13 @@ import { ChevronDown, ChevronRight, ListChecks, Loader2, Play, RefreshCw, Send, 
 import { Button } from "@/components/ui/button";
 import { EmptyState, FilterChips, Meta, Notice, Pill, StatusMix } from "@/components/ops";
 import { toast } from "@/components/api/toast";
-import { useAnalyzeSecurityPlan, useApproveSecurityTarget, useSecurityPlan, useSecurityRole, useStartSecurityRun } from "@/hooks/api/useSecurity";
+import { useAnalyzeSecurityPlan, useApproveSecurityTarget, useSecurityPlan, useSecurityRole, useSecuritySettings, useStartSecurityRun } from "@/hooks/api/useSecurity";
 import { isApiError } from "@/lib/api/errors";
 import type { SecurityPlanCheck, SecurityTarget } from "@/lib/api/endpoints/security";
 import { cn } from "@/lib/utils";
 import { ActiveRunDialog } from "./ActiveRunDialog";
 import { aiError } from "./AiAnalysis";
-import { CONFIDENCE_HINT, EndpointLabel, SEVERITIES, SEVERITY_RANK, SeverityPill, categoryLabel, severitySegments } from "./shared";
+import { CONFIDENCE_HINT, EndpointLabel, SEVERITIES, SEVERITY_RANK, SeverityPill, categoryLabel, plannedRequests, severitySegments } from "./shared";
 
 type GroupBy = "category" | "severity";
 
@@ -107,6 +107,8 @@ export function PlanBuilder({ target }: { target: SecurityTarget }) {
 
   const [confirming, setConfirming] = useState(false);
   const analyze = useAnalyzeSecurityPlan();
+  // some checks ask more than once: the confirmation promises requests, not checks
+  const settings = useSecuritySettings();
   const analysis = analyze.data?.analysis;
 
   const checks = useMemo(() => plan.data?.checks ?? [], [plan.data]);
@@ -383,7 +385,7 @@ export function PlanBuilder({ target }: { target: SecurityTarget }) {
       {confirming && (
         <ActiveRunDialog
           target={target}
-          activeCount={selectedActive.length}
+          activeCount={plannedRequests(selectedActive, settings.data?.limits.scanners)}
           passiveCount={selected.length}
           pending={start.isPending}
           onConfirm={runActive}

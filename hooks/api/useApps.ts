@@ -9,6 +9,7 @@ import type {
   FineractStackOptions,
   StackDeployInput,
   StackOptionValue,
+  StackReconfigureInput,
   StackTarget,
 } from "@/lib/api/endpoints/apps";
 import type { ListQuery } from "@/lib/api/types";
@@ -124,6 +125,15 @@ export function useRefreshStack() {
   return useMutation({
     mutationFn: ({ id, approvedBy }: { id: string; approvedBy?: string }) =>
       api.apps.stacks.refresh(id, { approvedBy }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: stackInstallsKey() }),
+  });
+}
+
+/** Changes an install in place — same directory, same volumes. Docker installs only. */
+export function useReconfigureStack() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string } & StackReconfigureInput) => api.apps.stacks.reconfigure(id, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: stackInstallsKey() }),
   });
 }

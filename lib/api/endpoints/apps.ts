@@ -99,6 +99,8 @@ export interface StackOption {
   max: number | null;
   /** which targets ask this question */
   targets: StackTarget[];
+  /** read once when the data is first created — a running install cannot change it */
+  initOnly: boolean;
 }
 
 export interface Stack {
@@ -164,6 +166,22 @@ export interface StackInstall {
   endpoints: StackEndpoint[];
   checkedAt: string | null;
   createdAt: string;
+}
+
+/** Only what changes: an option or file left out keeps what the install has. */
+export interface StackReconfigureInput {
+  options?: Record<string, StackOptionValue>;
+  files?: Record<string, string>;
+  approvedBy?: string;
+}
+
+export interface StackReconfigureResult {
+  install: StackInstall;
+  commandId: string;
+  changed: string[];
+  /** keys of the files that were replaced on the host */
+  replacedFiles: string[];
+  warnings: string[];
 }
 
 export interface StackManualBundle {
@@ -247,6 +265,8 @@ export const apps = {
     installs: () => get<{ items: StackInstall[] }>("/apps/stacks/installs"),
     refresh: (id: string, body?: { approvedBy?: string }) =>
       post<StackInstall>(`/apps/stacks/installs/${id}/refresh`, { body: body ?? {} }),
+    reconfigure: (id: string, body: StackReconfigureInput) =>
+      post<StackReconfigureResult>(`/apps/stacks/installs/${id}/reconfigure`, { body }),
     // DELETE carries a body, so use request directly.
     remove: (id: string, body?: { removeVolumes?: boolean; forget?: boolean; approvedBy?: string }) =>
       request<{ removed: true; commandId: string | null }>(`/apps/stacks/installs/${id}`, {

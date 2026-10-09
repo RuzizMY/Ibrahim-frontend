@@ -98,6 +98,7 @@ function Runs() {
                     </TableCell>
                     <TableCell>
                       <Pill>{run.mode === "passive" ? "passive" : run.mode.replace("_", " ")}</Pill>
+                      {run.trigger !== "manual" && <span className="ml-1.5 text-[11px] text-fg-subtle">{run.trigger}</span>}
                     </TableCell>
                     <TableCell className="text-right text-xs tabular-nums">{s?.checks ?? "—"}</TableCell>
                     <TableCell className="text-xs tabular-nums text-muted-foreground">

@@ -67,6 +67,7 @@ import {
   CalendarClock,
   BookMarked,
   Gauge,
+  ArrowLeftRight,
   Crosshair,
   ListChecks,
   History,
@@ -281,7 +282,12 @@ const NAV_SECTIONS: NavGroup[] = [
       },
       { href: "/security/plans", label: "Plans", icon: ListChecks },
       { href: "/security/runs", label: "Runs", icon: History },
+      // BURPSUITE Phase 6 — captured traffic and the repeater
+      { href: "/security/traffic", label: "Traffic", icon: ArrowLeftRight },
       { href: "/security/findings", label: "Findings", icon: ShieldAlert },
+      // BURPSUITE Phase 7 — scans that start themselves, and the verdicts a build acts on
+      { href: "/security/schedules", label: "Schedules", icon: CalendarClock },
+      { href: "/security/gates", label: "Gates", icon: ShieldCheck },
     ],
   },
   {

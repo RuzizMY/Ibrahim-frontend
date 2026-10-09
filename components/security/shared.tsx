@@ -160,6 +160,8 @@ export const CATEGORY_LABEL: Record<SecurityCheckCategory, string> = {
   error_disclosure: "Error disclosure",
   method_exposure: "Method exposure",
   auth_enforcement: "Authentication not enforced",
+  cookie_flags: "Cookie flags",
+  exposed_files: "Exposed configuration files",
 };
 
 export const categoryLabel = (category: string): string => CATEGORY_LABEL[category as SecurityCheckCategory] ?? category.replace(/_/g, " ");
@@ -220,3 +222,71 @@ export const linesOf = (text: string): string[] =>
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
+
+// ---- Phase 6 — captured traffic and the repeater ---------------------------------------
+
+/** What redaction leaves where a credential was. A header that reads this is not sent on replay. */
+export const REDACTED = "[REDACTED]";
+
+const httpTone = (status: number | null): Status => (status === null ? "neutral" : status >= 500 ? "error" : status >= 400 ? "warn" : status >= 300 ? "info" : "ok");
+
+/** An HTTP status, coloured by class. No status means the request got no answer. */
+export function HttpStatusPill({ status, className }: { status: number | null; className?: string }) {
+  return (
+    <StatusPill status={httpTone(status)} className={cn("w-[52px] justify-center font-mono tabular-nums", className)}>
+      {status ?? "—"}
+    </StatusPill>
+  );
+}
+
+export const EXCHANGE_SOURCE_LABEL: Record<string, string> = { har: "captured", repeater: "sent" };
+
+/** `1.2 kB`, for a response body. */
+export const bytes = (n: number | null | undefined): string => (n == null ? "—" : n < 1024 ? `${n} B` : `${(n / 1024).toFixed(1)} kB`);
+
+// ---- Phase 7 — validation, gates, schedules ---------------------------------------------
+
+export const VALIDATION_LABEL: Record<string, string> = {
+  pending: "checking…",
+  still_present: "still there",
+  not_reproduced: "not reproduced",
+  inconclusive: "inconclusive",
+};
+
+const VALIDATION_TONE: Record<string, Status> = { pending: "deploy", still_present: "warn", not_reproduced: "ok", inconclusive: "neutral" };
+
+export function ValidationPill({ status, className }: { status: string; className?: string }) {
+  return (
+    <StatusPill status={VALIDATION_TONE[status] ?? "neutral"} className={cn("w-[104px] justify-center", className)}>
+      {VALIDATION_LABEL[status] ?? status}
+    </StatusPill>
+  );
+}
+
+const GATE_TONE: Record<string, Status> = { pending: "deploy", passed: "ok", failed: "error", error: "warn" };
+const GATE_LABEL: Record<string, string> = { pending: "running", passed: "passed", failed: "failed", error: "no verdict" };
+
+export function GateStatusPill({ status, className }: { status: string; className?: string }) {
+  return (
+    <StatusPill status={GATE_TONE[status] ?? "neutral"} className={cn("w-[82px] justify-center", className)}>
+      {GATE_LABEL[status] ?? status}
+    </StatusPill>
+  );
+}
+
+/** The schedules a person usually means, so nobody has to write cron for them. All UTC. */
+export const SCHEDULE_PRESETS: Array<{ cron: string; label: string }> = [
+  { cron: "0 2 * * *", label: "Every day at 02:00 UTC" },
+  { cron: "0 2 * * 1-5", label: "Weekdays at 02:00 UTC" },
+  { cron: "0 2 * * 1", label: "Every Monday at 02:00 UTC" },
+  { cron: "0 */6 * * *", label: "Every 6 hours" },
+  { cron: "0 * * * *", label: "Every hour" },
+];
+
+export const scheduleLabel = (cron: string): string => SCHEDULE_PRESETS.find((p) => p.cron === cron)?.label ?? cron;
+
+/** The most requests a set of checks sends: some checks ask more than once. */
+export function plannedRequests(checks: Array<{ category: string }>, scanners: Array<{ category: string; maxRequests: number }> | undefined): number {
+  const byCategory = new Map((scanners ?? []).map((s) => [s.category, s.maxRequests]));
+  return checks.reduce((n, c) => n + (byCategory.get(c.category) ?? 1), 0);
+}

@@ -47,6 +47,16 @@ export const queryKeys = {
   securityRun: (id: string) => wsKey("security-runs", id),
   securityFindings: (args?: object) => wsKey("security-findings", args),
   securityFinding: (id: string) => wsKey("security-findings", id),
+  // BURPSUITE Phase 6 — captured traffic and the repeater
+  securityExchanges: (args?: object) => wsKey("security-exchanges", args),
+  securityExchange: (id: string) => wsKey("security-exchanges", id),
+  securityExchangeHistory: (id: string) => wsKey("security-exchanges", "history", id),
+  securityExchangeDiff: (id: string, against: string) => wsKey("security-exchanges", "diff", id, against),
+  // BURPSUITE Phase 7 — spec diff, gates, schedules
+  securitySpecDiff: (args: object) => wsKey("security-spec-diff", args),
+  securityGates: (args?: object) => wsKey("security-gates", args),
+  securityGate: (id: string) => wsKey("security-gates", id),
+  securitySchedules: (args?: object) => wsKey("security-schedules", args),
 
   sqlScripts: (args?: object) => wsKey("sql-scripts", args),
   sqlScript: (id: string) => wsKey("sql-scripts", id),
