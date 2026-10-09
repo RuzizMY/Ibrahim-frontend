@@ -319,6 +319,52 @@ export interface CreateSupportChannelInput {
 }
 export type UpdateSupportChannelInput = Partial<Omit<CreateSupportChannelInput, "kind">>;
 
+// ── widgets — the SDK's "my cases" list and its workflow suggestions ─────────
+
+export type SupportWidgetFieldType = "text" | "textarea" | "number" | "select";
+
+export const SUPPORT_WIDGET_FIELD_TYPES: SupportWidgetFieldType[] = ["text", "textarea", "number", "select"];
+
+export interface SupportWidgetField {
+  /** becomes `ctx.input.<name>` in the workflow */
+  name: string;
+  label: string;
+  type: SupportWidgetFieldType;
+  required: boolean;
+  placeholder: string;
+  options: string[];
+}
+
+export interface SupportWidgetSuggestion {
+  /** absent on a new suggestion — the server mints it and keeps it across edits */
+  id?: string;
+  label: string;
+  description: string;
+  workflowId: string;
+  fields: SupportWidgetField[];
+}
+
+export interface SupportWidget {
+  id: string;
+  name: string;
+  applicationId: string | null;
+  enabled: boolean;
+  suggestions: SupportWidgetSuggestion[];
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** create and rotate are the only responses that carry the identity secret */
+export type SupportWidgetWithSecret = SupportWidget & { identitySecret: string };
+
+export interface SupportWidgetInput {
+  name: string;
+  applicationId?: string | null;
+  enabled?: boolean;
+  suggestions?: SupportWidgetSuggestion[];
+}
+
 export interface SupportCaseConversation {
   id: string;
   channelId: string;
@@ -822,6 +868,16 @@ export const support = {
         `/support/channels/${id}/test`,
         { body: body ?? {} },
       ),
+  },
+
+  widgets: {
+    list: () => get<{ items: SupportWidget[] }>("/support/widgets"),
+    create: (body: SupportWidgetInput) => post<SupportWidgetWithSecret>("/support/widgets", { body }),
+    update: (id: string, body: Partial<SupportWidgetInput>) =>
+      patch<SupportWidget>(`/support/widgets/${id}`, { body }),
+    rotateSecret: (id: string) =>
+      post<SupportWidgetWithSecret>(`/support/widgets/${id}/rotate-secret`, { body: {} }),
+    remove: (id: string) => del<void>(`/support/widgets/${id}`),
   },
 
   // Phase 8 — workspace support policy: retention windows + webhook enforcement

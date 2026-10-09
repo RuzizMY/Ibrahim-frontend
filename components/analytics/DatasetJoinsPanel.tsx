@@ -11,7 +11,7 @@
 // surprised by a row ceiling on a join that used to be free.
 
 import { useMemo, useState } from "react";
-import { Database, GitMerge, Loader2, Plus, Trash2 } from "lucide-react";
+import { Copy, Database, GitMerge, Loader2, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,21 +30,46 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { useCreateDatasetJoin, useDatasetJoins, useDeleteDatasetJoin } from "@/hooks/api/useAnalytics";
+import { useDataSources } from "@/hooks/api/useDataSources";
 import { useDataset, useDatasets } from "@/hooks/api/useDatasets";
 import { isApiError } from "@/lib/api";
-import type { DatasetJoin } from "@/lib/api/endpoints/analytics";
+import type { DatasetJoin, DatasetJoinKind } from "@/lib/api/endpoints/analytics";
 import type { Dataset } from "@/lib/api/endpoints/datasets";
+import { DOCUMENT_SOURCE_TYPES } from "@/lib/sql-introspect";
 
 const NONE = "__none__";
 
-/** Where a join executes — the same rule `needsBroker` applies on the server. */
-function placement(dataset: Dataset | undefined, target: Dataset | undefined): "statement" | "broker" | null {
+/**
+ * Where a join executes — the same rule `needsBroker` applies on the server.
+ * `typeOf` resolves a connection id to its connector type: a document source
+ * (MongoDB, an HTTP API) and Elasticsearch have no JOIN to push into, and a
+ * full join is never pushed at all, so each of those is the broker even when
+ * both datasets share one connection.
+ */
+function placement(
+  dataset: Dataset | undefined,
+  target: Dataset | undefined,
+  kind: DatasetJoinKind,
+  typeOf: (sourceId: string | null) => string | undefined,
+): "statement" | "broker" | null {
   if (!dataset || !target) return null;
+  if (kind === "full") return "broker";
   const sourceOf = (d: Dataset) => (d.source?.kind === "connection" ? d.source.sourceId : d.sourceId) ?? null;
   const kindOf = (d: Dataset) => d.source?.kind ?? (d.sourceId ? "connection" : null);
   if (kindOf(dataset) !== "connection" || kindOf(target) !== "connection") return "broker";
+  const primaryType = typeOf(sourceOf(dataset));
+  if (primaryType === "elasticsearch" || DOCUMENT_SOURCE_TYPES.some((t) => t === primaryType)) return "broker";
   return sourceOf(dataset) === sourceOf(target) ? "statement" : "broker";
 }
+
+const KIND_LABEL: Record<DatasetJoinKind, string> = {
+  left: "Left — keep every row of this dataset",
+  inner: "Inner — keep only rows with a match",
+  full: "Full — keep unmatched rows of both (reconcile)",
+};
+
+const isJoinKind = (value: unknown): value is DatasetJoinKind =>
+  value === "left" || value === "inner" || value === "full";
 
 function PlacementBadge({ where }: { where: "statement" | "broker" | null }) {
   if (!where) return null;
@@ -114,10 +139,15 @@ export function DatasetJoinsPanel({ datasetId }: { datasetId: string }) {
 
   const [open, setOpen] = useState(false);
   const [targetId, setTargetId] = useState("");
-  const [kind, setKind] = useState<"left" | "inner">("left");
+  const [kind, setKind] = useState<DatasetJoinKind>("left");
   const [pairs, setPairs] = useState<PairRow[]>([{ left: "", right: "" }]);
 
   const targetQuery = useDataset(targetId);
+  const sourcesQuery = useDataSources({ limit: 100 });
+  const typeOf = useMemo(() => {
+    const types = new Map((sourcesQuery.data?.items ?? []).map((s) => [s.id, s.type as string]));
+    return (sourceId: string | null) => (sourceId ? types.get(sourceId) : undefined);
+  }, [sourcesQuery.data]);
 
   const dataset = datasetQuery.data;
   const joins = joinsQuery.data?.items ?? [];
@@ -181,7 +211,14 @@ export function DatasetJoinsPanel({ datasetId }: { datasetId: string }) {
     }
   };
 
-  const where = placement(dataset, targetQuery.data);
+  const where = placement(dataset, targetQuery.data, kind, typeOf);
+
+  // The calculated field a full join is for. Offered rather than explained:
+  // the CASE is short, but which side is NULL when is easy to get backwards.
+  const firstPair = validPairs[0];
+  const driftExpression = firstPair
+    ? `CASE WHEN ${nextAlias}.${firstPair.right.trim()} IS NULL THEN 'missing_in_target' WHEN ${firstPair.left.trim()} IS NULL THEN 'missing_here' ELSE 'in_sync' END`
+    : null;
 
   return (
     <Card>
@@ -192,8 +229,9 @@ export function DatasetJoinsPanel({ datasetId }: { datasetId: string }) {
             Relate this dataset to another by matching columns. A calculated field then reads the
             other side as <code className="font-mono">{joins[0]?.alias ?? "_j0"}.column</code>. Two datasets on
             one connection join in a single statement; anything else — another database, a file, an
-            Elasticsearch index — is read out and joined in the analytics broker, where each side is
-            capped at the file row ceiling.
+            Elasticsearch index, a MongoDB collection, an API — is read out and joined in the
+            analytics broker, where each side is capped at the file row ceiling. A full join keeps
+            the rows either side is missing, which is how two systems are reconciled.
           </CardDescription>
         </div>
         <Button size="sm" onClick={() => setOpen(true)} disabled={!dataset}>
@@ -240,7 +278,7 @@ export function DatasetJoinsPanel({ datasetId }: { datasetId: string }) {
                         {join.on.map((pair) => `${pair.left} = ${join.alias}.${pair.right}`).join(" AND ")}
                       </TableCell>
                       <TableCell>
-                        <PlacementBadge where={placement(dataset, target)} />
+                        <PlacementBadge where={placement(dataset, target, join.kind, typeOf)} />
                       </TableCell>
                       <TableCell>
                         <Button
@@ -306,22 +344,31 @@ export function DatasetJoinsPanel({ datasetId }: { datasetId: string }) {
                   <PlacementBadge where={where} />
                   {where === "statement"
                     ? "Same connection — the database joins them."
-                    : "Different sources — both sides are read out and joined in the broker."}
+                    : "Both sides are read out and joined in the broker."}
                 </div>
               )}
             </div>
 
             <div className="space-y-1.5">
               <Label className="text-xs">Kind</Label>
-              <Select value={kind} onValueChange={(v) => setKind(v === "inner" ? "inner" : "left")}>
+              <Select value={kind} onValueChange={(v) => setKind(isJoinKind(v) ? v : "left")}>
                 <SelectTrigger className="h-8 w-full text-xs">
-                  <SelectValue />
+                  <SelectValue>{(value) => (isJoinKind(value) ? KIND_LABEL[value] : null)}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="left">Left — keep every row of this dataset</SelectItem>
-                  <SelectItem value="inner">Inner — keep only rows with a match</SelectItem>
+                  {(Object.keys(KIND_LABEL) as DatasetJoinKind[]).map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {KIND_LABEL[value]}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
+              {kind === "full" && (
+                <p className="text-[11px] text-muted-foreground">
+                  Put the time window in each dataset&apos;s own query — a filter on this dataset is
+                  applied after the join, where a row missing on this side has no date to match.
+                </p>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -357,6 +404,32 @@ export function DatasetJoinsPanel({ datasetId }: { datasetId: string }) {
                 <Plus className="mr-2 h-3 w-3" /> Another column
               </Button>
             </div>
+
+            {kind === "full" && driftExpression && (
+              <div className="space-y-1.5">
+                <Label className="text-xs">Calculated field to add after saving</Label>
+                <pre className="overflow-x-auto whitespace-pre-wrap rounded-md border border-border bg-elev-2 p-2 font-mono text-[11px] text-muted-foreground">
+                  {driftExpression}
+                </pre>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      void navigator.clipboard
+                        .writeText(driftExpression)
+                        .then(() => toast.success("Expression copied"))
+                        .catch(() => toast.error("Could not copy — select the text instead"));
+                    }}
+                  >
+                    <Copy className="mr-2 h-3 w-3" /> Copy
+                  </Button>
+                  <span className="text-[11px] text-muted-foreground">
+                    Add it as a dimension, then filter it to anything but in_sync.
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
 
           <DialogFooter>

@@ -416,6 +416,7 @@ export const queryKeys = {
   supportCaseEvidence: (id: string) => wsKey("support-cases", id, "evidence"),
   // PLAN_10 Phase 3 — channel adapters
   supportChannels: () => wsKey("support-channels"),
+  supportWidgets: () => wsKey("support-widgets"),
   supportCaseConversations: (id: string) => wsKey("support-cases", id, "conversations"),
   // PLAN_10 Phase 5 — workflow automation on a case
   supportCaseWorkflowRuns: (id: string) => wsKey("support-cases", id, "workflow-runs"),

@@ -11,6 +11,12 @@
  *       token: "ibr_...",                          // API token with scope ingest:support
  *       applicationId: "app-uuid",                 // optional — links reports to an app
  *       user: { id: "u1", email: "user@example.com", name: "Jane" },
+ *       widgetId: "widget-uuid",                   // optional — a widget from
+ *                                                  //   Support → Channels: adds
+ *                                                  //   "My cases" and "Requests"
+ *       userHash: "<hex>",                         // HMAC-SHA256(widget secret, user.id),
+ *                                                  //   computed on YOUR server. Without
+ *                                                  //   it the widget only reports.
  *       position: "bottom-right",                  // bottom-right | bottom-left
  *       color: "#6366f1",
  *       logoUrl: "https://.../logo.png",           // optional — defaults to the
@@ -27,6 +33,11 @@
  * query params and card-number-shaped digit runs are redacted client-side
  * before anything leaves the page. The server redacts again on ingest.
  * Request/response bodies are never captured.
+ *
+ * Identity: the token is public — anybody can read it out of the page — so it
+ * can file a report and nothing else. Listing a user's cases and submitting a
+ * request (which starts a workflow) both need `userHash`, which only a server
+ * holding the widget secret can produce. Never put that secret in the page.
  */
 (function () {
   "use strict";
@@ -265,6 +276,8 @@
     var body = {
       description: redact(description || ""),
       applicationId: config.applicationId || null,
+      widgetId: config.widgetId || null,
+      userHash: config.userHash || null,
       user: config.user || {},
       page: pageInfo(),
       browser: browserInfo(),
@@ -286,6 +299,53 @@
       return res.json();
     });
   }
+
+  // ── widget doors: my requests + suggestions ──────────────────────────────
+
+  function widgetCall(path, extra) {
+    var body = { widgetId: config.widgetId, user: config.user || {}, userHash: config.userHash || null };
+    for (var k in extra || {}) body[k] = extra[k];
+    return fetch(config.apiUrl.replace(/\/$/, "") + "/api/v1/support/diagnostics/widget/" + path, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + config.token,
+      },
+      body: JSON.stringify(body),
+    }).then(function (res) {
+      return res
+        .json()
+        .catch(function () {
+          return {};
+        })
+        .then(function (data) {
+          if (!res.ok) {
+            var err = new Error((data && data.error && data.error.message) || "request failed: " + res.status);
+            err.status = res.status;
+            throw err;
+          }
+          return data;
+        });
+    });
+  }
+
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function shortDate(iso) {
+    try {
+      return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    } catch (e) {
+      return "";
+    }
+  }
+
+  var STATUS_TEXT = { received: "received", in_progress: "in progress", waiting_on_you: "needs your reply", resolved: "resolved", closed: "closed" };
+  var RUN_TEXT = { queued: "queued", running: "running", success: "done", failed: "failed", cancelled: "cancelled" };
 
   // ── widget UI (shadow DOM) ───────────────────────────────────────────────
 
@@ -309,18 +369,43 @@
       ".btn img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}" +
       ".head{display:flex;align-items:center;gap:8px;margin:0 0 10px}" +
       ".head img{width:26px;height:26px;border-radius:50%;object-fit:cover;background:#fff;flex:none}" +
-      ".panel{position:fixed;bottom:80px;" + (right ? "right" : "left") + ":20px;width:320px;background:#1c1c22;color:#e7e7ea;border:1px solid #333;border-radius:12px;padding:16px;font-family:system-ui,sans-serif;font-size:13px;box-shadow:0 8px 30px rgba(0,0,0,.4);z-index:2147483000;display:none}" +
+      ".panel{position:fixed;bottom:80px;" + (right ? "right" : "left") + ":20px;width:340px;max-width:calc(100vw - 40px);box-sizing:border-box;background:#1c1c22;color:#e7e7ea;border:1px solid #333;border-radius:12px;padding:16px;font-family:system-ui,sans-serif;font-size:13px;box-shadow:0 8px 30px rgba(0,0,0,.4);z-index:2147483000;display:none}" +
       ".panel.open{display:block}" +
       "h3{margin:0;font-size:14px}" +
-      "textarea{width:100%;box-sizing:border-box;height:90px;background:#141418;color:#e7e7ea;border:1px solid #3a3a42;border-radius:8px;padding:8px;font-family:inherit;font-size:13px;resize:vertical}" +
+      "h4{margin:0 0 4px;font-size:13px}" +
+      "textarea,input.in,select.in{width:100%;box-sizing:border-box;background:#141418;color:#e7e7ea;border:1px solid #3a3a42;border-radius:8px;padding:8px;font-family:inherit;font-size:13px}" +
+      "textarea{height:90px;resize:vertical}" +
+      "textarea.sm{height:60px}" +
       "label{display:flex;align-items:center;gap:6px;margin:10px 0;color:#b7b7bd;cursor:pointer}" +
       ".row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}" +
-      "button.act{border:none;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:13px}" +
+      "button.act{border:none;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:13px;font-family:inherit}" +
+      "button.act:disabled{opacity:.6;cursor:default}" +
       ".send{background:" + color + ";color:#fff}" +
       ".cancel{background:transparent;color:#b7b7bd;border:1px solid #3a3a42}" +
       ".note{color:#8a8a92;font-size:11px;margin-top:8px}" +
       ".ok{color:#34d399}" +
       ".err{color:#f87171}" +
+      ".tabs{display:none;gap:4px;margin:0 0 12px;padding:3px;background:#141418;border-radius:9px}" +
+      ".tabs.on{display:flex}" +
+      ".tab{flex:1;border:none;background:transparent;color:#8a8a92;border-radius:7px;padding:6px 4px;font-size:12px;font-family:inherit;cursor:pointer}" +
+      ".tab.on{background:#2a2a32;color:#e7e7ea}" +
+      ".view{display:none}" +
+      ".view.on{display:block}" +
+      ".list{max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}" +
+      ".item{border:1px solid #33333a;border-radius:8px;padding:9px 10px;background:#18181d}" +
+      "button.item{display:block;width:100%;text-align:left;color:inherit;font-family:inherit;font-size:13px;cursor:pointer}" +
+      "button.item:hover{border-color:#4a4a55}" +
+      ".top{display:flex;align-items:center;justify-content:space-between;gap:8px}" +
+      ".key{color:#8a8a92;font-size:11px;font-variant-numeric:tabular-nums}" +
+      ".pill{font-size:11px;padding:1px 7px;border-radius:999px;background:#2a2a32;color:#b7b7bd;white-space:nowrap}" +
+      ".pill.resolved,.pill.closed,.pill.success{background:rgba(52,211,153,.12);color:#34d399}" +
+      ".pill.waiting_on_you,.pill.queued,.pill.running{background:rgba(251,191,36,.12);color:#fbbf24}" +
+      ".pill.failed{background:rgba(248,113,113,.12);color:#f87171}" +
+      ".ttl{margin:4px 0 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+      ".sub{color:#8a8a92;font-size:11px;white-space:pre-wrap;word-break:break-word}" +
+      ".link{border:none;background:none;padding:0;margin-top:6px;color:" + color + ";font-size:12px;font-family:inherit;cursor:pointer}" +
+      ".fl{margin:10px 0 4px;color:#b7b7bd;font-size:12px}" +
+      ".req{color:#f87171}" +
       "</style>" +
       '<button class="btn' + (hasLogo ? " logo" : "") + '" aria-label="' + esc(title) + '">' +
       (hasLogo ? '<img src="' + esc(logo) + '" alt="">' : esc(config.buttonText || "?")) +
@@ -329,10 +414,19 @@
       '<div class="head">' +
       (hasLogo ? '<img src="' + esc(logo) + '" alt="">' : "") +
       "<h3>" + esc(title) + "</h3></div>" +
+      '<div class="tabs">' +
+      '<button class="tab on" data-view="report">Report</button>' +
+      '<button class="tab" data-view="actions">Requests</button>' +
+      '<button class="tab" data-view="cases">My cases</button>' +
+      "</div>" +
+      '<div class="view on" data-view="report">' +
       '<textarea placeholder="What happened?"></textarea>' +
       '<label><input type="checkbox" class="shot"> Include a screenshot</label>' +
       '<div class="row"><button class="act cancel">Cancel</button><button class="act send">Send report</button></div>' +
       '<div class="note">Diagnostics from the last ' + (config.windowMinutes || 5) + " minutes are attached. Sensitive data is removed automatically.</div>" +
+      "</div>" +
+      '<div class="view" data-view="actions"></div>' +
+      '<div class="view" data-view="cases"></div>' +
       "</div>";
 
     var btn = shadow.querySelector(".btn");
@@ -342,6 +436,9 @@
     var send = shadow.querySelector(".send");
     var cancel = shadow.querySelector(".cancel");
     var note = shadow.querySelector(".note");
+    var tabs = shadow.querySelector(".tabs");
+    var actionsView = shadow.querySelector('.view[data-view="actions"]');
+    var casesView = shadow.querySelector('.view[data-view="cases"]');
 
     if (hasLogo) {
       var imgs = shadow.querySelectorAll("img");
@@ -357,8 +454,262 @@
       }
     }
 
+    // ── tabs: only a configured widget with a verified user grows them ─────
+
+    var widget = null; // the /config answer
+    var widgetAsked = false;
+    var casesPromise = null;
+
+    function show(view) {
+      var all = shadow.querySelectorAll(".view,.tab");
+      for (var j = 0; j < all.length; j++) {
+        all[j].classList.toggle("on", all[j].getAttribute("data-view") === view);
+      }
+      if (view === "actions") renderSuggestions();
+      if (view === "cases") renderCases();
+    }
+
+    function loadCases(fresh) {
+      if (fresh || !casesPromise) {
+        casesPromise = widgetCall("cases", { applicationId: config.applicationId || null }).then(function (res) {
+          return res.items || [];
+        });
+        casesPromise.catch(function () {
+          casesPromise = null;
+        });
+      }
+      return casesPromise;
+    }
+
+    function loadWidget() {
+      if (widgetAsked || !config.widgetId) return;
+      widgetAsked = true;
+      widgetCall("config")
+        .then(function (res) {
+          widget = res;
+          if (!res.enabled || !res.verified) return;
+          tabs.classList.add("on");
+          if (!res.suggestions || res.suggestions.length === 0) {
+            shadow.querySelector('.tab[data-view="actions"]').style.display = "none";
+          }
+        })
+        .catch(function () {
+          widgetAsked = false; // the plain report still works; try again on the next open
+        });
+    }
+
+    function findSuggestion(id) {
+      var list = (widget && widget.suggestions) || [];
+      for (var j = 0; j < list.length; j++) if (list[j].id === id) return list[j];
+      return null;
+    }
+
+    function renderSuggestions() {
+      actionsView.textContent = "";
+      var list = el("div", "list");
+      ((widget && widget.suggestions) || []).forEach(function (s) {
+        var item = el("button", "item");
+        item.appendChild(el("div", "", s.label));
+        if (s.description) item.appendChild(el("div", "sub", s.description));
+        item.addEventListener("click", function () {
+          renderForm(s, null);
+        });
+        list.appendChild(item);
+      });
+      actionsView.appendChild(list);
+    }
+
+    /** `from` is one of the reporter's earlier cases — its values prefill the form. */
+    function renderForm(s, from) {
+      actionsView.textContent = "";
+      var inputs = {};
+      var replicateOf = from ? from.id : null;
+
+      actionsView.appendChild(el("h4", "", s.label));
+      if (s.description) actionsView.appendChild(el("div", "sub", s.description));
+
+      function fill(values) {
+        for (var name in inputs) {
+          var v = values && values[name];
+          inputs[name].value = v === undefined || v === null ? "" : String(v);
+        }
+      }
+
+      // earlier requests of the same kind — pick one and the form is filled in
+      var copyWrap = el("div");
+      actionsView.appendChild(copyWrap);
+      loadCases(false)
+        .then(function (items) {
+          var same = items.filter(function (c) {
+            return c.suggestion && c.suggestion.id === s.id;
+          });
+          if (same.length === 0) return;
+          copyWrap.appendChild(el("div", "fl", "Same as an earlier request"));
+          var pick = el("select", "in");
+          pick.appendChild(el("option", "", "Start from scratch")).value = "";
+          same.forEach(function (c) {
+            var values = [];
+            for (var name in c.suggestion.input) values.push(c.suggestion.input[name]);
+            var opt = el("option", "", c.key + " · " + shortDate(c.createdAt) + (values.length ? " · " + values.join(", ").slice(0, 40) : ""));
+            opt.value = c.id;
+            pick.appendChild(opt);
+          });
+          if (replicateOf) pick.value = replicateOf;
+          pick.addEventListener("change", function () {
+            replicateOf = pick.value || null;
+            var chosen = same.filter(function (c) {
+              return c.id === pick.value;
+            })[0];
+            fill(chosen ? chosen.suggestion.input : {});
+          });
+          copyWrap.appendChild(pick);
+        })
+        .catch(function () {
+          /* the form works without the shortcut */
+        });
+
+      s.fields.forEach(function (f) {
+        var label = el("div", "fl", f.label);
+        if (f.required) label.appendChild(el("span", "req", " *"));
+        actionsView.appendChild(label);
+        var input;
+        if (f.type === "select") {
+          input = el("select", "in");
+          input.appendChild(el("option", "", "Choose…")).value = "";
+          f.options.forEach(function (o) {
+            input.appendChild(el("option", "", o)).value = o;
+          });
+        } else if (f.type === "textarea") {
+          input = el("textarea", "sm");
+        } else {
+          input = el("input", "in");
+          input.type = f.type === "number" ? "number" : "text";
+          if (f.type === "number") input.step = "any";
+        }
+        if (f.placeholder && f.type !== "select") input.placeholder = f.placeholder;
+        inputs[f.name] = input;
+        actionsView.appendChild(input);
+      });
+      if (from) fill(from.suggestion.input);
+
+      var row = el("div", "row");
+      var back = el("button", "act cancel", "Back");
+      var submit = el("button", "act send", "Submit");
+      row.appendChild(back);
+      row.appendChild(submit);
+      actionsView.appendChild(row);
+      var status = el("div", "note");
+      actionsView.appendChild(status);
+
+      back.addEventListener("click", renderSuggestions);
+      submit.addEventListener("click", function () {
+        var input = {};
+        for (var name in inputs) input[name] = inputs[name].value;
+        submit.disabled = true;
+        status.className = "note";
+        status.textContent = "Sending…";
+        widgetCall("run", {
+          suggestionId: s.id,
+          applicationId: config.applicationId || null,
+          input: input,
+          replicateOf: replicateOf,
+        })
+          .then(function (res) {
+            casesPromise = null;
+            actionsView.textContent = "";
+            actionsView.appendChild(el("h4", "", s.label));
+            actionsView.appendChild(
+              el(
+                "div",
+                "note ok",
+                res.runStatus === "skipped"
+                  ? "Received — reference " + res.caseKey + ". It will be handled shortly."
+                  : "Submitted — reference " + res.caseKey + "."
+              )
+            );
+            var done = el("div", "row");
+            var again = el("button", "act cancel", "Another request");
+            var mine = el("button", "act send", "My cases");
+            again.addEventListener("click", renderSuggestions);
+            mine.addEventListener("click", function () {
+              show("cases");
+            });
+            done.appendChild(again);
+            done.appendChild(mine);
+            actionsView.appendChild(done);
+          })
+          .catch(function (err) {
+            // 4xx messages are written for the person filling the form ("Amount must be a number")
+            status.className = "note err";
+            status.textContent = err.status >= 400 && err.status < 500 && err.status !== 401 ? err.message : "Could not submit. Please try again.";
+            submit.disabled = false;
+          });
+      });
+    }
+
+    function renderCases() {
+      casesView.textContent = "";
+      casesView.appendChild(el("div", "note", "Loading…"));
+      loadCases(true)
+        .then(function (items) {
+          casesView.textContent = "";
+          if (items.length === 0) {
+            casesView.appendChild(el("div", "note", "Nothing submitted yet."));
+            return;
+          }
+          var list = el("div", "list");
+          items.forEach(function (c) {
+            var item = el("div", "item");
+            var top = el("div", "top");
+            top.appendChild(el("span", "key", c.key + " · " + shortDate(c.createdAt)));
+            top.appendChild(el("span", "pill " + c.status, STATUS_TEXT[c.status] || String(c.status).replace(/_/g, " ")));
+            item.appendChild(top);
+            var ttl = el("div", "ttl", c.title);
+            ttl.title = c.title;
+            item.appendChild(ttl);
+            if (c.suggestion) {
+              var parts = [];
+              for (var name in c.suggestion.input) parts.push(name + ": " + c.suggestion.input[name]);
+              if (parts.length) item.appendChild(el("div", "sub", parts.join("\n")));
+              if (c.suggestion.runStatus) {
+                var run = el("div", "sub");
+                run.style.marginTop = "5px";
+                run.appendChild(el("span", "pill " + c.suggestion.runStatus, RUN_TEXT[c.suggestion.runStatus] || c.suggestion.runStatus));
+                item.appendChild(run);
+              }
+            } else if (c.description && c.description !== c.title) {
+              item.appendChild(el("div", "sub", String(c.description).slice(0, 200)));
+            }
+            if (c.resolutionSummary) item.appendChild(el("div", "sub", "Resolution: " + c.resolutionSummary));
+            var s = c.suggestion && c.suggestion.available ? findSuggestion(c.suggestion.id) : null;
+            if (s) {
+              var again = el("button", "link", "Use again");
+              again.addEventListener("click", function () {
+                show("actions");
+                renderForm(s, c);
+              });
+              item.appendChild(again);
+            }
+            list.appendChild(item);
+          });
+          casesView.appendChild(list);
+        })
+        .catch(function () {
+          casesView.textContent = "";
+          casesView.appendChild(el("div", "note err", "Could not load your cases."));
+        });
+    }
+
+    var tabButtons = shadow.querySelectorAll(".tab");
+    for (var t = 0; t < tabButtons.length; t++) {
+      tabButtons[t].addEventListener("click", function () {
+        show(this.getAttribute("data-view"));
+      });
+    }
+
     btn.addEventListener("click", function () {
       panel.classList.toggle("open");
+      if (panel.classList.contains("open")) loadWidget();
     });
     cancel.addEventListener("click", function () {
       panel.classList.remove("open");
@@ -373,11 +724,13 @@
           return submitReport(textarea.value, screenshot);
         })
         .then(function (res) {
+          casesPromise = null;
           note.textContent = "Sent — reference " + (res.caseKey || res.caseId);
           note.className = "note ok";
           textarea.value = "";
           setTimeout(function () {
-            panel.classList.remove("open");
+            // a widget with tabs stays open: the reference is one tab away
+            if (!tabs.classList.contains("on")) panel.classList.remove("open");
             note.className = "note";
             note.textContent = "";
           }, 4000);
@@ -395,6 +748,12 @@
   }
 
   // ── public API ───────────────────────────────────────────────────────────
+
+  function needWidget() {
+    if (!config) return Promise.reject(new Error("IbrahimSupport.init first"));
+    if (!config.widgetId) return Promise.reject(new Error("IbrahimSupport: widgetId is required for this call"));
+    return null;
+  }
 
   window.IbrahimSupport = {
     init: function (options) {
@@ -419,6 +778,27 @@
       return flow.then(function (screenshot) {
         return submitReport(description, screenshot);
       });
+    },
+    /** The signed-in user's own cases through this widget. Needs widgetId + userHash. */
+    cases: function () {
+      return (
+        needWidget() ||
+        widgetCall("cases", { applicationId: config.applicationId || null }).then(function (res) {
+          return res.items || [];
+        })
+      );
+    },
+    /** Submit a suggestion by id — `input` is { fieldName: value }. Needs widgetId + userHash. */
+    request: function (suggestionId, input, opts) {
+      return (
+        needWidget() ||
+        widgetCall("run", {
+          suggestionId: suggestionId,
+          applicationId: config.applicationId || null,
+          input: input || {},
+          replicateOf: (opts && opts.replicateOf) || null,
+        })
+      );
     },
   };
 })();

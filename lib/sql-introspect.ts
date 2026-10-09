@@ -28,6 +28,21 @@ export const SQL_SOURCE_TYPES = new Set<ConnectorType>(Object.keys(SQL_SOURCE_DI
 /** Datasets and visualizations both refuse a source they cannot query as a table. */
 export const TABULAR_SOURCE_TYPES: ConnectorType[] = [...SQL_SOURCE_TYPES, "elasticsearch"];
 
+/**
+ * Connections a dataset reads as documents — a Mongo collection, a JSON API —
+ * with a JSON query instead of a statement. Mirrors `DOCUMENT_SOURCE_TYPES` in
+ * the backend's `datasets/documents.ts`; the analytics broker always answers
+ * these, so a join onto one is never "one statement".
+ */
+export const DOCUMENT_SOURCE_TYPES: ConnectorType[] = ["mongodb", "bearer"];
+
+/**
+ * What a DATASET can sit on. Wider than `TABULAR_SOURCE_TYPES`, which also
+ * gates the chart builder's custom-query mode — that editor writes SQL or an
+ * ES body and has nothing to say to a Mongo collection yet.
+ */
+export const DATASET_SOURCE_TYPES: ConnectorType[] = [...TABULAR_SOURCE_TYPES, ...DOCUMENT_SOURCE_TYPES];
+
 /** Which dialect to write for, or null when the type is not a SQL source at all. */
 export function sqlDialectOf(type: string | null | undefined): "postgresql" | "mysql" | null {
   return (type && SQL_SOURCE_DIALECTS[type as ConnectorType]) || null;

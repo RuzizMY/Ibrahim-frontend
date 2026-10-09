@@ -62,7 +62,13 @@ import {
   useUploadDatasetFile,
   useUpdateDataset,
 } from "@/hooks/api/useDatasets";
-import { useDataSources, useEsIndices, useSqlSchemas, useSqlTable } from "@/hooks/api/useDataSources";
+import {
+  useDataSources,
+  useEsIndices,
+  useMongoCollections,
+  useSqlSchemas,
+  useSqlTable,
+} from "@/hooks/api/useDataSources";
 import { isApiError } from "@/lib/api";
 import type {
   Dataset,
@@ -75,8 +81,8 @@ import type {
 } from "@/lib/api/endpoints/datasets";
 import type { Source } from "@/lib/api/endpoints/data-sources";
 import {
+  DATASET_SOURCE_TYPES,
   SQL_SOURCE_TYPES,
-  TABULAR_SOURCE_TYPES,
   parseSqlColumns,
   parseSqlSchemas,
   sqlTableRef,
@@ -96,6 +102,21 @@ function selectStatement(schema: string, table: string, source?: Source): string
 function esStarter(index: string): string {
   return JSON.stringify({ index, size: 500 }, null, 2);
 }
+
+/**
+ * A Mongo dataset is a JSON find. The starter carries a relative `$date`
+ * because that is the part nobody guesses: JSON has no date, and "the last
+ * three days" has to stay the last three days tomorrow.
+ */
+function mongoStarter(collection: string): string {
+  return JSON.stringify(
+    { collection, filter: { createdAt: { $gte: { $date: "now-3d" } } }, sort: { createdAt: -1 } },
+    null,
+    2,
+  );
+}
+
+const HTTP_STARTER = JSON.stringify({ method: "GET", path: "/v1/items", rowsPath: "data" }, null, 2);
 
 function cellText(value: unknown): string {
   if (value === null || value === undefined) return "";
@@ -254,12 +275,14 @@ function DatasetForm({
   // Only a source a dataset can actually be run against — the server refuses the
   // rest, so offering them would only produce a late error.
   const sources = useMemo(
-    () => (sourcesQuery.data?.items ?? []).filter((s) => TABULAR_SOURCE_TYPES.includes(s.type)),
+    () => (sourcesQuery.data?.items ?? []).filter((s) => DATASET_SOURCE_TYPES.includes(s.type)),
     [sourcesQuery.data],
   );
   const source = useMemo(() => sources.find((s) => s.id === sourceId), [sources, sourceId]);
   const isSql = !!source && SQL_SOURCE_TYPES.has(source.type);
   const isEs = source?.type === "elasticsearch";
+  const isMongo = source?.type === "mongodb";
+  const isHttp = source?.type === "bearer";
   const isConnection = sourceMode === "connection";
   const isFile = sourceMode === "file";
   const isStorage = sourceMode === "object_storage";
@@ -296,6 +319,15 @@ function DatasetForm({
 
   const indicesQuery = useEsIndices(sourceId, isEs);
   const indices = indicesQuery.data?.items ?? [];
+
+  const collectionsQuery = useMongoCollections(sourceId, isMongo);
+  const collections = useMemo(
+    () =>
+      (collectionsQuery.data?.items ?? [])
+        .map((item) => (item as { name?: unknown }).name)
+        .filter((name): name is string => typeof name === "string"),
+    [collectionsQuery.data],
+  );
 
   const pickTable = (ref: string) => {
     setTableRef(ref);
@@ -451,8 +483,8 @@ function DatasetForm({
       <DialogHeader className="shrink-0">
         <DialogTitle>{editing ? "Edit dataset" : "New dataset"}</DialogTitle>
         <DialogDescription>
-          A dataset can come from a connected query, an uploaded file, an object-storage URI, or a
-          file in Google Drive.
+          A dataset can come from a connected query — SQL, Elasticsearch, MongoDB or an HTTP API —
+          an uploaded file, an object-storage URI, or a file in Google Drive.
           Preview it to learn its columns before charts, policies and alerts use them.
         </DialogDescription>
       </DialogHeader>
@@ -521,8 +553,8 @@ function DatasetForm({
 
         {isConnection && sources.length === 0 && !sourcesQuery.isLoading && (
           <p className="text-xs text-fg-subtle">
-            No PostgreSQL, MySQL or Elasticsearch source connected yet — connect one under Data
-            Sources first.
+            No PostgreSQL, MySQL, Elasticsearch, MongoDB or HTTP source connected yet — connect one
+            under Data Sources first.
           </p>
         )}
 
@@ -807,10 +839,15 @@ function DatasetForm({
         )}
 
         {isConnection && source && (
-          <Tabs defaultValue={isSql ? "table" : "query"} className="space-y-3">
+          // Keyed by the editor it shows: the tab state is uncontrolled, and a
+          // switch from a SQL source to a JSON one would otherwise leave the
+          // vanished "table" tab selected and the panel blank.
+          <Tabs key={isSql ? "sql" : "json"} defaultValue={isSql ? "table" : "query"} className="space-y-3">
             <TabsList>
               {isSql && <TabsTrigger value="table">Pick a table</TabsTrigger>}
-              <TabsTrigger value="query">{isEs ? "Search body" : "Write the query"}</TabsTrigger>
+              <TabsTrigger value="query">
+                {isEs ? "Search body" : isMongo ? "Find" : isHttp ? "Request" : "Write the query"}
+              </TabsTrigger>
             </TabsList>
 
             {isSql && (
@@ -894,9 +931,45 @@ function DatasetForm({
                   </Select>
                 </div>
               )}
+              {isMongo && collections.length > 0 && (
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Collection</Label>
+                  <Select
+                    value={null}
+                    onValueChange={(v) => {
+                      if (!v) return;
+                      setQuery(mongoStarter(v));
+                      if (!label.trim()) setLabel(v);
+                    }}
+                  >
+                    <SelectTrigger className="h-9 w-full text-sm">
+                      <SelectValue placeholder="Start from a collection" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {collections.map((name) => (
+                        <SelectItem key={name} value={name}>
+                          {name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              {isHttp && !query.trim() && (
+                <Button variant="outline" size="sm" onClick={() => setQuery(HTTP_STARTER)}>
+                  <Plus className="size-3.5" />
+                  Start from a GET request
+                </Button>
+              )}
               <div className="space-y-1.5">
                 <Label className="text-xs">
-                  {isEs ? 'Search body — JSON with a string "index"' : "Query"}
+                  {isEs
+                    ? 'Search body — JSON with a string "index"'
+                    : isMongo
+                      ? 'Find — JSON with a string "collection"'
+                      : isHttp
+                        ? 'Request — JSON with a "path" on this connection'
+                        : "Query"}
                 </Label>
                 <Textarea
                   value={query}
@@ -906,14 +979,35 @@ function DatasetForm({
                   placeholder={
                     isEs
                       ? '{ "index": "logs-app-*", "size": 500 }'
-                      : "SELECT status, COUNT(*) AS orders FROM orders GROUP BY status"
+                      : isMongo
+                        ? '{ "collection": "conversations", "filter": { "createdAt": { "$gte": { "$date": "now-3d" } } } }'
+                        : isHttp
+                          ? '{ "path": "/v1/orders", "rowsPath": "data.items" }'
+                          : "SELECT status, COUNT(*) AS orders FROM orders GROUP BY status"
                   }
                   className="min-h-40 font-mono text-xs"
                 />
-                <p className="text-[11px] text-fg-subtle">
-                  {"{{variable}}"} placeholders are bound as parameters at run time — never
-                  concatenated into the statement.
-                </p>
+                {isMongo ? (
+                  <p className="text-[11px] text-fg-subtle">
+                    <code className="font-mono">filter</code>, <code className="font-mono">projection</code>,{" "}
+                    <code className="font-mono">sort</code> and <code className="font-mono">limit</code>, or a{" "}
+                    <code className="font-mono">pipeline</code> instead. Write a date as{" "}
+                    <code className="font-mono">{'{ "$date": "now-3d" }'}</code> and an id as{" "}
+                    <code className="font-mono">{'{ "$oid": "…" }'}</code>; an ObjectId comes back as its
+                    text, so it matches the id another database stored.
+                  </p>
+                ) : isHttp ? (
+                  <p className="text-[11px] text-fg-subtle">
+                    GET or POST against the connection&apos;s base URL, with its token attached by the
+                    server. <code className="font-mono">rowsPath</code> says where the array of rows sits
+                    in the response; leave it out when the response is the array.
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-fg-subtle">
+                    {"{{variable}}"} placeholders are bound as parameters at run time — never
+                    concatenated into the statement.
+                  </p>
+                )}
               </div>
             </TabsContent>
           </Tabs>

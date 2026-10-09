@@ -2245,6 +2245,8 @@ export function SupportWidget({ user }: { user?: { id: string; email: string; na
                   [<Kbd key="t">token</Kbd>, "API token with the ingest:support scope. Required."],
                   [<Kbd key="ap">applicationId</Kbd>, "Link every report to an application, so its deploys, logs and traces are searched."],
                   [<Kbd key="u">user</Kbd>, "{ id, email, name } of the signed-in user."],
+                  [<Kbd key="wi">widgetId</Kbd>, "A widget from Support → Channels. Adds “My cases” and “Requests” (suggestions that start a workflow) for a verified user."],
+                  [<Kbd key="uh">userHash</Kbd>, "HMAC-SHA256 of user.id with the widget's identity secret, as hex, computed on your server. Without it the widget only files reports."],
                   [<Kbd key="p">position</Kbd>, "bottom-right (default) or bottom-left."],
                   [<Kbd key="c">color</Kbd>, "Button and accent colour."],
                   [<Kbd key="l">logoUrl</Kbd>, "Image inside the round button. Defaults to the Ibrahim logo; pass \"\" for a plain coloured button."],

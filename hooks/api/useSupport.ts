@@ -11,6 +11,7 @@ import type {
   CreateSlaPolicyInput,
   CreateSupportChannelInput,
   CreateTaskInput,
+  SupportWidgetInput,
   SupportCaseLink,
   SupportCaseMessage,
   UpdateCaseInput,
@@ -407,6 +408,46 @@ export function useTestSupportChannel() {
   return useMutation({
     mutationFn: ({ id, message }: { id: string; message?: string }) =>
       api.support.channels.test(id, message ? { message } : undefined),
+  });
+}
+
+// ─── widgets ─────────────────────────────────────────────────────────────────
+
+export function useSupportWidgets() {
+  return useQuery({
+    queryKey: queryKeys.supportWidgets(),
+    queryFn: () => api.support.widgets.list(),
+  });
+}
+
+export function useCreateSupportWidget() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: SupportWidgetInput) => api.support.widgets.create(body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.supportWidgets() }),
+  });
+}
+
+export function useUpdateSupportWidget() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: Partial<SupportWidgetInput> }) =>
+      api.support.widgets.update(id, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.supportWidgets() }),
+  });
+}
+
+export function useRotateSupportWidgetSecret() {
+  return useMutation({
+    mutationFn: (id: string) => api.support.widgets.rotateSecret(id),
+  });
+}
+
+export function useDeleteSupportWidget() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.support.widgets.remove(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.supportWidgets() }),
   });
 }
 

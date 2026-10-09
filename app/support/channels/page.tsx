@@ -57,6 +57,7 @@ import {
 } from "@/hooks/api/useSupport";
 import { useDataSources } from "@/hooks/api/useDataSources";
 import { CHANNEL_LABEL, SupportHeader, timeAgo, useWorkspaceSlug } from "@/components/support/shared";
+import { WidgetsPanel } from "@/components/support/WidgetsPanel";
 
 const EMBED_SNIPPET = (origin: string) => `<script src="${origin}/support-sdk/support.js"></script>
 <script>
@@ -413,8 +414,9 @@ export default function SupportChannelsPage() {
             </Link>
             , create a token with only the{" "}
             <code className="rounded bg-elev-3 px-1 font-mono text-xs text-foreground">ingest:support</code>{" "}
-            scope. It is write-only: it can open problem reports and nothing else, so it is safe to ship
-            inside customer-facing JavaScript.
+            scope. On its own it can open problem reports and nothing else, so it is safe to ship inside
+            customer-facing JavaScript. Reading a user&apos;s cases or submitting a suggestion also needs a
+            signature from your server — see Widgets below.
           </p>
         </Panel>
 
@@ -452,6 +454,8 @@ export default function SupportChannelsPage() {
           </p>
         </Panel>
       </Frame>
+
+      <WidgetsPanel />
 
       <Frame
         crumbs={[slug, "support", "rest api"]}

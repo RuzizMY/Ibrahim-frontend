@@ -94,12 +94,15 @@ export interface CreateSemanticFieldInput {
 
 export type UpdateSemanticFieldInput = Partial<CreateSemanticFieldInput>;
 
+/** `full` keeps the unmatched rows of both sides — what a reconciliation reads. */
+export type DatasetJoinKind = "inner" | "left" | "full";
+
 export interface DatasetJoin {
   id: string;
   datasetId: string;
   targetDatasetId: string;
   alias: string;
-  kind: "inner" | "left";
+  kind: DatasetJoinKind;
   on: { left: string; right: string }[];
   createdAt: string;
 }
@@ -107,7 +110,7 @@ export interface DatasetJoin {
 export interface CreateJoinInput {
   targetDatasetId: string;
   alias: string;
-  kind?: "inner" | "left";
+  kind?: DatasetJoinKind;
   on: { left: string; right: string }[];
 }
 
