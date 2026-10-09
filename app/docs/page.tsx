@@ -1900,8 +1900,10 @@ LIMIT 50;`}
                   <Kbd>X-Workspace-Id</Kbd>.
                 </Step>
                 <Step title="Connect your client">
-                  Add the MCP URL to your agent and send this header:
+                  Claude, Gemini and custom clients can send this header directly:
                   <CodeBlock lang="text" code={`Authorization: Bearer ibr_...`} />
+                  ChatGPT custom plugins use OAuth instead. Configure the OAuth client id, secret and callback in the
+                  backend environment, then use the OAuth option in ChatGPT.
                 </Step>
               </Steps>
 
@@ -1918,8 +1920,23 @@ LIMIT 50;`}
                         code: `ChatGPT → Plugins → Add custom MCP server
 Name: Ibrahim
 Server URL: https://<host>/api/v1/mcp
-Authentication: Bearer token
-Authorization: Bearer ibr_...`,
+Authentication: OAuth
+Authorization URL: https://<host>/oauth/authorize
+Token URL: https://<host>/oauth/token
+Client ID: <MCP_OAUTH_CLIENT_ID>
+Client Secret: <MCP_OAUTH_CLIENT_SECRET>
+Callback URL: stable ChatGPT callback or callback-ID URL from ChatGPT`,
+                      },
+                      {
+                        title: "Backend env for ChatGPT",
+                        lang: "bash",
+                        code: `PUBLIC_URL=https://<host>
+WEB_URL=https://<web-host>
+MCP_OAUTH_CLIENT_ID=chatgpt-ibrahim
+MCP_OAUTH_CLIENT_SECRET=<long random secret>
+MCP_OAUTH_REDIRECT_URIS=https://chatgpt.com/connector_platform_oauth_redirect
+
+# Callback-ID URLs under https://chatgpt.com/connector/oauth/... are accepted automatically.`,
                       },
                       {
                         title: "OpenAI Responses API",
