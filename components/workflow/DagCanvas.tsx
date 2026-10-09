@@ -55,6 +55,7 @@ const KIND_ICON: Record<TaskKind, React.ElementType> = {
   query: Database,
   "saved-search": Search,
   sql_transform: Layers,
+  sql_exec: Database,
   spark: Cpu,
   container: Box,
   // W6 — the two kinds that spend their time waiting rather than working
@@ -142,6 +143,7 @@ const PALETTE: { kind: TaskKind; description: string }[] = [
   { kind: "validation", description: "Gate rows before writing a version" },
   { kind: "dataset_write", description: "Emit a new immutable dataset version" },
   { kind: "sql_transform", description: "Run SQL in the database, keep the result there" },
+  { kind: "sql_exec", description: "Insert, update or delete rows with bound values" },
   { kind: "spark", description: "Submit large Parquet/Iceberg processing to Spark" },
   { kind: "container", description: "Run an image on docker or a k8s Job" },
   { kind: "sensor", description: "Wait until something is there" },
@@ -249,7 +251,7 @@ export function DagCanvas({
   const addTask = useCallback(
     (kind: TaskKind) => {
       let n = tasks.length + 1;
-      const stem = kind === "saved-search" ? "search" : kind === "sql_transform" ? "sql" : kind;
+      const stem = kind === "saved-search" ? "search" : kind === "sql_transform" ? "sql" : kind === "sql_exec" ? "write" : kind;
       let id = `${stem}-${n}`;
       while (tasks.some((t) => t.id === id)) id = `${stem}-${++n}`;
       const task: TaskSpec = {

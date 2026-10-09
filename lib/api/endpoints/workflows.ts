@@ -321,6 +321,8 @@ export type TaskRun =
   | { kind: "query"; sourceId: string; query: WorkflowQuery }
   | { kind: "saved-search"; savedSearchId: string }
   | { kind: "sql_transform"; sourceId: string; sql: string; materialize: SqlMaterialize }
+  /** One INSERT / UPDATE / DELETE — every `{{reference}}` is bound, never pasted into the text. */
+  | { kind: "sql_exec"; sourceId: string; sql: string }
   | {
       /**
        * PLAN_8 — distributed processing. Ibrahim submits and observes the job;

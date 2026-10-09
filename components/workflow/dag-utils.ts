@@ -123,6 +123,10 @@ export function validateTasks(tasks: TaskSpec[]): string[] {
         issues.push(`Task "${t.id}" needs a command to run first.`);
       }
     }
+    if (t.run.kind === "sql_exec") {
+      if (!t.run.sourceId) issues.push(`Task "${t.id}" needs a connection.`);
+      if (!t.run.sql.trim()) issues.push(`Task "${t.id}" needs a statement.`);
+    }
     if (t.run.kind === "sql_transform") {
       if (!t.run.sourceId) issues.push(`Task "${t.id}" needs a connection.`);
       if (t.run.materialize.type === "table" && !t.run.materialize.table.trim()) {

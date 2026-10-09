@@ -69,6 +69,7 @@ export const TASK_KIND_LABEL: Record<TaskKind, string> = {
   query: "Query",
   "saved-search": "Saved search",
   sql_transform: "SQL transform",
+  sql_exec: "SQL write",
   spark: "Spark job",
   container: "Container",
   // W6 — wait for something outside the graph, and call another graph
@@ -189,6 +190,12 @@ export function defaultRunFor(kind: TaskKind): TaskRun {
         sql: "SELECT * FROM ",
         materialize: { type: "dataset", batchRows: 5000 },
       };
+    case "sql_exec":
+      return {
+        kind: "sql_exec",
+        sourceId: "",
+        sql: "UPDATE my_table\nSET name = {{ctx.input.name}}\nWHERE id = {{ctx.input.id}}",
+      };
     case "spark":
       return {
         kind: "spark",
@@ -255,6 +262,8 @@ export function taskSummary(task: TaskSpec): string {
       return run.materialize.type === "table"
         ? `SQL → ${run.materialize.table}`
         : "SQL → dataset";
+    case "sql_exec":
+      return `SQL ${run.sql.trim().split(/\s+/)[0]?.toLowerCase() || "write"}`;
     case "spark":
       return `${run.provider ?? "spark"} → ${run.output.type}`;
     case "container":
@@ -413,6 +422,14 @@ export function TaskInspector({
 
       {task.run.kind === "sql_transform" && (
         <SqlTransformConfig
+          run={task.run}
+          sources={sources.map((s) => ({ id: s.id, name: s.name, type: s.type }))}
+          onRun={onRun}
+        />
+      )}
+
+      {task.run.kind === "sql_exec" && (
+        <SqlExecConfig
           run={task.run}
           sources={sources.map((s) => ({ id: s.id, name: s.name, type: s.type }))}
           onRun={onRun}
@@ -2177,6 +2194,48 @@ function ScriptConfig({
  * dataset mode streams it to object storage instead. Both beat pulling a large
  * join through a worker, which is what a `query` task would do.
  */
+function SqlExecConfig({
+  run,
+  sources,
+  onRun,
+}: {
+  run: Extract<TaskRun, { kind: "sql_exec" }>;
+  sources: SourceOption[];
+  onRun: (run: TaskRun) => void;
+}) {
+  const allowed = QUERY_SOURCE_TYPES.sql;
+  const options = sources.filter((s) => allowed.includes(s.type)).map((s) => ({ value: s.id, label: s.name }));
+  const quoted = /'[^']*\{\{[^}]*\}\}[^']*'/.test(run.sql);
+
+  return (
+    <>
+      <SelectField
+        label="Connection"
+        value={run.sourceId}
+        options={options}
+        placeholder={options.length ? "Select a connection" : "No postgresql / mysql connections yet"}
+        onChange={(v) => onRun({ ...run, sourceId: v })}
+      />
+      <TextField
+        label="SQL"
+        mono
+        rows="min-h-32"
+        value={run.sql}
+        onChange={(v) => onRun({ ...run, sql: v })}
+        hint="One INSERT, UPDATE or DELETE. Write each {{ctx.input.name}} without quotes — the value is bound as a parameter, never pasted into the statement."
+      />
+      {quoted && (
+        <p className="text-[11px] text-warn">
+          A reference is inside quotes. Remove the quotes around it, or saving is rejected.
+        </p>
+      )}
+      <p className="text-[11px] text-warn">
+        Changing rows in a data source needs the admin role — saving this workflow as an editor is rejected.
+      </p>
+    </>
+  );
+}
+
 function SqlTransformConfig({
   run,
   sources,

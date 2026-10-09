@@ -67,6 +67,16 @@ type RunInputRow = {
   value: string;
 };
 
+const DEFAULT_RUN_INPUTS = ["input1", "input2"];
+
+/** Every `ctx.input.<name>` the workflow's definition refers to, in first-seen order. */
+function referencedRunInputs(wf: WorkflowType): string[] {
+  const text = JSON.stringify([wf.tasks ?? wf.compiledTasks, wf.source, wf.transform, wf.action]) ?? "";
+  const names = new Set<string>();
+  for (const m of text.matchAll(/ctx\.input\.([A-Za-z_][A-Za-z0-9_]*)/g)) names.add(m[1]);
+  return [...names];
+}
+
 // ── Display helpers: Workflow trigger/source/action are discriminated unions.
 function triggerLabel(t: WorkflowTrigger): string {
   switch (t.type) {
@@ -154,10 +164,7 @@ export default function WorkflowsPage() {
   const router = useRouter();
   const [tab, setTab] = useState("workflows");
   const [runWorkflow, setRunWorkflow] = useState<WorkflowType | null>(null);
-  const [runInputs, setRunInputs] = useState<RunInputRow[]>([
-    { key: "input1", value: "" },
-    { key: "input2", value: "" },
-  ]);
+  const [runInputs, setRunInputs] = useState<RunInputRow[]>([]);
 
   const q = useWorkflows();
   const workflows = q.data?.items ?? [];
@@ -182,10 +189,8 @@ export default function WorkflowsPage() {
 
   function openRunDialog(wf: WorkflowType) {
     setRunWorkflow(wf);
-    setRunInputs([
-      { key: "input1", value: "" },
-      { key: "input2", value: "" },
-    ]);
+    const referenced = referencedRunInputs(wf);
+    setRunInputs((referenced.length > 0 ? referenced : DEFAULT_RUN_INPUTS).map((key) => ({ key, value: "" })));
   }
 
   function updateRunInput(index: number, patch: Partial<RunInputRow>) {
@@ -475,19 +480,18 @@ export default function WorkflowsPage() {
             <div className="rounded-md border border-border bg-elev-2 px-3 py-2">
               <p className="truncate text-[13px] font-medium text-foreground">{runWorkflow?.name}</p>
               <p className="mt-0.5 text-[11px] text-fg-subtle">
-                Reference these as <span className="font-mono">{"{{ctx.input.input1}}"}</span> and{" "}
-                <span className="font-mono">{"{{ctx.input.input2}}"}</span>.
+                Reference each one as <span className="font-mono">{"{{ctx.input.<name>}}"}</span>.
               </p>
             </div>
 
             {runInputs.map((row, index) => (
-              <div key={index} className="grid gap-2 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+              <div key={index} className="grid items-end gap-2 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)_auto]">
                 <div className="space-y-1.5">
                   <Label htmlFor={`workflow-run-input-key-${index}`}>Input name {index + 1}</Label>
                   <Input
                     id={`workflow-run-input-key-${index}`}
                     value={row.key}
-                    placeholder={index === 0 ? "input1" : "input2"}
+                    placeholder={`input${index + 1}`}
                     onChange={(e) => updateRunInput(index, { key: e.target.value })}
                   />
                 </div>
@@ -496,12 +500,29 @@ export default function WorkflowsPage() {
                   <Input
                     id={`workflow-run-input-value-${index}`}
                     value={row.value}
-                    placeholder={index === 0 ? "First user value" : "Second user value"}
+                    placeholder="Value for this run"
                     onChange={(e) => updateRunInput(index, { value: e.target.value })}
                   />
                 </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Remove input ${index + 1}`}
+                  onClick={() => setRunInputs((rows) => rows.filter((_, i) => i !== index))}
+                >
+                  <Trash2 className="size-3.5" />
+                </Button>
               </div>
             ))}
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setRunInputs((rows) => [...rows, { key: `input${rows.length + 1}`, value: "" }])}
+            >
+              <Plus className="size-3.5" />
+              Add input
+            </Button>
           </div>
 
           <DialogFooter>
