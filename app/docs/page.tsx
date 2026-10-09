@@ -122,6 +122,7 @@ const TOC: TocGroup[] = [
     group: "More tools",
     items: [
       { id: "assistant", title: "AI assistant" },
+      { id: "mcp-connections", title: "Connect agents with MCP" },
     ],
   },
   {
@@ -1876,6 +1877,194 @@ LIMIT 50;`}
                 Rolling back a deployment or running an Auto-Fix policy needs an admin’s approval.
               </Callout>
               <DocImage alt="Assistant conversation with tool calls" file="assistant.png" />
+            </DocSection>
+
+            <DocSection id="mcp-connections" eyebrow="More tools" title="Connect agents with MCP">
+              <p>
+                Ibrahim exposes the assistant tool catalogue through <strong>Model Context Protocol</strong>, so external
+                agents can read workspace data and propose changes from ChatGPT, Codex, Claude, Gemini or your own LLM app.
+              </p>
+              <Callout kind="warning" title="Use a dedicated API token">
+                Give each external agent its own token. Use <Kbd>read:*</Kbd> for read-only access, and add{" "}
+                <Kbd>write:assistant</Kbd> only when the agent should be allowed to create approval requests. Write and
+                dangerous tools do not mutate state directly; they become pending assistant action requests in Ibrahim.
+              </Callout>
+              <Steps>
+                <Step title="Create a token">
+                  Go to <strong>Settings → API tokens</strong>. For most agents use scopes <Kbd>read:*</Kbd> and{" "}
+                  <Kbd>write:assistant</Kbd>. Save the token once; it starts with <Kbd>ibr_</Kbd>.
+                </Step>
+                <Step title="Use the MCP server URL">
+                  <CodeBlock lang="text" code={`https://<host>/api/v1/mcp`} />
+                  With bearer API-token auth, Ibrahim infers the workspace from the token. Session-cookie auth still needs{" "}
+                  <Kbd>X-Workspace-Id</Kbd>.
+                </Step>
+                <Step title="Connect your client">
+                  Add the MCP URL to your agent and send this header:
+                  <CodeBlock lang="text" code={`Authorization: Bearer ibr_...`} />
+                </Step>
+              </Steps>
+
+              <DocSubheading>Copy-paste setup</DocSubheading>
+              <CodeTabs
+                tabs={[
+                  {
+                    id: "chatgpt-openai",
+                    label: "ChatGPT / OpenAI",
+                    blocks: [
+                      {
+                        title: "ChatGPT plugin setup",
+                        lang: "text",
+                        code: `ChatGPT → Plugins → Add custom MCP server
+Name: Ibrahim
+Server URL: https://<host>/api/v1/mcp
+Authentication: Bearer token
+Authorization: Bearer ibr_...`,
+                      },
+                      {
+                        title: "OpenAI Responses API",
+                        lang: "json",
+                        code: `{
+  "model": "gpt-5.2",
+  "tools": [
+    {
+      "type": "mcp",
+      "server_label": "ibrahim",
+      "server_url": "https://<host>/api/v1/mcp",
+      "authorization": "Bearer ibr_...",
+      "require_approval": "always"
+    }
+  ],
+  "input": "List unhealthy services in Ibrahim."
+}`,
+                      },
+                      {
+                        title: "Codex CLI",
+                        lang: "bash",
+                        code: `codex mcp add ibrahim --url https://<host>/api/v1/mcp
+
+# Add this header in your Codex MCP configuration if your client supports headers:
+# Authorization: Bearer ibr_...`,
+                      },
+                    ],
+                    note: (
+                      <>
+                        OpenAI clients can use remote MCP servers directly. Keep OpenAI-side tool approval on for sensitive
+                        work, even though Ibrahim still gates writes through action requests.
+                      </>
+                    ),
+                  },
+                  {
+                    id: "claude",
+                    label: "Claude",
+                    blocks: [
+                      {
+                        title: "Claude Code",
+                        lang: "bash",
+                        code: `claude mcp add --transport http ibrahim https://<host>/api/v1/mcp \\
+  --header "Authorization: Bearer ibr_..."
+
+claude mcp list`,
+                      },
+                    ],
+                    note: (
+                      <>
+                        Use <Kbd>--scope user</Kbd> if you want the server available across all Claude Code projects on the
+                        machine. Use project scope for a single repo.
+                      </>
+                    ),
+                  },
+                  {
+                    id: "gemini",
+                    label: "Gemini",
+                    blocks: [
+                      {
+                        title: "Gemini CLI",
+                        lang: "bash",
+                        code: `gemini mcp add --transport http ibrahim https://<host>/api/v1/mcp \\
+  --header "Authorization: Bearer ibr_..."
+
+gemini mcp list`,
+                      },
+                      {
+                        title: "Gemini API Interactions",
+                        lang: "json",
+                        code: `{
+  "model": "gemini-3.8-flash",
+  "input": "Show the current model registry health in Ibrahim.",
+  "tools": [
+    {
+      "type": "mcp_server",
+      "name": "ibrahim",
+      "url": "https://<host>/api/v1/mcp",
+      "headers": {
+        "Authorization": "Bearer ibr_..."
+      }
+    }
+  ]
+}`,
+                      },
+                    ],
+                    note: (
+                      <>
+                        Gemini remote MCP uses streamable HTTP. Keep the server name simple, for example <Kbd>ibrahim</Kbd>.
+                      </>
+                    ),
+                  },
+                  {
+                    id: "custom",
+                    label: "Custom LLM app",
+                    blocks: [
+                      {
+                        title: "1. Discover tools",
+                        lang: "bash",
+                        code: `curl https://<host>/api/v1/mcp \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer ibr_..." \\
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'`,
+                      },
+                      {
+                        title: "2. Call a tool",
+                        lang: "bash",
+                        code: `curl https://<host>/api/v1/mcp \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer ibr_..." \\
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "tools/call",
+    "params": {
+      "name": "listModels",
+      "arguments": { "limit": 5 }
+    }
+  }'`,
+                      },
+                    ],
+                    note: (
+                      <>
+                        If your model provider does not support MCP natively, your app can translate{" "}
+                        <Kbd>tools/list</Kbd> into the provider&apos;s function schema, call <Kbd>tools/call</Kbd> when the model
+                        asks for a tool, then put the returned content back into the model context.
+                      </>
+                    ),
+                  },
+                ]}
+              />
+
+              <DocSubheading>What external agents can do</DocSubheading>
+              <DefList
+                rows={[
+                  ["Read tools", "Run immediately and return text content to the agent."],
+                  ["Draft tools", "May create inert drafts, such as disabled or paused resources, when the caller is allowed to use them."],
+                  ["Write tools", "Create a pending assistant action request. A human approves or rejects it inside Ibrahim."],
+                  ["Dangerous tools", "Also create a pending action request, but approval requires an admin."],
+                ]}
+              />
+              <Callout kind="tip" title="Prompt the agent explicitly">
+                Tell the agent which Ibrahim tool to use when it matters: “Use Ibrahim&apos;s <Kbd>listModels</Kbd> tool” or
+                “Use only the Ibrahim MCP server; do not browse.” This avoids ambiguity when the client has several tools
+                connected.
+              </Callout>
             </DocSection>
 
             {/* ─── Support desk ───────────────────────────────────────── */}
