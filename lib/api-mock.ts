@@ -29,11 +29,19 @@ export type MockRouteMode = "static" | "sql";
 // ─── What a route ACCEPTS ────────────────────────────────────────────────────
 
 /** Where a mock route reads a declared input from. */
-export type MockParamIn = "query" | "path" | "header";
+export type MockParamIn = "query" | "path" | "header" | "cookie";
+
+/** Params travel as text, so only scalar types mean anything for them. */
+export type MockParamType = "string" | "number" | "integer" | "boolean";
+
+/** `array` / `object` are JSON-only; `file` is a multipart file part. */
+export type MockFieldType = MockParamType | "array" | "object" | "file";
 
 export interface MockParam {
   name: string;
   in: MockParamIn;
+  /** Checked only with validation on. Absent on a route saved before types existed = string. */
+  type?: MockParamType;
   required: boolean;
   /** Used by the preview, and sent as the sample value in the generated curl. */
   example: string;
@@ -43,7 +51,9 @@ export interface MockParam {
 export type MockRequestBodyType = "none" | "json" | "form-data" | "x-www-form-urlencoded" | "raw" | "xml";
 
 export interface MockBodyField {
+  /** A form field name, or a dotted path into a JSON body (`customer.address.city`). */
   name: string;
+  type?: MockFieldType;
   required: boolean;
   example: string;
 }
@@ -55,18 +65,46 @@ export interface MockRequestSpec {
   fields: MockBodyField[];
   /** json / raw / xml: an example payload. */
   example: string;
-  /** Answer 400 when a required declared input is missing, instead of the canned body. */
+  /** Answer 400 when a required declared input is missing or of the wrong type, instead of the canned body. */
   validate: boolean;
+  /** With `validate`: answer 415 when the body arrives as another content type. */
+  strictContentType?: boolean;
 }
 
 export function defaultRequestSpec(): MockRequestSpec {
-  return { params: [], bodyType: "none", fields: [], example: "", validate: false };
+  return { params: [], bodyType: "none", fields: [], example: "", validate: false, strictContentType: false };
 }
 
 /** A route with no declaration accepts anything and echoes nothing. */
 export function routeRequest(r: MockRoute): MockRequestSpec {
   return r.request ?? defaultRequestSpec();
 }
+
+export const MOCK_PARAM_IN: { value: MockParamIn; label: string }[] = [
+  { value: "query", label: "Query" },
+  { value: "path", label: "Path" },
+  { value: "header", label: "Header" },
+  { value: "cookie", label: "Cookie" },
+];
+
+export const MOCK_PARAM_TYPES: { value: MockParamType; label: string }[] = [
+  { value: "string", label: "String" },
+  { value: "number", label: "Number" },
+  { value: "integer", label: "Integer" },
+  { value: "boolean", label: "Boolean" },
+];
+
+/** The field types a body of this shape can carry. */
+export function mockFieldTypes(bodyType: MockRequestBodyType): { value: MockFieldType; label: string }[] {
+  if (bodyType === "json") {
+    return [...MOCK_PARAM_TYPES, { value: "array", label: "Array" }, { value: "object", label: "Object" }];
+  }
+  if (bodyType === "form-data") return [...MOCK_PARAM_TYPES, { value: "file", label: "File" }];
+  return MOCK_PARAM_TYPES;
+}
+
+/** Bodies whose Content-Type the runtime can tell apart — `raw` accepts anything. */
+export const STRICT_CONTENT_TYPE_BODIES: MockRequestBodyType[] = ["json", "form-data", "x-www-form-urlencoded", "xml"];
 
 /**
  * Where a deployed SQL endpoint binds a parameter from. `body` reads a named
@@ -169,53 +207,134 @@ export function reconcileSqlParams(route: MockRoute): SqlParam[] {
   );
 }
 
+export interface MockRenderContext {
+  query?: Record<string, string>;
+  path?: Record<string, string>;
+  header?: Record<string, string>;
+  cookie?: Record<string, string>;
+  body?: Record<string, unknown> | unknown[];
+  rawBody?: string;
+}
+
+/** `{{$name}}` — values the runtime mints per response. The preview mints its own. */
+const MOCK_DYNAMIC: Record<string, () => string> = {
+  uuid: () => crypto.randomUUID(),
+  guid: () => crypto.randomUUID(),
+  timestamp: () => String(Math.floor(Date.now() / 1000)),
+  isoTimestamp: () => new Date().toISOString(),
+  randomInt: () => String(Math.floor(Math.random() * 1001)),
+  randomBoolean: () => String(Math.random() < 0.5),
+};
+
+const MOCK_TEMPLATE_RE =
+  /\{\{\s*(?:\$([A-Za-z]+)|(query|path|header|cookie|body|rawBody)(?:\.([A-Za-z0-9_.\-]+))?)\s*\}\}/g;
+
 /**
- * Render `{{query.x}}` / `{{path.x}}` / `{{header.x}}` / `{{body.a.b}}` /
- * `{{rawBody}}` the way the `/m/*` runtime does, so the editor's preview shows
- * what a caller would actually receive. An unresolved reference renders empty —
- * the mock answers with a value or with nothing, never with its own template.
+ * Render `{{query.x}}` / `{{path.x}}` / `{{header.x}}` / `{{cookie.x}}` /
+ * `{{body.a.b}}` / `{{rawBody}}` / `{{$uuid}}` the way the `/m/*` runtime does
+ * (ibrahim-service `mock-template.ts` — keep the two in step), so the editor's
+ * preview shows what a caller would actually receive. An unresolved reference
+ * renders empty — the mock answers with a value or with nothing, never with its
+ * own template. A scope with no key (`{{body}}`) renders the whole thing as JSON.
+ *
+ * With `escape: "json"` a string landing INSIDE a JSON string literal is escaped
+ * for it; outside one (`{"echo": {{rawBody}}}`) the value is the JSON itself.
  */
-export function renderMockBody(
-  body: string,
-  ctx: {
-    query?: Record<string, string>;
-    path?: Record<string, string>;
-    header?: Record<string, string>;
-    body?: Record<string, unknown>;
-    rawBody?: string;
-  },
-): string {
+export function renderMockBody(body: string, ctx: MockRenderContext, escape?: "json"): string {
   if (!body.includes("{{")) return body;
+
+  // matches arrive left to right, so one forward scan tracks "inside a string literal"
+  let scanned = 0;
+  let inString = false;
+  const insideString = (offset: number): boolean => {
+    for (; scanned < offset; scanned++) {
+      const ch = body[scanned];
+      if (ch === "\\" && inString) scanned++;
+      else if (ch === '"') inString = !inString;
+    }
+    return inString;
+  };
+
   return body.replace(
-    /\{\{\s*(query|path|header|body|rawBody)(?:\.([A-Za-z0-9_.\-]+))?\s*\}\}/g,
-    (_m, scope: string, key?: string) => {
-      if (scope === "rawBody") return ctx.rawBody ?? "";
-      if (!key) return "";
+    MOCK_TEMPLATE_RE,
+    (_m, dynamic: string | undefined, scope: string, key: string | undefined, offset: number) => {
+      const text = (value: string): string =>
+        escape === "json" && insideString(offset) ? JSON.stringify(value).slice(1, -1) : value;
+      if (dynamic) return MOCK_DYNAMIC[dynamic]?.() ?? "";
+      if (scope === "rawBody") return text(ctx.rawBody ?? "");
+      const source = ctx[scope as "query" | "path" | "header" | "cookie" | "body"] ?? {};
+      if (!key) return JSON.stringify(source);
+      let value: unknown;
       if (scope === "body") {
-        let cur: unknown = ctx.body ?? {};
+        value = source;
         for (const part of key.split(".")) {
-          if (cur == null || typeof cur !== "object") return "";
-          cur = (cur as Record<string, unknown>)[part];
+          if (value == null || typeof value !== "object") return "";
+          value = (value as Record<string, unknown>)[part];
         }
-        return cur == null ? "" : typeof cur === "object" ? JSON.stringify(cur) : String(cur);
+      } else if (scope === "header") {
+        // header names are case-insensitive; the declared name keeps the author's casing
+        const wanted = key.toLowerCase();
+        value = Object.entries(source as Record<string, string>).find(([name]) => name.toLowerCase() === wanted)?.[1];
+      } else {
+        value = (source as Record<string, string>)[key];
       }
-      const source = (ctx[scope as "query" | "path" | "header"] ?? {}) as Record<string, string>;
-      return source[key] ?? "";
+      if (value === undefined || value === null) return "";
+      return typeof value === "object" ? JSON.stringify(value) : text(String(value));
     },
   );
 }
 
+/** A declared example as the value the runtime would parse out of a JSON body. */
+function typedExample(field: MockBodyField): unknown {
+  const raw = field.example;
+  switch (field.type) {
+    case "number":
+    case "integer":
+      return raw.trim() !== "" && Number.isFinite(Number(raw)) ? Number(raw) : raw;
+    case "boolean":
+      return /^(true|false)$/i.test(raw) ? raw.toLowerCase() === "true" : raw;
+    case "array":
+    case "object":
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return raw;
+      }
+    default:
+      return raw;
+  }
+}
+
+/** Set `a.b.c` on a plain object, creating the objects on the way. */
+function setPath(target: Record<string, unknown>, path: string, value: unknown): void {
+  const parts = path.split(".");
+  let cur = target;
+  for (const part of parts.slice(0, -1)) {
+    const next = cur[part];
+    if (next == null || typeof next !== "object") cur[part] = {};
+    cur = cur[part] as Record<string, unknown>;
+  }
+  cur[parts[parts.length - 1]] = value;
+}
+
 /** Example values a declared body would carry, for the preview. */
-export function exampleBodyObject(spec: MockRequestSpec): Record<string, unknown> {
+export function exampleBodyObject(spec: MockRequestSpec): Record<string, unknown> | unknown[] {
   if (spec.bodyType === "json" && spec.example.trim()) {
     try {
       const parsed = JSON.parse(spec.example);
-      if (parsed && typeof parsed === "object") return parsed as Record<string, unknown>;
+      if (parsed && typeof parsed === "object") return parsed as Record<string, unknown> | unknown[];
     } catch {
       /* fall through to the declared fields */
     }
   }
-  return Object.fromEntries(spec.fields.map((f) => [f.name, f.example]));
+  const out: Record<string, unknown> = {};
+  for (const f of spec.fields) {
+    if (!f.name) continue;
+    // a JSON body nests by dotted path and carries real types; a form sends flat text
+    if (spec.bodyType === "json") setPath(out, f.name, typedExample(f));
+    else out[f.name] = f.example;
+  }
+  return out;
 }
 
 /** A route with no `mode` predates SQL routes and is a canned response. */

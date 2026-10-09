@@ -139,7 +139,8 @@ export type MockBodyType = "json" | "text" | "html" | "xml" | "raw" | "file";
 /** One input a mock route declares. */
 export interface MockParamDto {
   name: string;
-  in: "query" | "path" | "header";
+  in: "query" | "path" | "header" | "cookie";
+  type?: "string" | "number" | "integer" | "boolean";
   required?: boolean;
   example?: string;
 }
@@ -148,6 +149,7 @@ export type MockRequestBodyType = "none" | "json" | "form-data" | "x-www-form-ur
 
 export interface MockBodyFieldDto {
   name: string;
+  type?: "string" | "number" | "integer" | "boolean" | "array" | "object" | "file";
   required?: boolean;
   example?: string;
 }
@@ -159,6 +161,8 @@ export interface MockRequestDto {
   fields?: MockBodyFieldDto[];
   example?: string;
   validate?: boolean;
+  /** With `validate`: 415 when the body arrives as another content type. */
+  strictContentType?: boolean;
 }
 
 export interface MockRouteDto {

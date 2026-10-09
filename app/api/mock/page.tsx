@@ -505,7 +505,7 @@ function Preview({ route }: { route: MockRoute }) {
   // substituted into the body, so a route that echoes its inputs is visible
   // here rather than only once it is called.
   const spec = routeRequest(route);
-  const byIn = (where: "query" | "path" | "header") =>
+  const byIn = (where: "query" | "path" | "header" | "cookie") =>
     Object.fromEntries(spec.params.filter((p) => p.in === where).map((p) => [p.name, p.example]));
   const sampleUrl = (() => {
     const qs = spec.params
@@ -523,9 +523,11 @@ function Preview({ route }: { route: MockRoute }) {
     query: byIn("query"),
     path: byIn("path"),
     header: byIn("header"),
+    cookie: byIn("cookie"),
     body: exampleBodyObject(spec),
-    rawBody: spec.bodyType === "raw" || spec.bodyType === "xml" ? spec.example : "",
-  });
+    // the runtime's rawBody is whatever text was sent — for a JSON body, the JSON
+    rawBody: spec.bodyType === "raw" || spec.bodyType === "xml" || spec.bodyType === "json" ? spec.example : "",
+  }, route.bodyType === "json" ? "json" : undefined);
 
   let jsonPretty = body;
   if (route.bodyType === "json") { try { jsonPretty = JSON.stringify(JSON.parse(body), null, 2); } catch { /* keep raw */ } }
