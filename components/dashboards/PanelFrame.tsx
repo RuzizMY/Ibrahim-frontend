@@ -26,6 +26,8 @@ import {
   Lock,
   LockOpen,
   MoreVertical,
+  Pin,
+  PinOff,
   RefreshCw,
   Trash2,
 } from "lucide-react";
@@ -42,6 +44,9 @@ import type { TableControls } from "@/components/viz/panel-types";
 import { useDashboardInteraction } from "./DashboardInteraction";
 import { useVisualization } from "@/hooks/api";
 import { api } from "@/lib/api";
+import { activeWorkspaceId } from "@/lib/auth-store";
+import { MAX_PINNED_PANELS, usePinnedPanels } from "@/lib/pinned-panels";
+import { toast } from "@/components/api/toast";
 import { toVizDataset } from "@/lib/viz-adapt";
 import { cn } from "@/lib/utils";
 import type { Panel, PanelData, PanelDataBody } from "@/lib/api/endpoints/dashboards";
@@ -181,6 +186,25 @@ export function PanelFrame({
 
   const def = getVizType(config.type);
   const readsData = def.capabilities.data;
+
+  const pinned = usePinnedPanels((state) =>
+    state.pins.some((pin) => pin.dashId === dashId && pin.panelId === panel.id),
+  );
+  const togglePin = () => {
+    const store = usePinnedPanels.getState();
+    if (pinned) {
+      store.unpin(dashId, panel.id);
+      return;
+    }
+    const workspaceId = activeWorkspaceId();
+    if (!workspaceId) return;
+    if (store.pins.filter((pin) => pin.workspaceId === workspaceId).length >= MAX_PINNED_PANELS) {
+      toast.error(`At most ${MAX_PINNED_PANELS} panels can float at once — unpin one first`);
+      return;
+    }
+    store.pin({ workspaceId, dashId, panelId: panel.id, title: panel.title || vizQuery.data?.name || def.label });
+    toast.success("Pinned — it now floats on the right of every page");
+  };
   const pageSize = config.config.table?.pageSize ?? DEFAULT_PAGE_SIZE;
   // Server-side paging needs a query model: paging a dataset's raw result would
   // page rows the source already truncated, which is a pager that lies.
@@ -414,6 +438,11 @@ export function PanelFrame({
             <DropdownMenuItem onClick={() => dataQuery.refetch()} disabled={!saved || !readsData}>
               <RefreshCw className="mr-2 size-4" />
               Refresh
+            </DropdownMenuItem>
+            {/* A pin asks the panel-data route, so only a stored panel that reads data can be one. */}
+            <DropdownMenuItem onClick={togglePin} disabled={!pinned && (!saved || !readsData)}>
+              {pinned ? <PinOff className="mr-2 size-4" /> : <Pin className="mr-2 size-4" />}
+              {pinned ? "Unpin floating widget" : "Pin as floating widget"}
             </DropdownMenuItem>
             {editing && (
               <>

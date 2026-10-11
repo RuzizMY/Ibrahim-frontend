@@ -50,7 +50,7 @@ import type { PanelDraft } from "./useDashboardEditor";
 import type { PlatformPanelId, VizType } from "@/lib/viz-types";
 
 /** A KPI is a figure, a divider is a rule — neither wants a chart's footprint. */
-const LAYOUT_FOR: Partial<Record<VizType, { w: number; h: number }>> = {
+export const LAYOUT_FOR: Partial<Record<VizType, { w: number; h: number }>> = {
   kpi: { w: 3, h: 5 },
   gauge: { w: 3, h: 7 },
   divider: { w: 12, h: 2 },
@@ -60,7 +60,7 @@ const LAYOUT_FOR: Partial<Record<VizType, { w: number; h: number }>> = {
   leaderboard: { w: 4, h: 9 },
 };
 
-const DEFAULT_LAYOUT = { w: 6, h: 9 };
+export const DEFAULT_LAYOUT = { w: 6, h: 9 };
 
 const QUERY_TEMPLATE: Partial<Record<ConnectorType, string>> = {
   postgresql: `SELECT *

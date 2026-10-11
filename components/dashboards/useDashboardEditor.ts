@@ -77,7 +77,7 @@ export interface DashboardEditor {
 const clonePanel = (panel: Panel): Panel => JSON.parse(JSON.stringify(panel)) as Panel;
 
 /** Place a panel under everything already on the page. */
-function nextFreeRow(panels: Panel[]): number {
+export function nextFreeRow(panels: Panel[]): number {
   return panels.reduce((bottom, panel) => Math.max(bottom, panel.layout.y + panel.layout.h), 0);
 }
 
@@ -87,7 +87,7 @@ function nextFreeRow(panels: Panel[]): number {
  * one page, and this is the same compilation for the moment a response has not
  * been re-fetched yet.
  */
-function pagesOf(document: Dashboard | null): DashboardPage[] {
+export function pagesOf(document: Dashboard | null): DashboardPage[] {
   if (!document) return [];
   if (document.pages && document.pages.length > 0) {
     return [...document.pages].sort((a, b) => a.order - b.order);

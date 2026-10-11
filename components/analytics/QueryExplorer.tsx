@@ -7,7 +7,7 @@
 // statement" exists so the advanced user can check what that produced.
 
 import { useMemo, useState } from "react";
-import { AlertTriangle, Loader2, Play, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, LayoutDashboard, Loader2, Play, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,6 +23,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "@/components/api/toast";
 import { usePreviewAnalyticsQuery, useSemanticFields } from "@/hooks/api/useAnalytics";
+import { useDataset } from "@/hooks/api/useDatasets";
 import { isApiError } from "@/lib/api";
 import type {
   AnalyticsQuery,
@@ -32,6 +33,7 @@ import type {
   SemanticAgg,
   SemanticField,
 } from "@/lib/api/endpoints/analytics";
+import { SaveAsPanelDialog } from "./SaveAsPanelDialog";
 
 const GRANULARITIES: Granularity[] = ["hour", "day", "week", "month", "quarter", "year"];
 const AGGS: SemanticAgg[] = ["sum", "count", "count_distinct", "avg", "min", "max", "median", "percentile"];
@@ -150,6 +152,7 @@ const REFUSAL_TITLES: Record<string, string> = {
 export function QueryExplorer({ datasetId }: { datasetId: string }) {
   const fieldsQuery = useSemanticFields(datasetId);
   const preview = usePreviewAnalyticsQuery();
+  const datasetQuery = useDataset(datasetId);
 
   const fields = useMemo(() => (fieldsQuery.data?.items ?? []).filter((f) => !f.hidden), [fieldsQuery.data]);
   const dimensionFields = fields.filter((f) => f.kind === "dimension");
@@ -164,6 +167,10 @@ export function QueryExplorer({ datasetId }: { datasetId: string }) {
   const [limit, setLimit] = useState("100");
   const [result, setResult] = useState<AnalyticsResult | null>(null);
   const [showSql, setShowSql] = useState(false);
+  // The query behind `result`. Saving a panel reads this, not the form: the
+  // form may have been edited since, and the panel must ask what was answered.
+  const [ranQuery, setRanQuery] = useState<AnalyticsQuery | null>(null);
+  const [saving, setSaving] = useState(false);
   // FEDERATED_QUERY Tier B — a refusal is part of the result, not a passing
   // toast: the broker says WHY (a side past the row ceiling, a statement the
   // engine rejected) and the reader needs to still be looking at it.
@@ -194,7 +201,9 @@ export function QueryExplorer({ datasetId }: { datasetId: string }) {
   const run = async () => {
     try {
       setRefusal(null);
-      setResult(await preview.mutateAsync(buildQuery()));
+      const query = buildQuery();
+      setResult(await preview.mutateAsync(query));
+      setRanQuery(query);
     } catch (err) {
       setResult(null);
       if (isApiError(err)) setRefusal({ code: err.code, message: err.message });
@@ -456,11 +465,19 @@ export function QueryExplorer({ datasetId }: { datasetId: string }) {
                 {result.truncated && " · truncated"}
               </CardDescription>
             </div>
-            {result.sql && (
-              <Button variant="outline" size="sm" onClick={() => setShowSql((prev) => !prev)}>
-                {showSql ? "Hide" : "Show"} the statement
-              </Button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {result.sql && (
+                <Button variant="outline" size="sm" onClick={() => setShowSql((prev) => !prev)}>
+                  {showSql ? "Hide" : "Show"} the statement
+                </Button>
+              )}
+              {ranQuery && (
+                <Button size="sm" onClick={() => setSaving(true)}>
+                  <LayoutDashboard className="mr-2 h-4 w-4" />
+                  Save as panel
+                </Button>
+              )}
+            </div>
           </CardHeader>
           <CardContent className="space-y-3">
             {showSql && result.sql && (
@@ -499,6 +516,17 @@ export function QueryExplorer({ datasetId }: { datasetId: string }) {
             </div>
           </CardContent>
         </Card>
+      )}
+
+      {result && ranQuery && (
+        <SaveAsPanelDialog
+          open={saving}
+          onOpenChange={setSaving}
+          query={ranQuery}
+          result={result}
+          fields={byKey}
+          datasetLabel={datasetQuery.data?.label}
+        />
       )}
     </div>
   );

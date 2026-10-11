@@ -6,6 +6,7 @@ import { Loader2, X } from "lucide-react";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { AssistantDock } from "@/components/assistant/AssistantDock";
+import { FloatingPanels } from "@/components/dashboards/FloatingPanels";
 import { useLayoutStore } from "@/lib/store";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Button } from "@/components/ui/button";
@@ -132,6 +133,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           question can be asked while the page underneath stays readable, which is
           the point of asking about the page. */}
       <AssistantDock />
+
+      {/* Pinned dashboard panels — below the modal layers, so a drawer or a
+          dialog still covers them. */}
+      <FloatingPanels />
 
       {/* Right Panel — modal overlay: backdrop blocks the page until closed */}
       {isRightPanelOpen && rightPanelContent && (

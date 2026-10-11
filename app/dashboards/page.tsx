@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { EmptyState, Eyebrow, GlowCard, Meta, Pill, StatusPill } from "@/components/ops";
@@ -150,6 +150,19 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
   // which is the server's copy until something changes it.
   const editor = useDashboardEditor(query.data, editing);
   const dashboard = editor.draft;
+
+  // A pinned widget links here with `?panel=`: open the page that panel is on,
+  // once — after that the reader is free to move to another page.
+  const focusPanelId = useSearchParams().get("panel");
+  const focusedPanel = useRef<string | null>(null);
+  const { pages, setActivePage } = editor;
+  useEffect(() => {
+    if (!focusPanelId || focusedPanel.current === focusPanelId) return;
+    const page = pages.find((p) => p.panels.some((panel) => panel.id === focusPanelId));
+    if (!page) return;
+    focusedPanel.current = focusPanelId;
+    setActivePage(page.id);
+  }, [focusPanelId, pages, setActivePage]);
 
   async function persist(body: Parameters<typeof updateDash.mutateAsync>[0]["body"], msg: string) {
     if (!dashboard) return;
@@ -460,6 +473,7 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
                     // A drag or resize is one undo step: the stack is pushed when
                     // the gesture starts, not on every intermediate layout event.
                     onGestureStart={editor.pushHistory}
+                    focusId={focusPanelId}
                     renderPanel={(panel) => (
                       <PanelFrame
                         dashId={dashboard.id}

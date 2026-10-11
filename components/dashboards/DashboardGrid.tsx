@@ -6,7 +6,7 @@
 // static, so what a viewer sees is exactly what the editor arranged — a separate
 // read-only layout would be a second source of truth about where a panel sits.
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import {
   ResponsiveGridLayout,
   useContainerWidth,
@@ -32,6 +32,8 @@ export interface DashboardGridProps {
   onLayoutChange: (layouts: Record<string, Panel["layout"]>) => void;
   onGestureStart: () => void;
   renderPanel: (panel: Panel) => React.ReactNode;
+  /** a panel the reader arrived FOR (a pinned widget's link) — scrolled to and flashed once */
+  focusId?: string | null;
 }
 
 export function DashboardGrid({
@@ -42,8 +44,27 @@ export function DashboardGrid({
   onLayoutChange,
   onGestureStart,
   renderPanel,
+  focusId = null,
 }: DashboardGridProps) {
   const { width, containerRef, mounted } = useContainerWidth();
+
+  const focused = useRef<string | null>(null);
+  const hasFocus = !!focusId && panels.some((panel) => panel.id === focusId);
+  useEffect(() => {
+    if (!mounted || !hasFocus || !focusId || focused.current === focusId) return;
+    focused.current = focusId;
+    // After the grid has placed its items — it positions them in its own effect.
+    const frame = requestAnimationFrame(() => {
+      const element = containerRef.current?.querySelector<HTMLElement>(`[data-panel-id="${CSS.escape(focusId)}"]`);
+      if (!element) return;
+      element.scrollIntoView({ block: "center", behavior: "smooth" });
+      element.animate(
+        [{ boxShadow: "0 0 0 2px var(--primary)" }, { boxShadow: "0 0 0 2px transparent" }],
+        { duration: 2400, easing: "ease-out" },
+      );
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [mounted, hasFocus, focusId, containerRef]);
 
   const layouts = useMemo<ResponsiveLayouts<string>>(
     () => ({
@@ -114,6 +135,7 @@ export function DashboardGrid({
           {panels.map((panel) => (
             <div
               key={panel.id}
+              data-panel-id={panel.id}
               onMouseDownCapture={() => editing && onSelect(panel.id)}
               className={cn(
                 "min-w-0 overflow-hidden rounded-xl",
