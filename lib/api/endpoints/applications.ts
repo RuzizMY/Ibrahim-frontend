@@ -595,6 +595,16 @@ export interface DnsRecord {
   value: string;
 }
 
+/**
+ * One hop between a browser and the app, as of the last check. `unknown` means
+ * the cluster would not let us look — not that the hop is broken.
+ */
+export interface RouteStep {
+  name: "dns" | "ingress" | "service" | "app";
+  state: "ok" | "fail" | "unknown";
+  message: string;
+}
+
 export interface AppDomain {
   id: string;
   appId: string;
@@ -623,6 +633,8 @@ export interface AppDomain {
   /** where the record must point: ingress hostname or load-balancer IP */
   target: string;
   routing: Record<string, unknown>;
+  /** DNS → Ingress → Service → App. Empty until the first check, and only DNS on a target with no cluster */
+  steps?: RouteStep[];
   acmeState: AcmeState;
   certExpiresAt: string | null;
   lastCheckAt: string | null;

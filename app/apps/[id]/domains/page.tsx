@@ -31,6 +31,7 @@ import {
   ShieldCheck,
   Trash2,
   TriangleAlert,
+  X,
 } from "lucide-react";
 import { Frame, Meta, Pill, StatusPill, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
@@ -51,7 +52,7 @@ import {
   useVerifyAppDomain,
 } from "@/hooks/api/useApplications";
 import { isApiError } from "@/lib/api";
-import type { AcmeState, AppDomain, DomainStatus } from "@/lib/api/endpoints/applications";
+import type { AcmeState, AppDomain, DomainStatus, RouteStep } from "@/lib/api/endpoints/applications";
 import { ChangeDomain, domainAddress, parseDomainAddress } from "@/components/apps/AppDomainsCard";
 import { cn } from "@/lib/utils";
 
@@ -364,6 +365,9 @@ function AddRouteCard({
   );
 }
 
+const STEP_ORDER: RouteStep["name"][] = ["dns", "ingress", "service", "app"];
+const STEP_LABEL: Record<RouteStep["name"], string> = { dns: "DNS", ingress: "Ingress", service: "Service", app: "App" };
+
 function DomainRow({ appId, domain }: { appId: string; domain: AppDomain }) {
   const [copied, setCopied] = useState(false);
   const verify = useVerifyAppDomain();
@@ -371,12 +375,19 @@ function DomainRow({ appId, domain }: { appId: string; domain: AppDomain }) {
   const status = STATUS_META[domain.status];
   const ssl = SSL_META[domain.acmeState];
   const address = domainAddress(domain);
-  const trafficSteps = [
-    { label: "DNS", ok: domain.status === "active", active: true },
-    { label: "Ingress", ok: !domain.lastError, active: domain.status === "active" },
-    { label: "Service", ok: !domain.lastError, active: domain.status === "active" },
-    { label: "App", ok: !domain.lastError, active: domain.status === "active" },
-  ];
+  // Each hop is the server's own verdict from the last check. Before there is
+  // one, only DNS is known (from the status) and nothing is claimed for the rest.
+  const steps: RouteStep[] =
+    domain.steps && domain.steps.length > 0
+      ? domain.steps
+      : [
+          {
+            name: "dns",
+            state: domain.status === "active" ? "ok" : "fail",
+            message: domain.status === "active" ? "Resolves here" : (domain.lastError ?? "Not resolving here yet"),
+          },
+        ];
+  const broken = steps.filter((step) => step.state !== "ok");
 
   const copyValue = async (value: string) => {
     await navigator.clipboard.writeText(value).catch(() => undefined);
@@ -452,23 +463,44 @@ function DomainRow({ appId, domain }: { appId: string; domain: AppDomain }) {
         </div>
       </div>
 
-      <div className="grid gap-2 rounded-md border border-border bg-card p-2.5 text-xs sm:grid-cols-4">
-        {trafficSteps.map((step, index) => (
-          <div key={step.label} className="flex min-w-0 items-center gap-2">
-            <span
-              className={cn(
-                "flex size-5 shrink-0 items-center justify-center rounded-full border",
-                step.ok
-                  ? "border-ok/40 bg-ok/10 text-ok"
-                  : step.active
-                    ? "border-warn/40 bg-warn/10 text-warn"
-                    : "border-border bg-elev-2 text-fg-subtle",
-              )}
-            >
-              {step.ok ? <Check className="size-3" /> : index + 1}
-            </span>
-            <span className="truncate text-muted-foreground">{step.label}</span>
-          </div>
+      <div className="space-y-2 rounded-md border border-border bg-card p-2.5 text-xs">
+        <div className="grid gap-2 sm:grid-cols-4">
+          {STEP_ORDER.map((name, index) => {
+            const step = steps.find((s) => s.name === name);
+            return (
+              <div key={name} className="flex min-w-0 items-center gap-2" title={step?.message}>
+                <span
+                  className={cn(
+                    "flex size-5 shrink-0 items-center justify-center rounded-full border",
+                    step?.state === "ok"
+                      ? "border-ok/40 bg-ok/10 text-ok"
+                      : step?.state === "fail"
+                        ? "border-error/40 bg-error/10 text-error"
+                        : "border-border bg-elev-2 text-fg-subtle",
+                  )}
+                >
+                  {step?.state === "ok" ? (
+                    <Check className="size-3" />
+                  ) : step?.state === "fail" ? (
+                    <X className="size-3" />
+                  ) : (
+                    index + 1
+                  )}
+                </span>
+                <span className={cn("truncate", step?.state === "fail" ? "text-foreground" : "text-muted-foreground")}>
+                  {STEP_LABEL[name]}
+                </span>
+                {step?.state === "unknown" && <span className="text-fg-subtle">not checked</span>}
+              </div>
+            );
+          })}
+        </div>
+        {/* the broken hops, in the order a request meets them — the first is the one to fix */}
+        {broken.map((step) => (
+          <p key={step.name} className={cn("flex gap-1.5", step.state === "fail" ? "text-error" : "text-fg-subtle")}>
+            <span className="shrink-0">{STEP_LABEL[step.name]}:</span>
+            <span className="min-w-0 break-words">{step.message}</span>
+          </p>
         ))}
       </div>
 
@@ -510,7 +542,8 @@ function DomainRow({ appId, domain }: { appId: string; domain: AppDomain }) {
         className="block"
       />
 
-      {domain.lastError && (
+      {/* the hop list above already says it when the error is a hop's own message */}
+      {domain.lastError && !broken.some((step) => domain.lastError!.endsWith(step.message)) && (
         <p
           className={cn(
             "flex items-start gap-1.5 rounded-md px-2.5 py-2 text-xs",
