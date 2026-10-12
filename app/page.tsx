@@ -59,7 +59,8 @@ import {
   Panel,
   Pill,
   StatusDot,
-  StatusMix,
+  StatusGrid,
+  StatusLegend,
   StatusPill,
   Widget,
   type Status,
@@ -999,9 +1000,18 @@ function DefaultOverview() {
             onRetry={() => services.refetch()}
           >
             <>
-              {/* Status mix as one thin stacked bar — a bar, not a donut (§2.2). */}
-              <StatusMix
-                total={serviceItems.length}
+              {/* One cell per service, worst first — click a cell to put it in focus. */}
+              <StatusGrid
+                cells={rankedServices.map((s) => ({
+                  key: s.id,
+                  status: TONE_STATUS[toneOf(s.status)],
+                  label: `${s.name} · ${s.env} · ${s.status}`,
+                }))}
+                activeKey={focusService?.id}
+                onSelect={setFocusId}
+              />
+              <StatusLegend
+                className="mt-2.5"
                 segments={[
                   { status: "ok", label: "healthy", value: servicesHealthy },
                   { status: "warn", label: "degraded", value: Math.max(servicesDegraded, 0) },

@@ -48,6 +48,7 @@ import {
   Meta,
   Pill,
   StatusDot,
+  StatusGrid,
   StatusPill,
 } from "@/components/ops";
 import { toast } from "@/components/api/toast";
@@ -266,7 +267,7 @@ function NodesTab() {
             }
             onRetry={() => nodesQuery.refetch()}
           >
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1400px]:grid-cols-5">
               {items.map((node) => (
                 <NodeCard key={node.id} node={node} />
               ))}
@@ -308,6 +309,8 @@ function NodeCard({ node }: { node: InfraNode }) {
   if (host?.memTotalMb)
     specs.push({ key: "mem", icon: MemoryStick, label: `${Math.round(host.memTotalMb / 1024)} GB` });
   if (host?.diskTotalGb) specs.push({ key: "disk", icon: HardDrive, label: `${Math.round(host.diskTotalGb)} GB` });
+
+  const stale = node.status === "offline";
 
   const platform = [host?.os, host?.arch].filter(Boolean).join(" · ");
   const cloud = node.cloud
@@ -365,6 +368,29 @@ function NodeCard({ node }: { node: InfraNode }) {
             />
           </div>
         </div>
+
+        {/* containers — one cell each. The list read carries counts, not names, so
+            a cell is "a running one" or "one that is not"; an offline node's last
+            report is drawn neutral rather than as still running. */}
+        {node.containerCount > 0 && (
+          <div>
+            <div className="flex items-center justify-between tabular-nums text-[11px]">
+              <span className="text-fg-subtle">containers</span>
+              <span className="text-muted-foreground">
+                {stale ? "stale" : `${node.runningContainerCount}/${node.containerCount} running`}
+              </span>
+            </div>
+            <StatusGrid
+              size="sm"
+              max={48}
+              className="mt-1.5"
+              cells={Array.from({ length: node.containerCount }, (_, i) => ({
+                key: String(i),
+                status: !stale && i < node.runningContainerCount ? ("ok" as const) : ("neutral" as const),
+              }))}
+            />
+          </div>
+        )}
 
         {/* stats — nested elev-2 panel */}
         <div className="grid grid-cols-3 divide-x divide-border rounded-md border border-border bg-elev-2 py-2 text-center">

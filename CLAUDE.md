@@ -78,6 +78,7 @@ app/
   cloudflare/                 Zone list + capability probes + Workers; [zoneId] → Overview · Analytics · Threats ·
                               Firewall · DNS · Cache & Settings · SSL (C0–C5)
   kubernetes/                 Cluster registry + read model (PLAN_5 K0/K1)
+                              schedules · gates (Phase 7: cron scans; gate verdicts + CI snippets, `?gate=` opens one)
   json-crack/, net-check/     Utilities
 
 components/

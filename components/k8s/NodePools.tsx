@@ -16,7 +16,7 @@ import { Fragment, useMemo, useState } from "react";
 import { Check, ChevronDown, ChevronRight, Copy, Loader2, Plus, RefreshCw, Server, Tag, Trash2 } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
-import { Frame, Meta, Pill, StatusDot, StatusPill, type Status } from "@/components/ops";
+import { Frame, Meta, Pill, StatusDot, StatusGrid, StatusPill, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useK8sEditable, useNodePools } from "@/hooks/api/useK8s";
+import { useK8sEditable, useK8sResources, useNodePools } from "@/hooks/api/useK8s";
 import { isApiError } from "@/lib/api";
 import type { NodeMeasure, NodePool, NodePoolSource, PoolNode, UpgradePreflightCheck } from "@/lib/api/endpoints/k8s";
 import {
@@ -42,7 +42,7 @@ import {
 import { cn } from "@/lib/utils";
 
 import { ApplyManifestDialog, type OpenObjectTarget } from "./ApplyManifestDialog";
-import { FrameTable, Notice, formatBytes, relTime } from "./shared";
+import { FrameTable, Notice, formatBytes, k8sTone, relTime } from "./shared";
 
 const SOURCE_LABEL: Record<NodePoolSource, string> = {
   eks: "EKS node group",
@@ -165,6 +165,8 @@ export function NodePools({
           emptyTitle="No nodes to group"
           emptyText="The node list is empty, or this credential may not list nodes."
         >
+          <>
+          <PodHeat clusterId={clusterId} pools={pools} onOpenObject={onOpenObject} />
           <FrameTable>
             <Table>
               <TableHeader>
@@ -242,6 +244,7 @@ export function NodePools({
               </TableBody>
             </Table>
           </FrameTable>
+          </>
         </QueryState>
       </Frame>
 
@@ -249,6 +252,111 @@ export function NodePools({
 
       <NodeEditDialog clusterId={clusterId} target={editing} onClose={() => setEditing(null)} />
     </>
+  );
+}
+
+const POD_READ_LIMIT = 2000;
+const TONE_RANK: Record<Status, number> = { error: 0, warn: 1, deploy: 2, info: 3, neutral: 4, ok: 5 };
+
+/**
+ * One tile per node, one cell per pod, coloured by the pod's own status. Its own
+ * read of the pod list: a failure says so and draws nothing, so an unread list
+ * is never an empty (healthy-looking) grid.
+ */
+function PodHeat({
+  clusterId,
+  pools,
+  onOpenObject,
+}: {
+  clusterId: string;
+  pools: NodePool[];
+  onOpenObject?: (target: OpenObjectTarget) => void;
+}) {
+  const pods = useK8sResources(clusterId, "pods", { limit: POD_READ_LIMIT });
+  const byNode = useMemo(() => {
+    const map = new Map<string, { key: string; status: Status; label: string; namespace: string; name: string }[]>();
+    for (const p of pods.data?.items ?? []) {
+      const node = typeof p.detail.nodeName === "string" && p.detail.nodeName ? p.detail.nodeName : "";
+      const list = map.get(node) ?? [];
+      list.push({
+        key: p.uid,
+        status: k8sTone(p.status),
+        label: `${p.namespace ?? ""}/${p.name} · ${p.status}`,
+        namespace: p.namespace ?? "",
+        name: p.name,
+      });
+      map.set(node, list);
+    }
+    for (const list of map.values()) list.sort((a, b) => TONE_RANK[a.status] - TONE_RANK[b.status]);
+    return map;
+  }, [pods.data]);
+
+  if (pods.isLoading) return null;
+  if (pods.isError) {
+    return (
+      <Notice tone="warn">
+        <span className="font-medium">The pod list could not be read</span>{" "}
+        <span className="text-muted-foreground">— the per-node pod map is not drawn.</span>
+      </Notice>
+    );
+  }
+
+  const nodes = pools.flatMap((pool) => pool.nodes);
+  const unscheduled = byNode.get("") ?? [];
+  const truncated = (pods.data?.items.length ?? 0) >= POD_READ_LIMIT;
+  const open = (cells: { key: string; namespace: string; name: string }[]) => (key: string) => {
+    const pod = cells.find((c) => c.key === key);
+    if (pod) onOpenObject?.({ kind: "pods", namespace: pod.namespace, name: pod.name });
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between text-xs">
+        <span className="font-medium text-foreground">Pods by node</span>
+        <span className="tabular-nums text-[11px] text-fg-subtle">each cell is a pod · worst first</span>
+      </div>
+      {truncated && (
+        <Notice tone="warn">Only the first {POD_READ_LIMIT} pods are drawn — the cluster has more than one read returns.</Notice>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {nodes.map((node) => {
+          const cells = byNode.get(node.name) ?? [];
+          const bad = cells.filter((c) => c.status === "error").length;
+          const tone: Status = !node.ready ? "error" : node.cordoned ? "warn" : "ok";
+          return (
+            <div key={node.name} className="rounded-lg border border-border bg-elev-2 p-3">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="flex min-w-0 items-center gap-2">
+                  <StatusDot status={tone} />
+                  <span className="truncate text-foreground">{node.name}</span>
+                </span>
+                <span className={cn("shrink-0 tabular-nums text-[11px]", bad > 0 ? "text-error" : "text-fg-subtle")}>
+                  {bad > 0 ? `${bad} failing · ` : ""}
+                  {cells.length} pods
+                </span>
+              </div>
+              {cells.length === 0 ? (
+                <p className="mt-2 text-[11px] text-fg-subtle">no pods read on this node</p>
+              ) : (
+                <StatusGrid className="mt-2" cells={cells} max={110} onSelect={onOpenObject ? open(cells) : undefined} />
+              )}
+            </div>
+          );
+        })}
+        {unscheduled.length > 0 && (
+          <div className="rounded-lg border border-border bg-elev-2 p-3">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="flex items-center gap-2">
+                <StatusDot status="warn" />
+                <span className="text-foreground">not scheduled</span>
+              </span>
+              <span className="tabular-nums text-[11px] text-fg-subtle">{unscheduled.length} pods</span>
+            </div>
+            <StatusGrid className="mt-2" cells={unscheduled} max={110} onSelect={onOpenObject ? open(unscheduled) : undefined} />
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 

@@ -288,7 +288,7 @@ export default function ObservePage() {
                 description="Try adjusting the search or filter criteria."
               />
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1400px]:grid-cols-5">
                 {filtered.map((svc) => (
                   <ServiceCard key={svc.id} svc={svc} />
                 ))}

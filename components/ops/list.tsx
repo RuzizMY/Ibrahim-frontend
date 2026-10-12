@@ -98,3 +98,110 @@ export function FocusRow({
     </button>
   );
 }
+
+const CELL_TONE: Record<Status, string> = {
+  ok: "bg-ok/70",
+  info: "bg-info/70",
+  warn: "bg-warn/80",
+  error: "bg-error/85",
+  deploy: "bg-deploy/70",
+  neutral: "bg-elev-3",
+};
+
+export interface StatusCell {
+  key: string;
+  status: Status;
+  /** Shown on hover — the grid hides which one is bad until then. */
+  label?: string;
+}
+
+/** Dot legend with counts, the line under a status bar or grid. */
+export function StatusLegend({
+  segments,
+  className,
+}: {
+  segments: { status: Status; label: string; value: number }[];
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex flex-wrap gap-x-3 gap-y-1 tabular-nums text-[11px] text-fg-subtle", className)}>
+      {segments.map((s) => (
+        <span key={s.label} className="inline-flex items-center gap-1.5">
+          <StatusDot status={s.status} />
+          {s.value} {s.label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Population heatmap: one square per thing, coloured by its state. For many
+ * things with one state each (services, pods, containers) — not for a
+ * magnitude over time. Past `max` the rest is named as a count, never dropped.
+ */
+export function StatusGrid({
+  cells,
+  max = 120,
+  size = "md",
+  activeKey,
+  onSelect,
+  className,
+}: {
+  cells: StatusCell[];
+  max?: number;
+  size?: "sm" | "md";
+  activeKey?: string | null;
+  onSelect?: (key: string) => void;
+  className?: string;
+}) {
+  const shown = cells.slice(0, max);
+  const rest = cells.length - shown.length;
+  const box = size === "sm" ? "size-2 rounded-[2px]" : "size-3 rounded-[3px]";
+  return (
+    <div className={cn("flex flex-wrap items-center", size === "sm" ? "gap-[3px]" : "gap-1", className)}>
+      {shown.map((c) => {
+        const cls = cn(
+          box,
+          "shrink-0 transition-opacity duration-200",
+          CELL_TONE[c.status],
+          activeKey === c.key && "ring-1 ring-foreground ring-offset-1 ring-offset-card",
+        );
+        return onSelect ? (
+          <button
+            key={c.key}
+            type="button"
+            title={c.label}
+            aria-label={c.label}
+            aria-pressed={activeKey === c.key}
+            onClick={() => onSelect(c.key)}
+            className={cn(cls, "hover:opacity-70")}
+          />
+        ) : (
+          <span key={c.key} title={c.label} className={cls} />
+        );
+      })}
+      {rest > 0 && <span className="pl-1 tabular-nums text-[11px] text-fg-subtle">+{rest}</span>}
+    </div>
+  );
+}
+
+/**
+ * One row of equal slots over time (oldest left) — the status-page strip.
+ * A slot with nothing recorded is neutral, never green.
+ */
+export function StatusStrip({
+  cells,
+  className,
+}: {
+  cells: StatusCell[];
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex h-6 w-full gap-[2px]", className)}>
+      {cells.map((c) => (
+        <span key={c.key} title={c.label} className={cn("h-full min-w-0 flex-1 rounded-[2px]", CELL_TONE[c.status])} />
+      ))}
+    </div>
+  );
+}

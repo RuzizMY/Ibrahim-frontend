@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState, use, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { AvailabilityStrip } from "@/components/observe/AvailabilityStrip";
 import {
   EmptyState,
   Frame,
@@ -910,6 +911,13 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                       hint={p95 <= service.slo.p95LatencyMs ? "within SLO" : "exceeding SLO"}
                     />
                   </KpiRow>
+
+                  <AvailabilityStrip
+                    serviceId={id}
+                    mapping={service.scrape.mapping}
+                    slo={service.slo}
+                    range={activeRange}
+                  />
 
                   {editing && (
                     <div className="flex items-center gap-2 rounded-md border border-border bg-elev-2 px-2.5 py-2">
