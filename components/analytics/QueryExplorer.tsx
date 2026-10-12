@@ -187,7 +187,7 @@ function parseValue(row: FilterRow): AnalyticsQuery["filters"] extends (infer F)
 }
 
 /** What a refusal code means to a reader, for the ones the broker and the compilers raise. */
-const REFUSAL_TITLES: Record<string, string> = {
+export const REFUSAL_TITLES: Record<string, string> = {
   side_too_large: "A side of this join is too large to read into the broker",
   broker_timeout: "The broker ran out of time",
   broker_error: "The analytics engine rejected the statement",

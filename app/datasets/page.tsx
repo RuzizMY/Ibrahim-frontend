@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Database, FileSearch, Table2 } from "lucide-react";
+import { ArrowRight, Database, FileSearch, FlaskConical, Table2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Eyebrow, Frame, GlowCard, KpiRow, KpiTile, Meta, Pill } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
@@ -102,6 +102,12 @@ export default function DatasetsPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link href="/datasets/lab">
+            <Button variant="outline" size="sm">
+              <FlaskConical className="size-3.5" />
+              Datasets Lab
+            </Button>
+          </Link>
           <Link href="/data-sources">
             <Button variant="outline" size="sm">
               <Database className="size-3.5" />

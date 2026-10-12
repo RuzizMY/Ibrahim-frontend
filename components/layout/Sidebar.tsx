@@ -374,8 +374,10 @@ const BOTTOM_SECTIONS: NavGroup[] = [
         href: "/datasets",
         label: "Datasets",
         icon: Table2,
-        match: (p) => p === "/datasets" || p.startsWith("/datasets/"),
+        match: (p) => p === "/datasets" || (p.startsWith("/datasets/") && !p.startsWith("/datasets/lab")),
       },
+      // Combine two datasets without the join editor
+      { href: "/datasets/lab", label: "Datasets Lab", icon: FlaskConical },
       {
         href: "/object-storage",
         label: "Object Storage",

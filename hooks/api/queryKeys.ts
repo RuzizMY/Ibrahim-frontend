@@ -61,6 +61,7 @@ export const queryKeys = {
   sqlScripts: (args?: object) => wsKey("sql-scripts", args),
   sqlScript: (id: string) => wsKey("sql-scripts", id),
   datasets: (args?: object) => wsKey("datasets", args),
+  datasetRows: (id: string) => wsKey("dataset-rows", { id }),
   // PLAN_12 D0.3 — Google Drive listings, keyed by the connector they are read through
   driveFiles: (connectorId: string, search?: string) => wsKey("drive-files", { connectorId, search }),
   driveSheets: (connectorId: string, fileId: string) => wsKey("drive-sheets", { connectorId, fileId }),

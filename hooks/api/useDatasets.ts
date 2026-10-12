@@ -100,3 +100,28 @@ export function useRunDataset() {
       api.datasets.run(id, { variables }),
   });
 }
+
+/**
+ * A dataset's rows as it returns them now. The Lab reads both sides of a
+ * would-be join this way: which columns line up can only be told from values.
+ */
+export function useDatasetRows(id: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.datasetRows(id),
+    queryFn: () => api.datasets.run(id),
+    enabled: enabled && !!id,
+    staleTime: 60_000,
+    retry: false,
+  });
+}
+
+/** The same read on demand — one click needs both sides before it can decide anything. */
+export function useLoadDatasetRows() {
+  const qc = useQueryClient();
+  return (id: string) =>
+    qc.fetchQuery({
+      queryKey: queryKeys.datasetRows(id),
+      queryFn: () => api.datasets.run(id),
+      staleTime: 60_000,
+    });
+}

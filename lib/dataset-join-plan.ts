@@ -164,7 +164,7 @@ const SAMPLES = 3;
  * One key part as the broker compares it: a number and its string are equal
  * there (it casts), so they are here too.
  */
-function keyPart(value: unknown): string | null {
+export function keyPart(value: unknown): string | null {
   if (value === null || value === undefined || value === "") return null;
   if (typeof value === "number") return String(value);
   if (typeof value === "string") return /^-?\d+(\.\d+)?$/.test(value) ? String(Number(value)) : value;

@@ -12,6 +12,7 @@ import {
   HardDrive,
   Database,
   Eye,
+  FlaskConical,
   Loader2,
   Lock,
   Pencil,
@@ -310,6 +311,10 @@ export default function DatasetDetailPage() {
                 >
                   <Bell className="size-3.5" />
                   Alert
+                </Button>
+                <Button variant="outline" size="sm" render={<Link href={`/datasets/lab?dataset=${dataset.id}`} />}>
+                  <FlaskConical className="size-3.5" />
+                  Open in Lab
                 </Button>
                 <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
                   <Pencil className="size-3.5" />
