@@ -801,7 +801,8 @@ export interface PoolNode {
   kubeletVersion: string;
   cpu: NodeMeasure;
   memory: NodeMeasure;
-  pods: { count: number | null; capacity: number };
+  /** `items`: scheduled, unfinished pods from the same read as `count`; null = pod list not read */
+  pods: { count: number | null; capacity: number; items?: Array<{ namespace: string; name: string; status: string }> | null };
   taints: NodeTaint[];
   labels: Record<string, string>;
   createdAt: string | null;

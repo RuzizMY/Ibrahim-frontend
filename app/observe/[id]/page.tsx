@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState, use, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { AvailabilityStrip } from "@/components/observe/AvailabilityStrip";
+import { AvailabilityStrip, readUptimeBuckets } from "@/components/observe/AvailabilityStrip";
 import {
   EmptyState,
   Frame,
@@ -421,6 +421,74 @@ function ApplyTemplateDialog({
 
 // ─── Delete dialog ────────────────────────────────────────────────────────────
 
+/** The card shows this many; the rest open in the drawer. */
+const RECENT_EVENT_LIMIT = 10;
+
+function EventList({ items }: { items: unknown[] }) {
+  return (
+    <ul className="-mx-1">
+      {items.map((ev, i) => {
+        const o = (ev ?? {}) as Record<string, unknown>;
+        const when = formatDateTime(o.timestamp ?? o.time ?? o.at ?? o.createdAt ?? o.ts);
+        const message =
+          pickStr(o, ["message", "title", "description", "event", "kind"]) ?? "event";
+        const level = (pickStr(o, ["level", "severity", "status"]) ?? "").toLowerCase();
+        const key =
+          (typeof o.id === "string" || typeof o.id === "number" ? String(o.id) : null) ?? `evt-${i}`;
+        return (
+          <li
+            key={key}
+            className="flex h-9 items-center gap-3 border-b border-border px-1 text-xs last:border-b-0"
+          >
+            {level && (
+              <StatusPill status={eventTone(level)} className="w-[74px] justify-center">
+                {level}
+              </StatusPill>
+            )}
+            <span className="flex-1 truncate text-foreground" title={message}>
+              {message}
+            </span>
+            <span className="shrink-0 tabular-nums text-[11px] text-fg-subtle">{when}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function EventsSheet({
+  open,
+  onOpenChange,
+  serviceName,
+  range,
+  items,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  serviceName: string;
+  range: string;
+  items: unknown[];
+}) {
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="right"
+        className="w-full gap-0 p-0 sm:max-w-2xl data-[side=right]:sm:max-w-2xl"
+      >
+        <SheetHeader className="border-b border-border py-4 pl-4 pr-12 sm:pl-6">
+          <SheetTitle>Events</SheetTitle>
+          <SheetDescription>
+            {items.length} deployments and alerts touching {serviceName} in {range}, newest first
+          </SheetDescription>
+        </SheetHeader>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2 sm:px-6">
+          <EventList items={items} />
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
 /** Deleting drops the service and everything it scraped, so the name has to be
  * typed back before the button arms. */
 function DeleteServiceDialog({
@@ -512,6 +580,7 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
   const [editingPanel, setEditingPanel] = useState<PanelConfig | null>(null);
   const [panelEditorOpen, setPanelEditorOpen] = useState(false);
   const [metricsOpen, setMetricsOpen] = useState(false);
+  const [eventsOpen, setEventsOpen] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
   // service itself (target, auth, SLO, retention) rather than its dashboard
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -889,7 +958,7 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                   {/* ── SLO summary ── */}
                   <KpiRow>
                     <KpiTile
-                      label="Uptime (30d)"
+                      label={`Uptime (${activeRange})`}
                       status={uptimeTone}
                       value={uptime}
                       unit="%"
@@ -912,12 +981,7 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                     />
                   </KpiRow>
 
-                  <AvailabilityStrip
-                    serviceId={id}
-                    mapping={service.scrape.mapping}
-                    slo={service.slo}
-                    range={activeRange}
-                  />
+                  <AvailabilityStrip buckets={readUptimeBuckets(summary)} range={activeRange} />
 
                   {editing && (
                     <div className="flex items-center gap-2 rounded-md border border-border bg-elev-2 px-2.5 py-2">
@@ -1011,35 +1075,14 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                       emptyTitle="No recent events"
                       onRetry={() => eventsQuery.refetch()}
                     >
-                      <ul className="-mx-1">
-                        {eventItems.map((ev, i) => {
-                          const o = (ev ?? {}) as Record<string, unknown>;
-                          const when = formatDateTime(
-                            o.timestamp ?? o.time ?? o.at ?? o.createdAt ?? o.ts,
-                          );
-                          const message =
-                            pickStr(o, ["message", "title", "description", "event", "kind"]) ?? "event";
-                          const level = (pickStr(o, ["level", "severity", "status"]) ?? "").toLowerCase();
-                          const key =
-                            (typeof o.id === "string" || typeof o.id === "number"
-                              ? String(o.id)
-                              : null) ?? `evt-${i}`;
-                          return (
-                            <li
-                              key={key}
-                              className="flex h-9 items-center gap-3 border-b border-border px-1 text-xs last:border-b-0"
-                            >
-                              {level && (
-                                <StatusPill status={eventTone(level)} className="w-[74px] justify-center">
-                                  {level}
-                                </StatusPill>
-                              )}
-                              <span className="flex-1 truncate text-foreground">{message}</span>
-                              <span className="shrink-0 tabular-nums text-[11px] text-fg-subtle">{when}</span>
-                            </li>
-                          );
-                        })}
-                      </ul>
+                      <EventList items={eventItems.slice(0, RECENT_EVENT_LIMIT)} />
+                      {eventItems.length > RECENT_EVENT_LIMIT && (
+                        <div className="mt-2 flex justify-end">
+                          <Button variant="outline" size="xs" onClick={() => setEventsOpen(true)}>
+                            View all {eventItems.length}
+                          </Button>
+                        </div>
+                      )}
                     </QueryState>
                   </Frame>
 
@@ -1140,6 +1183,13 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                   mapping={mapping}
                   service={service}
                   onSave={upsertPanel}
+                />
+                <EventsSheet
+                  open={eventsOpen}
+                  onOpenChange={setEventsOpen}
+                  serviceName={service.name}
+                  range={activeRange}
+                  items={eventItems}
                 />
                 <MetricsSheet
                   open={metricsOpen}

@@ -50,6 +50,8 @@ import {
   StatusDot,
   StatusGrid,
   StatusPill,
+  type Status,
+  type StatusCell,
 } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { AgentUpdates } from "@/components/infra/AgentUpdates";
@@ -291,6 +293,41 @@ function NodesTab() {
 // Node card
 // ---------------------------------------------------------------------------
 
+const CELL_RANK: Record<Status, number> = { error: 0, warn: 1, deploy: 2, info: 3, neutral: 4, ok: 5 };
+
+/** Docker state (+ HEALTHCHECK verdict) → tone. Stopped is neutral: it is not running, not failing. */
+function containerTone(status: string, health?: string): Status {
+  const s = status.toLowerCase();
+  if (s.startsWith("running")) return health === "unhealthy" ? "error" : health === "starting" ? "deploy" : "ok";
+  if (s.startsWith("restarting") || s.startsWith("paused")) return "warn";
+  if (s.startsWith("dead")) return "error";
+  return "neutral";
+}
+
+/**
+ * One cell per container, worst first. An offline node's last report is drawn
+ * neutral rather than as still running. An API without `containerStates` only
+ * gives counts, so the cells fall back to "a running one" / "one that is not".
+ */
+function containerCells(node: InfraNode, stale: boolean): StatusCell[] {
+  const states = node.containerStates;
+  if (!states || states.length === 0) {
+    return Array.from({ length: node.containerCount }, (_, i) => ({
+      key: String(i),
+      status: !stale && i < node.runningContainerCount ? ("ok" as const) : ("neutral" as const),
+    }));
+  }
+  const cells = states.map((c, i) => ({
+    key: `${c.name}:${i}`,
+    status: stale ? ("neutral" as const) : containerTone(c.status, c.health),
+    label: `${c.name} · ${c.status}${c.health ? ` · ${c.health}` : ""}${stale ? " · last report" : ""}`,
+  }));
+  cells.sort((a, b) => CELL_RANK[a.status] - CELL_RANK[b.status]);
+  // the list is capped server-side; the rest still count, as unnamed cells
+  for (let i = states.length; i < node.containerCount; i++) cells.push({ key: `more:${i}`, status: "neutral", label: "not listed" });
+  return cells;
+}
+
 function NodeCard({ node }: { node: InfraNode }) {
   const host = node.host;
   const st = nodeStatus(node.status);
@@ -380,15 +417,7 @@ function NodeCard({ node }: { node: InfraNode }) {
                 {stale ? "stale" : `${node.runningContainerCount}/${node.containerCount} running`}
               </span>
             </div>
-            <StatusGrid
-              size="sm"
-              max={48}
-              className="mt-1.5"
-              cells={Array.from({ length: node.containerCount }, (_, i) => ({
-                key: String(i),
-                status: !stale && i < node.runningContainerCount ? ("ok" as const) : ("neutral" as const),
-              }))}
-            />
+            <StatusGrid size="sm" max={48} className="mt-1.5" cells={containerCells(node, stale)} />
           </div>
         )}
 

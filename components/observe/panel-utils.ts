@@ -101,13 +101,32 @@ export function formatAxisValue(value: number, unit: MetricUnit | undefined): st
   }
 }
 
-/** HH:mm for the shared time axis; tolerates the ISO strings the API returns. */
-export function formatPointTime(raw: string): string {
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * Label for the shared time axis; tolerates the ISO strings the API returns.
+ * The label has to say what the WINDOW needs: a clock time alone repeats once
+ * the window passes a day (so a 7d axis read like a 1h one, and repeated labels
+ * cannot carry an event marker), and minutes alone repeat under a minute a bucket.
+ */
+export function formatPointTime(raw: string, spanMs = 0, stepMs = 60_000): string {
   const d = new Date(raw);
   if (isNaN(d.getTime())) return raw;
-  const hh = d.getHours().toString().padStart(2, "0");
-  const mm = d.getMinutes().toString().padStart(2, "0");
-  return `${hh}:${mm}`;
+  const two = (n: number) => n.toString().padStart(2, "0");
+  const clock = `${two(d.getHours())}:${two(d.getMinutes())}`;
+  if (spanMs >= 20 * 3600_000) return `${d.getDate()} ${MONTHS[d.getMonth()]} ${clock}`;
+  if (stepMs < 60_000) return `${clock}:${two(d.getSeconds())}`;
+  return clock;
+}
+
+/** Window length and bucket width of a series, read off its own timestamps. */
+function seriesTiming(points: MetricSeriesPoint[]): { spanMs: number; stepMs: number } {
+  if (points.length < 2) return { spanMs: 0, stepMs: 60_000 };
+  const first = Date.parse(points[0]!.time);
+  const second = Date.parse(points[1]!.time);
+  const last = Date.parse(points[points.length - 1]!.time);
+  // + one bucket: the last timestamp is where its bucket STARTS
+  return { spanMs: last - first + (second - first), stepMs: second - first };
 }
 
 // ─── Series shaping ───────────────────────────────────────────────────────────
@@ -133,8 +152,9 @@ export function toChartRows(
     (best, k) => ((series[k]?.length ?? 0) > best.length ? series[k]! : best),
     [],
   );
+  const { spanMs, stepMs } = seriesTiming(longest);
   return longest.map((point, i) => {
-    const row: ChartRow = { time: formatPointTime(point.time) };
+    const row: ChartRow = { time: formatPointTime(point.time, spanMs, stepMs) };
     for (const key of keys) {
       const p = series[key]?.[i];
       // a missing point and a null value are both gaps; the key must still be
@@ -150,8 +170,10 @@ export function toPercentileRows(
   key: MetricKey,
   series: Record<MetricKey, MetricSeriesPoint[]> | undefined,
 ): ChartRow[] {
-  return (series?.[key] ?? []).map((p) => ({
-    time: formatPointTime(p.time),
+  const points = series?.[key] ?? [];
+  const { spanMs, stepMs } = seriesTiming(points);
+  return points.map((p) => ({
+    time: formatPointTime(p.time, spanMs, stepMs),
     p50: p.p50 ?? null,
     p95: p.p95 ?? p.value,
     p99: p.p99 ?? null,

@@ -1,6 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { StatusDot, StatusPill, type Status } from "./status";
 
@@ -115,6 +116,39 @@ export interface StatusCell {
   label?: string;
 }
 
+/**
+ * One hover bubble shared by every cell of a grid or strip. Portalled to the
+ * body: cells sit inside cards that clip (`overflow-hidden`) and blur, and the
+ * native `title` tooltip is slow enough to read as "nothing happens".
+ */
+function useCellTip() {
+  const [tip, setTip] = useState<{ label: string; x: number; y: number } | null>(null);
+  const bind = (label: string | undefined) =>
+    label
+      ? {
+          onMouseEnter: (e: React.MouseEvent<HTMLElement>) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            setTip({ label, x: r.left + r.width / 2, y: r.top });
+          },
+          onMouseLeave: () => setTip(null),
+        }
+      : {};
+  const bubble =
+    tip && typeof document !== "undefined"
+      ? createPortal(
+          <div
+            role="tooltip"
+            style={{ left: Math.min(Math.max(tip.x, 90), window.innerWidth - 90), top: tip.y - 6 }}
+            className="pointer-events-none fixed z-[100] max-w-[260px] -translate-x-1/2 -translate-y-full rounded-md border border-border-strong bg-card px-2 py-1 text-center text-[11px] tabular-nums text-foreground"
+          >
+            {tip.label}
+          </div>,
+          document.body,
+        )
+      : null;
+  return { bind, bubble };
+}
+
 /** Dot legend with counts, the line under a status bar or grid. */
 export function StatusLegend({
   segments,
@@ -155,6 +189,7 @@ export function StatusGrid({
   onSelect?: (key: string) => void;
   className?: string;
 }) {
+  const { bind, bubble } = useCellTip();
   const shown = cells.slice(0, max);
   const rest = cells.length - shown.length;
   const box = size === "sm" ? "size-2 rounded-[2px]" : "size-3 rounded-[3px]";
@@ -171,17 +206,18 @@ export function StatusGrid({
           <button
             key={c.key}
             type="button"
-            title={c.label}
             aria-label={c.label}
+            {...bind(c.label)}
             aria-pressed={activeKey === c.key}
             onClick={() => onSelect(c.key)}
             className={cn(cls, "hover:opacity-70")}
           />
         ) : (
-          <span key={c.key} title={c.label} className={cls} />
+          <span key={c.key} className={cls} {...bind(c.label)} />
         );
       })}
       {rest > 0 && <span className="pl-1 tabular-nums text-[11px] text-fg-subtle">+{rest}</span>}
+      {bubble}
     </div>
   );
 }
@@ -197,11 +233,17 @@ export function StatusStrip({
   cells: StatusCell[];
   className?: string;
 }) {
+  const { bind, bubble } = useCellTip();
   return (
     <div className={cn("flex h-6 w-full gap-[2px]", className)}>
       {cells.map((c) => (
-        <span key={c.key} title={c.label} className={cn("h-full min-w-0 flex-1 rounded-[2px]", CELL_TONE[c.status])} />
+        <span
+          key={c.key}
+          className={cn("h-full min-w-0 flex-1 rounded-[2px] transition-opacity duration-200 hover:opacity-70", CELL_TONE[c.status])}
+          {...bind(c.label)}
+        />
       ))}
+      {bubble}
     </div>
   );
 }

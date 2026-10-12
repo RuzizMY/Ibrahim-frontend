@@ -135,6 +135,8 @@ export interface InfraNode {
   containerCount: number;
   /** of `containerCount`, the ones actually running — the agent reports stopped ones too */
   runningContainerCount: number;
+  /** name + state of each container (first 60) — absent from an API that predates it */
+  containerStates?: Array<{ name: string; status: string; health?: string }>;
   host: NodeHost | null;
   createdBy: string;
   createdAt: string;
