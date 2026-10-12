@@ -44,6 +44,12 @@ const CAUSE_LABEL: Record<string, string> = {
   java_dependency_resolve_failed: "Dependencies failed",
   java_test_failed: "Tests failed",
   java_jar_not_runnable: "Jar not runnable",
+  python_version_mismatch: "Wrong Python version",
+  python_install_misconfigured: "Install command does not fit",
+  python_host_pip_refused: "Host refused pip",
+  python_server_missing: "Server not installed",
+  python_app_not_found: "Wrong start module",
+  python_module_missing: "Module missing",
   unknown: "Unrecognised error",
 };
 

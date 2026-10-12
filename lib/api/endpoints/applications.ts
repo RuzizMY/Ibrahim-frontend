@@ -14,6 +14,19 @@ export type AppEnvSlot = Environment;
  * review. `confidence` + `needsReview` decide whether the wizard prefills or asks
  * (§8): a confidently wrong build command is worse than an empty one.
  */
+export type JavaBuildTool = "maven" | "gradle";
+export type JavaDistribution = "temurin" | "corretto" | "zulu" | "liberica";
+
+export interface JavaBuildOption {
+  tool: JavaBuildTool;
+  framework: string;
+  label: string;
+  buildCommand: string | null;
+  startCommand: string | null;
+  testCommand: string | null;
+  present: boolean;
+}
+
 export interface AppDetected {
   stack?: string[];
   framework?: string | null;
@@ -32,6 +45,12 @@ export interface AppDetected {
   nodeVersion?: string | null;
   /** the JDK major the build declares (`17`, `21`), for a java stack */
   javaVersion?: string | null;
+  /** the build tool the detected commands use, for a java stack */
+  javaBuildTool?: JavaBuildTool | null;
+  /** the same framework's commands per build tool; `present` is whether the repository has its manifest */
+  javaBuildOptions?: JavaBuildOption[];
+  /** the interpreter the repository declares (`3.11`), for a python stack */
+  pythonVersion?: string | null;
   /** a health endpoint the manifest proves the application serves */
   healthPath?: string | null;
   monorepo?: boolean;
@@ -112,6 +131,10 @@ export interface AppConfig {
   nodeVersion?: string | null;
   /** a JDK major; null follows detection */
   javaVersion?: string | null;
+  /** whose JDK build the generated image runs on; null reads as Temurin */
+  javaDistribution?: JavaDistribution | null;
+  /** a Python minor (`3.11`); null follows detection */
+  pythonVersion?: string | null;
   /** where the application answers "are you up"; null follows detection */
   healthPath?: string | null;
   template?: "simple" | "automatic" | "safe" | "enterprise";

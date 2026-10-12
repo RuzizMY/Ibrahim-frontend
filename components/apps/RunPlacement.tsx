@@ -42,7 +42,7 @@ export interface RunPlacementValue {
  * is written FROM. Without it the preview is a script for `npm start` on 3000
  * whatever the application is.
  */
-export type RunPlacementApp = Pick<AppConfig, "startCommand" | "installCommand" | "port">;
+export type RunPlacementApp = Pick<AppConfig, "startCommand" | "installCommand" | "port" | "pythonVersion">;
 
 export function RunPlacement({
   slug,
@@ -209,7 +209,7 @@ function ScriptRuntimeFields({
   const recipe: ScriptRecipe = chosen ?? preview?.recipe ?? "pm2";
   const edited = typeof value.config.deployScript === "string";
   const { installDir } = value.config;
-  const { startCommand, installCommand, port } = app ?? {};
+  const { startCommand, installCommand, port, pythonVersion } = app ?? {};
 
   // only the newest answer counts — a slow reply to an older keystroke must not
   // overwrite the preview for what is on screen now
@@ -222,7 +222,15 @@ function ScriptRuntimeFields({
       api.applications
         .runtimeScript({
           slug,
-          config: { startCommand, installCommand, port, installDir, runtime: "script", scriptRecipe: chosen },
+          config: {
+            startCommand,
+            installCommand,
+            port,
+            pythonVersion,
+            installDir,
+            runtime: "script",
+            scriptRecipe: chosen,
+          },
         })
         .then((res) => {
           if (ticket === latest.current) setPreview({ script: res.script, recipe: res.recipe ?? chosen ?? null });
@@ -234,7 +242,7 @@ function ScriptRuntimeFields({
         });
     }, 300);
     return () => clearTimeout(timer);
-  }, [slug, chosen, startCommand, installCommand, port, installDir]);
+  }, [slug, chosen, startCommand, installCommand, port, pythonVersion, installDir]);
 
   const pick = (next: ScriptRecipe) => {
     // `custom` generates nothing on purpose — a script somebody did not ask for

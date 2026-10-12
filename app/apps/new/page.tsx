@@ -69,6 +69,8 @@ import type {
   AppEnvSlot,
   AppKind,
   DetectionResult,
+  JavaBuildTool,
+  JavaDistribution,
   PipelineProposal,
   PipelineTemplate,
   RepoPackage,
@@ -155,6 +157,8 @@ export default function NewApplicationPage() {
   // facts read off the repository rather than guesses, so they are prefilled
   // even when the commands are not; blank follows detection
   const [javaVersion, setJavaVersion] = useState("");
+  const [pythonVersion, setPythonVersion] = useState("");
+  const [javaDistribution, setJavaDistribution] = useState<JavaDistribution | "">("");
   const [healthPath, setHealthPath] = useState("");
   const [rootDir, setRootDir] = useState("");
   // the repository's own Dockerfile; blank means "build it for me"
@@ -200,6 +204,7 @@ export default function NewApplicationPage() {
     setDockerfilePath(d.dockerfilePath ?? "");
     setDockerContext(d.dockerContext ?? "");
     setJavaVersion(d.javaVersion ?? "");
+    setPythonVersion(d.pythonVersion ?? "");
     setHealthPath(d.healthPath ?? "");
     if (!d.rootDir) setRepoPackages({ repo, items: d.packages ?? [] });
     if (!kindTouched && d.kind) setKind(d.kind);
@@ -222,6 +227,22 @@ export default function NewApplicationPage() {
     setBuildCommand(d.buildCommand ?? "");
     setStartCommand(d.startCommand ?? "");
     setPort(d.port ? String(d.port) : "");
+  };
+
+  /**
+   * Switching build tool is three commands changing together. The test command
+   * travels inside the detection, so that is rewritten too — otherwise a Gradle
+   * build would still run `mvn test`.
+   */
+  const pickJavaTool = (tool: JavaBuildTool) => {
+    const option = detection?.javaBuildOptions?.find((o) => o.tool === tool);
+    if (!detection || !option) return;
+    setDetection({ ...detection, framework: option.framework, testCommand: option.testCommand, javaBuildTool: tool });
+    setBuildCommand(option.buildCommand ?? "");
+    setStartCommand(option.startCommand ?? "");
+    // a pipeline proposed for the other tool is not a proposal for this one
+    setProposal(null);
+    setUseProposal(false);
   };
 
   const runDetect = (nextRootDir?: string) => {
@@ -280,6 +301,8 @@ export default function NewApplicationPage() {
     dockerContext: dockerfilePath.trim() ? dockerContext.trim() : null,
     nodeVersion: detection?.nodeVersion ?? null,
     javaVersion: javaVersion.trim() || null,
+    javaDistribution: javaDistribution || null,
+    pythonVersion: pythonVersion || null,
     // the server wants a path; "health" typed without its slash still means one
     healthPath: healthPath.trim() ? `/${healthPath.trim().replace(/^\/+/, "")}` : null,
     template,
@@ -854,7 +877,49 @@ export default function NewApplicationPage() {
               <Field label="Start command" value={startCommand} onChange={setStartCommand} placeholder="npm run start" />
               <Field label="Port" value={port} onChange={setPort} placeholder="3000" />
               {(detection?.language === "java" || javaVersion.trim()) && (
-                <Field label="Java version" value={javaVersion} onChange={setJavaVersion} placeholder="21" />
+                <>
+                  <PickField
+                    label="Java version"
+                    value={javaVersion.trim()}
+                    onChange={setJavaVersion}
+                    unset="Default (21)"
+                    options={versionOptions(JAVA_VERSIONS, javaVersion.trim(), detection?.javaVersion).map((v) => ({
+                      value: v,
+                      label: v === detection?.javaVersion ? `${v} — from the repository` : v,
+                    }))}
+                  />
+                  {(detection?.javaBuildOptions?.length ?? 0) > 0 && (
+                    <PickField
+                      label="Build tool"
+                      value={detection?.javaBuildTool ?? ""}
+                      onChange={(v) => pickJavaTool(v as JavaBuildTool)}
+                      options={(detection?.javaBuildOptions ?? []).map((o) => ({
+                        value: o.tool,
+                        label: `${JAVA_TOOL_LABELS[o.tool]}${o.present ? "" : " — not in this repository"}`,
+                      }))}
+                    />
+                  )}
+                  <PickField
+                    label="JDK"
+                    value={javaDistribution}
+                    onChange={(v) => setJavaDistribution(v as JavaDistribution | "")}
+                    unset="Eclipse Temurin (default)"
+                    options={JAVA_DISTRIBUTIONS}
+                    hint={dockerfilePath.trim() ? "Not used: this repository's Dockerfile picks its own image." : undefined}
+                  />
+                </>
+              )}
+              {(detection?.language === "python" || pythonVersion) && (
+                <PickField
+                  label="Python version"
+                  value={pythonVersion}
+                  onChange={setPythonVersion}
+                  unset="Default (3.12)"
+                  options={versionOptions(PYTHON_VERSIONS, pythonVersion, detection?.pythonVersion).map((v) => ({
+                    value: v,
+                    label: v === detection?.pythonVersion ? `${v} — from the repository` : v,
+                  }))}
+                />
               )}
               <Field label="Health check path" value={healthPath} onChange={setHealthPath} placeholder="/health" />
               <Field
@@ -894,6 +959,7 @@ export default function NewApplicationPage() {
                     startCommand: startCommand.trim() || null,
                     installCommand: installCommand.trim() || null,
                     port: port.trim() ? Number(port) : null,
+                    pythonVersion: pythonVersion || null,
                   }}
                   value={{ targetId, config: placement }}
                   onChange={(next) => {
@@ -1181,6 +1247,9 @@ function DetectionCard({
           {detection.javaVersion && (
             <Pill className="px-2 py-0 text-[11px] tabular-nums">java {detection.javaVersion}</Pill>
           )}
+          {detection.pythonVersion && (
+            <Pill className="px-2 py-0 text-[11px] tabular-nums">python {detection.pythonVersion}</Pill>
+          )}
           {detection.dockerfilePath && (
             <Pill className="px-2 py-0 text-[11px]">{detection.dockerfilePath.split("/").pop()}</Pill>
           )}
@@ -1195,6 +1264,75 @@ function DetectionCard({
         )}
       </div>
     </Widget>
+  );
+}
+
+/** The select's stand-in for "nothing chosen": the build then uses the platform default. */
+const UNSET = "default";
+
+/** The interpreters a build image exists for, newest first. */
+const PYTHON_VERSIONS = ["3.14", "3.13", "3.12", "3.11", "3.10", "3.9"];
+
+/** The long-term-support JDKs, newest first. */
+const JAVA_VERSIONS = ["25", "21", "17", "11", "8"];
+
+const JAVA_TOOL_LABELS: Record<JavaBuildTool, string> = { maven: "Maven", gradle: "Gradle" };
+
+/** Temurin is the default and is offered as the unset choice, so it is not repeated here. */
+const JAVA_DISTRIBUTIONS: { value: JavaDistribution; label: string }[] = [
+  { value: "corretto", label: "Amazon Corretto" },
+  { value: "zulu", label: "Azul Zulu" },
+  { value: "liberica", label: "BellSoft Liberica" },
+];
+
+/** The offered versions, plus whatever is selected or detected when the list does not have it. */
+function versionOptions(offered: string[], ...extra: (string | null | undefined)[]): string[] {
+  const all = new Set(offered);
+  for (const v of extra) if (v) all.add(v);
+  const rank = (v: string) => Number(v.split(".").pop());
+  return [...all].sort((a, b) => rank(b) - rank(a));
+}
+
+/** A labelled select. `unset` adds a first choice that reads back as "". */
+function PickField({
+  label,
+  value,
+  onChange,
+  options,
+  unset,
+  hint,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: { value: string; label: string }[];
+  unset?: string;
+  hint?: string;
+}) {
+  const items = unset ? [{ value: UNSET, label: unset }, ...options] : options;
+  return (
+    <div className="space-y-1.5">
+      <span className="text-xs text-fg-subtle">{label}</span>
+      <Select
+        value={value || (unset ? UNSET : null)}
+        onValueChange={(v) => onChange(!v || v === UNSET ? "" : v)}
+      >
+        <SelectTrigger className="h-8 w-full text-xs tabular-nums">
+          {/* the trigger would otherwise print the raw value */}
+          <SelectValue placeholder="Pick one">
+            {(v: string | null) => items.find((i) => i.value === v)?.label ?? v}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((i) => (
+            <SelectItem key={i.value} value={i.value} className="text-xs tabular-nums">
+              {i.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {hint && <p className="text-[11px] text-fg-subtle">{hint}</p>}
+    </div>
   );
 }
 
