@@ -616,8 +616,12 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
   // reads as closed so a new section needs no entry here.
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
   const [dataExpanded, setDataExpanded] = useState(false);
-  const toggleSection = (title: string) =>
-    setExpandedSections((prev) => ({ ...prev, [title]: !prev[title] }));
+  // A group nobody has touched is open while the current page is inside it —
+  // otherwise the row for where you are sits hidden behind a closed header.
+  const sectionOpen = (section: NavGroup) =>
+    expandedSections[section.title] ?? section.items.some((item) => isNavActive(pathname, item));
+  const toggleSection = (section: NavGroup) =>
+    setExpandedSections((prev) => ({ ...prev, [section.title]: !sectionOpen(section) }));
 
   const {
     selectedSource, selectedIndex, setSelection, selectedApiRequest, setApiRequest,
@@ -827,8 +831,8 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                 key={section.title}
                 section={section}
                 pathname={pathname}
-                expanded={!!expandedSections[section.title]}
-                onToggle={() => toggleSection(section.title)}
+                expanded={sectionOpen(section)}
+                onToggle={() => toggleSection(section)}
               />
             ))}
 
@@ -1189,8 +1193,8 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                 key={section.title}
                 section={section}
                 pathname={pathname}
-                expanded={!!expandedSections[section.title]}
-                onToggle={() => toggleSection(section.title)}
+                expanded={sectionOpen(section)}
+                onToggle={() => toggleSection(section)}
               />
             ))}
 
