@@ -1,6 +1,6 @@
 import type {Metadata, Viewport} from 'next';
 import './globals.css';
-import { Figtree, JetBrains_Mono } from "next/font/google";
+import { Geist, JetBrains_Mono } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { AppLayout } from '@/components/layout/AppLayout';
 import { ThemeProvider } from '@/components/layout/ThemeProvider';
@@ -9,11 +9,10 @@ import { AuthProvider } from '@/components/providers/AuthProvider';
 import { Toaster } from '@/components/api/toast';
 import { resolveSiteUrl } from '@/lib/site-url';
 
-// Figtree for all interface and content text — rounded, open and easy to read
-// at 12–13px, so a dense console still reads like a product rather than a
-// readout. JetBrains Mono only for real code (editors, log lines, <pre>).
+// Geist for all interface and content text — a neutral grotesk that stays
+// crisp at 12–13px on a dense console. JetBrains Mono only for real code (editors, log lines, <pre>).
 // The theme maps them onto font-sans / font-mono in globals.css.
-const sans = Figtree({subsets:['latin'],variable:'--font-ui-sans'});
+const sans = Geist({subsets:['latin'],variable:'--font-ui-sans'});
 const mono = JetBrains_Mono({subsets:['latin'],variable:'--font-jetbrains'});
 
 // Resolved per request, so one build serves every domain this frontend is hosted on.
@@ -65,7 +64,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export const viewport: Viewport = {
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#fbfbfd' },
-    { media: '(prefers-color-scheme: dark)', color: '#07080A' },
+    { media: '(prefers-color-scheme: dark)', color: '#0B0D11' },
   ],
 };
 

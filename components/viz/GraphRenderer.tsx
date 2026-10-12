@@ -101,7 +101,7 @@ function usePalette(): GraphPalette | null {
       mid: v("--chart-1", "#3987e5"),
       link: v("--fg-subtle", "#818894"),
       text: v("--foreground", "#f4f5f7"),
-      plate: v("--card", "#0d0f12"),
+      plate: v("--card", "#12131C"),
     });
   }, []);
   return palette;

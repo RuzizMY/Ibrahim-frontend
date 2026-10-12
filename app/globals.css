@@ -132,24 +132,24 @@
 .dark {
     /* "Mock frame" control room — STYLING_WEB.md §2. Depth is surface steps
        (background → card → elev-2 → elev-3) plus an 8% hairline, not shadows. */
-    --background: #07080A;
+    --background: #0B0D11;
     --foreground: #F4F5F7;
-    --card: #0D0F12;
+    --card: #12131C;
     --card-foreground: #F4F5F7;
-    --popover: #0D0F12;
+    --popover: #12131C;
     --popover-foreground: #F4F5F7;
-    --primary: #4C8DFF;
-    --primary-foreground: #04122B;
-    --secondary: #14171C;
+    --primary: #6E7BE0;
+    --primary-foreground: #0A0C24;
+    --secondary: #181A24;
     --secondary-foreground: #F4F5F7;
-    --muted: #14171C;
+    --muted: #181A24;
     --muted-foreground: #A1A7B3;
-    --accent: #1B1F26;            /* shadcn "accent" = hover surface, not brand */
+    --accent: #1F2230;            /* shadcn "accent" = hover surface, not brand */
     --accent-foreground: #F4F5F7;
     --destructive: #FB7185;
     --border: rgb(255 255 255 / 0.08);
     --input: rgb(255 255 255 / 0.14);
-    --ring: #4C8DFF;
+    --ring: #6E7BE0;
     /* Same hues re-stepped for dark surface — validated as a set, do not reorder */
     --chart-1: #3987e5;
     --chart-2: #199e70;
@@ -159,24 +159,24 @@
     --chart-6: #e66767;
     --chart-7: #d55181;
     --chart-8: #d95926;
-    --chrome: #0D0F12;
-    --sidebar: #0D0F12;
+    --chrome: #0E0F15;
+    --sidebar: #0E0F15;
     --sidebar-foreground: #A1A7B3;
-    --sidebar-primary: #4C8DFF;
-    --sidebar-primary-foreground: #04122B;
-    --sidebar-accent: #1B1F26;
+    --sidebar-primary: #6E7BE0;
+    --sidebar-primary-foreground: #0A0C24;
+    --sidebar-accent: #1F2230;
     --sidebar-accent-foreground: #F4F5F7;
     --sidebar-border: rgb(255 255 255 / 0.08);
-    --sidebar-ring: #4C8DFF;
+    --sidebar-ring: #6E7BE0;
     /* Mock-frame extras */
-    --elev-2: #14171C;
-    --elev-3: #1B1F26;
+    --elev-2: #181A24;
+    --elev-3: #1F2230;
     --border-strong: rgb(255 255 255 / 0.14);
     --fg-subtle: #818894;
     --grid-line: rgb(255 255 255 / 0.04);
-    --ok: #22C55E;
+    --ok: #3DD68C;
     --info: #22D3EE;
-    --warn: #FACC15;
+    --warn: #F2C14E;
     --error: #FB7185;
     --deploy: #A78BFA;
     --brand-2: #FB923C;
@@ -197,13 +197,13 @@
   .dark .app-canvas {
     background-image: radial-gradient(
       60% 40% at 50% -12%,
-      rgb(76 141 255 / 0.07),
+      rgb(86 98 208 / 0.10),
       transparent 70%
     );
   }
 
   /* ── Chrome type ───────────────────────────────────────────────────────────
-     Interface type, not content type: Figtree at 13px with the tabular figures
+     Interface type, not content type: Geist at 13px with the tabular figures
      and slightly tightened tracking that keep a dense nav from reading as prose.
      Scoped to the chrome, so page content keeps the reading face. */
   .app-type {
@@ -411,9 +411,9 @@
     --fg-subtle: #979EAA;
   }
   .dark .tone-wash:hover { border-color: color-mix(in oklab, var(--tone-fill) 42%, var(--border)); }
-  .tone-ok { --tone: var(--ok); --tone-fill: #22C55E; }
+  .tone-ok { --tone: var(--ok); --tone-fill: #3DD68C; }
   .tone-info { --tone: var(--info); --tone-fill: #22D3EE; }
-  .tone-warn { --tone: var(--warn); --tone-fill: #FACC15; }
+  .tone-warn { --tone: var(--warn); --tone-fill: #F2C14E; }
   .tone-error { --tone: var(--error); --tone-fill: #FB7185; }
   .tone-deploy { --tone: var(--deploy); --tone-fill: #A78BFA; }
 
@@ -447,13 +447,17 @@
 .dark [data-slot="table-row"]:hover { background-color: var(--elev-3); }
 .dark [data-slot="table-cell"] { font-variant-numeric: tabular-nums; }
 
-/* Buttons: primary is WHITE; blue is reserved for the one brand CTA per
-   screen. Opt a default button into blue with the `cta` class. */
+/* Buttons: primary is WHITE; indigo is reserved for the one brand CTA per
+   screen. Opt a default button into indigo with the `cta` class. */
 .dark [data-slot="button"].bg-primary:not(.cta) {
   background-color: var(--foreground);
   color: var(--background);
 }
 .dark [data-slot="button"].bg-primary:not(.cta):hover { background-color: rgb(244 245 247 / 0.9); }
+/* The CTA fill is one step deeper than --primary (which has to pass AA as text
+   on a card): white on #5662D0 is 5.2:1. */
+.dark [data-slot="button"].bg-primary.cta { background-color: #5662D0; color: #FFFFFF; }
+.dark [data-slot="button"].bg-primary.cta:hover { background-color: #6170DC; }
 
 /* Tabs (default variant) read as filter chips: a hairline card track, the
    active tab on elev-3 with no border or shadow. */

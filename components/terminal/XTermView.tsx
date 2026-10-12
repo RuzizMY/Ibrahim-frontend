@@ -52,16 +52,16 @@ export interface XTermViewProps {
 // Mock-frame palette (STYLING_WEB.md §2): card surface, muted text, blue
 // cursor, and the ANSI colours mapped onto the five status tones.
 const THEME = {
-  background: "#0D0F12",
+  background: "#12131C",
   foreground: "#A1A7B3",
-  cursor: "#4C8DFF",
-  cursorAccent: "#0D0F12",
-  selectionBackground: "#4C8DFF40",
-  black: "#1B1F26",
+  cursor: "#6E7BE0",
+  cursorAccent: "#12131C",
+  selectionBackground: "#6E7BE040",
+  black: "#1F2230",
   red: "#FB7185",
-  green: "#22C55E",
-  yellow: "#FACC15",
-  blue: "#4C8DFF",
+  green: "#3DD68C",
+  yellow: "#F2C14E",
+  blue: "#6E7BE0",
   magenta: "#A78BFA",
   cyan: "#22D3EE",
   white: "#A1A7B3",
@@ -193,7 +193,7 @@ export const XTermView = forwardRef<XTermHandle, XTermViewProps>(function XTermV
       ref={containerRef}
       className={
         className ??
-        "h-72 overflow-hidden rounded-lg border border-border/60 bg-[#0D0F12] p-2"
+        "h-72 overflow-hidden rounded-lg border border-border/60 bg-[#12131C] p-2"
       }
     />
   );
