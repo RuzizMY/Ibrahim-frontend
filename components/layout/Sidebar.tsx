@@ -46,7 +46,6 @@ import {
   Play,
   Trash2,
   FileJson,
-  Leaf,
   Terminal,
   Boxes,
   Columns3,
@@ -182,7 +181,7 @@ const QUERY_LABS_NAV: NavItem = {
 const DATA_NAV: NavItem[] = [
   { href: "/elasticsearch/discover", label: "Elasticsearch", icon: Database },
   QUERY_LABS_NAV,
-  { href: "/mongo/discover", label: "MongoDB", icon: Leaf },
+  { href: "/mongo/discover", label: "MongoDB", icon: Database },
 ];
 
 /** The collapsed rail cannot show a tree, so it links to the pages index. */
@@ -911,7 +910,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                   onClick={() => toggleType("SQL")}
                 >
                   <div className="flex items-center gap-2">
-                    <Server className="h-3.5 w-3.5" />
+                    <Database className="h-3.5 w-3.5" />
                     SQL
                   </div>
                   {expandedTypes["SQL"] ? (
@@ -948,7 +947,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                   onClick={() => toggleType("MongoDB")}
                 >
                   <div className="flex items-center gap-2">
-                    <Leaf className="h-3.5 w-3.5" />
+                    <Database className="h-3.5 w-3.5" />
                     MongoDB
                   </div>
                   {expandedTypes["MongoDB"] ? (

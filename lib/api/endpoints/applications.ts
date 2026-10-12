@@ -600,6 +600,13 @@ export interface AppDomain {
   appId: string;
   environmentId: string | null;
   domain: string;
+  /**
+   * `""` = the whole hostname. Otherwise `/service-a`: several applications
+   * share the hostname and the path decides which one answers.
+   */
+  pathPrefix: string;
+  /** the app is sent `/users`, not `/service-a/users`. Only read with a `pathPrefix` */
+  stripPrefix: boolean;
   status: DomainStatus;
   sslStatus: SslStatus;
   provider: DomainProvider;
@@ -635,6 +642,10 @@ export interface DnsDetection {
 
 export interface CreateDomainInput {
   domain: string;
+  /** `/service-a` — share the hostname with other applications. Blank = the whole hostname */
+  pathPrefix?: string;
+  /** remove the prefix before the request reaches the app; the server defaults to true */
+  stripPrefix?: boolean;
   environmentId?: string;
   /** `auto` = the server publishes the record when a connected account holds the zone */
   provider?: DomainProvider | "auto";

@@ -8,6 +8,10 @@
 // really is — add the new hostname, then remove the old one — in that order, so a
 // new name that is refused (already taken, not a hostname) leaves the working
 // domain untouched.
+//
+// An address is a hostname, or a hostname and a path: `api.mycompany.com/service-a`
+// is how several applications share one hostname. Both are typed into the same
+// box, because that is how the address is written everywhere else.
 
 import { useState } from "react";
 import Link from "next/link";
@@ -26,12 +30,34 @@ const STATUS_META: Record<DomainStatus, { label: string; status: Status }> = {
   error: { label: "not resolving", status: "error" },
 };
 
-const clean = (v: string) =>
-  v
-    .trim()
-    .toLowerCase()
-    .replace(/^https?:\/\//, "")
-    .replace(/\/.*$/, "");
+const HOSTNAME = /^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
+// the same rule the server applies: plain segments, nothing a router reads as a pattern
+const PATH_PREFIX = /^(\/[A-Za-z0-9._~-]+)+$/;
+
+export interface DomainAddress {
+  host: string;
+  /** `""` = the whole hostname */
+  pathPrefix: string;
+  valid: boolean;
+}
+
+/** `https://API.MyCompany.com/service-a/` → host `api.mycompany.com`, path `/service-a`. Paths keep their case. */
+export function parseDomainAddress(input: string): DomainAddress {
+  const raw = input.trim().replace(/^https?:\/\//i, "");
+  const slash = raw.indexOf("/");
+  const host = (slash === -1 ? raw : raw.slice(0, slash)).toLowerCase().replace(/\.$/, "");
+  const pathPrefix = slash === -1 ? "" : raw.slice(slash).replace(/\/+$/, "");
+  const pathOk =
+    !pathPrefix ||
+    (pathPrefix.length <= 200 &&
+      PATH_PREFIX.test(pathPrefix) &&
+      !pathPrefix.split("/").some((segment) => segment === "." || segment === ".."));
+  return { host, pathPrefix, valid: HOSTNAME.test(host) && pathOk };
+}
+
+/** The address as people type it: the hostname, and the path when the app only has part of it. */
+export const domainAddress = (domain: Pick<AppDomain, "domain" | "pathPrefix">): string =>
+  `${domain.domain}${domain.pathPrefix ?? ""}`;
 
 /** Pencil → input → Save. Adds the new hostname, then removes the old one. */
 export function ChangeDomain({ appId, domain }: { appId: string; domain: AppDomain }) {
@@ -42,16 +68,16 @@ export function ChangeDomain({ appId, domain }: { appId: string; domain: AppDoma
 
   if (draft === null) {
     return (
-      <Button variant="outline" size="xs" onClick={() => setDraft(domain.domain)}>
+      <Button variant="outline" size="xs" onClick={() => setDraft(domainAddress(domain))}>
         <Pencil className="size-3" />
         Change
       </Button>
     );
   }
 
-  const next = clean(draft);
+  const next = parseDomainAddress(draft);
   const save = async () => {
-    if (!next || next === domain.domain) {
+    if (!next.host || `${next.host}${next.pathPrefix}` === domainAddress(domain)) {
       setDraft(null);
       return;
     }
@@ -60,7 +86,11 @@ export function ChangeDomain({ appId, domain }: { appId: string; domain: AppDoma
       created = await create.mutateAsync({
         id: appId,
         body: {
-          domain: next,
+          domain: next.host,
+          // a path that stays a path keeps what was chosen for it; a new one takes the default
+          ...(next.pathPrefix
+            ? { pathPrefix: next.pathPrefix, ...(domain.pathPrefix ? { stripPrefix: domain.stripPrefix } : {}) }
+            : {}),
           environmentId: domain.environmentId ?? undefined,
           provider: domain.provider,
           cloudAccountId: domain.provider === "cloudflare" ? domain.cloudAccountId : null,
@@ -75,12 +105,12 @@ export function ChangeDomain({ appId, domain }: { appId: string; domain: AppDoma
       await remove.mutateAsync({ id: appId, domainId: domain.id });
       toast.success(
         created.record
-          ? `Changed to ${created.domain} — publish its DNS record to make it live`
-          : `Changed to ${created.domain}`,
+          ? `Changed to ${domainAddress(created)} — publish its DNS record to make it live`
+          : `Changed to ${domainAddress(created)}`,
       );
     } catch (err) {
       toast.error(
-        `${created.domain} was added, but ${domain.domain} could not be removed: ${
+        `${domainAddress(created)} was added, but ${domainAddress(domain)} could not be removed: ${
           isApiError(err) ? err.message : "unknown error"
         }`,
       );
@@ -95,14 +125,14 @@ export function ChangeDomain({ appId, domain }: { appId: string; domain: AppDoma
         value={draft}
         disabled={busy}
         placeholder="app.mycompany.com"
-        className="h-7 w-56 text-xs tabular-nums"
+        className="h-7 w-64 text-xs tabular-nums"
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter") void save();
           if (e.key === "Escape") setDraft(null);
         }}
       />
-      <Button size="xs" disabled={busy || !next} onClick={() => void save()}>
+      <Button size="xs" disabled={busy || !next.valid} onClick={() => void save()}>
         {busy ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}
         Save
       </Button>
@@ -120,17 +150,20 @@ export function AppDomainsCard({ appId, provisioned }: { appId: string; provisio
   const items = query.data?.items ?? [];
 
   const add = () => {
-    const domain = clean(adding ?? "");
-    if (!domain) return;
+    const address = parseDomainAddress(adding ?? "");
+    if (!address.valid) return;
     create.mutate(
-      { id: appId, body: { domain } },
+      {
+        id: appId,
+        body: { domain: address.host, ...(address.pathPrefix ? { pathPrefix: address.pathPrefix } : {}) },
+      },
       {
         onSuccess: (created) => {
           setAdding(null);
           toast.success(
             created.record
-              ? `${created.domain} added — open Domains for the DNS record to publish`
-              : `${created.domain} added`,
+              ? `${domainAddress(created)} added — open Domains for the DNS record to publish`
+              : `${domainAddress(created)} added`,
           );
         },
         onError: (err) => toast.error(isApiError(err) ? err.message : "Could not add the domain"),
@@ -151,12 +184,12 @@ export function AppDomainsCard({ appId, provisioned }: { appId: string; provisio
             <div key={domain.id} className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <a
-                  href={`https://${domain.domain}`}
+                  href={`https://${domainAddress(domain)}`}
                   target="_blank"
                   rel="noreferrer"
                   className="truncate text-[13px] tabular-nums text-foreground hover:text-primary"
                 >
-                  {domain.domain}
+                  {domainAddress(domain)}
                 </a>
                 <StatusPill status={status.status}>{status.label}</StatusPill>
               </div>
@@ -185,14 +218,14 @@ export function AppDomainsCard({ appId, provisioned }: { appId: string; provisio
                 autoFocus
                 value={adding}
                 placeholder="app.mycompany.com"
-                className="h-7 w-56 text-xs tabular-nums"
+                className="h-7 w-64 text-xs tabular-nums"
                 onChange={(e) => setAdding(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") add();
                   if (e.key === "Escape") setAdding(null);
                 }}
               />
-              <Button size="xs" disabled={create.isPending || !clean(adding)} onClick={add}>
+              <Button size="xs" disabled={create.isPending || !parseDomainAddress(adding).valid} onClick={add}>
                 {create.isPending ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}
                 Add
               </Button>

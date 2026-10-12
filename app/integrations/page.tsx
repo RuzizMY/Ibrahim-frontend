@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,6 @@ import {
   KpiTile,
   Meta,
   Panel,
-  Pill,
   StatusDot,
   StatusPill,
   type Status,
@@ -25,22 +24,15 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Boxes,
-  CreditCard,
   Database,
-  Github,
-  KeyRound,
   Landmark,
   LayoutGrid,
   Loader2,
-  Mail,
   MessageCircle,
   MessageSquare,
   Package,
-  Phone,
-  Plug,
   Rocket,
   Search,
-  Send,
   Table2,
   Trash2,
   ArrowUpCircle,
@@ -61,7 +53,6 @@ import { useDataSources } from "@/hooks/api/useDataSources";
 import type { CatalogApp, AppInstall, AppEndpoint } from "@/lib/api/endpoints/apps";
 import { FineractServerDialog } from "@/components/integrations/FineractServerDialog";
 import { StacksPanel } from "@/components/integrations/StacksPanel";
-import { thirdPartyApps, type ThirdPartyApp } from "@/lib/integrations";
 import { isSqlSourceType, sqlDialectOf } from "@/lib/sql-introspect";
 
 // ─── Icon maps ──────────────────────────────────────────────────────────────
@@ -71,17 +62,6 @@ const CATEGORY_ICON: Record<string, React.ElementType> = {
   crm: MessageSquare,
   commerce: Package,
   support: MessageCircle,
-};
-
-const THIRD_PARTY_ICON: Record<string, React.ElementType> = {
-  slack: MessageSquare,
-  stripe: CreditCard,
-  github: Github,
-  telegram: Send,
-  twilio: Phone,
-  sendgrid: Mail,
-  salesforce: Database,
-  whatsapp: MessageCircle,
 };
 
 const INSTALL_STATUS_TONE: Record<AppInstall["status"], Status> = {
@@ -136,10 +116,8 @@ const CARD_CLASS =
 export default function ApplicationsPage() {
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("store");
-  const [connected, setConnected] = useState<Record<string, boolean>>({});
   const [installApp, setInstallApp] = useState<CatalogApp | null>(null);
   const [fineractServerOpen, setFineractServerOpen] = useState(false);
-  const [connectApp, setConnectApp] = useState<ThirdPartyApp | null>(null);
 
   const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
   const catalog = useAppCatalog();
@@ -153,12 +131,7 @@ export default function ApplicationsPage() {
   const filteredApps = apps.filter(
     (a) => a.name.toLowerCase().includes(q) || a.category.toLowerCase().includes(q),
   );
-  const filteredThirdParty = thirdPartyApps.filter(
-    (a) => a.name.toLowerCase().includes(q) || a.category.toLowerCase().includes(q),
-  );
-
   const isInstalled = (appId: string) => installs.some((i) => i.appId === appId);
-  const connectedCount = Object.values(connected).filter(Boolean).length;
   const failedCount = installs.filter((i) => i.status === "failed").length;
 
   const crumbs = (leaf: string) => [workspace?.slug ?? "workspace", "marketplace", leaf];
@@ -173,8 +146,8 @@ export default function ApplicationsPage() {
           <Eyebrow>platform · marketplace</Eyebrow>
           <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Marketplace</h1>
           <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
-            Install open-source integrations such as Apache Fineract core banking, or connect
-            third-party services. For software you deploy yourself, see My Apps.
+            Install open-source integrations such as Apache Fineract core banking. For software you
+            deploy yourself, see My Apps.
           </p>
         </div>
         <div className="relative w-full sm:w-64">
@@ -196,13 +169,6 @@ export default function ApplicationsPage() {
           value={installsQuery.isLoading ? "—" : activeCount}
           hint={failedCount > 0 ? `${failedCount} failed` : undefined}
         />
-        <KpiTile label="Third-party services" value={thirdPartyApps.length} />
-        <KpiTile
-          label="Connected"
-          status={connectedCount > 0 ? "ok" : "neutral"}
-          value={connectedCount}
-          unit={`/ ${thirdPartyApps.length}`}
-        />
       </KpiRow>
 
       <Tabs value={tab} onValueChange={(v) => setTab(v ?? "store")}>
@@ -214,10 +180,6 @@ export default function ApplicationsPage() {
           <TabsTrigger value="stacks">
             <Boxes className="size-3.5" />
             Stacks
-          </TabsTrigger>
-          <TabsTrigger value="third-party">
-            <Plug className="size-3.5" />
-            Third-Party
           </TabsTrigger>
           <TabsTrigger value="installed">
             <Package className="size-3.5" />
@@ -307,61 +269,6 @@ export default function ApplicationsPage() {
           <StacksPanel crumbs={crumbs("stacks")} search={search} />
         </TabsContent>
 
-        {/* ── Third-Party ── */}
-        <TabsContent value="third-party">
-          <Frame
-            crumbs={crumbs("third-party")}
-            right={<Meta parts={[shown(filteredThirdParty.length, thirdPartyApps.length, "services")]} />}
-          >
-            {filteredThirdParty.length === 0 ? (
-              <EmptyState icon={<Plug />} title="Nothing matches that search" />
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {filteredThirdParty.map((app) => {
-                  const Icon = THIRD_PARTY_ICON[app.id] ?? Plug;
-                  const isConnected = !!connected[app.id];
-                  return (
-                    <GlowCard key={app.id} className={CARD_CLASS}>
-                      <CardHead
-                        icon={Icon}
-                        title={app.name}
-                        subtitle={app.category}
-                        chip={
-                          <StatusPill
-                            status={isConnected ? "ok" : "neutral"}
-                            className="w-[92px] justify-center"
-                          >
-                            {isConnected ? "connected" : "not connected"}
-                          </StatusPill>
-                        }
-                      />
-                      <p className="flex-1 text-[13px] text-muted-foreground">{app.description}</p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {app.capabilities.map((cap) => (
-                          <Pill key={cap} className="px-2 text-[11px]">
-                            {cap}
-                          </Pill>
-                        ))}
-                      </div>
-                      <Button
-                        variant={isConnected ? "outline" : "default"}
-                        size="sm"
-                        onClick={() =>
-                          isConnected
-                            ? setConnected((p) => ({ ...p, [app.id]: false }))
-                            : setConnectApp(app)
-                        }
-                      >
-                        {isConnected ? "Disconnect" : "Connect"}
-                      </Button>
-                    </GlowCard>
-                  );
-                })}
-              </div>
-            )}
-          </Frame>
-        </TabsContent>
-
         {/* ── Installed ── */}
         <TabsContent value="installed">
           <Frame
@@ -410,14 +317,6 @@ export default function ApplicationsPage() {
         />
       )}
 
-      {/* Third-party connect dialog */}
-      {connectApp && (
-        <ConnectDialog
-          app={connectApp}
-          onClose={() => setConnectApp(null)}
-          onConnected={() => setConnected((p) => ({ ...p, [connectApp.id]: true }))}
-        />
-      )}
     </div>
   );
 }
@@ -753,87 +652,6 @@ function InstallDialog({
               <Database className="size-3.5" />
             )}
             Install{target ? ` to ${target.name}` : ""}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// ─── Third-party connect dialog (UI-only; not backed by the API yet) ─────────
-
-function ConnectDialog({
-  app,
-  onClose,
-  onConnected,
-}: {
-  app: ThirdPartyApp;
-  onClose: () => void;
-  onConnected: () => void;
-}) {
-  const [credential, setCredential] = useState("");
-  const [connecting, setConnecting] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-
-  const isOAuth = app.authType === "OAuth 2.0";
-  const canConnect = isOAuth || credential.trim().length > 0;
-
-  const handleConnect = () => {
-    setConnecting(true);
-    timer.current = setTimeout(() => {
-      onConnected();
-      onClose();
-    }, 1200);
-  };
-
-  return (
-    <Dialog open onOpenChange={(open) => !open && !connecting && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Connect {app.name}</DialogTitle>
-        </DialogHeader>
-
-        <p className="text-[13px] text-muted-foreground">{app.description}</p>
-
-        <div className="space-y-3">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <KeyRound className="size-3.5 text-fg-subtle" />
-            Authentication: <span className="text-foreground">{app.authType}</span>
-          </div>
-
-          {isOAuth ? (
-            <div className="rounded-lg border border-border bg-elev-2 p-3 text-xs text-muted-foreground">
-              You will be redirected to {app.name} to authorize Ibrahim. Granted scopes:{" "}
-              {app.capabilities.join(", ").toLowerCase()}.
-            </div>
-          ) : (
-            <div className="space-y-1.5">
-              <span className="text-[11px] text-fg-subtle">{app.authType}</span>
-              <Input
-                autoFocus
-                type="password"
-                value={credential}
-                onChange={(e) => setCredential(e.target.value)}
-                placeholder={app.authType === "Bot Token" ? "123456:ABC-DEF..." : "sk_live_..."}
-                className="h-8 text-xs"
-              />
-            </div>
-          )}
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" size="sm" onClick={onClose} disabled={connecting}>
-            Cancel
-          </Button>
-          <Button size="sm" onClick={handleConnect} disabled={!canConnect || connecting}>
-            {connecting ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <Plug className="size-3.5" />
-            )}
-            {isOAuth ? `Authorize with ${app.name}` : "Connect"}
           </Button>
         </DialogFooter>
       </DialogContent>
