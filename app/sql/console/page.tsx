@@ -66,6 +66,7 @@ import { downloadCsv, openInSheet as openSheetTab } from "@/lib/sheet-export";
 import { READONLY_SQL_ENGINES, isSqlConsoleType, isSqlSourceType } from "@/lib/sql-introspect";
 import { LAB_ENGINES, LAB_TYPE_LABEL, labEngineOf } from "@/lib/query-labs";
 import { EsConsole } from "@/components/elasticsearch/EsConsole";
+import { QueryHelpButton } from "@/components/query-help/QueryHelpButton";
 import { MongoLab } from "@/components/query-labs/MongoLab";
 import { SheetLab } from "@/components/query-labs/SheetLab";
 
@@ -834,6 +835,19 @@ export default function SqlConsolePage() {
                 {activeScript && dirty && <span className="shrink-0 text-warn">· unsaved</span>}
               </span>
               <div className="flex shrink-0 items-center gap-1.5">
+                {/* With no connection picked the pane is still SQL; the common
+                    dialect is the useful thing to show. An example is added
+                    under what is already written — a script is many statements. */}
+                <QueryHelpButton
+                  type={dialect ?? "postgresql"}
+                  context="console"
+                  useLabel="Add to editor"
+                  onUse={(snippet) =>
+                    setSql((current) =>
+                      !current.trim() || STARTERS.has(current) ? `${snippet};` : `${current.replace(/\s+$/, "")}\n\n${snippet};`,
+                    )
+                  }
+                />
                 <Button
                   variant="ghost"
                   size="sm"

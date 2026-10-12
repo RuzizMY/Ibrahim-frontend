@@ -66,6 +66,7 @@ interface SavedJoin {
   preview: ExplorePreset;
   keyField: string;
   driftField: string | null;
+  matchedField: string | null;
   columnFields: string[];
   /** fields the server refused — the join itself is saved */
   failed: string[];
@@ -325,10 +326,11 @@ export function DatasetJoinsPanel({
         targetLabel: target.label,
         keyField: plan.keyField,
         driftField: made(plan.driftField) ? plan.driftField : null,
+        matchedField: made(plan.matchedField) ? plan.matchedField : null,
         columnFields: plan.columnFields.filter(made),
         failed,
         preview: {
-          dimensions: [plan.keyField, plan.driftField, ...plan.columnFields]
+          dimensions: [plan.keyField, plan.driftField, plan.matchedField, ...plan.columnFields]
             .filter((key): key is string => !!key && !failed.includes(key))
             .slice(0, MAX_PREVIEW_FIELDS),
         },
@@ -559,10 +561,11 @@ export function DatasetJoinsPanel({
                   <div className="min-w-0 space-y-1">
                     <p>
                       {saved.columnFields.length} column{saved.columnFields.length === 1 ? "" : "s"} brought across
-                      {saved.driftField ? `, plus ${saved.keyField} and ${saved.driftField}` : ""}.
+                      {saved.driftField ? `, plus ${saved.keyField} and ${saved.driftField}` : ""}
+                      {saved.matchedField ? `, plus ${saved.matchedField} (yes / no)` : ""}.
                     </p>
                     <p className="text-[11px] text-muted-foreground">
-                      Find them under Fields, in Explore, and in any chart built on this dataset.
+                      Find them under Semantic layer, in Explore, and in any chart built on this dataset.
                     </p>
                   </div>
                 </div>
@@ -784,6 +787,13 @@ export function DatasetJoinsPanel({
                       Each becomes a field on this dataset — no expression to write.
                     </p>
                   </div>
+                )}
+
+                {kind === "left" && (
+                  <p className="text-[11px] text-muted-foreground">
+                    A left join also gets a yes/no field saying whether the other side has the record — filter
+                    it to <span className="font-mono">no</span> to list what is missing there.
+                  </p>
                 )}
 
                 {kind === "full" && (

@@ -33,6 +33,7 @@ import type {
   SemanticAgg,
   SemanticField,
 } from "@/lib/api/endpoints/analytics";
+import { caseResultValues } from "@/lib/field-values";
 import { SaveAsPanelDialog } from "./SaveAsPanelDialog";
 
 const GRANULARITIES: Granularity[] = ["hour", "day", "week", "month", "quarter", "year"];
@@ -55,6 +56,8 @@ const OPERATORS: FilterOperator[] = [
 ];
 const VALUELESS: FilterOperator[] = ["is_null", "is_not_null"];
 const LIST_OPERATORS: FilterOperator[] = ["in", "not_in", "between"];
+/** Operators that take exactly one of a field's values — the ones a dropdown can answer. */
+const PICK_OPERATORS: FilterOperator[] = ["equals", "not_equals"];
 
 const RANGES: { value: string; label: string }[] = [
   { value: "", label: "All time" },
@@ -118,6 +121,51 @@ function FieldSelect({
         ))}
       </SelectContent>
     </Select>
+  );
+}
+
+/**
+ * The value of one filter. A field with a closed set of answers (a yes/no, a
+ * drift kind) is picked from them when the operator takes one; a list operator
+ * still takes them typed, comma-separated, with the choices shown as the hint.
+ */
+function FilterValue({
+  row,
+  options,
+  onChange,
+}: {
+  row: FilterRow;
+  options: string[];
+  onChange: (value: string) => void;
+}) {
+  if (options.length > 0 && PICK_OPERATORS.includes(row.operator)) {
+    return (
+      <Select value={row.value || NONE} onValueChange={(v) => onChange(v === NONE || v === null ? "" : v)}>
+        <SelectTrigger className="h-8 w-full text-xs">
+          <SelectValue placeholder="Pick a value">{(value) => (value === NONE ? null : String(value))}</SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NONE}>— pick a value —</SelectItem>
+          {options.map((option) => (
+            <SelectItem key={option} value={option}>
+              {option}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    );
+  }
+  const list = LIST_OPERATORS.includes(row.operator);
+  return (
+    <Input
+      value={row.value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={
+        list ? (options.length > 0 ? options.slice(0, 3).join(", ") : "a, b") : "value — as is, no quotes"
+      }
+      title={list && options.length > 0 ? `One or more of: ${options.join(", ")}` : undefined}
+      className="h-8 text-xs"
+    />
   );
 }
 
@@ -367,7 +415,10 @@ export function QueryExplorer({ datasetId, preset }: { datasetId: string; preset
                   value={row.field}
                   options={dimensionFields}
                   placeholder="Field"
-                  onChange={(v) => setFilters((prev) => prev.map((r, i) => (i === index ? { ...r, field: v } : r)))}
+                  // A value picked for one field means nothing on another.
+                  onChange={(v) =>
+                    setFilters((prev) => prev.map((r, i) => (i === index ? { ...r, field: v, value: "" } : r)))
+                  }
                 />
                 <Select
                   value={row.operator}
@@ -389,13 +440,12 @@ export function QueryExplorer({ datasetId, preset }: { datasetId: string; preset
                   </SelectContent>
                 </Select>
                 {!VALUELESS.includes(row.operator) && (
-                  <Input
-                    value={row.value}
-                    onChange={(e) =>
-                      setFilters((prev) => prev.map((r, i) => (i === index ? { ...r, value: e.target.value } : r)))
+                  <FilterValue
+                    row={row}
+                    options={caseResultValues(byKey.get(row.field)?.expression ?? "")}
+                    onChange={(value) =>
+                      setFilters((prev) => prev.map((r, i) => (i === index ? { ...r, value } : r)))
                     }
-                    placeholder={LIST_OPERATORS.includes(row.operator) ? "a, b" : "value"}
-                    className="h-8 text-xs"
                   />
                 )}
               </Row>

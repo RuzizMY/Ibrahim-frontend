@@ -28,6 +28,7 @@ import {
 } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
+import { QueryHelpButton } from "@/components/query-help/QueryHelpButton";
 import { toast } from "@/components/api/toast";
 import {
   useDataSources,
@@ -182,6 +183,8 @@ function SourceCard({ source }: { source: Source }) {
           >
             Edit
           </Button>
+          {/* How this kind of source is asked — nothing for a connector that takes no query. */}
+          <QueryHelpButton type={source.type} context="dataset" iconOnly />
           {/* PLAN_9 N7 — most useful on a connector that is failing: the drawer reads
               its status and config (never its credentials) before answering */}
           <ExplainWithAssistant

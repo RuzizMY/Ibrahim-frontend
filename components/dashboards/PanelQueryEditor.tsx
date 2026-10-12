@@ -109,7 +109,7 @@ export function PanelQueryEditor({ datasetId, value, onChange }: PanelQueryEdito
         <>
           {fields.length === 0 && !fieldsQuery.isLoading && (
             <p className="text-[11px] text-fg-subtle">
-              This dataset has no fields yet — define them under Datasets → Fields, or derive them from
+              This dataset has no fields yet — define them under Datasets → Semantic layer, or derive them from
               a run.
             </p>
           )}

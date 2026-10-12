@@ -61,6 +61,7 @@ type DatasetTab =
   | "overview"
   | "schema"
   | "fields"
+  | "joins"
   | "explore"
   | "preview"
   | "versions"
@@ -73,7 +74,10 @@ const TABS: { value: DatasetTab; label: string }[] = [
   { value: "overview", label: "Overview" },
   { value: "schema", label: "Schema" },
   // PLAN_12 D0 — what the columns mean, and asking a question of them
-  { value: "fields", label: "Fields" },
+  { value: "fields", label: "Semantic layer" },
+  // Its own tab: a join is declared once and then lived with, and under the
+  // field list it sat below a table most datasets fill a screen with.
+  { value: "joins", label: "Joins" },
   { value: "explore", label: "Explore" },
   { value: "preview", label: "Preview" },
   { value: "versions", label: "Versions" },
@@ -442,17 +446,16 @@ export default function DatasetDetailPage() {
                     </div>
                   ))}
 
-                {tab === "fields" && (
-                  <div className="space-y-6">
-                    <SemanticFieldsPanel datasetId={dataset.id} />
-                    <DatasetJoinsPanel
-                      datasetId={dataset.id}
-                      onPreview={(preset) => {
-                        setExplorePreset(preset);
-                        setTab("explore");
-                      }}
-                    />
-                  </div>
+                {tab === "fields" && <SemanticFieldsPanel datasetId={dataset.id} />}
+
+                {tab === "joins" && (
+                  <DatasetJoinsPanel
+                    datasetId={dataset.id}
+                    onPreview={(preset) => {
+                      setExplorePreset(preset);
+                      setTab("explore");
+                    }}
+                  />
                 )}
 
                 {tab === "explore" && <QueryExplorer datasetId={dataset.id} preset={explorePreset} />}

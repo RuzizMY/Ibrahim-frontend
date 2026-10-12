@@ -29,10 +29,12 @@ describe("planJoinFields", () => {
   it("exposes each picked column under the alias, prefixed by the target", () => {
     const plan = planJoinFields(input());
     expect(plan.fields.map((f) => [f.key, f.expression, f.semanticType])).toEqual([
+      ["in_mysql_conversations", "CASE WHEN _j0.conversation_id IS NULL THEN 'no' ELSE 'yes' END", "text"],
       ["mysql_conversations_title", '_j0."title"', "text"],
       ["mysql_conversations_message_count", '_j0."message_count"', "number"],
     ]);
     expect(plan.keyField).toBe("_id");
+    expect(plan.matchedField).toBe("in_mysql_conversations");
     expect(plan.driftField).toBeNull();
   });
 
@@ -43,13 +45,14 @@ describe("planJoinFields", () => {
 
   it("skips a column the compiler could not address", () => {
     const plan = planJoinFields(input({ columns: [{ key: "first name", label: "first name", kind: "dimension" }] }));
-    expect(plan.fields).toEqual([]);
+    expect(plan.columnFields).toEqual([]);
   });
 
   it("adds a key and a drift field to a full join", () => {
     const plan = planJoinFields(input({ kind: "full" }));
     expect(plan.keyField).toBe("record_key");
     expect(plan.driftField).toBe("drift");
+    expect(plan.matchedField).toBeNull();
     const byKey = new Map(plan.fields.map((f) => [f.key, f.expression]));
     expect(byKey.get("record_key")).toBe("COALESCE(CAST(_id AS VARCHAR), CAST(_j0.conversation_id AS VARCHAR))");
     expect(byKey.get("drift")).toBe(

@@ -54,6 +54,8 @@ export interface JoinPlan {
   keyField: string;
   /** full join only */
   driftField: string | null;
+  /** left join only — 'yes'/'no': does the row have a match on the other side */
+  matchedField: string | null;
   columnFields: string[];
 }
 
@@ -69,6 +71,22 @@ export function planJoinFields(input: JoinPlanInput): JoinPlan {
 
   let keyField = first?.left ?? "";
   let driftField: string | null = null;
+  let matchedField: string | null = null;
+
+  if (kind === "left" && first) {
+    // "Which rows here are NOT there" is the commonest reason to join at all,
+    // and the answer is the other side's key being NULL — a column nobody
+    // thinks to bring across, because it is the one they already have.
+    matchedField = uniqueKey(`in_${prefix}`.slice(0, 64), taken);
+    fields.push({
+      key: matchedField,
+      label: `In ${targetLabel}`,
+      description: `Whether ${targetLabel} has a row for this record.`,
+      kind: "dimension",
+      expression: `CASE WHEN ${alias}.${first.right} IS NULL THEN 'no' ELSE 'yes' END`,
+      semanticType: "text",
+    });
+  }
 
   if (kind === "full" && first) {
     // A row missing on this side has no key of its own; without this a
@@ -125,7 +143,7 @@ export function planJoinFields(input: JoinPlanInput): JoinPlan {
     });
   }
 
-  return { fields, keyField, driftField, columnFields };
+  return { fields, keyField, driftField, matchedField, columnFields };
 }
 
 // ── key check ───────────────────────────────────────────────────────────────

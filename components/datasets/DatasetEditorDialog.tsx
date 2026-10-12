@@ -52,6 +52,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { QueryHelpButton } from "@/components/query-help/QueryHelpButton";
 import { toast } from "@/components/api/toast";
 import { Pill } from "@/components/ops";
 import {
@@ -962,15 +963,24 @@ function DatasetForm({
                 </Button>
               )}
               <div className="space-y-1.5">
-                <Label className="text-xs">
-                  {isEs
-                    ? 'Search body — JSON with a string "index"'
-                    : isMongo
-                      ? 'Find — JSON with a string "collection"'
-                      : isHttp
-                        ? 'Request — JSON with a "path" on this connection'
-                        : "Query"}
-                </Label>
+                <div className="flex items-center justify-between gap-2">
+                  <Label className="text-xs">
+                    {isEs
+                      ? 'Search body — JSON with a string "index"'
+                      : isMongo
+                        ? 'Find — JSON with a string "collection"'
+                        : isHttp
+                          ? 'Request — JSON with a "path" on this connection'
+                          : "Query"}
+                  </Label>
+                  {/* An example replaces the box: a JSON query cannot be appended to. */}
+                  <QueryHelpButton
+                    type={source?.type}
+                    context="dataset"
+                    onUse={setQuery}
+                    useLabel={query.trim() ? "Replace query" : "Use this"}
+                  />
+                </div>
                 <Textarea
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
