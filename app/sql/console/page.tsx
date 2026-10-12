@@ -63,7 +63,11 @@ import { cn } from "@/lib/utils";
 import { splitStatements, statementAt, statementLabel } from "@/lib/sql-statements";
 import { toast } from "@/components/api/toast";
 import { downloadCsv, openInSheet as openSheetTab } from "@/lib/sheet-export";
-import { isSqlSourceType } from "@/lib/sql-introspect";
+import { READONLY_SQL_ENGINES, isSqlConsoleType, isSqlSourceType } from "@/lib/sql-introspect";
+import { LAB_ENGINES, LAB_TYPE_LABEL, labEngineOf } from "@/lib/query-labs";
+import { EsConsole } from "@/components/elasticsearch/EsConsole";
+import { MongoLab } from "@/components/query-labs/MongoLab";
+import { SheetLab } from "@/components/query-labs/SheetLab";
 
 // ── Result parsing (proxy responses are `unknown`) ──────────────────────────
 
@@ -111,8 +115,6 @@ function parseResult(res: unknown): SqlResult {
   return { fields, rows };
 }
 
-const SQL_LABEL: Record<string, string> = { postgresql: "postgres", mysql: "mysql" };
-
 // ── A run is per statement ─────────────────────────────────────────────────
 // The execute route takes one statement per call, so a script of three is three
 // calls and three answers. Keeping them as a list — rather than overwriting one
@@ -138,6 +140,19 @@ const RUN_TONE: Record<RunStatus, Status> = {
 };
 
 const SAMPLE = "SELECT * FROM information_schema.tables\nLIMIT 100;";
+
+// The starter query in each read-only engine's own SQL — none of them has LIMIT.
+const ENGINE_SAMPLES: Record<string, string> = {
+  mssql: "SELECT TOP 100 * FROM INFORMATION_SCHEMA.TABLES;",
+  oracle: "SELECT owner, table_name FROM all_tables\nFETCH FIRST 100 ROWS ONLY;",
+  firebird: "SELECT FIRST 100 TRIM(RDB$RELATION_NAME) AS TABLE_NAME FROM RDB$RELATIONS\nWHERE RDB$SYSTEM_FLAG = 0;",
+};
+const STARTERS = new Set([SAMPLE, ...Object.values(ENGINE_SAMPLES)]);
+
+function sampleFor(type: string | null | undefined): string {
+  const engine = type ? READONLY_SQL_ENGINES[type as keyof typeof READONLY_SQL_ENGINES] : undefined;
+  return (engine && ENGINE_SAMPLES[engine]) || SAMPLE;
+}
 
 // ── Row edit helpers (build UPDATE for the details drawer) ──────────────────
 
@@ -280,16 +295,22 @@ export default function SqlConsolePage() {
     useLayoutStore();
 
   const { data: sourcesPage } = useDataSources();
-  const sqlSources = useMemo(
-    () => (sourcesPage?.items ?? []).filter((s) => isSqlSourceType(s.type)),
+  // Every connection the labs can query; `sqlSources` is the subset the script
+  // library and the statement editor work against.
+  const labSources = useMemo(
+    () => (sourcesPage?.items ?? []).filter((s) => labEngineOf(s.type) !== null),
     [sourcesPage],
   );
+  const sqlSources = useMemo(() => labSources.filter((s) => isSqlConsoleType(s.type)), [labSources]);
 
-  // Active source: sidebar selection wins if it's a SQL source, else local pick.
-  const sidebarIsSql = !!selectedSource && isSqlSourceType(selectedSourceType);
+  // Active source: sidebar selection wins if the labs can query it, else local pick.
+  const sidebarIsLab = !!selectedSource && labEngineOf(selectedSourceType) !== null;
   const [localSource, setLocalSource] = useState<string>("");
-  const sourceId = sidebarIsSql ? selectedSource! : localSource;
-  const activeSource = sqlSources.find((s) => s.id === sourceId) ?? null;
+  const sourceId = sidebarIsLab ? selectedSource! : localSource;
+  const activeSource = labSources.find((s) => s.id === sourceId) ?? null;
+  // Which pane is on screen. With nothing picked it is the SQL one, so the
+  // script library stays reachable before a connection is.
+  const engine = labEngineOf(activeSource?.type ?? (sidebarIsLab ? selectedSourceType : null)) ?? "sql";
 
   const [sql, setSql] = useState(SAMPLE);
   const [running, setRunning] = useState(false);
@@ -332,12 +353,20 @@ export default function SqlConsolePage() {
   const scriptBusy = createScript.isPending || updateScript.isPending;
 
   const dialect = activeSource?.type ?? selectedSourceType;
+  // Row edits are written as Postgres or MySQL, so a read-only engine has none.
+  const canEdit = isSqlSourceType(dialect);
+
+  // An untouched starter follows the connection, so the first Run is not a
+  // syntax error in an engine that has no LIMIT. Anything typed is left alone.
+  useEffect(() => {
+    setSql((current) => (STARTERS.has(current) ? sampleFor(dialect) : current));
+  }, [dialect]);
   // The table backing the *last run* query — enables row edits when detectable.
   const editTable = useMemo(() => detectTable(ranQuery), [ranQuery]);
 
   const pickSource = (id: string) => {
     setLocalSource(id);
-    const s = sqlSources.find((x) => x.id === id);
+    const s = labSources.find((x) => x.id === id);
     if (s) setSelection(s.id, s.type);
   };
 
@@ -629,7 +658,7 @@ export default function SqlConsolePage() {
         <RowDrawer
           fields={result.fields}
           row={row}
-          editable={!!editTable}
+          editable={canEdit && !!editTable}
           saving={saving}
           onSave={(changes) => saveRow(row, changes)}
           onClose={closeRightPanel}
@@ -637,7 +666,7 @@ export default function SqlConsolePage() {
         />,
       );
     },
-    [result, editTable, saving, saveRow, setRightPanel, closeRightPanel, openInSheet],
+    [result, editTable, canEdit, saving, saveRow, setRightPanel, closeRightPanel, openInSheet],
   );
 
   // Clean up the drawer when leaving the page.
@@ -657,6 +686,8 @@ export default function SqlConsolePage() {
   // textarea one because the browser's own Save dialog is what opens otherwise,
   // wherever the focus happens to be on this page.
   useEffect(() => {
+    // Only the SQL pane has a script to save; the others keep the browser default.
+    if (engine !== "sql") return;
     const onSaveKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && (e.key === "s" || e.key === "S")) {
         e.preventDefault();
@@ -665,7 +696,7 @@ export default function SqlConsolePage() {
     };
     window.addEventListener("keydown", onSaveKey);
     return () => window.removeEventListener("keydown", onSaveKey);
-  }, [saveScript]);
+  }, [saveScript, engine]);
 
   // Clear stale results when the source changes.
   useEffect(() => {
@@ -691,31 +722,40 @@ export default function SqlConsolePage() {
       {/* Header: title + data source picker */}
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-3 px-4 pt-4">
         <div className="min-w-0">
-          <Eyebrow>data · sql</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">SQL Console</h1>
+          <Eyebrow>data · {engine}</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Query Labs</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            Read-only queries against a PostgreSQL or MySQL connection, and a library of the ones worth keeping.
+            Query any connection — SQL, Elasticsearch, MongoDB or a Google Sheet — and keep the SQL worth keeping.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="shrink-0 text-[11px] text-fg-subtle">Data source</span>
           <Select value={sourceId} onValueChange={(v) => pickSource(v ?? "")}>
             <SelectTrigger className="h-8 w-44 text-xs sm:w-56">
-              <SelectValue placeholder="Choose a SQL connection…" />
+              <SelectValue placeholder="Choose a connection…" />
             </SelectTrigger>
             <SelectContent>
-              {sqlSources.length === 0 ? (
-                <div className="px-2 py-3 text-xs text-muted-foreground">No SQL sources configured</div>
+              {labSources.length === 0 ? (
+                <div className="px-2 py-3 text-xs text-muted-foreground">No queryable sources configured</div>
               ) : (
-                sqlSources.map((s) => (
-                  <SelectItem key={s.id} value={s.id} className="text-xs">
-                    <span className="inline-flex items-center gap-2">
-                      <Database className="size-3 text-fg-subtle" />
-                      {s.name}
-                      <span className="text-[11px] text-fg-subtle">{SQL_LABEL[s.type] ?? s.type}</span>
-                    </span>
-                  </SelectItem>
-                ))
+                LAB_ENGINES.map(({ engine: group, label }) => {
+                  const members = labSources.filter((s) => labEngineOf(s.type) === group);
+                  if (members.length === 0) return null;
+                  return (
+                    <div key={group}>
+                      <div className="px-2 pb-1 pt-2 text-[11px] text-fg-subtle">{label}</div>
+                      {members.map((s) => (
+                        <SelectItem key={s.id} value={s.id} className="text-xs">
+                          <span className="inline-flex items-center gap-2">
+                            <Database className="size-3 text-fg-subtle" />
+                            {s.name}
+                            <span className="text-[11px] text-fg-subtle">{LAB_TYPE_LABEL[s.type] ?? s.type}</span>
+                          </span>
+                        </SelectItem>
+                      ))}
+                    </div>
+                  );
+                })
               )}
             </SelectContent>
           </Select>
@@ -728,7 +768,7 @@ export default function SqlConsolePage() {
       </div>
 
       <DiscoverFrame
-        crumbs={["sql", activeSource?.name ?? "no connection", "console"]}
+        crumbs={[engine, activeSource?.name ?? "no connection", "console"]}
         right={
           <span className="hidden text-[11px] text-fg-subtle md:inline">
             <kbd className="rounded border border-border bg-elev-2 px-1 py-px text-[11px]">
@@ -739,9 +779,18 @@ export default function SqlConsolePage() {
           </span>
         }
       >
-      {/* Body: the script library beside the editor. The rail stays mounted with
+      {/* A non-SQL connection gets its own pane; `key` drops the previous
+          connection's draft and response when the pick changes. */}
+      {engine === "elasticsearch" ? (
+        <EsConsole key={sourceId} sourceId={sourceId} className="flex-1" />
+      ) : engine === "mongodb" ? (
+        <MongoLab key={sourceId} sourceId={sourceId} className="flex-1" />
+      ) : engine === "sheets" ? (
+        <SheetLab key={sourceId} sourceId={sourceId} className="flex-1" />
+      ) : (
+      /* Body: the script library beside the editor. The rail stays mounted with
           no connection picked — finding a saved script is not a thing that
-          needs a database open. */}
+          needs a database open. */
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <ScriptLibrary
           scripts={visibleScripts}
@@ -770,7 +819,7 @@ export default function SqlConsolePage() {
           <EmptyState
             icon={<Database />}
             title="Select a data source to begin"
-            description="Pick a PostgreSQL or MySQL connection above (or from the sidebar), then write your query."
+            description="Pick a connection above (or from the sidebar), then write your query."
           />
         </div>
       ) : (
@@ -999,6 +1048,7 @@ export default function SqlConsolePage() {
         </div>
       )}
       </div>
+      )}
       </DiscoverFrame>
 
       {dialog && (

@@ -36,7 +36,7 @@ import {
 } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { DatasetJoinsPanel } from "@/components/analytics/DatasetJoinsPanel";
-import { QueryExplorer } from "@/components/analytics/QueryExplorer";
+import { QueryExplorer, type ExplorePreset } from "@/components/analytics/QueryExplorer";
 import { SemanticFieldsPanel } from "@/components/analytics/SemanticFieldsPanel";
 import { DatasetPoliciesPanel } from "@/components/analytics/DatasetPoliciesPanel";
 import { AlertRuleSheetHost, type AlertTarget } from "@/components/alerts/AlertRuleLauncher";
@@ -50,6 +50,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "@/components/api/toast";
 import { DatasetEditorDialog } from "@/components/datasets/DatasetEditorDialog";
+import { useDatasetJoins } from "@/hooks/api/useAnalytics";
 import { useDataset, useDeleteDataset, useRunDataset } from "@/hooks/api/useDatasets";
 import { useDataSource } from "@/hooks/api/useDataSources";
 import { isApiError } from "@/lib/api";
@@ -215,6 +216,10 @@ export default function DatasetDetailPage() {
   const [alertTarget, setAlertTarget] = useState<AlertTarget | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [tab, setTab] = useState<DatasetTab>("overview");
+  // Set by "Preview joined rows": Explore opens already asking for them.
+  const [explorePreset, setExplorePreset] = useState<ExplorePreset | null>(null);
+  const joinsQuery = useDatasetJoins(id);
+  const joinCount = joinsQuery.data?.items.length ?? 0;
   const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
   // A dataset a chart is built on cannot be deleted: the server answers 409 with
   // what still points at it, and naming them is more use than the status code.
@@ -440,11 +445,31 @@ export default function DatasetDetailPage() {
                 {tab === "fields" && (
                   <div className="space-y-6">
                     <SemanticFieldsPanel datasetId={dataset.id} />
-                    <DatasetJoinsPanel datasetId={dataset.id} />
+                    <DatasetJoinsPanel
+                      datasetId={dataset.id}
+                      onPreview={(preset) => {
+                        setExplorePreset(preset);
+                        setTab("explore");
+                      }}
+                    />
                   </div>
                 )}
 
-                {tab === "explore" && <QueryExplorer datasetId={dataset.id} />}
+                {tab === "explore" && <QueryExplorer datasetId={dataset.id} preset={explorePreset} />}
+
+                {/* The preview runs this dataset's own query and nothing else — which
+                    reads as "the join is broken" to anyone who just declared one. */}
+                {tab === "preview" && joinCount > 0 && (
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-elev-2 px-3 py-2 text-[13px] text-muted-foreground">
+                    <span>
+                      This preview shows this source only. Rows joined to{" "}
+                      {joinCount === 1 ? "the other dataset" : `the ${joinCount} other datasets`} are in Explore.
+                    </span>
+                    <Button variant="outline" size="sm" onClick={() => setTab("explore")}>
+                      Open Explore
+                    </Button>
+                  </div>
+                )}
 
                 {tab === "preview" &&
                   (previewRows == null ? (

@@ -20,7 +20,29 @@ export const SQL_SOURCE_DIALECTS: Partial<Record<ConnectorType, "postgresql" | "
   postgresql: "postgresql",
   mysql: "mysql",
   supabase: "postgresql",
+  mariadb: "mysql",
+  cockroachdb: "postgresql",
+  timescaledb: "postgresql",
 };
+
+/**
+ * Engines with a SQL of their own — SQL Server, Oracle, Firebird (and SQL
+ * Account, which is Firebird). The backend runs a read-only statement against
+ * them and lists their tables, but compiles nothing for them, so they are
+ * queryable from Query Labs and absent from every picker that builds SQL.
+ * Mirrors `READONLY_SQL_ENGINES` in the backend registry.
+ */
+export const READONLY_SQL_ENGINES: Partial<Record<ConnectorType, "mssql" | "oracle" | "firebird">> = {
+  mssql: "mssql",
+  oracle: "oracle",
+  firebird: "firebird",
+  sql_account: "firebird",
+};
+
+/** Can a statement be typed against it at all — a dialect source or a read-only engine? */
+export function isSqlConsoleType(type: string | null | undefined): boolean {
+  return isSqlSourceType(type) || (!!type && type in READONLY_SQL_ENGINES);
+}
 
 /** The ones that speak SQL — an ES dataset carries a search body, not a statement. */
 export const SQL_SOURCE_TYPES = new Set<ConnectorType>(Object.keys(SQL_SOURCE_DIALECTS) as ConnectorType[]);

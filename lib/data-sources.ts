@@ -6,6 +6,13 @@ export type ConnectorType =
   | "elasticsearch"
   | "postgresql"
   | "mysql"
+  | "mariadb"
+  | "cockroachdb"
+  | "timescaledb"
+  | "mssql"
+  | "oracle"
+  | "firebird"
+  | "sql_account"
   | "mongodb"
   | "bearer"
   | "google_drive"
@@ -44,6 +51,16 @@ export const DEFAULT_FORMS: Record<ConnectorType, FormValues> = {
   elasticsearch: { url: "", username: "", password: "", apiKey: "", indexPrefix: "", sslVerify: "true" },
   postgresql: { host: "", port: "5432", database: "", username: "", password: "", sslMode: "prefer" },
   mysql: { host: "", port: "3306", database: "", username: "", password: "", ssl: "false" },
+  // Wire-compatible engines: the form of the driver they reuse, with their own port.
+  mariadb: { host: "", port: "3306", database: "", username: "", password: "", ssl: "false" },
+  cockroachdb: { host: "", port: "26257", database: "defaultdb", username: "", password: "", sslMode: "require" },
+  timescaledb: { host: "", port: "5432", database: "", username: "", password: "", sslMode: "prefer" },
+  // Read-only engines — queried from Query Labs, not usable for datasets or APIs.
+  mssql: { host: "", port: "1433", database: "", username: "", password: "", encrypt: "true", trustServerCertificate: "false" },
+  oracle: { host: "", port: "1521", serviceName: "", username: "", password: "" },
+  firebird: { host: "", port: "3050", database: "", username: "SYSDBA", password: "", charset: "UTF8" },
+  // SQL Account keeps each company in a Firebird .FDB file on the server's disk.
+  sql_account: { host: "", port: "3050", database: "", username: "SYSDBA", password: "", charset: "UTF8" },
   mongodb: { uri: "", database: "", authSource: "admin", username: "", password: "", ssl: "false" },
   bearer: { name: "", token: "", baseUrl: "", headerName: "Authorization", prefix: "Bearer" },
   // PLAN_12 D0.3 — a Google service-account key. `clientEmail` is derived from
@@ -181,6 +198,13 @@ export const CONNECTOR_CATEGORY: Record<ConnectorType, ConnectorCategory> = {
   elasticsearch: "data",
   postgresql: "data",
   mysql: "data",
+  mariadb: "data",
+  cockroachdb: "data",
+  timescaledb: "data",
+  mssql: "data",
+  oracle: "data",
+  firebird: "data",
+  sql_account: "data",
   mongodb: "data",
   bearer: "data",
   google_drive: "data",

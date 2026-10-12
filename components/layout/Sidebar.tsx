@@ -169,11 +169,19 @@ const DATA_SOURCES_NAV: NavItem = {
   icon: Database,
 };
 
+/** Ad-hoc query workbench — a top-level entry under Data Sources, not nested
+ *  inside the SQL tree. */
+const QUERY_LABS_NAV: NavItem = {
+  href: "/sql/console",
+  label: "Query Labs",
+  icon: Terminal,
+};
+
 /** Data-source shortcuts — only shown on the collapsed rail (the full sidebar
  *  renders the browsable connection trees instead). */
 const DATA_NAV: NavItem[] = [
   { href: "/elasticsearch/discover", label: "Elasticsearch", icon: Database },
-  { href: "/sql/console", label: "SQL Console", icon: Server },
+  QUERY_LABS_NAV,
   { href: "/mongo/discover", label: "MongoDB", icon: Leaf },
 ];
 
@@ -846,6 +854,19 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                 <span>{DATA_SOURCES_NAV.label}</span>
               </Link>
 
+              <Link
+                href={QUERY_LABS_NAV.href}
+                className={cn(
+                  "rail-label flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-[7px]",
+                  pathname.startsWith(QUERY_LABS_NAV.href)
+                    ? "bg-elev-3 text-foreground font-medium"
+                    : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
+                )}
+              >
+                <Terminal className="h-3.5 w-3.5 shrink-0" />
+                <span>{QUERY_LABS_NAV.label}</span>
+              </Link>
+
               {/* Elasticsearch */}
               <div className="space-y-1">
                 <div
@@ -902,18 +923,6 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
 
                 {expandedTypes["SQL"] && (
                   <div className="space-y-0.5">
-                    <Link
-                      href="/sql/console"
-                      className={cn(
-                        "flex items-center gap-2.5 px-2 py-1.5 rounded-lg cursor-pointer rail-mono",
-                        pathname.startsWith("/sql/console")
-                          ? "bg-elev-3 text-foreground font-medium"
-                          : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
-                      )}
-                    >
-                      <Terminal className="h-3.5 w-3.5 shrink-0" />
-                      <span>Query Console</span>
-                    </Link>
                     {sqlSources.map((source) => (
                         <SqlSourceNode
                           key={source.id}

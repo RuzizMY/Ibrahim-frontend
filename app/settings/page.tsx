@@ -250,6 +250,55 @@ const CONNECTORS: ConnectorMeta[] = [
     icon: <MySQLIcon color="currentColor" />,
   },
   {
+    id: "mariadb",
+    name: "MariaDB",
+    tagline: "MySQL-compatible RDBMS",
+    category: "data",
+    icon: <MySQLIcon color="currentColor" />,
+  },
+  {
+    id: "mssql",
+    name: "Microsoft SQL Server",
+    tagline: "SQL Server & Azure SQL · read-only",
+    category: "data",
+    icon: <MySQLIcon color="currentColor" />,
+  },
+  {
+    id: "oracle",
+    name: "Oracle Database",
+    tagline: "Oracle 12c and later · read-only",
+    category: "data",
+    icon: <MySQLIcon color="currentColor" />,
+  },
+  {
+    id: "sql_account",
+    name: "SQL Account",
+    tagline: "E Stream accounting database · read-only",
+    category: "data",
+    icon: <MySQLIcon color="currentColor" />,
+  },
+  {
+    id: "firebird",
+    name: "Firebird",
+    tagline: "Firebird 3 and later · read-only",
+    category: "data",
+    icon: <MySQLIcon color="currentColor" />,
+  },
+  {
+    id: "cockroachdb",
+    name: "CockroachDB",
+    tagline: "Distributed SQL, Postgres wire",
+    category: "data",
+    icon: <PGIcon color="currentColor" />,
+  },
+  {
+    id: "timescaledb",
+    name: "TimescaleDB",
+    tagline: "Time-series on Postgres",
+    category: "data",
+    icon: <PGIcon color="currentColor" />,
+  },
+  {
     id: "mongodb",
     name: "MongoDB",
     tagline: "Document database",
@@ -420,7 +469,14 @@ function primaryFilled(type: ConnectorType, vals: FormValues): boolean {
   switch (type) {
     case "elasticsearch": return !!vals.url;
     case "postgresql":
-    case "mysql": return !!vals.host;
+    case "mysql":
+    case "mariadb":
+    case "cockroachdb":
+    case "timescaledb": return !!vals.host;
+    case "mssql": return !!(vals.host && vals.database && vals.username);
+    case "oracle": return !!(vals.host && vals.serviceName && vals.username);
+    case "firebird":
+    case "sql_account": return !!(vals.host && vals.database);
     case "mongodb": return !!(vals.uri || vals.database);
     case "bearer": return !!vals.token;
     case "google_drive": return !!vals.serviceAccountJson;
@@ -461,6 +517,10 @@ const MISSING_HINT: Partial<Record<ConnectorType, string | ((vals: FormValues) =
       ? "Add the database password. Ibrahim queries Supabase over Postgres — an anon or service_role key cannot run a query."
       : "Paste the connection string, or switch to host and password. Ibrahim queries Supabase over Postgres — an anon or service_role key cannot run a query.",
   apache_fineract: "Add the base URL and the credential for the selected auth mode.",
+  mssql: "Add the host, the database name and a login.",
+  oracle: "Add the host, the service name and a user.",
+  firebird: "Add the host and the database path or alias.",
+  sql_account: "Add the host and the path of the company's .FDB file on that machine.",
 };
 
 function missingHint(type: ConnectorType, vals: FormValues): string {
@@ -647,6 +707,150 @@ function MySQLForm({ values, onChange }: { values: FormValues; onChange: (k: str
           </SelectContent>
         </Select>
       </Field>
+    </div>
+  );
+}
+
+/** Shown on the engines the platform can read from but not build on. */
+function ReadOnlyNote() {
+  return (
+    <p className="text-[11px] leading-relaxed text-fg-subtle">
+      Read-only. This connection can be queried from Query Labs and its tables browsed, but it cannot back a
+      dataset, a chart or a deployed API. Statements run in a transaction that is rolled back — connect with a
+      database user that only has read access anyway.
+    </p>
+  );
+}
+
+function MssqlForm({ values, onChange }: { values: FormValues; onChange: (k: string, v: string) => void }) {
+  return (
+    <div className="space-y-3">
+      <FieldRow>
+        <Field label="Host">
+          <Input value={values.host} onChange={(e) => onChange("host", e.target.value)} placeholder="sql.prod.internal" className="text-sm tabular-nums" />
+        </Field>
+        <Field label="Port">
+          <Input value={values.port} onChange={(e) => onChange("port", e.target.value)} placeholder="1433" type="number" className="text-sm tabular-nums" />
+        </Field>
+      </FieldRow>
+      <Field label="Database" full>
+        <Input value={values.database} onChange={(e) => onChange("database", e.target.value)} placeholder="ERP" className="text-sm tabular-nums" />
+      </Field>
+      <FieldRow>
+        <Field label="Login">
+          <Input value={values.username} onChange={(e) => onChange("username", e.target.value)} placeholder="report_reader" className="text-sm" />
+        </Field>
+        <Field label="Password">
+          <SecretInput id="mssql-pass" value={values.password} onChange={(v) => onChange("password", v)} />
+        </Field>
+      </FieldRow>
+      <FieldRow>
+        <Field label="Encrypt connection">
+          <Select value={values.encrypt} onValueChange={(v) => onChange("encrypt", v ?? "")}>
+            <SelectTrigger className="w-full text-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="true">Enabled</SelectItem>
+              <SelectItem value="false">Disabled</SelectItem>
+            </SelectContent>
+          </Select>
+        </Field>
+        <Field label="Server certificate">
+          <Select value={values.trustServerCertificate} onValueChange={(v) => onChange("trustServerCertificate", v ?? "")}>
+            <SelectTrigger className="w-full text-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="false">Verify</SelectItem>
+              <SelectItem value="true">Trust (self-signed)</SelectItem>
+            </SelectContent>
+          </Select>
+        </Field>
+      </FieldRow>
+      <p className="text-[11px] leading-relaxed text-fg-subtle">
+        SQL Server login only — Windows authentication is not supported. An on-premises server usually has a
+        self-signed certificate: set Server certificate to Trust.
+      </p>
+      <ReadOnlyNote />
+    </div>
+  );
+}
+
+function OracleForm({ values, onChange }: { values: FormValues; onChange: (k: string, v: string) => void }) {
+  return (
+    <div className="space-y-3">
+      <FieldRow>
+        <Field label="Host">
+          <Input value={values.host} onChange={(e) => onChange("host", e.target.value)} placeholder="oracle.prod.internal" className="text-sm tabular-nums" />
+        </Field>
+        <Field label="Port">
+          <Input value={values.port} onChange={(e) => onChange("port", e.target.value)} placeholder="1521" type="number" className="text-sm tabular-nums" />
+        </Field>
+      </FieldRow>
+      <Field label="Service name (not the SID)" full>
+        <Input value={values.serviceName} onChange={(e) => onChange("serviceName", e.target.value)} placeholder="ORCLPDB1" className="text-sm tabular-nums" />
+      </Field>
+      <FieldRow>
+        <Field label="Username">
+          <Input value={values.username} onChange={(e) => onChange("username", e.target.value)} placeholder="REPORT_READER" className="text-sm" />
+        </Field>
+        <Field label="Password">
+          <SecretInput id="oracle-pass" value={values.password} onChange={(v) => onChange("password", v)} />
+        </Field>
+      </FieldRow>
+      <ReadOnlyNote />
+    </div>
+  );
+}
+
+function FirebirdForm({
+  type,
+  values,
+  onChange,
+}: {
+  type: "firebird" | "sql_account";
+  values: FormValues;
+  onChange: (k: string, v: string) => void;
+}) {
+  const account = type === "sql_account";
+  return (
+    <div className="space-y-3">
+      <FieldRow>
+        <Field label={account ? "Host (the PC running SQL Account's Firebird server)" : "Host"}>
+          <Input value={values.host} onChange={(e) => onChange("host", e.target.value)} placeholder={account ? "192.168.1.10" : "firebird.internal"} className="text-sm tabular-nums" />
+        </Field>
+        <Field label="Port">
+          <Input value={values.port} onChange={(e) => onChange("port", e.target.value)} placeholder="3050" type="number" className="text-sm tabular-nums" />
+        </Field>
+      </FieldRow>
+      <Field label={account ? "Company database file (path on that PC)" : "Database (server path or alias)"} full>
+        <Input
+          value={values.database}
+          onChange={(e) => onChange("database", e.target.value)}
+          placeholder={account ? "C:\\eStream\\SQLAccounting\\DB\\ACC-0001.FDB" : "/var/lib/firebird/data/app.fdb"}
+          className="font-mono text-xs"
+        />
+      </Field>
+      <FieldRow>
+        <Field label="Username">
+          <Input value={values.username} onChange={(e) => onChange("username", e.target.value)} placeholder="SYSDBA" className="text-sm" />
+        </Field>
+        <Field label="Password">
+          <SecretInput id={`${type}-pass`} value={values.password} onChange={(v) => onChange("password", v)} />
+        </Field>
+      </FieldRow>
+      <Field label="Character set">
+        <Input value={values.charset} onChange={(e) => onChange("charset", e.target.value)} placeholder="UTF8" className="text-sm tabular-nums" />
+      </Field>
+      {account && (
+        <p className="text-[11px] leading-relaxed text-fg-subtle">
+          SQL Account stores each company in a Firebird database. The path is where the .FDB file sits on the
+          server PC, not on this one, and port 3050 has to be reachable from Ibrahim. Tables are named by
+          module — AR_IV for invoices, AR_CUSTOMER for customers, GL_ACC for the chart of accounts.
+        </p>
+      )}
+      <ReadOnlyNote />
     </div>
   );
 }
@@ -1461,7 +1665,14 @@ function ConnectorForm({ type, values, onChange }: { type: ConnectorType; values
   switch (type) {
     case "elasticsearch": return <ElasticsearchForm values={values} onChange={onChange} />;
     case "postgresql": return <PostgreSQLForm values={values} onChange={onChange} />;
-    case "mysql": return <MySQLForm values={values} onChange={onChange} />;
+    case "mysql":
+    case "mariadb": return <MySQLForm values={values} onChange={onChange} />;
+    case "cockroachdb":
+    case "timescaledb": return <PostgreSQLForm values={values} onChange={onChange} />;
+    case "mssql": return <MssqlForm values={values} onChange={onChange} />;
+    case "oracle": return <OracleForm values={values} onChange={onChange} />;
+    case "firebird": return <FirebirdForm type="firebird" values={values} onChange={onChange} />;
+    case "sql_account": return <FirebirdForm type="sql_account" values={values} onChange={onChange} />;
     case "mongodb": return <MongoDBForm values={values} onChange={onChange} />;
     case "bearer": return <BearerForm values={values} onChange={onChange} />;
     case "google_drive": return <GoogleDriveForm values={values} onChange={onChange} />;

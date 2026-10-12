@@ -6,7 +6,7 @@
 // is sent: the browser posts a query model and the server compiles it. "Show the
 // statement" exists so the advanced user can check what that produced.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, LayoutDashboard, Loader2, Play, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -149,7 +149,15 @@ const REFUSAL_TITLES: Record<string, string> = {
   field_masked: "A field in this query is hidden from you by a policy",
 };
 
-export function QueryExplorer({ datasetId }: { datasetId: string }) {
+/**
+ * A question handed over ready-made — "show me the rows this join produces".
+ * It fills the form and runs once; after that the form is the reader's.
+ */
+export interface ExplorePreset {
+  dimensions: string[];
+}
+
+export function QueryExplorer({ datasetId, preset }: { datasetId: string; preset?: ExplorePreset | null }) {
   const fieldsQuery = useSemanticFields(datasetId);
   const preview = usePreviewAnalyticsQuery();
   const datasetQuery = useDataset(datasetId);
@@ -159,7 +167,9 @@ export function QueryExplorer({ datasetId }: { datasetId: string }) {
   const metricFields = fields;
   const dateFields = fields.filter((f) => DATE_TYPES.has(f.semanticType));
 
-  const [dimensions, setDimensions] = useState<DimensionRow[]>([]);
+  const [dimensions, setDimensions] = useState<DimensionRow[]>(() =>
+    (preset?.dimensions ?? []).map((field) => ({ field, granularity: "" })),
+  );
   const [metrics, setMetrics] = useState<MetricRow[]>([]);
   const [filters, setFilters] = useState<FilterRow[]>([]);
   const [timeField, setTimeField] = useState("");
@@ -210,6 +220,16 @@ export function QueryExplorer({ datasetId }: { datasetId: string }) {
       else toast.error("The query could not run");
     }
   };
+
+  // A preset is run as soon as it lands, so "Preview joined rows" shows rows
+  // rather than a filled-in form with a Run button under it.
+  const autoRan = useRef(false);
+  useEffect(() => {
+    if (!preset || preset.dimensions.length === 0 || autoRan.current) return;
+    autoRan.current = true;
+    void run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, with the state the preset seeded
+  }, [preset]);
 
   return (
     <div className="space-y-4">

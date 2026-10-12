@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyState as OpsEmptyState, StatusDot, StatusPill } from "@/components/ops";
@@ -28,6 +29,8 @@ import { isApiError } from "@/lib/api";
 import { toast } from "@/components/api/toast";
 import {
   newApiRequest,
+  type ApiCollection,
+  type ApiRequest,
   type HttpMethod,
   type KeyValue,
   type MockResponse,
@@ -62,7 +65,7 @@ import {
   SendModeMenu,
 } from "@/components/api/request-parts";
 import type { CollectionItem as ApiItemDto } from "@/lib/api/endpoints/api-builder";
-import { requestToApiItem, toItemAuth, upsertItem } from "@/lib/api-collections-map";
+import { apiCollectionsToUi, requestToApiItem, toItemAuth, upsertItem } from "@/lib/api-collections-map";
 import {
   sendFromBrowser,
   BrowserSendError,
@@ -86,6 +89,7 @@ import {
   Loader2,
   Plus,
   Save,
+  Search,
   Send,
   Trash2,
   AlignLeft,
@@ -111,19 +115,133 @@ function findCollectionId(items: ApiItemDto[], reqId: string): boolean {
   return false;
 }
 
-// ─── Empty state ───────────────────────────────────────────────────────────
+// ─── Request picker ────────────────────────────────────────────────────────
 
-function EmptyState() {
+interface PickerRow {
+  request: ApiRequest;
+  /** the folder it sits in, when it sits in one */
+  folder: string | null;
+}
+
+function pickerRows(collection: ApiCollection): PickerRow[] {
+  return collection.items.flatMap((item): PickerRow[] =>
+    item.type === "folder"
+      ? item.requests.map((request) => ({ request, folder: item.name }))
+      : [{ request: item, folder: null }],
+  );
+}
+
+/**
+ * What the page shows with no request open — arriving from the main menu
+ * rather than from a request in the sidebar tree. Every saved request is
+ * listed here so the page is a way in, not a dead end that points elsewhere.
+ */
+function RequestPicker({
+  collections,
+  loading,
+  onOpen,
+  onScratch,
+}: {
+  collections: ApiCollection[];
+  loading: boolean;
+  onOpen: (req: ApiRequest) => void;
+  onScratch: () => void;
+}) {
+  const [search, setSearch] = useState("");
+  const needle = search.trim().toLowerCase();
+
+  const groups = useMemo(
+    () =>
+      collections
+        .map((collection) => ({
+          collection,
+          rows: pickerRows(collection).filter(
+            ({ request, folder }) =>
+              !needle ||
+              [request.name, request.url, request.method, folder ?? "", collection.name].some((v) =>
+                v.toLowerCase().includes(needle),
+              ),
+          ),
+        }))
+        .filter((g) => g.rows.length > 0),
+    [collections, needle],
+  );
+  const total = useMemo(() => collections.reduce((n, c) => n + pickerRows(c).length, 0), [collections]);
+
   return (
     <div className="flex h-full flex-col overflow-hidden">
       <DiscoverFrame crumbs={["api", "request"]}>
-        <div className="flex flex-1 items-center justify-center">
-          <OpsEmptyState
-            icon={<Globe />}
-            title="No request selected"
-            description="Pick a request from the API collection in the sidebar"
-          />
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2 sm:px-4">
+          <div className="relative min-w-0 flex-1 sm:max-w-sm">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search requests by name, URL or method…"
+              className="h-8 pl-8 text-xs"
+              autoFocus
+            />
+          </div>
+          <span className="text-[11px] tabular-nums text-fg-subtle">
+            {total} {total === 1 ? "request" : "requests"}
+          </span>
+          <Button size="sm" className="ml-auto h-8 gap-1.5 text-xs" onClick={onScratch}>
+            <Plus className="size-3.5" />
+            New request
+          </Button>
         </div>
+
+        {loading ? (
+          <div className="flex flex-1 items-center justify-center text-[13px] text-fg-subtle">
+            <Loader2 className="mr-2 size-3.5 animate-spin" />
+            Loading collections…
+          </div>
+        ) : total === 0 ? (
+          <div className="flex flex-1 items-center justify-center">
+            <OpsEmptyState
+              icon={<Globe />}
+              title="No saved requests yet"
+              description="Start with a new request here, or create a collection from the API section of the sidebar to keep requests in."
+            />
+          </div>
+        ) : groups.length === 0 ? (
+          <div className="flex flex-1 items-center justify-center text-[13px] text-fg-subtle">
+            No request matches “{search.trim()}”
+          </div>
+        ) : (
+          <ScrollArea className="min-h-0 flex-1">
+            <div className="space-y-5 p-3 sm:p-4">
+              {groups.map(({ collection, rows }) => (
+                <section key={collection.id}>
+                  <h2 className="mb-1.5 flex items-center gap-2 text-[11px] text-fg-subtle">
+                    <Boxes className="size-3.5" />
+                    <span className="font-medium text-foreground">{collection.name}</span>
+                    <span className="tabular-nums">{rows.length}</span>
+                  </h2>
+                  <div className="overflow-hidden rounded-lg border border-border">
+                    {rows.map(({ request, folder }) => (
+                      <button
+                        key={request.id}
+                        type="button"
+                        onClick={() => onOpen(request)}
+                        className="flex w-full items-center gap-3 border-b border-border px-3 py-2 text-left text-xs transition-colors last:border-b-0 hover:bg-elev-3"
+                      >
+                        <span className={cn("w-12 shrink-0 font-mono text-[11px] font-semibold", methodTextClass(request.method))}>
+                          {request.method}
+                        </span>
+                        <span className="min-w-0 shrink-0 truncate font-medium sm:w-56">{request.name}</span>
+                        <span className="hidden min-w-0 flex-1 truncate font-mono text-[11px] text-fg-subtle sm:block">
+                          {request.source === "sql" ? "SQL endpoint" : request.url}
+                        </span>
+                        {folder && <span className="ml-auto shrink-0 text-[11px] text-fg-subtle">{folder}</span>}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+          </ScrollArea>
+        )}
       </DiscoverFrame>
     </div>
   );
@@ -133,11 +251,12 @@ function EmptyState() {
 
 export default function ApiRequestPage() {
   const { selectedApiRequest, setApiRequest } = useLayoutStore();
+  const router = useRouter();
   const sendM = useSendApiRequest();
   const putItemsM = usePutCollectionItems();
 
   // Collections — to locate the owning collection (for collection-scoped vars + save).
-  const { data: collectionsPage } = useApiCollections();
+  const { data: collectionsPage, isLoading: collectionsLoading } = useApiCollections();
   const rawCollections = useMemo(() => collectionsPage?.items ?? [], [collectionsPage]);
   const collectionId = useMemo(() => {
     if (!selectedApiRequest) return undefined;
@@ -435,7 +554,23 @@ export default function ApiRequestPage() {
   const addKV = (setter: React.Dispatch<React.SetStateAction<KeyValue[]>>) =>
     setter((prev) => [...prev, { key: "", value: "", enabled: true }]);
 
-  if (!selectedApiRequest) return <EmptyState />;
+  if (!selectedApiRequest) {
+    return (
+      <RequestPicker
+        collections={apiCollectionsToUi(rawCollections)}
+        loading={collectionsLoading}
+        onOpen={(req) => {
+          setApiRequest(req);
+          // a SQL-backed endpoint is edited on its own page, as from the sidebar
+          if (req.source === "sql") router.push("/api/mock");
+        }}
+        // Unsaved until it is added to a collection — enough to fire a call now.
+        onScratch={() =>
+          setApiRequest(newApiRequest({ id: `req-${crypto.randomUUID().slice(0, 8)}`, name: "Untitled request", url: "" }))
+        }
+      />
+    );
+  }
 
   const activeParamCount = params.filter((p) => p.enabled && p.key).length;
   const activeHeaderCount = headers.filter((h) => h.enabled && h.key).length;

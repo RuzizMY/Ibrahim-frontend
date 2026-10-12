@@ -45,6 +45,13 @@ const TYPE_ICON: Partial<Record<ConnectorType, React.ElementType>> = {
   elasticsearch: Database,
   postgresql: Server,
   mysql: Server,
+  mariadb: Server,
+  cockroachdb: Server,
+  timescaledb: Server,
+  mssql: Server,
+  oracle: Server,
+  firebird: Server,
+  sql_account: Server,
   mongodb: Database,
   bearer: Globe,
   telegram: Bell,
@@ -68,7 +75,17 @@ function endpointOf(source: Source): string {
       return s("url");
     case "postgresql":
     case "mysql":
+    case "mariadb":
+    case "cockroachdb":
+    case "timescaledb":
+    case "mssql":
       return [s("host"), s("port")].filter(Boolean).join(":") + (s("database") ? `/${s("database")}` : "");
+    case "oracle":
+      return [s("host"), s("port")].filter(Boolean).join(":") + (s("serviceName") ? `/${s("serviceName")}` : "");
+    // the database is a file path on the server; its name is the part worth showing
+    case "firebird":
+    case "sql_account":
+      return [s("host"), s("port")].filter(Boolean).join(":") + (s("database") ? ` · ${s("database").split(/[\\/]/).pop()}` : "");
     // the host may be blank (derived from the project ref) or a pooler in another region
     case "supabase":
       return s("host") ? [s("host"), s("port")].filter(Boolean).join(":") : s("projectUrl");
