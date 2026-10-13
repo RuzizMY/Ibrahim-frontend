@@ -27,7 +27,7 @@ import {
 import { isApiError } from "@/lib/api/errors";
 import type { SecuritySchedule, SecurityTargetListItem } from "@/lib/api/endpoints/security";
 import { useWorkspaceSlug } from "@/lib/auth-store";
-import { SCHEDULE_PRESETS, scheduleLabel, when } from "@/components/security/shared";
+import { SCHEDULE_PRESETS, SECURITY_DIALOG_WIDE, scheduleLabel, when } from "@/components/security/shared";
 
 const message = (err: unknown, fallback: string): string => (isApiError(err) ? err.message : fallback);
 const CUSTOM = "custom";
@@ -65,7 +65,7 @@ function NewScheduleDialog({ targets, initialTargetId, minIntervalMinutes, onClo
 
   return (
     <Dialog open onOpenChange={(next) => !next && !create.isPending && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className={SECURITY_DIALOG_WIDE}>
         <DialogHeader>
           <DialogTitle>Schedule a scan</DialogTitle>
           <DialogDescription>The scan starts by itself at each time below. Times are UTC.</DialogDescription>

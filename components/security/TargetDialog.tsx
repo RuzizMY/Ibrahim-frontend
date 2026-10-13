@@ -25,7 +25,7 @@ import type {
   SecurityTarget,
 } from "@/lib/api/endpoints/security";
 import { cn } from "@/lib/utils";
-import { AUTH_LABEL, ENVIRONMENTS, METHODS, READ_ONLY_METHODS, linesOf } from "./shared";
+import { AUTH_LABEL, ENVIRONMENTS, METHODS, READ_ONLY_METHODS, SECURITY_DIALOG_WIDE, linesOf } from "./shared";
 
 type Source = "manual" | "catalog_api" | "application_environment";
 
@@ -137,7 +137,7 @@ export function TargetDialog({
 
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent className={SECURITY_DIALOG_WIDE}>
         <DialogHeader>
           <DialogTitle>{editing ? `Edit ${target.name}` : "New security target"}</DialogTitle>
           <DialogDescription>
@@ -147,7 +147,8 @@ export function TargetDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="grid grid-cols-1 gap-x-6 gap-y-4 lg:grid-cols-2">
+          <div className="min-w-0 space-y-4">
           {!editing && (
             <div className="space-y-1.5">
               <Label>Create from</Label>
@@ -294,6 +295,23 @@ export function TargetDialog({
             <Textarea className="min-h-14 text-xs" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Who owns it, and who agreed to it being tested" />
           </div>
 
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label>Requests per second</Label>
+              <Input type="number" min={1} max={50} value={rps} onChange={(e) => setRps(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Concurrency</Label>
+              <Input type="number" min={1} max={10} value={concurrency} onChange={(e) => setConcurrency(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Tags</Label>
+              <Input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="payments, external" />
+            </div>
+          </div>
+          </div>
+
+          <div className="min-w-0 space-y-4">
           <div className="space-y-2 rounded-lg border border-border bg-elev-2 p-3.5">
             <p className="text-xs font-medium text-foreground">Scope</p>
             <div className="space-y-1.5">
@@ -385,22 +403,8 @@ export function TargetDialog({
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="space-y-1.5">
-              <Label>Requests per second</Label>
-              <Input type="number" min={1} max={50} value={rps} onChange={(e) => setRps(e.target.value)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Concurrency</Label>
-              <Input type="number" min={1} max={10} value={concurrency} onChange={(e) => setConcurrency(e.target.value)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Tags</Label>
-              <Input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="payments, external" />
-            </div>
-          </div>
-
           {material && <Notice tone="warn">Saving this withdraws the approval: the target goes back to draft until an admin approves it again.</Notice>}
+          </div>
         </div>
 
         <DialogFooter>

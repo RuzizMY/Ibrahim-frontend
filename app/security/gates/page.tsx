@@ -22,7 +22,7 @@ import { isApiError } from "@/lib/api/errors";
 import type { SecurityFailOn, SecurityGate, SecurityGatePolicy, SecurityGateStatus, SecurityTargetListItem } from "@/lib/api/endpoints/security";
 import { useWorkspaceSlug } from "@/lib/auth-store";
 import { SpecChangeList } from "@/components/security/SpecDiffPanel";
-import { EndpointLabel, GateStatusPill, SEVERITIES, SeverityPill, when } from "@/components/security/shared";
+import { EndpointLabel, GateStatusPill, SECURITY_DIALOG_WIDE, SEVERITIES, SeverityPill, when } from "@/components/security/shared";
 
 const message = (err: unknown, fallback: string): string => (isApiError(err) ? err.message : fallback);
 type Filter = "all" | Extract<SecurityGateStatus, "passed" | "failed">;
@@ -71,7 +71,7 @@ function EvaluateDialog({ targets, initialTargetId, onDone, onClose }: { targets
 
   return (
     <Dialog open onOpenChange={(next) => !next && !start.isPending && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className={SECURITY_DIALOG_WIDE}>
         <DialogHeader>
           <DialogTitle>Evaluate a gate</DialogTitle>
           <DialogDescription>Runs a passive scan of the target — it reads the API catalog and sends nothing — then judges every unresolved finding against the policy.</DialogDescription>

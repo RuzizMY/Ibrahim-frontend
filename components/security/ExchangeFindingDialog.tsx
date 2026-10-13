@@ -15,7 +15,7 @@ import { toast } from "@/components/api/toast";
 import { useFileSecurityFinding } from "@/hooks/api/useSecurity";
 import { isApiError } from "@/lib/api/errors";
 import type { SecurityCheckCategory, SecurityConfidence, SecurityExchangeBrief, SecurityFinding, SecuritySeverity } from "@/lib/api/endpoints/security";
-import { CATEGORY_LABEL, CONFIDENCE_HINT, SEVERITIES, categoryLabel } from "./shared";
+import { CATEGORY_LABEL, CONFIDENCE_HINT, SECURITY_DIALOG_WIDE, SEVERITIES, categoryLabel } from "./shared";
 
 const CATEGORIES = Object.keys(CATEGORY_LABEL) as SecurityCheckCategory[];
 const CONFIDENCES: SecurityConfidence[] = ["high", "medium", "low"];
@@ -52,7 +52,7 @@ export function ExchangeFindingDialog({
 
   return (
     <Dialog open onOpenChange={(next) => !next && !file.isPending && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className={SECURITY_DIALOG_WIDE}>
         <DialogHeader>
           <DialogTitle>File a finding</DialogTitle>
           <DialogDescription>

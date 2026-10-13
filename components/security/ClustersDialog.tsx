@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { EmptyState, Meta, Notice } from "@/components/ops";
 import { useSecurityFindingClusters } from "@/hooks/api/useSecurity";
 import { aiError } from "./AiAnalysis";
-import { SeverityPill } from "./shared";
+import { SECURITY_DIALOG_WIDE, SeverityPill } from "./shared";
 
 export function ClustersDialog({
   targetId,
@@ -35,7 +35,7 @@ export function ClustersDialog({
 
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto">
+      <DialogContent className={SECURITY_DIALOG_WIDE}>
         <DialogHeader>
           <DialogTitle>Likely duplicates</DialogTitle>
           <DialogDescription>

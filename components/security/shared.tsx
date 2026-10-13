@@ -290,3 +290,10 @@ export function plannedRequests(checks: Array<{ category: string }>, scanners: A
   const byCategory = new Map((scanners ?? []).map((s) => [s.category, s.maxRequests]));
   return checks.reduce((n, c) => n + (byCategory.get(c.category) ?? 1), 0);
 }
+
+/**
+ * Width of every security dialog: half the screen, never narrower than a form needs. The `sm:` prefix
+ * is required — the dialog primitive sets `sm:max-w-sm`, which a bare `max-w-*` does not override.
+ */
+export const SECURITY_DIALOG_WIDE =
+  "max-h-[90vh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-[max(50vw,44rem)]";

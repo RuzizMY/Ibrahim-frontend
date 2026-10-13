@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Notice } from "@/components/ops";
 import { useSecurityRole, useSecuritySettings } from "@/hooks/api/useSecurity";
 import type { SecurityTarget } from "@/lib/api/endpoints/security";
+import { SECURITY_DIALOG_WIDE } from "./shared";
 
 export function ActiveRunDialog({
   target,
@@ -42,7 +43,7 @@ export function ActiveRunDialog({
 
   return (
     <Dialog open onOpenChange={(next) => !next && !pending && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className={SECURITY_DIALOG_WIDE}>
         <DialogHeader>
           <DialogTitle>Send requests to {target.name}?</DialogTitle>
           <DialogDescription>

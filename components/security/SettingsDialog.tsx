@@ -9,7 +9,7 @@ import { Notice } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { useSecurityRole, useSecuritySettings, useUpdateSecuritySettings } from "@/hooks/api/useSecurity";
 import { isApiError } from "@/lib/api/errors";
-import { categoryLabel } from "./shared";
+import { SECURITY_DIALOG_WIDE, categoryLabel } from "./shared";
 
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const { canApprove } = useSecurityRole();
@@ -31,7 +31,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className={SECURITY_DIALOG_WIDE}>
         <DialogHeader>
           <DialogTitle>Security testing settings</DialogTitle>
           <DialogDescription>What an active run is held to in this workspace.</DialogDescription>

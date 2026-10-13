@@ -13,6 +13,7 @@ import { toast } from "@/components/api/toast";
 import { useImportSecurityHar } from "@/hooks/api/useSecurity";
 import { isApiError } from "@/lib/api/errors";
 import type { SecurityImportResult, SecurityTarget } from "@/lib/api/endpoints/security";
+import { SECURITY_DIALOG_WIDE } from "./shared";
 
 /** Characters of one body sent up. The server keeps less; this only keeps the upload small. */
 const MAX_BODY_CHARS = 70_000;
@@ -94,7 +95,7 @@ export function ImportHarDialog({ target, onClose }: { target: SecurityTarget; o
 
   return (
     <Dialog open onOpenChange={(next) => !next && !importHar.isPending && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className={SECURITY_DIALOG_WIDE}>
         <DialogHeader>
           <DialogTitle>Import captured traffic</DialogTitle>
           <DialogDescription>
