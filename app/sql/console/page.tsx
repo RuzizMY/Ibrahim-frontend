@@ -121,6 +121,8 @@ function parseResult(res: unknown): SqlResult {
 // What the execute route accepts: 1000 is its default, 10 000 its hard cap.
 const ROW_LIMITS = [100, 1000, 5000, 10000];
 const DEFAULT_ROW_LIMIT = 1000;
+const DEFAULT_EDITOR_HEIGHT = 160;
+const MIN_EDITOR_HEIGHT = 64;
 
 // ── A run is per statement ─────────────────────────────────────────────────
 // The execute route takes one statement per call, so a script of three is three
@@ -344,6 +346,30 @@ export default function SqlConsolePage() {
   // Rows fetched per statement; applies to the next run, not the one on screen.
   const [rowLimit, setRowLimit] = useState(DEFAULT_ROW_LIMIT);
   const textRef = useRef<HTMLTextAreaElement>(null);
+  // The editor/result split. The editor owns a pixel height; the result takes
+  // whatever is left, so dragging the bar moves both.
+  const paneRef = useRef<HTMLDivElement>(null);
+  const [editorHeight, setEditorHeight] = useState(DEFAULT_EDITOR_HEIGHT);
+  const startResize = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      const startY = e.clientY;
+      const startHeight = editorHeight;
+      // Leave the result enough room for its header and a few rows.
+      const max = Math.max(MIN_EDITOR_HEIGHT, (paneRef.current?.clientHeight ?? 600) - 200);
+      const move = (ev: PointerEvent) =>
+        setEditorHeight(Math.min(max, Math.max(MIN_EDITOR_HEIGHT, startHeight + ev.clientY - startY)));
+      const stop = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", stop);
+        document.body.style.userSelect = "";
+      };
+      document.body.style.userSelect = "none";
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", stop);
+    },
+    [editorHeight],
+  );
 
   const shown = runs[activeRun] ?? null;
   const result = shown?.result ?? null;
@@ -832,7 +858,8 @@ export default function SqlConsolePage() {
           />
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col">
+        // min-w-0: without it a wide result widens this column instead of scrolling.
+        <div ref={paneRef} className="flex min-h-0 min-w-0 flex-1 flex-col">
           {/* Editor: §5.8 toolbar (script name left, actions + inverted Run right) */}
           <div className="shrink-0 border-b border-border">
             <div className="flex items-center justify-between gap-3 border-b border-border px-3 py-2 sm:px-4">
@@ -940,8 +967,22 @@ export default function SqlConsolePage() {
               onBlur={() => setHasSelection(false)}
               spellCheck={false}
               placeholder="SELECT * FROM ..."
-              className="h-40 w-full resize-none bg-transparent px-4 py-3 font-mono text-xs leading-5 text-muted-foreground outline-none placeholder:text-fg-subtle/60 [scrollbar-width:thin]"
+              style={{ height: editorHeight }}
+              className="block w-full resize-none bg-transparent px-4 py-3 font-mono text-xs leading-5 text-muted-foreground outline-none placeholder:text-fg-subtle/60 [scrollbar-width:thin]"
             />
+          </div>
+
+          {/* Drag to trade height between the editor and the result. */}
+          <div
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="Resize editor"
+            title="Drag to resize · double-click to reset"
+            onPointerDown={startResize}
+            onDoubleClick={() => setEditorHeight(DEFAULT_EDITOR_HEIGHT)}
+            className="group/split -my-1 flex h-2 shrink-0 cursor-row-resize touch-none items-center justify-center"
+          >
+            <span className="h-0.5 w-10 rounded-full bg-border-strong transition-colors group-hover/split:bg-primary" />
           </div>
 
           {/* One chip per statement of the last run — the only place that can say
