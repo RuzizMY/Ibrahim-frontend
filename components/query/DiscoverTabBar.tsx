@@ -40,7 +40,7 @@ export function DiscoverTabBar({
   return (
     <div
       ref={stripRef}
-      className="flex min-w-0 items-center gap-1 px-2 h-9 border-b border-border bg-card shrink-0 overflow-x-auto max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden"
+      className="flex min-w-0 items-center gap-1 px-2 h-9 border-b border-border bg-card shrink-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {tabs.map((t) => {
         const active = t.id === activeId;

@@ -76,6 +76,7 @@ import type { LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { useLayoutStore } from "@/lib/store";
+import { useDiscoverTabs, type DiscoverSurface } from "@/lib/discover-tabs";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -420,6 +421,15 @@ function useNavSections(): NavGroup[] {
         : section,
     );
   }, [hasCloudflare]);
+}
+
+/**
+ * A tree pick is an EVENT, so it opens its Discover tab here. Leaving it to the
+ * page (which reacts to the stored selection) loses every pick that does not
+ * change that value — the same table again after switching or closing its tab.
+ */
+function openDiscoverTab(surface: DiscoverSurface, sourceId: string, sourceType: string, index: string) {
+  useDiscoverTabs.getState().openTab(surface, { sourceId, sourceType, index });
 }
 
 function isNavActive(pathname: string, item: NavItem): boolean {
@@ -1665,6 +1675,7 @@ function EsSourceNode({
                     className="px-2 py-1.5 rounded-lg cursor-pointer rail-mono flex items-center gap-2.5 hover:bg-accent text-muted-foreground hover:text-accent-foreground"
                     onClick={() => {
                       onSelect(source.id, "elasticsearch", child);
+                      openDiscoverTab("es", source.id, "elasticsearch", child);
                       router.push("/elasticsearch/discover");
                     }}
                   >
@@ -1828,6 +1839,7 @@ function SqlSourceNode({
                           )}
                           onClick={() => {
                             onSelect(source.id, source.type, qualified);
+                            openDiscoverTab("sql", source.id, source.type, qualified);
                             router.push("/sql/discover");
                           }}
                         >
@@ -1929,6 +1941,7 @@ function MongoSourceNode({
               )}
               onClick={() => {
                 onSelect(source.id, "mongodb", coll);
+                openDiscoverTab("mongo", source.id, "mongodb", coll);
                 router.push("/mongo/discover");
               }}
             >
