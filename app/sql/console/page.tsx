@@ -86,6 +86,8 @@ function fmtCell(v: unknown): string {
 interface SqlResult {
   fields: string[];
   rows: Record<string, unknown>[];
+  /** The server cut the result at its row limit — there were more rows. */
+  truncated: boolean;
 }
 
 function parseResult(res: unknown): SqlResult {
@@ -113,8 +115,12 @@ function parseResult(res: unknown): SqlResult {
   });
   // Derive fields from rows when the payload gave none.
   if (fields.length === 0 && rows.length > 0) fields = Object.keys(rows[0]);
-  return { fields, rows };
+  return { fields, rows, truncated: o.truncated === true };
 }
+
+// What the execute route accepts: 1000 is its default, 10 000 its hard cap.
+const ROW_LIMITS = [100, 1000, 5000, 10000];
+const DEFAULT_ROW_LIMIT = 1000;
 
 // ── A run is per statement ─────────────────────────────────────────────────
 // The execute route takes one statement per call, so a script of three is three
@@ -335,6 +341,8 @@ export default function SqlConsolePage() {
   // Whether the editor has a selection right now, so Run can say what it will do
   // before it is pressed.
   const [hasSelection, setHasSelection] = useState(false);
+  // Rows fetched per statement; applies to the next run, not the one on screen.
+  const [rowLimit, setRowLimit] = useState(DEFAULT_ROW_LIMIT);
   const textRef = useRef<HTMLTextAreaElement>(null);
 
   const shown = runs[activeRun] ?? null;
@@ -409,7 +417,7 @@ export default function SqlConsolePage() {
           setActiveRun(i);
           const started = performance.now();
           try {
-            const res = await api.query.sql.execute(sourceId, { query: queries[i] });
+            const res = await api.query.sql.execute(sourceId, { query: queries[i], maxRows: rowLimit });
             at(i, {
               status: "ok",
               result: parseResult(res),
@@ -437,7 +445,7 @@ export default function SqlConsolePage() {
         setRunning(false);
       }
     },
-    [sourceId],
+    [sourceId, rowLimit],
   );
 
   /** One statement, re-run — used to refresh the table after a row edit. */
@@ -890,6 +898,18 @@ export default function SqlConsolePage() {
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
+                <Select value={String(rowLimit)} onValueChange={(v) => setRowLimit(Number(v ?? DEFAULT_ROW_LIMIT))}>
+                  <SelectTrigger className="h-7 w-[104px] text-xs" title="Rows fetched per statement">
+                    <SelectValue>{(v: string | null) => `${Number(v ?? rowLimit).toLocaleString()} rows`}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ROW_LIMITS.map((n) => (
+                      <SelectItem key={n} value={String(n)} className="text-xs">
+                        {n.toLocaleString()} rows
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 {/* The label says what pressing it will do: a selection runs by
                     itself, and a script of several statements says how many. */}
                 <Button
@@ -959,7 +979,20 @@ export default function SqlConsolePage() {
             <div className="flex h-9 shrink-0 items-center justify-between gap-3 border-b border-border bg-elev-2 px-3 text-xs sm:px-4">
               <span className="font-medium text-foreground">Result</span>
               <div className="flex items-center gap-3 tabular-nums text-[11px] text-fg-subtle">
-                {result && <span>{result.rows.length} rows</span>}
+                {result && (
+                  <span
+                    className={result.truncated ? "text-warn" : undefined}
+                    title={
+                      result.truncated
+                        ? "The query matched more rows than the row limit. Raise the limit beside Run, or add a WHERE or LIMIT/OFFSET."
+                        : undefined
+                    }
+                  >
+                    {result.truncated
+                      ? `first ${result.rows.length.toLocaleString()} rows · more not shown`
+                      : `${result.rows.length.toLocaleString()} rows`}
+                  </span>
+                )}
                 {elapsed !== null && <span>{elapsed} ms</span>}
                 {result && result.rows.length > 0 && (
                   <>
@@ -1012,7 +1045,9 @@ export default function SqlConsolePage() {
                 <EmptyState icon={<Table2 />} title="Query returned no rows" />
               </div>
             ) : (
-              <ScrollArea className="flex-1">
+              /* One scroller for both axes: the table's own container would
+                  otherwise take the horizontal scroll and unstick the header. */
+              <div className="min-h-0 flex-1 overflow-auto [scrollbar-width:thin] [&_[data-slot=table-container]]:overflow-visible">
                 <Table className="text-xs">
                   <TableHeader className="sticky top-0 z-10 bg-elev-2">
                     <TableRow className="text-[11px]">
@@ -1056,7 +1091,7 @@ export default function SqlConsolePage() {
                     ))}
                   </TableBody>
                 </Table>
-              </ScrollArea>
+              </div>
             )}
           </div>
         </div>
