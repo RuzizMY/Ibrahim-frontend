@@ -27,7 +27,7 @@ export function DiscoverFrame({
   const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
   const all = [workspace?.slug ?? "workspace", ...crumbs];
   return (
-    <div className={cn("flex min-h-0 flex-1 flex-col p-4", className)}>
+    <div className={cn("flex min-h-0 flex-1 flex-col p-3 pt-0", className)}>
       <div className="surface-highlight flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card">
         <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-1 tabular-nums text-xs sm:h-9 sm:flex-nowrap sm:gap-3 sm:py-0">
           <span className="flex shrink-0 gap-1.5" aria-hidden>

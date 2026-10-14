@@ -44,12 +44,14 @@ export function Topbar() {
   const setMobileNavOpen = useLayoutStore((s) => s.setMobileNavOpen);
 
   const handleLogout = async () => {
-    await logout.mutateAsync();
-    router.replace("/login");
+    const { redirectUrl } = await logout.mutateAsync();
+    // an SSO session also has to end at the provider, or "Sign in" signs straight back in
+    if (redirectUrl) window.location.assign(redirectUrl);
+    else router.replace("/login");
   };
 
   return (
-    <header className="app-type flex h-14 shrink-0 items-center justify-between gap-2 bg-transparent px-3 sm:gap-4 sm:px-4 lg:px-6">
+    <header className="app-type flex h-12 shrink-0 items-center justify-between gap-2 bg-transparent px-3 sm:gap-4 sm:px-4 lg:px-6">
       <div className="flex min-w-0 items-center gap-2 sm:gap-4 md:flex-1">
         <Button
           variant="ghost"

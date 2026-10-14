@@ -723,7 +723,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
 
   if (isCollapsed) {
     return (
-      <div className="app-rail app-type m-3 flex w-[68px] shrink-0 flex-col items-center gap-2 py-3">
+      <div className="app-rail app-type m-3 mr-0 flex w-[68px] shrink-0 flex-col items-center gap-2 py-3">
         {/* The mark IS the expand control on the rail — a dedicated toggle orb at
             the bottom was a second thing to find for an action the biggest target
             on the rail can carry. Home stays one orb below, on Dashboard. */}
@@ -787,7 +787,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
     <div
       className={cn(
         "app-rail app-type flex shrink-0 flex-col overflow-hidden",
-        isMobile ? "h-full w-full rounded-l-none border-l-0" : "m-3 w-64",
+        isMobile ? "h-full w-full rounded-l-none border-l-0" : "m-3 mr-0 w-64",
       )}
     >
       {/* Header */}
