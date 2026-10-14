@@ -22,6 +22,7 @@ export function globalKey(domain: string, ...args: KeyArgs) {
 
 export const queryKeys = {
   me: () => ["me"] as const,
+  authProviders: () => ["auth", "providers"] as const,
   workspaces: () => ["workspaces"] as const,
 
   dataSources: (args?: object) => wsKey("data-sources", args),

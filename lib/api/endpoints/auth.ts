@@ -53,16 +53,38 @@ export interface UpdateUserPreferencesInput {
   firstPageDashboard?: FirstPageDashboardPreference | null;
 }
 
+/** One sign-in option the backend has configured. `sso` is the deployment's own OIDC provider. */
+export interface AuthProvider {
+  id: string;
+  name: string;
+}
+
+/** What the login page may offer — read before anybody is signed in. */
+export interface AuthProvidersResponse {
+  passwordLogin: boolean;
+  registration: boolean;
+  /** A provider id to go straight to instead of showing the page, or null. */
+  autoLogin: string | null;
+  providers: AuthProvider[];
+}
+
+export interface LogoutResponse {
+  ok: true;
+  /** Set for an SSO session: where the provider's own session is ended. */
+  redirectUrl?: string | null;
+}
+
 export const auth = {
   register: (body: RegisterInput) =>
     post<{ user: User }>("/auth/register", { body, workspaceId: null }),
   login: (body: LoginInput) =>
     post<{ user: User }>("/auth/login", { body, workspaceId: null }),
-  logout: () => post<{ ok: true }>("/auth/logout", { workspaceId: null }),
+  logout: () => post<LogoutResponse>("/auth/logout", { workspaceId: null }),
+  providers: () => get<AuthProvidersResponse>("/auth/providers", { workspaceId: null }),
   me: () => get<MeResponse>("/auth/me", { workspaceId: null }),
   updatePreferences: (body: UpdateUserPreferencesInput) =>
     patch<User>("/auth/me/preferences", { body, workspaceId: null }),
-  /** Provider is `google` | `github`. Returns the URL to navigate the browser to. */
-  oidcStartUrl: (provider: "google" | "github") =>
-    `${API_BASE}/auth/oidc/${provider}/start`,
+  /** `provider` is an id from `providers()`. Returns the URL to navigate the browser to. */
+  oidcStartUrl: (provider: string) =>
+    `${API_BASE}/auth/oidc/${encodeURIComponent(provider)}/start`,
 };

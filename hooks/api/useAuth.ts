@@ -23,6 +23,16 @@ export function useMe(enabled = true) {
   });
 }
 
+/** The sign-in options this deployment has configured. Public — no session needed. */
+export function useAuthProviders() {
+  return useQuery({
+    queryKey: queryKeys.authProviders(),
+    queryFn: () => api.auth.providers(),
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
+}
+
 export function useLogin() {
   const qc = useQueryClient();
   return useMutation({
