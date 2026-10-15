@@ -56,7 +56,8 @@ export function EnvVarEditor({
   environment: AppEnvironment;
   vars: AppVar[];
   pendingRestart: boolean;
-  onDeploy: () => void;
+  /** starts the deploy; calls `onStarted` once the server has accepted it */
+  onDeploy: (onStarted: () => void) => void;
   deploying: boolean;
 }) {
   const [drafts, setDrafts] = useState<Draft[]>(() => vars.map(toDraft));
@@ -65,6 +66,12 @@ export function EnvVarEditor({
   const [importing, setImporting] = useState(false);
   /** key awaiting a production delete confirmation */
   const [deleting, setDeleting] = useState<string | null>(null);
+  /**
+   * The deploy was accepted for the values on screen. The banner hides at once
+   * rather than waiting on a refetch — a repository app builds first, so the
+   * server-side flag can lag the click — and comes back on the next save.
+   */
+  const [deployStarted, setDeployStarted] = useState(false);
   const put = usePutAppVars();
   const remove = useDeleteAppVar();
 
@@ -76,6 +83,7 @@ export function EnvVarEditor({
   useEffect(() => {
     setDrafts(vars.map(toDraft));
     setReveal({});
+    setDeployStarted(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature]);
 
@@ -179,13 +187,13 @@ export function EnvVarEditor({
 
   return (
     <div className="space-y-4">
-      {pendingRestart && (
+      {pendingRestart && !deployStarted && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warn/12 p-3">
           <div className="flex items-center gap-2 text-xs text-warn">
             <AlertCircle className="h-3.5 w-3.5" />
             Saved, but not running yet — {environment.name} still uses the values from its last deploy.
           </div>
-          <Button size="xs" disabled={deploying} onClick={onDeploy}>
+          <Button size="xs" disabled={deploying} onClick={() => onDeploy(() => setDeployStarted(true))}>
             {deploying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Rocket className="h-3.5 w-3.5" />}
             Deploy now
           </Button>

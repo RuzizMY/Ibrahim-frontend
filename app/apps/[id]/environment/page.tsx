@@ -52,12 +52,15 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
   const environment = environments.find((e) => e.id === selectedEnvId) ?? null;
   const varsQuery = useAppVars(id, selectedEnvId);
 
-  const deploy = () => {
+  const deploy = (onStarted?: () => void) => {
     if (!environment) return;
     deployM.mutate(
       { id, body: { environmentId: environment.id } },
       {
-        onSuccess: () => toast.success(`Deploying to ${environment.name}`),
+        onSuccess: () => {
+          onStarted?.();
+          toast.success(`Deploying to ${environment.name} — follow it under Deployments`);
+        },
         onError: (err) => toast.error(isApiError(err) ? err.message : "Deploy failed to start"),
       },
     );
