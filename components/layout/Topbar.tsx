@@ -45,9 +45,9 @@ export function Topbar() {
 
   const handleLogout = async () => {
     const { redirectUrl } = await logout.mutateAsync();
-    // an SSO session also has to end at the provider, or "Sign in" signs straight back in
-    if (redirectUrl) window.location.assign(redirectUrl);
-    else router.replace("/login");
+    // An SSO session also has to end at the provider, or "Sign in" signs straight
+    // back in. `signedOut` keeps an auto-login page from doing exactly that.
+    window.location.assign(redirectUrl ?? "/login?signedOut=1");
   };
 
   return (

@@ -291,6 +291,13 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
                       Rule
                     </Button>
                   </div>
+                  <p className="text-[11px] text-fg-subtle">
+                    Each environment&apos;s branch is added here for you and kept in step — change those on{" "}
+                    <Link href={`/apps/${id}/environment`} className="text-foreground hover:underline">
+                      Environment
+                    </Link>
+                    . Add a rule here only for an environment that is not one of this app&apos;s.
+                  </p>
                   {branchRules.length === 0 && (
                     <p className="text-[11px] text-fg-subtle">
                       No rules — only the default branch builds.

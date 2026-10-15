@@ -39,6 +39,7 @@ import { toast } from "@/components/api/toast";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { BranchPicker, DEFAULT_BRANCH } from "@/components/apps/BranchPicker";
+import { CommitLine } from "@/components/apps/CommitLine";
 import { ApprovalBanner } from "@/components/apps/ApprovalBanner";
 import { LatestChanges } from "@/components/apps/LatestChanges";
 import { DeployTimeline, PhaseBadge, isInFlight } from "@/components/apps/DeployTimeline";
@@ -73,6 +74,8 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
   // which is what makes the server's own default (the project's default branch)
   // reachable from the picker instead of being shadowed by it.
   const [branch, setBranch] = useState<string>(DEFAULT_BRANCH);
+  // which environment "Latest changes" lists and deploys into; production until picked
+  const [changesEnvId, setChangesEnvId] = useState<string | undefined>(undefined);
   const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
   const appQuery = useApplication(id);
   const deploymentsQuery = useApplicationDeployments(id, 25);
@@ -110,11 +113,15 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
 
   // no argument = the app's production environment, which is the whole point of
   // the button; an explicit id deploys one environment from its own row
-  const deploy = (envId?: string, sha?: string) => {
+  const deploy = (envId?: string, sha?: string, shaBranch?: string | null) => {
     setEnvironmentId(envId);
-    // a commit deploys itself: sending a branch beside a sha would only mislabel
-    // the build when the two disagree
-    const ref = sha ? { sha } : branch !== DEFAULT_BRANCH ? { branch } : {};
+    // a commit deploys itself; its branch rides along only when it is the one
+    // the commit was listed from, so the build is labelled with where it came from
+    const ref = sha
+      ? { sha, ...(shaBranch ? { branch: shaBranch } : {}) }
+      : branch !== DEFAULT_BRANCH
+        ? { branch }
+        : {};
     deployM.mutate(
       { id, body: { ...(envId ? { environmentId: envId } : {}), ...ref } },
       {
@@ -265,11 +272,14 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                     <div className="truncate text-xs text-foreground">{app.repo.repo}</div>
                     <Meta
                       className="block truncate"
-                      parts={[
-                        branch === DEFAULT_BRANCH ? app.repo.defaultBranch : branch,
-                        app.repo.framework,
-                      ]}
+                      parts={[`${app.repo.defaultBranch} (default)`, app.repo.framework]}
                     />
+                    {branch !== DEFAULT_BRANCH && (
+                      <div className="flex items-center gap-1 text-[11px] text-fg-subtle">
+                        <GitBranch className="size-3" />
+                        next deploy builds <span className="truncate text-foreground">{branch}</span>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <p className="text-xs text-muted-foreground">
@@ -291,9 +301,16 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                   {liveProduction ? (
                     <div className="flex items-center gap-2">
                       <StatusDot status="ok" />
-                      <span className="truncate tabular-nums text-xs text-foreground">
-                        {liveProduction.commitSha ? liveProduction.commitSha.slice(0, 7) : liveProduction.version}
-                      </span>
+                      {liveProduction.commitSha ? (
+                        <CommitLine
+                          branch={liveProduction.branch}
+                          sha={liveProduction.commitSha}
+                          message={liveProduction.commitMessage}
+                          className="text-xs"
+                        />
+                      ) : (
+                        <span className="truncate tabular-nums text-xs text-foreground">{liveProduction.version}</span>
+                      )}
                     </div>
                   ) : (
                     <p className="text-xs text-muted-foreground">No healthy production deployment in recent history.</p>
@@ -374,13 +391,22 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
             </Frame>
 
             {/* A7 §12 — what changed, and whether it is live */}
-            <LatestChanges
-              appId={app.id}
-              environmentId={app.environments?.find((e) => e.slot === "production")?.id}
-              liveSha={liveProduction?.commitSha}
-              onDeploy={(sha) => deploy(undefined, sha)}
-              deploying={busy}
-            />
+            {(() => {
+              const changesEnv =
+                environments.find((e) => e.id === changesEnvId) ?? deployEnvironment ?? undefined;
+              return (
+                <LatestChanges
+                  appId={app.id}
+                  environmentId={changesEnv?.id}
+                  environments={environments}
+                  onEnvironmentChange={setChangesEnvId}
+                  branch={branch !== DEFAULT_BRANCH ? branch : undefined}
+                  liveSha={changesEnv ? live.get(changesEnv.slot)?.commitSha : undefined}
+                  onDeploy={(sha, shaBranch) => deploy(changesEnv?.id, sha, shaBranch)}
+                  deploying={busy}
+                />
+              );
+            })()}
 
             {/* Recent deployments — read straight off the shipped deployments table */}
             <Frame
@@ -405,12 +431,16 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                       <StatusPill status={statusTone(d.status)} className="w-[74px] justify-center">
                         {d.status.replace(/_/g, " ")}
                       </StatusPill>
-                      <span className="truncate tabular-nums text-foreground">{d.version}</span>
-                      <span className="hidden text-fg-subtle sm:inline">{d.environment}</span>
+                      <span className="shrink-0 text-fg-subtle">{d.environment}</span>
+                      {d.commitSha || d.branch ? (
+                        <CommitLine branch={d.branch} sha={d.commitSha} message={d.commitMessage} className="flex-1" />
+                      ) : (
+                        <span className="min-w-0 flex-1 truncate tabular-nums text-foreground">{d.version}</span>
+                      )}
                       {live.get(d.environment)?.id === d.id && (
                         <StatusPill status="ok">live · {d.environment}</StatusPill>
                       )}
-                      <span className="ml-auto whitespace-nowrap tabular-nums text-[11px] text-fg-subtle">
+                      <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums text-[11px] text-fg-subtle">
                         {new Date(d.createdAt).toLocaleString()}
                       </span>
                     </li>

@@ -87,6 +87,10 @@ export interface Deployment {
   releaseId?: string | null;
   version: string;
   commitSha: string;
+  /** read from the release / the build that produced it — null for a rollback or a manual version */
+  branch?: string | null;
+  commitMessage?: string | null;
+  runNumber?: number | null;
   status: DeploymentStatus;
   strategy: Strategy;
   triggeredBy: unknown;

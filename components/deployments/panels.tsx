@@ -145,7 +145,6 @@ const DEPLOYMENT_STATUSES: DeploymentStatus[] = [
   "rolled_back",
   "failed",
 ];
-const STRATEGIES: Strategy[] = ["rolling", "blue_green", "canary"];
 const TARGET_TYPES: TargetType[] = [
   "kubernetes",
   "docker_swarm",

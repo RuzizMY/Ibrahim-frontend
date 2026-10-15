@@ -84,7 +84,7 @@ const SQL_TYPES: SqlType[] = [
   "timestamp", "uuid", "jsonb", "decimal",
 ];
 
-const PAGE_SIZES = [10, 25, 50, 100, 200];
+const PAGE_SIZES = [10, 25, 50, 100, 200, 500];
 
 /** Map a SQL column type onto the neutral FieldType the filter compilers use. */
 function toFieldType(t: SqlType): FieldType {

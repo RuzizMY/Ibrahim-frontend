@@ -23,6 +23,7 @@ import type { LucideIcon } from "lucide-react";
 import { CanaryStrip } from "@/components/apps/CanaryStrip";
 import { StatusDot, StatusPill, type Status } from "@/components/ops";
 import { cn } from "@/lib/utils";
+import { CommitLine } from "./CommitLine";
 import type {
   AppDeployEvent,
   AppEventPhase,
@@ -104,8 +105,11 @@ function EventRow({ event, last }: { event: AppDeployEvent; last: boolean }) {
           {dur && <span className="tabular-nums text-[11px] text-fg-subtle">{dur}</span>}
           <span className="ml-auto tabular-nums text-[11px] text-fg-subtle">{clockTime(event.at)}</span>
         </div>
-        {typeof event.data?.sha === "string" && (
-          <div className="tabular-nums text-[11px] text-fg-subtle">{String(event.data.sha).slice(0, 7)}</div>
+        {(typeof event.data?.sha === "string" || typeof event.data?.branch === "string") && (
+          <CommitLine
+            branch={typeof event.data?.branch === "string" ? event.data.branch : null}
+            sha={typeof event.data?.sha === "string" ? event.data.sha : null}
+          />
         )}
       </div>
     </div>

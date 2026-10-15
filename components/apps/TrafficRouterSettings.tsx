@@ -159,8 +159,13 @@ export function TrafficRouterSettings({
   const cloudAccountsQuery = useCloudAccounts({ limit: 100 });
   const awsAccounts = (cloudAccountsQuery.data?.items ?? []).filter((account) => account.provider === "aws");
   const router = value ?? defaultRouter(targetType);
-  const selected = OPTIONS.find((option) => option.strategy === router.strategy && option.type === router.type)
-    ?? (router.strategy === "gradual" ? OPTIONS[2]! : OPTIONS[0]!);
+  // Who splits the traffic depends on the target: a Kubernetes cluster weights
+  // its own ingress, anything else needs an AWS load balancer in front of it.
+  const options = targetType === "kubernetes" ? OPTIONS.map((option) => option.strategy === "gradual"
+    ? { ...option, type: "kubernetes_ingress" as const, detail: "Send a small share of traffic to the new version through the cluster's ingress, then promote it." }
+    : option) : OPTIONS;
+  const selected = options.find((option) => option.strategy === router.strategy && option.type === router.type)
+    ?? (router.strategy === "gradual" ? options[2]! : options[0]!);
 
   const setRouter = (patch: Partial<TrafficRouterConfig>) => onChange({ ...router, ...patch });
 
@@ -174,7 +179,8 @@ export function TrafficRouterSettings({
     if (option.strategy === "gradual") {
       next.preset = router.preset ?? "5-25-50-100";
       next.autoRollback = router.autoRollback ?? true;
-      next.aws = router.aws ?? {};
+      if (option.type === "aws_alb") next.aws = router.aws ?? {};
+      else delete next.aws;
     }
     if (option.strategy !== "gradual") {
       delete next.preset;
@@ -241,7 +247,7 @@ export function TrafficRouterSettings({
       </div>
 
       <div className="grid gap-2 sm:grid-cols-3">
-        {OPTIONS.map((option) => {
+        {options.map((option) => {
           const Icon = option.icon;
           const active = selected.strategy === option.strategy && selected.type === option.type;
           return (
@@ -317,6 +323,15 @@ export function TrafficRouterSettings({
             </div>
           </div>
 
+          {router.type === "kubernetes_ingress" && (
+            <p className="text-[11px] text-fg-subtle">
+              The cluster&apos;s ingress (ingress-nginx or Traefik, detected when the target is tested) shifts the
+              weight at each step. The service needs a canary Ingress or Traefik weighted service; without one the
+              weight is approximated by replica count and the deploy log says so.
+            </p>
+          )}
+
+          {router.type === "aws_alb" && (
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-xs font-medium text-foreground">
               <Cloud className="size-3.5 text-fg-subtle" />
@@ -476,6 +491,7 @@ export function TrafficRouterSettings({
               </p>
             )}
           </div>
+          )}
         </div>
       )}
     </div>

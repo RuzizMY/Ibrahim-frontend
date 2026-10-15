@@ -49,15 +49,18 @@ export function useRegister() {
   });
 }
 
+/**
+ * Signs out. The caller must then LEAVE with a full page load (`redirectUrl`, or
+ * `/login?signedOut=1`), and nothing in memory is cleared here on purpose: the page
+ * load drops it all, while clearing the session first lets the signed-out guard
+ * route to a bare `/login` — where auto-login sends the browser back to the
+ * identity provider before its session has been ended, signing straight back in.
+ */
 export function useLogout() {
-  const qc = useQueryClient();
-  const clear = useAuthStore((s) => s.clear);
   return useMutation({
     mutationFn: () => api.auth.logout(),
-    onSuccess: () => {
-      clear();
-      qc.clear();
-    },
+    // the one thing that outlives a page load: the remembered workspace choice
+    onSuccess: () => useAuthStore.persist.clearStorage(),
   });
 }
 

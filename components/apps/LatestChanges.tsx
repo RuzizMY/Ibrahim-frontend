@@ -6,9 +6,11 @@
 // whether it made it out. Branches, diffs and pull requests stay under Advanced;
 // this list answers "is my change live yet" and nothing else.
 
-import { GitCommit, Rocket, ScrollText } from "lucide-react";
+import { GitBranch, GitCommit, Rocket, ScrollText } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { AppEnvironment } from "@/lib/api/endpoints/applications";
 import { Meta, Pill, StatusPill, Widget, statusBgClass, statusTone } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { useAppChanges } from "@/hooks/api/useApplications";
@@ -39,25 +41,60 @@ const relative = (iso: string | null): string => {
 export function LatestChanges({
   appId,
   environmentId,
+  environments,
+  onEnvironmentChange,
+  branch,
   onDeploy,
   deploying,
   liveSha,
 }: {
   appId: string;
   environmentId?: string;
+  /** offered as a picker when there is more than one */
+  environments?: AppEnvironment[];
+  onEnvironmentChange?: (environmentId: string) => void;
+  /** a branch picked to deploy — listed instead of the environment's own */
+  branch?: string;
   /** the commit this environment is serving right now, when the caller knows it */
   liveSha?: string | null;
-  onDeploy?: (sha: string) => void;
+  /** the branch is the one the server listed, so the build is labelled with it */
+  onDeploy?: (sha: string, branch: string | null) => void;
   deploying?: boolean;
 }) {
-  const query = useAppChanges(appId, { environmentId, limit: 8 });
+  const query = useAppChanges(appId, { environmentId, limit: 8, ...(branch ? { branch } : {}) });
   const items = query.data?.items ?? [];
+  const listedBranch = query.data?.branch ?? null;
+  const environment = environments?.find((e) => e.id === environmentId) ?? null;
 
   return (
     <Widget title="Latest changes" icon={<GitCommit />} meta={items.length > 0 ? `${items.length} commits` : undefined}>
-      <p className="-mt-2 mb-2 text-[11px] text-fg-subtle">
-        Commits on this environment&apos;s branch, and how far each one got
-      </p>
+      <div className="-mt-2 mb-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="flex min-w-0 items-center gap-1 text-[11px] text-fg-subtle">
+          {listedBranch ? (
+            <>
+              Commits on <GitBranch className="size-3" />
+              <span className="text-foreground">{listedBranch}</span>
+              {branch ? " (picked above)" : ""}, and how far each one got
+            </>
+          ) : (
+            <>Commits on this environment&apos;s branch, and how far each one got</>
+          )}
+        </p>
+        {environments && environments.length > 1 && onEnvironmentChange && (
+          <Select value={environmentId ?? ""} onValueChange={(v) => v && onEnvironmentChange(v)}>
+            <SelectTrigger size="sm" className="w-[160px]">
+              <SelectValue>{environment ? `Deploy to ${environment.name}` : "Environment"}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {environments.map((env) => (
+                <SelectItem key={env.id} value={env.id}>
+                  {env.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      </div>
         <QueryState
           isLoading={query.isLoading}
           isError={query.isError}
@@ -116,7 +153,7 @@ export function LatestChanges({
                     </Button>
                   )}
                   {onDeploy && (
-                    <Button variant="outline" size="xs" disabled={deploying} onClick={() => onDeploy(change.sha)}>
+                    <Button variant="outline" size="xs" disabled={deploying} onClick={() => onDeploy(change.sha, listedBranch)}>
                       <Rocket className="size-3.5" />
                       Deploy this
                     </Button>

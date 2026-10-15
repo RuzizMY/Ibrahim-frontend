@@ -44,7 +44,7 @@ interface ChartPoint {
   hits: number;
 }
 
-const PAGE_SIZES = [25, 50, 100, 200];
+const PAGE_SIZES = [25, 50, 100, 200, 500];
 
 // Time range presets. `from: null` = no range filter at all — the same default
 // the Console tab uses (`{"query":{"match_all":{}}}`), so every tab starts from

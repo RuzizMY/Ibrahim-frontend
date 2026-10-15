@@ -55,6 +55,8 @@ export interface PipelineRun {
   number: number;
   trigger: unknown;
   commit: unknown;
+  /** environment slot a manual deploy named for this run; null = the definition decides */
+  environment?: string | null;
   status: PipelineRunStatus;
   jobs: unknown[];
   startedAt: string | null;

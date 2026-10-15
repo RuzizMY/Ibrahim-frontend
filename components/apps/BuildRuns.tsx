@@ -48,6 +48,7 @@ import type { PipelineRun, PipelineRunStatus } from "@/lib/api/endpoints/pipelin
 import { useLayoutStore } from "@/lib/store";
 import { useAuthStore } from "@/lib/auth-store";
 import { cn } from "@/lib/utils";
+import { CommitLine, runCommit } from "./CommitLine";
 
 // ─── Display helpers ──────────────────────────────────────────────────────────
 
@@ -156,7 +157,23 @@ export function RunDetailPanel({ run }: { run: PipelineRun }) {
           <div className="text-[11px] text-fg-subtle">Status</div>
           <RunStatusBadge status={run.status} className="mt-0.5" />
         </div>
+        {run.environment && (
+          <div>
+            <div className="text-[11px] text-fg-subtle">Deploys to</div>
+            <div className="text-foreground">{run.environment}</div>
+          </div>
+        )}
       </div>
+
+      {(() => {
+        const c = runCommit(run.commit);
+        return c ? (
+          <div className="rounded-md border border-border bg-elev-2 px-3 py-2">
+            <div className="mb-1 text-[11px] text-fg-subtle">Commit</div>
+            <CommitLine branch={c.branch} sha={c.sha} message={c.message} />
+          </div>
+        ) : null;
+      })()}
 
       <div className="flex gap-2">
         <Button
@@ -427,6 +444,7 @@ export function BuildRuns({
               <TableRow className="border-b border-border text-left text-[11px] text-fg-subtle hover:bg-transparent">
                 <TableHead className="h-8 px-3 font-normal text-fg-subtle sm:px-4">status</TableHead>
                 <TableHead className="h-8 px-3 font-normal text-fg-subtle sm:px-4">build</TableHead>
+                <TableHead className="h-8 px-3 font-normal text-fg-subtle sm:px-4">commit</TableHead>
                 <TableHead className="h-8 px-3 text-right font-normal text-fg-subtle sm:px-4">duration</TableHead>
                 <TableHead className="h-8 px-3 text-right font-normal text-fg-subtle sm:px-4">created</TableHead>
               </TableRow>
@@ -443,6 +461,19 @@ export function BuildRuns({
                   </TableCell>
                   <TableCell className="px-3 py-2 sm:px-4">
                     <span className="tabular-nums text-foreground">#{run.number}</span>
+                    {run.environment && (
+                      <span className="ml-2 text-[11px] text-fg-subtle">→ {run.environment}</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="max-w-0 w-full px-3 py-2 sm:px-4">
+                    {(() => {
+                      const c = runCommit(run.commit);
+                      return c ? (
+                        <CommitLine branch={c.branch} sha={c.sha} message={c.message} />
+                      ) : (
+                        <span className="text-[11px] text-fg-subtle">resolving…</span>
+                      );
+                    })()}
                   </TableCell>
                   <TableCell className="px-3 py-2 text-right tabular-nums text-muted-foreground sm:px-4">
                     {formatDuration(run.durationMs)}

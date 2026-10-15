@@ -39,6 +39,7 @@ import type { AppEventPhase } from "@/lib/api/endpoints/applications";
 import { useAuthStore } from "@/lib/auth-store";
 import { liveByEnvironment } from "@/lib/app-live";
 import { cn } from "@/lib/utils";
+import { CommitLine } from "@/components/apps/CommitLine";
 
 export default function ApplicationDeploymentsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -169,9 +170,10 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
                         {isCurrent && <StatusPill status="ok">live · {d.environment}</StatusPill>}
                         <PhaseBadge phase={(d as Deployment & { phase: AppEventPhase }).phase} />
                       </p>
-                      <p className="mt-0.5 truncate tabular-nums text-[11px] text-fg-subtle">
-                        {new Date(d.createdAt).toLocaleString()}
-                      </p>
+                      <div className="mt-0.5 flex min-w-0 items-center gap-3 text-[11px] text-fg-subtle">
+                        <span className="shrink-0 tabular-nums">{new Date(d.createdAt).toLocaleString()}</span>
+                        <CommitLine branch={d.branch} sha={d.commitSha} message={d.commitMessage} />
+                      </div>
                     </div>
                     <div className="flex max-w-full shrink-0 flex-wrap items-center gap-3 text-xs">
                       {failureByDeployment.has(d.id) && (
@@ -212,6 +214,8 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
             />
             <Detail label="Version / image tag" value={current.version} mono />
             <Detail label="Commit" value={current.commitSha ? current.commitSha.slice(0, 12) : "—"} mono />
+            <Detail label="Branch" value={current.branch ?? "—"} />
+            {current.commitMessage && <Detail label="Commit message" value={current.commitMessage.split("\n")[0]} />}
             <Detail label="Strategy" value={current.strategy} />
           </dl>
           {app?.projectId && (

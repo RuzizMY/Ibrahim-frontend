@@ -1140,8 +1140,8 @@ export const applications = {
       post<TemplateSwitchResult>(`/applications/${id}/pipeline/template`, { body }),
   },
   /** A7 §12 — commits on the environment's branch with their pipeline stages. */
-  changes: (id: string, query?: { environmentId?: string; limit?: number }) =>
-    get<{ items: AppChange[] }>(`/applications/${id}/changes`, { query }),
+  changes: (id: string, query?: { environmentId?: string; limit?: number; branch?: string }) =>
+    get<{ branch?: string | null; items: AppChange[] }>(`/applications/${id}/changes`, { query }),
   /** A7 §11 — release approvals for gated environments. */
   approvals: {
     list: (id: string, limit?: number) =>

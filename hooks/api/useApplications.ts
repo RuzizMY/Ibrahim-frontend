@@ -539,7 +539,7 @@ export function useSwitchTemplate() {
 
 export function useAppChanges(
   id: string | null | undefined,
-  query?: { environmentId?: string; limit?: number },
+  query?: { environmentId?: string; limit?: number; branch?: string },
 ) {
   return useQuery({
     queryKey: queryKeys.applicationChanges(id ?? "", query),
@@ -582,7 +582,11 @@ export function useCreateAppEnvironment() {
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: CreateEnvironmentInput }) =>
       api.applications.environments.create(id, body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT });
+      // the server re-syncs the project's branch rules from the environments
+      qc.invalidateQueries({ queryKey: ["projects"] });
+    },
   });
 }
 
@@ -591,7 +595,11 @@ export function useUpdateAppEnvironment() {
   return useMutation({
     mutationFn: ({ id, envId, body }: { id: string; envId: string; body: UpdateEnvironmentInput }) =>
       api.applications.environments.update(id, envId, body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT });
+      // the server re-syncs the project's branch rules from the environments
+      qc.invalidateQueries({ queryKey: ["projects"] });
+    },
   });
 }
 
@@ -600,6 +608,10 @@ export function useDeleteAppEnvironment() {
   return useMutation({
     mutationFn: ({ id, envId }: { id: string; envId: string }) =>
       api.applications.environments.remove(id, envId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT });
+      // the server re-syncs the project's branch rules from the environments
+      qc.invalidateQueries({ queryKey: ["projects"] });
+    },
   });
 }
