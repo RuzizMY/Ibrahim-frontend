@@ -43,6 +43,8 @@ export interface AppDetected {
   /** folder the image is built from, repository-relative; "" is the whole checkout */
   dockerContext?: string;
   nodeVersion?: string | null;
+  /** Next.js only: next.config sets `output: 'standalone'`, so the build assembles that server and it is what runs */
+  nextStandalone?: boolean;
   /** the JDK major the build declares (`17`, `21`), for a java stack */
   javaVersion?: string | null;
   /** the build tool the detected commands use, for a java stack */
@@ -1051,7 +1053,7 @@ export const applications = {
    * The script a runtime + recipe would generate. Pure; writes nothing.
    * `recipe` is the one the config means when it names none.
    */
-  runtimeScript: (body: { slug: string; config: AppConfig }) =>
+  runtimeScript: (body: { slug: string; config: AppConfig; detected?: Pick<AppDetected, "framework" | "nextStandalone"> }) =>
     post<{ script: string; recipe?: ScriptRecipe }>("/applications/runtime-script", { body }),
   deployments: (id: string, limit?: number) =>
     get<{ items: (Deployment & { phase: AppEventPhase })[] }>(`/applications/${id}/deployments`, {

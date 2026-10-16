@@ -960,6 +960,7 @@ export default function NewApplicationPage() {
                     installCommand: installCommand.trim() || null,
                     port: port.trim() ? Number(port) : null,
                     pythonVersion: pythonVersion || null,
+                    detected: detection ?? undefined,
                   }}
                   value={{ targetId, config: placement }}
                   onChange={(next) => {

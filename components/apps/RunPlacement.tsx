@@ -29,7 +29,7 @@ import { DeployTargetPicker } from "@/components/apps/DeployTargetPicker";
 import { useRuntimeCatalog } from "@/hooks/api/useApplications";
 import { useDeployTargets } from "@/hooks/api/useDeployments";
 import { api } from "@/lib/api";
-import type { AppConfig, AppRuntime, ScriptRecipe } from "@/lib/api/endpoints/applications";
+import type { AppConfig, AppDetected, AppRuntime, ScriptRecipe } from "@/lib/api/endpoints/applications";
 import { cn } from "@/lib/utils";
 
 export interface RunPlacementValue {
@@ -42,7 +42,10 @@ export interface RunPlacementValue {
  * is written FROM. Without it the preview is a script for `npm start` on 3000
  * whatever the application is.
  */
-export type RunPlacementApp = Pick<AppConfig, "startCommand" | "installCommand" | "port" | "pythonVersion">;
+export type RunPlacementApp = Pick<AppConfig, "startCommand" | "installCommand" | "port" | "pythonVersion"> & {
+  /** a Next standalone build changes what the script starts and installs */
+  detected?: Pick<AppDetected, "framework" | "nextStandalone">;
+};
 
 export function RunPlacement({
   slug,
@@ -210,6 +213,8 @@ function ScriptRuntimeFields({
   const edited = typeof value.config.deployScript === "string";
   const { installDir } = value.config;
   const { startCommand, installCommand, port, pythonVersion } = app ?? {};
+  const framework = app?.detected?.framework ?? null;
+  const nextStandalone = app?.detected?.nextStandalone ?? false;
 
   // only the newest answer counts — a slow reply to an older keystroke must not
   // overwrite the preview for what is on screen now
@@ -231,6 +236,7 @@ function ScriptRuntimeFields({
             runtime: "script",
             scriptRecipe: chosen,
           },
+          detected: { framework, nextStandalone },
         })
         .then((res) => {
           if (ticket === latest.current) setPreview({ script: res.script, recipe: res.recipe ?? chosen ?? null });
@@ -242,7 +248,7 @@ function ScriptRuntimeFields({
         });
     }, 300);
     return () => clearTimeout(timer);
-  }, [slug, chosen, startCommand, installCommand, port, pythonVersion, installDir]);
+  }, [slug, chosen, startCommand, installCommand, port, pythonVersion, installDir, framework, nextStandalone]);
 
   const pick = (next: ScriptRecipe) => {
     // `custom` generates nothing on purpose — a script somebody did not ask for
