@@ -166,6 +166,10 @@ export const COMMAND_ACTIONS = [
   "docker-restart",
   "docker-stop",
   "docker-start",
+  /** reclaim disk: unused images + build cache older than N hours */
+  "docker-prune",
+  /** json-file log rotation in /etc/docker/daemon.json */
+  "docker-log-config",
   "pm2-restart",
   "pm2-stop",
   "run-script",

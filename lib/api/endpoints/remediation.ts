@@ -12,6 +12,7 @@ import type { CommandAction } from "./infra";
 export type RemediationTrigger =
   | { kind: "alert"; alertRuleId: string; on: "fired" | "resolved" }
   | { kind: "metric"; condition: Record<string, unknown> }
+  | { kind: "schedule"; cron: string; timezone: string }
   | { kind: "manual" };
 
 export type RemediationTarget =

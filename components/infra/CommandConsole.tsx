@@ -59,6 +59,13 @@ const FIELDS: Partial<Record<CommandAction, Field[]>> = {
   "docker-restart": [{ name: "container", label: "Container", kind: "text", placeholder: "web" }],
   "docker-stop": [{ name: "container", label: "Container", kind: "text", placeholder: "web" }],
   "docker-start": [{ name: "container", label: "Container", kind: "text", placeholder: "web" }],
+  "docker-prune": [
+    { name: "olderThanHours", label: "Older than (hours)", kind: "number", placeholder: "168", hint: "unused images + build cache only" },
+  ],
+  "docker-log-config": [
+    { name: "maxSize", label: "Max size per file", kind: "text", placeholder: "50m" },
+    { name: "maxFile", label: "Files kept", kind: "number", placeholder: "3", hint: "applies after a dockerd restart, to new containers" },
+  ],
   "pm2-restart": [{ name: "process", label: "Process", kind: "text", placeholder: "api" }],
   "pm2-stop": [{ name: "process", label: "Process", kind: "text", placeholder: "api" }],
   "run-script": [

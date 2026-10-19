@@ -87,6 +87,8 @@ const STEP_ACTIONS: Exclude<CommandAction, "logs">[] = [
   "docker-restart",
   "docker-stop",
   "docker-start",
+  "docker-prune",
+  "docker-log-config",
   "pm2-restart",
   "pm2-stop",
   "run-script",
@@ -635,7 +637,8 @@ export function PolicyForm({ policy }: { policy?: RemediationPolicy | null }) {
         title="Trigger"
         help={
           <>
-            What starts a run. `manual` policies only run from the Run button.
+            What starts a run. `schedule` runs on every cron tick, no condition;
+            `manual` policies only run from the Run button.
           </>
         }
         className="grid gap-3 md:grid-cols-3"
@@ -649,6 +652,8 @@ export function PolicyForm({ policy }: { policy?: RemediationPolicy | null }) {
                   setTrigger({ kind: "alert", alertRuleId: "", on: "fired" });
                 else if (v === "metric")
                   setTrigger({ kind: "metric", condition: {} });
+                else if (v === "schedule")
+                  setTrigger({ kind: "schedule", cron: "0 3 * * *", timezone: "UTC" });
                 else setTrigger({ kind: "manual" });
               }}
             >
@@ -657,6 +662,7 @@ export function PolicyForm({ policy }: { policy?: RemediationPolicy | null }) {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="alert">When an alert rule fires</SelectItem>
+                <SelectItem value="schedule">On a schedule (cron)</SelectItem>
                 <SelectItem value="manual">Manual only</SelectItem>
               </SelectContent>
             </Select>
@@ -702,6 +708,27 @@ export function PolicyForm({ policy }: { policy?: RemediationPolicy | null }) {
                     <SelectItem value="resolved">resolved</SelectItem>
                   </SelectContent>
                 </Select>
+              </div>
+            </>
+          )}
+          {trigger.kind === "schedule" && (
+            <>
+              <div className="space-y-1.5">
+                <Label className={lblCls}>Cron</Label>
+                <Input
+                  className="font-mono"
+                  value={trigger.cron}
+                  onChange={(e) => setTrigger({ ...trigger, cron: e.target.value })}
+                  placeholder="0 3 * * *"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className={lblCls}>Timezone</Label>
+                <Input
+                  value={trigger.timezone}
+                  onChange={(e) => setTrigger({ ...trigger, timezone: e.target.value })}
+                  placeholder="Asia/Kuala_Lumpur"
+                />
               </div>
             </>
           )}
