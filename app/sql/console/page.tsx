@@ -16,6 +16,8 @@ import {
   Save,
   FilePlus2,
   ChevronDown,
+  Pencil,
+  Undo2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,7 +46,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { api, isApiError } from "@/lib/api";
-import { useDataSources } from "@/hooks/api/useDataSources";
+import { useDataSources, useSqlSchemas, useSqlTable } from "@/hooks/api/useDataSources";
 import {
   useCreateSqlScript,
   useDeleteSqlScript,
@@ -52,6 +54,7 @@ import {
   useUpdateSqlScript,
 } from "@/hooks/api/useSqlScripts";
 import type { SqlScript } from "@/lib/api/endpoints/sql-scripts";
+import type { SqlStatement } from "@/lib/api/endpoints/query";
 import {
   ScriptLibrary,
   ScriptSaveDialog,
@@ -63,7 +66,14 @@ import { cn } from "@/lib/utils";
 import { splitStatements, statementAt, statementLabel } from "@/lib/sql-statements";
 import { toast } from "@/components/api/toast";
 import { downloadCsv, openInSheet as openSheetTab } from "@/lib/sheet-export";
-import { READONLY_SQL_ENGINES, isSqlConsoleType, isSqlSourceType } from "@/lib/sql-introspect";
+import {
+  READONLY_SQL_ENGINES,
+  isSqlConsoleType,
+  isSqlSourceType,
+  parseSqlColumns,
+  parseSqlSchemas,
+  sqlDialectOf,
+} from "@/lib/sql-introspect";
 import { LAB_ENGINES, LAB_TYPE_LABEL, labEngineOf } from "@/lib/query-labs";
 import { EsConsole } from "@/components/elasticsearch/EsConsole";
 import { QueryHelpButton } from "@/components/query-help/QueryHelpButton";
@@ -163,47 +173,69 @@ function sampleFor(type: string | null | undefined): string {
   return (engine && ENGINE_SAMPLES[engine]) || SAMPLE;
 }
 
-// ── Row edit helpers (build UPDATE for the details drawer) ──────────────────
-
-function quoteIdent(name: string, sourceType?: string | null): string {
-  if (sourceType === "mysql") return "`" + name.replace(/`/g, "``") + "`";
-  return '"' + name.replace(/"/g, '""') + '"';
-}
+// ── Row edit helpers ────────────────────────────────────────────────────────
+// An edit is saved through the row-editor route (`/query/sql/:id/mutate`), the
+// same one SQL Discover uses: the execute route runs inside a read-only
+// transaction, so an UPDATE sent there can never succeed.
 
 const isScalar = (v: unknown) =>
   v === null || v === undefined || ["string", "number", "boolean"].includes(typeof v);
 
-/** SET literal: type the new string against the original value's JS type. */
-function setLit(newVal: string, orig: unknown): string {
-  if (newVal === "") return "NULL";
-  if (typeof orig === "number" && /^-?\d+(\.\d+)?$/.test(newVal.trim())) return newVal.trim();
+/** The typed text, given back as the original value's JS type. Empty means NULL. */
+function typedValue(text: string, orig: unknown): unknown {
+  if (text === "") return null;
+  const t = text.trim();
+  if (typeof orig === "number" && t !== "" && Number.isFinite(Number(t))) return Number(t);
   if (typeof orig === "boolean") {
-    const b = newVal.trim().toLowerCase();
-    if (b === "true" || b === "false") return b.toUpperCase();
+    if (t.toLowerCase() === "true") return true;
+    if (t.toLowerCase() === "false") return false;
   }
-  return `'${newVal.replace(/'/g, "''")}'`;
+  return text;
 }
 
-/** WHERE literal for a known original value (used to target the exact row). */
-function whereLit(v: unknown): string {
-  if (typeof v === "number") return String(v);
-  if (typeof v === "boolean") return v ? "TRUE" : "FALSE";
-  return `'${String(v).replace(/'/g, "''")}'`;
+function stripLeadingComments(query: string): string {
+  let s = query.trimStart();
+  for (;;) {
+    if (s.startsWith("--") || s.startsWith("#")) {
+      const n = s.indexOf("\n");
+      s = n === -1 ? "" : s.slice(n + 1).trimStart();
+    } else if (s.startsWith("/*")) {
+      const e = s.indexOf("*/");
+      s = e === -1 ? "" : s.slice(e + 2).trimStart();
+    } else return s;
+  }
+}
+
+interface TableRef {
+  schema: string | null;
+  table: string;
+}
+
+const IDENT = String.raw`(?:"(?:[^"]|"")+"|\`(?:[^\`]|\`\`)+\`|[A-Za-z_][\w$]*)`;
+const FROM_RE = new RegExp(String.raw`\bfrom\s+(${IDENT})(?:\s*\.\s*(${IDENT}))?`, "i");
+
+/** A quoted identifier is taken as written; a bare one folds the way the engine folds it. */
+function identName(token: string, dialect: string | null | undefined): string {
+  if (token.startsWith('"')) return token.slice(1, -1).replace(/""/g, '"');
+  if (token.startsWith("`")) return token.slice(1, -1).replace(/``/g, "`");
+  return dialect === "mysql" ? token : token.toLowerCase();
 }
 
 /**
- * Detect the single source table for a plain SELECT, so the row drawer can
- * build an UPDATE. Returns the relation token verbatim (already qualified by
- * the user), or null when the query isn't a safely-updatable single-table SELECT.
+ * The one table a plain SELECT reads, so its rows can be edited. Null for
+ * anything whose rows do not map one-to-one onto a table row — a join, a
+ * union, a grouping, DISTINCT, or a subquery in FROM.
  */
-function detectTable(query: string): string | null {
-  const q = query.trim().replace(/;+\s*$/, "");
+function detectTable(query: string, dialect: string | null | undefined): TableRef | null {
+  const q = stripLeadingComments(query).trim().replace(/;+\s*$/, "");
   if (!/^select\b/i.test(q)) return null;
-  if (/\bjoin\b/i.test(q)) return null;
-  // Bail on multiple statements.
   if (q.includes(";")) return null;
-  const m = q.match(/\bfrom\s+([`"\w.]+)/i);
-  return m ? m[1] : null;
+  if (/\b(join|union|intersect|except|group\s+by|distinct)\b/i.test(q)) return null;
+  const m = q.match(FROM_RE);
+  if (!m) return null;
+  return m[2]
+    ? { schema: identName(m[1], dialect), table: identName(m[2], dialect) }
+    : { schema: null, table: identName(m[1], dialect) };
 }
 
 // ── Row details drawer (editable, Supabase-style) ───────────────────────────
@@ -212,6 +244,8 @@ function RowDrawer({
   fields,
   row,
   editable,
+  editableFields,
+  readOnlyReason,
   saving,
   onSave,
   onClose,
@@ -220,6 +254,9 @@ function RowDrawer({
   fields: string[];
   row: Record<string, unknown>;
   editable: boolean;
+  /** Columns of the backing table that are not its primary key. */
+  editableFields: Set<string>;
+  readOnlyReason: string | null;
   saving: boolean;
   onSave: (changes: Record<string, string>) => void;
   onClose: () => void;
@@ -232,14 +269,14 @@ function RowDrawer({
   const save = () => {
     const changes: Record<string, string> = {};
     for (const f of fields) {
-      if (!isScalar(row[f])) continue; // JSON/object columns are view-only
+      if (!isScalar(row[f]) || !editableFields.has(f)) continue; // JSON/object columns are view-only
       if (vals[f] !== fmtCell(row[f])) changes[f] = vals[f];
     }
     onSave(changes);
   };
 
   const dirtyCount = fields.filter(
-    (f) => isScalar(row[f]) && vals[f] !== fmtCell(row[f]),
+    (f) => isScalar(row[f]) && editableFields.has(f) && vals[f] !== fmtCell(row[f]),
   ).length;
 
   return (
@@ -247,14 +284,14 @@ function RowDrawer({
       {!editable && (
         <div className="mx-4 mt-4 flex items-start gap-2 rounded-md bg-warn/12 px-2.5 py-2 text-[11px] text-warn">
           <Lock className="mt-0.5 size-3.5 shrink-0" />
-          <span>Read-only — editing needs a single-table SELECT (no joins).</span>
+          <span>Read-only — {readOnlyReason ?? "this result can't be edited."}</span>
         </div>
       )}
       <ScrollArea className="flex-1 p-4">
         <div className="space-y-3">
           {fields.map((f) => {
             const obj = !isScalar(row[f]);
-            const locked = !editable || obj;
+            const locked = !editable || obj || !editableFields.has(f);
             return (
               <div key={f}>
                 <label className="mb-1 flex items-center gap-1.5 text-[11px] text-fg-subtle">
@@ -396,8 +433,84 @@ export default function SqlConsolePage() {
   useEffect(() => {
     setSql((current) => (STARTERS.has(current) ? sampleFor(dialect) : current));
   }, [dialect]);
-  // The table backing the *last run* query — enables row edits when detectable.
-  const editTable = useMemo(() => detectTable(ranQuery), [ranQuery]);
+  // The table backing the statement on screen — enables row edits when detectable.
+  const tableRef = useMemo(() => (canEdit ? detectTable(ranQuery, sqlDialectOf(dialect)) : null), [canEdit, ranQuery, dialect]);
+  // An unqualified table is looked up in the introspected schemas (public first),
+  // and its columns tell us the primary key an UPDATE can target.
+  const needSchemas = !!sourceId && !!tableRef && !tableRef.schema;
+  const schemasQuery = useSqlSchemas(sourceId, needSchemas);
+  const editSchema = useMemo(() => {
+    if (!tableRef) return null;
+    if (tableRef.schema) return tableRef.schema;
+    const holders = parseSqlSchemas(schemasQuery.data?.items ?? []).filter((sc) =>
+      sc.tables.some((t) => t.name === tableRef.table),
+    );
+    return (holders.find((sc) => sc.name === "public") ?? holders[0])?.name ?? null;
+  }, [tableRef, schemasQuery.data]);
+  const tableQuery = useSqlTable(sourceId, editSchema ?? "", tableRef?.table ?? "", !!sourceId && !!tableRef && !!editSchema);
+  const editTarget = useMemo(() => {
+    if (!tableRef || !editSchema || !tableQuery.data) return null;
+    const cols = parseSqlColumns(tableQuery.data);
+    return {
+      schema: editSchema,
+      table: tableRef.table,
+      columns: new Set(cols.map((c) => c.name)),
+      pk: cols.filter((c) => c.isPrimaryKey).map((c) => c.name),
+    };
+  }, [tableRef, editSchema, tableQuery.data]);
+
+  // Why the result on screen is read-only, or null when it can be edited.
+  const readOnlyReason = useMemo((): string | null => {
+    if (!result) return null;
+    if (!canEdit) return "this engine is read-only here.";
+    if (!tableRef) return "editing needs a plain SELECT from one table (no joins, unions, grouping or DISTINCT).";
+    if (schemasQuery.isLoading || tableQuery.isLoading) return "checking the table…";
+    if (!editSchema) return `table ${tableRef.table} was not found in this connection's schemas.`;
+    if (tableQuery.isError || !editTarget) return "the table's columns could not be read.";
+    if (editTarget.pk.length === 0) return "the table has no primary key, so a row can't be targeted safely.";
+    const missing = editTarget.pk.filter((k) => !result.fields.includes(k));
+    if (missing.length > 0) return `include the primary key (${missing.join(", ")}) in the SELECT to edit rows.`;
+    return null;
+  }, [result, canEdit, tableRef, schemasQuery.isLoading, tableQuery.isLoading, tableQuery.isError, editSchema, editTarget]);
+  const rowsEditable = !!result && readOnlyReason === null;
+  const editableFields = useMemo(
+    () =>
+      new Set(
+        rowsEditable && editTarget && result
+          ? result.fields.filter((f) => editTarget.columns.has(f) && !editTarget.pk.includes(f))
+          : [],
+      ),
+    [rowsEditable, editTarget, result],
+  );
+
+  // Pending inline edits on the result on screen: row index → field → typed text.
+  const [edits, setEdits] = useState<Map<number, Record<string, string>>>(new Map());
+  const [editingCell, setEditingCell] = useState<{ row: number; field: string } | null>(null);
+  const [editValue, setEditValue] = useState("");
+  // A new result is a new set of rows; edits against the old one mean nothing.
+  useEffect(() => {
+    setEdits(new Map());
+    setEditingCell(null);
+  }, [result]);
+  const editCount = useMemo(() => [...edits.values()].reduce((n, ch) => n + Object.keys(ch).length, 0), [edits]);
+
+  const commitCell = useCallback(
+    (rowIdx: number, field: string, text: string) => {
+      setEditingCell(null);
+      const orig = result?.rows[rowIdx]?.[field];
+      setEdits((prev) => {
+        const next = new Map(prev);
+        const ch = { ...(next.get(rowIdx) ?? {}) };
+        // Typing the value back is not an edit.
+        if (text === fmtCell(orig)) delete ch[field];
+        else ch[field] = text;
+        if (Object.keys(ch).length === 0) next.delete(rowIdx);
+        else next.set(rowIdx, ch);
+        return next;
+      });
+    },
+    [result],
+  );
 
   const pickSource = (id: string) => {
     setLocalSource(id);
@@ -629,38 +742,50 @@ export default function SqlConsolePage() {
     [deleteScript, activeScriptId],
   );
 
-  // ── Persist a single-row edit from the drawer via an UPDATE ──
-  const saveRow = useCallback(
-    async (original: Record<string, unknown>, changes: Record<string, string>) => {
-      if (!sourceId || !editTable || Object.keys(changes).length === 0) return;
-      const setParts = Object.entries(changes).map(
-        ([k, v]) => `${quoteIdent(k, dialect)} = ${setLit(v, original[k])}`,
-      );
-      const whereParts = Object.entries(original)
-        .filter(([, v]) => isScalar(v))
-        .map(([k, v]) =>
-          v === null || v === undefined
-            ? `${quoteIdent(k, dialect)} IS NULL`
-            : `${quoteIdent(k, dialect)} = ${whereLit(v)}`,
+  // ── Persist row edits through the row-editor route, keyed on the primary key ──
+  const saveEdits = useCallback(
+    async (list: Map<number, Record<string, string>>) => {
+      if (!sourceId || !result || !editTarget || !rowsEditable || list.size === 0) return;
+      const statements: SqlStatement[] = [];
+      for (const [i, changes] of list) {
+        const row = result.rows[i];
+        if (!row) continue;
+        const values = Object.fromEntries(
+          Object.entries(changes)
+            .filter(([k]) => editableFields.has(k))
+            .map(([k, v]) => [k, typedValue(v, row[k])]),
         );
-      if (whereParts.length === 0) {
-        toast.error("No scalar columns to match this row on");
-        return;
+        if (Object.keys(values).length === 0) continue;
+        statements.push({
+          type: "update",
+          schema: editTarget.schema,
+          table: editTarget.table,
+          values,
+          where: Object.fromEntries(editTarget.pk.map((k) => [k, row[k]])),
+        });
       }
-      const q = `UPDATE ${editTable} SET ${setParts.join(", ")} WHERE ${whereParts.join(" AND ")}`;
+      if (statements.length === 0) return;
       setSaving(true);
       try {
-        await api.query.sql.execute(sourceId, { query: q });
-        toast.success("Row updated");
+        let applied = 0;
+        // The route takes at most 50 statements per call.
+        for (let i = 0; i < statements.length; i += 50) {
+          const res = await api.query.sql.mutate(sourceId, { statements: statements.slice(i, i + 50) });
+          applied += res.applied ?? 0;
+        }
+        toast.success(applied === 1 ? "Row updated" : `${applied} rows updated`);
         closeRightPanel();
-        await runQuery(ranQuery);
+        // Re-read only the statement on screen, so the rest of a script's results stay.
+        const at = activeRun;
+        const res = await api.query.sql.execute(sourceId, { query: ranQuery, maxRows: rowLimit });
+        setRuns((prev) => prev.map((r, j) => (j === at ? { ...r, result: parseResult(res) } : r)));
       } catch (e) {
-        toast.error(isApiError(e) ? e.message : "Failed to update row");
+        toast.error(isApiError(e) ? e.message : "Failed to update rows");
       } finally {
         setSaving(false);
       }
     },
-    [sourceId, editTable, dialect, ranQuery, runQuery, closeRightPanel],
+    [sourceId, result, editTarget, rowsEditable, editableFields, activeRun, ranQuery, rowLimit, closeRightPanel],
   );
 
   // ── Hand the result (or one row) to the spreadsheet page ──
@@ -686,22 +811,24 @@ export default function SqlConsolePage() {
   );
 
   const openRowDrawer = useCallback(
-    (row: Record<string, unknown>) => {
+    (row: Record<string, unknown>, index: number) => {
       if (!result) return;
       setRightPanel(
         "Row Details",
         <RowDrawer
           fields={result.fields}
           row={row}
-          editable={canEdit && !!editTable}
+          editable={rowsEditable}
+          editableFields={editableFields}
+          readOnlyReason={readOnlyReason}
           saving={saving}
-          onSave={(changes) => saveRow(row, changes)}
+          onSave={(changes) => saveEdits(new Map([[index, changes]]))}
           onClose={closeRightPanel}
           onOpenSheet={() => openInSheet([row])}
         />,
       );
     },
-    [result, editTable, canEdit, saving, saveRow, setRightPanel, closeRightPanel, openInSheet],
+    [result, rowsEditable, editableFields, readOnlyReason, saving, saveEdits, setRightPanel, closeRightPanel, openInSheet],
   );
 
   // Clean up the drawer when leaving the page.
@@ -1034,6 +1161,24 @@ export default function SqlConsolePage() {
                       : `${result.rows.length.toLocaleString()} rows`}
                   </span>
                 )}
+                {result && result.rows.length > 0 && (
+                  <span
+                    className="hidden items-center gap-1 md:inline-flex"
+                    title={readOnlyReason ? `Read-only — ${readOnlyReason}` : "Double-click a cell to edit it"}
+                  >
+                    {readOnlyReason ? (
+                      <>
+                        <Lock className="size-3" />
+                        read-only
+                      </>
+                    ) : (
+                      <>
+                        <Pencil className="size-3" />
+                        double-click a cell to edit
+                      </>
+                    )}
+                  </span>
+                )}
                 {elapsed !== null && <span>{elapsed} ms</span>}
                 {result && result.rows.length > 0 && (
                   <>
@@ -1088,6 +1233,34 @@ export default function SqlConsolePage() {
             ) : (
               /* One scroller for both axes: the table's own container would
                   otherwise take the horizontal scroll and unstick the header. */
+              <>
+              {edits.size > 0 && (
+                <div className="flex h-9 shrink-0 items-center justify-between gap-3 border-b border-border bg-warn/12 px-3 text-xs sm:px-4">
+                  <span className="tabular-nums text-warn">
+                    {editCount} {editCount === 1 ? "change" : "changes"} in {edits.size}{" "}
+                    {edits.size === 1 ? "row" : "rows"} · {editTarget?.schema}.{editTarget?.table}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 text-xs"
+                      disabled={saving}
+                      onClick={() => {
+                        setEdits(new Map());
+                        setEditingCell(null);
+                      }}
+                    >
+                      <Undo2 className="size-3.5" />
+                      Discard
+                    </Button>
+                    <Button size="sm" className="h-6 text-xs" disabled={saving} onClick={() => saveEdits(edits)}>
+                      {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
+                      Save changes
+                    </Button>
+                  </div>
+                </div>
+              )}
               <div className="min-h-0 flex-1 overflow-auto [scrollbar-width:thin] [&_[data-slot=table-container]]:overflow-visible">
                 <Table className="text-xs">
                   <TableHeader className="sticky top-0 z-10 bg-elev-2">
@@ -1108,7 +1281,7 @@ export default function SqlConsolePage() {
                           <button
                             className="text-fg-subtle opacity-0 transition-opacity hover:text-primary group-hover:opacity-100"
                             title="Open row details"
-                            onClick={() => openRowDrawer(row)}
+                            onClick={() => openRowDrawer(row, i)}
                           >
                             <PanelRightOpen className="size-3.5" />
                           </button>
@@ -1116,15 +1289,59 @@ export default function SqlConsolePage() {
                         <TableCell className="text-right tabular-nums text-[11px] text-fg-subtle">
                           {i + 1}
                         </TableCell>
-                        {result.fields.map((f) => {
-                          const val = fmtCell(row[f]);
+                        {result.fields.map((f, fi) => {
+                          const pending = edits.get(i)?.[f];
+                          const val = pending ?? fmtCell(row[f]);
+                          const cellEditable = editableFields.has(f) && isScalar(row[f]);
+                          if (editingCell?.row === i && editingCell.field === f) {
+                            return (
+                              <TableCell key={f} className="p-0.5 align-top">
+                                <input
+                                  autoFocus
+                                  className="h-7 w-full min-w-[120px] border border-primary bg-primary/5 px-1.5 text-xs tabular-nums outline-none"
+                                  value={editValue}
+                                  placeholder="NULL"
+                                  onFocus={(e) => e.currentTarget.select()}
+                                  onChange={(e) => setEditValue(e.target.value)}
+                                  onBlur={() => commitCell(i, f, editValue)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") commitCell(i, f, editValue);
+                                    else if (e.key === "Escape") setEditingCell(null);
+                                    else if (e.key === "Tab") {
+                                      e.preventDefault();
+                                      commitCell(i, f, editValue);
+                                      const next = result.fields.slice(fi + 1).find(
+                                        (nf) => editableFields.has(nf) && isScalar(row[nf]),
+                                      );
+                                      if (next) {
+                                        setEditingCell({ row: i, field: next });
+                                        setEditValue(edits.get(i)?.[next] ?? fmtCell(row[next]));
+                                      }
+                                    }
+                                  }}
+                                />
+                              </TableCell>
+                            );
+                          }
                           return (
                             <TableCell
                               key={f}
-                              className="max-w-[400px] truncate align-top tabular-nums text-muted-foreground"
+                              className={cn(
+                                "max-w-[400px] truncate align-top tabular-nums text-muted-foreground",
+                                pending !== undefined && "bg-warn/15 text-foreground",
+                                cellEditable && "cursor-text",
+                              )}
                               title={val}
+                              onDoubleClick={
+                                cellEditable
+                                  ? () => {
+                                      setEditingCell({ row: i, field: f });
+                                      setEditValue(val);
+                                    }
+                                  : undefined
+                              }
                             >
-                              {val || <span className="text-fg-subtle">—</span>}
+                              {val || <span className="text-fg-subtle">{pending !== undefined ? "NULL" : "—"}</span>}
                             </TableCell>
                           );
                         })}
@@ -1133,6 +1350,7 @@ export default function SqlConsolePage() {
                   </TableBody>
                 </Table>
               </div>
+              </>
             )}
           </div>
         </div>
