@@ -4,17 +4,7 @@
 // The calm surface of §31 — one object per card, no table density, no jargon.
 
 import Link from "next/link";
-import {
-  Boxes,
-  Container,
-  Cpu,
-  GitBranch,
-  Globe,
-  Layers,
-  MoreHorizontal,
-  Trash2,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { GitBranch, MoreHorizontal, Trash2 } from "lucide-react";
 import { GlowCard, Meta, StatusDot, StatusPill, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,16 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { Application, AppKind, AppStatus } from "@/lib/api/endpoints/applications";
-
-const KIND_ICON: Record<AppKind, LucideIcon> = {
-  web: Globe,
-  api: Layers,
-  static: Globe,
-  docker: Container,
-  worker: Cpu,
-  k8s: Boxes,
-};
+import type { Application, AppStatus } from "@/lib/api/endpoints/applications";
 
 /** Status is a rollup over deployments + runs — four states, no shades. */
 const STATUS_META: Record<AppStatus, { tone: Status; label: string }> = {
@@ -63,7 +44,6 @@ export function AppCard({
   app: Application;
   onDelete?: (app: Application) => void;
 }) {
-  const Icon = KIND_ICON[app.kind] ?? Globe;
   const status = STATUS_META[app.status] ?? STATUS_META.never_deployed;
   const branch = app.repo?.defaultBranch ?? app.environments?.[0]?.branchPattern ?? null;
   const environment = app.lastEnvironment ?? app.environments?.slice(-1)[0]?.slot ?? null;
@@ -71,10 +51,6 @@ export function AppCard({
   return (
     <GlowCard status={status.tone} className="group flex h-full flex-col gap-3.5 p-4">
       <div className="flex items-start gap-3">
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-elev-2 text-fg-subtle">
-          <Icon className="size-4" />
-        </div>
-
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <StatusDot status={status.tone} pulse={app.status === "deploying"} />

@@ -372,19 +372,15 @@
 
   /* Grid backdrop — empty states, onboarding, login. */
   /* ── Status wash ───────────────────────────────────────────────────────────
-     A card that carries a state is FILLED with that state: a tinted hairline plus a diagonal gradient, from
-     almost the bare surface to the tone at the far corner (an even fill read as a
-     flat pastel block). The fill is mixed
+     A card that carries a state is FILLED with that state: a tinted hairline plus a
+     soft, even fill — semantic colour only, no gradient. The fill is a one-colour
+     background-image so it sits over the `bg-card` utility. It is mixed
      from the bright step of each tone on both themes — the light-mode inks are the
      -700 step for text contrast, and a tint of those reads muddy, not coloured.
      Use through `statusWashClass()` in components/ops — never for decoration. */
   .tone-wash {
-    background-image: linear-gradient(
-      135deg,
-      color-mix(in oklab, var(--tone-fill) 3%, transparent),
-      color-mix(in oklab, var(--tone-fill) 9%, transparent) 55%,
-      color-mix(in oklab, var(--tone-fill) 20%, transparent)
-    );
+    --wash: color-mix(in oklab, var(--tone-fill) 8%, transparent);
+    background-image: linear-gradient(var(--wash), var(--wash));
     border-color: color-mix(in oklab, var(--tone-fill) 38%, var(--border));
   }
   .tone-wash:hover { border-color: color-mix(in oklab, var(--tone-fill) 70%, var(--border)); }
@@ -399,12 +395,7 @@
     --fg-subtle: #565D69;
   }
   .dark .tone-wash {
-    background-image: linear-gradient(
-      135deg,
-      color-mix(in oklab, var(--tone-fill) 2%, transparent),
-      color-mix(in oklab, var(--tone-fill) 7%, transparent) 55%,
-      color-mix(in oklab, var(--tone-fill) 16%, transparent)
-    );
+    --wash: color-mix(in oklab, var(--tone-fill) 6%, transparent);
     border-color: color-mix(in oklab, var(--tone-fill) 26%, var(--border));
     /* 11px labels sit on the tint now, not on the bare surface: one step lighter
        keeps them at AA. */
