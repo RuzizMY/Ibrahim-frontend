@@ -305,7 +305,7 @@ export function ValueEditorDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-w-3xl p-0 gap-0">
+      <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-5xl p-0 gap-0">
         <DialogHeader className="px-4 pt-4 pb-3 border-b border-border">
           <DialogTitle className="flex items-center gap-2 text-sm">
             <span className="font-mono">{field}</span>
@@ -372,7 +372,7 @@ export function ValueEditorDialog({
           </span>
         </div>
 
-        <div className="h-[55vh]">
+        <div className="h-[65vh]">
           {mode === "json" ? (
             <Editor
               height="100%"
