@@ -100,6 +100,8 @@ const triggerLabel = (t: RemediationTrigger): string => {
       return `alert ${t.on}`;
     case "metric":
       return "metric condition";
+    case "schedule":
+      return `schedule ${t.cron}`;
     case "manual":
       return "manual";
   }
