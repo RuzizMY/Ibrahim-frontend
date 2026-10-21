@@ -61,6 +61,7 @@ import {
   useCreateApplication,
   useDetectRepo,
   useGeneratePipeline,
+  useRuntimeCatalog,
 } from "@/hooks/api/useApplications";
 import { useGitBranches, useGitConnections, useGitRepos } from "@/hooks/api/usePipelines";
 import { useDeployTargets } from "@/hooks/api/useDeployments";
@@ -85,6 +86,26 @@ const KINDS: { value: AppKind; label: string; hint: string; icon: LucideIcon }[]
   { value: "worker", label: "Background worker", hint: "No port, processes jobs", icon: Cpu },
   { value: "k8s", label: "Kubernetes app", hint: "Deployed into an existing cluster", icon: Boxes },
 ];
+
+/**
+ * How a repository becomes something that runs — the three answers the build
+ * section used to give through one text field (a Dockerfile path typed or
+ * cleared) and a runtime picked two sections further down.
+ */
+type BuildMethod = "dockerfile" | "image" | "host";
+
+const BUILD_METHODS: { value: BuildMethod; label: string; hint: string }[] = [
+  { value: "dockerfile", label: "Repository's Dockerfile", hint: "Its own image, built as written" },
+  { value: "image", label: "We build the image", hint: "From the commands below; no Dockerfile needed" },
+  { value: "host", label: "Run on the host", hint: "A process under pm2, systemd or your script; no Docker" },
+];
+
+/**
+ * The server's `NEXT_DEFAULT_START` (ibrahim-service nextjs.ts): a start command
+ * that means "run Next's own server". Under `output: 'standalone'` such a command
+ * is swapped for the standalone server; anything else is the operator's own.
+ */
+const NEXT_DEFAULT_START = /^(?:(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+start|(?:npx\s+|pnpm\s+exec\s+)?next\s+start)(?:\s|$)/;
 
 /**
  * R5 §11 — the four shipped templates, in the words the app's Pipeline tab uses
@@ -188,6 +209,7 @@ export default function NewApplicationPage() {
   const reposQuery = useGitRepos(connectionId, repoSearch || undefined);
   const branchesQuery = useGitBranches(connectionId, repo);
   const targets = useDeployTargets({ limit: 100 }).data?.items ?? [];
+  const runtimeCatalog = useRuntimeCatalog();
   const detectM = useDetectRepo();
   const createM = useCreateApplication();
   const generateM = useGeneratePipeline();
@@ -415,6 +437,52 @@ export default function NewApplicationPage() {
     static: "as static files",
     managed: "by the provider",
   };
+
+  // Read off the state the two controls already keep, not stored beside it: the
+  // runtime picker below and this one must never disagree.
+  const buildMethod: BuildMethod | null =
+    placement.runtime === "script"
+      ? "host"
+      : (placement.runtime ?? "container") === "container"
+        ? dockerfilePath.trim()
+          ? "dockerfile"
+          : "image"
+        : null;
+  const pickedTarget = targets.find((t) => t.id === targetId) ?? null;
+  // no target yet constrains nothing, as in RunPlacement
+  const hostAllowed =
+    !pickedTarget ||
+    !runtimeCatalog.data ||
+    (runtimeCatalog.data.byTarget[pickedTarget.type] ?? ["container"]).includes("script");
+  const pickBuildMethod = (next: BuildMethod) => {
+    if (next === "host") {
+      // a host release is never an image, so a Dockerfile left in the field
+      // would only describe a build that does not happen
+      setDockerfilePath("");
+      // the recipe stays unpicked: the server chooses it from the start command
+      // (pm2 for Node, a venv for Python, a unit for a jar), as RunPlacement does
+      setPlacement((p) => ({ ...p, runtime: "script" }));
+    } else {
+      setDockerfilePath(next === "dockerfile" ? detection?.dockerfilePath || dockerfilePath.trim() || "Dockerfile" : "");
+      setPlacement((p) => ({ ...p, runtime: "container", scriptRecipe: undefined, deployScript: undefined }));
+    }
+    setProposal(null);
+    setUseProposal(false);
+  };
+
+  // nextjs.ts `nextStandaloneOf`, and only where it applies: a repository's own
+  // Dockerfile decides how its image starts, standalone or not
+  const standaloneDetected = detection?.framework === "nextjs" && detection.nextStandalone === true;
+  const standaloneStart = !startCommand.trim() || NEXT_DEFAULT_START.test(startCommand.trim());
+  const runsStandalone = standaloneDetected && standaloneStart && buildMethod !== "dockerfile";
+  const standaloneNote = !standaloneDetected
+    ? null
+    : buildMethod === "dockerfile"
+      ? "next.config sets output: 'standalone'. The Dockerfile decides how the image starts, so it is used as written."
+      : standaloneStart
+        ? "next.config sets output: 'standalone', so the start command is replaced by the standalone server (.next/standalone/server.js), with .next/static and public copied in and the server bound to 0.0.0.0. It brings its own node_modules, so nothing is installed where it runs."
+        : "next.config sets output: 'standalone', but this start command is your own, so it runs as written and the standalone server is not used.";
+
   const placementSummary = targetId
     ? `Deploys to ${targets.find((t) => t.id === targetId)?.name ?? "the selected target"} ${
         runtimeLabel[placement.runtime ?? "container"]
@@ -831,19 +899,56 @@ export default function NewApplicationPage() {
               {!fromImage && (
               <Reveal
                 summary={
-                  dockerfilePath.trim() && placement.runtime === "container"
+                  buildMethod === "dockerfile"
                     ? `Built from the repository's ${dockerfilePath.trim()}${
                         dockerContext.trim() ? `, inside ${dockerContext.trim()}` : ""
                       }`
-                    : buildCommand.trim() || startCommand.trim()
+                    : buildCommand.trim() || startCommand.trim() || runsStandalone
                     ? `${KINDS.find((k) => k.value === kind)?.label ?? "App"}, built with ${
                         buildCommand.trim() || "no build step"
-                      } and started with ${startCommand.trim() || "its default command"}`
+                      } and started ${
+                        runsStandalone
+                          ? "as the Next.js standalone server"
+                          : `with ${startCommand.trim() || "its default command"}`
+                      }${buildMethod === "host" ? " as a process on the host" : ""}`
                     : "How to build and start it — we could not work this out"
                 }
                 warn={!dockerfilePath.trim() && !buildCommand.trim() && !startCommand.trim()}
               >
                 <div className="space-y-4">
+                  <div>
+                    <p className="mb-2 text-xs text-fg-subtle">How is it built?</p>
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      {BUILD_METHODS.map((m) => {
+                        const blocked = m.value === "host" && !hostAllowed;
+                        return (
+                          <button
+                            key={m.value}
+                            type="button"
+                            disabled={blocked}
+                            onClick={() => pickBuildMethod(m.value)}
+                            className={cn(
+                              "rounded-md border p-2 text-left text-xs transition-colors duration-200",
+                              buildMethod === m.value
+                                ? "border-primary/60 bg-elev-3 text-foreground"
+                                : "border-border bg-elev-2 text-muted-foreground hover:border-border-strong hover:text-foreground",
+                              blocked && "cursor-not-allowed opacity-40 hover:border-border hover:text-muted-foreground",
+                            )}
+                          >
+                            <span className="block font-medium">{m.label}</span>
+                            <span className="mt-0.5 block text-[11px] text-fg-subtle">
+                              {m.value === "dockerfile" && !detection?.dockerfilePath
+                                ? "None found in this repository; name one"
+                                : blocked
+                                  ? `A ${pickedTarget?.type} target cannot run a host process`
+                                  : m.hint}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {standaloneNote && <p className="mt-2 text-[11px] text-fg-subtle">{standaloneNote}</p>}
+                  </div>
                   <div>
                     <p className="mb-2 text-xs text-fg-subtle">What kind of application is this?</p>
                     <div className="grid gap-2 sm:grid-cols-3">
@@ -929,15 +1034,21 @@ export default function NewApplicationPage() {
                 placeholder="repository root"
                 className="sm:col-span-2"
               />
-              <Field label="Dockerfile" value={dockerfilePath} onChange={setDockerfilePath} placeholder="none — we write one" />
-              <Field
-                label="Build from folder"
-                value={dockerContext}
-                onChange={setDockerContext}
-                placeholder="repository root"
-              />
+              {buildMethod !== "host" && (
+                <>
+                  <Field label="Dockerfile" value={dockerfilePath} onChange={setDockerfilePath} placeholder="none — we write one" />
+                  <Field
+                    label="Build from folder"
+                    value={dockerContext}
+                    onChange={setDockerContext}
+                    placeholder="repository root"
+                  />
+                </>
+              )}
               <p className="text-[11px] text-fg-subtle sm:col-span-2">
-                {dockerfilePath.trim()
+                {buildMethod === "host"
+                  ? "No image. The commands above run in the build, the result is shipped to the host, and it is started there as a process."
+                  : dockerfilePath.trim()
                   ? "The image is built from this Dockerfile, so the install and build commands above are not run. Clear the field to have the image built from those commands instead."
                   : "No Dockerfile in use. The commands above run, then the result is packaged into an image for you."}
               </p>
@@ -1253,6 +1364,9 @@ function DetectionCard({
           )}
           {detection.dockerfilePath && (
             <Pill className="px-2 py-0 text-[11px]">{detection.dockerfilePath.split("/").pop()}</Pill>
+          )}
+          {detection.framework === "nextjs" && detection.nextStandalone && (
+            <Pill className="px-2 py-0 text-[11px]">standalone</Pill>
           )}
           <span className="ml-auto tabular-nums text-[11px] text-fg-subtle">
             {Math.round((detection.confidence ?? 0) * 100)}% confident
