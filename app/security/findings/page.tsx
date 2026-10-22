@@ -366,7 +366,7 @@ function Findings() {
 
       <Sheet open={!!openId} onOpenChange={(next) => !next && setParam("finding", null)}>
         <SheetContent className="w-full overflow-y-auto p-5 data-[side=right]:sm:max-w-xl">
-          <SheetHeader className="p-0">
+          <SheetHeader className="p-0 pr-8">
             <SheetTitle className="text-xs font-normal text-fg-subtle">Finding</SheetTitle>
             <SheetDescription className="sr-only">Evidence, impact, recommendation and triage for one security finding.</SheetDescription>
           </SheetHeader>

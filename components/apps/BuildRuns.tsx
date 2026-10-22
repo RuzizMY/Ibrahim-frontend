@@ -139,7 +139,7 @@ export function RunDetailPanel({ run }: { run: PipelineRun }) {
   const scanRuns = scansQ.data?.items ?? [];
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 p-4">
       <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
         <div>
           <div className="text-[11px] text-fg-subtle">Build</div>

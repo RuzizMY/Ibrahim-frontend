@@ -109,7 +109,7 @@ export function ExecutionDetail({ executionId }: { executionId: string }) {
     );
 
   return (
-    <div className="space-y-3 p-1 text-[13px]">
+    <div className="space-y-3 p-4 text-[13px]">
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={data.status} />

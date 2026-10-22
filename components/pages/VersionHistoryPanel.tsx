@@ -33,7 +33,7 @@ export function VersionHistoryPanel({ pageId }: { pageId: string }) {
   const items = data?.items ?? [];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 p-4">
       <Button
         variant="outline"
         size="sm"

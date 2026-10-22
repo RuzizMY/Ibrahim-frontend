@@ -39,7 +39,7 @@ export function AssistantHealthPanel() {
   }));
 
   return (
-    <div className="text-[13px]">
+    <div className="p-4 text-[13px]">
       <FilterChips
         options={RANGES.map((option) => ({ value: option, label: option }))}
         value={range}

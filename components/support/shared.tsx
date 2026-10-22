@@ -278,7 +278,7 @@ export function CaseFormSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="sm:max-w-md overflow-y-auto">
-        <SheetHeader>
+        <SheetHeader className="pr-12">
           <SheetTitle>New case</SheetTitle>
           <SheetDescription>Open a support case in this workspace.</SheetDescription>
         </SheetHeader>

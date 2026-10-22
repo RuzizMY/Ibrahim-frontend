@@ -105,7 +105,7 @@ export function VersionHistorySheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
-        <SheetHeader>
+        <SheetHeader className="pr-12">
           <SheetTitle>History</SheetTitle>
           <SheetDescription>
             Snapshots you took, and what was published. Autosaves are not versions — take a snapshot when
@@ -113,7 +113,7 @@ export function VersionHistorySheet({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="mt-6 space-y-6">
+        <div className="space-y-6 px-4 pb-6">
           <div className="space-y-2">
             <Label className="text-xs font-medium text-foreground">Snapshot the current state</Label>
             <div className="flex gap-2">

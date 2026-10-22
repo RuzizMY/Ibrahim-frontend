@@ -205,7 +205,7 @@ export function AssistantActionRequestsPanel() {
   const items = requests.data?.items ?? [];
 
   return (
-    <div className="text-[13px]">
+    <div className="p-4 text-[13px]">
       <FilterChips
         options={[
           { value: "pending", label: "Pending" },
