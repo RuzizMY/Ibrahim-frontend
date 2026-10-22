@@ -47,8 +47,18 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
   const deployM = useDeployApplication();
 
   const environments = appQuery.data?.environments ?? [];
-  // default to production: it is the environment people come here worried about
-  const selectedEnvId = envId ?? (environments.find((e) => e.slot === "production") ?? environments[0])?.id ?? null;
+  // `?env=<slot>` deep-links from "change" links elsewhere; otherwise production,
+  // the environment people come here worried about
+  // read after mount rather than through `useSearchParams`, which would force
+  // this page behind a Suspense boundary
+  const [linkedSlot, setLinkedSlot] = useState<string | null>(null);
+  useEffect(() => setLinkedSlot(new URLSearchParams(window.location.search).get("env")), []);
+  const selectedEnvId =
+    envId ??
+    (environments.find((e) => e.slot === linkedSlot) ??
+      environments.find((e) => e.slot === "production") ??
+      environments[0])?.id ??
+    null;
   const environment = environments.find((e) => e.id === selectedEnvId) ?? null;
   const varsQuery = useAppVars(id, selectedEnvId);
 

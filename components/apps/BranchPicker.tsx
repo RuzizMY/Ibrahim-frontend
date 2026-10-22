@@ -41,10 +41,13 @@ export function BranchPicker({
   disabled,
   className,
   allowDefault = true,
+  defaultSuffix = "default",
 }: {
   projectId: string | null | undefined;
-  /** the repository default, shown so the fallback is not a mystery */
+  /** the branch "send no branch" resolves to, shown so the fallback is not a mystery */
   defaultBranch?: string | null;
+  /** who that branch belongs to — "default", or the environment that deploys it */
+  defaultSuffix?: string;
   value: string;
   onChange: (next: string) => void;
   disabled?: boolean;
@@ -91,7 +94,7 @@ export function BranchPicker({
       <SelectContent>
         {allowDefault && (
           <SelectItem value={DEFAULT_BRANCH}>
-            {defaultBranch ? `${defaultBranch} (default)` : "Default branch"}
+            {defaultBranch ? `${defaultBranch} (${defaultSuffix})` : "Default branch"}
           </SelectItem>
         )}
         {names
@@ -109,7 +112,7 @@ export function BranchPicker({
 /** Sentinel for "type a pattern instead" in the branch-rule dropdown. */
 const CUSTOM_PATTERN = "__pattern__";
 
-const isGlob = (pattern: string): boolean => /[*?[\]{}]/.test(pattern);
+export const isGlob = (pattern: string): boolean => /[*?[\]{}]/.test(pattern);
 
 /**
  * A branch rule's pattern is a GLOB (`release/*`), so the provider's branch list

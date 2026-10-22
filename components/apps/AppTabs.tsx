@@ -60,7 +60,7 @@ const GROUPS: TabGroup[] = [
     icon: Cog,
     segments: [
       { segment: "settings", label: "Build & repo" },
-      { segment: "environment", label: "Environment" },
+      { segment: "environment", label: "Environments" },
       { segment: "scaling", label: "Scaling" },
     ],
   },

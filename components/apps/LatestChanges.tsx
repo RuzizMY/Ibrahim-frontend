@@ -74,7 +74,23 @@ export function LatestChanges({
             <>
               Commits on <GitBranch className="size-3" />
               <span className="text-foreground">{listedBranch}</span>
-              {branch ? " (picked above)" : ""}, and how far each one got
+              {branch ? (
+                " (picked above, this deploy only)"
+              ) : environment ? (
+                <>
+                  {` (${environment.name}'s branch · `}
+                  <Link
+                    href={`/apps/${appId}/environment?env=${environment.slot}`}
+                    className="text-foreground hover:underline"
+                  >
+                    change
+                  </Link>
+                  )
+                </>
+              ) : (
+                ""
+              )}
+              , and how far each one got
             </>
           ) : (
             <>Commits on this environment&apos;s branch, and how far each one got</>

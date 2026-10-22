@@ -38,7 +38,7 @@ import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
 import { AppTabs } from "@/components/apps/AppTabs";
-import { BranchPicker, DEFAULT_BRANCH } from "@/components/apps/BranchPicker";
+import { BranchPicker, DEFAULT_BRANCH, isGlob } from "@/components/apps/BranchPicker";
 import { CommitLine } from "@/components/apps/CommitLine";
 import { ApprovalBanner } from "@/components/apps/ApprovalBanner";
 import { LatestChanges } from "@/components/apps/LatestChanges";
@@ -109,6 +109,13 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
   // `target_required` toast on a button that looked ready.
   const environments = app?.environments ?? [];
   const deployEnvironment = environments.find((e) => e.slot === "production") ?? environments[0] ?? null;
+  // what Deploy builds when no branch is picked: the environment's own branch,
+  // or the repository default when that is a glob (the server's same fallback)
+  const envBranch =
+    deployEnvironment && deployEnvironment.branchPattern && !isGlob(deployEnvironment.branchPattern)
+      ? deployEnvironment.branchPattern
+      : null;
+  const deployBranch = envBranch ?? app?.repo?.defaultBranch ?? null;
   const needsTarget = !!app && !app.serviceId && !!deployEnvironment && !deployEnvironment.targetId;
 
   // no argument = the app's production environment, which is the whole point of
@@ -184,7 +191,8 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                 {app.projectId && (
                   <BranchPicker
                     projectId={app.projectId}
-                    defaultBranch={app.repo?.defaultBranch}
+                    defaultBranch={deployBranch}
+                    defaultSuffix={envBranch && deployEnvironment ? deployEnvironment.name : "default"}
                     value={branch}
                     onChange={setBranch}
                     disabled={busy}
@@ -274,12 +282,20 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                       className="block truncate"
                       parts={[`${app.repo.defaultBranch} (default)`, app.repo.framework]}
                     />
-                    {branch !== DEFAULT_BRANCH && (
-                      <div className="flex items-center gap-1 text-[11px] text-fg-subtle">
-                        <GitBranch className="size-3" />
-                        next deploy builds <span className="truncate text-foreground">{branch}</span>
-                      </div>
-                    )}
+                    <div className="flex items-center gap-1 text-[11px] text-fg-subtle">
+                      <GitBranch className="size-3" />
+                      {branch !== DEFAULT_BRANCH ? (
+                        <>
+                          next deploy builds <span className="truncate text-foreground">{branch}</span> (this deploy only)
+                        </>
+                      ) : (
+                        deployBranch && (
+                          <>
+                            Deploy builds <span className="truncate text-foreground">{deployBranch}</span>
+                          </>
+                        )
+                      )}
+                    </div>
                   </div>
                 ) : (
                   <p className="text-xs text-muted-foreground">
@@ -345,7 +361,11 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
               right={<Meta parts={[`${(app.environments ?? []).length} environments`]} />}
             >
               <p className="text-xs text-muted-foreground">
-                Which branch deploys automatically. A manual Deploy uses the branch picked above
+                Which branch deploys where — change it on{" "}
+                <Link href={`/apps/${app.id}/environment`} className="text-foreground hover:underline">
+                  Environments
+                </Link>
+                . Picking a branch above deploys it once
                 {branch === DEFAULT_BRANCH ? "" : ` — currently ${branch}`}.
               </p>
               <ul className="-mx-1">

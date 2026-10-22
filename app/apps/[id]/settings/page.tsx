@@ -1,7 +1,7 @@
 "use client";
 
 // Application settings — the build-side configuration that used to live only on
-// the standalone /pipelines page: branch rules, build concurrency, the webhook
+// the standalone /pipelines page: where pushes go (read-only; set per environment) and extra branch rules, build concurrency, the webhook
 // URL, build-time secrets, and the destructive path (deleting the underlying CI
 // project, which is NOT what removing the application does).
 //
@@ -10,7 +10,7 @@
 
 import { use, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, KeyRound, Loader2, Plus, Save, Trash2, TriangleAlert,
+import { ArrowLeft, ArrowRight, GitBranch, KeyRound, Loader2, Plus, Save, Trash2, TriangleAlert,
   FileUp,
 } from "lucide-react";
 import { EmptyState, Frame } from "@/components/ops";
@@ -109,14 +109,15 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
     }
   }, [project]);
 
-  // slots this application actually has, plus any a stored rule already names
+  // A rule naming one of this app's environments is that environment's branch —
+  // set on Environments, re-derived by the server on every environment write, so
+  // it is shown here read-only. Only rules for other environments are edited here.
   const appSlots = (app?.environments ?? []).map((e) => e.slot as string);
+  const ownsSlot = (slot: string) => appSlots.includes(slot);
   const environmentChoices = Array.from(
     new Set([
-      // before the application loads there is nothing to offer; the three slots
-      // are the whole vocabulary, so an empty picker would be worse than them
-      ...(appSlots.length > 0 ? appSlots : ["dev", "staging", "production"]),
-      ...branchRules.map((r) => r.environment).filter(Boolean),
+      ...(["dev", "staging", "production"] as const).filter((slot) => !ownsSlot(slot)),
+      ...branchRules.map((r) => r.environment).filter((env) => env && !ownsSlot(env)),
     ]),
   );
 
@@ -143,7 +144,10 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
           team: team.trim() || undefined,
           concurrencyLimit: Number.isFinite(limit) && limit > 0 ? limit : undefined,
           autoCancelSuperseded: autoCancel,
-          branchRules: branchRules.filter((r) => r.pattern.trim() && r.environment.trim()),
+          // owned rules go back as stored; the server keeps them in step with the environments
+          branchRules: branchRules.filter(
+            (r) => ownsSlot(r.environment) || (r.pattern.trim() && r.environment.trim()),
+          ),
         },
       },
       {
@@ -245,6 +249,9 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
                       allowDefault={false}
                       className="h-9 w-full justify-start text-sm [&>[data-slot=select-value]]:flex-1 [&>[data-slot=select-value]]:text-left"
                     />
+                    <p className="text-[11px] text-fg-subtle">
+                      Used for detection. Environments on it move with it.
+                    </p>
                   </div>
                   <div className="space-y-1.5">
                     <Label className={lbl}>Team</Label>
@@ -278,13 +285,46 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
                 </label>
 
                 <div className="space-y-2">
+                  <Label className={lbl}>Where pushes go</Label>
+                  <p className="text-[11px] text-fg-subtle">
+                    Each environment&apos;s branch is set on its own page, so there is one place to change it.
+                  </p>
+                  {(app?.environments ?? []).length === 0 ? (
+                    <p className="text-[11px] text-fg-subtle">No environments yet — only the default branch builds.</p>
+                  ) : (
+                    <ul className="divide-y divide-border rounded-md border border-border bg-elev-2">
+                      {(app?.environments ?? []).map((env) => (
+                        <li key={env.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs">
+                          <GitBranch className="size-3.5 text-fg-subtle" />
+                          <span className="font-mono text-foreground">{env.branchPattern || "—"}</span>
+                          <span className="text-fg-subtle">→</span>
+                          <span className="text-foreground">{env.name}</span>
+                          <span className="text-fg-subtle">· {env.autoDeploy ? "auto-deploy" : "manual deploy"}</span>
+                          <Link
+                            href={`/apps/${id}/environment?env=${env.slot}`}
+                            className="ml-auto inline-flex items-center gap-1 text-fg-subtle hover:text-foreground"
+                          >
+                            Edit in Environments
+                            <ArrowRight className="size-3" />
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <Label className={lbl}>Branch rules</Label>
+                    <Label className={lbl}>Extra rules (advanced)</Label>
                     <Button
                       variant="outline"
                       size="xs"
+                      disabled={environmentChoices.length === 0}
                       onClick={() =>
-                        setBranchRules((prev) => [...prev, { pattern: "", environment: "", autoDeploy: true }])
+                        setBranchRules((prev) => [
+                          ...prev,
+                          { pattern: "", environment: environmentChoices[0] ?? "", autoDeploy: true },
+                        ])
                       }
                     >
                       <Plus className="h-3 w-3" />
@@ -292,18 +332,10 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
                     </Button>
                   </div>
                   <p className="text-[11px] text-fg-subtle">
-                    Each environment&apos;s branch is added here for you and kept in step — change those on{" "}
-                    <Link href={`/apps/${id}/environment`} className="text-foreground hover:underline">
-                      Environment
-                    </Link>
-                    . Add a rule here only for an environment that is not one of this app&apos;s.
+                    Only for branches that deploy to an environment this app does not have
+                    {environmentChoices.length === 0 ? " — every slot is already one of this app's environments" : ""}.
                   </p>
-                  {branchRules.length === 0 && (
-                    <p className="text-[11px] text-fg-subtle">
-                      No rules — only the default branch builds.
-                    </p>
-                  )}
-                  {branchRules.map((rule, i) => (
+                  {branchRules.map((rule, i) => ownsSlot(rule.environment) ? null : (
                     <div
                       key={i}
                       className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-elev-2 px-2 py-1.5"
@@ -318,9 +350,8 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
                         }
                       />
                       <span className="text-xs text-fg-subtle">→</span>
-                      {/* the rule names an environment the runner deploys to,
-                          so the choices are this application's own slots; a
-                          rule stored against something else stays selectable
+                      {/* the slots this application does NOT have; a rule
+                          stored against something else stays selectable
                           rather than being silently rewritten */}
                       <Select
                         value={rule.environment}
