@@ -940,11 +940,11 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                 </div>
 
                 {tab === "alerts" && !editing ? (
-                  <div className="p-4 sm:p-6">
+                  <div className="p-3 sm:p-4">
                     <ServiceAlerts service={service} />
                   </div>
                 ) : tab === "domain" && !editing && edgeAccountId && edgeZone && probeHost ? (
-                  <div className="p-4 sm:p-6">
+                  <div className="p-3 sm:p-4">
                     <HostEdgePanel
                       accountId={edgeAccountId}
                       zoneId={edgeZone.id}
@@ -954,7 +954,7 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                     />
                   </div>
                 ) : (
-                <div className="space-y-3 p-4 sm:p-6">
+                <div className="space-y-3 p-3 sm:p-4">
                   {/* ── SLO summary ── */}
                   <KpiRow>
                     <KpiTile

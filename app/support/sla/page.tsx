@@ -110,7 +110,7 @@ export default function SupportSlaPage() {
   };
 
   return (
-    <div className="space-y-3 p-4 sm:p-6">
+    <div className="space-y-3 p-3 sm:p-4">
       <SupportHeader
         eyebrow="support · sla"
         title="SLA"

@@ -188,7 +188,7 @@ export default function KubernetesPage() {
   const podStatus = summary ? (summary.pods.failed > 0 ? "error" : summary.pods.pending > 0 ? "warn" : "ok") : "neutral";
 
   return (
-    <div className="space-y-3 p-4 sm:p-6">
+    <div className="space-y-3 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
           <Eyebrow>platform · kubernetes</Eyebrow>

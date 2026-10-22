@@ -306,7 +306,7 @@ export function ApiTokensPanel() {
   const [plaintext, setPlaintext] = useState<string | null>(null);
 
   return (
-    <div className="max-w-3xl space-y-3 p-4 sm:p-6">
+    <div className="max-w-3xl space-y-3 p-3 sm:p-4">
       {plaintext && <PlaintextBanner token={plaintext} onDismiss={() => setPlaintext(null)} />}
 
       <CreateTokenForm onCreated={setPlaintext} />

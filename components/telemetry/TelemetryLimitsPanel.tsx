@@ -76,7 +76,7 @@ function useIsWorkspaceAdmin(): boolean {
 
 export function TelemetryLimitsPanel() {
   return (
-    <div className="max-w-4xl space-y-3 p-4 sm:p-6">
+    <div className="max-w-4xl space-y-3 p-3 sm:p-4">
       <UsageCard />
       <RetentionCard />
       <SamplingCard />

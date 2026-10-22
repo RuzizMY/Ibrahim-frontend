@@ -99,7 +99,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="app-canvas flex h-screen w-full overflow-hidden text-foreground">
       {/* Left Panel — the rail from `md` up; below it the sidebar is a drawer
-          opened from the topbar, since a 68px rail is a fifth of a phone. */}
+          opened from the topbar, since a 60px rail is a fifth of a phone. */}
       <div className="hidden md:flex">
         <Sidebar />
       </div>
@@ -119,10 +119,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Center Panel — topbar and main are transparent: both sit on the canvas
-          gradient painted by the shell, so the accent field runs unbroken from
-          the top of the window to the bottom of the scroller. */}
-      <div className="flex flex-1 min-w-0 flex-col overflow-hidden">
+      {/* Center Panel — topbar and main share one floating frame on the canvas;
+          the rail beside it stays flat. */}
+      <div className="app-frame flex flex-1 min-w-0 flex-col overflow-hidden">
         <Topbar />
         <main className="flex flex-1 min-h-0 flex-col overflow-y-auto">
           {children}

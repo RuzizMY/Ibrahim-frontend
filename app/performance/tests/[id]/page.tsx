@@ -167,7 +167,7 @@ function TestScreen({ test }: { test: LoadTest }) {
   const history = runs.data?.items ?? [];
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-3 sm:p-4 space-y-4">
       <PageHeader
         eyebrow={
           <Link href="/performance" className="inline-flex items-center gap-1 hover:text-foreground">

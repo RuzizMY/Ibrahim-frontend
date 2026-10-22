@@ -95,7 +95,7 @@ export default function CloudflarePage() {
   // ── Not connected ──
   if (accountsQuery.isSuccess && accounts.length === 0) {
     return (
-      <div className="space-y-3 p-4 sm:p-6">
+      <div className="space-y-3 p-3 sm:p-4">
         <div className="pb-3">
           <Eyebrow>edge · cloudflare</Eyebrow>
           <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Cloudflare</h1>
@@ -128,7 +128,7 @@ export default function CloudflarePage() {
   const workerRequests = workerItems.reduce((n, w) => n + w.requests, 0);
 
   return (
-    <div className="space-y-3 p-4 sm:p-6">
+    <div className="space-y-3 p-3 sm:p-4">
       {/* ── Header ── */}
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">

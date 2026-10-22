@@ -47,7 +47,7 @@ export default function ApiCatalogPage() {
   const withoutSpec = apis.filter((a) => !a.currentVersionId).length;
 
   return (
-    <div className="space-y-6 p-4 sm:p-6">
+    <div className="space-y-4 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Eyebrow>api · catalog</Eyebrow>

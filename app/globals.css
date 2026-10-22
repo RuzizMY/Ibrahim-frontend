@@ -187,14 +187,14 @@
      Flat surface with one faint blue glow at the top (STYLING_WEB.md §8) — the
      old blue/green/yellow wash fought the control-room look on both themes.
      `fixed` attachment keeps it pinned while main scrolls. */
+  /* Light: a solid brand-blue field behind the content frame — the rail sits on
+     it, so the rail re-points its tokens to white-on-blue below. */
   .app-canvas {
-    background-color: var(--background);
-    background-image:
-      radial-gradient(70% 45% at 30% -12%, oklch(0.88 0.07 232 / 0.6), transparent 70%),
-      radial-gradient(45% 38% at 100% 0%, oklch(0.9 0.06 195 / 0.5), transparent 70%);
-    background-attachment: fixed;
+    background-color: #1C63F1;
   }
   .dark .app-canvas {
+    background-color: var(--background);
+    background-attachment: fixed;
     background-image: radial-gradient(
       60% 40% at 50% -12%,
       rgb(86 98 208 / 0.10),
@@ -246,14 +246,47 @@
   }
 
   /* ── The rail ──────────────────────────────────────────────────────────────
-     The rail is a frame like any other (§5.1): elev-1 surface, one hairline, the
-     1px top highlight — not glass over the canvas. */
+     The rail sits flat on the canvas — no surface, no hairline. The content
+     column is the one raised frame (.app-frame), so the nav reads as chrome. */
   .app-rail {
-    background-color: var(--card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-xl);
+    background-color: transparent;
   }
-  .dark .app-rail { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06); }
+  /* Light mode puts the rail on the blue canvas: re-point the tokens it reads
+     to white tints. Flyouts portal out of the rail, so they keep the defaults. */
+  :root:not(.dark) .app-rail {
+    --foreground: #FFFFFF;
+    --muted-foreground: rgb(255 255 255 / 0.78);
+    --fg-subtle: rgb(255 255 255 / 0.78);
+    --accent: rgb(255 255 255 / 0.14);
+    --accent-foreground: #FFFFFF;
+    --elev-3: rgb(255 255 255 / 0.18);
+    --border: rgb(255 255 255 / 0.22);
+    --border-strong: rgb(255 255 255 / 0.32);
+    --primary: #FFFFFF;
+    --ring: #FFFFFF;
+    --background: #1C63F1;
+    --brand-2: #FDBA74;
+    color: var(--foreground);
+  }
+
+  /* ── The content frame ─────────────────────────────────────────────────────
+     Topbar + main float as one card on the canvas, inset just enough to show
+     the edge: elev-1 surface, one hairline, a soft shadow. Full-bleed below
+     `md`, where every pixel of a phone is content. */
+  .app-frame {
+    background-color: var(--card);
+  }
+  @media (min-width: 768px) {
+    .app-frame {
+      margin: 0.5rem 0.5rem 0.5rem 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px -4px rgb(0 0 0 / 0.08);
+    }
+    .dark .app-frame {
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 4px 16px -4px rgb(0 0 0 / 0.5);
+    }
+  }
 
   /* A hairline that fades out at both ends — a separator that does not read as
      a box edge inside a rounded glass panel. */
@@ -307,7 +340,7 @@
   .nav-orb-active::before {
     content: "";
     position: absolute;
-    left: -14px;
+    left: -10px;
     top: 50%;
     translate: 0 -50%;
     width: 2px;

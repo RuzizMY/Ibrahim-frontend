@@ -371,7 +371,7 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
 
   return (
     <div className="flex h-full flex-1 flex-col overflow-hidden bg-background">
-      <div className="flex shrink-0 flex-wrap items-end justify-between gap-4 border-b border-border p-4 sm:p-6">
+      <div className="flex shrink-0 flex-wrap items-end justify-between gap-4 border-b border-border p-3 sm:p-4">
         <div className="min-w-0">
           <Eyebrow>Workflows</Eyebrow>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
@@ -388,7 +388,7 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
         </div>
       </div>
 
-      <ScrollArea className="min-h-0 flex-1 p-4 sm:p-6">
+      <ScrollArea className="min-h-0 flex-1 p-3 sm:p-4">
         <div className="mx-auto max-w-4xl pb-12">
           <Frame crumbs={["workflows", workflow ? workflow.name || "workflow" : "new", "editor"]}>
           {/* Basic */}

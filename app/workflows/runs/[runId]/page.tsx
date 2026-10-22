@@ -156,7 +156,7 @@ export default function WorkflowRunPage({ params }: { params: Promise<{ runId: s
   }
 
   return (
-    <div className="flex h-full flex-1 flex-col space-y-6 overflow-y-auto p-4 sm:p-6">
+    <div className="flex h-full flex-1 flex-col space-y-4 overflow-y-auto p-3 sm:p-4">
       <QueryState isLoading={q.isLoading} isError={q.isError} error={q.error} onRetry={() => q.refetch()}>
         {run && (
           <>

@@ -239,7 +239,7 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
     // live here for the life of the view. None of it is saved: a reload puts the
     // dashboard back the way its author arranged it.
     <DashboardInteractionProvider filters={editor.filters}>
-    <div className="space-y-5 p-4 sm:p-6">
+    <div className="space-y-5 p-3 sm:p-4">
       <QueryState
         isLoading={query.isLoading}
         isError={query.isError}
@@ -579,7 +579,7 @@ function DashboardList({ onOpen }: { onOpen: (id: string) => void }) {
   const items = query.data?.items ?? [];
 
   return (
-    <div className="space-y-5 p-4 sm:p-6">
+    <div className="space-y-5 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Eyebrow>analytics · dashboards</Eyebrow>

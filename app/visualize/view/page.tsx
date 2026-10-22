@@ -138,7 +138,7 @@ function ViewContent() {
         </div>
       </div>
 
-      <div ref={bodyRef} className={cn("min-h-0 flex-1 bg-background", isGraph ? "p-3" : "p-4 sm:p-6")}>
+      <div ref={bodyRef} className={cn("min-h-0 flex-1 bg-background", isGraph ? "p-3" : "p-3 sm:p-4")}>
         {readsData && dataLoading ? (
           <div className="flex h-full items-center justify-center text-fg-subtle">
             <Loader2 className="size-5 animate-spin" />

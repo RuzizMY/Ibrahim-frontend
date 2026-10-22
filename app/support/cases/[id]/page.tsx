@@ -243,7 +243,7 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
   };
 
   return (
-    <div className="space-y-3 p-4 sm:p-6">
+    <div className="space-y-3 p-3 sm:p-4">
       <QueryState
         isLoading={caseQuery.isLoading}
         isError={caseQuery.isError}

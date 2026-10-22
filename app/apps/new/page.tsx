@@ -490,7 +490,7 @@ export default function NewApplicationPage() {
     : "Nowhere to deploy yet — pick where and how it runs";
 
   return (
-    <div className="p-4 sm:p-6 space-y-6 max-w-3xl">
+    <div className="p-3 sm:p-4 space-y-4 max-w-3xl">
       <Link
         href="/apps"
         className="inline-flex items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"

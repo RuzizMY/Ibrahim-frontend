@@ -728,7 +728,7 @@ export default function DocsPage() {
         </div>
       </header>
     )}
-    <div className="p-4 sm:p-6">
+    <div className="p-3 sm:p-4">
       <div className="mx-auto mb-8 max-w-6xl">
         <Eyebrow>
           <BookMarked className="size-3.5" /> Docs

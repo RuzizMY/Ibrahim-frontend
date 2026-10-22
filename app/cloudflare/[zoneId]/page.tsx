@@ -88,7 +88,7 @@ export default function CloudflareZonePage({ params }: { params: Promise<{ zoneI
   const crumbs = (section: string) => [workspaceSlug, "cloudflare", zone?.name ?? zoneId, section];
 
   return (
-    <div className="space-y-3 p-4 sm:p-6">
+    <div className="space-y-3 p-3 sm:p-4">
       {/* ── Header ── */}
       <Link
         href="/cloudflare"

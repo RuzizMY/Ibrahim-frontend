@@ -694,7 +694,7 @@ function DefaultOverview() {
   };
 
   return (
-    <div className="space-y-3 p-4 sm:p-6">
+    <div className="space-y-3 p-3 sm:p-4">
       {/* Page header — title, one muted line, live state on the right. */}
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
@@ -1262,7 +1262,7 @@ export default function OverviewPage() {
 
   if (chosenId && chosenId !== unavailableId) {
     return (
-      <div className="space-y-3 p-4 sm:p-6">
+      <div className="space-y-3 p-3 sm:p-4">
         <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
           <div className="min-w-0">
             <h1 className="text-2xl font-semibold tracking-tight">Home</h1>

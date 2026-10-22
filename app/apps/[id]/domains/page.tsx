@@ -78,7 +78,7 @@ export default function ApplicationDomainsPage({ params }: { params: Promise<{ i
   const items = domainsQuery.data?.items ?? [];
 
   return (
-    <div className="space-y-6 p-4 sm:p-6">
+    <div className="space-y-4 p-3 sm:p-4">
       <Link
         href={`/apps/${id}`}
         className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"

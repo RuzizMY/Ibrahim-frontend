@@ -1794,7 +1794,7 @@ function SourceEditor({
     : [];
 
   return (
-    <div className="mx-auto max-w-3xl p-4 sm:p-6">
+    <div className="mx-auto max-w-3xl p-3 sm:p-4">
       <Frame
         crumbs={["workspace", "settings", copy.crumb, source ? source.name : "new"]}
         right={sourceStatusPill(source)}
@@ -1961,7 +1961,7 @@ function ConnectorPicker({
 }) {
   const options = CONNECTORS.filter((c) => c.category === category);
   return (
-    <div className="mx-auto max-w-3xl space-y-4 p-4 sm:p-6">
+    <div className="mx-auto max-w-3xl space-y-4 p-3 sm:p-4">
       <div>
         <h2 className="text-base font-semibold text-foreground">
           {CATEGORY_COPY[category].pickTitle}

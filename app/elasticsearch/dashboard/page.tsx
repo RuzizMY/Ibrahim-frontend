@@ -195,7 +195,7 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="flex h-full flex-1 flex-col space-y-3 overflow-y-auto p-4 sm:p-6">
+    <div className="flex h-full flex-1 flex-col space-y-3 overflow-y-auto p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
           <Eyebrow>data · elasticsearch</Eyebrow>

@@ -244,7 +244,7 @@ export default function WorkflowsPage() {
   const ws = workspace?.slug ?? "workspace";
 
   return (
-    <div className="flex h-full flex-1 flex-col space-y-6 overflow-y-auto p-4 sm:p-6">
+    <div className="flex h-full flex-1 flex-col space-y-4 overflow-y-auto p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Eyebrow>automation · workflows</Eyebrow>

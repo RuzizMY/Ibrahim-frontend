@@ -507,7 +507,7 @@ LIMIT 100;`);
   };
 
   return (
-    <div className="space-y-6 p-4 sm:p-6">
+    <div className="space-y-4 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 items-start gap-2">
           <Button variant="ghost" size="icon" className="-ml-2 mt-4" onClick={() => router.push("/visualize")}>

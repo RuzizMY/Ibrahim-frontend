@@ -55,7 +55,7 @@ export default function PolicyDetailPage() {
   }
 
   return (
-    <div className="space-y-3 p-4 sm:p-6">
+    <div className="space-y-3 p-3 sm:p-4">
       <Link
         href="/remediation"
         className="inline-flex items-center gap-1 text-xs text-fg-subtle transition-colors hover:text-foreground"

@@ -146,7 +146,7 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
   const crumbRoot = workspace?.slug ?? "workspace";
 
   return (
-    <div className="p-4 sm:p-6 space-y-6">
+    <div className="p-3 sm:p-4 space-y-4">
       <Link
         href="/apps"
         className="inline-flex items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"

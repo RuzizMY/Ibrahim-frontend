@@ -4,7 +4,6 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { PageTree } from "@/components/pages/PageTree";
 import {
   ChevronDown,
   ChevronRight,
@@ -25,9 +24,7 @@ import {
   Layers,
   Plus,
   Braces,
-  FileText,
   Radio,
-  BarChart3,
   ChartNoAxesCombined,
   GitFork,
   ShieldCheck,
@@ -35,8 +32,6 @@ import {
   FilePlus2,
   Upload,
   DatabaseZap,
-  BrainCircuit,
-  Bot,
   LayoutGrid,
   MoreHorizontal,
   Pencil,
@@ -51,7 +46,6 @@ import {
   Columns3,
   Bell,
   Siren,
-  Package,
   Cloud,
   CloudCog,
   ScrollText,
@@ -61,16 +55,8 @@ import {
   Users,
   Timer,
   Ticket,
-  Cpu,
-  FlaskConical,
   CalendarClock,
-  BookMarked,
   Gauge,
-  ArrowLeftRight,
-  Crosshair,
-  ListChecks,
-  History,
-  ShieldAlert,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -185,14 +171,8 @@ const DATA_NAV: NavItem[] = [
   { href: "/mongo/discover", label: "MongoDB", icon: Database },
 ];
 
-/** The collapsed rail cannot show a tree, so it links to the pages index. */
-const PAGES_NAV: NavItem = { href: "/pages", label: "Pages", icon: FileText };
-
 /** Settings sits alone in the footer, away from the scrolling section list. */
 const SETTINGS_NAV: NavItem = { href: "/settings", label: "Settings", icon: Settings };
-
-/** Product documentation — beside Settings so it is findable without scrolling. */
-const DOCS_NAV: NavItem = { href: "/docs", label: "Documentation", icon: BookMarked };
 
 /**
  * Sections rendered above the Data Sources tree. One noun per route — no word is
@@ -278,50 +258,6 @@ const NAV_SECTIONS: NavGroup[] = [
     ],
   },
   {
-    // BURPSUITE Phase 3 — scoped, approved security testing: target → plan → run → finding
-    title: "Security",
-    icon: ShieldAlert,
-    items: [
-      {
-        href: "/security",
-        label: "Targets",
-        icon: Crosshair,
-        match: (p) => p === "/security" || p.startsWith("/security/targets"),
-      },
-      { href: "/security/plans", label: "Plans", icon: ListChecks },
-      { href: "/security/runs", label: "Runs", icon: History },
-      // BURPSUITE Phase 6 — captured traffic and the repeater
-      { href: "/security/traffic", label: "Traffic", icon: ArrowLeftRight },
-      { href: "/security/findings", label: "Findings", icon: ShieldAlert },
-      // BURPSUITE Phase 7 — scans that start themselves, and the verdicts a build acts on
-      { href: "/security/schedules", label: "Schedules", icon: CalendarClock },
-      { href: "/security/gates", label: "Gates", icon: ShieldCheck },
-    ],
-  },
-  {
-    title: "ML",
-    icon: BrainCircuit,
-    items: [
-      { href: "/experiments", label: "Experiments", icon: FlaskConical },
-      { href: "/training", label: "Training Jobs", icon: Cpu },
-      { href: "/models", label: "Model Registry", icon: BrainCircuit },
-    ],
-  },
-  {
-    // Dashboards + the chart builder — one home for everything that renders data.
-    title: "Visualization",
-    icon: BarChart3,
-    items: [
-      { href: "/dashboards", label: "Dashboards", icon: LayoutDashboard },
-      {
-        href: "/visualize",
-        label: "Charts",
-        icon: BarChart3,
-        match: (p) => p === "/visualize" || p.startsWith("/visualize/"),
-      },
-    ],
-  },
-  {
     title: "Automation",
     icon: Workflow,
     items: [
@@ -358,37 +294,6 @@ const API_NAV: NavItem[] = [
   { href: "/api/runner", label: "Endpoint Runner", icon: Play },
   { href: "/api/mock", label: "Mock Servers", icon: FileJson },
   { href: "/json-crack", label: "JSON Crack", icon: Braces },
-];
-
-/** Sections rendered below the Pages tree — third-party surface and authoring tools. */
-const BOTTOM_SECTIONS: NavGroup[] = [
-  {
-    title: "Integrations",
-    icon: Package,
-    items: [{ href: "/integrations", label: "Marketplace", icon: Package }],
-  },
-  {
-    title: "Build",
-    icon: BrainCircuit,
-    items: [
-      {
-        href: "/datasets",
-        label: "Datasets",
-        icon: Table2,
-        match: (p) => p === "/datasets" || (p.startsWith("/datasets/") && !p.startsWith("/datasets/lab")),
-      },
-      // Combine two datasets without the join editor please redeploy again
-      { href: "/datasets/lab", label: "Datasets Lab", icon: FlaskConical },
-      {
-        href: "/object-storage",
-        label: "Object Storage",
-        icon: Cloud,
-      },
-      { href: "/features", label: "Feature Store", icon: Boxes },
-      // PLAN_9 — runs on a registry model, so it sits beside the registry
-      { href: "/assistant", label: "Assistant", icon: Bot },
-    ],
-  },
 ];
 
 const CLOUDFLARE_NAV: NavItem = { href: "/cloudflare", label: "Cloudflare", icon: CloudCog };
@@ -723,7 +628,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
 
   if (isCollapsed) {
     return (
-      <div className="app-rail app-type m-3 mr-0 flex w-[68px] shrink-0 flex-col items-center gap-2 py-3">
+      <div className="app-rail app-type flex w-[60px] shrink-0 flex-col items-center gap-2 py-2">
         {/* The mark IS the expand control on the rail — a dedicated toggle orb at
             the bottom was a second thing to find for an action the biggest target
             on the rail can carry. Home stays one orb below, on Dashboard. */}
@@ -766,16 +671,10 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
             <NavIconMenu group={DATA_GROUP} pathname={pathname} />
             <NavIconMenu group={API_GROUP} pathname={pathname} />
 
-            <div className="rail-rule my-1 w-7 shrink-0" />
-            <NavIconLink item={PAGES_NAV} pathname={pathname} />
-            {BOTTOM_SECTIONS.map((section) => (
-              <NavIconMenu key={section.title} group={section} pathname={pathname} />
-            ))}
           </div>
         </div>
 
         <div className="rail-rule my-1 w-7 shrink-0" />
-        <NavIconLink item={DOCS_NAV} pathname={pathname} />
         <NavIconLink item={SETTINGS_NAV} pathname={pathname} />
       </div>
     );
@@ -787,11 +686,11 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
     <div
       className={cn(
         "app-rail app-type flex shrink-0 flex-col overflow-hidden",
-        isMobile ? "h-full w-full rounded-l-none border-l-0" : "m-3 mr-0 w-64",
+        isMobile ? "app-canvas h-full w-full border-r border-border" : "w-60",
       )}
     >
       {/* Header */}
-      <div className="flex h-14 shrink-0 items-center justify-between px-4">
+      <div className="flex h-12 shrink-0 items-center justify-between px-3">
         <Link href="/" className="flex items-center gap-2.5">
           <Image
             src="/logo_ibrahim.png"
@@ -1194,26 +1093,12 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
               )}
             </div>
 
-            {/* ── Pages (plan 18): a live tree, not a static nav item ── */}
-            <PageTree />
-
-            {/* ── Integrations · Build ── */}
-            {BOTTOM_SECTIONS.map((section) => (
-              <NavSection
-                key={section.title}
-                section={section}
-                pathname={pathname}
-                expanded={sectionOpen(section)}
-                onToggle={() => toggleSection(section)}
-              />
-            ))}
 
           </div>
         </div>
       </div>
 
       <div className="p-2 border-t border-border shrink-0">
-        <NavLink item={DOCS_NAV} pathname={pathname} />
         <NavLink item={SETTINGS_NAV} pathname={pathname} />
       </div>
 

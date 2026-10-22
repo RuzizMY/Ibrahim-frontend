@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Check, Loader2, Menu } from "lucide-react";
+import { Check, Loader2, Menu } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { KillSwitchIndicator } from "@/components/remediation/KillSwitch";
@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { AppLauncher } from "@/components/layout/AppLauncher";
 import { NetworkStatus } from "@/components/layout/NetworkStatus";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useLogout } from "@/hooks/api/useAuth";
@@ -51,7 +52,7 @@ export function Topbar() {
   };
 
   return (
-    <header className="app-type flex h-12 shrink-0 items-center justify-between gap-2 bg-transparent px-3 sm:gap-4 sm:px-4 lg:px-6">
+    <header className="app-type flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border bg-transparent px-3 sm:gap-3">
       <div className="flex min-w-0 items-center gap-2 sm:gap-4 md:flex-1">
         <Button
           variant="ghost"
@@ -115,10 +116,8 @@ export function Topbar() {
 
         <ThemeToggle />
 
-        <Button variant="ghost" size="icon" className="relative hidden h-8 w-8 text-fg-subtle hover:bg-elev-3 hover:text-foreground sm:inline-flex">
-          <Bell className="size-4" />
-          <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-error ring-2 ring-background"></span>
-        </Button>
+        {/* Pages, Integrations, Build, Visualization, Security, ML and Docs live here, not in the sidebar. */}
+        <AppLauncher />
 
         <DropdownMenu>
           <DropdownMenuTrigger className="relative h-8 w-8 rounded-full outline-none">
