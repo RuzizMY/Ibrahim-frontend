@@ -5,6 +5,7 @@
 // PATCH, linking a related case is the ordinary case-link POST, publishing a
 // knowledge draft is the ordinary assistant context-document POST — so the
 // human act, the authorization and the timeline are the same as doing it by hand.
+import Link from "next/link";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -273,12 +274,12 @@ export function CaseAiPanel({ caseRow }: { caseRow: SupportCase }) {
               ai.correlation.related.map((entry) => (
                 <div key={entry.caseId} className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <a
+                    <Link
                       href={`/support/cases/${entry.caseId}`}
                       className="text-xs text-foreground transition-colors hover:text-primary"
                     >
                       <span className="tabular-nums text-fg-subtle">{entry.key}</span> · {entry.title}
-                    </a>
+                    </Link>
                     <p className="mt-0.5 flex flex-wrap items-center gap-1.5 tabular-nums text-[11px] text-fg-subtle">
                       <StatusPill status={entry.relation === "duplicate" ? "warn" : "info"}>{entry.relation}</StatusPill>
                       {Math.round(entry.confidence * 100)}%{entry.reasons[0] ? ` · ${entry.reasons[0]}` : ""}

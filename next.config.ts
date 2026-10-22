@@ -21,6 +21,11 @@ const nextConfig: NextConfig = {
   },
   output: 'standalone',
   transpilePackages: ['motion'],
+  experimental: {
+    // Reuse a visited route's payload for 30s on back/forward and repeat clicks
+    // instead of refetching it; page data still comes from React Query's cache.
+    staleTimes: { dynamic: 30 },
+  },
 };
 
 export default nextConfig;

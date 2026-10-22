@@ -7,7 +7,7 @@ import { ThemeProvider } from '@/components/layout/ThemeProvider';
 import { QueryProvider } from '@/components/providers/QueryProvider';
 import { AuthProvider } from '@/components/providers/AuthProvider';
 import { Toaster } from '@/components/api/toast';
-import { resolveSiteUrl } from '@/lib/site-url';
+import { siteUrl } from '@/lib/site-url';
 
 // Geist for all interface and content text — a neutral grotesk that stays
 // crisp at 12–13px on a dense console. JetBrains Mono only for real code (editors, log lines, <pre>).
@@ -15,12 +15,10 @@ import { resolveSiteUrl } from '@/lib/site-url';
 const sans = Geist({subsets:['latin'],variable:'--font-ui-sans'});
 const mono = JetBrains_Mono({subsets:['latin'],variable:'--font-jetbrains'});
 
-// Resolved per request, so one build serves every domain this frontend is hosted on.
-// NEXT_PUBLIC_SITE_URL, when set, pins it instead.
-export async function generateMetadata(): Promise<Metadata> {
-  const siteUrl = await resolveSiteUrl();
-  return {
-    metadataBase: new URL(siteUrl),
+// Static on purpose: anything request-scoped here (headers, cookies) would make
+// every route dynamic and every client navigation a server round trip.
+export const metadata: Metadata = {
+    metadataBase: new URL(siteUrl()),
     title: {
       default: 'Ibrahim - Observability Platform',
       template: '%s · Ibrahim',
@@ -58,8 +56,7 @@ export async function generateMetadata(): Promise<Metadata> {
       description: 'Deep data exploration and dashboard visualization',
       images: ['/android-chrome-512x512.png'],
     },
-  };
-}
+};
 
 export const viewport: Viewport = {
   themeColor: [
