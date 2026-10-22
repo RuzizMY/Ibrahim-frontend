@@ -64,7 +64,8 @@ import {
   SearchBar,
   SendModeMenu,
 } from "@/components/api/request-parts";
-import type { CollectionItem as ApiItemDto } from "@/lib/api/endpoints/api-builder";
+import type { ApiCollection as ApiCollectionDto, CollectionItem as ApiItemDto } from "@/lib/api/endpoints/api-builder";
+import { useApiRequestTabs } from "@/lib/api-request-tabs";
 import { apiCollectionsToUi, requestToApiItem, toItemAuth, upsertItem } from "@/lib/api-collections-map";
 import {
   sendFromBrowser,
@@ -101,6 +102,7 @@ import {
   MonitorSmartphone,
   Info,
   Wand2,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -169,8 +171,7 @@ function RequestPicker({
   const total = useMemo(() => collections.reduce((n, c) => n + pickerRows(c).length, 0), [collections]);
 
   return (
-    <div className="flex h-full flex-col overflow-hidden">
-      <DiscoverFrame crumbs={["api", "request"]}>
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2 sm:px-4">
           <div className="relative min-w-0 flex-1 sm:max-w-sm">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
@@ -242,39 +243,271 @@ function RequestPicker({
             </div>
           </ScrollArea>
         )}
-      </DiscoverFrame>
+    </div>
+  );
+}
+
+// ─── Tab strip ─────────────────────────────────────────────────────────────
+
+/** Open requests, one tab each — the same strip shape as the Discover pages. */
+function RequestTabBar({
+  tabs,
+  activeId,
+  picking,
+  onSelect,
+  onClose,
+  onNew,
+}: {
+  tabs: ApiRequest[];
+  activeId: string | null;
+  picking: boolean;
+  onSelect: (id: string) => void;
+  onClose: (id: string) => void;
+  onNew: () => void;
+}) {
+  const stripRef = useRef<HTMLDivElement>(null);
+
+  // Keep the active tab in view when the strip overflows. Scrolls the strip only.
+  useEffect(() => {
+    const strip = stripRef.current;
+    const el = strip?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!strip || !el) return;
+    const s = strip.getBoundingClientRect();
+    const e = el.getBoundingClientRect();
+    if (e.left < s.left) strip.scrollLeft -= s.left - e.left;
+    else if (e.right > s.right) strip.scrollLeft += e.right - s.right;
+  }, [activeId, tabs.length]);
+
+  return (
+    <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border bg-card px-2">
+      <div
+        ref={stripRef}
+        className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {tabs.map((t) => {
+          const active = !picking && t.id === activeId;
+          return (
+            <div
+              key={t.id}
+              role="tab"
+              aria-selected={active}
+              title={`${t.method} ${t.url || t.name}`}
+              onClick={() => onSelect(t.id)}
+              // Middle-click closes, matching editor/browser tab behaviour.
+              onAuxClick={(e) => {
+                if (e.button === 1) {
+                  e.preventDefault();
+                  onClose(t.id);
+                }
+              }}
+              className={cn(
+                "group flex h-7 cursor-pointer select-none items-center gap-1.5 whitespace-nowrap rounded-md pl-2 pr-1 text-xs transition-colors duration-200 max-md:shrink-0",
+                active ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
+              )}
+            >
+              <span className={cn("shrink-0 font-mono text-[10px] font-semibold", methodTextClass(t.method))}>
+                {t.method}
+              </span>
+              <span className="max-w-[200px] truncate">{t.name}</span>
+              <button
+                aria-label={`Close ${t.name}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onClose(t.id);
+                }}
+                className={cn(
+                  "shrink-0 rounded p-0.5 text-fg-subtle hover:bg-elev-2 hover:text-error",
+                  // no hover on touch — keep the close button visible below md
+                  active ? "opacity-70" : "opacity-0 group-hover:opacity-100 max-md:opacity-70",
+                )}
+              >
+                <X className="size-3" />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        title="Open request"
+        aria-label="Open request"
+        onClick={onNew}
+        className={cn(
+          "flex size-7 shrink-0 items-center justify-center rounded-md transition-colors",
+          picking ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
+        )}
+      >
+        <Plus className="size-3.5" />
+      </button>
     </div>
   );
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────
 
+/**
+ * Tab host. Picking a request in the sidebar opens a tab instead of replacing
+ * the one on screen; open tabs stay mounted so their responses survive switching
+ * away and back, and their drafts are kept in localStorage so a reload or a new
+ * browser tab reopens them.
+ */
 export default function ApiRequestPage() {
   const { selectedApiRequest, setApiRequest } = useLayoutStore();
   const router = useRouter();
-  const sendM = useSendApiRequest();
-  const putItemsM = usePutCollectionItems();
+  const tabs = useApiRequestTabs((s) => s.tabs);
+  const activeId = useApiRequestTabs((s) => s.active);
+  const { openTab, closeTab, setActive } = useApiRequestTabs();
+  const active = tabs.find((t) => t.id === activeId) ?? null;
+  const [picking, setPicking] = useState(false);
 
-  // Collections — to locate the owning collection (for collection-scoped vars + save).
   const { data: collectionsPage, isLoading: collectionsLoading } = useApiCollections();
   const rawCollections = useMemo(() => collectionsPage?.items ?? [], [collectionsPage]);
-  const collectionId = useMemo(() => {
-    if (!selectedApiRequest) return undefined;
-    return rawCollections.find((c) => findCollectionId(c.items, selectedApiRequest.id))?.id;
-  }, [rawCollections, selectedApiRequest]);
 
   // Environments (client-side variable store).
   const environments = useVarStore((s) => s.environments);
   const activeEnvId = useVarStore((s) => s.activeEnvId);
   const setActiveEnv = useVarStore((s) => s.setActiveEnv);
 
-  const [method, setMethod] = useState<HttpMethod>("GET");
-  const [url, setUrl] = useState("");
-  const [params, setParams] = useState<KeyValue[]>([]);
-  const [headers, setHeaders] = useState<KeyValue[]>([]);
-  const [body, setBody] = useState<RequestBody>({ mode: "none", content: "" });
-  const [auth, setAuth] = useState<RequestAuth>({ type: "none" });
-  const [extractRules, setExtractRules] = useState<ExtractRule[]>([]);
+  // A request picked anywhere (sidebar, picker, save) opens — or focuses — its tab.
+  useEffect(() => {
+    if (!selectedApiRequest || selectedApiRequest.source === "sql") return;
+    openTab(selectedApiRequest);
+    setPicking(false);
+  }, [selectedApiRequest, openTab]);
+
+  // After a reload nothing is selected yet, but the tabs came back — point the
+  // sidebar at the one on screen.
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    if (!selectedApiRequest && active) setApiRequest(active);
+  }, [selectedApiRequest, active, setApiRequest]);
+
+  const selectTab = (id: string) => {
+    setActive(id);
+    setPicking(false);
+    const t = tabs.find((x) => x.id === id);
+    if (t) setApiRequest(t);
+  };
+
+  const closeRequestTab = (id: string) => {
+    closeTab(id);
+    const st = useApiRequestTabs.getState();
+    setApiRequest(st.tabs.find((t) => t.id === st.active) ?? null);
+  };
+
+  const showPicker = picking || tabs.length === 0;
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden">
+      <DiscoverFrame
+        crumbs={showPicker ? ["api", "request"] : ["api", "request", active?.name ?? ""]}
+        right={
+          showPicker ? undefined : (
+            <>
+              {/* Environment selector */}
+              <VariableIcon className="size-3 shrink-0 text-fg-subtle" />
+              <Select value={activeEnvId ?? "none"} onValueChange={(v) => setActiveEnv(v === "none" ? null : v)}>
+                <SelectTrigger className="h-6 w-32 text-xs sm:w-40">
+                  <SelectValue placeholder="No environment" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none" className="text-xs">No environment</SelectItem>
+                  {environments.map((e) => (
+                    <SelectItem key={e.id} value={e.id} className="text-xs">{e.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </>
+          )
+        }
+      >
+        {tabs.length > 0 && (
+          <RequestTabBar
+            tabs={tabs}
+            activeId={activeId}
+            picking={picking}
+            onSelect={selectTab}
+            onClose={closeRequestTab}
+            onNew={() => setPicking(true)}
+          />
+        )}
+        {showPicker && (
+          <RequestPicker
+            collections={apiCollectionsToUi(rawCollections)}
+            loading={collectionsLoading}
+            onOpen={(req) => {
+              // a SQL-backed endpoint is edited on its own page, as from the sidebar
+              if (req.source === "sql") {
+                setApiRequest(req);
+                router.push("/api/mock");
+                return;
+              }
+              // already open → focus it, keeping its unsaved edits
+              const open = tabs.find((t) => t.id === req.id);
+              setApiRequest(open ?? req);
+              setActive(req.id);
+              setPicking(false);
+            }}
+            // Unsaved until it is added to a collection — enough to fire a call now.
+            onScratch={() =>
+              setApiRequest(newApiRequest({ id: `req-${crypto.randomUUID().slice(0, 8)}`, name: "Untitled request", url: "" }))
+            }
+          />
+        )}
+        {tabs.map((t) => (
+          // Hidden, not unmounted — keeps the tab's response and find state.
+          <div
+            key={t.id}
+            className={cn("min-h-0 flex-1 flex-col overflow-hidden", !showPicker && t.id === activeId ? "flex" : "hidden")}
+          >
+            <RequestEditor tab={t} active={!showPicker && t.id === activeId} rawCollections={rawCollections} />
+          </div>
+        ))}
+      </DiscoverFrame>
+    </div>
+  );
+}
+
+// ─── Request editor (one per tab) ──────────────────────────────────────────
+
+function RequestEditor({
+  tab,
+  active,
+  rawCollections,
+}: {
+  tab: ApiRequest;
+  active: boolean;
+  rawCollections: ApiCollectionDto[];
+}) {
+  const { setApiRequest } = useLayoutStore();
+  const updateTab = useApiRequestTabs((s) => s.updateTab);
+  const sendM = useSendApiRequest();
+  const putItemsM = usePutCollectionItems();
+
+  // The owning collection — for collection-scoped vars + save.
+  const collectionId = useMemo(
+    () => rawCollections.find((c) => findCollectionId(c.items, tab.id))?.id,
+    [rawCollections, tab.id],
+  );
+
+  const activeEnvId = useVarStore((s) => s.activeEnvId);
+
+  // Seeded from the tab's draft once; the tab stays mounted, so this is the
+  // editor's state for as long as the tab is open.
+  const [method, setMethod] = useState<HttpMethod>(tab.method);
+  const [url, setUrl] = useState(tab.url);
+  const [params, setParams] = useState<KeyValue[]>(() => [...tab.params]);
+  const [headers, setHeaders] = useState<KeyValue[]>(() => [...tab.headers]);
+  const [body, setBody] = useState<RequestBody>(() => ({ ...tab.body }));
+  const [auth, setAuth] = useState<RequestAuth>(() => ({ ...tab.auth }));
+  const [extractRules, setExtractRules] = useState<ExtractRule[]>(() => [...(tab.postResponse ?? [])]);
+
+  // Edits go back into the tab's draft — that is what a reload restores.
+  useEffect(() => {
+    updateTab(tab.id, { method, url, params, headers, body, auth, postResponse: extractRules });
+  }, [tab.id, updateTab, method, url, params, headers, body, auth, extractRules]);
 
   const [reqTab, setReqTab] = useState("params");
   const [resTab, setResTab] = useState("body");
@@ -366,8 +599,10 @@ export default function ApiRequestPage() {
     writeSendMode(mode);
   }, []);
 
-  // Cmd/Ctrl+F opens the find bar for the pane the cursor last touched.
+  // Cmd/Ctrl+F opens the find bar for the pane the cursor last touched — in
+  // the tab on screen only; hidden tabs stay mounted and would answer too.
   useEffect(() => {
+    if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       if (!((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f")) return;
       if (lastPane.current === "response") {
@@ -385,34 +620,18 @@ export default function ApiRequestPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [response, body.mode]);
+  }, [active, response, body.mode]);
 
   // Live variable map (recomputes when env/collection changes via subscription below).
   useVarStore((s) => s.globals);
   const varMap = buildVarMap(collectionId);
 
-  // Pre-populate form when request changes
-  useEffect(() => {
-    if (!selectedApiRequest) return;
-    setMethod(selectedApiRequest.method);
-    setUrl(selectedApiRequest.url);
-    setParams([...selectedApiRequest.params]);
-    setHeaders([...selectedApiRequest.headers]);
-    setBody({ ...selectedApiRequest.body });
-    setAuth({ ...selectedApiRequest.auth });
-    setExtractRules(selectedApiRequest.postResponse ? [...selectedApiRequest.postResponse] : []);
-    setResponse(null);
-    setExtracted([]);
-    setReqTab("params");
-  }, [selectedApiRequest]);
-
   /** Assemble the current editor state into an ApiRequest. */
   const buildRequest = useCallback(() => {
-    if (!selectedApiRequest) return null;
     return newApiRequest({
-      ...selectedApiRequest,
-      id: selectedApiRequest.id,
-      name: selectedApiRequest.name,
+      ...tab,
+      id: tab.id,
+      name: tab.name,
       method,
       url,
       params,
@@ -421,7 +640,7 @@ export default function ApiRequestPage() {
       auth,
       postResponse: extractRules.filter((r) => r.varName && r.path),
     });
-  }, [selectedApiRequest, method, url, params, headers, body, auth, extractRules]);
+  }, [tab, method, url, params, headers, body, auth, extractRules]);
 
   /**
    * `forceMode` is the retry path: a browser send the target answered but CORS
@@ -429,7 +648,6 @@ export default function ApiRequestPage() {
    * preference, which is what the notice in the response pane offers.
    */
   const handleSend = useCallback(async (forceMode?: ResolvedSendMode) => {
-    if (!selectedApiRequest) return;
     setIsSending(true);
     setResponse(null);
     setExtracted([]);
@@ -478,7 +696,7 @@ export default function ApiRequestPage() {
               auth: resolveAuthVars(auth, map),
             })) as unknown as Record<string, unknown>)
           : ((await sendM.mutateAsync({
-              id: selectedApiRequest.id,
+              id: tab.id,
               params: paramOverrides,
               variables: map,
               environmentId: activeEnvId ?? undefined,
@@ -519,11 +737,11 @@ export default function ApiRequestPage() {
     } finally {
       setIsSending(false);
     }
-  }, [selectedApiRequest, params, headers, body, auth, method, url, extractRules, collectionId, activeEnvId, sendM, sendMode]);
+  }, [tab.id, params, headers, body, auth, method, url, extractRules, collectionId, activeEnvId, sendM, sendMode]);
 
   const handleSave = useCallback(async () => {
     const req = buildRequest();
-    if (!req || !collectionId) {
+    if (!collectionId) {
       toast.error("This request is not part of a saved collection");
       return;
     }
@@ -554,24 +772,6 @@ export default function ApiRequestPage() {
   const addKV = (setter: React.Dispatch<React.SetStateAction<KeyValue[]>>) =>
     setter((prev) => [...prev, { key: "", value: "", enabled: true }]);
 
-  if (!selectedApiRequest) {
-    return (
-      <RequestPicker
-        collections={apiCollectionsToUi(rawCollections)}
-        loading={collectionsLoading}
-        onOpen={(req) => {
-          setApiRequest(req);
-          // a SQL-backed endpoint is edited on its own page, as from the sidebar
-          if (req.source === "sql") router.push("/api/mock");
-        }}
-        // Unsaved until it is added to a collection — enough to fire a call now.
-        onScratch={() =>
-          setApiRequest(newApiRequest({ id: `req-${crypto.randomUUID().slice(0, 8)}`, name: "Untitled request", url: "" }))
-        }
-      />
-    );
-  }
-
   const activeParamCount = params.filter((p) => p.enabled && p.key).length;
   const activeHeaderCount = headers.filter((h) => h.enabled && h.key).length;
   const urlHasVars = referencedVars(url).length > 0;
@@ -585,28 +785,7 @@ export default function ApiRequestPage() {
   const bodyJsonValid = body.mode === "json" && body.content.trim().length > 0 && !bodyJsonError;
 
   return (
-    <div className="flex h-full flex-col overflow-hidden">
-      <DiscoverFrame
-        crumbs={["api", "request", selectedApiRequest.name]}
-        right={
-          <>
-        {/* Environment selector */}
-        <VariableIcon className="size-3 shrink-0 text-fg-subtle" />
-        <Select value={activeEnvId ?? "none"} onValueChange={(v) => setActiveEnv(v === "none" ? null : v)}>
-          <SelectTrigger className="h-6 w-32 text-xs sm:w-40">
-            <SelectValue placeholder="No environment" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none" className="text-xs">No environment</SelectItem>
-            {environments.map((e) => (
-              <SelectItem key={e.id} value={e.id} className="text-xs">{e.name}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-          </>
-        }
-      >
-
+    <>
       {/* ── Request + Response split ── */}
       <div ref={splitRef} className="flex-1 min-h-0 flex flex-col overflow-hidden">
 
@@ -1057,8 +1236,7 @@ export default function ApiRequestPage() {
           )}
         </div>
       </div>
-      </DiscoverFrame>
-    </div>
+    </>
   );
 }
 
