@@ -70,6 +70,7 @@ import type {
   AppEnvSlot,
   AppKind,
   DetectionResult,
+  DockerfileFacts,
   JavaBuildTool,
   JavaDistribution,
   PipelineProposal,
@@ -482,6 +483,26 @@ export default function NewApplicationPage() {
       : standaloneStart
         ? "next.config sets output: 'standalone', so the start command is replaced by the standalone server (.next/standalone/server.js), with .next/static and public copied in and the server bound to 0.0.0.0. It brings its own node_modules, so nothing is installed where it runs."
         : "next.config sets output: 'standalone', but this start command is your own, so it runs as written and the standalone server is not used.";
+
+  // A committed Dockerfile owns install, build and start, so the wizard shows what
+  // it says instead of three boxes the build would ignore. What detection read is
+  // only shown for the file it read — a path typed by hand has not been read yet.
+  const usesOwnDockerfile = buildMethod === "dockerfile";
+  const dockerfileShown =
+    usesOwnDockerfile && detection?.dockerfilePath && dockerfilePath.trim() === detection.dockerfilePath
+      ? (detection.dockerfile ?? null)
+      : null;
+  // the readiness check dials this port: a process listening anywhere else is a
+  // rollout that times out with the app healthy the whole time
+  const exposed = dockerfileShown?.port ?? null;
+  const portHint: { hint?: string; warn?: boolean } =
+    exposed && port.trim() && Number(port.trim()) !== exposed
+      ? { hint: `The Dockerfile exposes ${exposed}; the health check will wait on ${port.trim()}`, warn: true }
+      : exposed
+        ? { hint: `EXPOSE ${exposed} in the Dockerfile` }
+        : port.trim()
+          ? { hint: `The app must listen on ${port.trim()} on 0.0.0.0` }
+          : {};
 
   const placementSummary = targetId
     ? `Deploys to ${targets.find((t) => t.id === targetId)?.name ?? "the selected target"} ${
@@ -902,7 +923,7 @@ export default function NewApplicationPage() {
                   buildMethod === "dockerfile"
                     ? `Built from the repository's ${dockerfilePath.trim()}${
                         dockerContext.trim() ? `, inside ${dockerContext.trim()}` : ""
-                      }`
+                      }${dockerfileShown?.start ? `, runs ${dockerfileShown.start}` : ""}`
                     : buildCommand.trim() || startCommand.trim() || runsStandalone
                     ? `${KINDS.find((k) => k.value === kind)?.label ?? "App"}, built with ${
                         buildCommand.trim() || "no build step"
@@ -977,10 +998,34 @@ export default function NewApplicationPage() {
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
 
-              <Field label="Install command" value={installCommand} onChange={setInstallCommand} placeholder="npm install" />
-              <Field label="Build command" value={buildCommand} onChange={setBuildCommand} placeholder="npm run build" />
-              <Field label="Start command" value={startCommand} onChange={setStartCommand} placeholder="npm run start" />
-              <Field label="Port" value={port} onChange={setPort} placeholder="3000" />
+              {usesOwnDockerfile ? (
+                <DockerfileSummary path={dockerfilePath.trim()} facts={dockerfileShown} />
+              ) : (
+                <>
+                  <Field label="Install command" value={installCommand} onChange={setInstallCommand} placeholder="npm install" />
+                  <Field
+                    label="Build command"
+                    value={buildCommand}
+                    onChange={setBuildCommand}
+                    placeholder="no build step"
+                    {...scriptHint(buildCommand, detection?.scripts)}
+                  />
+                  <Field
+                    label="Start command"
+                    value={startCommand}
+                    onChange={setStartCommand}
+                    placeholder="npm run start"
+                    {...scriptHint(startCommand, detection?.scripts)}
+                  />
+                </>
+              )}
+              <Field
+                label="Port"
+                value={port}
+                onChange={setPort}
+                placeholder="3000"
+                {...portHint}
+              />
               {(detection?.language === "java" || javaVersion.trim()) && (
                 <>
                   <PickField
@@ -1048,8 +1093,8 @@ export default function NewApplicationPage() {
               <p className="text-[11px] text-fg-subtle sm:col-span-2">
                 {buildMethod === "host"
                   ? "No image. The commands above run in the build, the result is shipped to the host, and it is started there as a process."
-                  : dockerfilePath.trim()
-                  ? "The image is built from this Dockerfile, so the install and build commands above are not run. Clear the field to have the image built from those commands instead."
+                  : usesOwnDockerfile
+                  ? "Install, build and start all come from the Dockerfile, so there are no commands to set here. Pick “We build the image” to build from commands instead."
                   : "No Dockerfile in use. The commands above run, then the result is packaged into an image for you."}
               </p>
                               </div>
@@ -1348,7 +1393,7 @@ function DetectionCard({
         <div className="flex flex-wrap items-center gap-2">
           <Sparkles className="size-4 text-ok" />
           <span className="text-[13px] text-muted-foreground">
-            Detected <span className="font-medium text-foreground">{detection.framework}</span>
+            Detected <span className="font-medium text-foreground">{detection.frameworkLabel ?? detection.framework}</span>
           </span>
           {detection.packageManager && (
             <Pill className="px-2 py-0 text-[11px]">{detection.packageManager}</Pill>
@@ -1457,12 +1502,17 @@ function Field({
   onChange,
   placeholder,
   className,
+  hint,
+  warn,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
   className?: string;
+  /** one line under the box: where the value came from, or why it is wrong */
+  hint?: string;
+  warn?: boolean;
 }) {
   return (
     <div className={cn("space-y-1.5", className)}>
@@ -1473,8 +1523,73 @@ function Field({
         placeholder={placeholder}
         className="h-8 font-mono text-xs"
       />
+      {hint && (
+        <p className={cn("truncate font-mono text-[11px]", warn ? "text-warn" : "text-fg-subtle")} title={hint}>
+          {hint}
+        </p>
+      )}
     </div>
   );
+}
+
+/** What the repository's Dockerfile builds and runs, in place of commands it makes unused. */
+function DockerfileSummary({ path, facts }: { path: string; facts: DockerfileFacts | null }) {
+  const rows: [string, string | null][] = facts
+    ? [
+        ["Image", facts.baseImage],
+        ["Runs", facts.start],
+        ["Exposes", facts.port ? String(facts.port) : null],
+        ["Stages", facts.stages > 1 ? `${facts.stages} — only the last one ships` : null],
+      ]
+    : [];
+  return (
+    <div className="space-y-2 rounded-md border border-border bg-elev-2 p-3 sm:col-span-2">
+      <p className="text-xs text-fg-subtle">
+        Built from <span className="font-mono text-muted-foreground">{path}</span>, as written
+      </p>
+      {facts ? (
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
+          {rows.map(([label, value]) => (
+            <div key={label} className="contents">
+              <dt className="text-fg-subtle">{label}</dt>
+              <dd className={cn("truncate font-mono", value ? "text-foreground" : "text-fg-subtle")} title={value ?? undefined}>
+                {value ?? (label === "Runs" ? "no CMD or ENTRYPOINT — the base image decides" : "—")}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="text-[11px] text-fg-subtle">Read when the build runs; detect again to see what it says.</p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The package.json script a command runs — `npm run build`, `pnpm build`,
+ * `npm start` and `yarn test` all name one. Null for anything else (`node
+ * server.js`), which is not a script and needs no explaining.
+ */
+function scriptNameOf(command: string): string | null {
+  const m = /^(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?([\w:.-]+)\s*$/.exec(command.trim());
+  if (!m) return null;
+  const name = m[1]!;
+  return ["install", "ci", "i", "add", "exec", "dlx", "x"].includes(name) ? null : name;
+}
+
+/** "package.json → tsc -p ." under a command, or a warning when the script it names is not there. */
+function scriptHint(
+  command: string,
+  scripts: Record<string, string> | undefined,
+): { hint?: string; warn?: boolean } {
+  const name = scriptNameOf(command);
+  if (!name || !scripts) return {};
+  const body = scripts[name];
+  // `scripts` only carries the names detection used, so silence is not proof of absence for others
+  if (body) return { hint: `package.json → ${body}` };
+  return ["build", "start", "serve", "test"].includes(name)
+    ? { hint: `package.json has no "${name}" script`, warn: true }
+    : {};
 }
 
 /** "org/checkout-api" → "Checkout Api". A starting point, not a decision. */

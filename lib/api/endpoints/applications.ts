@@ -27,9 +27,20 @@ export interface JavaBuildOption {
   present: boolean;
 }
 
+export interface DockerfileFacts {
+  /** the image the final stage starts FROM — what actually runs */
+  baseImage: string | null;
+  /** ENTRYPOINT then CMD of the final stage, as one command line */
+  start: string | null;
+  port: number | null;
+  stages: number;
+}
+
 export interface AppDetected {
   stack?: string[];
   framework?: string | null;
+  /** the framework as a reader knows it — the dependency that matched (`fastify`), else the rule's label */
+  frameworkLabel?: string | null;
   language?: string | null;
   kind?: AppKind;
   packageManager?: string | null;
@@ -37,9 +48,13 @@ export interface AppDetected {
   buildCommand?: string | null;
   startCommand?: string | null;
   testCommand?: string | null;
+  /** the package.json scripts the detected commands run, by name (`build` → `tsc -p .`) */
+  scripts?: Record<string, string>;
   port?: number | null;
   rootDir?: string;
   dockerfilePath?: string | null;
+  /** what that Dockerfile builds and runs — shown instead of commands it makes unused */
+  dockerfile?: DockerfileFacts | null;
   /** folder the image is built from, repository-relative; "" is the whole checkout */
   dockerContext?: string;
   nodeVersion?: string | null;
