@@ -32,7 +32,6 @@ import {
   FilePlus2,
   Upload,
   DatabaseZap,
-  LayoutGrid,
   MoreHorizontal,
   Pencil,
   Share2,
@@ -57,6 +56,7 @@ import {
   Ticket,
   CalendarClock,
   Gauge,
+  Rocket,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -181,12 +181,12 @@ const SETTINGS_NAV: NavItem = { href: "/settings", label: "Settings", icon: Sett
 const NAV_SECTIONS: NavGroup[] = [
   {
     title: "Applications",
-    icon: LayoutGrid,
+    icon: Rocket,
     items: [
       {
         href: "/apps",
         label: "My Apps",
-        icon: LayoutGrid,
+        icon: Rocket,
         match: (p) => p === "/apps" || p.startsWith("/apps/"),
       },
       // PLAN_13 S2 — "Deploy History" was a second entry for what My Apps already
@@ -499,10 +499,10 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
   const pathname = usePathname();
   const router = useRouter();
   const isMobile = variant === "mobile";
-  // The rail is the default: every group is one dropdown away, and the full
-  // tree sidebar is opt-in. The mobile drawer is always the full tree — it is
-  // already a deliberate open, and a rail inside a drawer would be two steps.
-  const [railCollapsed, setIsCollapsed] = useState(true);
+  // The full tree sidebar is the default; the rail is opt-in via the collapse
+  // control. The mobile drawer is always the full tree — it is already a
+  // deliberate open, and a rail inside a drawer would be two steps.
+  const [railCollapsed, setIsCollapsed] = useState(false);
   const isCollapsed = !isMobile && railCollapsed;
   const setMobileNavOpen = useLayoutStore((s) => s.setMobileNavOpen);
   // Gated nav (Cloudflare appears only when connected) — one array, both layouts.
