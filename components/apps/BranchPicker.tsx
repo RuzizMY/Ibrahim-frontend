@@ -11,8 +11,9 @@
 // omitting the field is what the server reads as "use the project default" —
 // a picker that could not express the server's own default would be lying.
 
-import { useId } from "react";
-import { GitBranch, Loader2 } from "lucide-react";
+import { useState } from "react";
+import { GitBranch, List, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -105,10 +106,15 @@ export function BranchPicker({
   );
 }
 
+/** Sentinel for "type a pattern instead" in the branch-rule dropdown. */
+const CUSTOM_PATTERN = "__pattern__";
+
+const isGlob = (pattern: string): boolean => /[*?[\]{}]/.test(pattern);
+
 /**
- * A branch rule's pattern is a GLOB (`release/*`), so this stays a text field and
- * the branch list is a suggestion list rather than the only allowed answer —
- * turning it into a Select would quietly delete the ability to write a pattern.
+ * A branch rule's pattern is a GLOB (`release/*`), so the provider's branch list
+ * is a dropdown with a "Pattern…" escape hatch rather than the only allowed
+ * answer — a plain Select would quietly delete the ability to write a pattern.
  */
 export function BranchPatternInput({
   projectId,
@@ -123,23 +129,76 @@ export function BranchPatternInput({
   className?: string;
   placeholder?: string;
 }) {
-  const listId = useId();
-  const { names } = useBranchNames(projectId);
+  const { names, isLoading } = useBranchNames(projectId);
+  // a stored glob opens as text; a plain branch stays in the list even before
+  // the provider's list arrives (or when it is past the first page)
+  const [typing, setTyping] = useState(() => isGlob(value));
+  const options = Array.from(new Set([...names, ...(value && !typing ? [value] : [])]));
+
+  if (typing || !projectId) {
+    return (
+      <div className="flex items-center gap-1">
+        <Input
+          value={value}
+          autoFocus={typing && !value}
+          placeholder={placeholder}
+          className={className ?? "h-8 w-40 text-xs font-mono"}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        {projectId && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-fg-subtle"
+            title="Pick a branch from the list"
+            onClick={() => {
+              setTyping(false);
+              if (isGlob(value)) onChange("");
+            }}
+          >
+            <List className="h-3.5 w-3.5" />
+          </Button>
+        )}
+      </div>
+    );
+  }
 
   return (
-    <>
-      <Input
-        value={value}
-        list={listId}
-        placeholder={placeholder}
-        className={className ?? "h-8 w-40 text-xs"}
-        onChange={(e) => onChange(e.target.value)}
-      />
-      <datalist id={listId}>
-        {names.map((name) => (
-          <option key={name} value={name} />
+    <Select
+      value={value || null}
+      onValueChange={(v) => {
+        if (v === CUSTOM_PATTERN) {
+          setTyping(true);
+          onChange("");
+        } else {
+          onChange(v ?? "");
+        }
+      }}
+    >
+      <SelectTrigger
+        className={
+          className ??
+          "h-8 w-40 justify-start text-xs [&>[data-slot=select-value]]:flex-1 [&>[data-slot=select-value]]:text-left"
+        }
+        aria-label="Branch"
+      >
+        <GitBranch className="size-3.5 shrink-0 text-fg-subtle" />
+        {isLoading ? (
+          <Loader2 className="size-3.5 animate-spin text-fg-subtle" />
+        ) : (
+          <SelectValue placeholder="branch" />
+        )}
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((name) => (
+          <SelectItem key={name} value={name}>
+            {name}
+          </SelectItem>
         ))}
-      </datalist>
-    </>
+        <SelectItem value={CUSTOM_PATTERN} className="text-fg-subtle">
+          Pattern… (e.g. {placeholder})
+        </SelectItem>
+      </SelectContent>
+    </Select>
   );
 }
