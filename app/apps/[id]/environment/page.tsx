@@ -8,14 +8,14 @@
 
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRightLeft, GitBranch, Layers, Loader2, Save, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRightLeft, Layers, Loader2, Save, ShieldCheck } from "lucide-react";
 import { EmptyState, FilterChips, Frame, StatusDot } from "@/components/ops";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { AppTabs } from "@/components/apps/AppTabs";
+import { BranchPatternInput } from "@/components/apps/BranchPicker";
 import { RunPlacement } from "@/components/apps/RunPlacement";
 import { TrafficRouterSettings, awsRouterReady } from "@/components/apps/TrafficRouterSettings";
 import { EnvVarEditor } from "@/components/apps/EnvVarEditor";
@@ -303,15 +303,14 @@ function EnvironmentSettings({
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1.5">
           <Label className="text-[11px] font-normal text-fg-subtle">Branch</Label>
-          <div className="flex items-center gap-2">
-            <GitBranch className="h-3.5 w-3.5 text-fg-subtle" />
-            <Input
-              value={rules.branchPattern}
-              className="w-48 tabular-nums text-xs"
-              disabled={saving}
-              onChange={(e) => setRules({ ...rules, branchPattern: e.target.value })}
-            />
-          </div>
+          {/* the provider's branches, with a pattern escape hatch for globs */}
+          <BranchPatternInput
+            key={environment.id}
+            projectId={application?.projectId}
+            value={rules.branchPattern}
+            disabled={saving}
+            onChange={(next) => setRules({ ...rules, branchPattern: next })}
+          />
           {branchEmpty && <p className="text-[11px] text-error">A branch pattern is required.</p>}
         </div>
       </div>

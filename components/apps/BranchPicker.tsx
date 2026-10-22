@@ -122,12 +122,14 @@ export function BranchPatternInput({
   onChange,
   className,
   placeholder = "release/*",
+  disabled,
 }: {
   projectId: string | null | undefined;
   value: string;
   onChange: (next: string) => void;
   className?: string;
   placeholder?: string;
+  disabled?: boolean;
 }) {
   const { names, isLoading } = useBranchNames(projectId);
   // a stored glob opens as text; a plain branch stays in the list even before
@@ -142,6 +144,7 @@ export function BranchPatternInput({
           value={value}
           autoFocus={typing && !value}
           placeholder={placeholder}
+          disabled={disabled}
           className={className ?? "h-8 w-40 text-xs font-mono"}
           onChange={(e) => onChange(e.target.value)}
         />
@@ -151,6 +154,7 @@ export function BranchPatternInput({
             size="icon"
             className="h-7 w-7 text-fg-subtle"
             title="Pick a branch from the list"
+            disabled={disabled}
             onClick={() => {
               setTyping(false);
               if (isGlob(value)) onChange("");
@@ -166,6 +170,7 @@ export function BranchPatternInput({
   return (
     <Select
       value={value || null}
+      disabled={disabled}
       onValueChange={(v) => {
         if (v === CUSTOM_PATTERN) {
           setTyping(true);
