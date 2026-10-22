@@ -1419,7 +1419,7 @@ function RequestRow({
     >
       <span
         className={cn(
-          "w-8 shrink-0 text-right text-[11px] font-medium tabular-nums",
+          "w-8 shrink-0 text-right text-[11px] font-semibold tabular-nums",
           methodTextClass(req.method)
         )}
       >

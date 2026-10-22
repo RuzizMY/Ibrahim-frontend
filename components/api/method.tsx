@@ -1,35 +1,33 @@
 import type { ComponentProps } from "react";
-import { StatusPill, statusTextClass, type Status } from "@/components/ops";
+import type { Status } from "@/components/ops";
 import { cn } from "@/lib/utils";
 
 // Presentation for HTTP verbs and response codes across the API tools
-// (request · runner · mock · catalog). A verb is categorical, not state, so it
-// only ever takes a tone as TEXT colour or a 12% chip — never a filled badge.
+// (request · runner · mock · catalog). A verb is categorical, not state: each
+// gets its own hue (--method-* in globals.css, re-pointed for dark mode and for
+// the blue light-mode rail) as TEXT colour or a 12% chip — never a filled badge.
 
-/** GET info · POST ok · PUT/PATCH warn · DELETE error · anything else neutral. */
-export function methodTone(method: string): Status {
-  switch (method.toUpperCase()) {
-    case "GET":
-      return "info";
-    case "POST":
-      return "ok";
-    case "PUT":
-    case "PATCH":
-      return "warn";
-    case "DELETE":
-      return "error";
-    default:
-      return "neutral";
-  }
-}
+/** Text + chip classes per verb. Spelled out so Tailwind sees every class. */
+const METHOD_CLASS: Record<string, { text: string; chip: string }> = {
+  GET: { text: "text-method-get", chip: "bg-method-get/12 text-method-get" },
+  POST: { text: "text-method-post", chip: "bg-method-post/12 text-method-post" },
+  PUT: { text: "text-method-put", chip: "bg-method-put/12 text-method-put" },
+  PATCH: { text: "text-method-patch", chip: "bg-method-patch/12 text-method-patch" },
+  DELETE: { text: "text-method-delete", chip: "bg-method-delete/12 text-method-delete" },
+  HEAD: { text: "text-method-head", chip: "bg-method-head/12 text-method-head" },
+  OPTIONS: { text: "text-method-options", chip: "bg-method-options/12 text-method-options" },
+};
+const METHOD_FALLBACK = { text: "text-muted-foreground", chip: "bg-elev-3 text-muted-foreground" };
 
-/** Text-colour class for a verb (`text-info` …). */
-export const methodTextClass = (method: string) => statusTextClass(methodTone(method));
+const methodClass = (method: string) => METHOD_CLASS[method.toUpperCase()] ?? METHOD_FALLBACK;
+
+/** Text-colour class for a verb (`text-method-get` …). */
+export const methodTextClass = (method: string) => methodClass(method).text;
 
 /** The verb as small coloured text — the list/row form. */
 export function MethodLabel({ method, className, ...props }: ComponentProps<"span"> & { method: string }) {
   return (
-    <span className={cn("shrink-0 text-[11px] font-medium", methodTextClass(method), className)} {...props}>
+    <span className={cn("shrink-0 text-[11px] font-semibold", methodTextClass(method), className)} {...props}>
       {method.toUpperCase()}
     </span>
   );
@@ -38,9 +36,16 @@ export function MethodLabel({ method, className, ...props }: ComponentProps<"spa
 /** The verb as a 12% chip — for headers where it stands alone. */
 export function MethodChip({ method, className, ...props }: ComponentProps<"span"> & { method: string }) {
   return (
-    <StatusPill status={methodTone(method)} className={cn("justify-center", className)} {...props}>
+    <span
+      className={cn(
+        "inline-flex h-5 shrink-0 items-center justify-center rounded-full px-2 text-[11px] font-semibold whitespace-nowrap",
+        methodClass(method).chip,
+        className,
+      )}
+      {...props}
+    >
       {method.toUpperCase()}
-    </StatusPill>
+    </span>
   );
 }
 

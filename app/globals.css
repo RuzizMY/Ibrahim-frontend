@@ -19,6 +19,13 @@
     --color-info: var(--info);
     --color-warn: var(--warn);
     --color-error: var(--error);
+    --color-method-get: var(--method-get);
+    --color-method-post: var(--method-post);
+    --color-method-put: var(--method-put);
+    --color-method-patch: var(--method-patch);
+    --color-method-delete: var(--method-delete);
+    --color-method-head: var(--method-head);
+    --color-method-options: var(--method-options);
     --color-deploy: var(--deploy);
     --color-brand-2: var(--brand-2);
     --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
@@ -105,6 +112,15 @@
     --info: #0E7490;
     --warn: #854D0E;
     --error: #BE123C;
+    /* HTTP verbs — one hue each so a list scans by verb. 700-weight on white
+       keeps every one above 4.5:1. */
+    --method-get: #15803D;
+    --method-post: #B45309;
+    --method-put: #1D4ED8;
+    --method-patch: #7E22CE;
+    --method-delete: #BE123C;
+    --method-head: #0F766E;
+    --method-options: #BE185D;
     --deploy: #7C3AED;
     /* Secondary brand (orange-700, 5.2:1 on white). Decoration only — never a state. */
     --brand-2: #C2410C;
@@ -178,6 +194,13 @@
     --info: #22D3EE;
     --warn: #F2C14E;
     --error: #FB7185;
+    --method-get: #4ADE80;
+    --method-post: #FBBF24;
+    --method-put: #60A5FA;
+    --method-patch: #C084FC;
+    --method-delete: #F87171;
+    --method-head: #2DD4BF;
+    --method-options: #F472B6;
     --deploy: #A78BFA;
     --brand-2: #FB923C;
 }
@@ -266,6 +289,15 @@
     --ring: #FFFFFF;
     --background: #1C63F1;
     --brand-2: #FDBA74;
+    /* Verbs on the blue field: the 700s sink into it (PUT vanishes outright),
+       so the rail takes pale 200-tints that hold against #1C63F1. */
+    --method-get: #BBF7D0;
+    --method-post: #FDE68A;
+    --method-put: #BAE6FD;
+    --method-patch: #E9D5FF;
+    --method-delete: #FECDD3;
+    --method-head: #CBD5E1;
+    --method-options: #FBCFE8;
     color: var(--foreground);
   }
 
