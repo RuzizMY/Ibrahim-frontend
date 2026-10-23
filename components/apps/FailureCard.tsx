@@ -71,7 +71,12 @@ export function FailureCard({
 
   const fix = failure.fix;
   const needsValue = fix?.needs?.includes("value") ?? false;
-  const environment = environments?.find((e) => e.id === failure.environmentId);
+  // same fallback as the server's autofix (resolveEnvironment): a failure with no
+  // environment acts on production, so the confirmation must be asked for here too
+  const environment =
+    environments?.find((e) => e.id === failure.environmentId) ??
+    environments?.find((e) => e.slot === "production") ??
+    environments?.[0];
   const isProduction = environment?.slot === "production";
   const resolved = !!failure.resolvedAt;
 
