@@ -8,9 +8,10 @@
 
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRightLeft, Layers, Loader2, Save, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRightLeft, Layers, Loader2, Plus, Save, ShieldCheck, Trash2 } from "lucide-react";
 import { EmptyState, FilterChips, Frame, StatusDot } from "@/components/ops";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
@@ -20,9 +21,12 @@ import { RunPlacement } from "@/components/apps/RunPlacement";
 import { TrafficRouterSettings, awsRouterReady } from "@/components/apps/TrafficRouterSettings";
 import { EnvVarEditor } from "@/components/apps/EnvVarEditor";
 import { PromoteVarsDialog } from "@/components/apps/PromoteVarsDialog";
+import { AddEnvironmentDialog } from "@/components/apps/AddEnvironmentDialog";
+import { ConfirmEnvironmentDialog } from "@/components/apps/ConfirmEnvironmentDialog";
 import {
   useAppVars,
   useApplication,
+  useDeleteAppEnvironment,
   useDeployApplication,
   useUpdateAppEnvironment,
   useUpdateApplication,
@@ -44,6 +48,7 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
   const appQuery = useApplication(id);
   const [envId, setEnvId] = useState<string | null>(null);
   const [promoting, setPromoting] = useState(false);
+  const [adding, setAdding] = useState(false);
   const deployM = useDeployApplication();
 
   const environments = appQuery.data?.environments ?? [];
@@ -96,8 +101,9 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
       >
         {environments.length > 0 && environment && (
           <div className="space-y-6">
+            <div className="flex flex-wrap items-center gap-2">
             <FilterChips
-              className="flex-wrap rounded-lg border border-border bg-card px-2 sm:px-2"
+              className="flex-1 flex-wrap rounded-lg border border-border bg-card px-2 sm:px-2"
               value={selectedEnvId ?? ""}
               onChange={(v) => setEnvId(v)}
               options={environments.map((env) => ({
@@ -110,6 +116,11 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
                 ),
               }))}
             />
+              <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
+                <Plus className="h-3.5 w-3.5" />
+                Add environment
+              </Button>
+            </div>
 
             <Frame
               crumbs={[appQuery.data?.name ?? "application", environment.name, "variables"]}
@@ -163,7 +174,9 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
               appId={id}
               application={appQuery.data ?? null}
               environment={environment}
+              environments={environments}
               provisioned={!!appQuery.data?.serviceId}
+              onDeleted={() => setEnvId(null)}
             />
 
             <ScriptApproval serviceId={appQuery.data?.serviceId ?? null} />
@@ -177,6 +190,14 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
             />
           </div>
         )}
+
+        <AddEnvironmentDialog
+          appId={id}
+          environments={environments}
+          open={adding}
+          onOpenChange={setAdding}
+          onCreated={(env) => setEnvId(env.id)}
+        />
 
         {environments.length === 0 && (
           <EmptyState icon={<Layers />} title="This application has no environments yet." />
@@ -213,6 +234,7 @@ function ScriptApproval({ serviceId }: { serviceId: string | null }) {
  * throws the draft away.
  */
 interface RulesDraft {
+  name: string;
   branchPattern: string;
   targetId: string | null;
   trafficRouter: TrafficRouterConfig | null;
@@ -221,6 +243,7 @@ interface RulesDraft {
 }
 
 const rulesOf = (env: AppEnvironment): RulesDraft => ({
+  name: env.name,
   branchPattern: env.branchPattern,
   targetId: env.targetId,
   trafficRouter: env.trafficRouter ?? null,
@@ -234,14 +257,20 @@ function EnvironmentSettings({
   appId,
   application,
   environment,
+  environments,
   provisioned,
+  onDeleted,
 }: {
   appId: string;
   application: Application | null;
   environment: AppEnvironment;
+  environments: AppEnvironment[];
   provisioned: boolean;
+  onDeleted: () => void;
 }) {
   const update = useUpdateAppEnvironment();
+  const remove = useDeleteAppEnvironment();
+  const [deleting, setDeleting] = useState(false);
   const updateApp = useUpdateApplication();
   const targetsQuery = useDeployTargets({ limit: 100 });
 
@@ -265,6 +294,7 @@ function EnvironmentSettings({
   const target = (targetsQuery.data?.items ?? []).find((t) => t.id === rules.targetId) ?? null;
 
   const envBody: UpdateEnvironmentInput = {};
+  if (rules.name.trim() !== storedRules.name) envBody.name = rules.name.trim();
   if (rules.branchPattern !== storedRules.branchPattern) envBody.branchPattern = rules.branchPattern;
   if (rules.targetId !== storedRules.targetId) envBody.targetId = rules.targetId;
   if (!same(rules.trafficRouter, storedRules.trafficRouter)) envBody.trafficRouter = rules.trafficRouter;
@@ -275,8 +305,14 @@ function EnvironmentSettings({
   const dirty = envDirty || configDirty;
 
   const branchEmpty = rules.branchPattern.trim().length === 0;
+  const nameEmpty = rules.name.trim().length === 0;
+  const nameTaken = environments.some(
+    (e) => e.id !== environment.id && e.name.trim().toLowerCase() === rules.name.trim().toLowerCase(),
+  );
+  // variables live on the slot, not the row — the last environment on a slot takes them out of view
+  const lastOnSlot = !environments.some((e) => e.id !== environment.id && e.slot === environment.slot);
   const routerIncomplete = rules.trafficRouter?.type === "aws_alb" && !awsRouterReady(rules.trafficRouter);
-  const blocked = branchEmpty || routerIncomplete;
+  const blocked = branchEmpty || nameEmpty || nameTaken || routerIncomplete;
 
   const discard = () => {
     setRules(storedRules);
@@ -302,6 +338,19 @@ function EnvironmentSettings({
     }
   };
 
+  const confirmDelete = () =>
+    remove.mutate(
+      { id: appId, envId: environment.id },
+      {
+        onSuccess: () => {
+          setDeleting(false);
+          toast.success(`${environment.name} removed`);
+          onDeleted();
+        },
+        onError: (err) => toast.error(isApiError(err) ? err.message : "Could not remove the environment"),
+      },
+    );
+
   return (
     <Frame crumbs={[application?.name ?? "application", environment.name, "deploy rules"]} bodyClassName="space-y-4">
       <div>
@@ -311,6 +360,21 @@ function EnvironmentSettings({
         </p>
       </div>
       <div className="flex flex-wrap items-end gap-3">
+        <div className="space-y-1.5">
+          <Label htmlFor="env-rename" className="text-[11px] font-normal text-fg-subtle">
+            Name
+          </Label>
+          <Input
+            id="env-rename"
+            className="h-8 w-48"
+            value={rules.name}
+            maxLength={80}
+            disabled={saving}
+            onChange={(e) => setRules({ ...rules, name: e.target.value })}
+          />
+          {nameEmpty && <p className="text-[11px] text-error">A name is required.</p>}
+          {nameTaken && <p className="text-[11px] text-error">Another environment already has this name.</p>}
+        </div>
         <div className="space-y-1.5">
           <Label className="text-[11px] font-normal text-fg-subtle">Branch</Label>
           {/* the provider's branches, with a pattern escape hatch for globs */}
@@ -381,7 +445,36 @@ function EnvironmentSettings({
             Finish the AWS load balancer fields before saving.
           </span>
         )}
+        <Button
+          size="sm"
+          variant="ghost"
+          className="ml-auto text-error"
+          disabled={environments.length < 2 || saving || remove.isPending}
+          title={environments.length < 2 ? "An application must keep at least one environment" : undefined}
+          onClick={() => setDeleting(true)}
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+          Remove environment
+        </Button>
       </div>
+
+      <ConfirmEnvironmentDialog
+        environment={environment}
+        open={deleting}
+        onOpenChange={setDeleting}
+        title={`Remove ${environment.name}?`}
+        description={
+          lastOnSlot
+            ? `${environment.name} is the last environment of its kind. Its variables and deploy history stay stored but nothing will show them, and its branch stops deploying.`
+            : `Its branch stops deploying. The variables it shares with ${environments
+                .filter((e) => e.id !== environment.id && e.slot === environment.slot)
+                .map((e) => e.name)
+                .join(", ")} are kept.`
+        }
+        confirmLabel="Remove"
+        pending={remove.isPending}
+        onConfirm={confirmDelete}
+      />
     </Frame>
   );
 }
