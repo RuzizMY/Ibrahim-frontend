@@ -193,6 +193,7 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
 
         <AddEnvironmentDialog
           appId={id}
+          projectId={appQuery.data?.projectId}
           environments={environments}
           open={adding}
           onOpenChange={setAdding}
@@ -465,7 +466,7 @@ function EnvironmentSettings({
         title={`Remove ${environment.name}?`}
         description={
           lastOnSlot
-            ? `${environment.name} is the last environment of its kind. Its variables and deploy history stay stored but nothing will show them, and its branch stops deploying.`
+            ? `${environment.name} is the last environment on its variable set. Those variables and deploy history stay stored but nothing will show them, and its branch stops deploying.`
             : `Its branch stops deploying. The variables it shares with ${environments
                 .filter((e) => e.id !== environment.id && e.slot === environment.slot)
                 .map((e) => e.name)

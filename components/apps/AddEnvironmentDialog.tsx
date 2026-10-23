@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/components/api/toast";
+import { BranchPatternInput } from "@/components/apps/BranchPicker";
 import { useCreateAppEnvironment } from "@/hooks/api/useApplications";
 import { isApiError } from "@/lib/api";
 import type { AppEnvSlot, AppEnvironment } from "@/lib/api/endpoints/applications";
@@ -33,17 +34,20 @@ const SLOTS: { value: AppEnvSlot; label: string }[] = [
   { value: "production", label: "Production" },
 ];
 
-/** render order follows the slot, so a new environment lands next to its kind */
+/** render order follows the slot, so a new environment lands next to its variable set */
 const SLOT_ORDER: Record<AppEnvSlot, number> = { dev: 0, staging: 1, production: 2 };
 
 export function AddEnvironmentDialog({
   appId,
+  projectId,
   environments,
   open,
   onOpenChange,
   onCreated,
 }: {
   appId: string;
+  /** the CI project — lets the branch field list the repository's branches */
+  projectId: string | null | undefined;
   environments: AppEnvironment[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -118,7 +122,10 @@ export function AddEnvironmentDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs">Kind</Label>
+            <Label className="text-xs">Variable set</Label>
+            <p className="text-[11px] text-fg-subtle">
+              Which variables and deploy history this environment uses. Environments on the same set share them.
+            </p>
             <Select value={slot} onValueChange={(v) => setSlot(v as AppEnvSlot)}>
               <SelectTrigger className="w-full">
                 <SelectValue />
@@ -129,9 +136,9 @@ export function AddEnvironmentDialog({
                   return (
                     <SelectItem key={s.value} value={s.value}>
                       {s.label}
-                      {taken.length > 0 && (
-                        <span className="text-fg-subtle"> — shared with {taken.map((e) => e.name).join(", ")}</span>
-                      )}
+                      <span className="text-fg-subtle">
+                        {taken.length > 0 ? ` — used by ${taken.map((e) => e.name).join(", ")}` : " — unused"}
+                      </span>
                     </SelectItem>
                   );
                 })}
@@ -139,11 +146,11 @@ export function AddEnvironmentDialog({
             </Select>
             {sharedWith.length > 0 ? (
               <p className="rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
-                {sharedWith.map((e) => e.name).join(", ")} already uses this kind. Both will read and write the SAME
+                {sharedWith.map((e) => e.name).join(", ")} already uses this set. Both will read and write the SAME
                 variables and deploy history — a change in one is a change in the other.
               </p>
             ) : (
-              <p className="text-[11px] text-fg-subtle">Free — this environment gets its own variables.</p>
+              <p className="text-[11px] text-fg-subtle">Unused — this environment gets its own variables.</p>
             )}
             {slot === "production" && (
               <p className="text-[11px] text-fg-subtle">Changes to it will ask you to type its name first.</p>
@@ -151,18 +158,21 @@ export function AddEnvironmentDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="env-branch" className="text-xs">
-              Branch
-            </Label>
-            <Input
-              id="env-branch"
+            <Label className="text-xs">Branch</Label>
+            {/* the repository's branches, with a pattern escape hatch for globs */}
+            <BranchPatternInput
+              key={open ? "open" : "closed"}
+              projectId={projectId}
               value={branchPattern}
-              autoComplete="off"
               placeholder={branch || "pre-staging"}
-              maxLength={200}
-              onChange={(e) => setBranchPattern(e.target.value)}
+              className="h-9 w-full font-mono text-xs"
+              onChange={setBranchPattern}
             />
-            <p className="text-[11px] text-fg-subtle">A branch or a pattern like release/*. Change it any time.</p>
+            <p className="text-[11px] text-fg-subtle">
+              {branchPattern.trim()
+                ? "Change it any time."
+                : `Nothing picked — it will use "${branch || "…"}", a branch that may not exist yet.`}
+            </p>
           </div>
         </div>
 
