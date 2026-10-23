@@ -186,14 +186,22 @@ export function useAppTimelineStream(id: string | null | undefined, enabled = tr
     if (!id || !enabled) return;
     let handle: StreamHandle | null = null;
     let closed = false;
+    // every timeline query of this app, whatever its args (the deployments page asks for more)
+    const timelineKey = [...queryKeys.application(id), "timeline"];
 
     void applicationStream(id, {
+      // live-only, so anything emitted between the timeline GET and this open
+      // (or during a reconnect) is picked up by one refetch instead
+      onOpen: () => void qc.invalidateQueries({ queryKey: timelineKey }),
       events: {
         event: (e) => {
           try {
             const event = JSON.parse(e.data) as AppDeployEvent;
-            qc.setQueriesData<Timeline>({ queryKey: ["applications"] }, (prev) => {
+            qc.setQueriesData<Timeline>({ queryKey: timelineKey }, (prev) => {
               if (!prev?.events || prev.events.some((x) => x.id === event.id)) return prev;
+              // an event older than what is cached must not drag the phase back
+              const newest = prev.events[prev.events.length - 1];
+              if (newest && event.at < newest.at) return prev;
               const events = [...prev.events, event];
               return { ...prev, events, phase: event.phase };
             });

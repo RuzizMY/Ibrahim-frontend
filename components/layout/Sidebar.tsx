@@ -521,20 +521,17 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
   // SQL databases, keyed "<sourceId>:<dbName>" so same db name on two connections stays independent
   const [expandedDatabases, setExpandedDatabases] = useState<Record<string, boolean>>({});
 
-  // API expand state — closed until asked for, like every other group
-  const [apiExpanded, setApiExpanded] = useState(false);
+  // API expand state — open by default, like every other group
+  const [apiExpanded, setApiExpanded] = useState(true);
   const [expandedCollections, setExpandedCollections] = useState<Record<string, boolean>>({ "col-core-api": true });
   const [expandedFolders, setExpandedFolders] = useState<Record<string, boolean>>({});
 
-  // Nav sections — every group opens and closes; all start CLOSED, so the full
-  // sidebar opens on the group titles alone. Keyed by title, and a missing key
-  // reads as closed so a new section needs no entry here.
+  // Nav sections — every group opens and closes; all start OPEN, so every page
+  // is visible and one click away. Keyed by title, and a missing key reads as
+  // open so a new section needs no entry here.
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
-  const [dataExpanded, setDataExpanded] = useState(false);
-  // A group nobody has touched is open while the current page is inside it —
-  // otherwise the row for where you are sits hidden behind a closed header.
-  const sectionOpen = (section: NavGroup) =>
-    expandedSections[section.title] ?? section.items.some((item) => isNavActive(pathname, item));
+  const [dataExpanded, setDataExpanded] = useState(true);
+  const sectionOpen = (section: NavGroup) => expandedSections[section.title] ?? true;
   const toggleSection = (section: NavGroup) =>
     setExpandedSections((prev) => ({ ...prev, [section.title]: !sectionOpen(section) }));
 

@@ -110,8 +110,12 @@ export const remediationStream = (workspaceId: string, handlers: StreamHandlers)
 export const pageStream = (pageId: string, handlers: StreamHandlers, lastEventId?: string) =>
   openStream(`page:${pageId}`, handlers, { lastEventId });
 
-/** PLAN_6 A2 — one application's deploy timeline: build, package, deploy, health. */
-export const applicationStream = (appId: string, handlers: StreamHandlers, lastEventId = "0-0") =>
+/**
+ * PLAN_6 A2 — one application's deploy timeline: build, package, deploy, health.
+ * Live-only by default: the timeline GET already holds the history, and replaying
+ * the channel from `0-0` walks the phase through every past attempt on open.
+ */
+export const applicationStream = (appId: string, handlers: StreamHandlers, lastEventId?: string) =>
   openStream(`app:${appId}`, handlers, { lastEventId });
 
 /** Tree mutations across the workspace: tree.changed. */

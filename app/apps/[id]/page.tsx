@@ -89,7 +89,6 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
   const approvalsQuery = useAppApprovals(id, 10);
 
   const app = appQuery.data;
-  const status = STATUS_META[app?.status ?? "never_deployed"];
   const deployments = deploymentsQuery.data?.items ?? [];
   // what each environment is serving right now — not the newest attempt, which
   // may have failed and left the previous version running
@@ -98,11 +97,19 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
   const latest = deployments[0] ?? null;
   const timeline = timelineQuery.data;
   const phase = timeline?.phase ?? "pending";
-  const busy = deployM.isPending || isInFlight(phase);
+  // until the timeline lands, `phase` is a placeholder — show a spinner rather
+  // than a status that flips once the real one arrives
+  const settling = timelineQuery.isLoading;
+  const busy = deployM.isPending || settling || isInFlight(phase);
+  // the rollup lags the live timeline (it reads deployment rows, refetched only on
+  // a terminal event), so an attempt in flight wins over a stale "failed"
+  const status = STATUS_META[isInFlight(phase) ? "deploying" : (app?.status ?? "never_deployed")];
   // only surface the explanation while the app is actually broken — a solved
   // failure belongs in the history, not at the top of a healthy app
   const failure =
-    app?.status === "failed" || phase === "failed" ? (failureQuery.data?.failure ?? null) : null;
+    !settling && (phase === "failed" || (app?.status === "failed" && !isInFlight(phase)))
+      ? (failureQuery.data?.failure ?? null)
+      : null;
 
   // §16 — Deploy provisions against the environment's deploy target, so an app
   // whose production environment has none can only fail. Saying so here beats a
@@ -170,7 +177,11 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                 <Eyebrow>delivery · application</Eyebrow>
                 <div className="mt-1.5 flex items-center gap-3">
                   <h1 className="truncate text-2xl font-semibold tracking-tight">{app.name}</h1>
-                  <StatusPill status={status.tone}>{status.label}</StatusPill>
+                  {settling ? (
+                    <Loader2 className="size-4 animate-spin text-fg-subtle" aria-label="Loading status" />
+                  ) : (
+                    <StatusPill status={status.tone}>{status.label}</StatusPill>
+                  )}
                 </div>
                 <p className="mt-1 truncate text-[13px] text-muted-foreground">
                   {app.repo?.repo ?? app.description ?? app.slug}
@@ -241,7 +252,16 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
             )}
 
             {/* A2 §13 — what it is doing right now */}
-            <Frame crumbs={[crumbRoot, app.slug, "activity"]} right={<PhaseBadge phase={phase} />}>
+            <Frame
+              crumbs={[crumbRoot, app.slug, "activity"]}
+              right={
+                settling ? (
+                  <Loader2 className="size-3.5 animate-spin text-fg-subtle" aria-label="Loading phase" />
+                ) : (
+                  <PhaseBadge phase={phase} />
+                )
+              }
+            >
               <PanelHeader title="Activity" meta="build, package and deploy, live" />
               <QueryState
                 isLoading={timelineQuery.isLoading}
