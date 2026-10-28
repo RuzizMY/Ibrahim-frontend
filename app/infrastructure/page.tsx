@@ -269,7 +269,7 @@ function NodesTab() {
             }
             onRetry={() => nodesQuery.refetch()}
           >
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1400px]:grid-cols-5">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {items.map((node) => (
                 <NodeCard key={node.id} node={node} />
               ))}

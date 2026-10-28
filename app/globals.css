@@ -285,75 +285,6 @@
     --method-options: #F472B6;
     color: var(--foreground);
   }
-
-  /* A plain hairline separator in the sidebar. */
-  .rail-rule {
-    height: 1px;
-    background-color: var(--sidebar-border);
-  }
-
-  /* ── Icon rail buttons (collapsed sidebar) ─────────────────────────────────
-     size-8, no fill at rest, the row-hover surface on hover. */
-  .nav-orb {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--radius-md);
-    color: var(--fg-subtle);
-    background-color: transparent;
-    transition:
-      color 150ms ease,
-      background-color 150ms ease;
-  }
-  .nav-orb:hover,
-  .nav-orb[data-popup-open],
-  .nav-orb[aria-expanded="true"] {
-    color: var(--foreground);
-    background-color: var(--accent);
-  }
-
-  /* Where you are: the accent surface plus a brand tick on the rail edge. */
-  .nav-orb-active,
-  .nav-orb-active:hover {
-    color: var(--foreground);
-    background-color: var(--accent);
-  }
-  .nav-orb-active::before {
-    content: "";
-    position: absolute;
-    left: -8px;
-    top: 50%;
-    translate: 0 -50%;
-    width: 2px;
-    height: 16px;
-    border-radius: 2px;
-    background-color: var(--brand);
-  }
-
-  /* The flyout a rail button opens — an ordinary popover. */
-  .rail-flyout {
-    background-color: var(--popover);
-  }
-
-  /* Active row in the expanded sidebar: the accent surface, medium weight, and a
-     brand tick on the leading edge. */
-  .nav-pill-active {
-    position: relative;
-    color: var(--foreground);
-    font-weight: 500;
-    background-color: var(--accent);
-  }
-  .nav-pill-active::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 22%;
-    bottom: 22%;
-    width: 2px;
-    border-radius: 2px;
-    background-color: var(--brand);
-  }
 }
 
 @layer base {
@@ -418,6 +349,17 @@
   .tone-error { --tone: var(--error); --tone-fill: #F87171; }
   .tone-deploy { --tone: var(--deploy); --tone-fill: #A78BFA; }
 
+  /* Titled-card paddings (see the unlayered tray rules below): header on the
+     tray, content padded inside its panel. Layered, so call-site utilities win. */
+  [data-slot="card"]:has(> [data-slot="card-header"] + [data-slot="card-content"]) > [data-slot="card-header"] {
+    padding-block: 0.625rem;
+    row-gap: 1px;
+    align-items: center;
+  }
+  [data-slot="card"] > [data-slot="card-header"] + [data-slot="card-content"] {
+    padding-block: 1rem;
+  }
+
   /* Grid backdrop — empty states, onboarding, login. */
   .grid-backdrop {
     background-image:
@@ -443,6 +385,34 @@
    with the card's ring instead of replacing it; dark gets the top highlight. */
 [data-slot="card"] { --tw-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); }
 .dark [data-slot="card"] { --tw-shadow: 0 0 #0000; --tw-inset-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05); }
+
+/* Titled cards (Tempo "Completion Pace"): when a card's header is followed by
+   its content, the card becomes a grey tray — the title and description sit on
+   it — and the content becomes a white panel inset into it. The panel's sides
+   and bottom are pushed 1px out and clipped by the card, so the tray's own edge
+   draws them and only the panel's top edge and rounded corners show.
+   Surface rules are unlayered (they must beat the card's `bg-card`); paddings
+   live in @layer components below, so a call site's `p-0` / `pt-0` still wins. */
+[data-slot="card"]:has(> [data-slot="card-header"] + [data-slot="card-content"]) {
+  gap: 0;
+  padding-block: 0;
+  background-color: color-mix(in oklab, var(--muted) 50%, transparent);
+  --tw-shadow: 0 0 #0000;
+}
+[data-slot="card"]:has(> [data-slot="card-header"] + [data-slot="card-content"]) [data-slot="card-title"] {
+  font-weight: 600;
+}
+[data-slot="card"] > [data-slot="card-header"] + [data-slot="card-content"] {
+  flex: 1 1 auto;
+  margin: 0 -1px -1px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background-color: var(--card);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+}
+.dark [data-slot="card"] > [data-slot="card-header"] + [data-slot="card-content"] {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
 
 /* Badges: the ReUI tell — a 6px corner, not a pill. */
 [data-slot="badge"] { border-radius: calc(var(--radius) * 0.6); }

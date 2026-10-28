@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import {
   ChevronDown,
+  Check,
   ChevronRight,
   Database,
   LayoutDashboard,
@@ -59,7 +60,7 @@ import {
   Rocket,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { useLayoutStore } from "@/lib/store";
 import { useDiscoverTabs, type DiscoverSurface } from "@/lib/discover-tabs";
@@ -116,6 +117,19 @@ import { methodTextClass } from "@/components/api/method";
 import type { Source } from "@/lib/api/endpoints/data-sources";
 import type { ApiCollection as ApiCollectionDto } from "@/lib/api/endpoints/api-builder";
 import { isSqlSourceType } from "@/lib/sql-introspect";
+import {
+  AlertsBell,
+  AttentionViews,
+  IngestUsageCard,
+  SidebarEdgeHandle,
+  SidebarGroupSection,
+  SidebarSearch,
+  WorkspaceSwitcher,
+  groupLabelClass,
+  menuButtonClass,
+  subButtonClass,
+  type SearchEntry,
+} from "./sidebar-parts";
 
 // ─── ES / SQL data sources ────────────────────────────────────────────────
 // Connections come from the store (managed in /settings); the tree contents
@@ -366,103 +380,61 @@ export function navCrumbs(pathname: string): string[] {
   return best.group ? [best.group, best.label] : [best.label];
 }
 
-/** Full-width nav row (icon + label). */
-function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
-  const Icon = item.icon;
-  return (
-    <Link
-      href={item.href}
-      className={cn(
-        "rail-label flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 transition-colors",
-        isNavActive(pathname, item)
-          ? "nav-pill-active"
-          : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
-      )}
-    >
-      <Icon className="size-4 shrink-0" />
-      <span className="truncate">{item.label}</span>
-    </Link>
-  );
-}
-
 /**
- * Section header — same disclosure behaviour as the API and Data Sources trees,
- * so every group in the sidebar opens and closes the same way.
+ * A top-level item with children (Tempo's "Tasks" / "Reports"): the row toggles,
+ * a chevron turns, and the children hang off a hairline as text-only sub rows.
+ * Starts open only when it holds the current page, and opens itself when it
+ * comes to. On the icon rail the same group is a flyout instead.
  */
-function SectionHeader({
-  title,
-  expanded,
-  onToggle,
-  icon: Icon,
-  action,
-}: {
-  title: string;
-  expanded: boolean;
-  onToggle: () => void;
-  icon?: LucideIcon;
-  action?: React.ReactNode;
-}) {
-  return (
-    <div
-      className="flex h-8 cursor-pointer items-center justify-between rounded-md px-2 text-muted-foreground transition-colors hover:text-foreground"
-      onClick={onToggle}
-    >
-      <div className="rail-section flex items-center gap-2">
-        {Icon && <Icon className="h-3.5 w-3.5" />}
-        {title}
-      </div>
-      <div className="flex h-5 items-center gap-1">
-        {action}
-        {expanded ? (
-          <ChevronDown className="h-3.5 w-3.5" />
-        ) : (
-          <ChevronRight className="h-3.5 w-3.5" />
-        )}
-      </div>
-    </div>
-  );
-}
+function NavCollapsible({ group, pathname, collapsed }: { group: NavGroup; pathname: string; collapsed: boolean }) {
+  const active = group.items.some((item) => isNavActive(pathname, item));
+  const [open, setOpen] = useState(active);
+  const [wasActive, setWasActive] = useState(active);
+  const id = useId();
+  // Navigating into the group opens it; navigating away leaves it as it is.
+  if (active !== wasActive) {
+    setWasActive(active);
+    if (active) setOpen(true);
+  }
 
-/** A collapsible group of nav rows. */
-function NavSection({
-  section,
-  pathname,
-  expanded,
-  onToggle,
-}: {
-  section: NavGroup;
-  pathname: string;
-  expanded: boolean;
-  onToggle: () => void;
-}) {
+  if (collapsed) {
+    return (
+      <li className="relative">
+        <NavIconMenu group={group} pathname={pathname} />
+      </li>
+    );
+  }
+
+  const Icon = group.icon;
   return (
-    <div className="space-y-0.5">
-      <SectionHeader title={section.title} expanded={expanded} onToggle={onToggle} />
-      {expanded && (
-        <div className="space-y-0.5 pl-1">
-          {section.items.map((item) => (
-            <NavLink key={item.href} item={item} pathname={pathname} />
+    <li className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls={id}
+        data-active={active}
+        className={menuButtonClass}
+      >
+        <Icon aria-hidden />
+        <span>{group.title}</span>
+        <ChevronRight
+          aria-hidden
+          className={cn("ml-auto size-4 shrink-0 opacity-60 transition-transform duration-200", open && "rotate-90")}
+        />
+      </button>
+      {open && (
+        <ul id={id} className="mx-3.5 flex min-w-0 translate-x-px flex-col gap-1 border-l border-border px-2.5 py-0.5">
+          {group.items.map((item) => (
+            <li key={item.href} className="relative">
+              <Link href={item.href} data-active={isNavActive(pathname, item)} className={subButtonClass}>
+                <span>{item.label}</span>
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-    </div>
-  );
-}
-
-/** One button = one destination. The rail is icons only; the label is a tooltip. */
-function NavIconLink({ item, pathname }: { item: NavItem; pathname: string }) {
-  const Icon = item.icon;
-  const active = isNavActive(pathname, item);
-  return (
-    <Link
-      href={item.href}
-      title={item.label}
-      aria-label={item.label}
-      aria-current={active ? "page" : undefined}
-      className={cn("nav-orb size-8 shrink-0", active && "nav-orb-active")}
-    >
-      <Icon className="size-4" />
-    </Link>
+    </li>
   );
 }
 
@@ -483,13 +455,14 @@ function NavIconMenu({ group, pathname }: { group: NavGroup; pathname: string })
             type="button"
             title={group.title}
             aria-label={group.title}
-            className={cn("nav-orb size-8 shrink-0 cursor-pointer", active && "nav-orb-active")}
+            data-active={active}
+            className={menuButtonClass}
           />
         }
       >
-        <Icon className="size-4" />
+        <Icon aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="right" align="start" sideOffset={12} className="rail-flyout app-type w-56 p-1.5">
+      <DropdownMenuContent side="right" align="start" sideOffset={12} className="app-type w-56 p-1.5">
         <DropdownMenuLabel className="flex items-center gap-2 px-2 pb-1.5 text-xs font-medium text-muted-foreground">
           <Icon className="h-3.5 w-3.5" />
           {group.title}
@@ -509,7 +482,7 @@ function NavIconMenu({ group, pathname }: { group: NavGroup; pathname: string })
             >
               <ItemIcon className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">{item.label}</span>
-              {itemActive ? <span className="ml-auto size-1.5 rounded-full bg-brand" /> : null}
+              {itemActive ? <Check aria-hidden className="ml-auto size-3.5" /> : null}
             </DropdownMenuItem>
           );
         })}
@@ -524,10 +497,26 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
   const pathname = usePathname();
   const router = useRouter();
   const isMobile = variant === "mobile";
-  // The full tree sidebar is the default; the rail is opt-in via the collapse
-  // control. The mobile drawer is always the full tree — it is already a
-  // deliberate open, and a rail inside a drawer would be two steps.
-  const [railCollapsed, setIsCollapsed] = useState(false);
+  // The full sidebar is the default; the 48px rail is opt-in via the edge
+  // handle and remembered per browser. The mobile drawer is always full — it is
+  // already a deliberate open, and a rail inside a drawer would be two steps.
+  // The shell only mounts after the session resolves, never on the server, so
+  // reading storage in the initializer cannot mismatch hydration.
+  const [railCollapsed, setRailCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem("ibrahim.sidebar") === "collapsed";
+    } catch {
+      return false;
+    }
+  });
+  const setIsCollapsed = (next: boolean | ((c: boolean) => boolean)) =>
+    setRailCollapsed((c) => {
+      const v = typeof next === "function" ? next(c) : next;
+      try {
+        localStorage.setItem("ibrahim.sidebar", v ? "collapsed" : "expanded");
+      } catch {}
+      return v;
+    });
   const isCollapsed = !isMobile && railCollapsed;
   const setMobileNavOpen = useLayoutStore((s) => s.setMobileNavOpen);
   // Gated nav (Cloudflare appears only when connected) — one array, both layouts.
@@ -546,19 +535,9 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
   // SQL databases, keyed "<sourceId>:<dbName>" so same db name on two connections stays independent
   const [expandedDatabases, setExpandedDatabases] = useState<Record<string, boolean>>({});
 
-  // API expand state — open by default, like every other group
-  const [apiExpanded, setApiExpanded] = useState(true);
   const [expandedCollections, setExpandedCollections] = useState<Record<string, boolean>>({ "col-core-api": true });
   const [expandedFolders, setExpandedFolders] = useState<Record<string, boolean>>({});
 
-  // Nav sections — every group opens and closes; all start OPEN, so every page
-  // is visible and one click away. Keyed by title, and a missing key reads as
-  // open so a new section needs no entry here.
-  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
-  const [dataExpanded, setDataExpanded] = useState(true);
-  const sectionOpen = (section: NavGroup) => expandedSections[section.title] ?? true;
-  const toggleSection = (section: NavGroup) =>
-    setExpandedSections((prev) => ({ ...prev, [section.title]: !sectionOpen(section) }));
 
   const {
     selectedSource, selectedIndex, setSelection, selectedApiRequest, setApiRequest,
@@ -567,10 +546,38 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
   // Connections come from the API; tree contents (indices/schemas) are fetched
   // lazily per source when its node is expanded (see EsSourceNode/SqlSourceNode).
   const { data: sourcesPage } = useDataSources();
-  const sources = sourcesPage?.items ?? [];
+  const sources = useMemo(() => sourcesPage?.items ?? [], [sourcesPage]);
   const esSources = sources.filter((ds) => ds.type === "elasticsearch");
   const sqlSources = sources.filter((ds) => isSqlSourceType(ds.type));
   const mongoSources = sources.filter((ds) => ds.type === "mongodb");
+
+  // ⌘K: every page the sidebar can reach, then every connection.
+  const searchEntries = useMemo<SearchEntry[]>(() => {
+    const pages: SearchEntry[] = [
+      { id: "p-dashboard", group: "Pages", label: DASHBOARD_NAV.label, href: DASHBOARD_NAV.href, icon: DASHBOARD_NAV.icon },
+      ...[...navSections, DATA_GROUP, API_GROUP].flatMap((g) =>
+        g.items.map((item) => ({
+          id: `p-${g.title}-${item.href}`,
+          group: "Pages",
+          label: item.label,
+          hint: g.title,
+          href: item.href,
+          icon: item.icon,
+        })),
+      ),
+      { id: "p-settings", group: "Pages", label: SETTINGS_NAV.label, href: SETTINGS_NAV.href, icon: SETTINGS_NAV.icon },
+    ];
+    // Each connection lands where its tree row does: ES on its overview, SQL and
+    // Mongo on Discover with the connection selected.
+    const conns: SearchEntry[] = sources.flatMap((ds): SearchEntry[] => {
+      const base = { id: `c-${ds.id}`, group: "Connections", label: ds.name, hint: ds.type, icon: Database };
+      if (ds.type === "elasticsearch") return [{ ...base, href: `/elasticsearch/connections/${ds.id}` }];
+      if (isSqlSourceType(ds.type)) return [{ ...base, href: "/sql/discover", onSelect: () => setSelection(ds.id, ds.type) }];
+      if (ds.type === "mongodb") return [{ ...base, href: "/mongo/discover", onSelect: () => setSelection(ds.id, "mongodb") }];
+      return [{ ...base, href: "/data-sources" }];
+    });
+    return [...pages, ...conns];
+  }, [navSections, sources, setSelection]);
 
   // API collections come from the backend; UI tree is mapped from the DTOs.
   const { data: collectionsPage } = useApiCollections();
@@ -604,7 +611,6 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
       }
       importM.mutate(json, {
         onSuccess: (col) => {
-          setApiExpanded(true);
           setExpandedCollections((prev) => ({ ...prev, [col.id]: true }));
         },
         onError: (err) => toast.error(err instanceof Error ? err.message : "Import failed"),
@@ -646,483 +652,406 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
     router.push(req.source === "sql" ? "/api/mock" : "/api/request");
   };
 
-  // ─── Collapsed view ────────────────────────────────────────────────────
+  // ─── The Tempo sidebar (STYLING.md §3.1) ──────────────────────────────
+  // One tree for both widths: `data-state` on the root drives every collapsed
+  // style through `group-data-[state=collapsed]/sb:`, so the 250px → 48px
+  // change animates instead of swapping layouts.
 
-  if (isCollapsed) {
-    return (
-      <div className="app-rail app-type flex h-full w-12 shrink-0 flex-col items-center gap-2 py-2">
-        {/* The mark IS the expand control on the rail — a dedicated toggle orb at
-            the bottom was a second thing to find for an action the biggest target
-            on the rail can carry. Home stays one orb below, on Dashboard. */}
-        <button
-          type="button"
-          title="Expand sidebar"
-          aria-label="Expand sidebar"
-          aria-expanded={false}
-          onClick={() => setIsCollapsed(false)}
-          className="group relative shrink-0 cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Image
-            src="/logo_ibrahim.png"
-            alt="Ibrahim"
-            width={128}
-            height={128}
-            priority
-            className="size-8 rounded-full object-cover ring-1 ring-border transition-transform duration-150 group-hover:scale-105"
-          />
-          {/* Says what the mark does, only while pointed at. */}
-          <span className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-full bg-background/75 opacity-0 backdrop-blur-[2px] transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
-            <PanelLeftOpen className="h-4 w-4 text-foreground" />
-          </span>
-        </button>
+  const state = isCollapsed ? "collapsed" : "expanded";
 
-        <div className="rail-rule my-1 w-6 shrink-0" />
-
-        <div className="min-h-0 w-full flex-1 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-          <div className="flex flex-col items-center gap-1.5 py-1">
-            <NavIconLink item={DASHBOARD_NAV} pathname={pathname} />
-
-            <div className="rail-rule my-1 w-6 shrink-0" />
-            {navSections.map((section) => (
-              <NavIconMenu key={section.title} group={section} pathname={pathname} />
-            ))}
-
-            {/* Data + API — the rail cannot show a tree, so the flyouts link to
-                the registry and the consoles instead. */}
-            <div className="rail-rule my-1 w-6 shrink-0" />
-            <NavIconMenu group={DATA_GROUP} pathname={pathname} />
-            <NavIconMenu group={API_GROUP} pathname={pathname} />
-
+  return (
+    <>
+      <div
+        data-state={state}
+        className={cn(
+          "group/sb app-rail app-type flex h-full shrink-0 flex-col overflow-hidden transition-[width] duration-200 ease-linear",
+          isMobile ? "w-full" : isCollapsed ? "w-12" : "w-[250px]",
+        )}
+      >
+        {/* Header — logo + name, the alerts bell (and close, in the drawer). */}
+        <div className="flex flex-row items-center justify-between gap-2 p-2 group-data-[state=collapsed]/sb:flex-col group-data-[state=collapsed]/sb:items-start">
+          <Link href="/" className="inline-flex min-h-10 items-center gap-2 px-0.5">
+            <Image
+              src="/logo_ibrahim.png"
+              alt="Ibrahim"
+              width={128}
+              height={128}
+              priority
+              className="size-7 shrink-0 rounded-full object-cover"
+            />
+            <span className="text-sm font-medium text-zinc-100 group-data-[state=collapsed]/sb:hidden">Ibrahim</span>
+          </Link>
+          <div className="inline-flex items-center gap-0.5 group-data-[state=collapsed]/sb:mx-auto group-data-[state=collapsed]/sb:flex-col">
+            <AlertsBell />
+            {isMobile && (
+              <button
+                type="button"
+                title="Close menu"
+                aria-label="Close menu"
+                onClick={() => setMobileNavOpen(false)}
+                className="inline-flex size-7 items-center justify-center rounded-md text-zinc-200 hover:bg-zinc-700 [&_svg]:size-4"
+              >
+                <X aria-hidden />
+              </button>
+            )}
           </div>
         </div>
 
-        <div className="rail-rule my-1 w-6 shrink-0" />
-        <NavIconLink item={SETTINGS_NAV} pathname={pathname} />
-      </div>
-    );
-  }
+        {/* Content — scrolls; the quota card pins to the bottom of it. */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-auto [scrollbar-width:none] group-data-[state=collapsed]/sb:overflow-hidden [&::-webkit-scrollbar]:hidden">
+          <div className="px-2 py-2">
+            <SidebarSearch entries={searchEntries} />
+          </div>
 
-  // ─── Full sidebar ──────────────────────────────────────────────────────
-
-  return (
-    <div
-      className={cn(
-        "app-rail app-type flex h-full shrink-0 flex-col overflow-hidden",
-        isMobile ? "w-full" : "w-[250px]",
-      )}
-    >
-      {/* Header */}
-      <div className="flex h-[50px] shrink-0 items-center justify-between px-3">
-        <Link href="/" className="flex items-center gap-2.5">
-          <Image
-            src="/logo_ibrahim.png"
-            alt="Ibrahim"
-            width={128}
-            height={128}
-            priority
-            className="size-7 rounded-full object-cover ring-1 ring-border"
-          />
-          <span className="text-sm font-semibold text-foreground">Ibrahim</span>
-        </Link>
-        {isMobile ? (
-          <button
-            type="button"
-            title="Close menu"
-            aria-label="Close menu"
-            onClick={() => setMobileNavOpen(false)}
-            className="nav-orb h-8 w-8 shrink-0 cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        ) : (
-          <button
-            type="button"
-            title="Collapse sidebar"
-            aria-label="Collapse sidebar"
-            onClick={() => setIsCollapsed(true)}
-            className="nav-orb h-8 w-8 shrink-0 cursor-pointer"
-          >
-            <PanelLeftClose className="h-4 w-4" />
-          </button>
-        )}
-      </div>
-      <div className="rail-rule mx-3 shrink-0" />
-
-      <div className="flex-1 flex flex-col min-h-0">
-        <div className="px-3 pt-3 shrink-0">
-          <NavLink item={DASHBOARD_NAV} pathname={pathname} />
-        </div>
-
-        <div className="flex-1 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-          <div className="p-2 space-y-4">
-
-            {/* ── Applications · Infrastructure · Kubernetes · Monitoring · Automation ── */}
-            {navSections.map((section) => (
-              <NavSection
-                key={section.title}
-                section={section}
-                pathname={pathname}
-                expanded={sectionOpen(section)}
-                onToggle={() => toggleSection(section)}
-              />
-            ))}
-
-            {/* ── Data Sources: connections + source browsers ── */}
-            <div className="space-y-1">
-              <SectionHeader
-                title="Data Sources"
-                expanded={dataExpanded}
-                onToggle={() => setDataExpanded((p) => !p)}
-              />
-
-              {dataExpanded && (
-              <>
-              <Link
-                href={DATA_SOURCES_NAV.href}
-                className={cn(
-                  "rail-label flex h-8 cursor-pointer items-center gap-2 rounded-md px-2",
-                  pathname.startsWith(DATA_SOURCES_NAV.href)
-                    ? "nav-pill-active"
-                    : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
-                )}
-              >
-                <Database className="size-4 shrink-0" />
-                <span>{DATA_SOURCES_NAV.label}</span>
-              </Link>
-
-              <Link
-                href={QUERY_LABS_NAV.href}
-                className={cn(
-                  "rail-label flex h-8 cursor-pointer items-center gap-2 rounded-md px-2",
-                  pathname.startsWith(QUERY_LABS_NAV.href)
-                    ? "nav-pill-active"
-                    : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
-                )}
-              >
-                <Terminal className="size-4 shrink-0" />
-                <span>{QUERY_LABS_NAV.label}</span>
-              </Link>
-
-              {/* Elasticsearch */}
-              <div className="space-y-1">
-                <div
-                  className="rail-section flex h-8 cursor-pointer items-center justify-between rounded-md px-2 text-muted-foreground hover:text-foreground"
-                  onClick={() => toggleType("Elasticsearch")}
-                >
-                  <div className="flex items-center gap-2">
-                    <Database className="h-3.5 w-3.5" />
-                    Elasticsearch
-                  </div>
-                  {expandedTypes["Elasticsearch"] ? (
-                    <ChevronDown className="h-3.5 w-3.5" />
+          <nav aria-label="Main" className="flex flex-col">
+            <div className="relative flex w-full min-w-0 flex-col p-2">
+              <div className={cn(groupLabelClass, "group-data-[state=collapsed]/sb:hidden")}>Platform</div>
+              <ul className="flex w-full min-w-0 flex-col gap-px">
+                <li className="relative">
+                  <Link
+                    href={DASHBOARD_NAV.href}
+                    title={DASHBOARD_NAV.label}
+                    data-active={isNavActive(pathname, DASHBOARD_NAV)}
+                    className={menuButtonClass}
+                  >
+                    <DASHBOARD_NAV.icon aria-hidden />
+                    <span>{DASHBOARD_NAV.label}</span>
+                  </Link>
+                </li>
+                {navSections.map((section) =>
+                  section.items.length === 1 ? (
+                    <li key={section.title} className="relative">
+                      <Link
+                        href={section.items[0].href}
+                        title={section.items[0].label}
+                        data-active={isNavActive(pathname, section.items[0])}
+                        className={menuButtonClass}
+                      >
+                        <section.icon aria-hidden />
+                        <span>{section.items[0].label}</span>
+                      </Link>
+                    </li>
                   ) : (
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  )}
-                </div>
-
-                {expandedTypes["Elasticsearch"] && (
-                  <div className="space-y-0.5">
-                    {esSources.map((source) => (
-                        <EsSourceNode
-                          key={source.id}
-                          source={source}
-                          expanded={!!expandedSources[source.id]}
-                          selectedSource={selectedSource}
-                          selectedIndex={selectedIndex}
-                          expandedIndices={expandedIndices}
-                          onToggleSource={toggleSource}
-                          onToggleIndex={toggleIndex}
-                          onSelect={setSelection}
-                          router={router}
-                        />
-                      ))}
-                  </div>
+                    <NavCollapsible key={section.title} group={section} pathname={pathname} collapsed={isCollapsed} />
+                  ),
                 )}
-              </div>
-
-              {/* SQL — per-connection tree: connection → database → tables */}
-              <div className="space-y-1">
-                <div
-                  className="rail-section flex h-8 cursor-pointer items-center justify-between rounded-md px-2 text-muted-foreground hover:text-foreground"
-                  onClick={() => toggleType("SQL")}
-                >
-                  <div className="flex items-center gap-2">
-                    <Database className="h-3.5 w-3.5" />
-                    SQL
-                  </div>
-                  {expandedTypes["SQL"] ? (
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  ) : (
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  )}
-                </div>
-
-                {expandedTypes["SQL"] && (
-                  <div className="space-y-0.5">
-                    {sqlSources.map((source) => (
-                        <SqlSourceNode
-                          key={source.id}
-                          source={source}
-                          expanded={!!expandedSources[source.id]}
-                          selectedSource={selectedSource}
-                          selectedIndex={selectedIndex}
-                          expandedDatabases={expandedDatabases}
-                          onToggleSource={toggleSource}
-                          onToggleDatabase={toggleDatabase}
-                          onSelect={setSelection}
-                          router={router}
-                        />
-                      ))}
-                  </div>
-                )}
-              </div>
-
-              {/* MongoDB — per-connection tree: connection → collections */}
-              <div className="space-y-1">
-                <div
-                  className="rail-section flex h-8 cursor-pointer items-center justify-between rounded-md px-2 text-muted-foreground hover:text-foreground"
-                  onClick={() => toggleType("MongoDB")}
-                >
-                  <div className="flex items-center gap-2">
-                    <Database className="h-3.5 w-3.5" />
-                    MongoDB
-                  </div>
-                  {expandedTypes["MongoDB"] ? (
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  ) : (
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  )}
-                </div>
-
-                {expandedTypes["MongoDB"] && (
-                  <div className="space-y-0.5">
-                    {mongoSources.map((source) => (
-                        <MongoSourceNode
-                          key={source.id}
-                          source={source}
-                          expanded={!!expandedSources[source.id]}
-                          selectedSource={selectedSource}
-                          selectedIndex={selectedIndex}
-                          onToggleSource={toggleSource}
-                          onSelect={setSelection}
-                          router={router}
-                        />
-                      ))}
-                  </div>
-                )}
-              </div>
-              </>
-              )}
+                <NavCollapsible group={DATA_GROUP} pathname={pathname} collapsed={isCollapsed} />
+                <NavCollapsible group={API_GROUP} pathname={pathname} collapsed={isCollapsed} />
+                <li className="relative">
+                  <Link
+                    href={SETTINGS_NAV.href}
+                    title={SETTINGS_NAV.label}
+                    data-active={isNavActive(pathname, SETTINGS_NAV)}
+                    className={menuButtonClass}
+                  >
+                    <SETTINGS_NAV.icon aria-hidden />
+                    <span>{SETTINGS_NAV.label}</span>
+                  </Link>
+                </li>
+              </ul>
             </div>
 
-            {/* ── API Collections ── */}
-            <div className="space-y-1">
-              <SectionHeader
-                title="API"
-                icon={Globe}
-                expanded={apiExpanded}
-                onToggle={() => setApiExpanded((p) => !p)}
-                action={
-                  <span
-                    className="flex h-5 w-5 items-center justify-center"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <input
-                      ref={postmanInputRef}
-                      type="file"
-                      accept=".json,application/json"
-                      className="hidden"
-                      onChange={handlePostmanFile}
-                    />
-                    <DropdownMenu>
-                      <DropdownMenuTrigger
-                        render={
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-5 w-5 rounded-md p-0 text-muted-foreground hover:text-foreground"
-                          />
-                        }
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                      </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" className="w-56">
-                      <DropdownMenuItem className="rail-label cursor-pointer" onClick={() => setAddDialog("collection")}>
-                        <Layers className="h-3.5 w-3.5" />
-                        New Collection
-                      </DropdownMenuItem>
-                      <DropdownMenuItem className="rail-label cursor-pointer" onClick={() => setAddDialog("folder")}>
-                        <FolderPlus className="h-3.5 w-3.5" />
-                        New Folder
-                      </DropdownMenuItem>
-                      <DropdownMenuItem className="rail-label cursor-pointer" onClick={() => setAddDialog("request")}>
-                        <FilePlus2 className="h-3.5 w-3.5" />
-                        New API Request
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        className="rail-label cursor-pointer"
-                        onClick={() => {
-                          setApiRequest(null);
-                          router.push("/api/mock?new=sql");
-                        }}
-                      >
-                        <DatabaseZap className="h-3.5 w-3.5" />
-                        New SQL API (from data source)
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        className="rail-label cursor-pointer"
-                        onClick={() => postmanInputRef.current?.click()}
-                      >
-                        <Upload className="h-3.5 w-3.5" />
-                        Import Postman Collection
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                  </span>
-                }
-              />
+            <AttentionViews pathname={pathname} icons={{ nodes: Server, cases: Ticket, incidents: Siren, alerts: Bell }} />
 
-              {apiExpanded && (
-                <div className="space-y-0.5">
-                  {API_NAV.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        className={cn(
-                          "flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer rail-mono",
-                          isNavActive(pathname, item)
-                            ? "bg-elev-3 text-foreground font-medium"
-                            : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
-                        )}
-                      >
-                        <Icon className="h-3.5 w-3.5 shrink-0" />
-                        <span>{item.label}</span>
-                      </Link>
-                    );
-                  })}
+            {/* Connection browsers — pick an index, a table or a collection. */}
+            <SidebarGroupSection label="Connections">
+              <div className="space-y-1">
+                      {/* Elasticsearch */}
+                      <div className="space-y-1">
+                        <div
+                          className="rail-section flex h-8 cursor-pointer items-center justify-between rounded-md px-2 text-muted-foreground hover:text-foreground"
+                          onClick={() => toggleType("Elasticsearch")}
+                        >
+                          <div className="flex items-center gap-2">
+                            <Database className="h-3.5 w-3.5" />
+                            Elasticsearch
+                          </div>
+                          {expandedTypes["Elasticsearch"] ? (
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          ) : (
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          )}
+                        </div>
 
-                  {collections.map((collection) => (
-                    <div key={collection.id}>
-                      {/* Collection row */}
-                      <div
-                        className="group flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer rail-label hover:bg-accent text-muted-foreground hover:text-accent-foreground"
-                        onClick={() => toggleCollection(collection.id)}
-                      >
-                        {expandedCollections[collection.id] ? (
-                          <ChevronDown className="h-3.5 w-3.5 shrink-0" />
-                        ) : (
-                          <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                        {expandedTypes["Elasticsearch"] && (
+                          <div className="space-y-0.5">
+                            {esSources.map((source) => (
+                                <EsSourceNode
+                                  key={source.id}
+                                  source={source}
+                                  expanded={!!expandedSources[source.id]}
+                                  selectedSource={selectedSource}
+                                  selectedIndex={selectedIndex}
+                                  expandedIndices={expandedIndices}
+                                  onToggleSource={toggleSource}
+                                  onToggleIndex={toggleIndex}
+                                  onSelect={setSelection}
+                                  router={router}
+                                />
+                              ))}
+                          </div>
                         )}
-                        <Layers className="h-3.5 w-3.5 shrink-0 text-primary/70" />
-                        <span className="truncate font-medium flex-1">{collection.name}</span>
-                        <span onClick={(e) => e.stopPropagation()}>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger
-                              render={
-                                <Button variant="ghost" size="icon" className="h-5 w-5 opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground" />
-                              }
-                            >
-                              <MoreHorizontal className="h-3.5 w-3.5" />
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-44">
-                              <DropdownMenuItem className="rail-label cursor-pointer" onClick={() => setCollectionAction({ mode: "rename", id: collection.id, name: collection.name })}>
-                                <Pencil className="h-3.5 w-3.5" />
-                                Rename
+                      </div>
+
+                      {/* SQL — per-connection tree: connection → database → tables */}
+                      <div className="space-y-1">
+                        <div
+                          className="rail-section flex h-8 cursor-pointer items-center justify-between rounded-md px-2 text-muted-foreground hover:text-foreground"
+                          onClick={() => toggleType("SQL")}
+                        >
+                          <div className="flex items-center gap-2">
+                            <Database className="h-3.5 w-3.5" />
+                            SQL
+                          </div>
+                          {expandedTypes["SQL"] ? (
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          ) : (
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          )}
+                        </div>
+
+                        {expandedTypes["SQL"] && (
+                          <div className="space-y-0.5">
+                            {sqlSources.map((source) => (
+                                <SqlSourceNode
+                                  key={source.id}
+                                  source={source}
+                                  expanded={!!expandedSources[source.id]}
+                                  selectedSource={selectedSource}
+                                  selectedIndex={selectedIndex}
+                                  expandedDatabases={expandedDatabases}
+                                  onToggleSource={toggleSource}
+                                  onToggleDatabase={toggleDatabase}
+                                  onSelect={setSelection}
+                                  router={router}
+                                />
+                              ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* MongoDB — per-connection tree: connection → collections */}
+                      <div className="space-y-1">
+                        <div
+                          className="rail-section flex h-8 cursor-pointer items-center justify-between rounded-md px-2 text-muted-foreground hover:text-foreground"
+                          onClick={() => toggleType("MongoDB")}
+                        >
+                          <div className="flex items-center gap-2">
+                            <Database className="h-3.5 w-3.5" />
+                            MongoDB
+                          </div>
+                          {expandedTypes["MongoDB"] ? (
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          ) : (
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          )}
+                        </div>
+
+                        {expandedTypes["MongoDB"] && (
+                          <div className="space-y-0.5">
+                            {mongoSources.map((source) => (
+                                <MongoSourceNode
+                                  key={source.id}
+                                  source={source}
+                                  expanded={!!expandedSources[source.id]}
+                                  selectedSource={selectedSource}
+                                  selectedIndex={selectedIndex}
+                                  onToggleSource={toggleSource}
+                                  onSelect={setSelection}
+                                  router={router}
+                                />
+                              ))}
+                          </div>
+                        )}
+                      </div>
+              </div>
+            </SidebarGroupSection>
+
+            {/* API collections — the request tree, with its own "+" menu. */}
+            <SidebarGroupSection
+              label="API collections"
+              action={
+                          <span
+                            className="flex h-5 w-5 items-center justify-center"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <input
+                              ref={postmanInputRef}
+                              type="file"
+                              accept=".json,application/json"
+                              className="hidden"
+                              onChange={handlePostmanFile}
+                            />
+                            <DropdownMenu>
+                              <DropdownMenuTrigger
+                                render={
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-5 w-5 rounded-md p-0 text-muted-foreground hover:text-foreground"
+                                  />
+                                }
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                              </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start" className="w-56">
+                              <DropdownMenuItem className="rail-label cursor-pointer" onClick={() => setAddDialog("collection")}>
+                                <Layers className="h-3.5 w-3.5" />
+                                New Collection
                               </DropdownMenuItem>
-                              <DropdownMenuItem className="rail-label cursor-pointer" onClick={() => setCollectionAction({ mode: "share", id: collection.id, name: collection.name })}>
-                                <Share2 className="h-3.5 w-3.5" />
-                                Share
+                              <DropdownMenuItem className="rail-label cursor-pointer" onClick={() => setAddDialog("folder")}>
+                                <FolderPlus className="h-3.5 w-3.5" />
+                                New Folder
+                              </DropdownMenuItem>
+                              <DropdownMenuItem className="rail-label cursor-pointer" onClick={() => setAddDialog("request")}>
+                                <FilePlus2 className="h-3.5 w-3.5" />
+                                New API Request
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
-                                className="rail-label cursor-pointer text-destructive"
+                                className="rail-label cursor-pointer"
                                 onClick={() => {
-                                  if (window.confirm(`Delete collection "${collection.name}"? This cannot be undone.`)) {
-                                    deleteColM.mutate(collection.id, {
-                                      onError: (err) => toast.error(err instanceof Error ? err.message : "Failed to delete"),
-                                    });
-                                  }
+                                  setApiRequest(null);
+                                  router.push("/api/mock?new=sql");
                                 }}
                               >
-                                <Trash2 className="h-3.5 w-3.5" />
-                                Delete
+                                <DatabaseZap className="h-3.5 w-3.5" />
+                                New SQL API (from data source)
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                className="rail-label cursor-pointer"
+                                onClick={() => postmanInputRef.current?.click()}
+                              >
+                                <Upload className="h-3.5 w-3.5" />
+                                Import Postman Collection
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
-                        </span>
-                      </div>
+                          </span>
+              }
+            >
+              <div className="space-y-0.5">
+                          {collections.map((collection) => (
+                            <div key={collection.id}>
+                              {/* Collection row */}
+                              <div
+                                className="group flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer rail-label hover:bg-accent text-muted-foreground hover:text-accent-foreground"
+                                onClick={() => toggleCollection(collection.id)}
+                              >
+                                {expandedCollections[collection.id] ? (
+                                  <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+                                ) : (
+                                  <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                                )}
+                                <Layers className="h-3.5 w-3.5 shrink-0 text-primary/70" />
+                                <span className="truncate font-medium flex-1">{collection.name}</span>
+                                <span onClick={(e) => e.stopPropagation()}>
+                                  <DropdownMenu>
+                                    <DropdownMenuTrigger
+                                      render={
+                                        <Button variant="ghost" size="icon" className="h-5 w-5 opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground" />
+                                      }
+                                    >
+                                      <MoreHorizontal className="h-3.5 w-3.5" />
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end" className="w-44">
+                                      <DropdownMenuItem className="rail-label cursor-pointer" onClick={() => setCollectionAction({ mode: "rename", id: collection.id, name: collection.name })}>
+                                        <Pencil className="h-3.5 w-3.5" />
+                                        Rename
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem className="rail-label cursor-pointer" onClick={() => setCollectionAction({ mode: "share", id: collection.id, name: collection.name })}>
+                                        <Share2 className="h-3.5 w-3.5" />
+                                        Share
+                                      </DropdownMenuItem>
+                                      <DropdownMenuSeparator />
+                                      <DropdownMenuItem
+                                        className="rail-label cursor-pointer text-destructive"
+                                        onClick={() => {
+                                          if (window.confirm(`Delete collection "${collection.name}"? This cannot be undone.`)) {
+                                            deleteColM.mutate(collection.id, {
+                                              onError: (err) => toast.error(err instanceof Error ? err.message : "Failed to delete"),
+                                            });
+                                          }
+                                        }}
+                                      >
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                        Delete
+                                      </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
+                                </span>
+                              </div>
 
-                      {expandedCollections[collection.id] && (
-                        <div className="ml-4 border-l border-border pl-2 space-y-0.5 mt-0.5">
-                          {collection.items.map((item) => {
-                            if (item.type === "folder") {
-                              const folder = item as ApiFolder;
-                              const isOpen = !!expandedFolders[folder.id];
-                              return (
-                                <div key={folder.id}>
-                                  {/* Folder row */}
-                                  <div
-                                    className="flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer rail-mono hover:bg-accent text-muted-foreground hover:text-accent-foreground"
-                                    onClick={() => toggleFolder(folder.id)}
-                                  >
-                                    {isOpen ? (
-                                      <FolderOpen className="h-3.5 w-3.5 shrink-0 text-warn/70" />
-                                    ) : (
-                                      <Folder className="h-3.5 w-3.5 shrink-0 text-warn/70" />
-                                    )}
-                                    <span className="truncate">{folder.name}</span>
-                                    {isOpen ? (
-                                      <ChevronDown className="h-3 w-3 shrink-0 ml-auto" />
-                                    ) : (
-                                      <ChevronRight className="h-3 w-3 shrink-0 ml-auto" />
-                                    )}
-                                  </div>
-                                  {isOpen && (
-                                    <div className="ml-4 border-l border-border pl-2 space-y-0.5 mt-0.5">
-                                      {folder.requests.map((req) => (
-                                        <RequestRow
-                                          key={req.id}
-                                          req={req}
-                                          isActive={selectedApiRequest?.id === req.id}
-                                          onClick={() => handleRequestClick(req)}
-                                        />
-                                      ))}
-                                    </div>
-                                  )}
+                              {expandedCollections[collection.id] && (
+                                <div className="ml-4 border-l border-border pl-2 space-y-0.5 mt-0.5">
+                                  {collection.items.map((item) => {
+                                    if (item.type === "folder") {
+                                      const folder = item as ApiFolder;
+                                      const isOpen = !!expandedFolders[folder.id];
+                                      return (
+                                        <div key={folder.id}>
+                                          {/* Folder row */}
+                                          <div
+                                            className="flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer rail-mono hover:bg-accent text-muted-foreground hover:text-accent-foreground"
+                                            onClick={() => toggleFolder(folder.id)}
+                                          >
+                                            {isOpen ? (
+                                              <FolderOpen className="h-3.5 w-3.5 shrink-0 text-warn/70" />
+                                            ) : (
+                                              <Folder className="h-3.5 w-3.5 shrink-0 text-warn/70" />
+                                            )}
+                                            <span className="truncate">{folder.name}</span>
+                                            {isOpen ? (
+                                              <ChevronDown className="h-3 w-3 shrink-0 ml-auto" />
+                                            ) : (
+                                              <ChevronRight className="h-3 w-3 shrink-0 ml-auto" />
+                                            )}
+                                          </div>
+                                          {isOpen && (
+                                            <div className="ml-4 border-l border-border pl-2 space-y-0.5 mt-0.5">
+                                              {folder.requests.map((req) => (
+                                                <RequestRow
+                                                  key={req.id}
+                                                  req={req}
+                                                  isActive={selectedApiRequest?.id === req.id}
+                                                  onClick={() => handleRequestClick(req)}
+                                                />
+                                              ))}
+                                            </div>
+                                          )}
+                                        </div>
+                                      );
+                                    }
+                                    // Direct request in collection (no folder)
+                                    const req = item as ApiRequest;
+                                    return (
+                                      <RequestRow
+                                        key={req.id}
+                                        req={req}
+                                        isActive={selectedApiRequest?.id === req.id}
+                                        onClick={() => handleRequestClick(req)}
+                                      />
+                                    );
+                                  })}
                                 </div>
-                              );
-                            }
-                            // Direct request in collection (no folder)
-                            const req = item as ApiRequest;
-                            return (
-                              <RequestRow
-                                key={req.id}
-                                req={req}
-                                isActive={selectedApiRequest?.id === req.id}
-                                onClick={() => handleRequestClick(req)}
-                              />
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+                              )}
+                            </div>
+                          ))}
+              </div>
+            </SidebarGroupSection>
+          </nav>
 
-
+          <div className="mt-auto">
+            <IngestUsageCard />
           </div>
         </div>
-      </div>
 
-      <div className="p-2 border-t border-border shrink-0">
-        <NavLink item={SETTINGS_NAV} pathname={pathname} />
-      </div>
+        {/* Footer — workspace + account. */}
+        <div className="flex flex-col gap-2 p-2 pb-2">
+          <WorkspaceSwitcher isMobile={isMobile} />
+        </div>
+
 
       {/* Add collection / folder / request dialog */}
       {addDialog && (
@@ -1136,8 +1065,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
               { name },
               {
                 onSuccess: (col) => {
-                  setApiExpanded(true);
-                  setExpandedCollections((p) => ({ ...p, [col.id]: true }));
+                          setExpandedCollections((p) => ({ ...p, [col.id]: true }));
                 },
                 onError: (err) => toast.error(err instanceof Error ? err.message : "Failed to create collection"),
               },
@@ -1152,8 +1080,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
               { id: collectionId, items },
               {
                 onSuccess: () => {
-                  setApiExpanded(true);
-                  setExpandedCollections((p) => ({ ...p, [collectionId]: true }));
+                          setExpandedCollections((p) => ({ ...p, [collectionId]: true }));
                   setExpandedFolders((p) => ({ ...p, [id]: true }));
                 },
                 onError: (err) => toast.error(err instanceof Error ? err.message : "Failed to create folder"),
@@ -1170,8 +1097,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
               { id: collectionId, items },
               {
                 onSuccess: () => {
-                  setApiExpanded(true);
-                  setExpandedCollections((p) => ({ ...p, [collectionId]: true }));
+                          setExpandedCollections((p) => ({ ...p, [collectionId]: true }));
                   if (folderId) setExpandedFolders((p) => ({ ...p, [folderId]: true }));
                   setApiRequest(apiItemToRequest(item));
                   router.push("/api/request");
@@ -1206,7 +1132,10 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
           }
         />
       )}
-    </div>
+      </div>
+
+      {!isMobile && <SidebarEdgeHandle expanded={!isCollapsed} onToggle={() => setIsCollapsed((c) => !c)} />}
+    </>
   );
 }
 

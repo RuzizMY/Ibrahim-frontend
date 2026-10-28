@@ -51,3 +51,26 @@ export function EmptyState({
     </div>
   );
 }
+
+/**
+ * A header legend — `● Completed  ● In progress  ● Target` — for a card's `meta`
+ * slot. `color` is any CSS colour, usually a chart token: `var(--chart-1)`.
+ */
+export function LegendDots({
+  items,
+  className,
+}: {
+  items: { label: ReactNode; color: string }[];
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground", className)}>
+      {items.map((it, i) => (
+        <span key={i} className="inline-flex items-center gap-1.5">
+          <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: it.color }} />
+          {it.label}
+        </span>
+      ))}
+    </div>
+  );
+}

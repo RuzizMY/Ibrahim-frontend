@@ -216,7 +216,7 @@ export default function ApplicationsPage() {
                 }
                 onRetry={() => appsQuery.refetch()}
               >
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1400px]:grid-cols-5">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {visible.map((app) => (
                     <AppCard key={app.id} app={app} onDelete={setPendingDelete} />
                   ))}
