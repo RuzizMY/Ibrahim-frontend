@@ -14,11 +14,12 @@
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
   FileCode2,
   GitBranch,
   Loader2,
-  Minus,
   Gauge,
   Plus,
   Save,
@@ -56,6 +57,7 @@ import {
 import { isApiError } from "@/lib/api";
 import type {
   PipelineDefinition,
+  PipelineStepDef,
   PipelineTemplate,
   TemplateSwitchResult,
 } from "@/lib/api/endpoints/applications";
@@ -193,21 +195,27 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
       prev ? { ...prev, jobs: prev.jobs.map((job) => (job.id === jobId ? { ...job, ...patch } : job)) } : prev,
     );
 
-  const moveStep = (jobId: string, index: number, delta: number) =>
-    setDraft((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        jobs: prev.jobs.map((job) => {
-          if (job.id !== jobId) return job;
-          const next = [...job.steps];
-          const target = index + delta;
-          if (target < 0 || target >= next.length) return job;
-          [next[index], next[target]] = [next[target]!, next[index]!];
-          return { ...job, steps: next };
-        }),
-      };
-    });
+  // moves a step to `to` and keeps the selection on it, so a second click on an
+  // arrow moves the same step again instead of moving its old neighbour back
+  const reorderStep = (jobId: string, from: number, to: number) => {
+    const job = draft?.jobs.find((j) => j.id === jobId);
+    if (!job || from === to || to < 0 || to >= job.steps.length) return;
+    setDraft((prev) =>
+      prev
+        ? {
+            ...prev,
+            jobs: prev.jobs.map((j) => {
+              if (j.id !== jobId) return j;
+              const next = [...j.steps];
+              const [moved] = next.splice(from, 1);
+              next.splice(to, 0, moved!);
+              return { ...j, steps: next };
+            }),
+          }
+        : prev,
+    );
+    if (selected === `${jobId}:${from}`) setSelected(`${jobId}:${to}`);
+  };
 
   const removeStep = (jobId: string, index: number) => {
     setSelected(null);
@@ -223,33 +231,34 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
     );
   };
 
-  const addLoadTestStep = (jobId: string) =>
+  // a new step lands right after the selected one when it is in this job —
+  // otherwise at the end — and is selected, so it can be edited straight away
+  const insertStep = (
+    jobId: string,
+    step: PipelineStepDef,
+    { atEnd = false }: { atEnd?: boolean } = {},
+  ) => {
+    const job = draft?.jobs.find((j) => j.id === jobId);
+    if (!job) return;
+    const [selJob, selIdx] = (selected ?? "").split(":");
+    const at = !atEnd && selJob === jobId && selIdx !== undefined && Number.isInteger(Number(selIdx)) ? Number(selIdx) + 1 : job.steps.length;
     setDraft((prev) =>
       prev
         ? {
             ...prev,
-            jobs: prev.jobs.map((job) =>
-              job.id === jobId
-                ? { ...job, steps: [...job.steps, { name: "Performance test", uses: "load-test", with: { test: "" } }] }
-                : job,
+            jobs: prev.jobs.map((j) =>
+              j.id === jobId ? { ...j, steps: [...j.steps.slice(0, at), step, ...j.steps.slice(at)] } : j,
             ),
           }
         : prev,
     );
+    setSelected(`${jobId}:${at}`);
+  };
 
-  const addStep = (jobId: string) =>
-    setDraft((prev) =>
-      prev
-        ? {
-            ...prev,
-            jobs: prev.jobs.map((job) =>
-              job.id === jobId
-                ? { ...job, steps: [...job.steps, { name: "New step", run: "echo hello" }] }
-                : job,
-            ),
-          }
-        : prev,
-    );
+  const addLoadTestStep = (jobId: string) =>
+    insertStep(jobId, { name: "Performance test", uses: "load-test", with: { test: "" } }, { atEnd: true });
+
+  const addStep = (jobId: string) => insertStep(jobId, { name: "New step", run: "echo hello" });
 
   const [selectedJobId, selectedIndexRaw] = (selected ?? "").split(":");
   const selectedIndex = Number(selectedIndexRaw);
@@ -374,13 +383,14 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                     approval={view.approval}
                     selected={selected}
                     onSelect={setSelected}
+                    onReorder={reorderStep}
                   />
 
                   <div className="flex flex-wrap items-center gap-2">
                     {draft.jobs.map((job) => (
                       <Button key={job.id} variant="outline" size="xs" onClick={() => addStep(job.id)}>
                         <Plus className="size-3" />
-                        Step in {job.name}
+                        {selectedJobId === job.id && selectedStep ? `Step after “${selectedStep.name ?? selectedStep.uses ?? "step"}”` : `Step in ${job.name}`}
                       </Button>
                     ))}
                     {/* K6_TESTING L3 — a saved performance test as a gate; it goes last, after the deploy it tests */}
@@ -469,11 +479,27 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                     <span className="hidden text-[11px] text-fg-subtle sm:inline">
                       {selectedStep.uses ? `Built-in step: ${selectedStep.uses}` : "Shell step"}
                     </span>
-                    <Button variant="ghost" size="icon-xs" onClick={() => moveStep(selectedJobId, selectedIndex, -1)}>
-                      <Minus className="size-3.5 rotate-90" />
+                    <Button variant="ghost" size="xs" onClick={() => addStep(selectedJobId)}>
+                      <Plus className="size-3" />
+                      Step below
                     </Button>
-                    <Button variant="ghost" size="icon-xs" onClick={() => moveStep(selectedJobId, selectedIndex, 1)}>
-                      <Plus className="size-3.5 rotate-90" />
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label="Move step up"
+                      disabled={selectedIndex === 0}
+                      onClick={() => reorderStep(selectedJobId, selectedIndex, selectedIndex - 1)}
+                    >
+                      <ArrowUp className="size-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label="Move step down"
+                      disabled={selectedIndex >= (draft?.jobs.find((j) => j.id === selectedJobId)?.steps.length ?? 0) - 1}
+                      onClick={() => reorderStep(selectedJobId, selectedIndex, selectedIndex + 1)}
+                    >
+                      <ArrowDown className="size-3.5" />
                     </Button>
                     <Button
                       variant="ghost"

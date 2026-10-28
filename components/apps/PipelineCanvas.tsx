@@ -12,12 +12,13 @@
 // not from a step: the gate covers every deploy path, so drawing it as a stored
 // step would be a lie about where it lives.
 
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import ReactFlow, {
   Background,
   Controls,
   Handle,
   Position,
+  useNodesState,
   type Edge,
   type Node,
   type NodeProps,
@@ -256,12 +257,15 @@ export function PipelineCanvas({
   approval,
   selected,
   onSelect,
+  onReorder,
 }: {
   jobs: PipelineJobView[];
   approval?: { environmentName: string; required: boolean } | null;
   /** `${jobId}:${stepIndex}` of the step being configured */
   selected: string | null;
   onSelect: (key: string | null) => void;
+  /** Drag a step card up or down its own job's column to move it. Omitted ⇒ read-only. */
+  onReorder?: (jobId: string, from: number, to: number) => void;
 }) {
   const { nodes, edges } = useMemo(() => {
     const nodes: Node[] = [];
@@ -276,6 +280,7 @@ export function PipelineCanvas({
           type: "services",
           position: { x: column * COLUMN_WIDTH, y: -60 },
           data: { services: job.services, job: job.id },
+          draggable: false,
         });
         if (job.steps.length > 0) {
           edges.push({
@@ -294,6 +299,7 @@ export function PipelineCanvas({
           type: "step",
           position: { x: column * COLUMN_WIDTH, y: row * ROW_HEIGHT + 60 },
           data: { step, job: job.id, selected: selected === key },
+          draggable: Boolean(onReorder),
         });
         if (row > 0) {
           edges.push({
@@ -329,6 +335,7 @@ export function PipelineCanvas({
           type: "approval",
           position: { x: column * COLUMN_WIDTH + 40, y: deployIndex * ROW_HEIGHT - 20 },
           data: { environmentName: approval.environmentName },
+          draggable: false,
         });
         edges.push({
           id: `approval->${deployJob.id}:${deployIndex}`,
@@ -340,13 +347,33 @@ export function PipelineCanvas({
     }
 
     return { nodes, edges };
-  }, [jobs, approval, selected]);
+  }, [jobs, approval, selected, onReorder]);
+
+  // React Flow owns positions while a card is being dragged; the layout above is
+  // re-applied whenever the pipeline changes, so a drop always snaps to a row
+  const [flowNodes, setFlowNodes, onNodesChange] = useNodesState(nodes);
+  useEffect(() => setFlowNodes(nodes), [nodes, setFlowNodes]);
+
+  const onNodeDragStop = (_: unknown, node: Node) => {
+    if (node.type !== "step" || !onReorder) return;
+    const jobId = (node.data as StepNodeData).job;
+    const from = Number(node.id.slice(jobId.length + 1));
+    const count = jobs.find((j) => j.id === jobId)?.steps.length ?? 0;
+    // a card only moves within its own job: the row it was dropped nearest to
+    const to = Math.min(Math.max(Math.round((node.position.y - 60) / ROW_HEIGHT), 0), count - 1);
+    if (to === from) setFlowNodes(nodes);
+    else onReorder(jobId, from, to);
+  };
 
   return (
     <div className="h-[520px] overflow-hidden rounded-lg border border-border bg-elev-2">
       <ReactFlow
-        nodes={nodes}
+        nodes={flowNodes}
         edges={edges}
+        onNodesChange={onNodesChange}
+        onNodeDragStop={onNodeDragStop}
+        nodesConnectable={false}
+        nodeDragThreshold={4}
         nodeTypes={nodeTypes}
         defaultEdgeOptions={EDGE_DEFAULTS}
         fitView
