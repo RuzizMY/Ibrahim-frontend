@@ -30,7 +30,7 @@ export function StatusMix({
   };
   return (
     <div className={className}>
-      <div className="flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-elev-3">
+      <div className="flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-muted">
         {segments
           .filter((s) => s.value > 0)
           .map((s) => (
@@ -42,7 +42,7 @@ export function StatusMix({
             />
           ))}
       </div>
-      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 tabular-nums text-[11px] text-fg-subtle">
+      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 tabular-nums text-xs text-muted-foreground">
         {segments.map((s) => (
           <span key={s.label} className="inline-flex items-center gap-1.5 tabular-nums">
             <StatusDot status={s.status} />
@@ -80,14 +80,14 @@ export function FocusRow({
       onClick={onSelect}
       aria-pressed={active}
       className={cn(
-        "flex h-9 w-full items-center gap-3 rounded-md px-2 text-left text-xs transition-colors duration-200 hover:bg-elev-3",
-        active && "bg-elev-3",
+        "flex h-9 w-full items-center gap-3 rounded-md px-2 text-left text-sm transition-colors duration-150 hover:bg-muted/40",
+        active && "bg-muted/50",
       )}
     >
       <StatusDot status={status} />
       <span className={cn("truncate tabular-nums", active ? "text-foreground" : "text-muted-foreground")}>{name}</span>
       {secondary != null && (
-        <span className="ml-auto hidden whitespace-nowrap tabular-nums text-[11px] text-fg-subtle sm:inline">
+        <span className="ml-auto hidden whitespace-nowrap tabular-nums text-xs text-muted-foreground sm:inline">
           {secondary}
         </span>
       )}
@@ -139,7 +139,7 @@ function useCellTip() {
           <div
             role="tooltip"
             style={{ left: Math.min(Math.max(tip.x, 90), window.innerWidth - 90), top: tip.y - 6 }}
-            className="pointer-events-none fixed z-[100] max-w-[260px] -translate-x-1/2 -translate-y-full rounded-md border border-border-strong bg-card px-2 py-1 text-center text-[11px] tabular-nums text-foreground"
+            className="pointer-events-none fixed z-[100] max-w-[260px] -translate-x-1/2 -translate-y-full rounded-lg border border-border bg-popover px-2.5 py-1.5 text-center text-xs tabular-nums text-popover-foreground shadow-sm"
           >
             {tip.label}
           </div>,
@@ -158,7 +158,7 @@ export function StatusLegend({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-wrap gap-x-3 gap-y-1 tabular-nums text-[11px] text-fg-subtle", className)}>
+    <div className={cn("flex flex-wrap gap-x-3 gap-y-1 tabular-nums text-xs text-muted-foreground", className)}>
       {segments.map((s) => (
         <span key={s.label} className="inline-flex items-center gap-1.5">
           <StatusDot status={s.status} />
@@ -216,7 +216,7 @@ export function StatusGrid({
           <span key={c.key} className={cls} {...bind(c.label)} />
         );
       })}
-      {rest > 0 && <span className="pl-1 tabular-nums text-[11px] text-fg-subtle">+{rest}</span>}
+      {rest > 0 && <span className="pl-1 tabular-nums text-xs text-muted-foreground">+{rest}</span>}
       {bubble}
     </div>
   );

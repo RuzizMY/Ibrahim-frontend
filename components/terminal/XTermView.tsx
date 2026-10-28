@@ -49,30 +49,30 @@ export interface XTermViewProps {
 
 // Concrete colours: the canvas renderer cannot resolve CSS variables, so the
 // palette lives here and mirrors the app's dark theme.
-// Mock-frame palette (STYLING_WEB.md §2): card surface, muted text, blue
+// Mock-frame palette (STYLING.md §2): card surface, muted text, blue
 // cursor, and the ANSI colours mapped onto the five status tones.
 const THEME = {
-  background: "#12131C",
-  foreground: "#A1A7B3",
-  cursor: "#6E7BE0",
-  cursorAccent: "#12131C",
-  selectionBackground: "#6E7BE040",
-  black: "#1F2230",
+  background: "#171717",
+  foreground: "#A1A1A1",
+  cursor: "#60A5FA",
+  cursorAccent: "#171717",
+  selectionBackground: "#60A5FA40",
+  black: "#2E2E2E",
   red: "#FB7185",
   green: "#3DD68C",
   yellow: "#F2C14E",
-  blue: "#6E7BE0",
+  blue: "#60A5FA",
   magenta: "#A78BFA",
   cyan: "#22D3EE",
-  white: "#A1A7B3",
-  brightBlack: "#818894",
+  white: "#A1A1A1",
+  brightBlack: "#8A8A8A",
   brightRed: "#FDA4AF",
   brightGreen: "#4ADE80",
   brightYellow: "#FDE047",
   brightBlue: "#93C5FD",
   brightMagenta: "#C4B5FD",
   brightCyan: "#67E8F9",
-  brightWhite: "#F4F5F7",
+  brightWhite: "#FAFAFA",
 } as const;
 
 export const XTermView = forwardRef<XTermHandle, XTermViewProps>(function XTermView(
@@ -193,7 +193,7 @@ export const XTermView = forwardRef<XTermHandle, XTermViewProps>(function XTermV
       ref={containerRef}
       className={
         className ??
-        "h-72 overflow-hidden rounded-lg border border-border/60 bg-[#12131C] p-2"
+        "h-72 overflow-hidden rounded-lg border border-border/60 bg-[#171717] p-2"
       }
     />
   );

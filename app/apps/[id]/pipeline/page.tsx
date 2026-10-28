@@ -268,7 +268,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
       : null;
 
   return (
-    <div className="space-y-4 p-3 sm:p-4">
+    <div className="@container mx-auto w-full max-w-7xl space-y-5 p-4 lg:p-6">
       <Link
         href={`/apps/${id}`}
         className="inline-flex items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"

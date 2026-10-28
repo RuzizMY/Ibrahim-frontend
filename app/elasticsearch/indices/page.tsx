@@ -82,7 +82,7 @@ export default function IndicesPage() {
   const countBy = (h: string) => indices.filter((idx) => idx.health === h).length;
 
   return (
-    <div className="space-y-3 p-3 sm:p-4">
+    <div className="@container mx-auto w-full max-w-7xl space-y-5 p-4 lg:p-6">
       <div className="pb-3">
         <Eyebrow>data · elasticsearch</Eyebrow>
         <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Indices</h1>

@@ -4,8 +4,9 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Segmented filter row above a list. Active = elev-3 fill + fg; inactive =
- * no fill, fg-subtle. No border, no underline.
+ * Filter row above a list (Lucent): the active chip is a raised segment —
+ * background fill, hairline, shadow-xs; inactive chips are bare text. Counts
+ * ride beside the label in tabular figures.
  */
 export function FilterChips<T extends string>({
   options,
@@ -21,7 +22,7 @@ export function FilterChips<T extends string>({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-wrap items-center gap-1.5 border-b border-border px-3 py-2.5 sm:px-4", className)}>
+    <div className={cn("flex flex-wrap items-center gap-1.5 border-b border-border px-3 py-2 sm:px-4", className)}>
       {/* Often used as a page's tab row: on a phone the chips scroll sideways on
           one line rather than wrapping into a block of tabs. */}
       <div className="flex min-w-0 items-center gap-1.5 max-md:max-w-full max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden">
@@ -34,12 +35,14 @@ export function FilterChips<T extends string>({
               aria-pressed={active}
               onClick={() => onChange(o.value)}
               className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-xs transition-colors duration-200",
-                active ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
+                "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2 text-sm transition-colors duration-150",
+                active
+                  ? "border-border bg-background font-medium text-foreground shadow-xs dark:bg-input/30"
+                  : "border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground",
               )}
             >
               {o.label}
-              {o.count != null && <span className="text-[11px] tabular-nums text-fg-subtle">{o.count}</span>}
+              {o.count != null && <span className="text-xs tabular-nums text-muted-foreground">{o.count}</span>}
             </button>
           );
         })}

@@ -9,7 +9,7 @@
 // orphan reparenting, cycle guard, missing-root fallback — testable server-side
 // instead of buried in a component.
 //
-// Drawn as the STYLING_WEB.md §6 timeline: a label column (status chip + muted
+// Drawn as the STYLING.md §6 timeline: a label column (status chip + muted
 // span name), an elev-2 track with 1px tick gridlines, and a status-toned bar.
 
 import { useEffect, useState } from "react";

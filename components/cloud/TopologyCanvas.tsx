@@ -156,7 +156,7 @@ const CATEGORY_ICONS: Record<string, React.ElementType> = {
   ai: Cpu,
 };
 
-/** A category is not a state, so its icon stays neutral (STYLING_WEB.md §2.2). */
+/** A category is not a state, so its icon stays neutral (STYLING.md §2.2). */
 const CATEGORY_COLORS: Record<string, string> = Object.fromEntries(
   Object.keys(CATEGORY_ICONS).map((k) => [k, "text-muted-foreground"]),
 );

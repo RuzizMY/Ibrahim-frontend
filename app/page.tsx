@@ -274,7 +274,7 @@ function toErrorSeries(v: unknown): { time: string; errors: number }[] {
 
 type Tone = "default" | "good" | "warn" | "bad";
 
-/** Page tone → frame status tone (STYLING_WEB.md §2.2). */
+/** Page tone → frame status tone (STYLING.md §2.2). */
 const TONE_STATUS: Record<Tone, Status> = {
   default: "neutral",
   good: "ok",

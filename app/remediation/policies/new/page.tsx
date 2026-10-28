@@ -12,7 +12,7 @@ import { PolicyForm } from "@/components/remediation/PolicyForm";
 
 export default function NewPolicyPage() {
   return (
-    <div className="space-y-3 p-3 sm:p-4">
+    <div className="@container mx-auto w-full max-w-7xl space-y-5 p-4 lg:p-6">
       <Link
         href="/remediation"
         className="inline-flex items-center gap-1 text-xs text-fg-subtle transition-colors hover:text-foreground"

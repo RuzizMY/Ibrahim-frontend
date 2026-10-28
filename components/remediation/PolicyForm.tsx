@@ -54,7 +54,7 @@ import {
 import { useWorkspaceSlug } from "@/lib/auth-store";
 import { cn } from "@/lib/utils";
 
-/** Field label: 11px subtle, plain case (STYLING_WEB.md §3.2). */
+/** Field label: 11px subtle, plain case (STYLING.md §3.2). */
 const lblCls = "text-[11px] font-normal text-fg-subtle";
 
 /** One form section — a nested panel with a 13px title and an optional help line. */

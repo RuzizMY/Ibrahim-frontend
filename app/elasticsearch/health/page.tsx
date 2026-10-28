@@ -76,7 +76,7 @@ export default function ClusterHealthPage() {
   const replicaShards = Math.max(activeShards - activePrimaryShards, 0);
 
   return (
-    <div className="space-y-3 p-3 sm:p-4">
+    <div className="@container mx-auto w-full max-w-7xl space-y-5 p-4 lg:p-6">
       <div className="pb-3">
         <Eyebrow>data · elasticsearch</Eyebrow>
         <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Cluster Health</h1>

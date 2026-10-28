@@ -130,7 +130,7 @@ const seedWorkflows = (): WorkflowDef[] => [
   { ...newWorkflow("Data Cleanup"), id: "wf-3" },
 ];
 
-// Colour means state and nothing else (STYLING_WEB.md §1) — an action kind is
+// Colour means state and nothing else (STYLING.md §1) — an action kind is
 // told apart by its icon, so every kind shares the neutral icon tone.
 const ACTION_META: Record<ActionType, { label: string; icon: React.ElementType; color: string }> = {
   sql: { label: "SQL Query", icon: Database, color: "text-fg-subtle" },

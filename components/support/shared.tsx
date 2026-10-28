@@ -59,7 +59,7 @@ export const STATUS_LABEL: Record<CaseStatus, string> = {
   cancelled: "Cancelled",
 };
 
-// Tones for the frame look (STYLING_WEB §5.5) — colour is state, so every enum
+// Tones for the frame look (STYLING.md §5.5) — colour is state, so every enum
 // maps onto one of the five tones and renders as a tinted StatusPill.
 export const STATUS_TONE: Record<CaseStatus, Status> = {
   new: "info",
@@ -205,7 +205,7 @@ export function useMemberNames(): Map<string, string> {
   }, [members.data]);
 }
 
-// ─── frame-look helpers (kit candidates — STYLING_WEB Phase 7) ──────────────
+// ─── frame-look helpers (kit candidates — STYLING.md Phase 7) ──────────────
 
 export { useWorkspaceSlug } from "@/lib/auth-store";
 

@@ -266,7 +266,7 @@ export default function DatasetDetailPage() {
   };
 
   return (
-    <div className="space-y-4 p-3 sm:p-4">
+    <div className="@container mx-auto w-full max-w-7xl space-y-5 p-4 lg:p-6">
       <QueryState
         isLoading={datasetQuery.isLoading}
         isError={datasetQuery.isError}

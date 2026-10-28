@@ -17,8 +17,8 @@ export function ProgressBar({
   return (
     <div className={className}>
       {label != null && (
-        <div className="flex items-center justify-between tabular-nums text-[11px]">
-          <span className="text-fg-subtle">{label}</span>
+        <div className="flex items-center justify-between tabular-nums text-xs">
+          <span className="text-muted-foreground">{label}</span>
           <span className={cn("tabular-nums", finished ? "text-ok" : "text-deploy")}>{Math.round(p)}%</span>
         </div>
       )}
@@ -27,7 +27,7 @@ export function ProgressBar({
         aria-valuenow={Math.round(p)}
         aria-valuemin={0}
         aria-valuemax={100}
-        className={cn("h-1.5 overflow-hidden rounded-full bg-elev-3", label != null && "mt-1.5")}
+        className={cn("h-1.5 overflow-hidden rounded-full bg-muted", label != null && "mt-1.5")}
       >
         <div
           className={cn(

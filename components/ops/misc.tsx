@@ -10,7 +10,7 @@ export function EdgeFade({ className, ...props }: ComponentProps<"div">) {
 export function Meta({ parts, className }: { parts: ReactNode[]; className?: string }) {
   const shown = parts.filter((p) => p != null && p !== false && p !== "");
   return (
-    <span className={cn("tabular-nums text-[11px] text-fg-subtle", className)}>
+    <span className={cn("tabular-nums text-xs text-muted-foreground", className)}>
       {shown.map((p, i) => (
         <span key={i}>
           {i > 0 && " · "}
@@ -39,9 +39,13 @@ export function EmptyState({
     <div className={cn("relative flex flex-col items-center justify-center overflow-hidden rounded-lg px-6 py-14 text-center", className)}>
       <div aria-hidden className="grid-backdrop pointer-events-none absolute inset-0" />
       <div className="relative flex flex-col items-center">
-        {icon && <div className="mb-3 text-fg-subtle [&_svg]:size-6">{icon}</div>}
-        <p className="text-sm font-semibold text-foreground">{title}</p>
-        {description && <p className="mt-1 max-w-sm text-[13px] text-muted-foreground">{description}</p>}
+        {icon && (
+          <div className="mb-3 flex size-10 items-center justify-center rounded-lg border-2 border-background bg-muted text-muted-foreground shadow-[0_1px_3px_0_rgba(0,0,0,0.14)] dark:border dark:border-border [&_svg]:size-5">
+            {icon}
+          </div>
+        )}
+        <p className="text-base font-semibold text-foreground">{title}</p>
+        {description && <p className="mt-1 max-w-sm text-sm text-muted-foreground">{description}</p>}
         {action && <div className="mt-4">{action}</div>}
       </div>
     </div>

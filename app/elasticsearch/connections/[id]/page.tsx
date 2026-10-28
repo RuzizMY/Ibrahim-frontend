@@ -163,7 +163,7 @@ export default function EsConnectionOverviewPage() {
   const unassigned = toNumber(health.unassigned_shards);
 
   return (
-    <div className="space-y-3 p-3 sm:p-4">
+    <div className="@container mx-auto w-full max-w-7xl space-y-5 p-4 lg:p-6">
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">

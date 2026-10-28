@@ -97,9 +97,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   if (!isAuthenticated) return null;
 
   return (
-    <div className="app-canvas flex h-screen w-full overflow-hidden text-foreground">
-      {/* Left Panel — the rail from `md` up; below it the sidebar is a drawer
-          opened from the topbar, since a 60px rail is a fifth of a phone. */}
+    <div className="flex h-screen w-full overflow-hidden bg-background text-foreground">
+      {/* Left Panel — the dark sidebar from `md` up; below it the sidebar is a
+          drawer opened from the topbar, since 250px is most of a phone. */}
       <div className="hidden md:flex">
         <Sidebar />
       </div>
@@ -119,9 +119,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Center Panel — topbar and main share one floating frame on the canvas;
-          the rail beside it stays flat. */}
-      <div className="app-frame flex flex-1 min-w-0 flex-col overflow-hidden">
+      {/* Center Panel — flush on the page background; the dark sidebar beside it
+          is what separates nav from content (STYLING.md §3.3). */}
+      <div className="flex flex-1 min-w-0 flex-col overflow-hidden">
         <Topbar />
         <main className="flex flex-1 min-h-0 flex-col overflow-y-auto">
           {children}
@@ -137,18 +137,19 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           dialog still covers them. */}
       <FloatingPanels />
 
-      {/* Right Panel — modal overlay: backdrop blocks the page until closed */}
+      {/* Right Panel — a floating sheet (STYLING.md §5.13): inset 1rem from the
+          window edges, rounded, over a backdrop that blocks the page until closed. */}
       {isRightPanelOpen && rightPanelContent && (
         <>
           <div
-            className="fixed inset-0 z-40 bg-black/50 animate-in fade-in duration-200"
+            className="fixed inset-0 z-40 bg-black/40 animate-in fade-in duration-200"
             onClick={closeRightPanel}
           />
-          <div className={`fixed inset-y-0 right-0 z-50 ${rightPanelWidth} max-w-full sm:max-w-[92vw] overflow-hidden rounded-l-2xl border-l border-border bg-card flex flex-col animate-in slide-in-from-right-8 duration-200`}>
-            <div className="p-4 border-b border-border/60 flex items-center justify-between bg-muted/40 shrink-0">
-              <h2 className="text-sm font-semibold">{rightPanelTitle}</h2>
-              <Button variant="ghost" size="icon" className="h-6 w-6 rounded-full" onClick={closeRightPanel}>
-                <X className="h-4 w-4 text-muted-foreground hover:text-foreground" />
+          <div className={`fixed inset-y-0 right-0 z-50 ${rightPanelWidth} flex max-w-full flex-col overflow-hidden border-l border-border bg-popover text-popover-foreground shadow-lg animate-in slide-in-from-right-8 duration-200 sm:inset-y-4 sm:right-4 sm:h-[calc(100svh-2rem)] sm:max-w-[calc(100vw-2rem)] sm:rounded-xl sm:border`}>
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3">
+              <h2 className="truncate text-sm font-semibold">{rightPanelTitle}</h2>
+              <Button variant="ghost" size="icon-sm" aria-label="Close panel" onClick={closeRightPanel}>
+                <X className="size-4 text-muted-foreground" />
               </Button>
             </div>
             <div className="flex-1 overflow-y-auto">

@@ -249,7 +249,7 @@ export default function PerformanceRunPage() {
   };
 
   return (
-    <div className="p-3 sm:p-4 space-y-4">
+    <div className="@container mx-auto w-full max-w-7xl space-y-5 p-4 lg:p-6">
       <PageHeader
         eyebrow={
           <Link href={`/performance/tests/${run.testId}`} className="inline-flex items-center gap-1 hover:text-foreground">

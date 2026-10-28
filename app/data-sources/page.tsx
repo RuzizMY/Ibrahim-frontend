@@ -40,7 +40,7 @@ import type { Source } from "@/lib/api/endpoints/data-sources";
 import type { ConnectorType, SourceStatus } from "@/lib/api/types";
 import { isApiError } from "@/lib/api";
 
-// Colour means state only (STYLING_WEB.md §1) — the connector type is told by
+// Colour means state only (STYLING.md §1) — the connector type is told by
 // its icon and name, not by a hue.
 const TYPE_ICON: Partial<Record<ConnectorType, React.ElementType>> = {
   elasticsearch: Database,
@@ -227,7 +227,7 @@ export default function DataSourcesPage() {
   const visible = statusFilter === "all" ? sources : sources.filter((s) => s.status === statusFilter);
 
   return (
-    <div className="p-3 sm:p-4 space-y-4">
+    <div className="@container mx-auto w-full max-w-7xl space-y-5 p-4 lg:p-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Eyebrow>platform · connectors</Eyebrow>

@@ -14,7 +14,7 @@ export function GlowCard({
   return (
     <div
       className={cn(
-        "group/glow surface-highlight relative overflow-hidden rounded-lg border border-border bg-card p-6 transition-colors duration-300 hover:border-border-strong",
+        "group/glow surface-highlight relative overflow-hidden rounded-xl border border-border bg-card p-6 transition-colors duration-200 hover:border-border-strong",
         statusWashClass(status),
         className,
       )}

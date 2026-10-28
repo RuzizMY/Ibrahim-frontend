@@ -130,7 +130,7 @@ const STATUS_TONE: Record<DeploymentStatus, Status> = {
   failed: "error",
 };
 
-/** Form label / hint / table-head classes (STYLING_WEB §3.2, §5.7). */
+/** Form label / hint / table-head classes (STYLING.md §3.2, §5.7). */
 const lbl = "text-[11px] font-normal text-fg-subtle";
 const hint = "text-[11px] text-fg-subtle";
 const th = "h-8 px-3 text-[11px] font-normal text-fg-subtle sm:px-4";

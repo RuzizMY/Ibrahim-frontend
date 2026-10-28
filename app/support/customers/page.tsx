@@ -65,7 +65,7 @@ export default function SupportCustomersPage() {
   };
 
   return (
-    <div className="space-y-3 p-3 sm:p-4">
+    <div className="@container mx-auto w-full max-w-7xl space-y-5 p-4 lg:p-6">
       <SupportHeader
         eyebrow="support · customers"
         title="Customers"

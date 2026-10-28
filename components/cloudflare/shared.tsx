@@ -17,7 +17,7 @@ import type {
 
 /**
  * Cloudflare orange — the brand mark's colour and nothing else. State on these
- * screens is the five status tones, like everywhere else (STYLING_WEB.md §2.2).
+ * screens is the five status tones, like everywhere else (STYLING.md §2.2).
  */
 export const CF_ACCENT = "#F6821F";
 export const CF_ACCENT_DIM = "rgba(246,130,31,0.12)";

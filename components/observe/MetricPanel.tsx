@@ -63,7 +63,7 @@ interface MetricPanelProps {
 
 /**
  * A series colour is categorical — it names a line, not a state — so it resolves onto the
- * CVD-validated `--chart-1..8` set (STYLING_WEB.md §6). `primary` stays the brand teal.
+ * CVD-validated `--chart-1..8` set (STYLING.md §6). `primary` stays the brand teal.
  */
 export const SERIES_STROKE: Record<PanelColor, string> = {
   primary: "var(--primary)",

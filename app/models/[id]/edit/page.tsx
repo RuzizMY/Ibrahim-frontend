@@ -42,7 +42,7 @@ export default function EditModelPage() {
   const model = modelQuery.data;
 
   return (
-    <div className="max-w-5xl space-y-4 p-3 sm:p-4">
+    <div className="@container mx-auto w-full max-w-5xl space-y-5 p-4 lg:p-6">
       <div>
         <Link
           href={`/models/${id}`}

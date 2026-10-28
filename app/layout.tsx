@@ -1,6 +1,6 @@
 import type {Metadata, Viewport} from 'next';
 import './globals.css';
-import { Geist, JetBrains_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { AppLayout } from '@/components/layout/AppLayout';
 import { ThemeProvider } from '@/components/layout/ThemeProvider';
@@ -9,10 +9,10 @@ import { AuthProvider } from '@/components/providers/AuthProvider';
 import { Toaster } from '@/components/api/toast';
 import { siteUrl } from '@/lib/site-url';
 
-// Geist for all interface and content text — a neutral grotesk that stays
-// crisp at 12–13px on a dense console. JetBrains Mono only for real code (editors, log lines, <pre>).
-// The theme maps them onto font-sans / font-mono in globals.css.
-const sans = Geist({subsets:['latin'],variable:'--font-ui-sans'});
+// Inter for all interface and content text (STYLING.md §2). JetBrains Mono only
+// for real code (editors, log lines, <pre>). The theme maps them onto
+// font-sans / font-mono in globals.css.
+const sans = Inter({subsets:['latin'],variable:'--font-ui-sans'});
 const mono = JetBrains_Mono({subsets:['latin'],variable:'--font-jetbrains'});
 
 // Static on purpose: anything request-scoped here (headers, cookies) would make
@@ -60,8 +60,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#fbfbfd' },
-    { media: '(prefers-color-scheme: dark)', color: '#0B0D11' },
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#0a0a0a' },
   ],
 };
 

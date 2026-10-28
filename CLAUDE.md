@@ -37,7 +37,7 @@ Full specification: [`SYSTEM_REQUIREMENTS.md`](./SYSTEM_REQUIREMENTS.md)
 | Code editors | `@monaco-editor/react` (console, script actions, DSL) |
 | Client state | Zustand — `lib/store.ts` (layout), `lib/auth-store.ts` (session + active workspace) |
 | Icons | Lucide React only |
-| Fonts | Figtree (all UI + content, `--font-ui-sans` → `font-sans`) + JetBrains Mono (real code only, `--font-jetbrains` → `font-mono`) via `next/font/google` |
+| Fonts | Inter (all UI + content, `--font-ui-sans` → `font-sans`) + JetBrains Mono (real code only, `--font-jetbrains` → `font-mono`) via `next/font/google` |
 | Animation | `motion` package (transpiled in `next.config.ts`) |
 
 ---
@@ -104,10 +104,11 @@ components/
                               — the credential is a cloud account; never add a second CF store
   k8s/                        Connect dialog, resource table, detail panel, operation dialog, shell, bindings (PLAN_5 K0–K2)
   remediation/                Policy builder, execution detail, kill-switch (PLAN_2 P4)
-  ops/                        "Mock frame" kit (STYLING_WEB.md) — Frame · Panel · Widget · KpiTile · StatusPill ·
+  ops/                        Frame kit (STYLING.md) — Frame (Lucent tray) · FramePanel · Panel · Widget · KpiTile ·
+                              KpiRow (Tempo joined strip) · StatusPill ·
                               StatusDot · Pill · LiveIndicator · Eyebrow · FilterChips · GlowCard · ProgressBar ·
                               EdgeFade · Meta · EmptyState · StatusMix (status bar + dot legend, replaces donuts) ·
-                              FocusRow (36px selectable list row) · Notice (12% tinted strip) · PageHeader · Kbd,
+                              FocusRow (36px selectable list row) · Notice (10% tinted strip) · PageHeader · Kbd,
                               plus `statusTone()` (API status string → tone). Frame crumbs: `useWorkspaceSlug()`
                               from `lib/auth-store.ts` — never re-select the slug inline.
                               Reference pages: `/` (app/page.tsx + FleetAgentMonitor) and `/infrastructure`
@@ -139,7 +140,7 @@ lib/
 1. Create `app/<route>/page.tsx` with `"use client"` at the top.
 2. Page receives no props — read sidebar selection from `useLayoutStore()` if needed.
 3. Add a navigation link to `components/layout/Sidebar.tsx`.
-4. Wrap page content in `<div className="p-6 space-y-6">` to match existing spacing.
+4. Wrap page content in `<div className="@container mx-auto w-full max-w-7xl space-y-5 p-4 lg:p-6">` (STYLING.md §3.3). Full-bleed tools (explorers, canvases, consoles) use `flex h-full flex-col overflow-hidden` instead.
 5. Fetch through a `hooks/api/use*` hook — never call `fetch` from a component.
 
 ### Calling the backend
@@ -215,16 +216,16 @@ Standard layout unit for all content blocks.
 - Secondary: `<Button variant="outline">`
 - Icon only: `<Button variant="ghost" size="icon">`
 
-### Status (STYLING_WEB.md §2.2 / §5.5)
+### Status (STYLING.md §5.3)
 Colour means state and nothing else. Five tones: `ok` · `info` · `warn` · `error` · `deploy`, as a
-dot, a 12%-tint chip, or a bar — never a coloured card or heading.
+dot, a 10%-tint chip with a 15% hairline (6px corner, not a pill), or a bar — never a coloured card or heading.
 ```tsx
 import { StatusPill, StatusDot, statusTone } from "@/components/ops";
 <StatusPill status="ok">healthy</StatusPill>          // short lowercase word, rendered as written
 <StatusPill status={statusTone(node.status)}>{node.status}</StatusPill>
 <StatusDot status="error" pulse />
 // raw utilities when a component is overkill:
-<span className="text-ok" /> <div className="bg-warn/12 text-warn" /> <div className="bg-error/70" />
+<span className="text-ok" /> <div className="border-warn/15 bg-warn/10 text-warn" /> <div className="bg-error/70" />
 ```
 Do not use `emerald-*` / `amber-*` / `red-*` / `rose-*` for state — use the tokens.
 In a list, give the chip a fixed width (`w-[74px] justify-center`) so the column lines up.
@@ -233,9 +234,9 @@ In a list, give the chip a fixed width (`w-[74px] justify-center`) so the column
 `<EmptyState icon={<Inbox />} title=… description=… action=… />` from `@/components/ops` (grid backdrop,
 centered icon, heading, muted description).
 
-### Buttons: white primary, one teal CTA
-In dark mode a default `<Button>` renders white-on-black. Teal is the brand CTA — at most one per
-screen — opt in with `className="cta"`.
+### Buttons: neutral primary, one blue CTA
+A default `<Button>` is near-black in light mode and white in dark mode (by token). Blue (`--brand`)
+is the CTA — at most one per screen — opt in with `className="cta"`.
 
 ---
 
@@ -267,15 +268,18 @@ All app code lives directly under `app/`, `components/`, `lib/`, `hooks/`. Do no
 
 ### CSS variables for theme tokens
 
-Never hardcode colors. Surfaces step in lightness; depth is a hairline border, not a shadow:
+Never hardcode colors. The palette is neutral (chroma 0) with one blue accent — full spec in
+[`STYLING.md`](./STYLING.md). Depth is a hairline plus ONE shadow level (`shadow-xs`) on panels:
 ```
-bg-background (#07080A canvas) → bg-card (frames/cards) → bg-elev-2 (nested panels, table head)
-  → bg-elev-3 (hover row, active chip, inputs, progress track)
-border-border (8% white) · border-border-strong (14%, hover) · surface-highlight (1px top highlight)
-text-foreground (primary value) · text-muted-foreground (body) · text-fg-subtle (labels, meta, axis)
-text-primary / bg-primary (teal brand) · text-ok · text-info · text-warn · text-error · text-deploy
+bg-background (#FFF / #0A0A0A) → bg-muted/50 (Frame tray) → bg-card (panels, KPI strip, cards)
+  → bg-elev-2 / bg-elev-3 (nested surfaces, active chip) · hover rows bg-muted/40
+border-border · border-border-strong (hover) · surface-highlight (shadow-xs light / top highlight dark)
+text-foreground (value) · text-muted-foreground (body, labels, meta, axis) · text-fg-subtle (same, legacy)
+bg-primary (neutral button) · bg-brand / .cta (the one blue CTA) · text-ok · text-info · text-warn · text-error · text-deploy
 ```
-Type is Figtree everywhere; numbers get `tabular-nums` so columns still align. `font-mono` is ONLY for
+The sidebar is dark zinc in both themes: `.app-rail` re-points the generic tokens onto `--sidebar-*`,
+so anything rendered inside it reads them without `sidebar-*` classes.
+Type is Inter everywhere; numbers get `tabular-nums` so columns still align. `font-mono` is ONLY for
 real code — editors, `<pre>`/`<code>`, raw log lines, scripts. No UPPERCASE + letter-spacing labels:
 chips, eyebrows and group headings are plain case.
 Charts: spread `chartGrid` / `chartAxis` / `chartTooltip` / `chartLine` / `chartLegend` / `chartSeam` / `chartBar` from `lib/chart-theme.ts`.

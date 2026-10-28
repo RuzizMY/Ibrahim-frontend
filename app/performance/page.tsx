@@ -240,7 +240,7 @@ export default function PerformancePage() {
   };
 
   return (
-    <div className="p-3 sm:p-4 space-y-4">
+    <div className="@container mx-auto w-full max-w-7xl space-y-5 p-4 lg:p-6">
       <PageHeader
         eyebrow="monitoring · performance"
         title="Performance"

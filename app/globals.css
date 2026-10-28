@@ -9,7 +9,7 @@
     --font-sans: var(--font-ui-sans), ui-sans-serif, system-ui, sans-serif;
     --font-ui: var(--font-ui-sans), ui-sans-serif, system-ui, sans-serif;
     --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
-    /* Mock-frame surfaces + status tones (STYLING_WEB.md §2) */
+    /* Surfaces + status tones (STYLING.md §1) */
     --color-elev-2: var(--elev-2);
     --color-elev-3: var(--elev-3);
     --color-border-strong: var(--border-strong);
@@ -28,6 +28,8 @@
     --color-method-options: var(--method-options);
     --color-deploy: var(--deploy);
     --color-brand-2: var(--brand-2);
+    --color-brand: var(--brand);
+    --color-brand-foreground: var(--brand-foreground);
     --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
     --animate-pulse-dot: pulse-dot 2s ease-in-out infinite;
     --animate-log-in: log-in 400ms ease-out;
@@ -76,42 +78,44 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Neutral palette (STYLING.md §1) — shadcn "neutral" as measured from the
+   Tempo / Lucent references: chroma 0 surfaces, one blue brand accent, and
+   Ibrahim's status tones re-stepped onto emerald · sky · amber · red · violet. */
 :root {
-    /* Sky, not paper: a pale blue canvas so white cards lift off it instead of
-       the whole page glaring. Cards stay pure white. */
-    --background: oklch(0.965 0.016 228);
-    --foreground: oklch(0.17 0.02 264);
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
     --card: oklch(1 0 0);
-    --card-foreground: oklch(0.17 0.02 264);
+    --card-foreground: oklch(0.145 0 0);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.145 0 0);
-    /* blue-700: 6.7:1 on white (blue-600 is 5.2:1 but drops to 4.4:1 on its own
-       12% tint, and links and eyebrows read --primary too). */
-    --primary: #1D4ED8;
-    --primary-foreground: #FFFFFF;
-    --secondary: oklch(0.97 0.005 264);
+    /* Primary is near-black; the one coloured fill is --brand (.cta). */
+    --primary: oklch(0.205 0 0);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: oklch(0.97 0 0);
     --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.965 0.006 264);
-    --muted-foreground: oklch(0.48 0.02 264);
-    --accent: oklch(0.955 0.015 264);
-    --accent-foreground: oklch(0.3 0.06 264);
+    --muted: oklch(0.97 0 0);
+    /* 4.7:1 on white */
+    --muted-foreground: oklch(0.556 0 0);
+    --accent: oklch(0.97 0 0);
+    --accent-foreground: oklch(0.205 0 0);
     --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.9 0.012 264);
-    --input: oklch(0.9 0.012 264);
-    --ring: #1D4ED8;
-    /* Mock-frame extras — light. Status inks are the -700 step: the -600 step
-       (§2.2's first proposal) put ok and warn near 3:1 on white — below AA for
-       the 11px chip text they are used for. Every value here is ≥ 4.25:1 on its
-       own 12% tint and ≥ 4.6:1 on elev-2. */
-    --elev-2: #F1F5F9;
-    --elev-3: #E5ECF3;
-    --border-strong: oklch(0.85 0.012 264);
-    --fg-subtle: #5F6672;
+    --border: oklch(0.922 0 0);
+    --input: oklch(0.922 0 0);
+    --ring: oklch(0.708 0 0);
+    --elev-2: oklch(0.97 0 0);
+    --elev-3: oklch(0.94 0 0);
+    --border-strong: oklch(0.87 0 0);
+    --fg-subtle: oklch(0.556 0 0);
     --grid-line: rgb(0 0 0 / 0.04);
-    --ok: #15803D;
-    --info: #0E7490;
-    --warn: #854D0E;
-    --error: #BE123C;
+    --brand: oklch(0.546 0.245 262.881);
+    --brand-foreground: oklch(0.985 0 0);
+    /* Status inks are the -700 step: 11–12px chip text stays at AA on its own
+       10% tint and on white. */
+    --ok: oklch(0.508 0.118 165.612);
+    --info: oklch(0.5 0.134 242.749);
+    --warn: oklch(0.555 0.163 48.998);
+    --error: oklch(0.505 0.213 27.518);
+    --deploy: oklch(0.491 0.27 292.581);
     /* HTTP verbs — one hue each so a list scans by verb. 700-weight on white
        keeps every one above 4.5:1. */
     --method-get: #15803D;
@@ -121,9 +125,8 @@
     --method-delete: #BE123C;
     --method-head: #0F766E;
     --method-options: #BE185D;
-    --deploy: #7C3AED;
-    /* Secondary brand (orange-700, 5.2:1 on white). Decoration only — never a state. */
-    --brand-2: #C2410C;
+    /* Secondary brand — the breadcrumb's current segment. Decoration only. */
+    --brand-2: oklch(0.546 0.245 262.881);
     /* Categorical palette — fixed slot order is the CVD-safety mechanism, do not reorder */
     --chart-1: #2a78d6;
     --chart-2: #1baf7a;
@@ -133,39 +136,52 @@
     --chart-6: #e34948;
     --chart-7: #e87ba4;
     --chart-8: #eb6834;
-    --radius: 0.75rem;
+    --radius: 0.625rem;
     --chrome: oklch(1 0 0);
-    --sidebar: oklch(1 0 0);
-    --sidebar-foreground: oklch(0.48 0.02 264);
-    --sidebar-primary: #1D4ED8;
-    --sidebar-primary-foreground: #FFFFFF;
-    --sidebar-accent: #E5ECF3;
-    --sidebar-accent-foreground: oklch(0.17 0.02 264);
-    --sidebar-border: oklch(0.9 0.012 264);
-    --sidebar-ring: #1D4ED8;
+    /* The sidebar is dark zinc in BOTH themes (Tempo); .app-rail re-points the
+       generic tokens it reads onto these. */
+    --sidebar: oklch(0.21 0.006 285.885);
+    --sidebar-foreground: oklch(0.967 0.001 286.375);
+    --sidebar-primary: oklch(0.967 0.001 286.375);
+    --sidebar-primary-foreground: oklch(0.21 0.006 285.885);
+    --sidebar-accent: oklch(0.274 0.006 286.033);
+    --sidebar-accent-foreground: oklch(0.967 0.001 286.375);
+    --sidebar-border: color-mix(in oklab, oklch(0.37 0.013 285.805) 60%, transparent);
+    --sidebar-ring: oklch(0.552 0.016 285.938);
 }
 
 .dark {
-    /* "Mock frame" control room — STYLING_WEB.md §2. Depth is surface steps
-       (background → card → elev-2 → elev-3) plus an 8% hairline, not shadows. */
-    --background: #0B0D11;
-    --foreground: #F4F5F7;
-    --card: #12131C;
-    --card-foreground: #F4F5F7;
-    --popover: #12131C;
-    --popover-foreground: #F4F5F7;
-    --primary: #6E7BE0;
-    --primary-foreground: #0A0C24;
-    --secondary: #181A24;
-    --secondary-foreground: #F4F5F7;
-    --muted: #181A24;
-    --muted-foreground: #A1A7B3;
-    --accent: #1F2230;            /* shadcn "accent" = hover surface, not brand */
-    --accent-foreground: #F4F5F7;
-    --destructive: #FB7185;
-    --border: rgb(255 255 255 / 0.08);
-    --input: rgb(255 255 255 / 0.14);
-    --ring: #6E7BE0;
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    /* White primary — the dark-mode default button. */
+    --primary: oklch(0.922 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 0.1);
+    --input: oklch(1 0 0 / 0.15);
+    --ring: oklch(0.556 0 0);
+    --elev-2: oklch(0.235 0 0);
+    --elev-3: oklch(0.269 0 0);
+    --border-strong: oklch(1 0 0 / 0.16);
+    --fg-subtle: oklch(0.6 0 0);
+    --grid-line: rgb(255 255 255 / 0.04);
+    --brand: oklch(0.623 0.214 259.815);
+    --brand-foreground: oklch(0.985 0 0);
+    --ok: oklch(0.765 0.177 163.223);
+    --info: oklch(0.746 0.16 232.661);
+    --warn: oklch(0.828 0.189 84.429);
+    --error: oklch(0.704 0.191 22.216);
+    --deploy: oklch(0.702 0.183 293.541);
     /* Same hues re-stepped for dark surface — validated as a set, do not reorder */
     --chart-1: #3987e5;
     --chart-2: #199e70;
@@ -175,25 +191,7 @@
     --chart-6: #e66767;
     --chart-7: #d55181;
     --chart-8: #d95926;
-    --chrome: #0E0F15;
-    --sidebar: #0E0F15;
-    --sidebar-foreground: #A1A7B3;
-    --sidebar-primary: #6E7BE0;
-    --sidebar-primary-foreground: #0A0C24;
-    --sidebar-accent: #1F2230;
-    --sidebar-accent-foreground: #F4F5F7;
-    --sidebar-border: rgb(255 255 255 / 0.08);
-    --sidebar-ring: #6E7BE0;
-    /* Mock-frame extras */
-    --elev-2: #181A24;
-    --elev-3: #1F2230;
-    --border-strong: rgb(255 255 255 / 0.14);
-    --fg-subtle: #818894;
-    --grid-line: rgb(255 255 255 / 0.04);
-    --ok: #3DD68C;
-    --info: #22D3EE;
-    --warn: #F2C14E;
-    --error: #FB7185;
+    --chrome: oklch(0.145 0 0);
     --method-get: #4ADE80;
     --method-post: #FBBF24;
     --method-put: #60A5FA;
@@ -201,34 +199,13 @@
     --method-delete: #F87171;
     --method-head: #2DD4BF;
     --method-options: #F472B6;
-    --deploy: #A78BFA;
-    --brand-2: #FB923C;
+    --brand-2: oklch(0.707 0.165 254.624);
 }
 
 @layer components {
-  /* ── The canvas ────────────────────────────────────────────────────────────
-     Flat surface with one faint blue glow at the top (STYLING_WEB.md §8) — the
-     old blue/green/yellow wash fought the control-room look on both themes.
-     `fixed` attachment keeps it pinned while main scrolls. */
-  /* Light: a solid brand-blue field behind the content frame — the rail sits on
-     it, so the rail re-points its tokens to white-on-blue below. */
-  .app-canvas {
-    background-color: #1C63F1;
-  }
-  .dark .app-canvas {
-    background-color: var(--background);
-    background-attachment: fixed;
-    background-image: radial-gradient(
-      60% 40% at 50% -12%,
-      rgb(86 98 208 / 0.10),
-      transparent 70%
-    );
-  }
-
   /* ── Chrome type ───────────────────────────────────────────────────────────
-     Interface type, not content type: Geist at 13px with the tabular figures
-     and slightly tightened tracking that keep a dense nav from reading as prose.
-     Scoped to the chrome, so page content keeps the reading face. */
+     The shell sets type on the same scale as the content (STYLING.md §2): 14px
+     rows, 12px group labels — no separate "interface" sizes. */
   .app-type {
     font-family: var(--font-ui-sans), ui-sans-serif, system-ui, sans-serif;
     letter-spacing: 0;
@@ -236,105 +213,87 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
-  /* A nav row: 13px is the size the whole rail is measured in — 14 reads as
-     content, 12 as a footnote. */
+  /* A nav row — text-sm. */
   .rail-label {
-    font-size: 13px;
-    line-height: 1.15rem;
-    font-weight: 500;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 400;
   }
 
-  /* A group heading: a touch smaller and bolder than a row, in plain case —
-     it separates without a rule and without shouting over the rows under it. */
+  /* A group heading — text-xs font-medium at 70%, plain case. */
   .rail-section {
-    font-size: 11.5px;
-    font-weight: 600;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 500;
     letter-spacing: 0;
   }
 
   /* Identifiers inside the trees — an index name, a table, a request path. */
   .rail-mono {
-    font-size: 12px;
-    line-height: 1.05rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
     font-variant-numeric: tabular-nums;
   }
 
-  /* A source-type tag beside a connection name (es · sql · mongo). Same face and
-     plain case as the rest of the rail — a stamped caps tag read as a different
-     product (STYLING_WEB.md §10). */
+  /* A source-type tag beside a connection name (es · sql · mongo). */
   .rail-tag {
     font-size: 11px;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
 
-  /* ── The rail ──────────────────────────────────────────────────────────────
-     The rail sits flat on the canvas — no surface, no hairline. The content
-     column is the one raised frame (.app-frame), so the nav reads as chrome. */
+  /* ── The sidebar ───────────────────────────────────────────────────────────
+     Dark zinc in BOTH themes (STYLING.md §1.3). Everything inside it reads the
+     generic tokens (foreground, accent, elev-3, border …), so they are re-pointed
+     here onto the sidebar palette rather than threading `sidebar-*` classes
+     through 1800 lines of tree. Flyouts portal out of it and keep the page theme. */
   .app-rail {
-    background-color: transparent;
-  }
-  /* Light mode puts the rail on the blue canvas: re-point the tokens it reads
-     to white tints. Flyouts portal out of the rail, so they keep the defaults. */
-  :root:not(.dark) .app-rail {
-    --foreground: #FFFFFF;
-    --muted-foreground: rgb(255 255 255 / 0.78);
-    --fg-subtle: rgb(255 255 255 / 0.78);
-    --accent: rgb(255 255 255 / 0.14);
-    --accent-foreground: #FFFFFF;
-    --elev-3: rgb(255 255 255 / 0.18);
-    --border: rgb(255 255 255 / 0.22);
-    --border-strong: rgb(255 255 255 / 0.32);
-    --primary: #FFFFFF;
-    --ring: #FFFFFF;
-    --background: #1C63F1;
-    --brand-2: #FDBA74;
-    /* Verbs on the blue field: the 700s sink into it (PUT vanishes outright),
-       so the rail takes pale 200-tints that hold against #1C63F1. */
-    --method-get: #BBF7D0;
-    --method-post: #FDE68A;
-    --method-put: #BAE6FD;
-    --method-patch: #E9D5FF;
-    --method-delete: #FECDD3;
-    --method-head: #CBD5E1;
-    --method-options: #FBCFE8;
+    color-scheme: dark;
+    background-color: var(--sidebar);
+    border-right: 1px solid var(--sidebar-border);
+    --background: var(--sidebar);
+    --foreground: var(--sidebar-foreground);
+    --card: var(--sidebar-accent);
+    --card-foreground: var(--sidebar-foreground);
+    --muted: var(--sidebar-accent);
+    --muted-foreground: oklch(0.705 0.015 286.067);
+    --fg-subtle: oklch(0.705 0.015 286.067);
+    --accent: var(--sidebar-accent);
+    --accent-foreground: var(--sidebar-accent-foreground);
+    --elev-2: var(--sidebar-accent);
+    --elev-3: var(--sidebar-accent);
+    --border: var(--sidebar-border);
+    --border-strong: oklch(0.37 0.013 285.805);
+    --input: oklch(1 0 0 / 0.15);
+    --primary: var(--sidebar-primary);
+    --primary-foreground: var(--sidebar-primary-foreground);
+    --ring: var(--sidebar-ring);
+    --destructive: oklch(0.704 0.191 22.216);
+    --brand: oklch(0.623 0.214 259.815);
+    --brand-2: oklch(0.707 0.165 254.624);
+    --ok: oklch(0.765 0.177 163.223);
+    --info: oklch(0.746 0.16 232.661);
+    --warn: oklch(0.828 0.189 84.429);
+    --error: oklch(0.704 0.191 22.216);
+    --deploy: oklch(0.702 0.183 293.541);
+    --method-get: #4ADE80;
+    --method-post: #FBBF24;
+    --method-put: #60A5FA;
+    --method-patch: #C084FC;
+    --method-delete: #F87171;
+    --method-head: #2DD4BF;
+    --method-options: #F472B6;
     color: var(--foreground);
   }
 
-  /* ── The content frame ─────────────────────────────────────────────────────
-     Topbar + main float as one card on the canvas, inset just enough to show
-     the edge: elev-1 surface, one hairline, a soft shadow. Full-bleed below
-     `md`, where every pixel of a phone is content. */
-  .app-frame {
-    background-color: var(--card);
-  }
-  @media (min-width: 768px) {
-    .app-frame {
-      margin: 0.5rem 0.5rem 0.5rem 0;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-xl);
-      box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px -4px rgb(0 0 0 / 0.08);
-    }
-    .dark .app-frame {
-      box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 4px 16px -4px rgb(0 0 0 / 0.5);
-    }
-  }
-
-  /* A hairline that fades out at both ends — a separator that does not read as
-     a box edge inside a rounded glass panel. */
+  /* A plain hairline separator in the sidebar. */
   .rail-rule {
     height: 1px;
-    background-image: linear-gradient(
-      to right,
-      transparent,
-      color-mix(in oklab, var(--foreground) 22%, transparent),
-      transparent
-    );
+    background-color: var(--sidebar-border);
   }
 
-  /* ── Nav buttons ───────────────────────────────────────────────────────────
-     One square per menu, shaped like a toolbar button (§5.11 ghost): no fill at
-     rest, elev-3 on hover. Colour in the rail is reserved for where you are. */
+  /* ── Icon rail buttons (collapsed sidebar) ─────────────────────────────────
+     size-8, no fill at rest, the row-hover surface on hover. */
   .nav-orb {
     position: relative;
     display: flex;
@@ -344,68 +303,56 @@
     color: var(--fg-subtle);
     background-color: transparent;
     transition:
-      color 200ms ease,
-      background-color 200ms ease,
-      box-shadow 200ms ease;
+      color 150ms ease,
+      background-color 150ms ease;
   }
-  .nav-orb:hover {
-    color: var(--foreground);
-    background-color: var(--elev-3);
-  }
-
-  /* Open (flyout showing) — held state, distinct from the routed one. */
+  .nav-orb:hover,
   .nav-orb[data-popup-open],
   .nav-orb[aria-expanded="true"] {
     color: var(--foreground);
-    background-color: var(--elev-3);
-    box-shadow: inset 0 0 0 1px var(--border-strong);
+    background-color: var(--accent);
   }
 
-  /* Where you are: the active-chip surface (elev-3 + fg), a blue icon and an orange
-     tick on the rail edge — three encodings, no halo, no glow. */
+  /* Where you are: the accent surface plus a brand tick on the rail edge. */
   .nav-orb-active,
   .nav-orb-active:hover {
-    color: var(--primary);
-    background-color: var(--elev-3);
-    box-shadow: inset 0 0 0 1px var(--border-strong);
+    color: var(--foreground);
+    background-color: var(--accent);
   }
   .nav-orb-active::before {
     content: "";
     position: absolute;
-    left: -10px;
+    left: -8px;
     top: 50%;
     translate: 0 -50%;
     width: 2px;
     height: 16px;
     border-radius: 2px;
-    background-color: var(--brand-2);
+    background-color: var(--brand);
   }
 
-  /* The flyout a rail button opens: the rail's own surface, hairline, no shadow. */
+  /* The flyout a rail button opens — an ordinary popover. */
   .rail-flyout {
     background-color: var(--popover);
-    box-shadow: none;
   }
 
-  /* Active nav row in the expanded sidebar — the selected-row surface (§5.6:
-     elev-3 + fg) with an orange leading tick. Blue stays off the fill, so the one
-     CTA on the page is still the only blue block on screen. */
+  /* Active row in the expanded sidebar: the accent surface, medium weight, and a
+     brand tick on the leading edge. */
   .nav-pill-active {
     position: relative;
     color: var(--foreground);
     font-weight: 500;
-    background-color: var(--elev-3);
+    background-color: var(--accent);
   }
-  .nav-pill-active svg { color: var(--primary); }
   .nav-pill-active::before {
     content: "";
     position: absolute;
     left: 0;
-    top: 18%;
-    bottom: 18%;
+    top: 22%;
+    bottom: 22%;
     width: 2px;
     border-radius: 2px;
-    background-color: var(--brand-2);
+    background-color: var(--brand);
   }
 }
 
@@ -427,20 +374,19 @@
   ::selection { @apply bg-primary/30 text-foreground; }
 }
 
-/* ── Mock-frame layer (STYLING_WEB.md) ───────────────────────────────────────
-   components/ui/ is shadcn-owned and not edited, so the frame look is applied
-   to its primitives by their data-slot here. Everything else is utilities. */
+/* ── Frame layer (STYLING.md §5–§6) ──────────────────────────────────────────
+   components/ui/ is shadcn-owned and not edited, so the look is applied to its
+   primitives by their data-slot here. Everything else is utilities. */
 @layer components {
-  /* The one "shadow" allowed: a 1px highlight along a raised surface's top. */
-  .surface-highlight { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06); }
-  :root:not(.dark) .surface-highlight { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7); }
+  /* A raised panel: shadow-xs in light (the one shadow level panels get), a
+     1px top highlight in dark where a drop shadow would not read. */
+  .surface-highlight { box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); }
+  .dark .surface-highlight { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05); }
 
-  /* Grid backdrop — empty states, onboarding, login. */
   /* ── Status wash ───────────────────────────────────────────────────────────
      A card that carries a state is FILLED with that state: a tinted hairline plus a
-     soft, even fill — semantic colour only, no gradient. The fill is a one-colour
-     background-image so it sits over the `bg-card` utility. It is mixed
-     from the bright step of each tone on both themes — the light-mode inks are the
+     soft, even fill — semantic colour only, no gradient. The fill is mixed from the
+     bright (-400) step of each tone on both themes — the light-mode inks are the
      -700 step for text contrast, and a tint of those reads muddy, not coloured.
      Use through `statusWashClass()` in components/ops — never for decoration. */
   .tone-wash {
@@ -449,30 +395,30 @@
     border-color: color-mix(in oklab, var(--tone-fill) 38%, var(--border));
   }
   .tone-wash:hover { border-color: color-mix(in oklab, var(--tone-fill) 70%, var(--border)); }
-  /* Light: chips and labels now sit on the tint, so inside a washed card the inks
+  /* Light: chips and labels sit on the tint, so inside a washed card the inks
      drop one step (-800) to stay at AA. The fill itself stays bright. */
   :root:not(.dark) .tone-wash {
-    --ok: #166534;
-    --info: #155E75;
-    --warn: #713F12;
-    --error: #9F1239;
+    --ok: #065F46;
+    --info: #075985;
+    --warn: #92400E;
+    --error: #991B1B;
     --deploy: #5B21B6;
-    --fg-subtle: #565D69;
+    --fg-subtle: oklch(0.48 0 0);
   }
   .dark .tone-wash {
     --wash: color-mix(in oklab, var(--tone-fill) 6%, transparent);
     border-color: color-mix(in oklab, var(--tone-fill) 26%, var(--border));
-    /* 11px labels sit on the tint now, not on the bare surface: one step lighter
-       keeps them at AA. */
-    --fg-subtle: #979EAA;
+    /* Small labels sit on the tint: one step lighter keeps them at AA. */
+    --fg-subtle: oklch(0.68 0 0);
   }
   .dark .tone-wash:hover { border-color: color-mix(in oklab, var(--tone-fill) 42%, var(--border)); }
-  .tone-ok { --tone: var(--ok); --tone-fill: #3DD68C; }
-  .tone-info { --tone: var(--info); --tone-fill: #22D3EE; }
-  .tone-warn { --tone: var(--warn); --tone-fill: #F2C14E; }
-  .tone-error { --tone: var(--error); --tone-fill: #FB7185; }
+  .tone-ok { --tone: var(--ok); --tone-fill: #34D399; }
+  .tone-info { --tone: var(--info); --tone-fill: #38BDF8; }
+  .tone-warn { --tone: var(--warn); --tone-fill: #FBBF24; }
+  .tone-error { --tone: var(--error); --tone-fill: #F87171; }
   .tone-deploy { --tone: var(--deploy); --tone-fill: #A78BFA; }
 
+  /* Grid backdrop — empty states, onboarding, login. */
   .grid-backdrop {
     background-image:
       linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
@@ -493,39 +439,29 @@
    lands. Unlayered rules outrank all layers — which is also why each one only
    touches properties a call site essentially never sets itself. */
 
-/* Cards: add the top highlight through the inset-shadow slot, so it composes
-   with the card's ring instead of replacing it (a per-use ring colour survives). */
-.dark [data-slot="card"] { --tw-inset-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06); }
+/* Cards: the panel shadow (shadow-xs) through the shadow slot, so it composes
+   with the card's ring instead of replacing it; dark gets the top highlight. */
+[data-slot="card"] { --tw-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); }
+.dark [data-slot="card"] { --tw-shadow: 0 0 #0000; --tw-inset-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05); }
 
-/* Tables: 11px subtle header on elev-2, elev-3 hover, tabular figures. */
-.dark [data-slot="table-head"] { font-size: 11px; font-weight: 400; color: var(--fg-subtle); }
-.dark [data-slot="table-header"] { background-color: var(--elev-2); }
-.dark [data-slot="table-row"]:hover { background-color: var(--elev-3); }
-.dark [data-slot="table-cell"] { font-variant-numeric: tabular-nums; }
+/* Badges: the ReUI tell — a 6px corner, not a pill. */
+[data-slot="badge"] { border-radius: calc(var(--radius) * 0.6); }
 
-/* Buttons: primary is WHITE; indigo is reserved for the one brand CTA per
-   screen. Opt a default button into indigo with the `cta` class. */
-.dark [data-slot="button"].bg-primary:not(.cta) {
-  background-color: var(--foreground);
-  color: var(--background);
-}
-.dark [data-slot="button"].bg-primary:not(.cta):hover { background-color: rgb(244 245 247 / 0.9); }
-/* The CTA fill is one step deeper than --primary (which has to pass AA as text
-   on a card): white on #5662D0 is 5.2:1. */
-.dark [data-slot="button"].bg-primary.cta { background-color: #5662D0; color: #FFFFFF; }
-.dark [data-slot="button"].bg-primary.cta:hover { background-color: #6170DC; }
+/* Tables (Lucent data grid): 32px head in foreground medium, compact cells,
+   a faint muted hover, tabular figures. */
+[data-slot="table-head"] { height: 2rem; font-weight: 500; color: var(--foreground); }
+[data-slot="table-cell"] { padding-top: 0.375rem; padding-bottom: 0.375rem; font-variant-numeric: tabular-nums; }
+[data-slot="table-row"]:hover { background-color: color-mix(in oklab, var(--muted) 40%, transparent); }
 
-/* Tabs (default variant) read as filter chips: a hairline card track, the
-   active tab on elev-3 with no border or shadow. */
-.dark [data-slot="tabs-list"][data-variant="default"] {
-  background-color: var(--card);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 0 0 1px var(--border);
-}
-.dark [data-slot="tabs-list"][data-variant="default"] [data-slot="tabs-trigger"][data-active] {
-  background-color: var(--elev-3);
-  border-color: transparent;
-  box-shadow: none;
-}
+/* Buttons: primary is near-black (light) / white (dark) by token. Blue is
+   reserved for the one brand CTA per screen — opt in with the `cta` class. */
+[data-slot="button"].cta { background-color: var(--brand); color: var(--brand-foreground); }
+[data-slot="button"].cta:hover { background-color: color-mix(in oklab, var(--brand) 90%, black); }
+
+/* Tabs (default variant): the segmented control — a muted track, a raised
+   active segment. */
+[data-slot="tabs-list"][data-variant="default"] { border-radius: var(--radius-lg); padding: 3px; }
+[data-slot="tabs-list"][data-variant="default"] [data-slot="tabs-trigger"] { border-radius: var(--radius-md); }
 
 /* Phones: a row of tabs wider than the screen scrolls sideways instead of
    pushing the page wider (start-aligned, or the first tabs would be cut off). */

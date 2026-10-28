@@ -130,7 +130,7 @@ function ruleTelemetryKind(rule: AlertRule): "logs" | "traces" | null {
   return kind === "logs" || kind === "traces" ? kind : null;
 }
 
-/** Severity, rule state and alert status → frame status tone (STYLING_WEB.md §2.2). */
+/** Severity, rule state and alert status → frame status tone (STYLING.md §2.2). */
 const SEVERITY: Record<string, Status> = { critical: "error", warning: "warn", info: "info" };
 const RULE_STATE: Record<string, Status> = { ok: "ok", warning: "warn", pending: "info", firing: "error" };
 const ALERT_STATUS: Record<string, Status> = {
@@ -300,7 +300,7 @@ export default function AlertsPage() {
         : alerts.filter((a) => a.status === alertFilter);
 
   return (
-    <div className="space-y-3 p-3 sm:p-4">
+    <div className="@container mx-auto w-full max-w-7xl space-y-5 p-4 lg:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
           <Eyebrow>reliability · alerts</Eyebrow>

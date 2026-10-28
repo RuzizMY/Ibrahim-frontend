@@ -41,7 +41,7 @@ export default function NodeDetailPage() {
   }
 
   return (
-    <div className="space-y-3 p-3 sm:p-4">
+    <div className="@container mx-auto w-full max-w-7xl space-y-5 p-4 lg:p-6">
       {/* breadcrumb — workspace / fleet / node, in the frame's mono voice */}
       <nav className="flex items-center tabular-nums text-xs text-fg-subtle" aria-label="Breadcrumb">
         <span>{workspace?.slug ?? "workspace"}</span>

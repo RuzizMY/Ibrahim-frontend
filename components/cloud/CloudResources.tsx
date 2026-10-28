@@ -32,7 +32,7 @@ import { EmptyState, Panel, StatusDot, StatusPill, statusTone } from "@/componen
 
 // ── Resources + metrics ──
 
-/** Resource kind → icon. A kind is not a state, so the icon stays neutral (STYLING_WEB.md §2.2). */
+/** Resource kind → icon. A kind is not a state, so the icon stays neutral (STYLING.md §2.2). */
 export const RES_META: Record<string, { icon: React.ElementType; color: string; bg: string }> = {
   compute: { icon: Server, color: "text-fg-subtle", bg: "bg-elev-2" },
   database: { icon: Database, color: "text-fg-subtle", bg: "bg-elev-2" },

@@ -29,7 +29,7 @@ import { TASK_KIND_LABEL } from "./TaskInspector";
 import type { TaskRunStatus, TaskSpec, WorkflowTaskRun } from "@/lib/api/endpoints/workflows";
 
 /**
- * Run / task status → the five state tones (STYLING_WEB.md §2.2). Workflow words
+ * Run / task status → the five state tones (STYLING.md §2.2). Workflow words
  * the generic `statusTone()` reads differently: `running` is in flight (deploy,
  * not ok), `scheduled`/`queued` are waiting on a slot, and a `skipped` task is a
  * decision rather than a warning.

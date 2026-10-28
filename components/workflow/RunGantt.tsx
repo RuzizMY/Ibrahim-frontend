@@ -7,7 +7,7 @@
 // Every ATTEMPT is its own bar, so a task that failed twice before succeeding
 // reads as three segments with the waits visible between them.
 //
-// Drawn as the STYLING_WEB.md §6 timeline (the TraceWaterfall shape): a label
+// Drawn as the STYLING.md §6 timeline (the TraceWaterfall shape): a label
 // column (status chip + muted task name), an elev-2 track with 1px tick
 // gridlines, and status-toned bars that grow in from the left.
 

@@ -1,8 +1,9 @@
 "use client";
 
-import { Check, Loader2, Menu } from "lucide-react";
+import { Fragment } from "react";
+import { Check, ChevronRight, Loader2, Menu } from "lucide-react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { KillSwitchIndicator } from "@/components/remediation/KillSwitch";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +25,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { AppLauncher } from "@/components/layout/AppLauncher";
 import { NetworkStatus } from "@/components/layout/NetworkStatus";
+import { navCrumbs } from "@/components/layout/Sidebar";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useLogout } from "@/hooks/api/useAuth";
 import { useLayoutStore } from "@/lib/store";
@@ -38,6 +40,8 @@ function initials(name: string | undefined, email: string | undefined): string {
 
 export function Topbar() {
   const router = useRouter();
+  const pathname = usePathname();
+  const crumbs = navCrumbs(pathname);
   const { user, workspaces, activeWorkspaceId, switchWorkspace } = useAuth();
   const logout = useLogout();
   const assistantOpen = useLayoutStore((s) => s.isAssistantDockOpen);
@@ -52,7 +56,7 @@ export function Topbar() {
   };
 
   return (
-    <header className="app-type flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border bg-transparent px-3 sm:gap-3">
+    <header className="app-type sticky top-0 z-20 flex h-[50px] shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-3 sm:gap-3 sm:px-4.5">
       <div className="flex min-w-0 items-center gap-2 sm:gap-4 md:flex-1">
         <Button
           variant="ghost"
@@ -60,16 +64,16 @@ export function Topbar() {
           title="Open menu"
           aria-label="Open menu"
           onClick={() => setMobileNavOpen(true)}
-          className="h-8 w-8 text-muted-foreground hover:bg-elev-3 hover:text-foreground md:hidden"
+          className="h-8 w-8 text-muted-foreground hover:bg-muted hover:text-foreground md:hidden"
         >
           <Menu className="size-5" />
         </Button>
-        <div className="w-48 hidden md:block">
+        <div className="hidden w-44 shrink-0 md:block">
           <Select
             value={activeWorkspaceId ?? null}
             onValueChange={(v) => v && switchWorkspace(v)}
           >
-            <SelectTrigger className="h-8 w-full border-border bg-card text-xs">
+            <SelectTrigger className="h-8 w-full text-sm">
               <SelectValue placeholder="Select workspace" />
             </SelectTrigger>
             <SelectContent>
@@ -81,6 +85,17 @@ export function Topbar() {
             </SelectContent>
           </Select>
         </div>
+        {/* Where you are, named the way the sidebar names it. */}
+        {crumbs.length > 0 && (
+          <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1.5 text-sm lg:flex">
+            {crumbs.map((c, i) => (
+              <Fragment key={i}>
+                {i > 0 && <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />}
+                <span className={cn("truncate", i === crumbs.length - 1 ? "font-medium text-foreground" : "text-muted-foreground")}>{c}</span>
+              </Fragment>
+            ))}
+          </nav>
+        )}
       </div>
 
       <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2">
@@ -101,8 +116,8 @@ export function Topbar() {
           aria-pressed={assistantOpen}
           onClick={toggleAssistant}
           className={cn(
-            "h-8 w-8 hover:bg-elev-3",
-            assistantOpen && "bg-elev-3 ring-1 ring-border-strong",
+            "h-8 w-8 hover:bg-muted",
+            assistantOpen && "bg-muted ring-1 ring-border-strong",
           )}
         >
           <Image
@@ -121,8 +136,8 @@ export function Topbar() {
 
         <DropdownMenu>
           <DropdownMenuTrigger className="relative h-8 w-8 rounded-full outline-none">
-            <Avatar className="h-8 w-8 ring-1 ring-border">
-              <AvatarFallback className="bg-elev-3 text-xs font-medium text-foreground">
+            <Avatar className="size-8">
+              <AvatarFallback className="bg-muted text-xs font-medium text-foreground">
                 {initials(user?.name, user?.email)}
               </AvatarFallback>
             </Avatar>

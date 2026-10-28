@@ -46,7 +46,7 @@ const DIMENSIONS: { id: CfAnalyticsDimension; label: string; description: string
   { id: "referer", label: "Referrers", description: "Where visitors arrived from." },
 ];
 
-/** Traffic is not a state — the series draws in the brand teal (STYLING_WEB.md §6). */
+/** Traffic is not a state — the series draws in the brand teal (STYLING.md §6). */
 const SERIES = "var(--primary)";
 
 /** Buckets are instants; the label depends on how wide each one is. */

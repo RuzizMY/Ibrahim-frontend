@@ -94,7 +94,7 @@ function countMatches(v: JsonValue, q: string): number {
 
 // ─── Styling maps ────────────────────────────────────────────────────────────
 
-// Syntax colouring on the Monaco palette (STYLING_WEB.md §5.8): strings ok-green,
+// Syntax colouring on the Monaco palette (STYLING.md §5.8): strings ok-green,
 // keywords (true/false) teal, numbers fg, everything else muted — never the
 // status tones, which would read as state.
 const TYPE_COLOR: Record<ValueType, string> = {

@@ -13,13 +13,14 @@ const dotTone: Record<Status, string> = {
   neutral: "bg-fg-subtle",
 };
 
+// ReUI badge tint: 10% fill + 15% hairline in light, 15% + 25% in dark.
 const chipTone: Record<Status, string> = {
-  ok: "bg-ok/12 text-ok",
-  info: "bg-info/12 text-info",
-  warn: "bg-warn/12 text-warn",
-  error: "bg-error/12 text-error",
-  deploy: "bg-deploy/12 text-deploy",
-  neutral: "bg-elev-3 text-muted-foreground",
+  ok: "border-ok/15 bg-ok/10 text-ok dark:border-ok/25 dark:bg-ok/15",
+  info: "border-info/15 bg-info/10 text-info dark:border-info/25 dark:bg-info/15",
+  warn: "border-warn/15 bg-warn/10 text-warn dark:border-warn/25 dark:bg-warn/15",
+  error: "border-error/15 bg-error/10 text-error dark:border-error/25 dark:bg-error/15",
+  deploy: "border-deploy/15 bg-deploy/10 text-deploy dark:border-deploy/25 dark:bg-deploy/15",
+  neutral: "border-border bg-transparent text-muted-foreground dark:bg-input/30",
 };
 
 const textTone: Record<Status, string> = {
@@ -31,7 +32,7 @@ const textTone: Record<Status, string> = {
   neutral: "text-fg-subtle",
 };
 
-/** 6px state dot. `pulse` for a live indicator. */
+/** 8px state dot. `pulse` for a live indicator. */
 export function StatusDot({
   status,
   pulse,
@@ -41,14 +42,14 @@ export function StatusDot({
   return (
     <span
       aria-hidden
-      className={cn("size-1.5 shrink-0 rounded-full", dotTone[status], pulse && "animate-pulse-dot", className)}
+      className={cn("size-2 shrink-0 rounded-full", dotTone[status], pulse && "animate-pulse-dot", className)}
       {...props}
     />
   );
 }
 
 /**
- * Tinted pill chip. Pass a short lowercase word (`healthy`, `firing`) — it
+ * Tinted status chip (a 6px corner, not a pill). Pass a short lowercase word (`healthy`, `firing`) — it
  * renders as written, in the UI face, so status reads as a word, not a stamp. In a list give it a fixed width (`w-[74px] justify-center`)
  * so the column lines up.
  */
@@ -56,7 +57,7 @@ export function StatusPill({ status, className, ...props }: ComponentProps<"span
   return (
     <span
       className={cn(
-        "inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[11px] font-medium whitespace-nowrap",
+        "inline-flex h-5 shrink-0 items-center gap-1 rounded-sm border px-1.5 text-xs font-medium whitespace-nowrap tabular-nums",
         chipTone[status],
         className,
       )}
@@ -70,7 +71,7 @@ export function Pill({ className, ...props }: ComponentProps<"span">) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full border border-border bg-elev-2 px-2.5 py-0.5 text-xs text-muted-foreground",
+        "inline-flex h-5 items-center gap-1 rounded-sm border border-border bg-transparent px-1.5 text-xs font-medium tabular-nums text-muted-foreground dark:bg-input/30",
         className,
       )}
       {...props}
@@ -89,19 +90,19 @@ export function LiveIndicator({
   className?: string;
 }) {
   return (
-    <span className={cn("inline-flex items-center gap-1.5 tabular-nums text-[11px]", textTone[status], className)}>
+    <span className={cn("inline-flex items-center gap-1.5 tabular-nums text-xs", textTone[status], className)}>
       <StatusDot status={status} pulse />
       {label}
     </span>
   );
 }
 
-/** Small group heading above a page title, in the secondary brand colour. */
+/** Small group heading above a page title — plain case, muted. */
 export function Eyebrow({ className, ...props }: ComponentProps<"p">) {
   return (
     <p
       className={cn(
-        "inline-flex items-center gap-2 text-xs font-medium text-brand-2",
+        "inline-flex items-center gap-2 text-xs font-medium text-muted-foreground",
         className,
       )}
       {...props}

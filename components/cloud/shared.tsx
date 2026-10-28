@@ -33,7 +33,7 @@ export type CloudProviderSpec = {
 };
 
 /**
- * A provider is not a state, so its tag is neutral (STYLING_WEB.md §2.2) — the
+ * A provider is not a state, so its tag is neutral (STYLING.md §2.2) — the
  * `badge` field stays so callers keep one place to read it from.
  */
 const PROVIDER_TAG = "border-border bg-elev-2 text-muted-foreground";

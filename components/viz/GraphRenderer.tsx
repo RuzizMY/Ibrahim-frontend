@@ -99,9 +99,9 @@ function usePalette(): GraphPalette | null {
       root: v("--chart-2", "#199e70"),
       leaf: v("--chart-3", "#c98500"),
       mid: v("--chart-1", "#3987e5"),
-      link: v("--fg-subtle", "#818894"),
-      text: v("--foreground", "#f4f5f7"),
-      plate: v("--card", "#12131C"),
+      link: v("--fg-subtle", "#8A8A8A"),
+      text: v("--foreground", "#FAFAFA"),
+      plate: v("--card", "#171717"),
     });
   }, []);
   return palette;
@@ -203,7 +203,7 @@ export function GraphRenderer({ dataset, mapping, height = 420, compact = false 
 
   const nodeColor = useCallback(
     (n: DerivedNode) => {
-      if (!palette) return "#818894";
+      if (!palette) return "#8A8A8A";
       if (n.inDegree === 0) return palette.root;
       if (n.outDegree === 0) return palette.leaf;
       return palette.mid;

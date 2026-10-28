@@ -55,7 +55,7 @@ export default function NewModelPage() {
   };
 
   return (
-    <div className="max-w-5xl space-y-4 p-3 sm:p-4">
+    <div className="@container mx-auto w-full max-w-5xl space-y-5 p-4 lg:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <Link

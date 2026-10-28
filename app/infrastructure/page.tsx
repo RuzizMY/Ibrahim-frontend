@@ -71,7 +71,7 @@ import { cn } from "@/lib/utils";
 
 export default function InfrastructurePage() {
   return (
-    <div className="space-y-3 p-3 sm:p-4">
+    <div className="@container mx-auto w-full max-w-7xl space-y-5 p-4 lg:p-6">
       <div className="pb-3">
         <Eyebrow>infrastructure · agents</Eyebrow>
         <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Fleet Agents</h1>

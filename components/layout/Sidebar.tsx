@@ -341,6 +341,31 @@ function isNavActive(pathname: string, item: NavItem): boolean {
   return item.match ? item.match(pathname) : pathname.startsWith(item.href);
 }
 
+/**
+ * The topbar breadcrumb — section, then page — read off the same nav arrays the
+ * sidebar renders, so a page is named the same in both places. The longest
+ * matching href wins (`/support/cases` over `/support`).
+ */
+export function navCrumbs(pathname: string): string[] {
+  if (DASHBOARD_NAV.match?.(pathname)) return [DASHBOARD_NAV.label];
+  const groups: NavGroup[] = [
+    ...NAV_SECTIONS.map((g) => (g.title === "Infrastructure" ? { ...g, items: [...g.items, CLOUDFLARE_NAV] } : g)),
+    DATA_GROUP,
+    API_GROUP,
+    { title: "", icon: Settings, items: [SETTINGS_NAV] },
+  ];
+  let best: { group: string; label: string; len: number } | null = null;
+  for (const g of groups) {
+    for (const item of g.items) {
+      if (isNavActive(pathname, item) && (!best || item.href.length > best.len)) {
+        best = { group: g.title, label: item.label, len: item.href.length };
+      }
+    }
+  }
+  if (!best) return [];
+  return best.group ? [best.group, best.label] : [best.label];
+}
+
 /** Full-width nav row (icon + label). */
 function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
   const Icon = item.icon;
@@ -348,13 +373,13 @@ function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
     <Link
       href={item.href}
       className={cn(
-        "rail-label flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-[7px] transition-colors",
+        "rail-label flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 transition-colors",
         isNavActive(pathname, item)
           ? "nav-pill-active"
           : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
       )}
     >
-      <Icon className="h-4 w-4 shrink-0 opacity-90" />
+      <Icon className="size-4 shrink-0" />
       <span className="truncate">{item.label}</span>
     </Link>
   );
@@ -379,7 +404,7 @@ function SectionHeader({
 }) {
   return (
     <div
-      className="flex cursor-pointer items-center justify-between rounded-md px-2.5 py-1.5 text-muted-foreground transition-colors hover:text-foreground"
+      className="flex h-8 cursor-pointer items-center justify-between rounded-md px-2 text-muted-foreground transition-colors hover:text-foreground"
       onClick={onToggle}
     >
       <div className="rail-section flex items-center gap-2">
@@ -434,9 +459,9 @@ function NavIconLink({ item, pathname }: { item: NavItem; pathname: string }) {
       title={item.label}
       aria-label={item.label}
       aria-current={active ? "page" : undefined}
-      className={cn("nav-orb h-10 w-10 shrink-0", active && "nav-orb-active")}
+      className={cn("nav-orb size-8 shrink-0", active && "nav-orb-active")}
     >
-      <Icon className="h-[18px] w-[18px]" />
+      <Icon className="size-4" />
     </Link>
   );
 }
@@ -458,18 +483,18 @@ function NavIconMenu({ group, pathname }: { group: NavGroup; pathname: string })
             type="button"
             title={group.title}
             aria-label={group.title}
-            className={cn("nav-orb h-10 w-10 shrink-0 cursor-pointer", active && "nav-orb-active")}
+            className={cn("nav-orb size-8 shrink-0 cursor-pointer", active && "nav-orb-active")}
           />
         }
       >
-        <Icon className="h-[18px] w-[18px]" />
+        <Icon className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent side="right" align="start" sideOffset={12} className="rail-flyout app-type w-56 p-1.5">
-        <DropdownMenuLabel className="rail-section flex items-center gap-2 px-2 pb-1.5 text-muted-foreground">
+        <DropdownMenuLabel className="flex items-center gap-2 px-2 pb-1.5 text-xs font-medium text-muted-foreground">
           <Icon className="h-3.5 w-3.5" />
           {group.title}
         </DropdownMenuLabel>
-        <div className="rail-rule mx-2 mb-1" />
+        <div className="mx-2 mb-1 h-px bg-border" />
         {group.items.map((item) => {
           const ItemIcon = item.icon;
           const itemActive = isNavActive(pathname, item);
@@ -477,14 +502,14 @@ function NavIconMenu({ group, pathname }: { group: NavGroup; pathname: string })
             <DropdownMenuItem
               key={item.href}
               className={cn(
-                "rail-label cursor-pointer gap-2.5 rounded-lg px-2 py-1.5",
-                itemActive && "bg-elev-3 font-medium text-foreground",
+                "cursor-pointer gap-2 rounded-md px-2 py-1.5 text-sm",
+                itemActive && "bg-accent font-medium text-foreground",
               )}
               render={<Link href={item.href} />}
             >
               <ItemIcon className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">{item.label}</span>
-              {itemActive ? <span className="ml-auto h-1.5 w-1.5 rounded-full bg-primary" /> : null}
+              {itemActive ? <span className="ml-auto size-1.5 rounded-full bg-brand" /> : null}
             </DropdownMenuItem>
           );
         })}
@@ -625,7 +650,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
 
   if (isCollapsed) {
     return (
-      <div className="app-rail app-type flex w-[60px] shrink-0 flex-col items-center gap-2 py-2">
+      <div className="app-rail app-type flex h-full w-12 shrink-0 flex-col items-center gap-2 py-2">
         {/* The mark IS the expand control on the rail — a dedicated toggle orb at
             the bottom was a second thing to find for an action the biggest target
             on the rail can carry. Home stays one orb below, on Dashboard. */}
@@ -643,7 +668,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
             width={128}
             height={128}
             priority
-            className="h-9 w-9 rounded-full object-cover ring-1 ring-border transition-transform duration-150 group-hover:scale-105"
+            className="size-8 rounded-full object-cover ring-1 ring-border transition-transform duration-150 group-hover:scale-105"
           />
           {/* Says what the mark does, only while pointed at. */}
           <span className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-full bg-background/75 opacity-0 backdrop-blur-[2px] transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
@@ -651,27 +676,27 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
           </span>
         </button>
 
-        <div className="rail-rule my-1 w-7 shrink-0" />
+        <div className="rail-rule my-1 w-6 shrink-0" />
 
         <div className="min-h-0 w-full flex-1 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
           <div className="flex flex-col items-center gap-1.5 py-1">
             <NavIconLink item={DASHBOARD_NAV} pathname={pathname} />
 
-            <div className="rail-rule my-1 w-7 shrink-0" />
+            <div className="rail-rule my-1 w-6 shrink-0" />
             {navSections.map((section) => (
               <NavIconMenu key={section.title} group={section} pathname={pathname} />
             ))}
 
             {/* Data + API — the rail cannot show a tree, so the flyouts link to
                 the registry and the consoles instead. */}
-            <div className="rail-rule my-1 w-7 shrink-0" />
+            <div className="rail-rule my-1 w-6 shrink-0" />
             <NavIconMenu group={DATA_GROUP} pathname={pathname} />
             <NavIconMenu group={API_GROUP} pathname={pathname} />
 
           </div>
         </div>
 
-        <div className="rail-rule my-1 w-7 shrink-0" />
+        <div className="rail-rule my-1 w-6 shrink-0" />
         <NavIconLink item={SETTINGS_NAV} pathname={pathname} />
       </div>
     );
@@ -682,12 +707,12 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
   return (
     <div
       className={cn(
-        "app-rail app-type flex shrink-0 flex-col overflow-hidden",
-        isMobile ? "app-canvas h-full w-full border-r border-border" : "w-60",
+        "app-rail app-type flex h-full shrink-0 flex-col overflow-hidden",
+        isMobile ? "w-full" : "w-[250px]",
       )}
     >
       {/* Header */}
-      <div className="flex h-12 shrink-0 items-center justify-between px-3">
+      <div className="flex h-[50px] shrink-0 items-center justify-between px-3">
         <Link href="/" className="flex items-center gap-2.5">
           <Image
             src="/logo_ibrahim.png"
@@ -695,9 +720,9 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
             width={128}
             height={128}
             priority
-            className="h-9 w-9 rounded-full object-cover ring-1 ring-border"
+            className="size-7 rounded-full object-cover ring-1 ring-border"
           />
-          <span className="text-sm font-semibold tracking-tight text-foreground">Ibrahim</span>
+          <span className="text-sm font-semibold text-foreground">Ibrahim</span>
         </Link>
         {isMobile ? (
           <button
@@ -721,7 +746,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
           </button>
         )}
       </div>
-      <div className="rail-rule mx-4 shrink-0" />
+      <div className="rail-rule mx-3 shrink-0" />
 
       <div className="flex-1 flex flex-col min-h-0">
         <div className="px-3 pt-3 shrink-0">
@@ -755,33 +780,33 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
               <Link
                 href={DATA_SOURCES_NAV.href}
                 className={cn(
-                  "rail-label flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-[7px]",
+                  "rail-label flex h-8 cursor-pointer items-center gap-2 rounded-md px-2",
                   pathname.startsWith(DATA_SOURCES_NAV.href)
-                    ? "bg-elev-3 text-foreground font-medium"
+                    ? "nav-pill-active"
                     : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
                 )}
               >
-                <Database className="h-3.5 w-3.5 shrink-0" />
+                <Database className="size-4 shrink-0" />
                 <span>{DATA_SOURCES_NAV.label}</span>
               </Link>
 
               <Link
                 href={QUERY_LABS_NAV.href}
                 className={cn(
-                  "rail-label flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-[7px]",
+                  "rail-label flex h-8 cursor-pointer items-center gap-2 rounded-md px-2",
                   pathname.startsWith(QUERY_LABS_NAV.href)
-                    ? "bg-elev-3 text-foreground font-medium"
+                    ? "nav-pill-active"
                     : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
                 )}
               >
-                <Terminal className="h-3.5 w-3.5 shrink-0" />
+                <Terminal className="size-4 shrink-0" />
                 <span>{QUERY_LABS_NAV.label}</span>
               </Link>
 
               {/* Elasticsearch */}
               <div className="space-y-1">
                 <div
-                  className="rail-section flex cursor-pointer items-center justify-between px-2.5 py-1.5 text-muted-foreground hover:text-foreground"
+                  className="rail-section flex h-8 cursor-pointer items-center justify-between rounded-md px-2 text-muted-foreground hover:text-foreground"
                   onClick={() => toggleType("Elasticsearch")}
                 >
                   <div className="flex items-center gap-2">
@@ -818,7 +843,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
               {/* SQL — per-connection tree: connection → database → tables */}
               <div className="space-y-1">
                 <div
-                  className="rail-section flex cursor-pointer items-center justify-between px-2.5 py-1.5 text-muted-foreground hover:text-foreground"
+                  className="rail-section flex h-8 cursor-pointer items-center justify-between rounded-md px-2 text-muted-foreground hover:text-foreground"
                   onClick={() => toggleType("SQL")}
                 >
                   <div className="flex items-center gap-2">
@@ -855,7 +880,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
               {/* MongoDB — per-connection tree: connection → collections */}
               <div className="space-y-1">
                 <div
-                  className="rail-section flex cursor-pointer items-center justify-between px-2.5 py-1.5 text-muted-foreground hover:text-foreground"
+                  className="rail-section flex h-8 cursor-pointer items-center justify-between rounded-md px-2 text-muted-foreground hover:text-foreground"
                   onClick={() => toggleType("MongoDB")}
                 >
                   <div className="flex items-center gap-2">
@@ -968,7 +993,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                         key={item.href}
                         href={item.href}
                         className={cn(
-                          "flex items-center gap-2.5 px-2 py-1.5 rounded-lg cursor-pointer rail-mono",
+                          "flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer rail-mono",
                           isNavActive(pathname, item)
                             ? "bg-elev-3 text-foreground font-medium"
                             : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
@@ -984,7 +1009,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                     <div key={collection.id}>
                       {/* Collection row */}
                       <div
-                        className="group flex items-center gap-2.5 px-2 py-1.5 rounded-lg cursor-pointer rail-label hover:bg-accent text-muted-foreground hover:text-accent-foreground"
+                        className="group flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer rail-label hover:bg-accent text-muted-foreground hover:text-accent-foreground"
                         onClick={() => toggleCollection(collection.id)}
                       >
                         {expandedCollections[collection.id] ? (
@@ -1041,7 +1066,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                                 <div key={folder.id}>
                                   {/* Folder row */}
                                   <div
-                                    className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg cursor-pointer rail-mono hover:bg-accent text-muted-foreground hover:text-accent-foreground"
+                                    className="flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer rail-mono hover:bg-accent text-muted-foreground hover:text-accent-foreground"
                                     onClick={() => toggleFolder(folder.id)}
                                   >
                                     {isOpen ? (
@@ -1407,7 +1432,7 @@ function RequestRow({
   return (
     <div
       className={cn(
-        "flex items-center gap-2.5 px-2 py-1.5 rounded-lg cursor-pointer rail-mono",
+        "flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer rail-mono",
         isActive
           ? "bg-elev-3 text-foreground"
           : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
@@ -1472,7 +1497,7 @@ function EsSourceNode({
       {/* Chevron toggles the tree; the name opens the connection overview page. */}
       <div
         className={cn(
-          "flex items-center justify-between px-2.5 py-[7px] rounded-lg rail-label",
+          "flex h-8 items-center justify-between px-2 rounded-md rail-label",
           selectedSource === source.id && !selectedIndex
             ? "bg-elev-3 text-foreground font-medium"
             : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
@@ -1522,7 +1547,7 @@ function EsSourceNode({
             <div key={child}>
               <div
                 className={cn(
-                  "px-2 py-1.5 rounded-lg cursor-pointer rail-mono flex items-center justify-between",
+                  "px-2 py-1.5 rounded-md cursor-pointer rail-mono flex items-center justify-between",
                   selectedSource === source.id && selectedIndex === child
                     ? "bg-elev-3 text-foreground font-medium"
                     : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
@@ -1544,7 +1569,7 @@ function EsSourceNode({
               {expandedIndices[child] && (
                 <div className="ml-4 mt-0.5 space-y-0.5 border-l border-border pl-2">
                   <div
-                    className="px-2 py-1.5 rounded-lg cursor-pointer rail-mono flex items-center gap-2.5 hover:bg-accent text-muted-foreground hover:text-accent-foreground"
+                    className="px-2 py-1.5 rounded-md cursor-pointer rail-mono flex items-center gap-2.5 hover:bg-accent text-muted-foreground hover:text-accent-foreground"
                     onClick={() => {
                       onSelect(source.id, "elasticsearch", child);
                       router.push("/elasticsearch/dashboard");
@@ -1554,7 +1579,7 @@ function EsSourceNode({
                     <span>Dashboard</span>
                   </div>
                   <div
-                    className="px-2 py-1.5 rounded-lg cursor-pointer rail-mono flex items-center gap-2.5 hover:bg-accent text-muted-foreground hover:text-accent-foreground"
+                    className="px-2 py-1.5 rounded-md cursor-pointer rail-mono flex items-center gap-2.5 hover:bg-accent text-muted-foreground hover:text-accent-foreground"
                     onClick={() => {
                       onSelect(source.id, "elasticsearch", child);
                       openDiscoverTab("es", source.id, "elasticsearch", child);
@@ -1637,7 +1662,7 @@ function SqlSourceNode({
     <div>
       <div
         className={cn(
-          "flex items-center justify-between px-2.5 py-[7px] rounded-lg cursor-pointer rail-label",
+          "flex h-8 items-center justify-between px-2 rounded-md cursor-pointer rail-label",
           selectedSource === source.id && !selectedIndex
             ? "bg-elev-3 text-foreground font-medium"
             : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
@@ -1680,7 +1705,7 @@ function SqlSourceNode({
               <div key={db.name}>
                 <div
                   className={cn(
-                    "px-2 py-1.5 rounded-lg cursor-pointer rail-mono flex items-center justify-between",
+                    "px-2 py-1.5 rounded-md cursor-pointer rail-mono flex items-center justify-between",
                     !hasTables && selectedSource === source.id && selectedIndex === db.name
                       ? "bg-elev-3 text-foreground font-medium"
                       : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
@@ -1714,7 +1739,7 @@ function SqlSourceNode({
                         <div
                           key={table}
                           className={cn(
-                            "px-2 py-1.5 rounded-lg cursor-pointer rail-mono flex items-center gap-2.5 truncate",
+                            "px-2 py-1.5 rounded-md cursor-pointer rail-mono flex items-center gap-2.5 truncate",
                             selectedSource === source.id && selectedIndex === qualified
                               ? "bg-elev-3 text-foreground font-medium"
                               : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
@@ -1779,7 +1804,7 @@ function MongoSourceNode({
     <div>
       <div
         className={cn(
-          "flex items-center justify-between px-2.5 py-[7px] rounded-lg cursor-pointer rail-label",
+          "flex h-8 items-center justify-between px-2 rounded-md cursor-pointer rail-label",
           selectedSource === source.id && !selectedIndex
             ? "bg-elev-3 text-foreground font-medium"
             : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"
@@ -1816,7 +1841,7 @@ function MongoSourceNode({
             <div
               key={coll}
               className={cn(
-                "px-2 py-1.5 rounded-lg cursor-pointer rail-mono flex items-center gap-2.5 truncate",
+                "px-2 py-1.5 rounded-md cursor-pointer rail-mono flex items-center gap-2.5 truncate",
                 selectedSource === source.id && selectedIndex === coll
                   ? "bg-elev-3 text-foreground font-medium"
                   : "hover:bg-accent text-muted-foreground hover:text-accent-foreground"

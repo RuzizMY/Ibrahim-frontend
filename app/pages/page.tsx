@@ -32,7 +32,7 @@ export default function PagesIndex() {
   const recents = data?.items ?? [];
 
   return (
-    <div className="p-3 sm:p-4 space-y-4">
+    <div className="@container mx-auto w-full max-w-7xl space-y-5 p-4 lg:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Eyebrow>Knowledge</Eyebrow>
