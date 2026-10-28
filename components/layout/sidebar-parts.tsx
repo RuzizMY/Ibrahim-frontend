@@ -81,15 +81,17 @@ export function SidebarGroupSection({
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
           aria-controls={id}
-          className={cn(groupLabelClass, "cursor-pointer")}
+          // flex-1 + min-w-0, not groupLabelClass's w-full shrink-0 — otherwise the
+          // label takes the whole row and pushes the action past the clipped edge.
+          className={cn(groupLabelClass, "min-w-0 w-auto flex-1 shrink cursor-pointer")}
         >
-          {label}
+          <span className="truncate">{label}</span>
           <ChevronDown
             aria-hidden
             className={cn("ml-auto size-4 shrink-0 opacity-60 transition-transform duration-200", !open && "-rotate-90")}
           />
         </button>
-        {action}
+        {action && <div className="ml-1 flex shrink-0 items-center">{action}</div>}
       </div>
       {open && (
         <div id={id} className="w-full text-sm">

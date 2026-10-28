@@ -631,6 +631,21 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
   const toggleFolder = (id: string) =>
     setExpandedFolders((prev) => ({ ...prev, [id]: !prev[id] }));
 
+  // ⌘/Ctrl+B toggles the rail, the usual editor shortcut. Skipped inside a text
+  // field so it never steals bold from an editor.
+  useEffect(() => {
+    if (isMobile) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "b" || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest("input, textarea, select, [contenteditable=''], [contenteditable='true'], .monaco-editor")) return;
+      e.preventDefault();
+      setIsCollapsed((c) => !c);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isMobile]);
+
   // The drawer covers the page it navigates, so any navigation closes it —
   // a route change, or a tree pick that only changes the selection.
   const openedAt = useRef({ pathname, selectedSource, selectedIndex, selectedApiRequest });
@@ -683,6 +698,17 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
           </Link>
           <div className="inline-flex items-center gap-0.5 group-data-[state=collapsed]/sb:mx-auto group-data-[state=collapsed]/sb:flex-col">
             <AlertsBell />
+            {!isMobile && (
+              <button
+                type="button"
+                title={isCollapsed ? "Expand sidebar (⌘B)" : "Collapse sidebar (⌘B)"}
+                aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                onClick={() => setIsCollapsed((c) => !c)}
+                className="inline-flex size-7 items-center justify-center rounded-md text-zinc-200 hover:bg-zinc-700 [&_svg]:size-4"
+              >
+                {isCollapsed ? <PanelLeftOpen aria-hidden /> : <PanelLeftClose aria-hidden />}
+              </button>
+            )}
             {isMobile && (
               <button
                 type="button"
@@ -737,17 +763,6 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                 )}
                 <NavCollapsible group={DATA_GROUP} pathname={pathname} collapsed={isCollapsed} />
                 <NavCollapsible group={API_GROUP} pathname={pathname} collapsed={isCollapsed} />
-                <li className="relative">
-                  <Link
-                    href={SETTINGS_NAV.href}
-                    title={SETTINGS_NAV.label}
-                    data-active={isNavActive(pathname, SETTINGS_NAV)}
-                    className={menuButtonClass}
-                  >
-                    <SETTINGS_NAV.icon aria-hidden />
-                    <span>{SETTINGS_NAV.label}</span>
-                  </Link>
-                </li>
               </ul>
             </div>
 
@@ -872,7 +887,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
               label="API collections"
               action={
                           <span
-                            className="flex h-5 w-5 items-center justify-center"
+                            className="flex size-6 items-center justify-center"
                             onClick={(e) => e.stopPropagation()}
                           >
                             <input
@@ -888,7 +903,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                                   <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="h-5 w-5 rounded-md p-0 text-muted-foreground hover:text-foreground"
+                                    className="size-6 rounded-md p-0 text-muted-foreground hover:bg-accent hover:text-foreground"
                                   />
                                 }
                               >
