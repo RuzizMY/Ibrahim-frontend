@@ -26,6 +26,7 @@ import type {
   MetricRange,
   PipelineDefinition,
   PutScalingInput,
+  AppPowerInput,
   PutVarsInput,
   TemplateSwitchInput,
   Timeline,
@@ -481,6 +482,26 @@ export function usePutAppScaling() {
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: PutScalingInput }) =>
       api.applications.scaling.put(id, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}
+
+// ── power: stop / start ───────────────────────────────────────────────────
+
+export function useAppPower(id: string | null | undefined, envId?: string) {
+  return useQuery({
+    queryKey: queryKeys.applicationPower(id ?? "", envId),
+    queryFn: () => api.applications.power.get(id!, envId),
+    enabled: !!id,
+  });
+}
+
+export function useSetAppPower() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, action, body }: { id: string; action: "stop" | "start"; body: AppPowerInput }) =>
+      action === "stop" ? api.applications.power.stop(id, body) : api.applications.power.start(id, body),
+    // scaling, metrics and the overview all read the same workload
     onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
   });
 }

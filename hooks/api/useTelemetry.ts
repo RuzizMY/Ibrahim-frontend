@@ -94,10 +94,21 @@ export function useLogFields() {
  * window" beside something else. The explorer itself searches through its
  * Discover driver; this is not a second explorer.
  */
-export function useLogSearch(input: LogSearchInput, enabled = true) {
+export function useLogSearch(input: LogSearchInput, enabled = true, opts?: { keepPrevious?: boolean }) {
   return useQuery({
     queryKey: queryKeys.telemetryLogSearch(input),
     queryFn: () => api.telemetry.logs.search(input),
+    enabled,
+    // a paged table keeps the last page on screen while the next one loads
+    placeholderData: opts?.keepPrevious ? (prev) => prev : undefined,
+  });
+}
+
+/** Bucketed counts for one search — `/logs-2` stacks three of these by severity. */
+export function useLogHistogram(input: LogSearchInput & { interval: string }, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.telemetryLogHistogram(input),
+    queryFn: () => api.telemetry.logs.histogram(input),
     enabled,
   });
 }

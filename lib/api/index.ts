@@ -20,6 +20,7 @@ import { visualizations } from "./endpoints/visualizations";
 import { dashboards, dashboardTemplates } from "./endpoints/dashboards";
 import { observe } from "./endpoints/observe";
 import { alerts } from "./endpoints/alerts";
+import { calendar } from "./endpoints/calendar";
 import { workflows } from "./endpoints/workflows";
 import { pipelines } from "./endpoints/pipelines";
 import { deployments } from "./endpoints/deployments";
@@ -65,6 +66,7 @@ export const api = {
   dashboardTemplates,
   observe,
   alerts,
+  calendar,
   workflows,
   pipelines,
   deployments,

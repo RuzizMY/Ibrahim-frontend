@@ -10,6 +10,7 @@ import {
   Boxes,
   BrainCircuit,
   CalendarClock,
+  CalendarDays,
   Cloud,
   Cpu,
   Crosshair,
@@ -53,6 +54,8 @@ const LAUNCHER_GROUPS: LauncherGroup[] = [
     title: "Workspace",
     items: [
       { href: "/pages", label: "Pages", icon: FileText },
+      // deployments, tickets and alerts on one time axis
+      { href: "/calendar", label: "Calendar", icon: CalendarDays },
       { href: "/integrations", label: "Integrations", icon: Package },
       { href: "/docs", label: "Documentation", icon: BookMarked },
     ],

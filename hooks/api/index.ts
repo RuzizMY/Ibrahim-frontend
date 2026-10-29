@@ -12,6 +12,7 @@ export * from "./useVisualizations";
 export * from "./useDashboards";
 export * from "./useObserve";
 export * from "./useAlerts";
+export * from "./useCalendar";
 export * from "./useWorkflows";
 export * from "./usePipelines";
 export * from "./useDeployments";

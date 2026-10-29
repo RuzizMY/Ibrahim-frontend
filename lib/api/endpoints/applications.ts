@@ -774,6 +774,30 @@ export interface PutScalingResult extends AppScaling {
   message: string;
 }
 
+// ── power: stop / start an environment ────────────────────────────────────
+
+/** Read from the target each time — there is no stored "stopped" flag to drift. */
+export interface AppPower {
+  environment: AppEnvironment;
+  state: "running" | "stopped" | "unknown";
+  /** false → `reason` says why this target cannot be stopped from here */
+  supported: boolean;
+  reason: string | null;
+  /** what was read, in words — "0 of 0 instances ready", "container exited" */
+  detail: string | null;
+  targetType: string | null;
+}
+
+export interface AppPowerResult extends AppPower {
+  message: string;
+}
+
+export interface AppPowerInput {
+  environmentId?: string;
+  /** production only: the environment's name typed back */
+  confirmEnvironment?: string;
+}
+
 // ── A6: metrics (§21) + infrastructure summary (§20) ──────────────────────
 
 export type AppMetricKey = "cpu" | "memory" | "instances" | "restarts" | "requests" | "latency" | "errors";
@@ -1173,5 +1197,11 @@ export const applications = {
     get: (id: string, environmentId?: string) =>
       get<AppScaling>(`/applications/${id}/scaling`, { query: { environmentId } }),
     put: (id: string, body: PutScalingInput) => put<PutScalingResult>(`/applications/${id}/scaling`, { body }),
+  },
+  power: {
+    get: (id: string, environmentId?: string) =>
+      get<AppPower>(`/applications/${id}/power`, { query: { environmentId } }),
+    stop: (id: string, body: AppPowerInput) => post<AppPowerResult>(`/applications/${id}/stop`, { body }),
+    start: (id: string, body: AppPowerInput) => post<AppPowerResult>(`/applications/${id}/start`, { body }),
   },
 };

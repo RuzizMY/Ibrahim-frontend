@@ -2,24 +2,38 @@
 
 // The workspace deploy feed — the Activity tab of `/apps`. Two questions, in the
 // order somebody opening it asks them: "what is running in each environment right
-// now" (one card per environment in the `Environment` enum, never a free-form
-// list), then "what happened" (the history, newest first, filterable by outcome).
+// now" (one lane per value of the `Environment` enum, in promotion order, joined
+// by a promote arrow), then "what happened" (the history, newest first,
+// filterable by outcome).
 //
-// Everything here is read from `GET /deployments`; the only derived values are
-// the ones a reader would otherwise work out by scanning rows — the version a
-// deploy replaced, its duration, and an environment's roll-up.
+// Everything is read from `GET /deployments`, which carries each deploy's build
+// steps (`stages`) and author; the only derived values are the ones a reader
+// would otherwise work out by scanning rows — the version a deploy replaced, its
+// duration, and an environment's roll-up.
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, GitBranch, GitCommitHorizontal, RotateCcw, Rocket, ScrollText } from "lucide-react";
 import {
-  DotJoin,
-  EnvChip,
+  ArrowRight,
+  Box,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  GitBranch,
+  Loader2,
+  MoreHorizontal,
+  RotateCcw,
+  Rocket,
+  ScrollText,
+  Workflow,
+} from "lucide-react";
+import {
   FilterChips,
   LedgerCard,
   LedgerClear,
   LedgerFilters,
   LedgerSearch,
+  Pill,
   SortHead,
   StatusDot,
   StatusPill,
@@ -27,16 +41,30 @@ import {
   useSort,
   type Status,
 } from "@/components/ops";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { LogsDialog } from "@/components/deployments/panels";
+import { StageBar, segmentsOf, summarize } from "@/components/deployments/StageBar";
 import { isApiError } from "@/lib/api";
 import type { Deployment } from "@/lib/api/endpoints/deployments";
 import type { DeploymentStatus, Environment } from "@/lib/api/types";
 import { useApplications } from "@/hooks/api/useApplications";
-import { useDeployServices, useDeployments, useRollbackDeployment } from "@/hooks/api/useDeployments";
+import {
+  useDeployServices,
+  useDeployments,
+  useRollbackDeployment,
+  useTriggerDeploy,
+} from "@/hooks/api/useDeployments";
 import { cn } from "@/lib/utils";
 
 /** The `environment` enum, in promotion order. */
@@ -141,6 +169,11 @@ function triggerLabel(d: Deployment): string {
   return kind ?? "—";
 }
 
+function initials(name: string): string {
+  const parts = name.trim().split(/[\s._-]+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
+}
+
 /** Ticks once a second while something is running, so durations count up. */
 function useNow(active: boolean): number {
   const [now, setNow] = useState(() => Date.now());
@@ -158,11 +191,14 @@ function useNow(active: boolean): number {
 
 interface Subject {
   name: string;
-  href: string | null;
+  /** the Application wrapping this service, when one does */
+  appId: string | null;
+  target: string | null;
 }
 
 export function DeployActivity() {
   const [logsFor, setLogsFor] = useState<string | null>(null);
+  const [showServices, setShowServices] = useState(false);
   const [outcome, setOutcomeRaw] = useState<Outcome>("all");
   const [envFilter, setEnvFilterRaw] = useState<Environment | "all">("all");
   const [search, setSearchRaw] = useState("");
@@ -188,6 +224,7 @@ export function DeployActivity() {
   const servicesQuery = useDeployServices({ limit: 200 });
   const appsQuery = useApplications();
   const rollback = useRollbackDeployment();
+  const trigger = useTriggerDeploy();
 
   const items = useMemo(() => query.data?.items ?? [], [query.data]);
   const anyRunning = items.some(isRunning);
@@ -196,19 +233,24 @@ export function DeployActivity() {
   /** serviceId → what a reader calls it: the Application wrapping it, else the deploy service. */
   const subjects = useMemo(() => {
     const map = new Map<string, Subject>();
-    for (const s of servicesQuery.data?.items ?? []) map.set(s.id, { name: s.name, href: null });
+    for (const s of servicesQuery.data?.items ?? []) {
+      map.set(s.id, { name: s.name, appId: null, target: s.target?.name ?? null });
+    }
     for (const a of appsQuery.data?.items ?? []) {
-      if (a.serviceId) map.set(a.serviceId, { name: a.name, href: `/apps/${a.id}` });
+      if (!a.serviceId) continue;
+      const prev = map.get(a.serviceId);
+      map.set(a.serviceId, { name: a.name, appId: a.id, target: prev?.target ?? null });
     }
     return map;
   }, [servicesQuery.data, appsQuery.data]);
-  const subjectOf = (d: Deployment): Subject => subjects.get(d.serviceId) ?? { name: d.serviceId.slice(0, 8), href: null };
+  const subjectOf = (d: Deployment): Subject =>
+    subjects.get(d.serviceId) ?? { name: d.serviceId.slice(0, 8), appId: null, target: null };
 
   /** deployment id → the version it replaced (the last healthy one before it, same service + environment). */
   const previousVersion = useMemo(() => {
     const map = new Map<string, string>();
-    // newest first, so walk backwards and remember the last healthy version per lane
     const lastHealthy = new Map<string, string>();
+    // newest first, so walk backwards and remember the last healthy version per lane
     for (let i = items.length - 1; i >= 0; i--) {
       const d = items[i];
       const lane = `${d.serviceId}:${d.environment}`;
@@ -217,6 +259,12 @@ export function DeployActivity() {
       if (d.status === "healthy") lastHealthy.set(lane, d.version);
     }
     return map;
+  }, [items]);
+
+  const byEnv = useMemo(() => {
+    const out = {} as Record<Environment, Deployment[]>;
+    for (const env of ENVIRONMENTS) out[env] = items.filter((d) => d.environment === env);
+    return out;
   }, [items]);
 
   const outcomeCounts = useMemo(() => {
@@ -243,7 +291,7 @@ export function DeployActivity() {
       if (outcome !== "all" && OUTCOME_OF[d.status] !== outcome) return false;
       if (!needle) return true;
       const subject = subjects.get(d.serviceId)?.name ?? "";
-      return [subject, d.version, d.commitSha, d.commitMessage ?? "", d.branch ?? ""].some((v) =>
+      return [subject, d.version, d.commitSha, d.commitMessage ?? "", d.branch ?? "", d.author?.name ?? ""].some((v) =>
         v.toLowerCase().includes(needle),
       );
     });
@@ -255,7 +303,12 @@ export function DeployActivity() {
       deploy: (d: Deployment) => subjects.get(d.serviceId)?.name ?? d.serviceId,
       environment: (d: Deployment) => ENVIRONMENTS.indexOf(d.environment),
       status: (d: Deployment) => STATUS_LABEL[d.status],
+      pipeline: (d: Deployment) => {
+        const s = summarize(segmentsOf(d));
+        return s.total ? s.passed / s.total : null;
+      },
       duration: (d: Deployment) => durationMs(d, Date.now()),
+      author: (d: Deployment) => d.author?.name ?? null,
       started: (d: Deployment) => (d.startedAt ?? d.createdAt) || null,
     },
     { key: "started", dir: "desc" },
@@ -265,18 +318,43 @@ export function DeployActivity() {
   const safePage = Math.min(page, pageCount - 1);
   const pageRows = sorted.slice(safePage * pageSize, safePage * pageSize + pageSize);
 
-  async function handleRollback(id: string) {
-    if (!window.confirm("Roll back this deployment? This reverts to the previous version.")) return;
+  async function handleRollback(d: Deployment) {
+    if (!window.confirm(`Roll back ${subjectOf(d).name} ${d.version} in ${d.environment}? This reverts to the previous version.`)) {
+      return;
+    }
     try {
-      await rollback.mutateAsync(id);
+      await rollback.mutateAsync(d.id);
       toast.success("Rollback triggered");
     } catch (err) {
       toast.error(isApiError(err) ? err.message : "Rollback failed");
     }
   }
 
+  /** Ship to `to` exactly what is healthy in `from` — the release, never a rebuild. */
+  async function handlePromote(from: Environment, to: Environment, ahead: Deployment[]) {
+    const names = ahead.map((d) => `${subjectOf(d).name} ${d.version}`).join(", ");
+    if (!window.confirm(`Promote ${ENV_LABEL[from]} to ${ENV_LABEL[to]}?\n\n${names}`)) return;
+    const results = await Promise.allSettled(
+      ahead.map((d) =>
+        trigger.mutateAsync({
+          id: d.serviceId,
+          environment: to,
+          ...(d.releaseId ? { releaseId: d.releaseId } : { version: d.version, commitSha: d.commitSha }),
+        }),
+      ),
+    );
+    const failed = results.filter((r) => r.status === "rejected") as PromiseRejectedResult[];
+    if (failed.length === 0) toast.success(`Promoting ${ahead.length} to ${ENV_LABEL[to]}`);
+    else {
+      const reason = failed[0].reason;
+      toast.error(
+        `${failed.length} of ${ahead.length} could not be promoted: ${isApiError(reason) ? reason.message : "request failed"}`,
+      );
+    }
+  }
+
   const servicesTotal = new Set(items.map((d) => d.serviceId)).size;
-  const envsInUse = new Set(items.map((d) => d.environment)).size;
+  const envsInUse = ENVIRONMENTS.filter((e) => byEnv[e].length > 0).length;
 
   return (
     <div className="space-y-5">
@@ -290,27 +368,57 @@ export function DeployActivity() {
         emptyText="Deploy an application and every rollout lands here, newest first."
         onRetry={() => query.refetch()}
       >
-        <section className="space-y-3">
-          <div>
-            <h2 className="text-sm font-semibold text-foreground">Environments</h2>
-            <p className="text-xs text-muted-foreground">
-              {servicesTotal} {servicesTotal === 1 ? "service" : "services"} across {envsInUse}{" "}
-              {envsInUse === 1 ? "environment" : "environments"}
-            </p>
-          </div>
-          <div className="grid gap-3 md:grid-cols-3">
-            {ENVIRONMENTS.map((env) => (
-              <EnvironmentCard
-                key={env}
-                env={env}
-                deployments={items.filter((d) => d.environment === env)}
-                subjectOf={subjectOf}
-                previousVersion={previousVersion}
-                now={now}
-                active={envFilter === env}
-                onSelect={() => setEnvFilter(envFilter === env ? "all" : env)}
-              />
-            ))}
+        <section aria-label="Environments" className="rounded-xl border border-border bg-muted/50 p-1">
+          <header className="flex items-center justify-between gap-3 px-3.5 pb-3 pt-2.5">
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold text-foreground">Environments</h2>
+              <p className="text-xs tabular-nums text-muted-foreground">
+                {servicesTotal} {servicesTotal === 1 ? "service" : "services"} across {envsInUse}{" "}
+                {envsInUse === 1 ? "environment" : "environments"}
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5"
+              aria-expanded={showServices}
+              onClick={() => setShowServices((v) => !v)}
+            >
+              Services
+              <ChevronDown className={cn("size-3.5 transition-transform", showServices && "rotate-180")} />
+            </Button>
+          </header>
+
+          <div className="grid grid-cols-1 gap-1 @4xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] @4xl:gap-0">
+            {ENVIRONMENTS.map((env, i) => {
+              const next = ENVIRONMENTS[i + 1];
+              return (
+                <div key={env} className="contents">
+                  <EnvironmentLane
+                    env={env}
+                    deployments={byEnv[env]}
+                    subjectOf={subjectOf}
+                    previousVersion={previousVersion}
+                    now={now}
+                    expanded={showServices}
+                    rollbackPending={rollback.isPending}
+                    onShowHistory={() => setEnvFilter(env)}
+                    onLogs={setLogsFor}
+                    onRollback={handleRollback}
+                  />
+                  {next && (
+                    <PromoteArrow
+                      from={env}
+                      to={next}
+                      fromDeploys={byEnv[env]}
+                      toDeploys={byEnv[next]}
+                      busy={trigger.isPending}
+                      onPromote={handlePromote}
+                    />
+                  )}
+                </div>
+              );
+            })}
           </div>
         </section>
 
@@ -336,7 +444,7 @@ export function DeployActivity() {
                   },
                 ]}
               />
-              <LedgerSearch field="Deploy" value={search} onChange={setSearch} placeholder="App, version, commit…" />
+              <LedgerSearch field="Deploy" value={search} onChange={setSearch} placeholder="App, version, commit, author…" />
               <LedgerClear
                 disabled={!search && envFilter === "all" && outcome === "all"}
                 onClick={() => {
@@ -363,15 +471,15 @@ export function DeployActivity() {
             <p className="px-4 py-10 text-center text-[13px] text-muted-foreground">No deploys match these filters.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[960px] text-left">
+              <table className="w-full min-w-[1080px] text-left">
                 <thead>
                   <tr>
                     <SortHead label="Deploy" sortKey="deploy" sort={sort} onSort={toggle} />
-                    <SortHead label="Environment" sortKey="environment" sort={sort} onSort={toggle} />
                     <SortHead label="Commit" />
                     <SortHead label="Status" sortKey="status" sort={sort} onSort={toggle} />
+                    <SortHead label="Pipeline" sortKey="pipeline" sort={sort} onSort={toggle} />
                     <SortHead label="Duration" sortKey="duration" sort={sort} onSort={toggle} />
-                    <SortHead label="Trigger" />
+                    <SortHead label="Author" sortKey="author" sort={sort} onSort={toggle} />
                     <SortHead label="Started" sortKey="started" sort={sort} onSort={toggle} />
                     <SortHead label={<span className="sr-only">Actions</span>} />
                   </tr>
@@ -382,33 +490,33 @@ export function DeployActivity() {
                     return (
                       <tr key={d.id} className={ledgerRow}>
                         <td>
-                          <div className="min-w-0">
-                            <div className="flex items-baseline gap-1.5 text-[13px]">
-                              {subject.href ? (
-                                <Link href={subject.href} className="truncate font-medium text-foreground hover:underline">
-                                  {subject.name}
-                                </Link>
-                              ) : (
-                                <span className="truncate font-medium text-foreground">{subject.name}</span>
-                              )}
-                              <span className="shrink-0 tabular-nums text-muted-foreground">{d.version}</span>
-                            </div>
-                            <div className="text-xs tabular-nums text-fg-subtle">{d.id.slice(0, 8)}</div>
+                          <div className="flex min-w-0 flex-col gap-0.5">
+                            <SubjectName subject={subject} />
+                            <span className="flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
+                              <span>{d.version}</span>
+                              <span aria-hidden className="size-1 rounded-full bg-muted-foreground/40" />
+                              <span className="capitalize">{d.environment}</span>
+                              <span aria-hidden className="size-1 rounded-full bg-muted-foreground/40" />
+                              <span className="text-fg-subtle">{d.id.slice(0, 8)}</span>
+                            </span>
                           </div>
                         </td>
-                        <td>
-                          <EnvChip env={d.environment} />
-                        </td>
                         <td className="max-w-72">
-                          <CommitCell d={d} />
+                          <CommitLine d={d} />
                         </td>
                         <td>
-                          <StatusPill status={STATUS_TONE[d.status]} className="w-[84px] justify-center">
+                          <StatusPill status={STATUS_TONE[d.status]} className="w-[88px] justify-center">
+                            {isRunning(d) && <Loader2 className="size-3 animate-spin" />}
                             {STATUS_LABEL[d.status]}
                           </StatusPill>
                         </td>
+                        <td>
+                          <PipelineCell d={d} subject={subject} />
+                        </td>
                         <td className="text-[13px] tabular-nums text-foreground">{formatDuration(durationMs(d, now))}</td>
-                        <td className="text-[13px] text-muted-foreground">{triggerLabel(d)}</td>
+                        <td>
+                          <AuthorChip d={d} />
+                        </td>
                         <td>
                           <div className="text-[13px] tabular-nums text-foreground">
                             {absoluteTime(d.startedAt ?? d.createdAt)}
@@ -418,20 +526,27 @@ export function DeployActivity() {
                           </div>
                         </td>
                         <td>
-                          <div className="flex justify-end gap-1">
-                            <Button variant="ghost" size="xs" onClick={() => setLogsFor(d.id)}>
+                          <div className="flex justify-end gap-0.5">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="size-7"
+                              aria-label={`Logs, ${d.id.slice(0, 8)}`}
+                              title="Logs"
+                              onClick={() => setLogsFor(d.id)}
+                            >
                               <ScrollText className="size-3.5" />
-                              Logs
                             </Button>
                             <Button
                               variant="ghost"
-                              size="xs"
-                              className="text-muted-foreground hover:text-error"
+                              size="icon"
+                              className="size-7 text-muted-foreground hover:text-error"
+                              aria-label={`Roll back, ${d.id.slice(0, 8)}`}
+                              title="Roll back"
                               disabled={rollback.isPending || isRunning(d)}
-                              onClick={() => handleRollback(d.id)}
+                              onClick={() => handleRollback(d)}
                             >
                               <RotateCcw className="size-3.5" />
-                              Rollback
                             </Button>
                           </div>
                         </td>
@@ -460,37 +575,51 @@ export function DeployActivity() {
 }
 
 // ---------------------------------------------------------------------------
-// Environment card
+// Environment lane
 // ---------------------------------------------------------------------------
 
-function EnvironmentCard({
+/** The newest deploy per service — what the environment is running, or trying to. */
+function latestPerService(deployments: Deployment[]): Deployment[] {
+  const seen = new Map<string, Deployment>();
+  for (const d of deployments) if (!seen.has(d.serviceId)) seen.set(d.serviceId, d);
+  return [...seen.values()];
+}
+
+/** The newest healthy deploy per service — what is actually serving. */
+function healthyPerService(deployments: Deployment[]): Map<string, Deployment> {
+  const seen = new Map<string, Deployment>();
+  for (const d of deployments) if (d.status === "healthy" && !seen.has(d.serviceId)) seen.set(d.serviceId, d);
+  return seen;
+}
+
+function EnvironmentLane({
   env,
   deployments,
   subjectOf,
   previousVersion,
   now,
-  active,
-  onSelect,
+  expanded,
+  rollbackPending,
+  onShowHistory,
+  onLogs,
+  onRollback,
 }: {
   env: Environment;
   deployments: Deployment[];
   subjectOf: (d: Deployment) => Subject;
   previousVersion: Map<string, string>;
   now: number;
-  active: boolean;
-  onSelect: () => void;
+  expanded: boolean;
+  rollbackPending: boolean;
+  onShowHistory: () => void;
+  onLogs: (id: string) => void;
+  onRollback: (d: Deployment) => void;
 }) {
-  // The newest deploy per service is what the environment is running (or trying to).
-  const latestPerService = useMemo(() => {
-    const seen = new Map<string, Deployment>();
-    for (const d of deployments) if (!seen.has(d.serviceId)) seen.set(d.serviceId, d);
-    return [...seen.values()];
-  }, [deployments]);
-
-  const running = latestPerService.filter(isRunning).length;
-  const failing = latestPerService.filter((d) => d.status === "failed" || d.status === "unhealthy").length;
+  const current = useMemo(() => latestPerService(deployments), [deployments]);
+  const running = current.filter(isRunning).length;
+  const failing = current.filter((d) => d.status === "failed" || d.status === "unhealthy").length;
   const badge: { tone: Status; label: string } =
-    latestPerService.length === 0
+    current.length === 0
       ? { tone: "neutral", label: "no deploys" }
       : running > 0
         ? { tone: "deploy", label: running === 1 ? "deploying" : `${running} deploying` }
@@ -498,62 +627,176 @@ function EnvironmentCard({
           ? { tone: "error", label: `${failing} failed` }
           : { tone: "ok", label: "healthy" };
 
-  const latest = deployments[0];
+  // The hero is what a reader wants first: a rollout in flight, else the newest deploy.
+  const hero = deployments.find(isRunning) ?? deployments[0];
+  const targets = [...new Set(current.map((d) => subjectOf(d).target).filter((t): t is string => !!t))];
 
   return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-pressed={active}
-      className={cn(
-        "surface-highlight flex min-w-0 flex-col rounded-xl border bg-card text-left shadow-xs transition-colors",
-        active ? "border-border-strong ring-1 ring-border-strong" : "border-border hover:border-border-strong",
-      )}
+    <div
+      data-lane={env}
+      className="surface-highlight flex min-w-0 grow flex-col gap-4 rounded-lg border border-border bg-card px-4 py-3.5 shadow-xs"
     >
-      <div className="flex items-start justify-between gap-2 border-b border-border px-4 py-3">
-        <div className="min-w-0">
-          <div className="text-[13px] font-semibold text-foreground">{ENV_LABEL[env]}</div>
-          <div className="truncate text-xs text-muted-foreground">
-            <DotJoin
-              parts={[
-                <span key="e" className="tabular-nums">{env}</span>,
-                `${latestPerService.length} ${latestPerService.length === 1 ? "service" : "services"}`,
-              ]}
-            />
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <h3 className="truncate text-sm font-medium text-foreground">{ENV_LABEL[env]}</h3>
+            <StatusPill status={badge.tone}>{badge.label}</StatusPill>
           </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={<Button variant="ghost" size="icon" className="-me-1.5 size-7" aria-label={`${ENV_LABEL[env]} actions`} />}
+            >
+              <MoreHorizontal className="size-4" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuItem className="text-xs" onClick={onShowHistory}>
+                <Rocket className="size-3.5" />
+                Show in history
+              </DropdownMenuItem>
+              <DropdownMenuItem className="text-xs" disabled={!hero} onClick={() => hero && onLogs(hero.id)}>
+                <ScrollText className="size-3.5" />
+                Latest deploy logs
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="text-xs"
+                disabled={!hero || isRunning(hero) || rollbackPending}
+                onClick={() => hero && onRollback(hero)}
+              >
+                <RotateCcw className="size-3.5" />
+                Roll back latest
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-        <StatusPill status={badge.tone}>{badge.label}</StatusPill>
+        <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+          <span className="truncate">{env}</span>
+          {targets.length > 0 && (
+            <>
+              <span aria-hidden className="size-1 shrink-0 rounded-full bg-muted-foreground/40" />
+              <span className="truncate">{targets.join(", ")}</span>
+            </>
+          )}
+        </p>
       </div>
 
-      {latest ? (
-        <div className="flex flex-1 flex-col gap-2.5 px-4 py-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-foreground">
-              <StatusDot status={STATUS_TONE[latest.status]} pulse={isRunning(latest)} />
-              <span className="truncate">{subjectOf(latest).name}</span>
-            </span>
-            <span className="shrink-0 text-xs text-muted-foreground">{STATUS_LABEL[latest.status]}</span>
+      {hero ? (
+        <div className="flex min-w-0 flex-col gap-2">
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <SubjectName subject={subjectOf(hero)} />
+            <StatusPill status={STATUS_TONE[hero.status]}>
+              {isRunning(hero) && <Loader2 className="size-3 animate-spin" />}
+              {STATUS_LABEL[hero.status]}
+            </StatusPill>
           </div>
-          <div className="text-xs tabular-nums text-muted-foreground">
-            <span className="text-foreground">{latest.version}</span>
-            {previousVersion.get(latest.id) && <> from {previousVersion.get(latest.id)}</>}
+          <div className="flex min-w-0 items-baseline gap-2">
+            <span className="text-xl font-semibold tracking-tight tabular-nums text-foreground">{hero.version}</span>
+            {previousVersion.get(hero.id) && (
+              <span className="truncate text-xs text-muted-foreground">from {previousVersion.get(hero.id)}</span>
+            )}
           </div>
-          <CommitCell d={latest} />
-          <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-2.5 text-xs text-muted-foreground">
-            <span className="truncate">{triggerLabel(latest)}</span>
-            <span className="shrink-0 tabular-nums">
-              {isRunning(latest)
-                ? `Running ${formatDuration(durationMs(latest, now))}`
-                : relativeTime(latest.finishedAt ?? latest.startedAt ?? latest.createdAt, now)}
+          <CommitLine d={hero} />
+          <PipelineLine d={hero} />
+          <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+            <AuthorChip d={hero} />
+            <span aria-hidden className="size-1 shrink-0 rounded-full bg-muted-foreground/40" />
+            <span className="shrink-0 whitespace-nowrap tabular-nums">
+              {isRunning(hero)
+                ? `Running ${formatDuration(durationMs(hero, now))}`
+                : relativeTime(hero.finishedAt ?? hero.startedAt ?? hero.createdAt, now)}
             </span>
           </div>
         </div>
       ) : (
-        <p className="flex flex-1 items-center px-4 py-6 text-xs text-muted-foreground">
-          Nothing has deployed to {env} yet.
-        </p>
+        <p className="py-6 text-xs text-muted-foreground">Nothing has deployed to {env} yet.</p>
       )}
-    </button>
+
+      {expanded && (
+        <div className="-mx-4 -mb-3.5 border-t border-border">
+          <p className="px-4 pb-1 pt-2.5 text-xs text-muted-foreground">
+            Running now · {current.length} {current.length === 1 ? "service" : "services"}
+          </p>
+          {current.length === 0 ? (
+            <p className="px-4 pb-3 text-xs text-fg-subtle">No services.</p>
+          ) : (
+            <ul className="pb-1.5">
+              {current.map((d) => (
+                <li key={d.id} className="flex min-w-0 items-center gap-2 px-4 py-1.5 hover:bg-muted/40">
+                  <StatusDot status={STATUS_TONE[d.status]} pulse={isRunning(d)} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex min-w-0 items-baseline gap-1.5 text-[13px]">
+                      <SubjectName subject={subjectOf(d)} bare />
+                      <span className="shrink-0 tabular-nums text-xs text-muted-foreground">{d.version}</span>
+                    </div>
+                    <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                      <span className="shrink-0 tabular-nums text-foreground/80">{shortSha(d.commitSha)}</span>
+                      <span className="truncate">{d.commitMessage ?? d.branch ?? ""}</span>
+                    </div>
+                  </div>
+                  <span className="shrink-0 text-xs tabular-nums text-fg-subtle">
+                    {relativeTime(d.finishedAt ?? d.startedAt ?? d.createdAt, now)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PromoteArrow({
+  from,
+  to,
+  fromDeploys,
+  toDeploys,
+  busy,
+  onPromote,
+}: {
+  from: Environment;
+  to: Environment;
+  fromDeploys: Deployment[];
+  toDeploys: Deployment[];
+  busy: boolean;
+  onPromote: (from: Environment, to: Environment, ahead: Deployment[]) => void;
+}) {
+  // A service is "ahead" when what serves in `from` is not what serves in `to`.
+  const ahead = useMemo(() => {
+    const target = healthyPerService(toDeploys);
+    return [...healthyPerService(fromDeploys).values()].filter(
+      (d) => target.get(d.serviceId)?.version !== d.version,
+    );
+  }, [fromDeploys, toDeploys]);
+  const toRunning = latestPerService(toDeploys).some(isRunning);
+  const disabled = busy || toRunning || ahead.length === 0;
+  const label = toRunning
+    ? `Promote ${ENV_LABEL[from]} to ${ENV_LABEL[to]}, ${ENV_LABEL[to]} rolling out`
+    : ahead.length === 0
+      ? `Promote ${ENV_LABEL[from]} to ${ENV_LABEL[to]}, nothing ahead`
+      : `Promote ${ENV_LABEL[from]} to ${ENV_LABEL[to]}, ${ahead.length} ahead of ${ENV_LABEL[to]}`;
+
+  return (
+    <div className="flex items-center justify-center py-1 @4xl:px-1.5 @4xl:py-0">
+      <Button
+        variant="outline"
+        size="icon"
+        className="relative size-7"
+        aria-label={label}
+        title={label}
+        disabled={disabled}
+        onClick={() => onPromote(from, to, ahead)}
+      >
+        <span className="flex rotate-90 @4xl:rotate-0">
+          <ArrowRight className="size-3.5" />
+        </span>
+        {ahead.length > 0 && !toRunning && (
+          <span className="absolute -right-1.5 -top-1.5 flex size-4 items-center justify-center rounded-full bg-foreground text-[10px] font-medium tabular-nums text-background">
+            {ahead.length}
+          </span>
+        )}
+      </Button>
+    </div>
   );
 }
 
@@ -561,13 +804,29 @@ function EnvironmentCard({
 // Pieces
 // ---------------------------------------------------------------------------
 
-function CommitCell({ d }: { d: Deployment }) {
+function SubjectName({ subject, bare }: { subject: Subject; bare?: boolean }) {
+  const body = (
+    <span className="flex min-w-0 items-center gap-2">
+      {!bare && <Box className="size-4 shrink-0 text-muted-foreground" />}
+      <span className="truncate">{subject.name}</span>
+    </span>
+  );
+  const cls = "flex min-w-0 text-sm font-medium text-foreground underline-offset-2";
+  return subject.appId ? (
+    <Link href={`/apps/${subject.appId}`} className={cn(cls, "transition-colors hover:underline")}>
+      {body}
+    </Link>
+  ) : (
+    <span className={cls}>{body}</span>
+  );
+}
+
+function CommitLine({ d }: { d: Deployment }) {
   return (
-    <div className="min-w-0">
-      <div className="flex min-w-0 items-center gap-1.5 text-[13px]">
-        <GitCommitHorizontal className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="shrink-0 tabular-nums text-foreground">{shortSha(d.commitSha)}</span>
-        {d.commitMessage && <span className="truncate text-muted-foreground">{d.commitMessage}</span>}
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <div className="flex min-w-0 items-center gap-2">
+        <Pill className="shrink-0 tabular-nums">{shortSha(d.commitSha)}</Pill>
+        <span className="min-w-0 truncate text-sm text-muted-foreground">{d.commitMessage ?? "—"}</span>
       </div>
       {d.branch && (
         <div className="flex items-center gap-1.5 text-xs text-fg-subtle">
@@ -576,6 +835,69 @@ function CommitCell({ d }: { d: Deployment }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** The lane's stage line: the bar, then where it is — "4/6", "Failed at test", "Running build". */
+function PipelineLine({ d }: { d: Deployment }) {
+  const segs = segmentsOf(d);
+  const s = summarize(segs);
+  const tail = s.failedAt ? `Failed at ${s.failedAt}` : s.runningAt ? s.runningAt : `${s.passed}/${s.total}`;
+  return (
+    <div className="flex min-h-6 min-w-0 items-center gap-2">
+      <StageBar segments={segs} />
+      <span className={cn("max-w-[45%] shrink-0 truncate text-xs tabular-nums", s.failedAt ? "text-error" : "text-foreground")}>
+        {tail}
+      </span>
+    </div>
+  );
+}
+
+/** The history's Pipeline column: bar + n/N, opening the app's builds when there is one. */
+function PipelineCell({ d, subject }: { d: Deployment; subject: Subject }) {
+  const segs = segmentsOf(d);
+  const s = summarize(segs);
+  const body = (
+    <>
+      <StageBar segments={segs} className="w-20 flex-none" />
+      <span className={cn("text-xs tabular-nums", s.failedAt ? "text-error" : "text-foreground")}>
+        {s.passed}/{s.total}
+      </span>
+    </>
+  );
+  if (d.run && subject.appId) {
+    return (
+      <Link
+        href={`/apps/${subject.appId}/pipeline`}
+        aria-label={`${s.sentence}, open pipeline`}
+        title={s.sentence}
+        className="flex w-fit items-center gap-2 rounded-md px-1 py-0.5 -mx-1 hover:bg-muted/60"
+      >
+        {body}
+        <Workflow className="size-3 text-fg-subtle" />
+      </Link>
+    );
+  }
+  return (
+    <span className="flex w-fit items-center gap-2" title={s.sentence}>
+      {body}
+    </span>
+  );
+}
+
+function AuthorChip({ d }: { d: Deployment }) {
+  const author = d.author;
+  if (!author) {
+    return <span className="text-xs text-muted-foreground">{triggerLabel(d)}</span>;
+  }
+  return (
+    <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground" title={triggerLabel(d)}>
+      <Avatar size="sm" className="size-4">
+        {author.avatarUrl && <AvatarImage src={author.avatarUrl} alt="" />}
+        <AvatarFallback className="text-[8px]">{initials(author.name)}</AvatarFallback>
+      </Avatar>
+      <span className="truncate">{author.name}</span>
+    </span>
   );
 }
 
@@ -652,7 +974,7 @@ function Pagination({
                 key={p}
                 variant={p === page ? "outline" : "ghost"}
                 size="icon"
-                className="size-7 tabular-nums text-xs"
+                className="size-7 text-xs tabular-nums"
                 aria-current={p === page ? "page" : undefined}
                 onClick={() => onPage(p)}
               >

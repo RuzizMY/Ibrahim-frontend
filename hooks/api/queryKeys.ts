@@ -91,6 +91,7 @@ export const queryKeys = {
 
   alertRules: (args?: object) => wsKey("alert-rules", args),
   alerts: (args?: object) => wsKey("alerts", args),
+  calendar: (args: object) => wsKey("calendar", args),
 
   workflows: (args?: object) => wsKey("workflows", args),
   workflow: (id: string) => wsKey("workflows", id),
@@ -208,6 +209,7 @@ export const queryKeys = {
   applicationDomains: (id: string) => wsKey("applications", id, "domains"),
   applicationDomainDetect: (id: string, domain: string) => wsKey("applications", id, "domains", "detect", domain),
   applicationScaling: (id: string, envId?: string) => wsKey("applications", id, "scaling", envId),
+  applicationPower: (id: string, envId?: string) => wsKey("applications", id, "power", envId),
   // PLAN_6 A6 — app metrics and the workspace infrastructure rollup
   applicationMetrics: (id: string, args?: object) => wsKey("applications", id, "metrics", args),
   applicationsSummary: () => wsKey("applications-summary"),
@@ -357,6 +359,7 @@ export const queryKeys = {
   telemetryLogFields: () => wsKey("telemetry-log-fields"),
   telemetryLogFacets: (args?: object) => wsKey("telemetry-log-facets", args),
   telemetryLogSearch: (args?: object) => wsKey("telemetry-log-search", args),
+  telemetryLogHistogram: (args?: object) => wsKey("telemetry-log-histogram", args),
   telemetryTraces: (args?: object) => wsKey("telemetry-traces", args),
   telemetryTrace: (traceId: string) => wsKey("telemetry-traces", traceId),
   telemetryTraceLogs: (traceId: string, spanId?: string) =>

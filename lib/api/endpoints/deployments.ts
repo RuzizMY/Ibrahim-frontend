@@ -79,6 +79,13 @@ export interface CreateServiceInput {
 
 export type UpdateServiceInput = Partial<CreateServiceInput>;
 
+export interface DeploymentStage {
+  job: string;
+  name: string;
+  /** queued · running · success · error · canceled · skipped */
+  status: string;
+}
+
 export interface Deployment {
   id: string;
   serviceId: string;
@@ -91,6 +98,12 @@ export interface Deployment {
   branch?: string | null;
   commitMessage?: string | null;
   runNumber?: number | null;
+  /** the build behind it — absent for a rollback or a manual version */
+  run?: { id: string; status: string } | null;
+  /** every step of that build, in order (the stage bar); empty without one */
+  stages?: DeploymentStage[];
+  /** the commit author for a build, the user for a manual deploy */
+  author?: { name: string; avatarUrl: string | null } | null;
   status: DeploymentStatus;
   strategy: Strategy;
   triggeredBy: unknown;

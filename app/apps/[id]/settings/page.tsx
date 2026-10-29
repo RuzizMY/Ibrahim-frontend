@@ -2,7 +2,8 @@
 
 // Application settings — the build-side configuration that used to live only on
 // the standalone /pipelines page: where pushes go (read-only; set per environment) and extra branch rules, build concurrency, the webhook
-// URL, build-time secrets, and the destructive path (deleting the underlying CI
+// URL, build-time secrets, the per-environment stop/start switch, and the
+// destructive paths (deleting the application, and separately the underlying CI
 // project, which is NOT what removing the application does).
 //
 // Runtime environment variables are per-environment and stay under Environment;
@@ -41,7 +42,8 @@ import { ConfigImportDialog, type ImportedVar } from "@/components/apps/ConfigIm
 import { AdvancedSection } from "@/components/apps/AdvancedSection";
 import { StaticAssetsCard } from "@/components/apps/StaticAssetsCard";
 import { WebhookSetup } from "@/components/apps/WebhookSetup";
-import { useApplication, useUpdateApplication } from "@/hooks/api/useApplications";
+import { useApplication, useDeleteApplication, useUpdateApplication } from "@/hooks/api/useApplications";
+import { AppPowerCard } from "@/components/apps/AppPowerCard";
 import {
   useDeleteProject,
   useDeleteProjectSecret,
@@ -82,6 +84,7 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
   const updateAppM = useUpdateApplication();
   const updateProjectM = useUpdateProject();
   const deleteProjectM = useDeleteProject();
+  const deleteAppM = useDeleteApplication();
 
   // ── application identity ──
   const [name, setName] = useState("");
@@ -122,6 +125,7 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
   );
 
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmDeleteApp, setConfirmDeleteApp] = useState(false);
   const [confirmText, setConfirmText] = useState("");
 
   const saveApp = () =>
@@ -169,6 +173,16 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
     });
   };
 
+  const deleteApp = () =>
+    deleteAppM.mutate(id, {
+      onSuccess: () => {
+        toast.success("Application deleted");
+        setConfirmDeleteApp(false);
+        router.push("/apps");
+      },
+      onError: (err) => toast.error(isApiError(err) ? err.message : "Delete failed"),
+    });
+
   return (
     <div className="@container mx-auto w-full max-w-7xl space-y-5 p-4 lg:p-6">
       <Link
@@ -214,6 +228,8 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
               </Button>
             </div>
           </Frame>
+
+          {app && <AppPowerCard appId={id} appName={app.name} environments={app.environments ?? []} />}
 
           {!projectId ? (
             <Frame crumbs={[app?.name ?? "application", "settings", "build"]}>
@@ -419,30 +435,90 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
                 <StaticAssetsCard projectId={projectId} />
               </AdvancedSection>
 
-              <Frame crumbs={[app?.name ?? "application", "settings", "danger zone"]}>
+            </>
+          )}
+
+          <Frame crumbs={[app?.name ?? "application", "settings", "danger zone"]} bodyClassName="space-y-5">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <SectionTitle title="Delete the application" icon={<TriangleAlert className="text-error" />}>
+                Removes this application, its environments and their settings from Ibrahim. What is already
+                running keeps running — stop each environment first if it should go offline too. The pipeline
+                and deploy service are kept and can be adopted again.
+              </SectionTitle>
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-error hover:bg-error/12 hover:text-error"
+                onClick={() => {
+                  setConfirmText("");
+                  setConfirmDeleteApp(true);
+                }}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete application
+              </Button>
+            </div>
+            {projectId && (
+              <div className="flex flex-wrap items-end justify-between gap-3 border-t border-border pt-5">
                 <SectionTitle title="Delete the pipeline" icon={<TriangleAlert className="text-error" />}>
                   Removing the application keeps its pipeline. This deletes the pipeline itself — its build history
                   and configuration go with it, and this application stops being able to build.
                 </SectionTitle>
-                <div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="text-error hover:bg-error/12 hover:text-error"
-                    onClick={() => {
-                      setConfirmText("");
-                      setConfirmDelete(true);
-                    }}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Delete pipeline
-                  </Button>
-                </div>
-              </Frame>
-            </>
-          )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-error hover:bg-error/12 hover:text-error"
+                  onClick={() => {
+                    setConfirmText("");
+                    setConfirmDelete(true);
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete pipeline
+                </Button>
+              </div>
+            )}
+          </Frame>
         </div>
       </QueryState>
+
+      <Dialog open={confirmDeleteApp} onOpenChange={(open) => !open && setConfirmDeleteApp(false)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete “{app?.name}”?</DialogTitle>
+            <DialogDescription>
+              This removes the application, its environments, scaling and domain settings from Ibrahim. It cannot be
+              undone. Running instances are not stopped by this.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5">
+            <Label className={lbl}>
+              Type <span className="text-foreground">{app?.name}</span> to confirm
+            </Label>
+            <Input
+              value={confirmText}
+              autoComplete="off"
+              className="text-sm"
+              onChange={(e) => setConfirmText(e.target.value)}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setConfirmDeleteApp(false)}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-error hover:bg-error/12 hover:text-error"
+              disabled={!app || confirmText !== app.name || deleteAppM.isPending}
+              onClick={deleteApp}
+            >
+              {deleteAppM.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+              Delete application
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={confirmDelete} onOpenChange={(open) => !open && setConfirmDelete(false)}>
         <DialogContent>

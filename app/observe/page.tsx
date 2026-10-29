@@ -3,7 +3,6 @@
 import { useState, useMemo, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Area, ComposedChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
   Plus,
   Activity,
@@ -15,13 +14,11 @@ import {
   RadioTower,
   BrainCircuit,
   Search,
-  ArrowUpRight,
   Clock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { chartAxis, chartGrid, chartLine, chartTooltip } from "@/lib/chart-theme";
 import { useServiceSummaries, useServices } from "@/hooks/api/useObserve";
 import { QueryState } from "@/components/api/QueryState";
 import { EmptyState, FramePanel, SortHead, StatusPill, useSort, type Status } from "@/components/ops";
@@ -151,7 +148,6 @@ const SORT: Record<SortKey, (s: ServiceDef) => string | number | null> = {
 const WINDOWS: ObserveRange[] = ["1h", "24h", "7d"];
 const ALL_TEAMS = "__all";
 
-const pct = (n: number) => `${n.toFixed(n >= 99.95 || n === 0 ? 0 : n >= 99 ? 2 : 1)}%`;
 const signedPct = (n: number) => `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(1)}%`;
 const ms = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(2)}s` : `${Math.round(n)}ms`);
 const initials = (team: string) =>
@@ -175,7 +171,6 @@ export default function ObservePage() {
   const [teamFilter, setTeamFilter] = useState<string>(ALL_TEAMS);
   const [statusFilter, setStatusFilter] = useState<"all" | ServiceStatus>("all");
   const [range, setRange] = useState<ObserveRange>("24h");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
 
   const q = useServices();
@@ -226,7 +221,6 @@ export default function ObservePage() {
   );
 
   const { sorted, sort, toggle } = useSort(filtered, SORT, { key: "status", dir: "asc" });
-  const selected = sorted.find((s) => s.id === selectedId) ?? sorted[0] ?? null;
 
   const totals = useMemo(
     () => ({
@@ -361,7 +355,7 @@ export default function ObservePage() {
             </div>
           </div>
 
-          {/* ── Body: table + selected service ── */}
+          {/* ── Body ── */}
           <QueryState
             isLoading={q.isLoading}
             isError={q.isError}
@@ -382,14 +376,13 @@ export default function ObservePage() {
                 />
               </div>
             ) : (
-              <div className="grid grid-cols-1 divide-y divide-border lg:h-[500px] lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:divide-x lg:divide-y-0 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-                <section className="flex max-h-[440px] min-h-0 min-w-0 flex-col overflow-auto lg:max-h-none">
-                  <table className="w-full min-w-[620px] table-fixed border-separate border-spacing-0 text-sm">
+              <div className="max-h-[640px] overflow-auto">
+                  <table className="w-full min-w-[760px] table-fixed border-separate border-spacing-0 text-sm">
                     <colgroup>
                       <col />
-                      <col className="w-14" />
+                      <col className="w-20" />
+                      <col className="w-[200px]" />
                       <col className="w-[120px]" />
-                      <col className="w-[104px]" />
                       <col className="w-20" />
                       <col className="w-[100px]" />
                     </colgroup>
@@ -405,18 +398,10 @@ export default function ObservePage() {
                     </thead>
                     <tbody>
                       {sorted.map((svc) => (
-                        <ServiceRow
-                          key={svc.id}
-                          svc={svc}
-                          selected={svc.id === selected?.id}
-                          onSelect={() => setSelectedId(svc.id)}
-                        />
+                        <ServiceRow key={svc.id} svc={svc} />
                       ))}
                     </tbody>
                   </table>
-                </section>
-
-                {selected && <SelectedService svc={selected} range={range} counts={counts} />}
               </div>
             )}
           </QueryState>
@@ -464,17 +449,15 @@ export default function ObservePage() {
 
 // ─── Service row ──────────────────────────────────────────────────────────────
 
-function ServiceRow({ svc, selected, onSelect }: { svc: ServiceDef; selected: boolean; onSelect: () => void }) {
+function ServiceRow({ svc }: { svc: ServiceDef }) {
   const router = useRouter();
   const href = `/observe/${svc.id}`;
   const p95Over = svc.live != null && svc.live.p95 > svc.sloP95;
 
   return (
     <tr
-      data-linked={selected || undefined}
-      aria-selected={selected}
-      className="cursor-pointer transition-colors hover:bg-muted/50 data-[linked]:bg-muted/50 [&>td]:border-b [&>td]:border-border [&>td]:px-2 [&>td]:py-1.5 [&>td]:align-middle [&>td:first-child]:pl-4 [&>td:last-child]:pr-4 [&:last-child>td]:border-b-0"
-      onClick={onSelect}
+      className="cursor-pointer transition-colors hover:bg-muted/50 [&>td]:border-b [&>td]:border-border [&>td]:px-2 [&>td]:py-1.5 [&>td]:align-middle [&>td:first-child]:pl-4 [&>td:last-child]:pr-4 [&:last-child>td]:border-b-0"
+      onClick={() => router.push(href)}
       onKeyDown={(e) => e.key === "Enter" && router.push(href)}
       tabIndex={0}
     >
@@ -536,150 +519,5 @@ function ServiceRow({ svc, selected, onSelect }: { svc: ServiceDef; selected: bo
         </StatusPill>
       </td>
     </tr>
-  );
-}
-
-// ─── Selected service ─────────────────────────────────────────────────────────
-
-const timeLabel = (iso: string, range: ObserveRange) =>
-  range === "7d"
-    ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" })
-    : new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-
-function SelectedService({
-  svc,
-  range,
-  counts,
-}: {
-  svc: ServiceDef;
-  range: ObserveRange;
-  counts: { healthy: number; degraded: number; critical: number };
-}) {
-  const live = svc.live;
-  const points = useMemo(() => {
-    const out: { time: string; running: number }[] = [];
-    for (let i = 0, up = 0; i < (live?.buckets?.length ?? 0); i++) {
-      if (live!.buckets![i].up) up += 1;
-      out.push({ time: live!.buckets![i].time, running: (up / (i + 1)) * 100 });
-    }
-    return out;
-  }, [live]);
-
-  const lowest = Math.min(...points.map((p) => p.running), svc.sloUptime);
-  const floor = Math.max(0, Math.floor(lowest - Math.max(0.5, (100 - lowest) * 0.5)));
-  const below = live != null && live.uptime < svc.sloUptime;
-  const color = below ? "var(--error)" : "var(--ok)";
-
-  const stats: { label: string; value: string; target: string; bad: boolean }[] = live
-    ? [
-        { label: "Uptime", value: pct(live.uptime), target: `${svc.sloUptime}%`, bad: below },
-        {
-          label: "Error rate",
-          value: `${live.errorRate.toFixed(2)}%`,
-          target: `${svc.sloErrorRate}%`,
-          bad: live.errorRate > svc.sloErrorRate,
-        },
-        { label: "p95 latency", value: ms(live.p95), target: ms(svc.sloP95), bad: live.p95 > svc.sloP95 },
-      ]
-    : [];
-
-  return (
-    <section className="flex min-h-[440px] min-w-0 flex-col gap-4 p-4 lg:min-h-0">
-      <div className="flex min-w-0 items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="text-sm font-semibold">Uptime vs objective</h2>
-          <p className="flex h-4 min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-            <span className="min-w-0 truncate">{svc.name}</span>
-            {svc.budgetLeft != null && (
-              <>
-                <Dot />
-                <span className={cn("shrink-0 font-medium tabular-nums", svc.budgetLeft < 0 ? "text-error" : "text-ok")}>
-                  {signedPct(svc.budgetLeft)}
-                </span>
-              </>
-            )}
-            <Dot className="max-sm:hidden" />
-            <span className="shrink-0 tabular-nums max-sm:hidden">
-              {svc.sloUptime}% over {range}
-            </span>
-          </p>
-        </div>
-        <Button variant="outline" size="sm" render={<Link href={`/observe/${svc.id}`} />}>
-          Details
-          <ArrowUpRight className="size-3.5" />
-        </Button>
-      </div>
-
-      {stats.length > 0 && (
-        <div className="grid grid-cols-3 gap-3">
-          {stats.map((s) => (
-            <div key={s.label} className="min-w-0">
-              <p className="truncate text-xs text-muted-foreground">{s.label}</p>
-              <p className={cn("mt-0.5 text-lg font-semibold tabular-nums", s.bad ? "text-error" : "text-foreground")}>
-                {s.value}
-              </p>
-              <p className="truncate text-xs tabular-nums text-muted-foreground">target {s.target}</p>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <div className="relative min-h-56 flex-1">
-        {points.length < 2 ? (
-          <div className="absolute inset-0 flex items-center justify-center rounded-lg border border-dashed border-border text-xs text-muted-foreground">
-            {live == null ? "Loading…" : "No whole interval measured in this window yet"}
-          </div>
-        ) : (
-          <div className="absolute inset-0">
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={points} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
-                <defs>
-                  <linearGradient id={`spark-${svc.id}`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={color} stopOpacity={0.24} />
-                    <stop offset="100%" stopColor={color} stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid {...chartGrid} />
-                <XAxis {...chartAxis} dataKey="time" tickFormatter={(t: string) => timeLabel(t, range)} minTickGap={48} />
-                <YAxis {...chartAxis} domain={[floor, 100]} tickFormatter={(v: number) => `${v}%`} tickCount={3} width={44} />
-                <Tooltip
-                  {...chartTooltip}
-                  cursor={{ stroke: "var(--border)" }}
-                  labelFormatter={(t) => new Date(String(t)).toLocaleString()}
-                  formatter={(v) => [pct(Number(v)), "Running uptime"]}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="running"
-                  stroke={color}
-                  fill={`url(#spark-${svc.id})`}
-                  baseValue={floor}
-                  {...chartLine}
-                  strokeWidth={2}
-                  isAnimationActive={false}
-                />
-                <ReferenceLine y={svc.sloUptime} stroke="var(--fg-subtle)" strokeDasharray="4 4" strokeWidth={1.5} />
-              </ComposedChart>
-            </ResponsiveContainer>
-          </div>
-        )}
-      </div>
-
-      <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
-        {(
-          [
-            ["Healthy", "bg-ok", counts.healthy],
-            ["Degraded", "bg-warn", counts.degraded],
-            ["Critical", "bg-error", counts.critical],
-          ] as const
-        ).map(([label, bg, n]) => (
-          <li key={label} className="flex items-center gap-1.5">
-            <span className={cn("size-2 rounded-full", bg)} />
-            {label}
-            <span className="font-medium tabular-nums text-foreground">{n}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
