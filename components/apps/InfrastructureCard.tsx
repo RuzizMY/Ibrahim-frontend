@@ -2,13 +2,12 @@
 
 // PLAN_6 A6 §20 — the infrastructure summary.
 //
-// One card over what the K3 fleet views and the agent registry already collect:
+// One strip over what the K3 fleet views and the agent registry already collect:
 // clusters, nodes, utilization, applications, deploys. Every number clicks
 // through to the existing depth — this is a front door, not a second dashboard.
 
-import Link from "next/link";
 import { Boxes, Layers, Rocket, Server } from "lucide-react";
-import { KpiRow, KpiTile, PanelHeader, type Status } from "@/components/ops";
+import { HealthStrip, type HealthTone } from "@/components/ops";
 import { useInfrastructureSummary } from "@/hooks/api/useApplications";
 
 export function InfrastructureCard() {
@@ -20,92 +19,73 @@ export function InfrastructureCard() {
 
   const pct = (value: number | null): string => (value === null ? "—" : `${value}%`);
 
-  // Each tile is washed in what its number says. "info" is the quiet answer —
+  // Each value is coloured by what it says. "neutral" is the quiet answer —
   // nothing deployed, nothing connected, nothing reporting — which is not "ok".
-  const appsTone: Status =
-    data.applications.failed > 0 ? "warn" : data.applications.total > 0 ? "ok" : "info";
-  const deploysTone: Status =
-    data.deployments.failed24h > 0 ? "warn" : data.deployments.last24h > 0 ? "ok" : "info";
-  const clustersTone: Status =
-    data.clusters.total === 0 ? "info" : data.clusters.connected < data.clusters.total ? "warn" : "ok";
-  const peak = Math.max(data.utilization.cpuPct ?? -1, data.utilization.memoryPct ?? -1);
-  const utilTone: Status = peak < 0 ? "info" : peak >= 90 ? "error" : peak >= 75 ? "warn" : "ok";
+  const { applications: apps, deployments: deploys, clusters, nodes, utilization } = data;
+  const appsTone: HealthTone = apps.failed > 0 ? "error" : apps.deploying > 0 ? "info" : apps.total > 0 ? "ok" : "neutral";
+  const deploysTone: HealthTone = deploys.failed24h > 0 ? "warn" : deploys.last24h > 0 ? "ok" : "neutral";
+  const clustersTone: HealthTone =
+    clusters.total === 0 ? "neutral" : clusters.connected < clusters.total ? "warn" : "ok";
+  const peak = Math.max(utilization.cpuPct ?? -1, utilization.memoryPct ?? -1);
+  const utilTone: HealthTone = peak < 0 ? "neutral" : peak >= 90 ? "error" : peak >= 75 ? "warn" : "ok";
+
+  const problems = [
+    apps.failed > 0 && `${apps.failed} ${apps.failed === 1 ? "application" : "applications"} failed`,
+    deploys.failed24h > 0 && `${deploys.failed24h} failed ${deploys.failed24h === 1 ? "deploy" : "deploys"} today`,
+    clusters.connected < clusters.total && `${clusters.total - clusters.connected} cluster unreachable`,
+    nodes.offline > 0 && `${nodes.offline} agents offline`,
+  ].filter(Boolean) as string[];
 
   return (
-    <section className="space-y-2.5">
-      <PanelHeader title="Infrastructure" meta="what everything is running on" className="px-0.5" />
-      <KpiRow>
-        <Stat
-          icon={Layers}
-          href="/apps"
-          label="Applications"
-          value={String(data.applications.total)}
-          detail={`${data.applications.healthy} running · ${data.applications.failed} failed`}
-          tone={appsTone}
-        />
-        <Stat
-          icon={Rocket}
-          href="/apps?tab=activity"
-          label="Deploys today"
-          value={String(data.deployments.last24h)}
-          detail={
-            data.deployments.failed24h > 0 ? `${data.deployments.failed24h} failed` : "all healthy so far"
-          }
-          tone={deploysTone}
-        />
-        <Stat
-          icon={Boxes}
-          href="/kubernetes"
-          label="Clusters"
-          value={`${data.clusters.connected}/${data.clusters.total}`}
-          detail={`${data.clusters.nodesReady}/${data.clusters.nodes} nodes · ${data.clusters.pods} pods`}
-          tone={clustersTone}
-        />
-        <Stat
-          icon={Server}
-          href="/infrastructure"
-          label="Utilization"
-          value={pct(data.utilization.cpuPct)}
-          detail={`memory ${pct(data.utilization.memoryPct)} · ${data.nodes.online}/${data.nodes.total} agents online`}
-          tone={utilTone}
-        />
-      </KpiRow>
-    </section>
-  );
-}
-
-function Stat({
-  icon: Icon,
-  href,
-  label,
-  value,
-  detail,
-  tone,
-}: {
-  icon: typeof Boxes;
-  href: string;
-  label: string;
-  value: string;
-  detail: string;
-  tone: Status;
-}) {
-  return (
-    <Link
-      href={href}
-      className="group block rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-    >
-      <KpiTile
-        className="h-full transition-colors duration-200"
-        status={tone}
-        label={
-          <span className="inline-flex items-center gap-1.5">
-            <Icon className="size-3.5" />
-            {label}
-          </span>
-        }
-        value={value}
-        hint={detail}
-      />
-    </Link>
+    <HealthStrip
+      title="Infrastructure"
+      meta="what everything is running on"
+      sentence={problems.length ? `Needs a look: ${problems.join(" · ")}.` : "Everything this workspace runs on is reporting healthy."}
+      cells={[
+        {
+          icon: <Layers />,
+          href: "/apps",
+          label: "Applications",
+          value: apps.total,
+          tone: appsTone,
+          chip: apps.failed > 0 ? `${apps.failed} failed` : `${apps.healthy} running`,
+          note:
+            apps.failed > 0
+              ? `${apps.healthy} running · ${apps.neverDeployed} not deployed`
+              : `${apps.deploying} deploying · ${apps.neverDeployed} not deployed`,
+        },
+        {
+          icon: <Rocket />,
+          href: "/apps?tab=activity",
+          label: "Deploys today",
+          value: deploys.last24h,
+          tone: deploysTone,
+          chip: deploys.failed24h > 0 ? `${deploys.failed24h} failed` : deploys.last24h > 0 ? "all healthy" : null,
+          note: deploys.last24h > 0 ? "in the last 24 hours" : "nothing shipped in 24 hours",
+        },
+        {
+          icon: <Boxes />,
+          href: "/kubernetes",
+          label: "Clusters",
+          value: clusters.connected,
+          unit: `/ ${clusters.total}`,
+          tone: clustersTone,
+          chip: clusters.total > 0 ? `${clusters.nodesReady}/${clusters.nodes} nodes` : null,
+          chipTone: clusters.nodesReady < clusters.nodes ? "warn" : "neutral",
+          note: clusters.total > 0 ? `${clusters.pods} pods` : "none connected",
+        },
+        {
+          icon: <Server />,
+          href: "/infrastructure",
+          label: "Utilization",
+          value: pct(utilization.cpuPct),
+          unit: utilization.cpuPct != null ? "cpu" : undefined,
+          tone: utilTone,
+          chip: `memory ${pct(utilization.memoryPct)}`,
+          chipTone: (utilization.memoryPct ?? 0) >= 90 ? "error" : (utilization.memoryPct ?? 0) >= 75 ? "warn" : "neutral",
+          note: `${nodes.online}/${nodes.total} agents online`,
+        },
+      ]}
+    />
   );
 }

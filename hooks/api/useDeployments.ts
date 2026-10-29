@@ -6,9 +6,10 @@ import { api } from "@/lib/api";
 import type {
   CreateServiceInput,
   CreateTargetInput,
+  Deployment,
   UpdateServiceInput,
 } from "@/lib/api/endpoints/deployments";
-import type { DeploymentStatus, Environment, ListQuery } from "@/lib/api/types";
+import type { DeploymentStatus, Environment, ListQuery, Page } from "@/lib/api/types";
 import { queryKeys } from "./queryKeys";
 
 export function useDeployTargets(args?: ListQuery) {
@@ -114,10 +115,14 @@ export function useTriggerDeploy() {
 
 export function useDeployments(
   args?: ListQuery & { serviceId?: string; environment?: Environment; status?: DeploymentStatus },
+  /** a function decides from the last page — e.g. poll only while something is running */
+  opts?: { refetchMs?: number | false | ((page: Page<Deployment> | undefined) => number | false) },
 ) {
+  const refetchMs = opts?.refetchMs ?? false;
   return useQuery({
     queryKey: queryKeys.deployments(args),
     queryFn: () => api.deployments.list(args),
+    refetchInterval: typeof refetchMs === "function" ? (q) => refetchMs(q.state.data) : refetchMs,
   });
 }
 

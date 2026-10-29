@@ -35,7 +35,8 @@ import {
   StatusBadge,
   useWorkspaceSlug,
 } from "@/components/k8s/shared";
-import { Eyebrow, Frame, KpiRow, KpiTile, Meta } from "@/components/ops";
+import { Eyebrow, Frame, Meta } from "@/components/ops";
+import { ClusterHealthStrip } from "@/components/k8s/ClusterHealthStrip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -331,37 +332,7 @@ export default function ClusterDetailPage() {
         </TabsList>
 
         <TabsContent value="overview" className="space-y-3 pt-3">
-          <KpiRow>
-            <KpiTile
-              label="Nodes ready"
-              status={latest ? (latest.nodeReady < latest.nodeCount ? "warn" : "ok") : undefined}
-              value={latest ? latest.nodeReady : "—"}
-              unit={latest ? `/ ${latest.nodeCount}` : undefined}
-              hint={latest?.nodeVersions.join(", ")}
-            />
-            <KpiTile
-              label="Pods"
-              status={latest ? (latest.podFailed > 0 ? "error" : latest.podPending > 0 ? "warn" : "ok") : undefined}
-              value={latest?.podCount ?? "—"}
-              hint={
-                latest
-                  ? `${latest.podRunning} running · ${latest.podPending} pending · ${latest.podFailed} failed`
-                  : undefined
-              }
-            />
-            <KpiTile
-              label="Capacity"
-              value={latest ? Math.round(latest.capacity.cpuCores ?? 0) : "—"}
-              unit={latest ? "cores" : undefined}
-              hint={formatBytes(latest?.capacity.memoryBytes)}
-            />
-            <KpiTile
-              label="API latency"
-              value={latest?.apiLatencyMs != null ? Math.round(latest.apiLatencyMs) : "—"}
-              unit={latest?.apiLatencyMs != null ? "ms" : undefined}
-              hint={latest ? `checked ${relTime(latest.checkedAt)} ago` : undefined}
-            />
-          </KpiRow>
+          <ClusterHealthStrip latest={latest} history={health.data?.items ?? []} />
 
           {latest && latest.nodeVersions.length > 1 && (
             <Notice>Kubelet version skew across nodes: {latest.nodeVersions.join(", ")}</Notice>

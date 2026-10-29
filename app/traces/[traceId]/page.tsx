@@ -13,7 +13,8 @@ import { AlertTriangle, ArrowLeft, Inbox, RefreshCw } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
-import { Eyebrow, Frame, KpiRow, KpiTile, Meta, Pill, StatusPill } from "@/components/ops";
+import { Eyebrow, Frame, Meta, Pill, StatusPill } from "@/components/ops";
+import { TraceHealthStrip } from "@/components/telemetry/TraceHealthStrip";
 import { SpanDetail, severityTone } from "@/components/telemetry/SpanDetail";
 import { TraceWaterfall, formatDuration, serviceColour } from "@/components/telemetry/TraceWaterfall";
 import { Button } from "@/components/ui/button";
@@ -88,17 +89,7 @@ export default function TraceDetailPage() {
       >
         {trace.data && (
           <>
-            <KpiRow className="md:grid-cols-5">
-              <KpiTile label="Duration" value={formatDuration(trace.data.durationMs)} />
-              <KpiTile label="Spans" value={trace.data.spanCount} />
-              <KpiTile
-                label="Errors"
-                value={trace.data.errorCount}
-                status={trace.data.errorCount > 0 ? "error" : "ok"}
-              />
-              <KpiTile label="Services" value={trace.data.services.length} />
-              <KpiTile label="Started" value={trace.data.startTime.slice(11, 23)} unit="UTC" />
-            </KpiRow>
+            <TraceHealthStrip trace={trace.data} />
 
             <div className="flex flex-wrap gap-1.5">
               {trace.data.services.map((s) => (

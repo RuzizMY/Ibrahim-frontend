@@ -29,7 +29,7 @@ import {
 import { toast } from "@/components/api/toast";
 import { AppTable } from "@/components/apps/AppTable";
 import { InfrastructureCard } from "@/components/apps/InfrastructureCard";
-import { DeploymentsTab } from "@/components/deployments/panels";
+import { DeployActivity } from "@/components/deployments/DeployActivity";
 import { InfrastructurePanel } from "@/components/deployments/InfrastructurePanel";
 import {
   useAdoptApplication,
@@ -143,7 +143,7 @@ export default function ApplicationsPage() {
         </TabsContent>
 
         <TabsContent value="activity">
-          <DeploymentsTab />
+          <DeployActivity />
         </TabsContent>
 
         <TabsContent value="apps" className="space-y-3">

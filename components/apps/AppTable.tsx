@@ -91,11 +91,11 @@ export function AppTable({ apps, onDelete }: { apps: Application[]; onDelete?: (
         <thead>
           <tr>
             <SortHead label="Application" sortKey="name" sort={sort} onSort={toggle} className="w-[30%]" />
+            <SortHead label="Status" sortKey="status" sort={sort} onSort={toggle} />
             <SortHead label="Source" sortKey="source" sort={sort} onSort={toggle} />
             <SortHead label="Environment" sortKey="env" sort={sort} onSort={toggle} />
             <SortHead label="Version" sortKey="version" sort={sort} onSort={toggle} />
             <SortHead label="Last deployed" sortKey="deployed" sort={sort} onSort={toggle} />
-            <SortHead label="Status" sortKey="status" sort={sort} onSort={toggle} />
             <th className="w-10 border-b border-border" aria-label="Actions" />
           </tr>
         </thead>
@@ -137,6 +137,12 @@ function AppRow({ app, onDelete }: { app: Application; onDelete?: (app: Applicat
         </div>
       </td>
       <td>
+        <StatusPill status={status.tone} className="w-[92px] justify-center">
+          {app.status === "deploying" && <StatusDot status="deploy" pulse />}
+          {status.label}
+        </StatusPill>
+      </td>
+      <td>
         <TwoLine
           className="max-w-[240px]"
           primary={source ?? <span className="text-fg-subtle">—</span>}
@@ -172,12 +178,6 @@ function AppRow({ app, onDelete }: { app: Application; onDelete?: (app: Applicat
             })
           }
         />
-      </td>
-      <td>
-        <StatusPill status={status.tone} className="w-[92px] justify-center">
-          {app.status === "deploying" && <StatusDot status="deploy" pulse />}
-          {status.label}
-        </StatusPill>
       </td>
       <td className="!pl-0 text-right" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
         {onDelete && (

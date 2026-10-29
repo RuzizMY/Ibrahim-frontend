@@ -1,7 +1,7 @@
 // Observability hooks: monitored services, overview, topology.
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type {
   CreateMonitoredServiceInput,
@@ -36,6 +36,19 @@ export function useServiceSummary(id: string | null | undefined, args?: { range?
     queryKey: queryKeys.services({ id, summary: true, range: args?.range }),
     queryFn: () => api.observe.services.summary(id!, args),
     enabled: !!id,
+  });
+}
+
+/**
+ * The same rollup for a list of services — one query each, keyed exactly like
+ * `useServiceSummary`, so opening a service reuses the list's answer.
+ */
+export function useServiceSummaries(ids: string[], args?: { range?: ObserveRange }) {
+  return useQueries({
+    queries: ids.map((id) => ({
+      queryKey: queryKeys.services({ id, summary: true, range: args?.range }),
+      queryFn: () => api.observe.services.summary(id, args),
+    })),
   });
 }
 
