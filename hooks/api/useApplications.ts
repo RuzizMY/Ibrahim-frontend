@@ -577,6 +577,17 @@ export function useAppChanges(
   });
 }
 
+/** A commit's diff, or `base`...`sha`. Commits are immutable, so it never goes stale. */
+export function useAppCommitDiff(id: string | null | undefined, sha: string | null | undefined, base?: string | null) {
+  return useQuery({
+    queryKey: queryKeys.applicationCommitDiff(id ?? "", sha ?? "", base),
+    queryFn: () => api.applications.commitDiff(id!, sha!, base ?? undefined),
+    enabled: !!id && !!sha,
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
 export function useAppApprovals(id: string | null | undefined, limit?: number) {
   return useQuery({
     queryKey: queryKeys.applicationApprovals(id ?? "", limit),

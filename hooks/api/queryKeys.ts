@@ -216,6 +216,8 @@ export const queryKeys = {
   // PLAN_6 A7 — pipeline builder, template switch preview, changes, approvals
   applicationPipeline: (id: string, envId?: string) => wsKey("applications", id, "pipeline", envId),
   applicationChanges: (id: string, args?: object) => wsKey("applications", id, "changes", args),
+  applicationCommitDiff: (id: string, sha: string, base?: string | null) =>
+    wsKey("applications", id, "commit-diff", sha, base ?? null),
   applicationApprovals: (id: string, limit?: number) => wsKey("applications", id, "approvals", limit),
   adoptable: () => wsKey("applications-adoptable"),
   /** PLAN_13 S0 — the runtime catalog; a property of the drivers, so it is served */

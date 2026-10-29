@@ -3,17 +3,20 @@
 // PLAN_6 A7 §12 — "Latest changes".
 //
 // The one Git surface a non-DevOps user needs: what changed, who changed it, and
-// whether it made it out. Branches, diffs and pull requests stay under Advanced;
-// this list answers "is my change live yet" and nothing else.
+// whether it made it out. A row opens its diff (CommitDiffSheet) — the commit by
+// itself, or against what is live, which is the question "Deploy this" asks.
 
-import { GitBranch, GitCommit, Rocket, ScrollText } from "lucide-react";
+import { FileDiff, GitBranch, GitCommit, Rocket, ScrollText } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { AppEnvironment } from "@/lib/api/endpoints/applications";
 import { Meta, Pill, StatusPill, Widget, statusBgClass, statusTone } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { useAppChanges } from "@/hooks/api/useApplications";
+import type { AppChange } from "@/lib/api/endpoints/applications";
+import { CommitDiffSheet, type LiveRelation } from "./CommitDiffSheet";
 import { cn } from "@/lib/utils";
 
 const STAGE_TONE: Record<string, string> = {
@@ -65,6 +68,17 @@ export function LatestChanges({
   const items = query.data?.items ?? [];
   const listedBranch = query.data?.branch ?? null;
   const environment = environments?.find((e) => e.id === environmentId) ?? null;
+  const [viewing, setViewing] = useState<{ change: AppChange; mode: "commit" | "live" } | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+
+  // newest first; a live commit not in the listed page is older than all of it
+  const liveIndex = liveSha ? items.findIndex((c) => c.sha === liveSha) : -1;
+  const relationOf = (index: number): LiveRelation =>
+    !liveSha ? null : index === liveIndex ? "live" : liveIndex === -1 || index < liveIndex ? "newer" : "older";
+  const openDiff = (change: AppChange, mode: "commit" | "live") => {
+    setViewing({ change, mode });
+    setSheetOpen(true);
+  };
 
   return (
     <Widget title="Latest changes" icon={<GitCommit />} meta={items.length > 0 ? `${items.length} commits` : undefined}>
@@ -122,13 +136,20 @@ export function LatestChanges({
           className="py-8"
         >
           <ul className="-mx-1">
-            {items.map((change) => (
+            {items.map((change, index) => (
               <li
                 key={change.sha}
                 className="flex min-h-[52px] flex-wrap items-center justify-between gap-3 border-b border-border px-1 py-2 last:border-b-0"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] text-foreground">{change.message.split("\n")[0]}</p>
+                  <button
+                    type="button"
+                    onClick={() => openDiff(change, "commit")}
+                    className="block max-w-full truncate text-left text-[13px] text-foreground hover:underline"
+                    title="See what this commit changed"
+                  >
+                    {change.message.split("\n")[0]}
+                  </button>
                   <Meta
                     className="block truncate"
                     parts={[change.shortSha, change.author, change.at ? relative(change.at) : null]}
@@ -162,6 +183,15 @@ export function LatestChanges({
                       </Pill>
                     )
                   )}
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => openDiff(change, relationOf(index) === "newer" ? "live" : "commit")}
+                    title={relationOf(index) === "newer" ? "What deploying this adds over live" : "What this commit changed"}
+                  >
+                    <FileDiff className="size-3.5" />
+                    Changes
+                  </Button>
                   {change.run && (
                     <Button variant="ghost" size="xs" render={<Link href={`/apps/${appId}/logs?runId=${change.run.id}`} />}>
                       <ScrollText className="size-3.5" />
@@ -179,6 +209,16 @@ export function LatestChanges({
             ))}
           </ul>
         </QueryState>
+        <CommitDiffSheet
+          key={viewing ? `${viewing.change.sha}:${viewing.mode}` : "none"}
+          appId={appId}
+          change={viewing?.change ?? null}
+          liveSha={liveSha}
+          relation={viewing ? relationOf(items.findIndex((c) => c.sha === viewing.change.sha)) : null}
+          initialMode={viewing?.mode}
+          open={sheetOpen}
+          onOpenChange={setSheetOpen}
+        />
     </Widget>
   );
 }

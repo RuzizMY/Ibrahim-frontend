@@ -1031,8 +1031,36 @@ export interface AppChange {
   author: string;
   authorAvatar: string | null;
   at: string | null;
+  /** the provider's page for the commit, "" when it did not say */
+  url: string;
   run: { id: string; number: number; status: string; stages: { name: string; status: string }[] } | null;
   deployed: boolean;
+}
+
+export interface CommitDiffFile {
+  path: string;
+  /** the path before a rename */
+  previousPath: string | null;
+  status: "added" | "removed" | "modified" | "renamed";
+  additions: number | null;
+  deletions: number | null;
+  /** unified hunks from the first `@@`; null — `omitted` says why */
+  patch: string | null;
+  /** null with a null patch: renamed or mode-only, nothing to draw */
+  omitted: "too_large" | "binary" | "budget" | null;
+}
+
+/** One commit against its parent, or `base`...`head` (merge-base) when `base` is set. */
+export interface CommitDiff {
+  base: string | null;
+  head: string;
+  /** the provider's own page for this diff, "" when not reported */
+  url: string;
+  /** commits in base...head; null for a single commit */
+  commits: number | null;
+  files: CommitDiffFile[];
+  /** more files changed than are listed */
+  truncated: boolean;
 }
 
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "consumed" | "expired";
@@ -1183,6 +1211,9 @@ export const applications = {
   /** A7 §12 — commits on the environment's branch with their pipeline stages. */
   changes: (id: string, query?: { environmentId?: string; limit?: number; branch?: string }) =>
     get<{ branch?: string | null; items: AppChange[] }>(`/applications/${id}/changes`, { query }),
+  /** What one commit changed — or, with `base`, everything between `base` and it. */
+  commitDiff: (id: string, sha: string, base?: string) =>
+    get<CommitDiff>(`/applications/${id}/commits/${sha}/diff`, { query: base ? { base } : undefined }),
   /** A7 §11 — release approvals for gated environments. */
   approvals: {
     list: (id: string, limit?: number) =>

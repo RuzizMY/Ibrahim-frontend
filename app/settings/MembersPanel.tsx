@@ -4,7 +4,8 @@
 // to the active workspace; only admins/owners can mutate. Controls follow the
 // caller's own role so nobody is offered a button the API would refuse.
 import { useState } from "react";
-import { Check, Copy, KeyRound, Loader2, Plus, Trash2, UserRound, Users, Wand2 } from "lucide-react";
+import Image from "next/image";
+import { Check, Copy, KeyRound, Loader2, Plus, Trash2, Users, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -330,8 +331,8 @@ function MemberRow({
 
   return (
     <li className="flex h-[52px] items-center gap-3 px-2.5 text-[13px] transition-colors duration-200 hover:bg-elev-3">
-      <div className="hidden size-7 shrink-0 items-center justify-center rounded-full bg-elev-3 sm:flex">
-        <UserRound className="size-3.5 text-fg-subtle" />
+      <div className="hidden size-7 shrink-0 overflow-hidden rounded-full bg-elev-3 sm:block">
+        <Image src="/images/icon1.png" alt="" width={28} height={28} className="size-full object-cover" />
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
