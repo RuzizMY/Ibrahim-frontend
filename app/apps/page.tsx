@@ -7,10 +7,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { LayoutGrid, Link2, Plus, Rocket, Search, Settings } from "lucide-react";
+import { LayoutGrid, Link2, Plus, Rocket, Settings } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -21,13 +20,14 @@ import {
 import { QueryState } from "@/components/api/QueryState";
 import {
   Eyebrow,
-  FilterChips,
-  Frame,
-  Meta,
+  LedgerCard,
+  LedgerClear,
+  LedgerFilters,
+  LedgerSearch,
   StatusDot,
 } from "@/components/ops";
 import { toast } from "@/components/api/toast";
-import { AppCard } from "@/components/apps/AppCard";
+import { AppTable } from "@/components/apps/AppTable";
 import { InfrastructureCard } from "@/components/apps/InfrastructureCard";
 import { DeploymentsTab } from "@/components/deployments/panels";
 import { InfrastructurePanel } from "@/components/deployments/InfrastructurePanel";
@@ -38,7 +38,6 @@ import {
   useDeleteApplication,
 } from "@/hooks/api/useApplications";
 import type { Application, AppStatus } from "@/lib/api/endpoints/applications";
-import { useAuthStore } from "@/lib/auth-store";
 
 const STATUS_FILTERS: { value: AppStatus | "all"; label: string }[] = [
   { value: "all", label: "All" },
@@ -57,7 +56,6 @@ export default function ApplicationsPage() {
   const [adoptOpen, setAdoptOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<Application | null>(null);
 
-  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
   const appsQuery = useApplications();
   const adoptableQuery = useAdoptableSources();
   const adoptM = useAdoptApplication();
@@ -170,60 +168,54 @@ export default function ApplicationsPage() {
             </div>
           )}
 
-          <Frame
-            crumbs={[workspace?.slug ?? "workspace", "apps", "applications"]}
-            right={
-              <Meta
-                parts={[
-                  visible.length === items.length
-                    ? `${items.length} applications`
-                    : `${visible.length} of ${items.length} shown`,
-                ]}
-              />
+          <LedgerCard
+            title="Applications"
+            description={
+              visible.length === items.length
+                ? `${items.length} applications · source, environments and the last deploy`
+                : `${visible.length} of ${items.length} shown`
             }
-            bodyClassName="space-y-0 p-0 sm:p-0"
+            toolbar={
+              <>
+                <LedgerFilters
+                  facets={[
+                    {
+                      label: "Status",
+                      value: statusFilter,
+                      onChange: (v) => setStatusFilter(v as AppStatus | "all"),
+                      options: STATUS_FILTERS.map((f) => ({ value: f.value, label: f.label, count: counts[f.value] ?? 0 })),
+                    },
+                  ]}
+                />
+                <LedgerSearch field="Application" value={search} onChange={setSearch} />
+                <LedgerClear
+                  disabled={!search && statusFilter === "all"}
+                  onClick={() => {
+                    setSearch("");
+                    setStatusFilter("all");
+                  }}
+                />
+              </>
+            }
           >
-            <FilterChips
-              className="flex-wrap"
-              value={statusFilter}
-              onChange={setStatusFilter}
-              options={STATUS_FILTERS.map((f) => ({ value: f.value, label: f.label, count: counts[f.value] }))}
-              right={
-                <div className="relative w-56">
-                  <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
-                  <Input
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search applications…"
-                    className="h-7 pl-7 text-xs"
-                  />
-                </div>
+            <QueryState
+              isLoading={appsQuery.isLoading}
+              isError={appsQuery.isError}
+              error={appsQuery.error}
+              isEmpty={visible.length === 0}
+              emptyIcon={LayoutGrid}
+              emptyTitle={items.length === 0 ? "No applications yet" : "Nothing matches that filter"}
+              emptyText={
+                items.length === 0
+                  ? "Create one from a git repository, or import a pipeline you already run."
+                  : undefined
               }
-            />
-
-            <div className="p-3 sm:p-4">
-              <QueryState
-                isLoading={appsQuery.isLoading}
-                isError={appsQuery.isError}
-                error={appsQuery.error}
-                isEmpty={visible.length === 0}
-                emptyIcon={LayoutGrid}
-                emptyTitle={items.length === 0 ? "No applications yet" : "Nothing matches that filter"}
-                emptyText={
-                  items.length === 0
-                    ? "Create one from a git repository, or import a pipeline you already run."
-                    : undefined
-                }
-                onRetry={() => appsQuery.refetch()}
-              >
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {visible.map((app) => (
-                    <AppCard key={app.id} app={app} onDelete={setPendingDelete} />
-                  ))}
-                </div>
-              </QueryState>
-            </div>
-          </Frame>
+              onRetry={() => appsQuery.refetch()}
+              className="p-4"
+            >
+              <AppTable apps={visible} onDelete={setPendingDelete} />
+            </QueryState>
+          </LedgerCard>
         </TabsContent>
       </Tabs>
 

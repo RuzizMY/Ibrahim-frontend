@@ -10,11 +10,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { AvailabilityStrip, readUptimeBuckets } from "@/components/observe/AvailabilityStrip";
+import { ServiceHealthStrip } from "@/components/observe/ServiceHealthStrip";
 import {
   EmptyState,
   Frame,
-  KpiRow,
-  KpiTile,
   Meta,
   Pill,
   StatusDot,
@@ -59,6 +58,7 @@ import {
   Activity,
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   Bell,
   LayoutTemplate,
   MoreVertical,
@@ -735,11 +735,6 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
               pickStr(summary, ["requestRate"]) ?? formatRate(pickNum(summary, ["requestRate", "rps"]));
             const panels = sortPanels(effective.panels);
 
-            const uptimeTone: Status =
-              uptime >= service.slo.uptimePct ? "ok" : uptime >= 99 ? "warn" : "error";
-            const errorTone: Status =
-              errorRate > service.slo.errorRatePct ? "error" : errorRate > 0 ? "warn" : "ok";
-            const p95Tone: Status = p95 > service.slo.p95LatencyMs ? "error" : "ok";
 
             return (
               <>
@@ -956,32 +951,29 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                 ) : (
                 <div className="space-y-3 p-3 sm:p-4">
                   {/* ── SLO summary ── */}
-                  <KpiRow>
-                    <KpiTile
-                      label={`Uptime (${activeRange})`}
-                      status={uptimeTone}
-                      value={uptime}
-                      unit="%"
-                      hint={uptime >= service.slo.uptimePct ? "SLO met" : "SLO at risk"}
-                    />
-                    <KpiTile label="Request rate" status="neutral" value={requestRate} hint="over the window" />
-                    <KpiTile
-                      label="Error rate"
-                      status={errorTone}
-                      value={errorRate}
-                      unit="%"
-                      hint={errorRate > 0 ? "errors detected" : "no errors"}
-                    />
-                    <KpiTile
-                      label="P95 latency"
-                      status={p95Tone}
-                      value={p95}
-                      unit="ms"
-                      hint={p95 <= service.slo.p95LatencyMs ? "within SLO" : "exceeding SLO"}
-                    />
-                  </KpiRow>
+                  <ServiceHealthStrip
+                    serviceId={id}
+                    mapping={mapping}
+                    slo={service.slo}
+                    range={activeRange}
+                    uptime={uptime}
+                    requestRate={requestRate}
+                    errorRate={errorRate}
+                    p95={p95}
+                    buckets={readUptimeBuckets(summary)}
+                    action={
+                      <button
+                        type="button"
+                        onClick={() => setTab("alerts")}
+                        className="inline-flex items-center gap-1 font-medium text-foreground transition-colors hover:text-muted-foreground"
+                      >
+                        Alert rules
+                        <ArrowRight className="size-3.5" />
+                      </button>
+                    }
+                  />
 
-                  <AvailabilityStrip buckets={readUptimeBuckets(summary)} range={activeRange} />
+                  <AvailabilityStrip buckets={readUptimeBuckets(summary)} range={activeRange} target={service.slo.uptimePct} />
 
                   {editing && (
                     <div className="flex items-center gap-2 rounded-md border border-border bg-elev-2 px-2.5 py-2">

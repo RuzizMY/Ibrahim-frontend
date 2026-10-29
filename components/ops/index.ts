@@ -7,3 +7,4 @@ export * from "./progress";
 export * from "./misc";
 export * from "./list";
 export * from "./notice";
+export * from "./table";
