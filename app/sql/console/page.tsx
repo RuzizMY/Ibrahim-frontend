@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyState, Eyebrow, StatusDot, StatusPill, type Status } from "@/components/ops";
 import { DiscoverFrame } from "@/components/query/DiscoverFrame";
+import { SplitHandle, useVerticalSplit } from "@/components/query/VerticalSplit";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Table,
@@ -386,27 +387,14 @@ export default function SqlConsolePage() {
   // The editor/result split. The editor owns a pixel height; the result takes
   // whatever is left, so dragging the bar moves both.
   const paneRef = useRef<HTMLDivElement>(null);
-  const [editorHeight, setEditorHeight] = useState(DEFAULT_EDITOR_HEIGHT);
-  const startResize = useCallback(
-    (e: React.PointerEvent<HTMLDivElement>) => {
-      e.preventDefault();
-      const startY = e.clientY;
-      const startHeight = editorHeight;
-      // Leave the result enough room for its header and a few rows.
-      const max = Math.max(MIN_EDITOR_HEIGHT, (paneRef.current?.clientHeight ?? 600) - 200);
-      const move = (ev: PointerEvent) =>
-        setEditorHeight(Math.min(max, Math.max(MIN_EDITOR_HEIGHT, startHeight + ev.clientY - startY)));
-      const stop = () => {
-        window.removeEventListener("pointermove", move);
-        window.removeEventListener("pointerup", stop);
-        document.body.style.userSelect = "";
-      };
-      document.body.style.userSelect = "none";
-      window.addEventListener("pointermove", move);
-      window.addEventListener("pointerup", stop);
-    },
-    [editorHeight],
-  );
+  const split = useVerticalSplit({
+    container: paneRef,
+    defaultSize: DEFAULT_EDITOR_HEIGHT,
+    minTop: MIN_EDITOR_HEIGHT,
+    minBottom: 160,
+    storageKey: "ibrahim.sql-console.editor-height",
+  });
+  const editorHeight = split.size;
 
   const shown = runs[activeRun] ?? null;
   const result = shown?.result ?? null;
@@ -1100,17 +1088,7 @@ export default function SqlConsolePage() {
           </div>
 
           {/* Drag to trade height between the editor and the result. */}
-          <div
-            role="separator"
-            aria-orientation="horizontal"
-            aria-label="Resize editor"
-            title="Drag to resize · double-click to reset"
-            onPointerDown={startResize}
-            onDoubleClick={() => setEditorHeight(DEFAULT_EDITOR_HEIGHT)}
-            className="group/split -my-1 flex h-2 shrink-0 cursor-row-resize touch-none items-center justify-center"
-          >
-            <span className="h-0.5 w-10 rounded-full bg-border-strong transition-colors group-hover/split:bg-primary" />
-          </div>
+          <SplitHandle {...split.handleProps} />
 
           {/* One chip per statement of the last run — the only place that can say
               which of three statements is the one on screen, and which failed. */}

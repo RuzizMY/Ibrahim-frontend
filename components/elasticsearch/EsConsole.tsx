@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Editor from "@monaco-editor/react";
 import { Play, Loader2, Database } from "lucide-react";
 import { JsonViewer } from "@/components/ui/json-viewer";
@@ -10,6 +10,7 @@ import { api, isApiError } from "@/lib/api";
 import { toast } from "@/components/api/toast";
 import { IBRAHIM_MONACO_THEME, defineIbrahimTheme } from "@/lib/monaco-theme";
 import { EmptyState, StatusPill } from "@/components/ops";
+import { SplitHandle, useVerticalSplit } from "@/components/query/VerticalSplit";
 
 export const defaultConsoleQuery = `{
   "query": { "match_all": {} }
@@ -48,6 +49,14 @@ export function EsConsole({
   const [isRunning, setIsRunning] = useState(false);
   const [method, setMethod] = useState<EsMethod>("GET");
   const [endpoint, setEndpoint] = useState(defaultEndpoint);
+  const paneRef = useRef<HTMLDivElement>(null);
+  // editor over response; drag the bar between them, the height is remembered
+  const split = useVerticalSplit({
+    container: paneRef,
+    defaultSize: 260,
+    minTop: 96,
+    storageKey: "ibrahim.es-console.editor-height",
+  });
 
   const handleRun = async () => {
     if (!sourceId || isRunning) return;
@@ -132,13 +141,14 @@ export function EsConsole({
         </button>
       </div>
 
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden min-h-0">
+      <div ref={paneRef} className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {/* Editor Pane */}
         <div
-          className="flex min-h-0 flex-1 flex-col border-b border-border lg:border-b-0 lg:border-r"
+          className="flex shrink-0 flex-col"
+          style={{ height: split.size }}
           onKeyDown={handleEditorKeyDown}
         >
-          <div className="flex-1 relative">
+          <div className="relative min-h-0 flex-1">
             <Editor
               height="100%"
               defaultLanguage="json"
@@ -153,10 +163,13 @@ export function EsConsole({
                 scrollBeyondLastLine: false,
                 padding: { top: 16, bottom: 16 },
                 renderLineHighlight: "all",
+                automaticLayout: true,
               }}
             />
           </div>
         </div>
+
+        <SplitHandle {...split.handleProps} />
 
         {/* Response Pane */}
         <div className="flex min-h-0 flex-1 flex-col bg-elev-2">

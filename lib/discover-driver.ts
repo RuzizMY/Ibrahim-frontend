@@ -275,11 +275,31 @@ function toTelemetryFilters(filters: FilterCond[]): TelemetryFilter[] {
   return out;
 }
 
+/**
+ * A `@timestamp` bound picked in the filter bar IS the search window: left as a plain
+ * filter it would be ANDed with the range picker's `now-24h`, and "since last Monday"
+ * would quietly answer only the last day. The filter still rides along, so a strict
+ * `gt`/`lt` keeps its exclusive edge.
+ */
+function telemetryWindow(filters: FilterCond[], from: string | null | undefined): { from?: string; to?: string } {
+  let lower: string | undefined;
+  let upper: string | undefined;
+  for (const f of usableFilters(filters)) {
+    if (f.column !== "@timestamp" || Number.isNaN(Date.parse(f.value))) continue;
+    if (f.op === "gt" || f.op === "gte") lower = !lower || f.value > lower ? f.value : lower;
+    if (f.op === "lt" || f.op === "lte") upper = !upper || f.value < upper ? f.value : upper;
+  }
+  return {
+    ...(lower ? { from: lower } : from ? { from } : {}),
+    ...(upper ? { to: upper } : {}),
+  };
+}
+
 const toTelemetryInput = (query: DiscoverQuery): LogSearchInput => ({
   q: query.text.trim() || undefined,
   filters: toTelemetryFilters(query.filters),
   sorts: usableSorts(query.sorts).map((s) => ({ field: s.column, direction: s.dir })),
-  ...(query.from ? { from: query.from } : {}),
+  ...telemetryWindow(query.filters, query.from),
 });
 
 export interface TelemetryDriverOptions {

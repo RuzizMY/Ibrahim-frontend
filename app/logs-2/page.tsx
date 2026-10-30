@@ -17,6 +17,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import {
   ArrowDown,
   ArrowUp,
+  CalendarClock,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -58,6 +59,7 @@ import { useLogFacets, useLogHistogram, useLogSearch } from "@/hooks/api/useTele
 import type { LogHit, LogSearchInput, TelemetryFilter } from "@/lib/api/endpoints/telemetry";
 import { chartAxis, chartBar, chartColors, chartGrid, chartSeam, chartTooltip } from "@/lib/chart-theme";
 import { useLayoutStore } from "@/lib/store";
+import { formatDateValue, isoToLocalInput, localInputToIso } from "@/lib/query-filter";
 import { cn } from "@/lib/utils";
 
 // ─── vocabulary ──────────────────────────────────────────────────────────────
@@ -105,19 +107,30 @@ interface SortState {
 }
 const DEFAULT_SORT: SortState = { field: "@timestamp", dir: "desc" };
 
+/** An explicit `@timestamp` window (ISO instants, "" = open). When set it replaces the range preset. */
+interface TimeWindow {
+  from: string;
+  to: string;
+}
+const NO_WINDOW: TimeWindow = { from: "", to: "" };
+
 interface ViewState {
   range: RangeKey;
+  ts: TimeWindow;
   q: string;
   filters: Record<string, string[]>;
   sort: SortState;
   page: number;
   size: number;
 }
-const DEFAULT_VIEW: ViewState = { range: "24h", q: "", filters: {}, sort: DEFAULT_SORT, page: 1, size: 10 };
+const DEFAULT_VIEW: ViewState = { range: "24h", ts: NO_WINDOW, q: "", filters: {}, sort: DEFAULT_SORT, page: 1, size: 10 };
 
 // ─── URL state ───────────────────────────────────────────────────────────────
 //
 // `?range=7d&q=timeout&f.severity=ERROR,WARN&sort=severity:asc&page=2&size=25`
+// `&ts.from=2026-10-30T01:00:00.000Z&ts.to=…` — an explicit @timestamp window
+
+const isoOrEmpty = (v: string | null) => (v && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : "");
 
 function readView(): ViewState {
   const p = new URLSearchParams(window.location.search);
@@ -133,6 +146,7 @@ function readView(): ViewState {
   });
   return {
     range: range && range in RANGES ? (range as RangeKey) : DEFAULT_VIEW.range,
+    ts: { from: isoOrEmpty(p.get("ts.from")), to: isoOrEmpty(p.get("ts.to")) },
     q: p.get("q") ?? "",
     filters,
     sort: sortField ? { field: sortField, dir: sortDir === "asc" ? "asc" : "desc" } : DEFAULT_SORT,
@@ -144,6 +158,8 @@ function readView(): ViewState {
 function writeView(v: ViewState) {
   const p = new URLSearchParams();
   if (v.range !== DEFAULT_VIEW.range) p.set("range", v.range);
+  if (v.ts.from) p.set("ts.from", v.ts.from);
+  if (v.ts.to) p.set("ts.to", v.ts.to);
   if (v.q.trim()) p.set("q", v.q.trim());
   for (const [field, values] of Object.entries(v.filters)) if (values.length) p.set(`f.${field}`, values.join(","));
   if (v.sort.field !== DEFAULT_SORT.field || v.sort.dir !== DEFAULT_SORT.dir) p.set("sort", `${v.sort.field}:${v.sort.dir}`);
@@ -297,9 +313,16 @@ export default function Logs2Page() {
 
   const range = RANGES[view.range];
   const filters = useMemo(() => toFilters(view.filters), [view.filters]);
+  // a picked @timestamp bound replaces that side of the preset window — ANDing it with
+  // "last 24h" would quietly answer only the overlap
   const base: LogSearchInput = useMemo(
-    () => ({ q: view.q.trim() || undefined, filters, from: range.from, to: "now" }),
-    [view.q, filters, range.from],
+    () => ({
+      q: view.q.trim() || undefined,
+      filters,
+      from: view.ts.from || range.from,
+      to: view.ts.to || "now",
+    }),
+    [view.q, filters, range.from, view.ts.from, view.ts.to],
   );
 
   // changing what is shown resets the page — never the sort
@@ -352,7 +375,8 @@ export default function Logs2Page() {
                   key={key}
                   type="button"
                   aria-pressed={view.range === key}
-                  onClick={() => patch({ range: key })}
+                  // a preset is "the last N" — it replaces a picked @timestamp window
+                  onClick={() => patch({ range: key, ts: NO_WINDOW })}
                   className={cn(
                     "h-7 rounded px-2.5 text-xs tabular-nums transition-colors",
                     view.range === key
@@ -393,9 +417,10 @@ export default function Logs2Page() {
             toggleValue={toggleValue}
             setOnly={setOnly}
             clearField={clearField}
+            setTs={(ts) => patch({ ts })}
             clearAll={() => {
               setDraftQ("");
-              patch({ filters: {}, q: "" });
+              patch({ filters: {}, q: "", ts: NO_WINDOW });
             }}
             valueLabel={valueLabel}
           />
@@ -674,6 +699,7 @@ function EventsTable({
   toggleValue,
   setOnly,
   clearField,
+  setTs,
   clearAll,
   valueLabel,
 }: {
@@ -690,6 +716,7 @@ function EventsTable({
   toggleValue: (field: string, value: string) => void;
   setOnly: (field: string, value: string) => void;
   clearField: (field: string) => void;
+  setTs: (ts: TimeWindow) => void;
   clearAll: () => void;
   valueLabel: (field: string, value: string) => string;
 }) {
@@ -724,7 +751,8 @@ function EventsTable({
   }, [search.data, view.page, pages, onPage]);
 
   const visible = COLUMNS.filter((c) => !hidden.includes(c.key));
-  const activeCount = Object.values(view.filters).reduce((n, v) => n + v.length, 0);
+  const tsCount = (view.ts.from ? 1 : 0) + (view.ts.to ? 1 : 0);
+  const activeCount = Object.values(view.filters).reduce((n, v) => n + v.length, 0) + tsCount;
 
   const openDoc = (hit: LogHit) =>
     setRightPanel(
@@ -916,6 +944,8 @@ function EventsTable({
             </DropdownMenuContent>
           </DropdownMenu>
 
+          <TimestampFilter value={view.ts} onChange={setTs} />
+
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="h-8 gap-1.5" />}>
               <Columns3 className="size-3.5" />
@@ -957,6 +987,20 @@ function EventsTable({
                   onRemove={() => toggleValue(field, value)}
                 />
               )),
+            )}
+            {view.ts.from && (
+              <Chip
+                label="@timestamp ≥"
+                value={formatDateValue(view.ts.from)}
+                onRemove={() => setTs({ ...view.ts, from: "" })}
+              />
+            )}
+            {view.ts.to && (
+              <Chip
+                label="@timestamp ≤"
+                value={formatDateValue(view.ts.to)}
+                onRemove={() => setTs({ ...view.ts, to: "" })}
+              />
             )}
             <button type="button" className="ml-1 text-xs text-muted-foreground hover:text-foreground" onClick={clearAll}>
               Clear all
@@ -1096,6 +1140,101 @@ function HeadCell({
         column.label
       )}
     </th>
+  );
+}
+
+/**
+ * `@timestamp` from / to, each a date + time picker in local time, stored as ISO.
+ * Edits are a draft until Apply, so half-typing a date never fires a search.
+ */
+function TimestampFilter({ value, onChange }: { value: TimeWindow; onChange: (ts: TimeWindow) => void }) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const set = Boolean(value.from || value.to);
+  const backwards = Boolean(draft.from && draft.to && draft.from > draft.to);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const apply = () => {
+    if (backwards) return;
+    onChange(draft);
+    setOpen(false);
+  };
+
+  return (
+    <div className="relative" ref={rootRef}>
+      <Button
+        variant="outline"
+        size="sm"
+        className="h-8 gap-1.5"
+        aria-expanded={open}
+        onClick={() => {
+          // reopening starts from what is applied, not a draft abandoned last time
+          if (!open) setDraft(value);
+          setOpen(!open);
+        }}
+      >
+        <CalendarClock className="size-3.5" />
+        @timestamp
+        {set && <span className="size-1.5 rounded-full bg-brand" aria-label="active" />}
+      </Button>
+      {open && (
+        <div className="absolute right-0 top-full z-40 mt-1 w-72 space-y-3 rounded-md border border-border bg-popover p-3 shadow-xs">
+          {(["from", "to"] as const).map((side) => (
+            <label key={side} className="block space-y-1">
+              <span className="text-xs text-muted-foreground">{side === "from" ? "From (≥)" : "To (≤)"}</span>
+              <Input
+                type="datetime-local"
+                step={1}
+                className="h-8 text-xs tabular-nums [color-scheme:light] dark:[color-scheme:dark]"
+                value={isoToLocalInput(draft[side])}
+                onChange={(e) => setDraft((d) => ({ ...d, [side]: localInputToIso(e.target.value) }))}
+                onKeyDown={(e) => e.key === "Enter" && apply()}
+              />
+            </label>
+          ))}
+          <p className={cn("text-[11px]", backwards ? "text-error" : "text-fg-subtle")}>
+            {backwards
+              ? "From is after To."
+              : "Your local time. Leave a side empty to keep the range preset for it. At most 7 days."}
+          </p>
+          <div className="flex items-center justify-end gap-1.5 border-t border-border pt-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 text-xs"
+              disabled={!draft.from && !draft.to && !set}
+              onClick={() => {
+                setDraft(NO_WINDOW);
+                onChange(NO_WINDOW);
+                setOpen(false);
+              }}
+            >
+              Clear
+            </Button>
+            <Button size="sm" className="h-7 gap-1.5 text-xs" disabled={backwards} onClick={apply}>
+              <Check className="size-3.5" />
+              Apply
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

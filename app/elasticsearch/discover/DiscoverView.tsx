@@ -392,11 +392,17 @@ export function DiscoverView({
   }, [fieldNames, docs]);
 
   // Filter-bar picker: the same list as the left panel, minus `.keyword`
-  // duplicates — the compilers resolve those on their own.
-  const pickFields = useMemo<FieldDef[]>(
-    () => availableFields.filter((f) => !f.endsWith(".keyword")).map((name) => ({ name })),
-    [availableFields],
-  );
+  // duplicates — the compilers resolve those on their own. Types ride along so a date
+  // field (the time field above all) gets a date + time picker instead of a text box.
+  const pickFields = useMemo<FieldDef[]>(() => {
+    const typeOf = new Map(fields.map((f) => [f.name, f.type]));
+    const names = availableFields.filter((f) => !f.endsWith(".keyword"));
+    if (timeField && !names.includes(timeField)) names.unshift(timeField);
+    return names.map((name) => ({
+      name,
+      type: name === timeField ? "date" : typeOf.get(name),
+    }));
+  }, [availableFields, fields, timeField]);
 
   /**
    * Export payload for CSV / Sheet — the rows currently on screen (page + live
@@ -867,7 +873,7 @@ export function DiscoverView({
         </div>
 
         {/* Structured column filters + sort (shared with SQL / Mongo Discover) */}
-        <FilterBar control={filterCtl} fields={pickFields} className="px-4" />
+        <FilterBar control={filterCtl} fields={pickFields} className="px-4" dateInput />
 
         {/* Content Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Editor from "@monaco-editor/react";
 import { Play, Loader2 } from "lucide-react";
 import { JsonViewer } from "@/components/ui/json-viewer";
@@ -10,6 +10,7 @@ import { useMongoCollections } from "@/hooks/api/useDataSources";
 import { toast } from "@/components/api/toast";
 import { IBRAHIM_MONACO_THEME, defineIbrahimTheme } from "@/lib/monaco-theme";
 import { StatusPill } from "@/components/ops";
+import { SplitHandle, useVerticalSplit } from "@/components/query/VerticalSplit";
 
 type MongoMode = "find" | "aggregate";
 
@@ -53,6 +54,14 @@ export function MongoLab({ sourceId, className }: { sourceId: string; className?
   const [response, setResponse] = useState<unknown>(null);
   const [error, setError] = useState<string | null>(null);
   const [isRunning, setIsRunning] = useState(false);
+  const paneRef = useRef<HTMLDivElement>(null);
+  // editor over response; drag the bar between them, the height is remembered
+  const split = useVerticalSplit({
+    container: paneRef,
+    defaultSize: 260,
+    minTop: 96,
+    storageKey: "ibrahim.query-labs-mongo.editor-height",
+  });
 
   const handleRun = async () => {
     if (isRunning) return;
@@ -143,9 +152,10 @@ export function MongoLab({ sourceId, className }: { sourceId: string; className?
         </button>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
+      <div ref={paneRef} className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div
-          className="flex min-h-0 flex-1 flex-col border-b border-border lg:border-b-0 lg:border-r"
+          className="flex shrink-0 flex-col"
+          style={{ height: split.size }}
           onKeyDown={(e) => {
             if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
               e.preventDefault();
@@ -153,7 +163,7 @@ export function MongoLab({ sourceId, className }: { sourceId: string; className?
             }
           }}
         >
-          <div className="relative flex-1">
+          <div className="relative min-h-0 flex-1">
             <Editor
               height="100%"
               defaultLanguage="json"
@@ -170,10 +180,13 @@ export function MongoLab({ sourceId, className }: { sourceId: string; className?
                 scrollBeyondLastLine: false,
                 padding: { top: 16, bottom: 16 },
                 renderLineHighlight: "all",
+                automaticLayout: true,
               }}
             />
           </div>
         </div>
+
+        <SplitHandle {...split.handleProps} />
 
         <div className="flex min-h-0 flex-1 flex-col bg-elev-2">
           <div className="flex h-9 shrink-0 items-center justify-between border-b border-border px-3 text-xs sm:px-4">

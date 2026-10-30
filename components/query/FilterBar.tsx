@@ -6,9 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import {
+  DATE_OPS,
   FILTER_OPS,
   IS_VALUES,
   OP_LABEL,
+  formatDateValue,
+  isoToLocalInput,
+  localInputToIso,
   type FieldDef,
   type FilterOp,
   type SortDir,
@@ -26,12 +30,18 @@ export function FilterBar({
   fields,
   className,
   emptyText = "No filters applied",
+  dateInput = false,
 }: {
   control: QueryFilterControl;
   /** Columns offered in the pickers — the page owns where these come from. */
   fields: FieldDef[];
   className?: string;
   emptyText?: string;
+  /**
+   * Edit a `date` field's value with a date + time picker (stored as an ISO instant).
+   * Opt-in: only pages whose backend compares ISO strings correctly turn it on.
+   */
+  dateInput?: boolean;
 }) {
   const {
     filters, sorts, applied, appliedSorts, activeCount,
@@ -61,6 +71,11 @@ export function FilterBar({
   }, [open, setOpen]);
 
   const noChips = applied.length === 0 && appliedSorts.length === 0;
+
+  const isDate = (column: string) =>
+    dateInput && fields.find((c) => c.name === column)?.type === "date";
+  // a picker answers "compared to this instant" — like / in / is keep their own inputs
+  const usesPicker = (column: string, op: FilterOp) => isDate(column) && DATE_OPS.includes(op);
 
   return (
     <div className={cn("flex items-center gap-2 px-3 h-10 border-b border-border bg-card shrink-0", className)}>
@@ -105,7 +120,17 @@ export function FilterBar({
                     <select
                       className="h-7 text-xs text-foreground bg-elev-2 border border-input rounded-md px-1.5 tabular-nums w-[38%]"
                       value={f.column}
-                      onChange={(e) => patchFilter(f.id, { column: e.target.value })}
+                      onChange={(e) => {
+                        const column = e.target.value;
+                        // picking a date field starts at "from this instant", the usual question
+                        if (isDate(column) && !isDate(f.column) && !DATE_OPS.includes(f.op)) {
+                          patchFilter(f.id, { column, op: "gte", value: "" });
+                        } else if (isDate(f.column) !== isDate(column)) {
+                          patchFilter(f.id, { column, value: "" });
+                        } else {
+                          patchFilter(f.id, { column });
+                        }
+                      }}
                     >
                       <option value="">column…</option>
                       {fields.map((c) => (
@@ -129,6 +154,16 @@ export function FilterBar({
                       >
                         {IS_VALUES.map((v) => <option key={v} value={v}>{v}</option>)}
                       </select>
+                    ) : usesPicker(f.column, f.op) ? (
+                      <Input
+                        type="datetime-local"
+                        step={1}
+                        aria-label={`${f.column} date and time`}
+                        className="h-7 flex-1 text-xs tabular-nums [color-scheme:light] dark:[color-scheme:dark]"
+                        value={isoToLocalInput(f.value)}
+                        onChange={(e) => patchFilter(f.id, { value: localInputToIso(e.target.value) })}
+                        onKeyDown={(e) => e.key === "Enter" && apply()}
+                      />
                     ) : (
                       <Input
                         className="h-7 text-xs tabular-nums flex-1"
@@ -220,7 +255,13 @@ export function FilterBar({
               >
                 <span className="text-fg-subtle">{f.column}</span>
                 <span className="text-fg-subtle/80">{OP_LABEL[f.op]}</span>
-                <span className="truncate max-w-[140px] text-foreground">{f.op === "is" ? (f.value || "NULL") : f.value}</span>
+                <span className="truncate max-w-[180px] text-foreground">
+                  {f.op === "is"
+                    ? (f.value || "NULL")
+                    : usesPicker(f.column, f.op)
+                      ? formatDateValue(f.value)
+                      : f.value}
+                </span>
                 <button
                   className="text-fg-subtle hover:text-error ml-0.5 transition-colors"
                   onClick={(e) => { e.stopPropagation(); removeFilter(f.id); }}

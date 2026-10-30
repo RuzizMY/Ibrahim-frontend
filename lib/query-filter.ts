@@ -350,3 +350,41 @@ export function toEsSort(sorts: SortCond[], fields: FieldDef[] = []): unknown[] 
     [esField(s.column, fields)]: { order: s.dir, unmapped_type: "keyword" },
   }));
 }
+
+// ── Date values ─────────────────────────────────────────────────────────────
+//
+// A date filter's value is stored as an ISO instant (UTC) so every backend reads
+// one unambiguous string; the picker edits it in the viewer's local time.
+
+/** Ops that compare a date to one instant — the ones a date picker can answer. */
+export const DATE_OPS: FilterOp[] = ["gte", "lte", "gt", "lt", "eq", "neq"];
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** ISO instant → `YYYY-MM-DDTHH:mm:ss` in local time, for `<input type="datetime-local">`. */
+export function isoToLocalInput(iso: string): string {
+  const d = new Date(iso);
+  if (!iso || Number.isNaN(d.getTime())) return "";
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+/** `datetime-local` value (local time) → ISO instant; "" when cleared. */
+export function localInputToIso(local: string): string {
+  if (!local) return "";
+  const d = new Date(local);
+  return Number.isNaN(d.getTime()) ? "" : d.toISOString();
+}
+
+/** Short local rendering of an ISO instant for chips — the raw string is unreadable. */
+export function formatDateValue(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
