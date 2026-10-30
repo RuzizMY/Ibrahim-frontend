@@ -202,7 +202,7 @@ function CalendarScreen() {
   const monthAnchor = view === "month" ? startOfMonth(anchor) : anchor;
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-[96rem] flex-col gap-4 overflow-hidden p-4 lg:p-6">
+    <div className="mx-auto flex h-full w-full max-w-[96rem] flex-col gap-4 overflow-hidden p-3 sm:p-4">
       <PageHeader
         eyebrow="delivery · calendar"
         title="Calendar"

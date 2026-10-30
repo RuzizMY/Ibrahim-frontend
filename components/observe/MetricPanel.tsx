@@ -131,6 +131,9 @@ function PanelTooltip({
 /** Beyond this many event lines, labels would overprint — show dots with hover instead. */
 const MAX_LABELLED_MARKERS = 4;
 
+// room on the left for "858 MB" / "1.1 GB" — a negative margin clipped the first digit
+const CHART_MARGIN = { top: 8, right: 8, bottom: 0, left: 0 };
+
 export function MetricPanel({
   panel,
   mapping,
@@ -205,16 +208,22 @@ export function MetricPanel({
         <ReferenceLine
           key={`ev-${x}`}
           x={x}
-          stroke="var(--fg-subtle)"
+          // a crowd of full-height lines buries the series — past the label limit
+          // each event is only a tick on the top edge, still hoverable
+          stroke={withText ? "var(--fg-subtle)" : "transparent"}
           strokeDasharray="2 4"
-          strokeOpacity={0.6}
+          strokeOpacity={0.5}
           label={(props: { viewBox?: { x?: number; y?: number } }) => {
             const vx = props.viewBox?.x ?? 0;
             const vy = props.viewBox?.y ?? 0;
             return (
               <g style={{ pointerEvents: "auto", cursor: "default" }}>
                 <title>{hover}</title>
-                <circle cx={vx} cy={vy + 3} r={3} fill="var(--fg-subtle)" />
+                {withText ? (
+                  <circle cx={vx} cy={vy + 3} r={3} fill="var(--fg-subtle)" />
+                ) : (
+                  <rect x={vx - 1} y={vy - 2} width={2} height={7} rx={1} fill="var(--deploy)" fillOpacity={0.7} />
+                )}
                 {withText ? (
                   <text x={vx + 6} y={vy + 6} fontSize={11} fill="var(--fg-subtle)">
                     {text}
@@ -360,10 +369,10 @@ export function MetricPanel({
       case "bar":
         return (
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={rows} margin={{ top: 5, right: 4, bottom: 0, left: -12 }}>
+            <BarChart data={rows} margin={CHART_MARGIN}>
               <CartesianGrid {...chartGrid} />
-              <XAxis dataKey="time" {...chartAxis} minTickGap={28} />
-              <YAxis {...chartAxis} domain={domain} tickFormatter={(v) => formatAxisValue(v, unit)} />
+              <XAxis dataKey="time" {...chartAxis} minTickGap={36} tickMargin={6} />
+              <YAxis {...chartAxis} width={56} domain={domain} tickFormatter={(v) => formatAxisValue(v, unit)} />
               <Tooltip content={<PanelTooltip unit={unit} />} cursor={chartTooltip.cursor} />
               {panel.thresholds.map((t) => (
                 <ReferenceLine
@@ -396,7 +405,7 @@ export function MetricPanel({
       case "area":
         return (
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={rows} margin={{ top: 5, right: 4, bottom: 0, left: -12 }}>
+            <AreaChart data={rows} margin={CHART_MARGIN}>
               <defs>
                 {chartSeries.map((s) => (
                   <linearGradient key={s.key} id={`pg-${panel.id}-${s.key}`} x1="0" y1="0" x2="0" y2="1">
@@ -406,8 +415,8 @@ export function MetricPanel({
                 ))}
               </defs>
               <CartesianGrid {...chartGrid} />
-              <XAxis dataKey="time" {...chartAxis} minTickGap={28} />
-              <YAxis {...chartAxis} domain={domain} tickFormatter={(v) => formatAxisValue(v, unit)} />
+              <XAxis dataKey="time" {...chartAxis} minTickGap={36} tickMargin={6} />
+              <YAxis {...chartAxis} width={56} domain={domain} tickFormatter={(v) => formatAxisValue(v, unit)} />
               <Tooltip content={<PanelTooltip unit={unit} />} cursor={chartTooltip.cursor} />
               {panel.thresholds.map((t) => (
                 <ReferenceLine
@@ -442,10 +451,10 @@ export function MetricPanel({
       default:
         return (
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={rows} margin={{ top: 5, right: 4, bottom: 0, left: -12 }}>
+            <LineChart data={rows} margin={CHART_MARGIN}>
               <CartesianGrid {...chartGrid} />
-              <XAxis dataKey="time" {...chartAxis} minTickGap={28} />
-              <YAxis {...chartAxis} domain={domain} tickFormatter={(v) => formatAxisValue(v, unit)} />
+              <XAxis dataKey="time" {...chartAxis} minTickGap={36} tickMargin={6} />
+              <YAxis {...chartAxis} width={56} domain={domain} tickFormatter={(v) => formatAxisValue(v, unit)} />
               <Tooltip content={<PanelTooltip unit={unit} />} cursor={chartTooltip.cursor} />
               {panel.thresholds.map((t) => (
                 <ReferenceLine
@@ -477,7 +486,7 @@ export function MetricPanel({
   };
 
   const showLegend = chartSeries.length > 1 && panel.type !== "table";
-  const chartHeight = Math.max(panel.layout.h * 22, 140);
+  const chartHeight = Math.max(panel.layout.h * 22, 160);
 
   return (
     <div
@@ -533,8 +542,9 @@ export function MetricPanel({
           ))}
         </div>
       )}
-      <div className="mt-3 flex-1" style={{ height: chartHeight }}>
-        {body()}
+      <div className="relative mt-3 flex-1" style={{ minHeight: chartHeight }}>
+        {/* absolute so ResponsiveContainer measures the box the row stretched to, never 0 */}
+        <div className="absolute inset-0">{body()}</div>
       </div>
     </div>
   );

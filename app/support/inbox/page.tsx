@@ -87,7 +87,7 @@ export default function SupportInboxPage() {
   }, [items, userId]);
 
   return (
-    <div className="@container mx-auto w-full max-w-7xl space-y-5 p-4 lg:p-6">
+    <div className="@container w-full space-y-5 p-3 sm:p-4">
       <SupportHeader
         eyebrow="support · inbox"
         title="Inbox"

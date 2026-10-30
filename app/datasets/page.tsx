@@ -92,7 +92,7 @@ export default function DatasetsPage() {
   const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
 
   return (
-    <div className="@container mx-auto w-full max-w-7xl space-y-5 p-4 lg:p-6">
+    <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Eyebrow>analytics · datasets</Eyebrow>

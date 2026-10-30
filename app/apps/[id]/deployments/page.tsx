@@ -72,7 +72,7 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
   const latestFailure = app?.status === "failed" || phase === "failed" ? (failures[0] ?? null) : null;
 
   return (
-    <div className="@container mx-auto w-full max-w-7xl space-y-5 p-4 lg:p-6">
+    <div className="@container w-full space-y-5 p-3 sm:p-4">
       <Link
         href={`/apps/${id}`}
         className="inline-flex items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"

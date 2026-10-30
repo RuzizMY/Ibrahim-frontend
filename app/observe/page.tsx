@@ -231,7 +231,7 @@ export default function ObservePage() {
   );
 
   return (
-    <div className="@container mx-auto w-full max-w-7xl space-y-5 p-4 lg:p-6">
+    <div className="@container w-full space-y-5 p-3 sm:p-4">
       <h1 className="sr-only">Services</h1>
       <ServiceFormSheet open={addOpen} onOpenChange={setAddOpen} />
 

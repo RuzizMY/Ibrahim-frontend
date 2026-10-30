@@ -125,7 +125,7 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
   const live = server?.live ?? null;
 
   return (
-    <div className="@container mx-auto w-full max-w-7xl space-y-5 p-4 lg:p-6">
+    <div className="@container w-full space-y-5 p-3 sm:p-4">
       <Link
         href={`/apps/${id}`}
         className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"

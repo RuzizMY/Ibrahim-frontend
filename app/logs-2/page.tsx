@@ -331,7 +331,7 @@ export default function Logs2Page() {
   const valueLabel = (field: string, value: string) => (field === "nodeId" ? nodeName(value) : value);
 
   return (
-    <div className="@container mx-auto w-full max-w-7xl space-y-5 p-4 lg:p-6">
+    <div className="@container w-full space-y-5 p-3 sm:p-4">
       <PageHeader
         eyebrow="Observe"
         title="Logs"

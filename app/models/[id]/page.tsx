@@ -131,7 +131,7 @@ export default function ModelDetailPage() {
   const metrics = useMemo(() => Object.entries(model?.registry?.metrics ?? {}), [model]);
 
   return (
-    <div className="@container mx-auto w-full max-w-7xl space-y-5 p-4 lg:p-6">
+    <div className="@container w-full space-y-5 p-3 sm:p-4">
       <QueryState
         isLoading={modelQuery.isLoading}
         isError={modelQuery.isError}
