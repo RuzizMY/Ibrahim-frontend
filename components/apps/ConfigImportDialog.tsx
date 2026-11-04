@@ -15,7 +15,7 @@
 //     scalar is named as skipped rather than flattened into a plausible-looking
 //     string.
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
   Check,
@@ -67,6 +67,7 @@ export function ConfigImportDialog({
   alwaysSecret = false,
   destination,
   pending = false,
+  extra,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -76,6 +77,8 @@ export function ConfigImportDialog({
   /** where these land, named in the footer — "Production", "the build", … */
   destination: string;
   pending?: boolean;
+  /** caller-owned controls shown under the parsed rows, e.g. where the values go */
+  extra?: ReactNode;
 }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [result, setResult] = useState<ParseResult | null>(null);
@@ -305,6 +308,8 @@ export function ConfigImportDialog({
                 );
               })}
             </div>
+
+            {extra}
 
             {result && result.warnings.length > 0 && (
               <div className="space-y-1 rounded-lg border border-border bg-elev-2 p-3">

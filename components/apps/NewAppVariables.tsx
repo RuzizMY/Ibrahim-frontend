@@ -39,6 +39,14 @@ const SCOPES: { id: AppVarScope; label: string; title: string }[] = [
   { id: "both", label: "Both", title: "Needed while building and while running, e.g. NEXT_PUBLIC_* values" },
 ];
 
+/** "auto" keeps the per-key prefix rule; the rest apply one scope to every imported row. */
+type ImportScope = "auto" | AppVarScope;
+
+const IMPORT_SCOPES: { id: ImportScope; label: string; title: string }[] = [
+  { id: "auto", label: "By name", title: "NEXT_PUBLIC_*, VITE_* and similar go to both; everything else to runtime" },
+  ...SCOPES,
+];
+
 /** Rows worth sending: a key was typed. */
 export const filledVars = (vars: WizardVar[]): CreateAppVar[] =>
   vars
@@ -68,6 +76,7 @@ export function NewAppVariables({
 }) {
   const [reveal, setReveal] = useState<Record<number, boolean>>({});
   const [importing, setImporting] = useState(false);
+  const [importScope, setImportScope] = useState<ImportScope>("auto");
 
   const update = (index: number, patch: Partial<WizardVar>) =>
     onChange(value.map((v, i) => (i === index ? { ...v, ...patch } : v)));
@@ -76,7 +85,11 @@ export function NewAppVariables({
     const next = [...value];
     for (const v of imported) {
       const at = next.findIndex((d) => d.key.trim() === v.key);
-      const row: WizardVar = { ...v, scope: suggestedScope(v.key, canBuild) };
+      const row: WizardVar =
+        importScope === "auto" || !canBuild
+          ? { ...v, scope: suggestedScope(v.key, canBuild) }
+          : // picked for the whole file, so it counts as chosen by hand
+            { ...v, scope: importScope, scopeTouched: true };
       if (at >= 0) next[at] = row;
       else next.push(row);
     }
@@ -201,6 +214,38 @@ export function NewAppVariables({
         onImport={applyImport}
         existingKeys={value.map((v) => v.key.trim()).filter(Boolean)}
         destination="the new application"
+        extra={
+          canBuild && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-muted-foreground">Use these for</span>
+              <div className="flex overflow-hidden rounded-md border border-border">
+                {IMPORT_SCOPES.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    title={s.title}
+                    onClick={() => setImportScope(s.id)}
+                    className={cn(
+                      "px-2 py-1 text-[11px] transition-colors",
+                      importScope === s.id ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
+                    )}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+              <span className="text-fg-subtle">
+                {importScope === "build"
+                  ? "Build secrets only — the running app will not see them."
+                  : importScope === "both"
+                    ? "Given to the build and to the running app."
+                    : importScope === "runtime"
+                      ? "The running app only."
+                      : "Each row can still be changed after import."}
+              </span>
+            </div>
+          )
+        }
       />
     </div>
   );

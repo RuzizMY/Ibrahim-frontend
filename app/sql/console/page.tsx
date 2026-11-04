@@ -1083,7 +1083,7 @@ export default function SqlConsolePage() {
               spellCheck={false}
               placeholder="SELECT * FROM ..."
               style={{ height: editorHeight }}
-              className="block w-full resize-none bg-transparent px-4 py-3 font-mono text-xs leading-5 text-muted-foreground outline-none placeholder:text-fg-subtle/60 [scrollbar-width:thin]"
+              className="block w-full resize-none bg-transparent px-4 py-3 font-mono text-xs leading-5 text-foreground caret-foreground outline-none placeholder:text-muted-foreground/60 [scrollbar-width:thin]"
             />
           </div>
 
