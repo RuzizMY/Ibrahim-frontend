@@ -5,11 +5,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Gauge, Loader2, OctagonX, Plus } from "lucide-react";
+import { Gauge, OctagonX, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyState, FilterChips, Frame, PageHeader } from "@/components/ops";
 import { toast } from "@/components/api/toast";
@@ -18,7 +15,6 @@ import { useWorkspaceSlug } from "@/lib/auth-store";
 import {
   isActiveRunStatus,
   useCancelAllLoadTestRuns,
-  useCreateLoadTest,
   useLoadTestRuns,
   useLoadTests,
 } from "@/hooks/api/useLoadTests";
@@ -26,8 +22,6 @@ import { RunnerPanel } from "@/components/performance/RunnerPanel";
 import { TargetsPanel } from "@/components/performance/TargetsPanel";
 import {
   RunStatusPill,
-  STARTER_SCRIPT,
-  blankDefinition,
   describeLoad,
   fmtCount,
   fmtMs,
@@ -39,66 +33,6 @@ type Tab = "tests" | "runs" | "runners" | "targets";
 
 const when = (iso: string | null): string => (iso ? new Date(iso).toLocaleString() : "—");
 
-function NewTestDialog({ onClose }: { onClose: () => void }) {
-  const router = useRouter();
-  const create = useCreateLoadTest();
-  const [name, setName] = useState("");
-  const [baseUrl, setBaseUrl] = useState("");
-  const [mode, setMode] = useState<"builder" | "script">("builder");
-
-  const submit = async () => {
-    try {
-      const test = await create.mutateAsync({
-        name: name.trim(),
-        mode,
-        definition: blankDefinition(baseUrl.trim()),
-        script: mode === "script" ? STARTER_SCRIPT : "",
-      });
-      router.push(`/performance/tests/${test.id}`);
-    } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Could not create the test");
-    }
-  };
-
-  return (
-    <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>New performance test</DialogTitle>
-          <DialogDescription>Starts as 10 users for one minute. Everything is editable on the next screen.</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-3">
-          <div className="space-y-1.5">
-            <Label>Name</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Checkout load test" autoFocus />
-          </div>
-          <div className="space-y-1.5">
-            <Label>What to test</Label>
-            <Input className="font-mono text-xs" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://staging.example.com" />
-          </div>
-          <FilterChips
-            className="border-b-0 px-0 py-0 sm:px-0"
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: "builder", label: "List the requests" },
-              { value: "script", label: "Write a script" },
-            ]}
-          />
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button onClick={submit} disabled={!name.trim() || create.isPending}>
-            {create.isPending && <Loader2 className="mr-1.5 size-3.5 animate-spin" />}
-            Create
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 function TestsTab({ onNew }: { onNew: () => void }) {
   const { data, isLoading, error } = useLoadTests();
@@ -223,8 +157,8 @@ function RunsTab() {
 
 export default function PerformancePage() {
   const slug = useWorkspaceSlug();
+  const router = useRouter();
   const [tab, setTab] = useState<Tab>("tests");
-  const [creating, setCreating] = useState(false);
   const active = useLoadTestRuns({ status: "active" });
   const cancelAll = useCancelAllLoadTestRuns();
   const running = (active.data?.items ?? []).filter((r) => isActiveRunStatus(r.status)).length;
@@ -253,7 +187,7 @@ export default function PerformancePage() {
                 Stop all ({running})
               </Button>
             )}
-            <Button onClick={() => setCreating(true)} className="cta">
+            <Button onClick={() => router.push("/performance/new")} className="cta">
               <Plus className="mr-1 size-4" />
               New test
             </Button>
@@ -271,7 +205,7 @@ export default function PerformancePage() {
             { value: "targets", label: "Targets" },
           ]}
         />
-        {tab === "tests" && <TestsTab onNew={() => setCreating(true)} />}
+        {tab === "tests" && <TestsTab onNew={() => router.push("/performance/new")} />}
         {tab === "runs" && <RunsTab />}
         {tab === "runners" && (
           <div className="p-3 sm:p-4">
@@ -284,7 +218,6 @@ export default function PerformancePage() {
           </div>
         )}
       </Frame>
-      {creating && <NewTestDialog onClose={() => setCreating(false)} />}
     </div>
   );
 }

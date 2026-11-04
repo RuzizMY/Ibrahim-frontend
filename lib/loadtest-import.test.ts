@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ApiCollection } from "@/lib/api/endpoints/api-builder";
-import { collectionToSteps } from "./loadtest-import";
+import { catalogEndpointsToSteps, collectionToSteps, mockServerToSteps } from "./loadtest-import";
 
 const collection = (over: Partial<ApiCollection>): ApiCollection => ({
   id: "c1",
@@ -103,5 +103,105 @@ describe("collectionToSteps", () => {
       { key: "a", value: "1", enabled: true },
       { key: "b", value: "2", enabled: false },
     ]);
+  });
+});
+
+describe("mockServerToSteps", () => {
+  const server = (routes: any[]): any => ({
+    id: "m1",
+    workspaceId: "w1",
+    name: "Mock",
+    baseUrl: "https://mock.shop.io",
+    routes,
+    createdBy: "u1",
+    createdAt: "",
+    updatedAt: "",
+  });
+
+  it("uses the mock baseUrl as target and carries query/header params + json fields", () => {
+    const out = mockServerToSteps(
+      server([
+        {
+          id: "r1",
+          name: "Create order",
+          method: "POST",
+          path: "/orders",
+          status: 201,
+          bodyType: "json",
+          body: "{}",
+          request: {
+            params: [
+              { name: "dryRun", in: "query", example: "true" },
+              { name: "X-Tenant", in: "header", example: "acme" },
+            ],
+            bodyType: "json",
+            fields: [{ name: "item", example: "rice" }, { name: "qty", type: "number" }],
+          },
+        },
+      ]),
+      "",
+    );
+    expect(out.baseUrl).toBe("https://mock.shop.io");
+    expect(out.steps[0]!.url).toBe("/orders");
+    expect(out.steps[0]!.query).toEqual([{ key: "dryRun", value: "true", enabled: true }]);
+    expect(out.steps[0]!.headers).toEqual([{ key: "X-Tenant", value: "acme", enabled: true }]);
+    expect(out.steps[0]!.body.mode).toBe("json");
+    expect(JSON.parse(out.steps[0]!.body.content)).toEqual({ item: "rice", qty: 0 });
+  });
+
+  it("gives a GET no body and skips a route on another host", () => {
+    const out = mockServerToSteps(
+      server([
+        { id: "r1", name: "List", method: "GET", path: "/list", status: 200, bodyType: "json", body: "[]" },
+        { id: "r2", name: "Elsewhere", method: "GET", path: "https://other.io/x", status: 200, bodyType: "json", body: "[]" },
+      ]),
+      "https://mock.shop.io",
+    );
+    expect(out.steps).toHaveLength(1);
+    expect(out.steps[0]!.body.mode).toBe("none");
+    expect(out.skipped[0]!.reason).toContain("another host");
+  });
+});
+
+describe("catalogEndpointsToSteps", () => {
+  const ep = (over: any): any => ({
+    id: "e1",
+    apiId: "a1",
+    specVersionId: "v1",
+    method: "GET",
+    path: "/users",
+    operationId: null,
+    summary: null,
+    description: null,
+    tags: [],
+    deprecated: false,
+    parameters: [],
+    requestBody: [],
+    responses: [],
+    security: [],
+    servers: ["https://api.shop.io"],
+    ...over,
+  });
+
+  it("takes the server as target, seeds required query, and flags a path template", () => {
+    const out = catalogEndpointsToSteps(
+      [ep({ id: "e1", method: "GET", path: "/users/{id}", summary: "Get user", parameters: [{ name: "expand", in: "query", required: true }, { name: "skip", in: "query", required: false }] })],
+      "https://api.shop.io",
+      "",
+    );
+    expect(out.baseUrl).toBe("https://api.shop.io");
+    expect(out.steps[0]!.url).toBe("/users/{id}");
+    expect(out.steps[0]!.query).toEqual([{ key: "expand", value: "", enabled: true }]);
+    expect(out.skipped.some((s) => s.reason.includes("placeholder"))).toBe(true);
+  });
+
+  it("seeds a write body from the spec example", () => {
+    const out = catalogEndpointsToSteps(
+      [ep({ id: "e2", method: "POST", path: "/users", requestBody: [{ contentType: "application/json", required: true, example: { name: "x" } }] })],
+      "https://api.shop.io",
+      "",
+    );
+    expect(out.steps[0]!.body.mode).toBe("json");
+    expect(JSON.parse(out.steps[0]!.body.content)).toEqual({ name: "x" });
   });
 });

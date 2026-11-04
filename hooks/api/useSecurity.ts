@@ -18,6 +18,7 @@ import type {
   StartSecurityGateInput,
   StartSecurityRunInput,
   UpdateSecurityFindingInput,
+  UpdateSecurityProviderInput,
   UpdateSecurityTargetInput,
 } from "@/lib/api/endpoints/security";
 import { queryKeys } from "./queryKeys";
@@ -51,6 +52,22 @@ export function useUpdateSecuritySettings() {
   return useMutation({
     mutationFn: (body: { allowProductionActive: boolean }) => api.security.settings.update(body),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["security-settings"] }),
+  });
+}
+
+// ---- providers (external engines) -----------------------------------------------------
+
+/** The engine catalogue changes only with a deploy; the per-workspace enabled state does not. */
+export function useSecurityProviders() {
+  return useQuery({ queryKey: queryKeys.securityProviders(), queryFn: () => api.security.providers.list(), staleTime: 60_000 });
+}
+
+export function useUpdateSecurityProvider() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: UpdateSecurityProviderInput }) => api.security.providers.update(id, body),
+    // the echoed entry omits name/version, so refetch the merged list rather than patch it in
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["security-providers"] }),
   });
 }
 

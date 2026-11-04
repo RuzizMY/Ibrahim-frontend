@@ -124,6 +124,14 @@ export function useMockServers(args?: ListQuery) {
   });
 }
 
+export function useMockServer(id: string) {
+  return useQuery({
+    queryKey: queryKeys.mockServers({ id }),
+    queryFn: () => api.apiBuilder.mocks.get(id),
+    enabled: !!id,
+  });
+}
+
 export function useCreateMockServer() {
   const qc = useQueryClient();
   return useMutation({

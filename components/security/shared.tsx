@@ -296,4 +296,4 @@ export function plannedRequests(checks: Array<{ category: string }>, scanners: A
  * is required — the dialog primitive sets `sm:max-w-sm`, which a bare `max-w-*` does not override.
  */
 export const SECURITY_DIALOG_WIDE =
-  "max-h-[90vh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-[max(50vw,44rem)]";
+  "max-h-[90vh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-[min(72rem,92vw)]";

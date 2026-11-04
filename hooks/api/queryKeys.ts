@@ -41,6 +41,7 @@ export const queryKeys = {
   // BURPSUITE Phase 3 — security targets, plans, runs and findings
   securityChecks: () => wsKey("security-checks"),
   securitySettings: () => wsKey("security-settings"),
+  securityProviders: () => wsKey("security-providers"),
   securityTargets: (args?: object) => wsKey("security-targets", args),
   securityTarget: (id: string) => wsKey("security-targets", id),
   securityPlan: (targetId: string, mode: string) => wsKey("security-plan", targetId, mode),

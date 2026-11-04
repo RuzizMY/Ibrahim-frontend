@@ -10,7 +10,7 @@
 import { useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, FileUp, Import, Loader2, Plus, Trash2, X } from "lucide-react";
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,7 +25,7 @@ import { useInfraNodes } from "@/hooks/api/useInfra";
 import { useServices } from "@/hooks/api/useObserve";
 import { useTraceOperations } from "@/hooks/api/useTelemetry";
 import { isApiError } from "@/lib/api/errors";
-import { chartAxis, chartGrid, chartLine, chartTooltip } from "@/lib/chart-theme";
+import { areaStops, chartAxis, chartGrid, chartTooltip } from "@/lib/chart-theme";
 import { IBRAHIM_MONACO_THEME, defineIbrahimTheme } from "@/lib/monaco-theme";
 import type {
   LoadProfile,
@@ -625,7 +625,9 @@ function WatchPanel({ watch, onChange }: { watch: LoadTestWatch; onChange: (watc
   );
 }
 
-/** The profile as the shape it will have: virtual users over time. */
+/** The profile as the shape it will have: virtual users over time, drawn as a
+ *  filled block so the ramp reads at a glance — the peak badged top-left the way
+ *  a load tool shows "N VUs", the duration along the foot. */
 function ProfileChart({ load }: { load: LoadProfile }) {
   const data = useMemo(() => {
     const points = [{ t: 0, vus: load.startVus }];
@@ -636,17 +638,36 @@ function ProfileChart({ load }: { load: LoadProfile }) {
     }
     return points;
   }, [load]);
+  const peak = profilePeak(load);
+  const seconds = profileSeconds(load);
   return (
-    <div className="h-36">
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 6, right: 8, bottom: 0, left: -18 }}>
-          <CartesianGrid {...chartGrid} />
-          <XAxis {...chartAxis} dataKey="t" type="number" domain={[0, "dataMax"]} tickFormatter={(v: number) => fmtDuration(v)} />
-          <YAxis {...chartAxis} allowDecimals={false} />
-          <Tooltip {...chartTooltip} labelFormatter={(v) => fmtDuration(Number(v))} formatter={(v) => [`${v} users`, ""]} />
-          <Line {...chartLine} type="linear" dataKey="vus" stroke="var(--primary)" isAnimationActive={false} />
-        </LineChart>
-      </ResponsiveContainer>
+    <div className="relative rounded-lg border border-border bg-elev-2 p-2">
+      <span className="pointer-events-none absolute left-3 top-2 z-10 text-xs font-medium tabular-nums text-fg-subtle">
+        {peak} VUs
+      </span>
+      <div className="h-44">
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={data} margin={{ top: 20, right: 8, bottom: 0, left: -18 }}>
+            <defs>
+              <linearGradient id="loadProfileFill" x1="0" y1="0" x2="0" y2="1">
+                {areaStops("var(--primary)").map((s) => (
+                  <stop key={s.offset} offset={s.offset} stopColor={s.color} stopOpacity={s.opacity} />
+                ))}
+              </linearGradient>
+            </defs>
+            <CartesianGrid {...chartGrid} />
+            <XAxis {...chartAxis} dataKey="t" type="number" domain={[0, "dataMax"]} tickFormatter={(v: number) => fmtDuration(v)} />
+            <YAxis {...chartAxis} allowDecimals={false} />
+            <Tooltip {...chartTooltip} labelFormatter={(v) => fmtDuration(Number(v))} formatter={(v) => [`${v} users`, ""]} />
+            <Area type="linear" dataKey="vus" stroke="var(--primary)" strokeWidth={2} fill="url(#loadProfileFill)" isAnimationActive={false} />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+      <p className="mt-1 text-center text-xs text-fg-subtle">
+        {load.stages.length === 1 && load.startVus === peak
+          ? `${peak} virtual users for ${fmtDuration(seconds)}`
+          : `ramps to ${peak} users over ${fmtDuration(seconds)}, each running every step in order`}
+      </p>
     </div>
   );
 }
@@ -657,21 +678,26 @@ function LoadEditor({ load, onChange, maxVus, maxSeconds }: { load: LoadProfile;
   const setStage = (i: number, patch: Partial<LoadProfile["stages"][number]>) =>
     onChange({ ...load, stages: load.stages.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
   const over = peak > maxVus || seconds > maxSeconds;
+  // which preset this profile currently matches (if any) — so its chip lights up
+  const activePreset = LOAD_PRESETS.find((p) => JSON.stringify(p.build(Math.max(1, peak))) === JSON.stringify(load))?.id;
   return (
     <Panel title="Load" meta={`${peak} users peak · ${fmtDuration(seconds)}`}>
       <div className="flex flex-wrap gap-1.5">
-        {LOAD_PRESETS.map((preset) => (
-          <Button
-            key={preset.id}
-            variant="outline"
-            size="sm"
-            className="h-7 text-xs"
-            title={preset.hint}
-            onClick={() => onChange(preset.build(Math.max(1, peak)))}
-          >
-            {preset.label}
-          </Button>
-        ))}
+        {LOAD_PRESETS.map((preset) => {
+          const on = preset.id === activePreset;
+          return (
+            <Button
+              key={preset.id}
+              variant="outline"
+              size="sm"
+              className={on ? "h-7 border-primary bg-elev-3 text-xs text-foreground" : "h-7 text-xs"}
+              title={preset.hint}
+              onClick={() => onChange(preset.build(Math.max(1, peak)))}
+            >
+              {preset.label}
+            </Button>
+          );
+        })}
       </div>
       <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div className="space-y-1.5">

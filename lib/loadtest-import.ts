@@ -8,7 +8,8 @@
 // What does not survive is NAMED, never dropped quietly: a request on another
 // host (a builder step may not leave the target's origin), a SQL request, and
 // auth shapes a step cannot carry.
-import type { ApiCollection, CollectionItem, KeyValue } from "@/lib/api/endpoints/api-builder";
+import type { ApiCollection, CollectionItem, KeyValue, MockRouteDto, MockServerDto } from "@/lib/api/endpoints/api-builder";
+import type { CatalogEndpoint } from "@/lib/api/endpoints/api-catalog";
 import type { LoadTestMethod, LoadTestPair, LoadTestStep } from "@/lib/api/endpoints/loadtests";
 import { newStepId } from "@/components/performance/shared";
 
@@ -162,4 +163,140 @@ export function collectionToSteps(collection: ApiCollection, currentBaseUrl: str
     secretNames: secretNames.filter(usable),
     skipped,
   };
+}
+
+/** Split a possibly-absolute path/url into { origin, path } — a mock route and a
+ *  catalog operation both write their path as the thing under one server. */
+const splitUrl = (raw: string): { origin: string | null; path: string } => {
+  const text = (raw ?? "").trim();
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) {
+    try {
+      const u = new URL(text);
+      return { origin: u.origin, path: `${u.pathname}${u.search}` || "/" };
+    } catch {
+      return { origin: null, path: "/" };
+    }
+  }
+  return { origin: null, path: text.startsWith("/") ? text : `/${text}` };
+};
+
+const bodyFromText = (content: string): LoadTestStep["body"] => {
+  if (!content.trim()) return { mode: "none", content: "", form: [] };
+  return { mode: /^\s*[[{]/.test(content) ? "json" : "raw", content, form: [] };
+};
+
+/** A declared mock request body → a load step's request body. The mock's own
+ *  stored `body` is the RESPONSE; what a step sends comes from the route's
+ *  declared request fields, which is the only request-shaped thing on a route. */
+const mockRequestBody = (req: MockRouteDto["request"]): LoadTestStep["body"] => {
+  if (!req || !req.bodyType || req.bodyType === "none") return { mode: "none", content: "", form: [] };
+  if (req.bodyType === "form-data" || req.bodyType === "x-www-form-urlencoded") {
+    return { mode: "form", content: "", form: (req.fields ?? []).map((f) => ({ key: f.name, value: f.example ?? "", enabled: true })) };
+  }
+  if (req.bodyType === "json") {
+    if (req.example?.trim()) return { mode: "json", content: req.example, form: [] };
+    // build a skeleton object from the declared fields when no example was given
+    const obj: Record<string, unknown> = {};
+    for (const f of req.fields ?? []) {
+      obj[f.name] = f.example ?? (f.type === "number" || f.type === "integer" ? 0 : f.type === "boolean" ? false : f.type === "array" ? [] : f.type === "object" ? {} : "");
+    }
+    return { mode: "json", content: Object.keys(obj).length ? JSON.stringify(obj, null, 2) : "", form: [] };
+  }
+  // raw / xml
+  return { mode: "raw", content: req.example ?? "", form: [] };
+};
+
+/**
+ * K6_TESTING — a mock server's routes become steps. The mock's own `baseUrl`
+ * is the target when the test has none; a route whose path is absolute and
+ * points elsewhere is skipped, same rule a collection import follows. Declared
+ * request params (query/header) and body fields are carried onto the step.
+ */
+export function mockServerToSteps(server: MockServerDto, currentBaseUrl: string): CollectionImport {
+  let base = currentBaseUrl.trim().replace(/\/+$/, "");
+  const hadBase = base !== "";
+  if (!base) base = (server.baseUrl ?? "").trim().replace(/\/+$/, "");
+  const steps: LoadTestStep[] = [];
+  const skipped: CollectionImport["skipped"] = [];
+
+  for (const route of server.routes as MockRouteDto[]) {
+    if (route.enabled === false) continue;
+    if (steps.length >= MAX_STEPS) {
+      skipped.push({ name: route.name, reason: `a test holds at most ${MAX_STEPS} steps` });
+      continue;
+    }
+    const { origin, path } = splitUrl(route.path);
+    if (origin && base && originOf(base) && origin !== originOf(base)) {
+      skipped.push({ name: route.name, reason: `points at another host than ${base}` });
+      continue;
+    }
+    const method = METHODS.includes(route.method as LoadTestMethod) ? (route.method as LoadTestMethod) : "GET";
+    const params = route.request?.params ?? [];
+    const query = params.filter((p) => p.in === "query").map((p) => ({ key: p.name, value: p.example ?? "", enabled: true }));
+    const headers = params.filter((p) => p.in === "header").map((p) => ({ key: p.name, value: p.example ?? "", enabled: true }));
+    steps.push({
+      id: newStepId(),
+      name: route.name.trim().slice(0, 80) || `${method} ${path}`.slice(0, 80),
+      method,
+      url: path,
+      headers,
+      query,
+      body: method === "GET" || method === "HEAD" ? { mode: "none", content: "", form: [] } : mockRequestBody(route.request),
+      expectStatus: null,
+      thinkSeconds: 1,
+      auth: "inherit",
+      extract: [],
+      assertions: [],
+    });
+  }
+
+  return { steps, baseUrl: hadBase ? null : base || null, variables: [], secretNames: [], skipped };
+}
+
+/**
+ * K6_TESTING — chosen catalog operations become steps. `server` is the catalog
+ * server the reader picked (an operation's `servers[0]` otherwise); it is the
+ * target when the test has none. A path template keeps its `{id}` so the reader
+ * fills it on the next screen — a step URL with `{id}` in it is a visible todo,
+ * not a silent 404.
+ */
+export function catalogEndpointsToSteps(endpoints: CatalogEndpoint[], server: string, currentBaseUrl: string): CollectionImport {
+  let base = currentBaseUrl.trim().replace(/\/+$/, "");
+  const hadBase = base !== "";
+  const serverOrigin = originOf(server) ?? server.trim().replace(/\/+$/, "");
+  if (!base && serverOrigin) base = serverOrigin;
+  const steps: LoadTestStep[] = [];
+  const skipped: CollectionImport["skipped"] = [];
+
+  for (const ep of endpoints) {
+    if (steps.length >= MAX_STEPS) {
+      skipped.push({ name: `${ep.method} ${ep.path}`, reason: `a test holds at most ${MAX_STEPS} steps` });
+      continue;
+    }
+    const method = METHODS.includes(ep.method as LoadTestMethod) ? (ep.method as LoadTestMethod) : "GET";
+    const query = (ep.parameters ?? [])
+      .filter((p) => p.in === "query" && p.required)
+      .map((p) => ({ key: p.name, value: "", enabled: true }));
+    // an example request body, when the spec gives one for a write method
+    const example = ep.requestBody?.[0]?.example;
+    const content = example === undefined || example === null ? "" : typeof example === "string" ? example : JSON.stringify(example, null, 2);
+    const hasTemplate = /\{[^}]+\}/.test(ep.path);
+    steps.push({
+      id: newStepId(),
+      name: (ep.summary || ep.operationId || `${method} ${ep.path}`).slice(0, 80),
+      method,
+      url: ep.path.startsWith("/") ? ep.path : `/${ep.path}`,
+      headers: [],
+      query,
+      body: method === "GET" || method === "HEAD" ? { mode: "none", content: "", form: [] } : bodyFromText(content),
+      expectStatus: null,
+      thinkSeconds: 1,
+      auth: "inherit",
+      extract: [],
+      assertions: [],
+    });
+    if (hasTemplate) skipped.push({ name: `${ep.method} ${ep.path}`, reason: "has a path placeholder like {id} — fill it in on the step" });
+  }
+
+  return { steps, baseUrl: hadBase ? null : base || null, variables: [], secretNames: [], skipped };
 }

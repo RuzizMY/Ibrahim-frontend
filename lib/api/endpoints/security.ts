@@ -625,9 +625,61 @@ export interface UpdateSecurityFindingInput {
   confidence?: SecurityConfidence;
 }
 
+// ---- PENTEST — external security engines (providers) ----------------------------------
+//
+// The built-in engine (passive probes + the `safe_active` runner) is `ibrahim-native` and
+// is not a provider: it always runs. A provider is an EXTERNAL engine — Nuclei, ZAP, Strix,
+// … — that a workspace enables and the orchestrator drives through the isolated execution
+// plane. Capabilities are read from the engine itself, never sent by the client.
+
+export type SecurityProviderIntegration = "cli_docker" | "rest" | "graphql";
+
+export interface SecurityProviderCapabilities {
+  /** the run modes this engine serves */
+  modes: SecurityRunMode[];
+  /** the engine can send state-mutating requests — gates the production acknowledgement */
+  mutatesState: boolean;
+  /** the engine needs an LLM credential (Strix, Shannon, PentAGI) */
+  needsModel: boolean;
+  /** source code is an input (Shannon, Semgrep): the engine is white-box */
+  whiteBox: boolean;
+  /** how the adapter talks to it */
+  integration: SecurityProviderIntegration;
+}
+
+export interface SecurityProvider {
+  id: string;
+  name: string;
+  version: string;
+  capabilities: SecurityProviderCapabilities;
+  enabled: boolean;
+  /** the engine's LLM credential is set — the reference itself never comes back */
+  hasModelCredential: boolean;
+}
+
+export interface UpdateSecurityProviderInput {
+  enabled: boolean;
+  /** vault reference for the engine's LLM credential, when it needs one */
+  modelCredentialRef?: string;
+}
+
+/** What `update` echoes back — the stored registry entry, not the full list shape. */
+export interface SecurityProviderEntry {
+  id: string;
+  enabled: boolean;
+  capabilities: SecurityProviderCapabilities;
+}
+
 export const security = {
   /** Every kind of check, with its OWASP mapping and remediation template. */
   checks: () => get<{ items: SecurityCheckInfo[] }>("/security/checks"),
+
+  /** External security engines and this workspace's configuration for each. */
+  providers: {
+    list: () => get<{ items: SecurityProvider[] }>("/security/providers"),
+    /** Admin only — enable or reconfigure one engine. */
+    update: (id: string, body: UpdateSecurityProviderInput) => put<SecurityProviderEntry>(`/security/providers/${id}`, { body }),
+  },
 
   settings: {
     get: () => get<SecuritySettings>("/security/settings"),
