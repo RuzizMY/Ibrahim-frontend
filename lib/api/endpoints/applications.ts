@@ -316,6 +316,18 @@ export interface CreateAppVar {
   scope: AppVarScope;
 }
 
+/**
+ * What a saved start command or port did to the stored "Prepare container image"
+ * step. The pipeline is written once, so a setting that did not reach it would
+ * still build the old image.
+ */
+export type ImageStepSync =
+  | { status: "updated" }
+  | { status: "unchanged" }
+  /** no pipeline stored yet — the first deploy generates one from these settings */
+  | { status: "deferred" }
+  | { status: "skipped"; reason: "no_repository" | "no_image_step" | "hand_edited" };
+
 export type UpdateApplicationInput = Partial<
   Pick<CreateApplicationInput, "name" | "description" | "kind" | "projectId" | "serviceId" | "detected" | "config" | "labels">
 > & { archived?: boolean };
@@ -1101,7 +1113,8 @@ export const applications = {
   list: (query?: ListApplicationsQuery) => get<Page<Application>>("/applications", { query }),
   get: (id: string) => get<Application>(`/applications/${id}`),
   create: (body: CreateApplicationInput) => post<Application>("/applications", { body }),
-  update: (id: string, body: UpdateApplicationInput) => patch<Application>(`/applications/${id}`, { body }),
+  update: (id: string, body: UpdateApplicationInput) =>
+    patch<Application & { imageStep?: ImageStepSync }>(`/applications/${id}`, { body }),
   /** Removes the Application only — the CI project and deploy service survive. */
   remove: (id: string) => del<void>(`/applications/${id}`),
   adopt: (body: AdoptApplicationInput) => post<Application>("/applications/adopt", { body }),

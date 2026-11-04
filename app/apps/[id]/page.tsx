@@ -57,6 +57,7 @@ import {
 import { isApiError } from "@/lib/api";
 import type { AppConfig, AppStatus } from "@/lib/api/endpoints/applications";
 import { AppDomainsCard } from "@/components/apps/AppDomainsCard";
+import { StartCommandRow, imageStepMessage } from "@/components/apps/StartCommand";
 import { liveByEnvironment } from "@/lib/app-live";
 import { cn } from "@/lib/utils";
 
@@ -364,7 +365,7 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
               <Widget title="Build configuration" icon={<Settings2 />} meta="used at provisioning">
                 <div className="space-y-1 text-xs">
                   <ConfigRow label="Build" value={app.config.buildCommand} code />
-                  <ConfigRow label="Start" value={app.config.startCommand} code />
+                  <StartCommandRow app={app} />
                   <PortRow appId={app.id} config={app.config} />
                   <ConfigRow label="Root" value={app.config.rootDir} />
                 </div>
@@ -527,9 +528,9 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
 }
 
 /**
- * The one build setting that is safe to correct after the first deploy: the next
- * deploy moves the readiness check and the Service to it. Build and start are
- * baked into the pipeline, so they are edited there.
+ * Safe to correct after the first deploy: the next deploy moves the readiness
+ * check and the Service to it, and the save rewrites the generated image step's
+ * EXPOSE. The build command is edited on the Pipeline tab.
  */
 function PortRow({ appId, config }: { appId: string; config: AppConfig }) {
   const update = useUpdateApplication();
@@ -561,8 +562,10 @@ function PortRow({ appId, config }: { appId: string; config: AppConfig }) {
     if (!valid) return;
     try {
       // config is replaced whole by the PATCH, so the rest rides along
-      await update.mutateAsync({ id: appId, body: { config: { ...config, port } } });
-      toast.success(`Port set to ${port} — takes effect on the next deploy`);
+      const res = await update.mutateAsync({ id: appId, body: { config: { ...config, port } } });
+      const msg = imageStepMessage(res.imageStep);
+      if (msg.ok) toast.success(`Port set to ${port}. ${msg.text}`);
+      else toast.error(msg.text);
       setDraft(null);
     } catch (err) {
       toast.error(isApiError(err) ? err.message : "Could not save the port");

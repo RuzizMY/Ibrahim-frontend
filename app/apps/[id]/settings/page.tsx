@@ -41,6 +41,7 @@ import {
 import { ConfigImportDialog, type ImportedVar } from "@/components/apps/ConfigImportDialog";
 import { AdvancedSection } from "@/components/apps/AdvancedSection";
 import { StaticAssetsCard } from "@/components/apps/StaticAssetsCard";
+import { RunCommandSettings } from "@/components/apps/StartCommand";
 import { WebhookSetup } from "@/components/apps/WebhookSetup";
 import { useApplication, useDeleteApplication, useUpdateApplication } from "@/hooks/api/useApplications";
 import { AppPowerCard } from "@/components/apps/AppPowerCard";
@@ -426,6 +427,15 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
                   </Button>
                 </div>
               </Frame>
+
+              {app && (
+                <Frame crumbs={[app.name, "settings", "run"]} bodyClassName="space-y-4">
+                  <SectionTitle title="Run">
+                    What starts the application inside its image, and the port it listens on.
+                  </SectionTitle>
+                  <RunCommandSettings app={app} />
+                </Frame>
+              )}
 
               <BuildSecrets projectId={projectId} appName={app?.name ?? "application"} />
 
