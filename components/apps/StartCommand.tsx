@@ -8,7 +8,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Loader2, Pencil, Save, TriangleAlert } from "lucide-react";
+import { Info, Loader2, Pencil, Save, TriangleAlert } from "lucide-react";
 import { Notice } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,12 +45,13 @@ export function imageStepMessage(sync: ImageStepSync | undefined): { ok: boolean
 }
 
 /**
- * `vite preview` listens on 4173 and on localhost only, so in a container the
- * readiness probe can never reach it and the rollout times out. Worth saying
- * before somebody waits five minutes to find out.
+ * `vite preview` listens on 4173 and on localhost only, so the server adds
+ * `--host 0.0.0.0 --port <port> --strictPort` when it writes the image
+ * (`reachableViteStart`). Said here so the flags in the build log are not a
+ * surprise — the stored command stays as typed.
  */
 export function viteHostHint(framework: string | null | undefined, start: string): boolean {
-  return framework === "vite" && /\b(vite\s+preview|run\s+preview)\b/.test(start) && !/--host\b/.test(start);
+  return framework === "vite" && /\b(vite\s+preview|run\s+preview|pnpm\s+preview|yarn\s+preview|bun\s+preview)\b/.test(start) && !/--host\b/.test(start);
 }
 
 function useSaveConfig(appId: string, config: AppConfig) {
@@ -131,9 +132,9 @@ export function StartCommandRow({ app }: { app: Application }) {
 
 function ViteHint() {
   return (
-    <Notice tone="warn" icon={<TriangleAlert />}>
-      <code className="font-mono">vite preview</code> listens on localhost only, so the health check cannot reach it.
-      Add <code className="font-mono">-- --host 0.0.0.0 --port &lt;port&gt; --strictPort</code>.
+    <Notice tone="info" icon={<Info />}>
+      The image starts it with <code className="font-mono">--host 0.0.0.0 --port &lt;port&gt; --strictPort</code>,
+      so the health check can reach it. Nothing to add here.
     </Notice>
   );
 }
