@@ -1,14 +1,19 @@
 "use client";
 
-// Topology canvas — the service graph. Two modes:
-//   Designer  · a hand-built reference architecture (illustrative figures)
-//   Live VPC  · a real graph built from a connected cloud account's inventory
-// Rendered as the Topology tab of /cloud. Expects a flex parent with a height.
+// Topology canvas — the Architecture tab of /cloud. Three modes:
+//   Live infrastructure · a real graph built from a connected account's inventory (default)
+//   Services            · the service map observed from traces
+//   Architecture draft  · a hand-built drawing — NOT connected to live data, and
+//                         labelled so nobody mistakes its figures for their cloud
+// docs/CLOUD.md: live and illustrative must never sit ambiguously together.
+// Expects a flex parent with a height.
 
-import { useMemo, useState, useCallback } from "react";
+import { useMemo, useState, useCallback, useRef } from "react";
 import ReactFlow, {
   Background,
   Controls,
+  MiniMap,
+  type ReactFlowInstance,
   Handle,
   Position,
   BackgroundVariant,
@@ -21,6 +26,21 @@ import ReactFlow, {
 import "reactflow/dist/style.css";
 import { Button } from "@/components/ui/button";
 import { useLayoutStore } from "@/lib/store";
+import {
+  LayoutCache,
+  blastRadius,
+  buildRelationGraph,
+  classifyEdges,
+  clusterGroupFor,
+  clusterResources,
+  graphOutline,
+  nearestNode,
+  nodeAriaLabel,
+  serviceOf,
+  type ClusterInfo,
+  type NavDirection,
+  type OutlineItem,
+} from "@/lib/cloud-graph";
 import { cn } from "@/lib/utils";
 import {
   Globe,
@@ -55,6 +75,7 @@ import {
   Waypoints,
   ArrowLeftRight,
   ArrowUpDown,
+  List,
 } from "lucide-react";
 import { useTopologyGraph } from "@/hooks/api/useObserve";
 import { useCloudAccounts, useCloudResources } from "@/hooks/api/useCloudAccounts";
@@ -673,11 +694,39 @@ const CLOUD_NODE_META: Record<string, { icon: React.ElementType; color: string; 
   database: { icon: Database, color: "text-muted-foreground", bg: "bg-elev-3" },
   load_balancer: { icon: GitFork, color: "text-muted-foreground", bg: "bg-elev-3" },
   kubernetes: { icon: Boxes, color: "text-muted-foreground", bg: "bg-elev-3" },
+  // Azure · GCP · Linode · Cloudflare (the generic relationship builder)
+  subscription: { icon: Layers, color: "text-muted-foreground", bg: "bg-elev-3" },
+  resource_group: { icon: Layers, color: "text-muted-foreground", bg: "bg-elev-3" },
+  project: { icon: Layers, color: "text-muted-foreground", bg: "bg-elev-3" },
+  account: { icon: Layers, color: "text-muted-foreground", bg: "bg-elev-3" },
+  region: { icon: Globe, color: "text-muted-foreground", bg: "bg-elev-3" },
+  vnet: { icon: Network, color: "text-muted-foreground", bg: "bg-elev-3" },
+  vpc_network: { icon: Network, color: "text-muted-foreground", bg: "bg-elev-3" },
+  vm: { icon: Server, color: "text-muted-foreground", bg: "bg-elev-3" },
+  instance: { icon: Server, color: "text-muted-foreground", bg: "bg-elev-3" },
+  linode: { icon: Server, color: "text-muted-foreground", bg: "bg-elev-3" },
+  instance_group: { icon: Boxes, color: "text-muted-foreground", bg: "bg-elev-3" },
+  backend_service: { icon: GitFork, color: "text-muted-foreground", bg: "bg-elev-3" },
+  forwarding_rule: { icon: Waypoints, color: "text-muted-foreground", bg: "bg-elev-3" },
+  nodebalancer: { icon: GitFork, color: "text-muted-foreground", bg: "bg-elev-3" },
+  aks: { icon: Boxes, color: "text-muted-foreground", bg: "bg-elev-3" },
+  gke: { icon: Boxes, color: "text-muted-foreground", bg: "bg-elev-3" },
+  lke: { icon: Boxes, color: "text-muted-foreground", bg: "bg-elev-3" },
+  postgres_flexible: { icon: Database, color: "text-muted-foreground", bg: "bg-elev-3" },
+  cloud_sql: { icon: Database, color: "text-muted-foreground", bg: "bg-elev-3" },
+  volume: { icon: HardDrive, color: "text-muted-foreground", bg: "bg-elev-3" },
+  zone: { icon: Globe, color: "text-muted-foreground", bg: "bg-elev-3" },
+  dns_record: { icon: Waypoints, color: "text-muted-foreground", bg: "bg-elev-3" },
+  origin: { icon: Server, color: "text-muted-foreground", bg: "bg-elev-3" },
+  worker: { icon: Zap, color: "text-muted-foreground", bg: "bg-elev-3" },
+  r2: { icon: Archive, color: "text-muted-foreground", bg: "bg-elev-3" },
 };
 
-// ── Per-provider resource-type filters for the Live VPC graph ──
+// ── Per-provider resource-type filters for the Live infrastructure graph ──
 // Keys match `metadata.service` on the live inventory; labels use each
-// provider's own vocabulary. Providers absent here have no topology view yet.
+// provider's own vocabulary. For the generic providers a service not listed
+// here falls under `other` ("Everything else"), which starts HIDDEN — Azure's
+// flat list carries NICs, disks and NSGs that would bury the shape otherwise.
 
 type VpcTypeFilter = { key: string; label: string };
 
@@ -698,7 +747,53 @@ const VPC_TYPE_FILTERS: Record<string, VpcTypeFilter[]> = {
     { key: "load_balancer", label: "Load Balancers" },
     { key: "kubernetes", label: "Kubernetes" },
   ],
+  azure: [
+    { key: "resource_group", label: "Resource groups" },
+    { key: "vnet", label: "VNets" },
+    { key: "subnet", label: "Subnets" },
+    { key: "vm", label: "VMs" },
+    { key: "load_balancer", label: "Load balancers" },
+    { key: "aks", label: "AKS" },
+    { key: "postgres_flexible", label: "PostgreSQL" },
+    { key: "other", label: "Everything else" },
+  ],
+  gcp: [
+    { key: "vpc_network", label: "VPC networks" },
+    { key: "subnet", label: "Subnets" },
+    { key: "instance", label: "VMs" },
+    { key: "instance_group", label: "Instance groups" },
+    { key: "backend_service", label: "Backend services" },
+    { key: "forwarding_rule", label: "Forwarding rules" },
+    { key: "cloud_sql", label: "Cloud SQL" },
+    { key: "gke", label: "GKE" },
+    { key: "other", label: "Everything else" },
+  ],
+  linode: [
+    { key: "region", label: "Regions" },
+    { key: "vpc", label: "VPCs" },
+    { key: "subnet", label: "Subnets" },
+    { key: "linode", label: "Linodes" },
+    { key: "nodebalancer", label: "NodeBalancers" },
+    { key: "volume", label: "Volumes" },
+    { key: "lke", label: "LKE" },
+    { key: "database", label: "Databases" },
+    { key: "other", label: "Everything else" },
+  ],
+  cloudflare: [
+    { key: "zone", label: "Zones" },
+    { key: "dns_record", label: "DNS records" },
+    { key: "origin", label: "Origins" },
+    { key: "worker", label: "Workers" },
+    { key: "r2", label: "R2" },
+    { key: "other", label: "Everything else" },
+  ],
 };
+
+/** Providers drawn by the generic `parentId` + `links` builder (lib/cloud-graph.ts). */
+const RELATION_PROVIDERS = new Set(["azure", "gcp", "linode", "cloudflare"]);
+
+/** One cache across mounts: re-opening a tab or flipping a filter back is free. */
+const layoutCache = new LayoutCache<{ nodes: Node[]; edges: Edge[] }>(8);
 
 type ShowFn = (key: string) => boolean;
 
@@ -730,6 +825,13 @@ function CloudInfraNodeComponent({ data, selected }: NodeProps<CloudNodeData>) {
         {data.subtitle && (
           <div className="mt-0.5 max-w-[180px] truncate text-[11px] text-fg-subtle" title={data.subtitle}>
             {data.subtitle}
+          </div>
+        )}
+        {/* the dot is colour only; a status that is not normal is also written out */}
+        {!ok && data.status && (
+          <div className="mt-0.5 flex items-center justify-center gap-1 text-[11px] text-warn">
+            <AlertTriangle className="size-3" aria-hidden />
+            {data.status}
           </div>
         )}
       </div>
@@ -1810,7 +1912,113 @@ function buildGraph(ws: WorkspaceConfig): { nodes: Node[]; edges: Edge[] } {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-export function TopologyCanvas() {
+/**
+ * The live graph as a nested list — the canvas's text alternative. Containment
+ * is the nesting; every traffic relationship is written out on both ends, and
+ * each row opens the same detail panel a click on the node does.
+ */
+function TopologyOutline({ items, onOpen }: { items: OutlineItem[]; onOpen: (id: string) => void }) {
+  const total = (list: OutlineItem[]): [number, number] =>
+    list.reduce<[number, number]>(
+      ([n, p], i) => {
+        const [cn_, cp] = total(i.children);
+        return [n + 1 + cn_, p + (i.problem ? 1 : 0) + cp];
+      },
+      [0, 0],
+    );
+  const [count, problems] = total(items);
+  const row = (i: OutlineItem) => (
+    <li key={i.id}>
+      <button
+        type="button"
+        onClick={() => onOpen(i.id)}
+        className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none"
+      >
+        <StatusDot status={i.problem ? "warn" : "ok"} className="mt-1.5" />
+        <span className="min-w-0 flex-1">
+          <span className="text-[13px] font-medium text-foreground">{i.label}</span>
+          <span className="ml-2 text-xs text-muted-foreground">{i.resType.replace(/_/g, " ")}</span>
+          {i.status && (
+            <span className={cn("ml-2 text-xs", i.problem ? "text-warn" : "text-muted-foreground")}>
+              {i.problem ? `needs attention: ${i.status}` : i.status}
+            </span>
+          )}
+          {i.sendsTo.length > 0 && (
+            <span className="block text-xs text-muted-foreground">sends traffic to {i.sendsTo.join(", ")}</span>
+          )}
+          {i.receivesFrom.length > 0 && (
+            <span className="block text-xs text-muted-foreground">receives traffic from {i.receivesFrom.join(", ")}</span>
+          )}
+        </span>
+      </button>
+      {i.children.length > 0 && <ul className="ml-4 border-l border-border pl-2">{i.children.map(row)}</ul>}
+    </li>
+  );
+  return (
+    <div className="h-full overflow-auto p-3 sm:p-4">
+      <p className="mb-2 text-xs text-muted-foreground">
+        {count} resource{count === 1 ? "" : "s"} · {problems === 0 ? "none need attention" : `${problems} need attention`}. Nesting is
+        where a resource lives; only relationships the provider reported are listed.
+      </p>
+      <ul aria-label="Live infrastructure as a list">{items.map(row)}</ul>
+    </div>
+  );
+}
+
+/**
+ * "If this fails": what goes down with the selection (its contents and
+ * everything that sends traffic to them) and what it relies on. Built only from
+ * the relationships drawn — a dependency the provider never told us about is
+ * absent, and the panel says so.
+ */
+function BlastSummary({
+  selected,
+  nodes,
+  affected,
+  dependsOn,
+}: {
+  selected: Node | undefined;
+  nodes: Node[];
+  affected: Set<string>;
+  dependsOn: Set<string>;
+}) {
+  if (!selected) return null;
+  const label = (id: string) => (nodes.find((n) => n.id === id)?.data as CloudNodeData | undefined)?.label ?? id;
+  const list = (ids: Set<string>) => [...ids].slice(0, 6).map(label);
+  return (
+    <div className="pointer-events-auto absolute bottom-3 left-3 z-10 w-72 max-w-[calc(100%-1.5rem)] rounded-lg border border-border bg-card p-3 text-xs shadow-xs">
+      <p className="font-medium text-foreground">If {(selected.data as CloudNodeData).label} fails</p>
+      <p className="mt-1 flex items-center gap-1.5 text-muted-foreground">
+        <span className="size-2 rounded-full bg-error" />
+        {affected.size === 0 ? "nothing drawn here depends on it" : `${affected.size} resource${affected.size === 1 ? "" : "s"} affected`}
+      </p>
+      {affected.size > 0 && <p className="mt-0.5 truncate pl-3.5 text-foreground">{list(affected).join(", ")}{affected.size > 6 && "…"}</p>}
+      <p className="mt-1.5 flex items-center gap-1.5 text-muted-foreground">
+        <span className="size-2 rounded-full bg-info" />
+        {dependsOn.size === 0 ? "depends on nothing drawn here" : `depends on ${dependsOn.size}`}
+      </p>
+      {dependsOn.size > 0 && <p className="mt-0.5 truncate pl-3.5 text-foreground">{list(dependsOn).join(", ")}{dependsOn.size > 6 && "…"}</p>}
+      <p className="mt-2 text-[11px] text-fg-subtle">Only relationships the provider reported are counted.</p>
+    </div>
+  );
+}
+
+/** A live node whose own status is not normal — what "Only problems" keeps in focus. */
+function isProblem(n: Node): boolean {
+  const tone = statusTone((n.data as CloudNodeData | undefined)?.status);
+  return tone === "error" || tone === "warn";
+}
+
+export function TopologyCanvas({
+  initialAccountId,
+  problemsOnly = false,
+  onProblemsOnlyChange,
+}: {
+  initialAccountId?: string;
+  /** controlled by the page, so a saved view can carry it */
+  problemsOnly?: boolean;
+  onProblemsOnlyChange?: (on: boolean) => void;
+}) {
   const { setRightPanel } = useLayoutStore();
 
   // Backend topology graph (opaque payload) -> adapted into the service catalog
@@ -1835,7 +2043,7 @@ export function TopologyCanvas() {
   const [showAddService, setShowAddService] = useState(false);
   const [showCloudAccounts, setShowCloudAccounts] = useState(false);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<"designer" | "vpc" | "services">("designer");
+  const [viewMode, setViewMode] = useState<"designer" | "vpc" | "services">("vpc");
   const [orientation, setOrientation] = useState<GraphOrientation>("horizontal");
   const [vpcAccountId, setVpcAccountId] = useState<string>("");
   // Hidden resource types on the live graph, keyed by `metadata.service`.
@@ -1844,17 +2052,110 @@ export function TopologyCanvas() {
   // Live VPC topology — built from a connected account's real /resources
   // inventory. Any provider with a VPC_TYPE_FILTERS entry has a graph builder.
   const vpcCapableAccounts = cloudAccounts.filter((a) => VPC_TYPE_FILTERS[a.provider] !== undefined);
-  const effectiveVpcAccountId = vpcAccountId || vpcCapableAccounts[0]?.id || "";
+  const preferredVpcAccountId = vpcCapableAccounts.find((a) => a.id === initialAccountId)?.id;
+  const effectiveVpcAccountId = vpcAccountId || preferredVpcAccountId || vpcCapableAccounts[0]?.id || "";
+  // "Show only problems": healthy nodes fade back rather than disappear, so a
+  // failing instance is still seen inside the subnet and VPC it belongs to.
+  const setProblemsOnly = (v: boolean | ((p: boolean) => boolean)) =>
+    onProblemsOnlyChange?.(typeof v === "function" ? v(problemsOnly) : v);
   const vpcAccount = cloudAccounts.find((a) => a.id === effectiveVpcAccountId);
   const vpcProvider = vpcAccount?.provider ?? "aws";
   const vpcTypeFilters = VPC_TYPE_FILTERS[vpcProvider] ?? VPC_TYPE_FILTERS.aws;
   const vpcResources = useCloudResources(effectiveVpcAccountId);
+  // Groups a person opened; everything else crowded is drawn as one cluster.
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const [blastOn, setBlastOn] = useState(true);
+  const [search, setSearch] = useState("");
+  // the text alternative to the drawing: same graph, as a nested list
+  const [liveAs, setLiveAs] = useState<"map" | "list">("map");
+  const flowRef = useRef<ReactFlowInstance | null>(null);
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+
   const vpcGraph = useMemo(() => {
     const items = vpcResources.data?.items ?? [];
-    const shown: ShowFn = (k) => !vpcHidden[k];
-    const graph = vpcProvider === "digitalocean" ? buildDoGraph(items, shown) : buildVpcGraph(items, shown);
-    return orientGraph(graph, orientation);
-  }, [vpcResources.data, vpcProvider, vpcHidden, orientation]);
+    const relational = RELATION_PROVIDERS.has(vpcProvider);
+    const listed = new Set((VPC_TYPE_FILTERS[vpcProvider] ?? []).map((f) => f.key));
+    // `other` starts hidden: it only shows once somebody turns it on.
+    const shown: ShowFn = (k) => {
+      const key = relational && !listed.has(k) ? "other" : k;
+      return key === "other" ? vpcHidden.other === false : !vpcHidden[key];
+    };
+    const key = [effectiveVpcAccountId, vpcResources.dataUpdatedAt, JSON.stringify(vpcHidden), orientation, [...expanded].sort().join("|")].join("::");
+    return layoutCache.get(key, () => {
+      const { resources } = clusterResources(items, clusterGroupFor(vpcProvider), expanded);
+      const graph = relational
+        ? buildRelationGraph(resources, shown)
+        : vpcProvider === "digitalocean"
+          ? buildDoGraph(resources, shown)
+          : buildVpcGraph(resources, shown);
+      const oriented = orientGraph(graph, orientation);
+      return { nodes: oriented.nodes, edges: classifyEdges(oriented.nodes, oriented.edges) };
+    });
+  }, [vpcResources.data, vpcResources.dataUpdatedAt, vpcProvider, vpcHidden, orientation, expanded, effectiveVpcAccountId]);
+  const vpcProblemCount = useMemo(() => vpcGraph.nodes.filter(isProblem).length, [vpcGraph.nodes]);
+
+  // Search runs over the RAW inventory, so a hit folded inside a cluster can open it.
+  const searchHits = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (q.length < 2) return [] as string[];
+    return (vpcResources.data?.items ?? [])
+      .filter((r) => r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q) || serviceOf(r) === q)
+      .map((r) => r.id);
+  }, [search, vpcResources.data]);
+  const searchHitSet = useMemo(() => new Set(searchHits), [searchHits]);
+
+  const inVpcMode = viewMode === "vpc";
+  const blast = useMemo(
+    () => (inVpcMode && blastOn && selectedNodeId ? blastRadius(selectedNodeId, vpcGraph.edges) : null),
+    [inVpcMode, blastOn, selectedNodeId, vpcGraph.edges],
+  );
+
+  const vpcNodesShown = useMemo(
+    () =>
+      vpcGraph.nodes.map((node) => {
+        const n = { ...node, ariaLabel: nodeAriaLabel(node.data as CloudNodeData) };
+        const hit = searchHitSet.has(n.id);
+        if (blast) {
+          const role = n.id === selectedNodeId ? "self" : blast.affected.has(n.id) ? "affected" : blast.dependsOn.has(n.id) ? "depends" : null;
+          return {
+            ...n,
+            className: cn(
+              role === "affected" && "rounded-lg ring-2 ring-error/70",
+              role === "depends" && "rounded-lg ring-2 ring-info/70",
+              hit && "rounded-lg ring-2 ring-foreground/60",
+            ),
+            style: { ...n.style, opacity: role ? 1 : 0.2 },
+          };
+        }
+        if (problemsOnly && !isProblem(n)) return { ...n, style: { ...n.style, opacity: 0.25 } };
+        return hit ? { ...n, className: "rounded-lg ring-2 ring-foreground/60" } : n;
+      }),
+    [vpcGraph.nodes, problemsOnly, blast, selectedNodeId, searchHitSet],
+  );
+  const vpcEdgesShown = useMemo(() => {
+    if (!blast || !selectedNodeId) return vpcGraph.edges;
+    const lit = new Set([selectedNodeId, ...blast.affected, ...blast.dependsOn]);
+    return vpcGraph.edges.map((e) =>
+      lit.has(e.source) && lit.has(e.target) ? { ...e, animated: e.data?.kind !== "contains" } : { ...e, style: { ...e.style, opacity: 0.15 } },
+    );
+  }, [vpcGraph.edges, blast, selectedNodeId]);
+
+  /** Opens every cluster holding a hit, then frames the hits. */
+  const runSearch = () => {
+    if (searchHits.length === 0) return;
+    const items = vpcResources.data?.items ?? [];
+    const { memberOf, clusters } = clusterResources(items, clusterGroupFor(vpcProvider), expanded);
+    const open = new Set(expanded);
+    for (const id of searchHits) {
+      const c = memberOf.get(id);
+      if (c) open.add(clusters.get(c)!.key);
+    }
+    if (open.size !== expanded.size) setExpanded(open);
+    // after the re-layout lands, frame the hits
+    window.setTimeout(() => {
+      flowRef.current?.fitView({ nodes: searchHits.map((id) => ({ id })), padding: 0.4, duration: 400, maxZoom: 1.2 });
+    }, 50);
+  };
   const inVpc = viewMode === "vpc";
   // PLAN_7 T3: the service map, built from observed parent→child span edges
   const inServices = viewMode === "services";
@@ -1939,6 +2240,12 @@ export function TopologyCanvas() {
 
       if (inVpc) {
         const cd = node.data as CloudNodeData;
+        const cluster = cd.resource?.metadata?.cluster as ClusterInfo | undefined;
+        if (cluster) {
+          setSelectedNodeId(null);
+          setExpanded((prev) => new Set(prev).add(cluster.key));
+          return;
+        }
         setRightPanel(cd.label, <CloudNodeDetail accountId={effectiveVpcAccountId} provider={vpcAccount?.provider ?? "aws"} resource={cd.resource} />);
         return;
       }
@@ -1978,8 +2285,52 @@ export function TopologyCanvas() {
           break;
       }
     },
-    [setRightPanel, ws, inVpc, effectiveVpcAccountId, vpcAccount],
+    [setRightPanel, setSelectedNodeId, ws, inVpc, effectiveVpcAccountId, vpcAccount],
   );
+
+  /** Enter on a focused node (or a list row) does what a click does, and keeps it selected. */
+  const openNode = (id: string) => {
+    const node = flowRef.current?.getNode(id) ?? vpcGraph.nodes.find((n) => n.id === id);
+    if (!node) return;
+    onNodeClick({} as React.MouseEvent, node);
+    setSelectedNodeId(id);
+  };
+
+  /**
+   * Keyboard on the canvas: Tab reaches a node (React Flow makes each one a
+   * focusable button), arrows move to the nearest node in that direction
+   * instead of dragging it, Enter/Space opens it, Escape clears the selection.
+   */
+  const onCanvasKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>(".react-flow__node");
+    const id = el?.dataset.id;
+    if (!id) return;
+    const dir = ({ ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" } as Record<string, NavDirection>)[e.key];
+    if (dir) {
+      e.preventDefault();
+      e.stopPropagation();
+      const flow = flowRef.current;
+      const next = flow ? nearestNode(flow.getNodes(), id, dir) : null;
+      if (!next || !flow) return;
+      const target = flow.getNode(next);
+      if (target) {
+        const { zoom } = flow.getViewport();
+        flow.setCenter(target.position.x + (target.width ?? 0) / 2, target.position.y + (target.height ?? 0) / 2, { zoom, duration: 150 });
+      }
+      // a node off screen may not be in the DOM until the pan lands
+      const focus = () => canvasRef.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(next)}"]`)?.focus();
+      focus();
+      window.setTimeout(focus, 180);
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      e.stopPropagation();
+      openNode(id);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      setSelectedNodeId(null);
+    }
+  };
 
   const handleConnect: OnConnect = useCallback(() => {}, []);
 
@@ -1987,7 +2338,8 @@ export function TopologyCanvas() {
 
   return (
     <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
-      {/* ── Workspace tabs ── */}
+      {/* ── Draft workspaces — only in the drawing mode ── */}
+      {!inVpc && !inServices && (
       <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border px-3 py-2 sm:px-4">
         {workspaces.map((w) => (
           <div
@@ -2043,6 +2395,7 @@ export function TopologyCanvas() {
           New
         </button>
       </div>
+      )}
 
       {/* ── Toolbar ── */}
       <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border px-3 py-2.5 sm:px-4">
@@ -2052,8 +2405,8 @@ export function TopologyCanvas() {
             {inServices
               ? `Service map from traces · ${serviceEdges.data?.sampled ?? 0} spans sampled${serviceEdges.data?.truncated ? " (recent window)" : ""}`
               : inVpc
-                ? "Live VPC topology from connected account"
-                : "Click any node to inspect · Click again to deselect"}
+                ? "Live inventory from the connected account · known relationships only"
+                : "A drawing — click any node to inspect"}
           </div>
         </div>
 
@@ -2061,7 +2414,7 @@ export function TopologyCanvas() {
             not measurements. Live VPC is the mode backed by real inventory. */}
         {!inVpc && !inServices && (
           <StatusPill status="warn" className="shrink-0">
-            reference design · figures illustrative
+            architecture draft — not connected to live cloud data
           </StatusPill>
         )}
 
@@ -2069,7 +2422,7 @@ export function TopologyCanvas() {
 
         {/* View mode: mock designer vs live VPC topology */}
         <div className="flex shrink-0 items-center gap-0.5 rounded-md border border-border p-0.5">
-          {(["designer", "vpc", "services"] as const).map((m) => (
+          {(["vpc", "services", "designer"] as const).map((m) => (
             <button
               key={m}
               type="button"
@@ -2080,7 +2433,7 @@ export function TopologyCanvas() {
                 viewMode === m ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
               )}
             >
-              {m === "designer" ? "Designer" : m === "vpc" ? "Live VPC" : "Services"}
+              {m === "designer" ? "Architecture draft" : m === "vpc" ? "Live infrastructure" : "Services"}
             </button>
           ))}
         </div>
@@ -2191,7 +2544,7 @@ export function TopologyCanvas() {
           <div className="flex items-center gap-2 flex-wrap">
             {vpcCapableAccounts.length === 0 ? (
               <span className="flex items-center gap-1 text-[11px] text-warn">
-                <AlertTriangle className="size-3" /> Connect an AWS or DigitalOcean account to view VPC topology
+                <AlertTriangle className="size-3" /> Connect a cloud account to view its live infrastructure
               </span>
             ) : (
               <>
@@ -2210,19 +2563,87 @@ export function TopologyCanvas() {
                 <Pill className="px-2 py-0 tabular-nums text-[11px]">
                   {vpcGraph.nodes.length} nodes
                 </Pill>
+                <div role="group" aria-label="Show live infrastructure as" className="flex items-center rounded-md border border-border p-0.5">
+                  {(["map", "list"] as const).map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      aria-pressed={liveAs === v}
+                      onClick={() => setLiveAs(v)}
+                      className={cn(
+                        "flex h-6 items-center gap-1 rounded px-2 text-[11px] text-muted-foreground hover:text-foreground",
+                        liveAs === v && "bg-elev-3 text-foreground",
+                      )}
+                    >
+                      {v === "map" ? <Network className="size-3" /> : <List className="size-3" />}
+                      {v === "map" ? "Map" : "List"}
+                    </button>
+                  ))}
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-pressed={problemsOnly}
+                  className={cn("h-7 px-2 text-xs gap-1", problemsOnly && "bg-elev-3 text-foreground")}
+                  disabled={vpcProblemCount === 0 && !problemsOnly}
+                  onClick={() => setProblemsOnly((v) => !v)}
+                  title="Fade everything that reports a normal status"
+                >
+                  <AlertTriangle className="size-3.5" />
+                  {vpcProblemCount === 0 ? "No problems" : `Only problems (${vpcProblemCount})`}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-pressed={blastOn}
+                  className={cn("h-7 px-2 text-xs gap-1", blastOn && "bg-elev-3 text-foreground")}
+                  onClick={() => setBlastOn((v) => !v)}
+                  title="Select a node to see what fails with it and what it depends on"
+                >
+                  <Target className="size-3.5" />
+                  Blast radius
+                </Button>
+                <form
+                  className="flex items-center gap-1"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    runSearch();
+                  }}
+                >
+                  <input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Find a resource…"
+                    aria-label="Find a resource on the canvas"
+                    className="h-7 w-40 rounded-md border border-border bg-background px-2 text-xs outline-none focus:border-border-strong"
+                  />
+                  {search.trim().length >= 2 && (
+                    <span className="tabular-nums text-[11px] text-fg-subtle">{searchHits.length} found</span>
+                  )}
+                </form>
+                {expanded.size > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setExpanded(new Set())}
+                    className="text-[11px] text-fg-subtle hover:text-foreground"
+                  >
+                    Re-group {expanded.size} expanded
+                  </button>
+                )}
 
                 <div className="h-5 w-px bg-border shrink-0" />
 
                 {/* Resource-type filters — hide layers to declutter the graph */}
                 <span className="text-[11px] text-fg-subtle">Show</span>
                 {vpcTypeFilters.map((f) => {
-                  const on = !vpcHidden[f.key];
+                  // `other` is opt-in: hidden unless explicitly set to false
+                  const on = f.key === "other" ? vpcHidden.other === false : !vpcHidden[f.key];
                   return (
                     <button
                       key={f.key}
                       type="button"
                       aria-pressed={on}
-                      onClick={() => setVpcHidden((prev) => ({ ...prev, [f.key]: !prev[f.key] }))}
+                      onClick={() => setVpcHidden((prev) => ({ ...prev, [f.key]: on }))}
                       className={cn(
                         "rounded-md px-2 py-1 text-xs transition-colors duration-200",
                         on ? "bg-elev-3 text-foreground" : "text-fg-subtle line-through hover:text-foreground",
@@ -2232,7 +2653,7 @@ export function TopologyCanvas() {
                     </button>
                   );
                 })}
-                {Object.values(vpcHidden).some(Boolean) && (
+                {Object.entries(vpcHidden).some(([k, v]) => (k === "other" ? v === false : v)) && (
                   <button
                     type="button"
                     onClick={() => setVpcHidden({})}
@@ -2301,7 +2722,18 @@ export function TopologyCanvas() {
       )}
 
       {/* ── ReactFlow Canvas ── */}
-      <div className="flex-1 min-h-0">
+      <div
+        ref={canvasRef}
+        className="relative flex-1 min-h-0"
+        role="region"
+        aria-label={inServices ? "Service map" : inVpc ? "Live infrastructure" : "Architecture draft"}
+        aria-describedby="topology-keys"
+        onKeyDownCapture={onCanvasKeyDown}
+      >
+        <p id="topology-keys" className="sr-only">
+          Tab to a resource, then use the arrow keys to move between resources, Enter to open one and Escape to clear the
+          selection.{inVpc ? " The List view shows the same infrastructure as text." : ""}
+        </p>
         <QueryState
           isLoading={inServices ? serviceEdges.isLoading : inVpc ? vpcResources.isLoading : topology.isLoading}
           isError={inServices ? serviceEdges.isError : inVpc ? vpcResources.isError : topology.isError}
@@ -2331,14 +2763,22 @@ export function TopologyCanvas() {
           }
           className="h-full"
         >
+          {inVpc && liveAs === "list" ? (
+            <TopologyOutline items={graphOutline(vpcGraph.nodes, vpcGraph.edges)} onOpen={openNode} />
+          ) : (
           <ReactFlow
             key={`${inServices ? "services" : inVpc ? `vpc-${effectiveVpcAccountId}` : effectiveActiveId}-${orientation}`}
-            nodes={inServices ? serviceGraph.nodes : inVpc ? vpcGraph.nodes : nodes}
-            edges={inServices ? serviceGraph.edges : inVpc ? vpcGraph.edges : edges}
+            nodes={inServices ? serviceGraph.nodes : inVpc ? vpcNodesShown : nodes}
+            edges={inServices ? serviceGraph.edges : inVpc ? vpcEdgesShown : edges}
             nodeTypes={nodeTypes}
             onNodeClick={onNodeClick}
             onConnect={handleConnect}
             onPaneClick={() => setSelectedNodeId(null)}
+            onInit={(instance) => {
+              flowRef.current = instance;
+            }}
+            // Past a few hundred nodes the DOM is the cost; draw only what is on screen.
+            onlyRenderVisibleElements={inVpc && vpcGraph.nodes.length > 150}
             fitView
             fitViewOptions={{ padding: 0.25 }}
             minZoom={0.2}
@@ -2348,7 +2788,25 @@ export function TopologyCanvas() {
           >
             <Background variant={BackgroundVariant.Dots} gap={24} size={1} color="var(--border-strong)" />
             <Controls className={FLOW_CONTROLS_CLASS} />
+            {inVpc && vpcGraph.nodes.length > 40 && (
+              <MiniMap
+                pannable
+                zoomable
+                className="!rounded-md !border !border-border !bg-card"
+                maskColor="color-mix(in oklch, var(--background) 70%, transparent)"
+                nodeColor={(n) => (isProblem(n) ? "var(--warn)" : "var(--border-strong)")}
+              />
+            )}
           </ReactFlow>
+          )}
+          {inVpc && liveAs === "map" && blast && selectedNodeId && (
+            <BlastSummary
+              selected={vpcGraph.nodes.find((n) => n.id === selectedNodeId)}
+              nodes={vpcGraph.nodes}
+              affected={blast.affected}
+              dependsOn={blast.dependsOn}
+            />
+          )}
         </QueryState>
       </div>
 

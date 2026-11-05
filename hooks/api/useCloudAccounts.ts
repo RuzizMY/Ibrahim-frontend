@@ -4,6 +4,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type {
+  ObservedCpuQuery,
   CloudAccountProvider,
   CloudMetricsQuery,
   CostBreakdownQuery,
@@ -121,6 +122,14 @@ export function useCloudMetrics(id: string, args?: CloudMetricsQuery, enabled = 
     queryKey: queryKeys.cloudAccounts({ id, metrics: true, ...args }),
     queryFn: () => api.cloudAccounts.metrics(id, args),
     enabled: !!id && enabled,
+  });
+}
+
+export function useObservedCpu(id: string, args: ObservedCpuQuery, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.cloudAccounts({ id, observedCpu: true, ...args }),
+    queryFn: () => api.cloudAccounts.observedCpu(id, args),
+    enabled: !!id && !!args.resourceId && enabled,
   });
 }
 

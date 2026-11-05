@@ -307,6 +307,24 @@ export interface CloudMetricsQuery {
   period?: number;
 }
 
+/** Hourly CPU % for one VM, the same shape for every provider that publishes it. */
+export interface ObservedCpu {
+  provider: CloudAccountProvider;
+  source: "CloudWatch" | "Azure Monitor" | "Cloud Monitoring";
+  range: "24h" | "7d";
+  period: number;
+  points: CloudMetricPoint[];
+  /** null = no datapoints in the window — not observed, never "0% busy" */
+  peakPct: number | null;
+}
+
+export interface ObservedCpuQuery {
+  resourceId: string;
+  /** AWS only */
+  service?: "ec2" | "rds";
+  range?: "24h" | "7d";
+}
+
 export const cloudAccounts = {
   list: (query?: ListQuery & { provider?: CloudAccountProvider }) =>
     get<Page<CloudAccount>>("/cloud-accounts", { query }),
@@ -328,6 +346,9 @@ export const cloudAccounts = {
   /** CloudWatch timeseries for one metric — AWS accounts only. */
   metrics: (id: string, query?: CloudMetricsQuery) =>
     get<CloudMetrics>(`/cloud-accounts/${id}/metrics`, { query }),
+  /** Observed CPU for one VM — AWS (CloudWatch), Azure (Azure Monitor), GCP (Cloud Monitoring). */
+  observedCpu: (id: string, query: ObservedCpuQuery) =>
+    get<ObservedCpu>(`/cloud-accounts/${id}/observed-cpu`, { query }),
 
   // --- cost detail ---------------------------------------------------------
 
