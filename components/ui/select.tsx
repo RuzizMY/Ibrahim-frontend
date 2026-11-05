@@ -10,8 +10,11 @@ import { ChevronDownIcon, CheckIcon, ChevronUpIcon, Loader2Icon, SearchIcon } fr
  * One dropdown for the whole platform. The API is the shadcn/base-ui one every
  * page already writes; on top of it:
  *
- * - **Search.** A list of `SEARCH_THRESHOLD` or more items gets a search box at
- *   the top of the popup automatically (`searchable` forces it on or off).
+ * - **Search.** A search box sits at the top of the popup whenever the items
+ *   are rendered from a list (`.map` — they carry a `key`), whatever its length
+ *   today: targets, sources and clusters grow, and a picker should not change
+ *   shape when they do. A hand-written list gets one at `SEARCH_THRESHOLD`+
+ *   items. `searchable` forces it on or off.
  *   Filtering is client-side over each item's text and value; pass
  *   `onSearchChange` to filter server-side instead (the items you render ARE
  *   the result — set `loading` while a request is in flight).
@@ -20,8 +23,11 @@ import { ChevronDownIcon, CheckIcon, ChevronUpIcon, Loader2Icon, SearchIcon } fr
  */
 const SEARCH_THRESHOLD = 8
 
-/** Open state, so the popup (which stays mounted after the first open) can reset its search. */
-const SelectOpenContext = React.createContext(false)
+/**
+ * Open state, so the popup (which stays mounted after the first open) can reset
+ * its search, and whether the items come from a list.
+ */
+const SelectRootContext = React.createContext({ open: false, listed: false })
 
 /**
  * `{ value, label }` for every `SelectItem` written under this Select. Base UI
@@ -30,11 +36,14 @@ const SelectOpenContext = React.createContext(false)
  * what the list says. Items rendered by a custom component are not reached and
  * keep that fallback; pass `items` (or `SelectValue` children) for those.
  */
-function collectItems(node: React.ReactNode, out: { value: unknown; label: React.ReactNode }[] = []) {
+type CollectedItem = { value: unknown; label: React.ReactNode; keyed: boolean }
+
+function collectItems(node: React.ReactNode, out: CollectedItem[] = []) {
   React.Children.forEach(node, (child) => {
     if (!React.isValidElement<{ children?: React.ReactNode; value?: unknown; label?: string }>(child)) return
     if (child.type === SelectItem) {
-      out.push({ value: child.props.value, label: child.props.children ?? child.props.label })
+      // A `key` is what a `.map` leaves behind; hand-written siblings have none.
+      out.push({ value: child.props.value, label: child.props.children ?? child.props.label, keyed: child.key != null })
       return
     }
     if (child.props.children != null && typeof child.props.children !== "function") {
@@ -50,9 +59,11 @@ function Select<Value, Multiple extends boolean | undefined = false>({
 }: SelectPrimitive.Root.Props<Value, Multiple>) {
   const [openState, setOpenState] = React.useState(props.defaultOpen ?? false)
   const open = props.open ?? openState
-  const items = props.items ?? collectItems(props.children)
+  const collected = collectItems(props.children)
+  const listed = collected.some((item) => item.keyed)
+  const items = props.items ?? collected.map(({ value, label }) => ({ value, label }))
   return (
-    <SelectOpenContext.Provider value={open}>
+    <SelectRootContext.Provider value={{ open, listed }}>
       <SelectPrimitive.Root<Value, Multiple>
         {...props}
         items={items}
@@ -61,7 +72,7 @@ function Select<Value, Multiple extends boolean | undefined = false>({
           onOpenChange?.(next, details)
         }}
       />
-    </SelectOpenContext.Provider>
+    </SelectRootContext.Provider>
   )
 }
 
@@ -169,7 +180,7 @@ function SelectContent({
     SelectPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset" | "alignItemWithTrigger"
   > & {
-    /** Show the search box. Default: when the list has `SEARCH_THRESHOLD`+ items, or `onSearchChange` is set. */
+    /** Show the search box. Default: items rendered from a list, `SEARCH_THRESHOLD`+ items, or `onSearchChange` set. */
     searchable?: boolean
     searchPlaceholder?: string
     /** Server-side search: called as the query changes (and with "" on close). Turns client filtering off unless `filter` is given. */
@@ -180,7 +191,7 @@ function SelectContent({
     loading?: boolean
     emptyText?: React.ReactNode
   }) {
-  const open = React.useContext(SelectOpenContext)
+  const { open, listed } = React.useContext(SelectRootContext)
   const [query, setQuery] = React.useState("")
   const [total, setTotal] = React.useState(0)
   const [visible, setVisible] = React.useState(0)
@@ -193,7 +204,8 @@ function SelectContent({
     onSearchChangeRef.current = onSearchChange
   })
 
-  const showSearch = searchable ?? (onSearchChange != null || total >= SEARCH_THRESHOLD)
+  const showSearch =
+    searchable ?? (onSearchChange != null || (listed && total > 0) || total >= SEARCH_THRESHOLD)
   const searching = showSearch && query.trim() !== ""
   const match =
     filter === false ? null : filter ?? (onSearchChange ? null : defaultMatch)

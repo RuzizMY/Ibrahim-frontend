@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { KillSwitchIndicator } from "@/components/remediation/KillSwitch";
 import { Button } from "@/components/ui/button";
 import { AppLauncher } from "@/components/layout/AppLauncher";
+import { AttentionMenu } from "@/components/layout/AttentionMenu";
 import { NetworkStatus } from "@/components/layout/NetworkStatus";
 import { navCrumbs } from "@/components/layout/Sidebar";
 import { useLayoutStore } from "@/lib/store";
@@ -20,7 +21,7 @@ export function Topbar() {
   const setMobileNavOpen = useLayoutStore((s) => s.setMobileNavOpen);
 
   return (
-    <header className="app-type sticky top-0 z-20 flex h-[50px] shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-3 sm:gap-3 sm:px-4.5">
+    <header className="app-type sticky top-0 z-20 flex h-[50px] shrink-0 items-center justify-between gap-2 bg-background px-3 sm:gap-3 sm:px-4.5">
       <div className="flex min-w-0 items-center gap-2 sm:gap-4 md:flex-1">
         <Button
           variant="ghost"
@@ -51,6 +52,9 @@ export function Topbar() {
         <KillSwitchIndicator />
 
         <NetworkStatus />
+
+        {/* Needs attention — firing alerts, open incidents, open cases. */}
+        <AttentionMenu />
 
         {/* The assistant, docked in the corner. It carries the page it was opened
             from as its scope (see AssistantDock), so it is the same scoped

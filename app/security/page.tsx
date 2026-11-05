@@ -50,10 +50,10 @@ export default function SecurityTargetsPage() {
         description="Scoped, approved security testing of your own applications and APIs. A target says what may be tested; nothing runs against one until an admin approves it."
         actions={
           <>
-            <Button variant="outline" onClick={() => setSettings(true)}>
+            {/* <Button variant="outline" onClick={() => setSettings(true)}>
               <Settings2 className="mr-1.5 size-4" />
               Settings
-            </Button>
+            </Button> */}
             {newButton}
           </>
         }

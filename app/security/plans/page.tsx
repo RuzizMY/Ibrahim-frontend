@@ -31,7 +31,7 @@ function Plans() {
         actions={
           <div className="w-72">
             <Select value={targetId} onValueChange={(v) => router.replace(v ? `/security/plans?target=${v}` : "/security/plans")}>
-              <SelectTrigger>
+              <SelectTrigger className="w-full">
                 <SelectValue placeholder={targets.isLoading ? "Loading…" : "Choose a target"}>
                   {(v: string) => items.find((t) => t.id === v)?.name ?? "Choose a target"}
                 </SelectValue>

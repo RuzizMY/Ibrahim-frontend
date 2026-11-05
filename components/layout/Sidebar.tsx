@@ -118,8 +118,6 @@ import type { Source } from "@/lib/api/endpoints/data-sources";
 import type { ApiCollection as ApiCollectionDto } from "@/lib/api/endpoints/api-builder";
 import { isSqlSourceType } from "@/lib/sql-introspect";
 import {
-  AlertsBell,
-  AttentionViews,
   IngestUsageCard,
   SidebarEdgeHandle,
   SidebarGroupSection,
@@ -698,7 +696,6 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
             <span className="text-sm font-medium text-zinc-100 group-data-[state=collapsed]/sb:hidden">Ibrahim</span>
           </Link>
           <div className="inline-flex items-center gap-0.5 group-data-[state=collapsed]/sb:mx-auto group-data-[state=collapsed]/sb:flex-col">
-            <AlertsBell />
             {!isMobile && (
               <button
                 type="button"
@@ -766,8 +763,6 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                 <NavCollapsible group={API_GROUP} pathname={pathname} collapsed={isCollapsed} />
               </ul>
             </div>
-
-            <AttentionViews pathname={pathname} icons={{ nodes: Server, cases: Ticket, incidents: Siren, alerts: Bell }} />
 
             {/* Connection browsers — pick an index, a table or a collection. */}
             <SidebarGroupSection label="Connections">

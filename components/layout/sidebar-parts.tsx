@@ -2,7 +2,7 @@
 
 /**
  * The pieces of the Tempo sidebar (STYLING.md §3.1) that are not the nav tree:
- * the ⌘K search, the "Needs attention" views, the ingest-quota card, the
+ * the ⌘K search, the ingest-quota card, the
  * workspace/account switcher in the footer and the collapse handle on the edge.
  * Every one of them reads real data — nothing here is a sample.
  */
@@ -12,7 +12,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import {
-  Bell,
   Check,
   ChevronDown,
   ChevronsUpDown,
@@ -41,9 +40,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useLogout } from "@/hooks/api/useAuth";
-import { useAlerts } from "@/hooks/api/useAlerts";
-import { useSupportCases } from "@/hooks/api/useSupport";
-import { useInfraNodes } from "@/hooks/api/useInfra";
 import { useTelemetryUsage } from "@/hooks/api/useTelemetry";
 
 // ─── Shared row classes ──────────────────────────────────────────────────────
@@ -103,28 +99,6 @@ export function SidebarGroupSection({
 }
 
 // ─── Count badge (ReUI light variants) ───────────────────────────────────────
-
-type CountTone = "success" | "info" | "warning" | "destructive";
-
-const countTone: Record<CountTone, string> = {
-  success: "border-ok/25 bg-ok/15 text-ok",
-  info: "border-info/25 bg-info/15 text-info",
-  warning: "border-warn/25 bg-warn/15 text-warn",
-  destructive: "border-error/25 bg-error/15 text-error",
-};
-
-function CountBadge({ tone, children }: { tone: CountTone; children: ReactNode }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-sm border px-1.25 text-xs font-medium tabular-nums",
-        countTone[tone],
-      )}
-    >
-      {children}
-    </span>
-  );
-}
 
 // ─── ⌘K search ───────────────────────────────────────────────────────────────
 
@@ -315,117 +289,6 @@ export function SidebarSearch({ entries }: { entries: SearchEntry[] }) {
         </DialogContent>
       </Dialog>
     </>
-  );
-}
-
-// ─── Header bell ─────────────────────────────────────────────────────────────
-
-const PAGE = 100;
-/** A page-bounded count: the list routes carry no total, so past a page it reads "99+". */
-const pageCount = (n: number, more: boolean) => (more || n >= PAGE ? "99+" : String(n));
-
-/** The bell beside the logo: alerts, with a dot while anything is firing. */
-export function AlertsBell() {
-  const { data } = useAlerts({ status: "active", limit: PAGE });
-  const firing = data?.items.length ?? 0;
-  return (
-    <Link
-      href="/alerts"
-      aria-label={firing > 0 ? `Alerts, ${firing} firing` : "Alerts"}
-      title="Alerts"
-      className="relative inline-flex size-7 items-center justify-center rounded-md text-zinc-200 transition-colors hover:bg-zinc-700 [&_svg]:size-4 [&_svg]:opacity-60 hover:[&_svg]:opacity-100"
-    >
-      <Bell aria-hidden />
-      {firing > 0 && <span aria-hidden className="absolute top-0.5 right-1 size-1.5 rounded-full bg-zinc-100" />}
-    </Link>
-  );
-}
-
-// ─── Needs attention (Tempo "Saved Views") ───────────────────────────────────
-
-function AttentionRow({
-  href,
-  label,
-  icon: Icon,
-  tone,
-  count,
-  active,
-}: {
-  href: string;
-  label: string;
-  icon: LucideIcon;
-  tone: CountTone;
-  count: string | null;
-  active: boolean;
-}) {
-  return (
-    <li className="relative">
-      <Link href={href} title={label} data-active={active} className={menuButtonClass}>
-        <Icon aria-hidden />
-        <span className="min-w-0 flex-1 truncate text-sm">{label}</span>
-        {count != null && <CountBadge tone={tone}>{count}</CountBadge>}
-      </Link>
-    </li>
-  );
-}
-
-/**
- * Four standing questions with a live count each, in Tempo's four badge tones:
- * what is healthy, what is waiting, what is degrading, what is broken.
- */
-export function AttentionViews({
-  pathname,
-  icons,
-}: {
-  pathname: string;
-  icons: { nodes: LucideIcon; cases: LucideIcon; incidents: LucideIcon; alerts: LucideIcon };
-}) {
-  const nodes = useInfraNodes({ limit: 200 });
-  const cases = useSupportCases({ open: true, type: "ticket", limit: PAGE });
-  const incidents = useSupportCases({ open: true, type: "incident", limit: PAGE });
-  const alerts = useAlerts({ status: "active", limit: PAGE });
-
-  const online = nodes.data ? nodes.data.items.filter((n) => n.status === "online").length : null;
-  const count = <T,>(d: { items: T[]; nextCursor: string | null } | undefined) =>
-    d ? pageCount(d.items.length, d.nextCursor != null) : null;
-
-  return (
-    <SidebarGroupSection label="Needs attention">
-      <ul className="flex w-full min-w-0 flex-col gap-px">
-        <AttentionRow
-          href="/infrastructure"
-          label="Agents online"
-          icon={icons.nodes}
-          tone="success"
-          count={online == null ? null : String(online)}
-          active={pathname.startsWith("/infrastructure")}
-        />
-        <AttentionRow
-          href="/support/cases"
-          label="Open cases"
-          icon={icons.cases}
-          tone="info"
-          count={count(cases.data)}
-          active={pathname.startsWith("/support/cases")}
-        />
-        <AttentionRow
-          href="/incidents"
-          label="Open incidents"
-          icon={icons.incidents}
-          tone="warning"
-          count={count(incidents.data)}
-          active={pathname.startsWith("/incidents")}
-        />
-        <AttentionRow
-          href="/alerts"
-          label="Firing alerts"
-          icon={icons.alerts}
-          tone="destructive"
-          count={count(alerts.data)}
-          active={pathname.startsWith("/alerts")}
-        />
-      </ul>
-    </SidebarGroupSection>
   );
 }
 
