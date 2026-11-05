@@ -37,7 +37,7 @@ export function ClustersDialog({
     <Dialog open onOpenChange={(next) => !next && onClose()}>
       <DialogContent className={SECURITY_DIALOG_WIDE}>
         <DialogHeader>
-          <DialogTitle>Likely duplicates</DialogTitle>
+          <DialogTitle>Similar issues</DialogTitle>
           <DialogDescription>
             Unresolved findings of the same kind on several endpoints of one target — usually one mistake, fixed in one place.
           </DialogDescription>

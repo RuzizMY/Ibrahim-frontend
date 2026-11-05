@@ -49,20 +49,20 @@ export function SeverityPill({ severity, className }: { severity: SecuritySeveri
 }
 
 export const FINDING_STATUS_LABEL: Record<SecurityFindingStatus, string> = {
-  open: "open",
-  accepted: "accepted",
+  open: "needs decision",
+  accepted: "to fix",
   fixed: "fixed",
-  false_positive: "false positive",
-  risk_accepted: "risk accepted",
+  false_positive: "not a real issue",
+  risk_accepted: "accepted risk",
 };
 
 /** What each decision means, for the person about to make it. */
 export const FINDING_STATUS_HINT: Record<SecurityFindingStatus, string> = {
-  open: "Not looked at yet",
-  accepted: "Real, and to be fixed",
-  fixed: "Fixed — a later run that sees it again reopens it",
-  false_positive: "Not an issue",
-  risk_accepted: "Real, and deliberately left as is",
+  open: "Nobody has decided what to do yet",
+  accepted: "Real, and somebody will fix it",
+  fixed: "Fixed — if a later check sees it again, it reopens",
+  false_positive: "Looked at, and it is not a real problem",
+  risk_accepted: "Real, and deliberately left as it is",
 };
 
 const FINDING_STATUS_TONE: Record<SecurityFindingStatus, Status> = {
@@ -75,7 +75,7 @@ const FINDING_STATUS_TONE: Record<SecurityFindingStatus, Status> = {
 
 export function FindingStatusPill({ status, className }: { status: SecurityFindingStatus; className?: string }) {
   return (
-    <StatusPill status={FINDING_STATUS_TONE[status]} className={cn("w-[92px] justify-center", className)}>
+    <StatusPill status={FINDING_STATUS_TONE[status]} className={cn("w-[112px] justify-center", className)}>
       {FINDING_STATUS_LABEL[status]}
     </StatusPill>
   );
@@ -83,10 +83,17 @@ export function FindingStatusPill({ status, className }: { status: SecurityFindi
 
 const APPROVAL_TONE: Record<SecurityApprovalStatus, Status> = { draft: "warn", approved: "ok", archived: "neutral" };
 
+/** "Draft" and "approved" are the model; what a reader needs is whether it can be checked yet. */
+export const APPROVAL_LABEL: Record<SecurityApprovalStatus, string> = {
+  draft: "needs approval",
+  approved: "ready to check",
+  archived: "archived",
+};
+
 export function ApprovalPill({ status, className }: { status: SecurityApprovalStatus; className?: string }) {
   return (
-    <StatusPill status={APPROVAL_TONE[status]} className={cn("w-[74px] justify-center", className)}>
-      {status}
+    <StatusPill status={APPROVAL_TONE[status]} className={cn("w-[104px] justify-center", className)}>
+      {APPROVAL_LABEL[status]}
     </StatusPill>
   );
 }
@@ -148,20 +155,62 @@ export function OutcomePill({ outcome, className }: { outcome: SecurityResultOut
 
 /** Fallback labels; `GET /security/checks` is the source of truth where it has loaded. */
 export const CATEGORY_LABEL: Record<SecurityCheckCategory, string> = {
-  missing_auth_declaration: "Missing auth declaration",
-  risky_unauthenticated_endpoint: "Unauthenticated state change",
-  idor_candidate: "IDOR candidate",
-  input_validation: "Input validation",
-  sensitive_data_exposure: "Sensitive data exposure",
-  deprecated_endpoint: "Deprecated endpoint",
-  unsafe_method: "Unsafe method",
-  security_headers: "Security headers",
-  cors: "CORS policy",
-  error_disclosure: "Error disclosure",
-  method_exposure: "Method exposure",
-  auth_enforcement: "Authentication not enforced",
-  cookie_flags: "Cookie flags",
-  exposed_files: "Exposed configuration files",
+  missing_auth_declaration: "Sign-in requirement not stated",
+  risky_unauthenticated_endpoint: "Action without signing in",
+  idor_candidate: "Possible access-control issue",
+  input_validation: "Unchecked input",
+  sensitive_data_exposure: "Sensitive data exposed",
+  deprecated_endpoint: "Outdated endpoint still offered",
+  unsafe_method: "Risky request type allowed",
+  security_headers: "Missing browser protections",
+  cors: "Website access rules",
+  error_disclosure: "Errors reveal internal details",
+  method_exposure: "More request types than needed",
+  auth_enforcement: "Sign-in not enforced",
+  cookie_flags: "Cookies not protected",
+  exposed_files: "Configuration files reachable",
+};
+
+/** One sentence a non-specialist can act on: what this kind of issue means for them. */
+export const CATEGORY_PLAIN: Record<SecurityCheckCategory, string> = {
+  missing_auth_declaration: "The API description does not say whether people must sign in to use this.",
+  risky_unauthenticated_endpoint: "An action that changes data may be available without signing in.",
+  idor_candidate: "Someone may be able to view or change records that belong to another user.",
+  input_validation: "Data sent to this endpoint may not be checked before it is used.",
+  sensitive_data_exposure: "Private information such as personal or account data may be returned to callers.",
+  deprecated_endpoint: "An endpoint marked as outdated is still available and may lack newer protections.",
+  unsafe_method: "Requests that change or delete data are allowed where they may not be expected.",
+  security_headers: "Browsers are not told to apply standard protections against common web attacks.",
+  cors: "Other websites may be allowed to read responses from this app in a visitor's browser.",
+  error_disclosure: "Error messages reveal internal details that make attacks easier to plan.",
+  method_exposure: "The app answers more request types than it needs to.",
+  auth_enforcement: "A page or endpoint that should need sign-in answered without it.",
+  cookie_flags: "Cookies are missing settings that keep them from being stolen or misused.",
+  exposed_files: "Configuration or internal files can be downloaded by anyone.",
+};
+
+export const categoryPlain = (category: string): string | null => CATEGORY_PLAIN[category as SecurityCheckCategory] ?? null;
+
+/** The words in front of an issue's headline. Severity stays the rank; this is how it reads. */
+export const SEVERITY_WORD: Record<SecuritySeverity, string> = {
+  critical: "Urgent",
+  high: "Important",
+  medium: "Worth fixing",
+  low: "Minor",
+  info: "For information",
+};
+
+/** Run modes, said by what they do to the app. */
+export const MODE_LABEL: Record<"passive" | "safe_active" | "agentic", string> = {
+  passive: "Safe review",
+  safe_active: "Live check",
+  agentic: "Guided live check",
+};
+
+export const MODE_HINT: Record<"passive" | "safe_active" | "agentic", string> = {
+  passive: "Reads the API description only — sends no requests to the app",
+  safe_active: "Sends a small number of approved, read-only test requests",
+  agentic: "Sends test requests chosen step by step, within the approved scope",
 };
 
 export const categoryLabel = (category: string): string => CATEGORY_LABEL[category as SecurityCheckCategory] ?? category.replace(/_/g, " ");

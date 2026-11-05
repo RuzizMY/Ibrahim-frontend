@@ -25,9 +25,9 @@ function Plans() {
   return (
     <div className="p-3 sm:p-4 space-y-4">
       <PageHeader
-        eyebrow="security · plans"
-        title="Plans"
-        description="What a run would check, and why, before any run exists. A plan is read from the API catalog — building one sends nothing to the target."
+        eyebrow="security · advanced · check plans"
+        title="Check plans"
+        description="Exactly what a check would test, and why, before anything runs. A plan is read from the API description — building one sends nothing to the app."
         actions={
           <div className="w-72">
             <Select value={targetId} onValueChange={(v) => router.replace(v ? `/security/plans?target=${v}` : "/security/plans")}>
@@ -65,13 +65,13 @@ function Plans() {
         {!targetId ? (
           <EmptyState
             icon={<ListChecks />}
-            title={items.length === 0 && !targets.isLoading ? "No targets to plan for" : "Choose a target"}
+            title={items.length === 0 && !targets.isLoading ? "No apps to plan for" : "Choose an app"}
             description={
               items.length === 0 && !targets.isLoading ? (
                 <>
-                  Create one under{" "}
-                  <Link href="/security" className="underline underline-offset-2">
-                    Targets
+                  Add one under{" "}
+                  <Link href="/security/targets" className="underline underline-offset-2">
+                    Protected apps
                   </Link>{" "}
                   first.
                 </>

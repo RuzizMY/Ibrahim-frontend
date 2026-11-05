@@ -1,7 +1,7 @@
 "use client";
 
-// BURPSUITE Phase 3 — findings triage: filter, group, decide. A row opens the
-// finding beside the list; a selection takes one decision for many.
+// BURPSUITE Phase 3 — issues (findings) triage: filter, group, decide. A row
+// opens the issue beside the list; a selection takes one decision for many.
 import { Fragment, Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -29,6 +29,7 @@ import {
   SEVERITY_RANK,
   SeverityPill,
   categoryLabel,
+  categoryPlain,
   day,
 } from "@/components/security/shared";
 
@@ -94,13 +95,13 @@ function Findings() {
   const onPrioritize = async () => {
     try {
       const result = await prioritize.mutateAsync(targetId);
-      if (result.total === 0) toast.info("There are no unresolved findings to rank");
+      if (result.total === 0) toast.info("There are no unresolved issues to prioritize");
       else {
-        toast.success(`Ranked ${result.ranking.length} of ${result.total} unresolved finding${result.total === 1 ? "" : "s"}`);
+        toast.success(`Put ${result.ranking.length} of ${result.total} unresolved issue${result.total === 1 ? "" : "s"} in order`);
         setAiOrder(true);
       }
     } catch (err) {
-      toast.error(aiError(err, "Could not rank the findings"));
+      toast.error(aiError(err, "Could not prioritize the issues"));
     }
   };
 
@@ -113,7 +114,7 @@ function Findings() {
     }
     return [...map.entries()].map(([key, rows]) => ({
       key,
-      label: groupBy === "target" ? (targetName.get(key) ?? "Unknown target") : categoryLabel(key),
+      label: groupBy === "target" ? (targetName.get(key) ?? "Unknown app") : categoryLabel(key),
       items: rows,
     }));
   }, [items, groupBy, targetName]);
@@ -133,10 +134,10 @@ function Findings() {
     try {
       const result = await bulk.mutateAsync({ ids: chosen.map((f) => f.id), status: next });
       if (result.failed > 0) toast.error(`${result.updated} updated, ${result.failed} could not be updated`);
-      else toast.success(`${result.updated} finding${result.updated === 1 ? "" : "s"} marked ${FINDING_STATUS_LABEL[next]}`);
+      else toast.success(`${result.updated} issue${result.updated === 1 ? "" : "s"} marked ${FINDING_STATUS_LABEL[next]}`);
       setSelected(new Set());
     } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Could not update the findings");
+      toast.error(isApiError(err) ? err.message : "Could not update the issues");
     }
   };
 
@@ -145,19 +146,22 @@ function Findings() {
   return (
     <div className="p-3 sm:p-4 space-y-4">
       <PageHeader
-        eyebrow="security · findings"
-        title="Findings"
-        description="What runs have concluded, one row per issue however many runs have seen it. A decision made here survives later runs."
+        eyebrow="security · issues"
+        title="Issues"
+        description="What checks have found, one row per issue however many checks have seen it. Open one to see what it means and what to do — a decision made here sticks."
       />
 
-      <Frame crumbs={[slug, "security", "findings"]} bodyClassName="p-0 space-y-0 sm:p-0">
+      <Frame crumbs={[slug, "security", "issues"]} bodyClassName="p-0 space-y-0 sm:p-0">
         <FilterChips
           value={status}
           onChange={(v) => {
             setStatus(v);
             setSelected(new Set());
           }}
-          options={[{ value: "all" as StatusFilter, label: "All" }, ...FINDING_STATUSES.map((s) => ({ value: s as StatusFilter, label: FINDING_STATUS_LABEL[s] }))]}
+          options={[
+            { value: "all" as StatusFilter, label: "All" },
+            ...FINDING_STATUSES.map((s) => ({ value: s as StatusFilter, label: FINDING_STATUS_LABEL[s][0].toUpperCase() + FINDING_STATUS_LABEL[s].slice(1) })),
+          ]}
         />
         <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2 sm:px-4">
           <Select value={severity} onValueChange={(v) => setSeverity((v ?? ANY) as SecuritySeverity | typeof ANY)}>
@@ -175,10 +179,10 @@ function Findings() {
           </Select>
           <Select value={category} onValueChange={(v) => setCategory((v ?? ANY) as SecurityCheckCategory | typeof ANY)}>
             <SelectTrigger className="h-8 w-56 text-xs">
-              <SelectValue>{(v: string) => (v === ANY ? "Any category" : categoryLabel(v))}</SelectValue>
+              <SelectValue>{(v: string) => (v === ANY ? "Any kind" : categoryLabel(v))}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ANY}>Any category</SelectItem>
+              <SelectItem value={ANY}>Any kind</SelectItem>
               {(Object.keys(CATEGORY_LABEL) as SecurityCheckCategory[]).map((c) => (
                 <SelectItem key={c} value={c}>
                   {CATEGORY_LABEL[c]}
@@ -188,10 +192,10 @@ function Findings() {
           </Select>
           <Select value={targetId ?? ANY} onValueChange={(v) => setParam("target", !v || v === ANY ? null : v)}>
             <SelectTrigger className="h-8 w-56 text-xs">
-              <SelectValue>{(v: string) => (v === ANY ? "Any target" : (targetName.get(v) ?? "Target"))}</SelectValue>
+              <SelectValue>{(v: string) => (v === ANY ? "Any app" : (targetName.get(v) ?? "App"))}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ANY}>Any target</SelectItem>
+              <SelectItem value={ANY}>Any app</SelectItem>
               {(targets.data?.items ?? []).map((t) => (
                 <SelectItem key={t.id} value={t.id}>
                   {t.name}
@@ -201,35 +205,35 @@ function Findings() {
           </Select>
           {runId && (
             <Button variant="ghost" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => setParam("run", null)}>
-              Last seen by run {runId.slice(0, 8)}
+              Last seen by check {runId.slice(0, 8)}
               <X className="size-3" />
             </Button>
           )}
           <div className="ml-auto flex items-center gap-2">
             <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => setClustering(true)}>
               <Layers className="mr-1.5 size-3.5" />
-              Duplicates
+              Similar issues
             </Button>
             {canWrite && (
               <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={onPrioritize} disabled={prioritize.isPending}>
                 {prioritize.isPending ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : <Sparkles className="mr-1.5 size-3.5" />}
-                {ranked ? "Rank again" : "Rank with AI"}
+                {ranked ? "Prioritize again" : "Help me prioritize"}
               </Button>
             )}
             {ranked && (
               <Button variant={aiOrder ? "outline" : "ghost"} size="sm" className="h-8 text-xs" aria-pressed={aiOrder} onClick={() => setAiOrder((v) => !v)}>
-                {aiOrder ? "AI order" : "Severity order"}
+                {aiOrder ? "Suggested order" : "Severity order"}
               </Button>
             )}
             <span className="text-[11px] text-fg-subtle">Group by</span>
             <Select value={groupBy} onValueChange={(v) => setGroupBy((v ?? "none") as GroupBy)}>
               <SelectTrigger className="h-8 w-32 text-xs">
-                <SelectValue>{(v: string) => (v === "none" ? "Nothing" : v === "target" ? "Target" : "Category")}</SelectValue>
+                <SelectValue>{(v: string) => (v === "none" ? "Nothing" : v === "target" ? "App" : "Kind")}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">Nothing</SelectItem>
-                <SelectItem value="target">Target</SelectItem>
-                <SelectItem value="category">Category</SelectItem>
+                <SelectItem value="target">App</SelectItem>
+                <SelectItem value="category">Kind</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -252,19 +256,19 @@ function Findings() {
         )}
 
         {isLoading && <p className="p-4 text-xs text-fg-subtle">Loading…</p>}
-        {error && <p className="p-4 text-xs text-error">{isApiError(error) ? error.message : "Could not load findings"}</p>}
+        {error && <p className="p-4 text-xs text-error">{isApiError(error) ? error.message : "Could not load issues"}</p>}
         {!isLoading && !error && items.length === 0 && (
           <EmptyState
             icon={<ShieldAlert />}
-            title={status === "open" ? "No open findings" : "No findings here"}
+            title={status === "open" ? "Nothing needs a decision" : "No issues here"}
             description={
               status === "open" ? (
                 <>
-                  Nothing is waiting for a decision. Run a{" "}
-                  <Link href="/security" className="underline underline-offset-2">
-                    target
+                  Every issue has been decided. Check a{" "}
+                  <Link href="/security/targets" className="underline underline-offset-2">
+                    protected app
                   </Link>{" "}
-                  to check again.
+                  again to look for new ones.
                 </>
               ) : (
                 "Nothing matches these filters."
@@ -283,14 +287,14 @@ function Findings() {
                       className="size-3.5 accent-primary"
                       checked={allChosen}
                       onChange={() => setSelected(allChosen ? new Set() : new Set(items.map((f) => f.id)))}
-                      aria-label="Select all findings shown"
+                      aria-label="Select all issues shown"
                     />
                   </TableHead>
                 )}
                 <TableHead className="w-[82px]">Severity</TableHead>
-                <TableHead>Finding</TableHead>
-                <TableHead>Target</TableHead>
-                <TableHead>Category</TableHead>
+                <TableHead>Issue</TableHead>
+                <TableHead>App</TableHead>
+                <TableHead>Kind</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Last seen</TableHead>
               </TableRow>
@@ -326,10 +330,11 @@ function Findings() {
                           <span className="truncate text-foreground">{f.title}</span>
                           {f.caseId && <LifeBuoy className="size-3.5 shrink-0 text-fg-subtle" aria-label="Has a support case" />}
                         </span>
+                        {categoryPlain(f.category) && <p className="truncate text-[11px] text-muted-foreground">{categoryPlain(f.category)}</p>}
                         <EndpointLabel method={f.method} path={f.path} className="text-[11px]" />
                         {aiOrder && f.aiPriority && (
                           <p className="truncate text-[11px] text-fg-subtle" title={f.aiPriority.reason}>
-                            <span className="tabular-nums text-muted-foreground">AI #{f.aiPriority.rank}</span> · {f.aiPriority.reason}
+                            <span className="tabular-nums text-muted-foreground">Suggested #{f.aiPriority.rank}</span> · {f.aiPriority.reason}
                           </p>
                         )}
                       </TableCell>
@@ -354,7 +359,7 @@ function Findings() {
       {clustering && (
         <ClustersDialog
           targetId={targetId}
-          targetName={(id) => targetName.get(id) ?? "Unknown target"}
+          targetName={(id) => targetName.get(id) ?? "Unknown app"}
           onSelect={(ids) => {
             // a cluster is of unresolved findings; show them all, then select them
             setStatus("all");
@@ -367,8 +372,8 @@ function Findings() {
       <Sheet open={!!openId} onOpenChange={(next) => !next && setParam("finding", null)}>
         <SheetContent className="w-full overflow-y-auto p-5 data-[side=right]:sm:max-w-xl">
           <SheetHeader className="p-0 pr-8">
-            <SheetTitle className="text-xs font-normal text-fg-subtle">Finding</SheetTitle>
-            <SheetDescription className="sr-only">Evidence, impact, recommendation and triage for one security finding.</SheetDescription>
+            <SheetTitle className="text-xs font-normal text-fg-subtle">Issue</SheetTitle>
+            <SheetDescription className="sr-only">What happened, how serious it is, what to do, and the technical details of one security issue.</SheetDescription>
           </SheetHeader>
           {openId && <FindingDetail key={openId} id={openId} />}
         </SheetContent>

@@ -139,7 +139,7 @@ export function TargetDialog({
     <Dialog open onOpenChange={(next) => !next && onClose()}>
       <DialogContent className={SECURITY_DIALOG_WIDE}>
         <DialogHeader>
-          <DialogTitle>{editing ? `Edit ${target.name}` : "New security target"}</DialogTitle>
+          <DialogTitle>{editing ? `Scan settings — ${target.name}` : "New protected app"}</DialogTitle>
           <DialogDescription>
             {editing
               ? "Changing the base URL, the scope or the environment of an approved target returns it to draft."

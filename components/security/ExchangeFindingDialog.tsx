@@ -54,7 +54,7 @@ export function ExchangeFindingDialog({
     <Dialog open onOpenChange={(next) => !next && !file.isPending && onClose()}>
       <DialogContent className={SECURITY_DIALOG_WIDE}>
         <DialogHeader>
-          <DialogTitle>File a finding</DialogTitle>
+          <DialogTitle>Report an issue</DialogTitle>
           <DialogDescription>
             <span className="font-mono">
               {exchange.method} {exchange.path}

@@ -21,6 +21,7 @@ import { useSecurityGates, useSecurityRole, useSecurityTargets, useStartSecurity
 import { isApiError } from "@/lib/api/errors";
 import type { SecurityFailOn, SecurityGate, SecurityGatePolicy, SecurityGateStatus, SecurityTargetListItem } from "@/lib/api/endpoints/security";
 import { useWorkspaceSlug } from "@/lib/auth-store";
+import { AdvancedSection } from "@/components/apps/AdvancedSection";
 import { SpecChangeList } from "@/components/security/SpecDiffPanel";
 import { EndpointLabel, GateStatusPill, SECURITY_DIALOG_WIDE, SEVERITIES, SeverityPill, when } from "@/components/security/shared";
 
@@ -30,11 +31,11 @@ const FAIL_ON: SecurityFailOn[] = [...SEVERITIES, "none"];
 
 const policyWords = (p: SecurityGatePolicy): string =>
   [
-    p.mode === "safe_active" ? "active" : "passive",
-    p.failOn === "none" ? "severity never fails" : `fails on ${p.failOn}+`,
-    p.newOnly ? "new findings only" : null,
-    p.failOnRegression ? null : "regressions allowed",
-    p.failOnSpecRegression ? "spec changes block" : null,
+    p.mode === "safe_active" ? "live check" : "safe review",
+    p.failOn === "none" ? "never blocks on severity" : `blocks on ${p.failOn}+`,
+    p.newOnly ? "new issues only" : null,
+    p.failOnRegression ? null : "returning issues allowed",
+    p.failOnSpecRegression ? "API description changes block" : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -61,11 +62,11 @@ function EvaluateDialog({ targets, initialTargetId, onDone, onClose }: { targets
       { targetId, mode: "passive", failOn, newOnly, failOnRegression, failOnSpecRegression },
       {
         onSuccess: (gate) => {
-          if (gate.passed) toast.success("Gate passed");
-          else toast.error("Gate failed");
+          if (gate.passed) toast.success("Safe to release");
+          else toast.error("Release blocked");
           onDone(gate);
         },
-        onError: (err) => toast.error(message(err, "Could not evaluate the gate")),
+        onError: (err) => toast.error(message(err, "Could not check the release")),
       },
     );
 
@@ -73,15 +74,15 @@ function EvaluateDialog({ targets, initialTargetId, onDone, onClose }: { targets
     <Dialog open onOpenChange={(next) => !next && !start.isPending && onClose()}>
       <DialogContent className={SECURITY_DIALOG_WIDE}>
         <DialogHeader>
-          <DialogTitle>Evaluate a gate</DialogTitle>
-          <DialogDescription>Runs a passive scan of the target — it reads the API catalog and sends nothing — then judges every unresolved finding against the policy.</DialogDescription>
+          <DialogTitle>Check if this release is safe</DialogTitle>
+          <DialogDescription>Runs a safe review of the app — it reads the API description and sends nothing — then compares every unresolved issue against the rules below.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label>Target</Label>
+            <Label>App</Label>
             <Select value={targetId} onValueChange={(v) => v && setTargetId(v)}>
               <SelectTrigger>
-                <SelectValue placeholder="Choose an approved target">{(v: string) => targets.find((t) => t.id === v)?.name ?? "Choose an approved target"}</SelectValue>
+                <SelectValue placeholder="Choose an app that is ready to check">{(v: string) => targets.find((t) => t.id === v)?.name ?? "Choose an app that is ready to check"}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {targets.map((t) => (
@@ -93,15 +94,15 @@ function EvaluateDialog({ targets, initialTargetId, onDone, onClose }: { targets
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label>Fail on</Label>
+            <Label>Block release when</Label>
             <Select value={failOn} onValueChange={(v) => v && setFailOn(v as SecurityFailOn)}>
               <SelectTrigger>
-                <SelectValue>{(v: string) => (v === "none" ? "Severity never fails the gate" : `${v} severity and above`)}</SelectValue>
+                <SelectValue>{(v: string) => (v === "none" ? "Never block on severity" : `There is a ${v} issue or worse`)}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {FAIL_ON.map((f) => (
                   <SelectItem key={f} value={f}>
-                    {f === "none" ? "Severity never fails the gate" : `${f} severity and above`}
+                    {f === "none" ? "Never block on severity" : `There is a ${f} issue or worse`}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -109,16 +110,16 @@ function EvaluateDialog({ targets, initialTargetId, onDone, onClose }: { targets
           </div>
           <div className="space-y-2">
             <Toggle checked={newOnly} onChange={setNewOnly}>
-              Judge only findings this scan sees for the first time — for an API with a backlog.
+              Only count issues this check sees for the first time — useful when there is a backlog.
             </Toggle>
             <Toggle checked={failOnRegression} onChange={setFailOnRegression}>
-              Fail when a finding marked fixed is seen again, whatever its severity.
+              Block when an issue marked fixed comes back, however serious.
             </Toggle>
             <Toggle checked={failOnSpecRegression} onChange={setFailOnSpecRegression}>
-              Fail when the latest specification version weakens security at the severity above.
+              Block when the newest API description makes security weaker at the level above.
             </Toggle>
           </div>
-          <p className="text-xs text-fg-subtle">Findings marked false positive or risk accepted never fail a gate. A gate that sends requests is started from a pipeline or the API, where the confirmation is written down.</p>
+          <p className="text-xs text-fg-subtle">Issues marked “not a real issue” or “accepted risk” never block a release. A release check that sends requests is started from a pipeline or the API, where the confirmation is written down.</p>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={start.isPending}>
@@ -126,7 +127,7 @@ function EvaluateDialog({ targets, initialTargetId, onDone, onClose }: { targets
           </Button>
           <Button onClick={submit} disabled={!targetId || start.isPending}>
             {start.isPending && <Loader2 className="mr-1.5 size-3.5 animate-spin" />}
-            Evaluate
+            Check release
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -151,7 +152,7 @@ function GateDetail({ id, targetName }: { id: string; targetName: Map<string, st
         <div className="flex flex-wrap items-center gap-2">
           <GateStatusPill status={gate.status} />
           <Link href={`/security/targets/${gate.targetId}`} className="font-medium text-foreground hover:underline">
-            {targetName.get(gate.targetId) ?? "Target"}
+            {targetName.get(gate.targetId) ?? "App"}
           </Link>
         </div>
         <Meta className="mt-1.5 block" parts={[policyWords(gate.policy), `asked by ${gate.trigger}`, gate.ref, when(gate.createdAt)].filter(Boolean)} />
@@ -171,7 +172,7 @@ function GateDetail({ id, targetName }: { id: string; targetName: Map<string, st
       )}
 
       {result && result.blocking.length > 0 && (
-        <Panel title="Blocking findings" meta={result.blocking.length}>
+        <Panel title="Blocking issues" meta={result.blocking.length}>
           <ul className="-mx-1 divide-y divide-border">
             {result.blocking.map((b) => (
               <li key={b.findingId} className="flex items-start gap-2.5 px-1 py-2">
@@ -191,7 +192,7 @@ function GateDetail({ id, targetName }: { id: string; targetName: Map<string, st
       )}
 
       {result && result.specChanges.length > 0 && (
-        <Panel title="Specification changes" meta={result.specChanges.filter((c) => c.blocking).length > 0 ? "some block" : "none block"} className="p-0 [&>div:first-child]:px-3.5 [&>div:first-child]:pt-3.5">
+        <Panel title="API description changes" meta={result.specChanges.filter((c) => c.blocking).length > 0 ? "some block" : "none block"} className="p-0 [&>div:first-child]:px-3.5 [&>div:first-child]:pt-3.5">
           <SpecChangeList changes={result.specChanges} />
         </Panel>
       )}
@@ -260,22 +261,24 @@ function Gates() {
   return (
     <div className="p-3 sm:p-4 space-y-4">
       <PageHeader
-        eyebrow="security · gates"
-        title="Gates"
-        description="One answer a build can act on: scan a target, then judge everything unresolved about it against a policy. Triage is how a team answers a gate — a finding marked risk accepted no longer blocks."
+        eyebrow="security · automation · release checks"
+        title="Release checks"
+        description="One yes-or-no answer before you ship: check the app, then compare everything unresolved against your rules. Marking an issue as accepted risk stops it blocking."
         actions={
           canWrite ? (
             <Button size="sm" onClick={() => setEvaluating(true)}>
               <ShieldCheck className="mr-1.5 size-3.5" />
-              Evaluate a gate
+              Check if this release is safe
             </Button>
           ) : undefined
         }
       />
 
-      <CiPanel />
+      <AdvancedSection title="Add to your build pipeline" description="Run this check automatically from an Ibrahim pipeline or any other CI.">
+        <CiPanel />
+      </AdvancedSection>
 
-      <Frame crumbs={[slug, "security", "gates"]} bodyClassName="p-0 space-y-0 sm:p-0">
+      <Frame crumbs={[slug, "security", "release checks"]} bodyClassName="p-0 space-y-0 sm:p-0">
         <FilterChips
           value={filter}
           onChange={setFilter}
@@ -294,15 +297,15 @@ function Gates() {
           }
         />
         {isLoading && <p className="p-4 text-xs text-fg-subtle">Loading…</p>}
-        {error && <p className="p-4 text-xs text-error">{message(error, "Could not load gates")}</p>}
-        {!isLoading && !error && items.length === 0 && <EmptyState icon={<ShieldCheck />} title="No gate has been evaluated" description="Add the step above to a pipeline, or evaluate one by hand to see what it would say." />}
+        {error && <p className="p-4 text-xs text-error">{message(error, "Could not load release checks")}</p>}
+        {!isLoading && !error && items.length === 0 && <EmptyState icon={<ShieldCheck />} title="No release has been checked yet" description="Check one by hand to see the answer, or add it to your build pipeline above." />}
         {items.length > 0 && (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Verdict</TableHead>
-                <TableHead>Target</TableHead>
-                <TableHead>Policy</TableHead>
+                <TableHead>Answer</TableHead>
+                <TableHead>App</TableHead>
+                <TableHead>Rules</TableHead>
                 <TableHead className="text-right">Blocking</TableHead>
                 <TableHead>Asked by</TableHead>
                 <TableHead>When</TableHead>

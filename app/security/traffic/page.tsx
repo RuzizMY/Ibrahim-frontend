@@ -84,9 +84,9 @@ function Traffic() {
   return (
     <div className="p-3 sm:p-4 space-y-4">
       <PageHeader
-        eyebrow="security · traffic"
-        title="Traffic"
-        description="Requests captured from a browser session and requests sent by hand, kept per target. Open one to change it, send it again, and compare the answers."
+        eyebrow="security · advanced · request history"
+        title="Request history"
+        description="Requests captured from a browser session and requests sent by hand, kept per app. Open one to change it, send it again, and compare the answers."
         actions={
           <div className="w-72">
             <Select value={targetId} onValueChange={(v) => v && go({ target: v })}>
@@ -128,11 +128,11 @@ function Traffic() {
             description={
               choices.length === 0 && !targets.isLoading ? (
                 <>
-                  Create one under{" "}
-                  <Link href="/security" className="underline underline-offset-2">
-                    Targets
+                  Add one under{" "}
+                  <Link href="/security/targets" className="underline underline-offset-2">
+                    Protected apps
                   </Link>{" "}
-                  first. Traffic is kept per target, inside its scope.
+                  first. Request history is kept per app, inside its limits.
                 </>
               ) : (
                 "Traffic is kept per target, inside its scope. Pick one above."

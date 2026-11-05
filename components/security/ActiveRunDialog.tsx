@@ -45,9 +45,9 @@ export function ActiveRunDialog({
     <Dialog open onOpenChange={(next) => !next && !pending && onClose()}>
       <DialogContent className={SECURITY_DIALOG_WIDE}>
         <DialogHeader>
-          <DialogTitle>Send requests to {target.name}?</DialogTitle>
+          <DialogTitle>Start a live check of {target.name}?</DialogTitle>
           <DialogDescription>
-            An active run sends real requests to the target. Start one only against a system you operate or have written permission to test.
+            A live check sends real, read-only test requests to the app. Start one only against an app you operate or have written permission to test.
           </DialogDescription>
         </DialogHeader>
 
@@ -58,7 +58,7 @@ export function ActiveRunDialog({
             <dt className="text-fg-subtle">Requests</dt>
             <dd className="tabular-nums text-foreground">
               up to {requests} — a fixed number per check, no retries
-              {passiveCount > 0 && <span className="text-fg-subtle"> · plus {passiveCount} read from the specification</span>}
+              {passiveCount > 0 && <span className="text-fg-subtle"> · plus {passiveCount} safe review checks that send nothing</span>}
             </dd>
             <dt className="text-fg-subtle">Methods</dt>
             <dd className="font-mono text-foreground">{(limits?.methods ?? ["GET", "HEAD", "OPTIONS"]).join(" ")}</dd>

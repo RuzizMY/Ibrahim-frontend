@@ -154,11 +154,11 @@ export function PlanBuilder({ target }: { target: SecurityTarget }) {
         // everything selected = no filter, so the run also covers checks added since this preview
         ...(selected.length === passive.length ? {} : { checkIds: selected.map((c) => c.id) }),
       });
-      if (created.status === "failed") toast.error(created.error ?? "The run failed");
-      else toast.success(`Run finished — ${created.summary?.findingsCreated ?? 0} new, ${created.summary?.findingsUpdated ?? 0} seen again`);
+      if (created.status === "failed") toast.error(created.error ?? "The check failed");
+      else toast.success(`Check finished — ${created.summary?.findingsCreated ?? 0} new issue${created.summary?.findingsCreated === 1 ? "" : "s"}, ${created.summary?.findingsUpdated ?? 0} seen again`);
       router.push(`/security/runs/${created.id}`);
     } catch (err) {
-      toast.error(message(err, "Could not start the run"));
+      toast.error(message(err, "Could not start the check"));
     }
   };
 
@@ -173,18 +173,18 @@ export function PlanBuilder({ target }: { target: SecurityTarget }) {
         ...(confirmProduction ? { confirmProduction: true } : {}),
       });
       setConfirming(false);
-      toast.info("Run queued — results appear as each check is answered");
+      toast.info("Live check started — results appear as each one is answered");
       router.push(`/security/runs/${created.id}`);
     } catch (err) {
-      toast.error(message(err, "Could not start the run"));
+      toast.error(message(err, "Could not start the check"));
     }
   };
 
   const onApprove = () => {
-    if (!window.confirm(`Approve ${target.name} for security testing?\n\n${target.baseUrl}\nMethods: ${target.scope.allowedMethods.join(", ")}\n\nThis says the workspace may test this target within that scope.`)) return;
+    if (!window.confirm(`Mark ${target.name} as safe to check?\n\n${target.baseUrl}\nRequest types: ${target.scope.allowedMethods.join(", ")}\n\nThis confirms the workspace may check this app within these limits.`)) return;
     approve.mutate(target.id, {
-      onSuccess: () => toast.success(`${target.name} approved`),
-      onError: (err) => toast.error(message(err, "Could not approve the target")),
+      onSuccess: () => toast.success(`${target.name} is ready to check`),
+      onError: (err) => toast.error(message(err, "Could not approve this app")),
     });
   };
 
@@ -202,15 +202,15 @@ export function PlanBuilder({ target }: { target: SecurityTarget }) {
           <div className="min-w-0">
             <p className="text-[13px] text-foreground">
               <span className="tabular-nums font-medium">{riskSummary.total}</span> check{riskSummary.total === 1 ? "" : "s"} ·{" "}
-              <span className="tabular-nums">{riskSummary.passive}</span> read the specification ·{" "}
-              <span className="tabular-nums">{riskSummary.active}</span> would send requests
+              <span className="tabular-nums">{riskSummary.passive}</span> safe review (sends nothing) ·{" "}
+              <span className="tabular-nums">{riskSummary.active}</span> live (sends approved test requests)
             </p>
             <Meta
               className="mt-0.5 block"
               parts={[
-                source ? `from specification version ${source.version}` : "no specification — target-level checks only",
-                source ? `${riskSummary.endpointsConsidered} operation${riskSummary.endpointsConsidered === 1 ? "" : "s"} in scope` : null,
-                riskSummary.endpointsOutOfScope > 0 ? `${riskSummary.endpointsOutOfScope} out of scope` : null,
+                source ? `from API description version ${source.version}` : "no API description — whole-app checks only",
+                source ? `${riskSummary.endpointsConsidered} endpoint${riskSummary.endpointsConsidered === 1 ? "" : "s"} included` : null,
+                riskSummary.endpointsOutOfScope > 0 ? `${riskSummary.endpointsOutOfScope} skipped by your settings` : null,
               ]}
             />
           </div>
@@ -223,7 +223,7 @@ export function PlanBuilder({ target }: { target: SecurityTarget }) {
               onClick={() => analyze.mutate({ targetId: target.id }, { onError: (err) => toast.error(aiError(err, "Could not analyse the plan")) })}
             >
               {analyze.isPending ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : <Sparkles className="mr-1.5 size-3.5" />}
-              {analysis ? "Brief again" : "Analyst brief"}
+              {analysis ? "Explain again" : "Explain this plan"}
             </Button>
             <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => plan.refetch()} disabled={plan.isFetching}>
               <RefreshCw className={cn("mr-1.5 size-3.5", plan.isFetching && "animate-spin")} />
@@ -234,12 +234,12 @@ export function PlanBuilder({ target }: { target: SecurityTarget }) {
                 {selectedActive.length > 0 && (
                   <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setConfirming(true)} disabled={!approved || start.isPending}>
                     <Send className="mr-1.5 size-3.5" />
-                    Run with {selectedActive.length} active check{selectedActive.length === 1 ? "" : "s"}…
+                    Include {selectedActive.length} live check{selectedActive.length === 1 ? "" : "s"}…
                   </Button>
                 )}
                 <Button size="sm" className="cta h-8 text-xs" onClick={run} disabled={!approved || selected.length === 0 || start.isPending}>
                   {start.isPending && !confirming ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : <Play className="mr-1.5 size-3.5" />}
-                  Run {selected.length} passive check{selected.length === 1 ? "" : "s"}
+                  Start safe review ({selected.length})
                 </Button>
               </>
             )}
@@ -251,7 +251,7 @@ export function PlanBuilder({ target }: { target: SecurityTarget }) {
           <div className="rounded-lg border border-border bg-elev-2 p-3.5 text-xs">
             <p className="flex items-center gap-1.5 font-medium text-foreground">
               <Sparkles className="size-3.5 text-fg-subtle" />
-              Analyst brief
+              What this plan focuses on
             </p>
             <p className="mt-2 text-muted-foreground">{analysis.overview}</p>
             {analysis.priorities.length > 0 && (
@@ -301,13 +301,13 @@ export function PlanBuilder({ target }: { target: SecurityTarget }) {
             <div className="flex flex-wrap items-center gap-2">
               <span>
                 {target.approvalStatus === "archived"
-                  ? "This target is archived. Move it back to draft, then have a workspace admin approve it before running."
-                  : "This target is a draft. You can read the plan, but nothing runs until a workspace admin approves the target."}
+                  ? "This app is archived. Restore it, then have a workspace admin approve it before checking."
+                  : "This app needs approval. You can read what would be checked, but nothing runs until a workspace admin confirms it is safe to check."}
               </span>
               {canApprove && target.approvalStatus === "draft" && (
                 <Button variant="outline" size="sm" className="h-7 text-xs" onClick={onApprove} disabled={approve.isPending}>
                   <ShieldCheck className="mr-1.5 size-3.5" />
-                  Approve target
+                  Approve as safe to check
                 </Button>
               )}
             </div>
@@ -315,15 +315,15 @@ export function PlanBuilder({ target }: { target: SecurityTarget }) {
         )}
         {approved && passive.length === 0 && (
           <Notice tone="neutral">
-            Nothing here can be answered without sending a request, so a passive run would file nothing.
-            {!source && " Link the target to an API in the catalog to plan from its specification."}
+            Everything here needs a live check, so a safe review would find nothing.
+            {!source && " Link this app to an API in the catalog to check its API description too."}
           </Notice>
         )}
         {riskSummary.active > 0 && (
           <Notice tone="info">
-            Checks marked “sends a request” each send one unauthenticated GET, HEAD or OPTIONS to{" "}
-            <span className="font-mono">{target.baseUrl}</span>, and only in a run you confirm. A passive run never includes them.
-            {checks.some((c) => !c.runnable) && " Checks marked “plan only” are explained here but are not executed by any run yet."}
+            Live checks (marked “sends a request”) each send one read-only GET, HEAD or OPTIONS request to{" "}
+            <span className="font-mono">{target.baseUrl}</span>, and only after you confirm. A safe review never includes them.
+            {checks.some((c) => !c.runnable) && " Checks marked “plan only” are explained here but do not run yet."}
           </Notice>
         )}
       </div>

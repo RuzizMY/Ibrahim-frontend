@@ -67,12 +67,12 @@ function NewScheduleDialog({ targets, initialTargetId, minIntervalMinutes, onClo
     <Dialog open onOpenChange={(next) => !next && !create.isPending && onClose()}>
       <DialogContent className={SECURITY_DIALOG_WIDE}>
         <DialogHeader>
-          <DialogTitle>Schedule a scan</DialogTitle>
-          <DialogDescription>The scan starts by itself at each time below. Times are UTC.</DialogDescription>
+          <DialogTitle>Set up a regular check</DialogTitle>
+          <DialogDescription>The check starts by itself at each time below. Times are UTC.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label>Target</Label>
+            <Label>App</Label>
             <Select value={targetId} onValueChange={(v) => v && setTargetId(v)}>
               <SelectTrigger>
                 <SelectValue placeholder="Choose a target">{(v: string) => targets.find((t) => t.id === v)?.name ?? "Choose a target"}</SelectValue>
@@ -95,15 +95,15 @@ function NewScheduleDialog({ targets, initialTargetId, minIntervalMinutes, onClo
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label>What runs</Label>
+              <Label>What kind of check</Label>
               <Select value={mode} onValueChange={(v) => v && setMode(v as "passive" | "safe_active")}>
                 <SelectTrigger>
-                  <SelectValue>{(v: string) => (v === "passive" ? "Passive — sends nothing" : "Active — sends requests")}</SelectValue>
+                  <SelectValue>{(v: string) => (v === "passive" ? "Safe review — sends no requests" : "Live check — sends approved test requests")}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="passive">Passive — sends nothing</SelectItem>
+                  <SelectItem value="passive">Safe review — sends no requests</SelectItem>
                   <SelectItem value="safe_active" disabled={!canApprove}>
-                    Active — sends requests{!canApprove ? " (admin only)" : ""}
+                    Live check — sends approved test requests{!canApprove ? " (admin only)" : ""}
                   </SelectItem>
                 </SelectContent>
               </Select>
@@ -136,15 +136,15 @@ function NewScheduleDialog({ targets, initialTargetId, minIntervalMinutes, onClo
           )}
 
           {productionOff ? (
-            <Notice tone="error">This is a production target, and this workspace does not allow active checks against production.</Notice>
+            <Notice tone="error">This is production, and this workspace does not allow live checks against production.</Notice>
           ) : (
             active && (
               <Notice tone="warn">
                 <label className="flex cursor-pointer items-start gap-2">
                   <input type="checkbox" className="mt-0.5 size-3.5 shrink-0 accent-primary" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
                   <span>
-                    I confirm this schedule will send requests to <span className="break-all font-mono">{target?.baseUrl ?? "the target"}</span> every time it fires, without asking again.
-                    It stops by itself if the target&apos;s approval is withdrawn.
+                    I confirm this schedule will send requests to <span className="break-all font-mono">{target?.baseUrl ?? "the app"}</span> every time it fires, without asking again.
+                    It stops by itself if the app&apos;s approval is withdrawn.
                   </span>
                 </label>
                 {isProduction && (
@@ -209,46 +209,46 @@ function Schedules() {
   return (
     <div className="p-3 sm:p-4 space-y-4">
       <PageHeader
-        eyebrow="security · schedules"
-        title="Schedules"
-        description="Scans that start by themselves. Each one goes through the same approval and limits as a run started by hand, and files what it finds like any other run."
+        eyebrow="security · automation · regular checks"
+        title="Regular checks"
+        description="Checks that start by themselves — weekly, nightly or every few hours. Each follows the same approval and limits as a check started by hand."
         actions={
           canWrite ? (
             <Button size="sm" onClick={() => setCreating(true)}>
               <Plus className="mr-1.5 size-3.5" />
-              New schedule
+              Set up a regular check
             </Button>
           ) : undefined
         }
       />
       <Frame
-        crumbs={[slug, "security", "schedules"]}
+        crumbs={[slug, "security", "regular checks"]}
         bodyClassName="p-0 space-y-0 sm:p-0"
         right={
           targetId ? (
             <Button variant="ghost" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => router.replace("/security/schedules")}>
-              Target: {targetName.get(targetId) ?? "…"}
+              App: {targetName.get(targetId) ?? "…"}
               <X className="size-3" />
             </Button>
           ) : undefined
         }
       >
         {isLoading && <p className="p-4 text-xs text-fg-subtle">Loading…</p>}
-        {error && <p className="p-4 text-xs text-error">{message(error, "Could not load schedules")}</p>}
+        {error && <p className="p-4 text-xs text-error">{message(error, "Could not load regular checks")}</p>}
         {!isLoading && !error && items.length === 0 && (
           <EmptyState
             icon={<CalendarClock />}
-            title="No scheduled scans"
-            description="A nightly passive scan catches a specification change the day it lands. It reads the API catalog and sends nothing."
+            title="No regular checks yet"
+            description="A nightly safe review spots a risky API change the day it lands. It reads the API description and sends nothing to the app."
           />
         )}
         {items.length > 0 && (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Schedule</TableHead>
-                <TableHead>Target</TableHead>
-                <TableHead>Mode</TableHead>
+                <TableHead>Check</TableHead>
+                <TableHead>App</TableHead>
+                <TableHead>Kind</TableHead>
                 <TableHead>Next</TableHead>
                 <TableHead>Last</TableHead>
                 <TableHead className="text-right">&nbsp;</TableHead>
@@ -268,7 +268,7 @@ function Schedules() {
                       {targetName.get(s.targetId) ?? "Target"}
                     </Link>
                   </TableCell>
-                  <TableCell>{s.mode === "safe_active" ? <Pill className="bg-warn/12 text-warn">sends requests</Pill> : <Pill>passive</Pill>}</TableCell>
+                  <TableCell>{s.mode === "safe_active" ? <Pill className="bg-warn/12 text-warn">live check</Pill> : <Pill>safe review</Pill>}</TableCell>
                   <TableCell className="text-xs tabular-nums text-muted-foreground">{s.enabled ? when(s.nextRunAt) : <span className="text-fg-subtle">off</span>}</TableCell>
                   <TableCell className="max-w-[280px] text-xs tabular-nums text-fg-subtle">
                     {s.lastRunId ? (

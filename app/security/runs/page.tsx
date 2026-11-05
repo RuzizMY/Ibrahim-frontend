@@ -29,11 +29,11 @@ function Runs() {
   return (
     <div className="p-3 sm:p-4 space-y-4">
       <PageHeader
-        eyebrow="security · runs"
-        title="Runs"
-        description="Each run records the target as it was, the plan it followed and what it filed. Start one from a target's plan."
+        eyebrow="security · checks"
+        title="Check history"
+        description="Every check that ran, what it looked at and what it found. Start a new one from a protected app."
       />
-      <Frame crumbs={[slug, "security", "runs"]} bodyClassName="p-0 space-y-0 sm:p-0">
+      <Frame crumbs={[slug, "security", "check history"]} bodyClassName="p-0 space-y-0 sm:p-0">
         <FilterChips
           value={filter}
           onChange={setFilter}
@@ -57,14 +57,14 @@ function Runs() {
         {!isLoading && !error && items.length === 0 && (
           <EmptyState
             icon={<History />}
-            title="No runs here"
+            title="No checks here"
             description={
               <>
                 Open a{" "}
-                <Link href="/security" className="underline underline-offset-2">
-                  target
-                </Link>
-                , read its plan, and run it.
+                <Link href="/security/targets" className="underline underline-offset-2">
+                  protected app
+                </Link>{" "}
+                and start a check.
               </>
             }
           />

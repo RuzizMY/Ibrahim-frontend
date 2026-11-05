@@ -216,9 +216,9 @@ export default function SecuritySettingsPage() {
   return (
     <div className="p-3 sm:p-4 space-y-4">
       <PageHeader
-        eyebrow="security · settings"
+        eyebrow="security · advanced · settings"
         title="Settings"
-        description="How this workspace runs security assessments: which external engines are enabled, and whether an active run may reach production."
+        description="How this workspace runs security checks: which external engines are enabled, and whether a live check may reach production."
       />
 
       {!canApprove && <Notice tone="info">These settings are read-only for your role. An admin enables engines and changes the production switch.</Notice>}
