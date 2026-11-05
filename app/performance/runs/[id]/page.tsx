@@ -6,9 +6,9 @@
 // source of truth the moment it settles.
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, Flag, Loader2, OctagonX, X } from "lucide-react";
+import { ArrowLeft, Check, ClipboardList, Flag, GitCompare, ListTree, Loader2, OctagonX, X } from "lucide-react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -24,19 +24,21 @@ import type { LoadTestGeneratorRecord, LoadTestLogLine, LoadTestRunStatus, LoadT
 import { RunCorrelation } from "@/components/performance/RunCorrelation";
 import { RunRegression } from "@/components/performance/RunRegression";
 import { RunStatusPill, fmtCount, fmtDuration, fmtMs, fmtRate } from "@/components/performance/shared";
+import { AnswerCard, goalResults, runAnswer, runVerdict } from "@/components/performance/verdict";
+import { useCreateSupportCase } from "@/hooks/api/useSupport";
 import { Legend } from "recharts";
 
 const STATUS_LINE: Partial<Record<LoadTestRunStatus, string>> = {
-  queued: "Waiting for a worker",
-  validating: "Preparing the load generator and checking the test against its limits",
+  queued: "Waiting for a test machine",
+  validating: "Preparing the test machine and checking the test against its limits",
   starting: "Starting",
-  running: "Generating load",
+  running: "Sending simulated visitors",
   stopping: "Stopping",
-  completed: "Finished — every threshold held",
-  threshold_failed: "Finished — a threshold was crossed",
-  failed: "The run did not complete",
-  cancelled: "Stopped before it finished — no final report",
-  timeout: "Stopped: it ran past its declared duration",
+  completed: "Finished — every goal was met",
+  threshold_failed: "Finished — a goal was missed",
+  failed: "The test did not finish",
+  cancelled: "Stopped before it finished — no final result",
+  timeout: "Stopped: it ran past its planned length",
 };
 
 /** L5 — a web vital in the reader's words, with the bounds its 75th percentile is judged against. */
@@ -61,7 +63,7 @@ const GENERATOR_WORD: Record<LoadTestGeneratorRecord["status"], string> = {
   pending: "waiting",
   running: "running",
   completed: "finished",
-  threshold_failed: "threshold",
+  threshold_failed: "missed a goal",
   failed: "failed",
   stopped: "stopped",
 };
@@ -119,6 +121,8 @@ export default function PerformanceRunPage() {
   const [livePoints, setLivePoints] = useState<Record<number, LoadTestSeriesPoint>>({});
   const [liveLogs, setLiveLogs] = useState<Record<string, LoadTestLogLine>>({});
   const setBaseline = useSetLoadTestBaseline();
+  const createCase = useCreateSupportCase();
+  const router = useRouter();
   const logEnd = useRef<HTMLDivElement>(null);
   // K6_TESTING — the result stopped being a single scroll and became sections;
   // one is open at a time so a reader is not asked to scan ten panels to find
@@ -233,6 +237,30 @@ export default function PerformanceRunPage() {
   const elapsed = last?.t ?? 0;
   const statusCodes = Object.entries(summary?.statusCodes ?? {}).sort((a, b) => b[1] - a[1]);
   const statusTotal = statusCodes.reduce((sum, [, count]) => sum + count, 0);
+  const goals = goalResults({ ...run, status }, run.definition.thresholds);
+  const answer = runAnswer({ ...run, status }, goals);
+  const verdict = runVerdict(status);
+
+  const onFollowUp = async () => {
+    const missed = goals.filter((g) => !g.ok);
+    try {
+      const created = await createCase.mutateAsync({
+        title: `Load test: ${run.testName} ${verdict === "attention" ? "missed its traffic goals" : "did not finish"}`,
+        description: [
+          `${answer.title}.`,
+          ...answer.lines,
+          ...(missed.length ? ["", "Missed goals:", ...missed.map((g) => `- ${g.sentence}${g.actual ? ` (${g.actual})` : ""}`)] : []),
+          "",
+          `Result: ${window.location.origin}/performance/runs/${run.id}`,
+        ].join("\n"),
+        type: "problem",
+      });
+      toast.success("Follow-up task created");
+      router.push(`/support/cases/${created.id}`);
+    } catch (err) {
+      toast.error(isApiError(err) ? err.message : "Could not create the task");
+    }
+  };
 
   const onBaseline = async () => {
     try {
@@ -265,9 +293,9 @@ export default function PerformanceRunPage() {
         }
         title={
           <span className="inline-flex items-center gap-3">
-            Run #{run.number}
+            Result #{run.number}
             <RunStatusPill status={status} />
-            {run.isBaseline && <span className="text-xs font-normal text-fg-subtle">baseline</span>}
+            {run.isBaseline && <span className="text-xs font-normal text-fg-subtle">comparison result</span>}
           </span>
         }
         description={STATUS_LINE[status]}
@@ -281,13 +309,42 @@ export default function PerformanceRunPage() {
             // only a run with a result can be compared against
             <Button variant="outline" onClick={onBaseline} disabled={setBaseline.isPending}>
               <Flag className="mr-1.5 size-4" />
-              {run.isBaseline ? "Clear baseline" : "Use as baseline"}
+              {run.isBaseline ? "Stop comparing against this" : "Compare future results with this"}
             </Button>
           ) : undefined
         }
       />
 
-      {run.error && <Notice tone="error">{run.error}</Notice>}
+      <AnswerCard
+        answer={answer}
+        meta={`${run.environment} · ${run.definition.target.baseUrl || "set by the script"}`}
+        actions={
+          summary || verdict === "incomplete" ? (
+            <>
+              {summary && (
+                <Button variant="outline" size="sm" onClick={() => setTab("requests")}>
+                  <ListTree className="mr-1.5 size-3.5" />
+                  See affected requests
+                </Button>
+              )}
+              {run.baseline && summary && (
+                <Button variant="outline" size="sm" onClick={() => setTab("compare")}>
+                  <GitCompare className="mr-1.5 size-3.5" />
+                  Compare with previous result
+                </Button>
+              )}
+              {(verdict === "attention" || verdict === "incomplete") && (
+                <Button variant="outline" size="sm" onClick={() => void onFollowUp()} disabled={createCase.isPending}>
+                  <ClipboardList className="mr-1.5 size-3.5" />
+                  Create follow-up task
+                </Button>
+              )}
+            </>
+          ) : undefined
+        }
+      />
+
+      {run.error && verdict !== "incomplete" && <Notice tone="error">{run.error}</Notice>}
 
       <Frame
         crumbs={[slug, "performance", run.testName, `#${run.number}`]}
@@ -300,36 +357,41 @@ export default function PerformanceRunPage() {
           // a check failing).
           <KpiRow className="md:grid-cols-4 xl:grid-cols-8">
             <KpiTile label="Total requests" value={fmtCount(summary.requests)} />
-            <KpiTile label="Requests / s" value={summary.rps.toFixed(2)} />
-            <KpiTile label="Avg response" value={fmtMs(summary.latency.avg)} />
-            <KpiTile label="p90" value={fmtMs(summary.latency.p90)} />
-            <KpiTile label={summary.merged?.percentiles === "upper_bound" ? "p95 (max)" : "p95"} value={fmtMs(summary.latency.p95)} />
-            <KpiTile label="p99" value={fmtMs(summary.latency.p99)} />
-            <KpiTile label="Error %" value={fmtRate(summary.failedRate)} status={summary.failedRate > 0.01 ? "error" : "ok"} />
+            <KpiTile label="Requests a second" value={summary.rps.toFixed(2)} />
+            <KpiTile label="Average response" value={fmtMs(summary.latency.avg)} />
+            <KpiTile label="90 of 100 within" value={fmtMs(summary.latency.p90)} hint="p90" />
             <KpiTile
-              label="Failure %"
+              label="Typical worst-case"
+              value={fmtMs(summary.latency.p95)}
+              hint={summary.merged?.percentiles === "upper_bound" ? "p95 · highest machine" : "p95 · 95 of 100 within"}
+            />
+            <KpiTile label="99 of 100 within" value={fmtMs(summary.latency.p99)} hint="p99" />
+            <KpiTile label="Failed requests" value={fmtRate(summary.failedRate)} status={summary.failedRate > 0.01 ? "error" : "ok"} />
+            <KpiTile
+              hint="checks that failed"
+              label="Unexpected responses"
               value={summary.checks.passes + summary.checks.fails === 0 ? "—" : fmtRate(summary.checks.fails / (summary.checks.passes + summary.checks.fails))}
               status={summary.checks.fails ? "warn" : "ok"}
             />
           </KpiRow>
         ) : (
           <KpiRow>
-            <KpiTile label="Virtual users" value={last ? fmtCount(last.vus) : "—"} status={active ? "deploy" : undefined} />
-            <KpiTile label="Requests / s" value={last ? last.rps.toFixed(1) : "—"} />
-            <KpiTile label="Latency" value={fmtMs(last?.avgMs)} hint={`p95 so far ${fmtMs(last?.p95Ms)}`} />
-            <KpiTile label="Errors" value={last ? fmtRate(last.errorRate) : "—"} hint={elapsed ? `${fmtDuration(elapsed)} in` : undefined} status={last && last.errorRate > 0.01 ? "error" : undefined} />
+            <KpiTile label="Simulated visitors" value={last ? fmtCount(last.vus) : "—"} status={active ? "deploy" : undefined} />
+            <KpiTile label="Requests a second" value={last ? last.rps.toFixed(1) : "—"} />
+            <KpiTile label="Average response" value={fmtMs(last?.avgMs)} hint={`typical worst-case so far ${fmtMs(last?.p95Ms)}`} />
+            <KpiTile label="Failed requests" value={last ? fmtRate(last.errorRate) : "—"} hint={elapsed ? `${fmtDuration(elapsed)} in` : undefined} status={last && last.errorRate > 0.01 ? "error" : undefined} />
           </KpiRow>
         )}
 
         {/* Section tabs — only the ones with something to show. Active-run reads
             land on Summary; the rest fill in as the result settles. */}
         {(() => {
-          const sections: Array<{ id: RunTab; label: string }> = [{ id: "summary", label: "Summary" }];
-          if (summary) sections.push({ id: "requests", label: "Requests" });
-          if (thresholds.length > 0 || failedChecks.length > 0) sections.push({ id: "tests", label: "Tests" });
-          if (browser) sections.push({ id: "browser", label: "Browser" });
-          if ((run.baseline && summary) || run.startedAt) sections.push({ id: "compare", label: "Compare" });
-          sections.push({ id: "details", label: "Details" });
+          const sections: Array<{ id: RunTab; label: string }> = [{ id: "summary", label: "Overview" }];
+          if (thresholds.length > 0 || failedChecks.length > 0) sections.push({ id: "tests", label: "Goals" });
+          if (summary) sections.push({ id: "requests", label: "Where it happened" });
+          if (browser) sections.push({ id: "browser", label: "In the browser" });
+          if ((run.baseline && summary) || run.startedAt) sections.push({ id: "compare", label: "What changed" });
+          sections.push({ id: "details", label: "Technical details" });
           const activeTab = sections.some((s) => s.id === tab) ? tab : "summary";
           if (activeTab !== tab) {
             // the open tab lost its data (a live run had no summary yet) — snap back
@@ -356,12 +418,12 @@ export default function PerformanceRunPage() {
 
         {tab === "summary" && summary && summary.merged && (
           <Notice tone="info">
-            Merged from {summary.merged.generators} load generators. Requests, errors, the average, the fastest and the slowest
+            Merged from {summary.merged.generators} traffic sources. Requests, errors, the average, the fastest and the slowest
             are exact.{" "}
             {summary.merged.percentiles === "histogram"
               ? "Percentiles are read from the users' own response-time buckets across every generator, so they are high by at most 10%."
               : "Percentiles cannot be added up, so each one here is the largest any single generator reported: the true figure is at or below it."}{" "}
-            A threshold counts as held only when every generator held it.
+            A goal counts as met only when every traffic source met it.
           </Notice>
         )}
 
@@ -413,7 +475,7 @@ export default function PerformanceRunPage() {
               </Table>
             )}
             <p className="mt-2 text-xs text-fg-subtle">
-              Measured by real browsers on the load generator, so they include its distance from the target. A vital reads
+              Measured by real browsers on the test machine, so they include its distance from the target. A vital reads
               &ldquo;not reported&rdquo; when no page got far enough to produce it — INP needs an interaction, and LCP a page that
               finished painting. Colours follow the usual web-vitals bounds. A step with no timing never ran: an earlier one
               failed.{summary && summary.requests === 0 ? " This test made no requests of its own, so the tiles above count none; the pages' requests are counted here." : ""}
@@ -422,12 +484,18 @@ export default function PerformanceRunPage() {
         )}
 
         {tab === "tests" && thresholds.length > 0 && (
-          <Panel title="Thresholds" meta={`${thresholds.filter((t) => t.ok).length} of ${thresholds.length} held`}>
-            <ul className="space-y-1.5">
-              {thresholds.map((t, i) => (
-                <li key={i} className="flex items-center gap-2 text-xs">
-                  {t.ok ? <Check className="size-3.5 text-ok" /> : <X className="size-3.5 text-error" />}
-                  <span className={t.ok ? "text-muted-foreground" : "text-foreground"}>{t.label}</span>
+          <Panel title="Your performance goals" meta={`${goals.filter((g) => g.ok).length} of ${goals.length} met`}>
+            <ul className="space-y-2">
+              {goals.map((g, i) => (
+                <li key={i} className="flex items-start gap-2 text-[13px]">
+                  {g.ok ? <Check className="mt-0.5 size-3.5 shrink-0 text-ok" /> : <X className="mt-0.5 size-3.5 shrink-0 text-error" />}
+                  <span className="min-w-0">
+                    <span className={g.ok ? "text-muted-foreground" : "text-foreground"}>
+                      {g.sentence} — {g.ok ? "met" : "a goal was missed"}
+                    </span>
+                    {g.actual && <span className="block text-xs text-fg-subtle">{g.actual}</span>}
+                    <span className="block font-mono text-[11px] text-fg-subtle">{thresholds[i]?.label}</span>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -435,7 +503,7 @@ export default function PerformanceRunPage() {
         )}
 
         {tab === "tests" && failedChecks.length > 0 && (
-          <Panel title="Failed checks" meta={`${failedChecks.length} of ${summary?.checks.items?.length ?? 0} checks failed at least once`}>
+          <Panel title="Responses that were not what we expected" meta={`${failedChecks.length} of ${summary?.checks.items?.length ?? 0} checks failed at least once`}>
             <ul className="space-y-1.5">
               {failedChecks.map((c) => (
                 <li key={c.name} className="flex items-center gap-2 text-xs">
@@ -454,14 +522,14 @@ export default function PerformanceRunPage() {
 
         {tab === "summary" && (series.length > 1 ? (
           <div className="grid gap-3 lg:grid-cols-2">
-            <Panel title="Virtual users">
-              <SeriesChart data={series} format={(v) => fmtCount(v)} lines={[{ key: "vus", name: "users", color: "var(--deploy)" }]} />
+            <Panel title="Simulated visitors">
+              <SeriesChart data={series} format={(v) => fmtCount(v)} lines={[{ key: "vus", name: "visitors", color: "var(--deploy)" }]} />
             </Panel>
             <Panel title="Requests per second">
               <SeriesChart data={series} format={(v) => v.toFixed(v < 10 ? 1 : 0)} lines={[{ key: "rps", name: "requests/s", color: "var(--primary)" }]} />
             </Panel>
             {windowed ? (
-              <Panel title="Latency" meta="per interval · percentiles read from 10%-wide buckets">
+              <Panel title="Response time" meta="per interval · percentiles read from 10%-wide buckets">
                 <SeriesChart
                   data={series}
                   format={(v) => fmtMs(v)}
@@ -473,7 +541,7 @@ export default function PerformanceRunPage() {
                 />
               </Panel>
             ) : (
-              <Panel title="Latency" meta="average per interval · p95 since the start">
+              <Panel title="Response time" meta="average per interval · p95 since the start">
                 <SeriesChart
                   data={series}
                   format={(v) => fmtMs(v)}
@@ -484,8 +552,8 @@ export default function PerformanceRunPage() {
                 />
               </Panel>
             )}
-            <Panel title="Error rate" meta="per interval">
-              <SeriesChart data={series} format={(v) => fmtRate(v)} lines={[{ key: "errorRate", name: "errors", color: "var(--error)" }]} />
+            <Panel title="Failed requests" meta="per interval">
+              <SeriesChart data={series} format={(v) => fmtRate(v)} lines={[{ key: "errorRate", name: "failed", color: "var(--error)" }]} />
             </Panel>
             {codeLines.length > 0 && (
               <Panel title="Responses by status" meta="per interval">
@@ -494,7 +562,7 @@ export default function PerformanceRunPage() {
             )}
           </div>
         ) : (
-          active && <p className="text-xs text-fg-subtle">Charts appear once the load generator reports its first samples.</p>
+          active && <p className="text-xs text-fg-subtle">Charts appear once the test machine reports its first samples.</p>
         ))}
 
         {tab === "requests" && statusCodes.length > 0 && (
@@ -522,7 +590,7 @@ export default function PerformanceRunPage() {
         {tab === "compare" && run.baseline && summary && <RunRegression run={run} baseline={run.baseline} />}
 
         {tab === "requests" && summary && summary.steps.length > 0 && (
-          <Panel title="By step" meta="slowest first">
+          <Panel title="By page or request" meta="slowest first">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -555,7 +623,7 @@ export default function PerformanceRunPage() {
         )}
 
         {tab === "requests" && generators.length > 1 && (
-          <Panel title="By load generator" meta={`${generators.length} sharing the run`}>
+          <Panel title="By traffic source" meta={`${generators.length} sharing the run`}>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -606,7 +674,7 @@ export default function PerformanceRunPage() {
               [
                 ["Target", run.definition.target.baseUrl || "set by the script"],
                 ["Environment", run.definition.environment],
-                [generators.length > 1 ? "Load generators" : "Load generator", run.runnerLabel],
+                [generators.length > 1 ? "Traffic sources" : "Test machine", run.runnerLabel],
                 ...(run.mode === "script" && scriptHosts.length > 0 ? ([["May reach", scriptHosts.join(", ")]] as const) : []),
                 ["Engine", run.engineImage ?? run.engine],
                 ["Test version", `v${run.testVersion}`],
@@ -629,7 +697,7 @@ export default function PerformanceRunPage() {
 
         {tab === "details" && <Panel title="Output" meta={logs.length ? `${logs.length} lines` : undefined}>
           {logs.length === 0 ? (
-            <p className="text-xs text-fg-subtle">{active ? "Nothing yet." : "The load generator printed nothing."}</p>
+            <p className="text-xs text-fg-subtle">{active ? "Nothing yet." : "The test machine printed nothing."}</p>
           ) : (
             <pre className="max-h-80 overflow-auto rounded-md bg-elev-3 p-3 font-mono text-xs leading-relaxed">
               {logs.map((line, i) => (

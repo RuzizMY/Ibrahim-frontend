@@ -1,37 +1,95 @@
 "use client";
 
-// K6_TESTING — creating a test is a page, not a modal: there is a target to set,
-// a shape to choose, and — the point of this screen — a source to import the
-// requests from instead of typing them. A collection, a mock server or an API in
-// the catalog already lists the calls a load test would make; this brings them
-// across as steps. Everything stays editable on the test screen afterward.
-import { useEffect, useMemo, useState } from "react";
+// K6_TESTING — "Test an app": a five-step wizard that asks what a person knows
+// (what to test, what kind of day, how many visitors, what "fine" means, where
+// it is safe) and writes the engine's definition for them. Requests can still be
+// imported from a collection, a mock server or the API catalog; scripts, request
+// detail, sign-in, test data, browsers and the test machine are all on the saved
+// test, under Advanced setup.
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, FileJson, FolderInput, Library, Loader2, PencilLine, Server } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Code2,
+  FolderInput,
+  Globe,
+  Library,
+  Loader2,
+  Play,
+  Server,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Frame, Notice, PageHeader, Panel } from "@/components/ops";
+import { AdvancedSection } from "@/components/apps/AdvancedSection";
 import { toast } from "@/components/api/toast";
 import { cn } from "@/lib/utils";
 import { isApiError } from "@/lib/api/errors";
 import { useWorkspaceSlug } from "@/lib/auth-store";
-import { useCreateLoadTest } from "@/hooks/api/useLoadTests";
+import { useCreateLoadTest, useLoadTestLimits, useRunLoadTest } from "@/hooks/api/useLoadTests";
 import { useApiCollection, useApiCollections, useMockServer, useMockServers } from "@/hooks/api/useApiBuilder";
 import { useCatalogApis, useCatalogEndpoints } from "@/hooks/api/useApiCatalog";
 import { catalogEndpointsToSteps, collectionToSteps, mockServerToSteps, type CollectionImport } from "@/lib/loadtest-import";
-import { STARTER_SCRIPT, blankDefinition } from "@/components/performance/shared";
+import type { LoadTestEnvironment, LoadTestStep, LoadTestThreshold } from "@/lib/api/endpoints/loadtests";
+import {
+  LOAD_PRESETS,
+  STARTER_SCRIPT,
+  blankDefinition,
+  blankStep,
+  estimateRequests,
+  fmtCount,
+  fmtDuration,
+  fmtMs,
+  profilePeak,
+  profileSeconds,
+  type LoadPresetId,
+} from "@/components/performance/shared";
+import { TargetApproval } from "@/components/performance/TargetsPanel";
 
-type Source = "blank" | "collection" | "mock" | "catalog" | "script";
+type Source = "pages" | "collection" | "mock" | "catalog" | "script";
 
-const SOURCES: Array<{ id: Source; label: string; hint: string; icon: typeof FolderInput }> = [
-  { id: "blank", label: "Start blank", hint: "One request to build on", icon: PencilLine },
-  { id: "collection", label: "From a collection", hint: "A saved API → Runner collection", icon: FolderInput },
-  { id: "mock", label: "From a mock server", hint: "Its routes become steps", icon: Server },
-  { id: "catalog", label: "From the API catalog", hint: "Pick operations off a spec", icon: Library },
-  { id: "script", label: "Write a script", hint: "k6 JavaScript, by hand", icon: FileJson },
+const SOURCES: Array<{ id: Exclude<Source, "script">; label: string; hint: string; icon: typeof FolderInput }> = [
+  { id: "pages", label: "Pages of a website or API", hint: "Type the address, pick the pages", icon: Globe },
+  { id: "collection", label: "A saved collection", hint: "Requests you saved under API", icon: FolderInput },
+  { id: "mock", label: "A mock server", hint: "Its routes become visits", icon: Server },
+  { id: "catalog", label: "The API catalog", hint: "Pick operations off a spec", icon: Library },
 ];
+
+/** The journeys most apps have — a starting point, each one a page a visitor opens. */
+const SUGGESTED_PAGES: Array<{ id: string; label: string; path: string }> = [
+  { id: "home", label: "Home page", path: "/" },
+  { id: "signin", label: "Sign-in page", path: "/login" },
+  { id: "search", label: "Search", path: "/search?q=test" },
+  { id: "product", label: "A product page", path: "/products/1" },
+  { id: "checkout", label: "Checkout page", path: "/checkout" },
+];
+
+/** The kinds of day a person plans for, each a starting shape over the presets. */
+const TRAFFIC_KINDS: Array<{ id: LoadPresetId; label: string; hint: string }> = [
+  { id: "constant", label: "A normal day", hint: "The usual number of visitors, steady" },
+  { id: "ramp", label: "A launch", hint: "Visitors build up, stay a while, then leave" },
+  { id: "spike", label: "A campaign spike", hint: "A quiet app suddenly gets a rush of visitors" },
+  { id: "stress", label: "Peak capacity", hint: "Keep adding visitors to find the breaking point" },
+  { id: "soak", label: "Long-term stability", hint: "Steady visitors for half an hour, to catch slow leaks" },
+];
+
+const INTENT_KIND: Record<string, LoadPresetId> = { launch: "ramp", spike: "spike", limit: "stress", stability: "soak", normal: "constant" };
+
+const VISITOR_PRESETS = [25, 100, 500];
+
+const PLACES: Array<{ id: LoadTestEnvironment; label: string; hint: string; recommended?: boolean }> = [
+  { id: "staging", label: "Staging", hint: "A copy of the app for testing — the safest place", recommended: true },
+  { id: "development", label: "Development", hint: "A developer's or preview environment" },
+  { id: "production", label: "Production", hint: "The live app real customers use" },
+  { id: "custom", label: "Somewhere else", hint: "Any other environment you run" },
+];
+
+const STEPS = ["What to test", "Kind of traffic", "How many visitors", "What success means", "Review"];
+
 
 /** A compact single-select list used by every source picker. */
 function PickList<T>({
@@ -85,8 +143,8 @@ function ImportPreview({ result }: { result: CollectionImport | null }) {
     <div className="mt-3 space-y-2">
       <p className="text-xs text-muted-foreground">
         {result.steps.length === 0
-          ? "Nothing to import — none of these calls can become a step."
-          : `${result.steps.length} step${result.steps.length === 1 ? "" : "s"} will be imported${result.baseUrl ? `, target set to ${result.baseUrl}` : ""}.`}
+          ? "Nothing to import — none of these calls can become a visit."
+          : `Each visitor will make ${result.steps.length} request${result.steps.length === 1 ? "" : "s"}${result.baseUrl ? `, at ${result.baseUrl}` : ""}.`}
       </p>
       {result.steps.length > 0 && (
         <ul className="max-h-40 space-y-0.5 overflow-y-auto rounded-md border border-border bg-elev-2 p-2">
@@ -102,8 +160,8 @@ function ImportPreview({ result }: { result: CollectionImport | null }) {
       )}
       {result.secretNames.length > 0 && (
         <Notice tone="info">
-          Secret variables {result.secretNames.join(", ")} were named but not copied — set them under Authentication once the test
-          opens.
+          Secret variables {result.secretNames.join(", ")} were named but not copied — set them under Advanced setup → Authentication once the
+          test is saved.
         </Notice>
       )}
       {result.skipped.length > 0 && (
@@ -122,21 +180,140 @@ function ImportPreview({ result }: { result: CollectionImport | null }) {
   );
 }
 
-export default function NewPerformanceTestPage() {
+function Stepper({ step, onJump, reached }: { step: number; onJump: (i: number) => void; reached: number }) {
+  return (
+    <ol className="flex flex-wrap items-center gap-1.5 text-xs">
+      {STEPS.map((label, i) => {
+        const done = i < step;
+        const on = i === step;
+        return (
+          <li key={label} className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={i > reached}
+              onClick={() => onJump(i)}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md px-2 py-1 transition-colors duration-200",
+                on ? "bg-elev-3 text-foreground" : done ? "text-muted-foreground hover:text-foreground" : "text-fg-subtle",
+                i > reached && "cursor-not-allowed opacity-60",
+              )}
+            >
+              <span
+                className={cn(
+                  "flex size-4 items-center justify-center rounded-full border text-[10px] tabular-nums",
+                  done ? "border-primary bg-primary text-primary-foreground" : on ? "border-foreground" : "border-border-strong",
+                )}
+              >
+                {done ? <Check className="size-2.5" /> : i + 1}
+              </span>
+              {label}
+            </button>
+            {i < STEPS.length - 1 && <span className="text-fg-subtle">·</span>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function ChoiceCard({
+  on,
+  onClick,
+  title,
+  hint,
+  badge,
+  icon,
+}: {
+  on: boolean;
+  onClick: () => void;
+  title: string;
+  hint: string;
+  badge?: string;
+  icon?: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={cn(
+        "flex flex-col gap-1 rounded-lg border p-3 text-left transition-colors duration-200",
+        on ? "border-primary bg-elev-3" : "border-border bg-elev-2 hover:border-border-strong",
+      )}
+    >
+      <span className="flex items-center gap-2">
+        {icon}
+        <span className={cn("text-[13px] font-medium", on ? "text-foreground" : "text-muted-foreground")}>{title}</span>
+        {badge && <span className="ml-auto rounded-md border border-ok/15 bg-ok/10 px-1.5 text-[11px] text-ok">{badge}</span>}
+      </span>
+      <span className="text-xs text-fg-subtle">{hint}</span>
+    </button>
+  );
+}
+
+function GoalRow({
+  on,
+  onToggle,
+  children,
+}: {
+  on: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={cn("flex flex-wrap items-center gap-2 rounded-lg border p-3 text-[13px]", on ? "border-border-strong bg-elev-2" : "border-border")}>
+      <button
+        type="button"
+        aria-pressed={on}
+        onClick={onToggle}
+        className={cn(
+          "flex size-4 shrink-0 items-center justify-center rounded border",
+          on ? "border-primary bg-primary text-primary-foreground" : "border-border-strong",
+        )}
+      >
+        {on && <Check className="size-3" />}
+      </button>
+      <span className={cn("flex flex-wrap items-center gap-1.5", on ? "text-foreground" : "text-fg-subtle")}>{children}</span>
+    </div>
+  );
+}
+
+function TestAnAppWizard() {
   const slug = useWorkspaceSlug();
   const router = useRouter();
+  const params = useSearchParams();
   const create = useCreateLoadTest();
+  const run = useRunLoadTest();
+  const { data: limits } = useLoadTestLimits();
 
+  const [step, setStep] = useState(0);
+  const [reached, setReached] = useState(0);
+
+  // 1 — what to test
   const [name, setName] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
-  const [source, setSource] = useState<Source>("blank");
-
-  // one picker is live at a time; each only fetches when its source is chosen
+  const [source, setSource] = useState<Source>("pages");
+  const [pages, setPages] = useState<Set<string>>(new Set(["home"]));
   const [collectionId, setCollectionId] = useState("");
   const [mockId, setMockId] = useState("");
   const [catalogRef, setCatalogRef] = useState("");
-  // which catalog operations the reader ticked — defaults to all when a spec loads
   const [catalogOps, setCatalogOps] = useState<Set<string>>(new Set());
+
+  // 2 · 3 — traffic
+  const [kind, setKind] = useState<LoadPresetId>(INTENT_KIND[params.get("intent") ?? ""] ?? "constant");
+  const [visitors, setVisitors] = useState(100);
+  const [custom, setCustom] = useState(false);
+
+  // 4 — goals
+  const [speedOn, setSpeedOn] = useState(true);
+  const [speedSeconds, setSpeedSeconds] = useState(2);
+  const [errorsOn, setErrorsOn] = useState(true);
+  const [errorPct, setErrorPct] = useState(1);
+  const [checksOn, setChecksOn] = useState(false);
+  const [checksPct, setChecksPct] = useState(99);
+
+  // 5 — where
+  const [environment, setEnvironment] = useState<LoadTestEnvironment>("staging");
 
   const collections = useApiCollections({ limit: 100 });
   const collection = useApiCollection(source === "collection" ? collectionId : "");
@@ -146,7 +323,6 @@ export default function NewPerformanceTestPage() {
   const catalogEndpoints = useCatalogEndpoints(source === "catalog" ? catalogRef : "");
   const endpoints = catalogEndpoints.data?.items ?? [];
 
-  // a freshly loaded spec starts fully selected; picking a different one resets
   useEffect(() => {
     setCatalogOps(new Set(endpoints.map((e) => e.id)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -163,31 +339,93 @@ export default function NewPerformanceTestPage() {
     return null;
   }, [source, collection.data, mock.data, catalogEndpoints.data, endpoints, catalogOps, baseUrl]);
 
-  const submit = async () => {
+  const steps = useMemo<LoadTestStep[]>(() => {
+    if (source === "pages") {
+      return SUGGESTED_PAGES.filter((p) => pages.has(p.id)).map((p) => ({ ...blankStep(p.label), url: p.path }));
+    }
+    return preview?.steps ?? [];
+  }, [source, pages, preview]);
+
+  const target = (baseUrl.trim() || preview?.baseUrl || "").replace(/\/+$/, "");
+  const host = (() => {
+    try {
+      return new URL(target).host;
+    } catch {
+      return "";
+    }
+  })();
+  const load = useMemo(() => LOAD_PRESETS.find((p) => p.id === kind)!.build(Math.max(1, visitors)), [kind, visitors]);
+  const production = environment === "production";
+  const cap = production ? limits?.production : limits?.default;
+  const overCap = !!cap && (profilePeak(load) > cap.maxVus || profileSeconds(load) > cap.maxDurationSeconds);
+  const readOnly = steps.every((s) => s.method === "GET" || s.method === "HEAD" || s.method === "OPTIONS");
+
+  const thresholds: LoadTestThreshold[] = [
+    ...(speedOn ? [{ metric: "p95" as const, op: "<" as const, value: Math.round(speedSeconds * 1000) }] : []),
+    ...(errorsOn ? [{ metric: "error_rate" as const, op: "<" as const, value: errorPct }] : []),
+    ...(checksOn ? [{ metric: "checks_rate" as const, op: ">" as const, value: checksPct }] : []),
+  ];
+
+  const stepProblem = (i: number): string | null => {
+    if (i === 0) {
+      if (!name.trim()) return "Give the test a name.";
+      if (source === "script") return host ? null : "Enter the address to test.";
+      if (source === "pages") {
+        if (!host) return "Enter the address of the app, like https://staging.example.com.";
+        if (steps.length === 0) return "Pick at least one page for visitors to open.";
+        return null;
+      }
+      if ((source === "collection" && !collectionId) || (source === "mock" && !mockId) || (source === "catalog" && !catalogRef))
+        return "Pick what to import.";
+      if (preview && preview.steps.length === 0) return "Nothing here can be turned into a visit.";
+      if (!host) return "Enter the address of the app.";
+      return null;
+    }
+    if (i === 2 && (!Number.isFinite(visitors) || visitors < 1)) return "Enter how many visitors to simulate.";
+    if (i === 2 && overCap && cap) return `This is more than ${production ? "production" : "this workspace"} allows: at most ${cap.maxVus} visitors for ${fmtDuration(cap.maxDurationSeconds)}.`;
+    return null;
+  };
+  const problem = stepProblem(step);
+
+  const go = (i: number) => {
+    setStep(i);
+    setReached((r) => Math.max(r, i));
+  };
+
+  const save = async (start: boolean) => {
     const mode = source === "script" ? "script" : "builder";
-    const def = blankDefinition((baseUrl.trim() || preview?.baseUrl || "").replace(/\/+$/, ""));
-    if (mode === "builder" && preview && preview.steps.length > 0) {
-      def.steps = preview.steps;
-      // keep plain variables the import found, de-duped against the blank set
-      def.variables = preview.variables;
+    const def = blankDefinition(target);
+    def.environment = environment;
+    def.load = load;
+    def.thresholds = thresholds;
+    if (mode === "builder") {
+      def.steps = steps;
+      if (preview && source !== "pages") def.variables = preview.variables;
+    }
+    let testId: string;
+    try {
+      const test = await create.mutateAsync({ name: name.trim(), mode, definition: def, script: mode === "script" ? STARTER_SCRIPT : "" });
+      testId = test.id;
+    } catch (err) {
+      toast.error(isApiError(err) ? err.message : "Could not save the test");
+      return;
+    }
+    // production asks for the host typed back; that confirmation lives on the test page
+    if (!start || production || mode === "script") {
+      router.push(`/performance/tests/${testId}`);
+      return;
     }
     try {
-      const test = await create.mutateAsync({
-        name: name.trim(),
-        mode,
-        definition: def,
-        script: mode === "script" ? STARTER_SCRIPT : "",
-      });
-      router.push(`/performance/tests/${test.id}`);
+      const started = await run.mutateAsync({ id: testId });
+      router.push(`/performance/runs/${started.id}`);
     } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Could not create the test");
+      toast.error(`Saved, but the test could not start: ${isApiError(err) ? err.message : "unknown error"}`);
+      router.push(`/performance/tests/${testId}`);
     }
   };
 
-  const importing = source === "collection" || source === "mock" || source === "catalog";
-  const needsPick =
-    (source === "collection" && !collectionId) || (source === "mock" && !mockId) || (source === "catalog" && !catalogRef);
-  const blocked = !name.trim() || create.isPending || (importing && (needsPick || (preview != null && preview.steps.length === 0)));
+  const busy = create.isPending || run.isPending;
+  const kindLabel = TRAFFIC_KINDS.find((k) => k.id === kind)?.label ?? "";
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
@@ -195,178 +433,447 @@ export default function NewPerformanceTestPage() {
         eyebrow={
           <Link href="/performance" className="inline-flex items-center gap-1 hover:text-foreground">
             <ArrowLeft className="size-3" />
-            performance
+            load testing
           </Link>
         }
-        title="New performance test"
-        description="Name it, say what it hits, and choose where the requests come from. Load profile, thresholds and auth are set on the next screen."
-        actions={
-          <Button onClick={submit} disabled={blocked} className="cta">
-            {create.isPending && <Loader2 className="mr-1.5 size-4 animate-spin" />}
-            Create test
-          </Button>
-        }
+        title="Test an app"
+        description="Five quick questions. We set up the simulated visitors for you — every detail stays editable afterwards."
       />
 
-      <Frame crumbs={[slug, "performance", "new"]}>
-        <Panel title="The basics">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label>Name</Label>
-              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Checkout load test" autoFocus />
-            </div>
-            <div className="space-y-1.5">
-              <Label>What to test</Label>
-              <Input
-                className="font-mono text-xs"
-                value={baseUrl}
-                onChange={(e) => setBaseUrl(e.target.value)}
-                placeholder="https://staging.example.com"
-              />
-              <p className="text-xs text-fg-subtle">The target every step runs against. An import can fill this in for you.</p>
-            </div>
-          </div>
-        </Panel>
+      <Stepper step={step} reached={reached} onJump={go} />
 
-        <Panel title="Where the requests come from">
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
-            {SOURCES.map((s) => {
-              const Icon = s.icon;
-              const on = source === s.id;
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setSource(s.id)}
-                  className={cn(
-                    "flex flex-col gap-1 rounded-lg border p-3 text-left transition-colors duration-200",
-                    on ? "border-primary bg-elev-3" : "border-border bg-elev-2 hover:border-border-strong",
-                  )}
-                >
-                  <Icon className={cn("size-4", on ? "text-foreground" : "text-fg-subtle")} />
-                  <span className={cn("text-xs font-medium", on ? "text-foreground" : "text-muted-foreground")}>{s.label}</span>
-                  <span className="text-xs text-fg-subtle">{s.hint}</span>
-                </button>
-              );
-            })}
-          </div>
+      <Frame crumbs={[slug, "load testing", STEPS[step].toLowerCase()]}>
+        {step === 0 && (
+          <>
+            <Panel title="Choose what to test">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label>Name</Label>
+                  <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Checkout before Black Friday" autoFocus />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>The app&apos;s address</Label>
+                  <Input
+                    className="font-mono text-xs"
+                    value={baseUrl}
+                    onChange={(e) => setBaseUrl(e.target.value)}
+                    placeholder="https://staging.example.com"
+                  />
+                  <p className="text-xs text-fg-subtle">Where the simulated visitors go. An import can fill this in for you.</p>
+                </div>
+              </div>
+              <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                {SOURCES.map((s) => {
+                  const Icon = s.icon;
+                  return (
+                    <ChoiceCard
+                      key={s.id}
+                      on={source === s.id}
+                      onClick={() => setSource(s.id)}
+                      title={s.label}
+                      hint={s.hint}
+                      icon={<Icon className={cn("size-4", source === s.id ? "text-foreground" : "text-fg-subtle")} />}
+                    />
+                  );
+                })}
+              </div>
+            </Panel>
 
-          {source === "collection" && (
-            <div className="mt-4">
-              <PickList
-                items={collections.data?.items ?? []}
-                picked={collectionId}
-                onPick={setCollectionId}
-                label={(c) => ({ id: c.id, name: c.name })}
-                empty="No saved collections yet. Build one under API → Runner."
-                loading={collections.isLoading}
-              />
-              {collectionId && collection.isLoading ? (
-                <p className="mt-2 text-xs text-fg-subtle">Reading the collection…</p>
-              ) : (
-                <ImportPreview result={preview} />
-              )}
-            </div>
-          )}
-
-          {source === "mock" && (
-            <div className="mt-4">
-              <PickList
-                items={mocks.data?.items ?? []}
-                picked={mockId}
-                onPick={setMockId}
-                label={(m) => ({ id: m.id, name: m.name, meta: `${m.routes?.length ?? 0} routes` })}
-                empty="No mock servers yet. Create one under API → Mock."
-                loading={mocks.isLoading}
-              />
-              {mockId && mock.isLoading ? (
-                <p className="mt-2 text-xs text-fg-subtle">Reading the mock server…</p>
-              ) : (
-                <ImportPreview result={preview} />
-              )}
-            </div>
-          )}
-
-          {source === "catalog" && (
-            <div className="mt-4 space-y-3">
-              <PickList
-                items={catalogApis.data?.items ?? []}
-                picked={catalogRef}
-                onPick={setCatalogRef}
-                label={(a) => ({ id: a.slug, name: a.name })}
-                empty="Nothing in the catalog yet. Import a spec under API Catalog."
-                loading={catalogApis.isLoading}
-              />
-              {catalogRef && catalogEndpoints.isLoading ? (
-                <p className="text-xs text-fg-subtle">Reading the operations…</p>
-              ) : catalogRef && endpoints.length > 0 ? (
-                <>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-fg-subtle">
-                      {catalogOps.size} of {endpoints.length} operations selected
-                    </span>
-                    <div className="flex gap-1.5">
-                      <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setCatalogOps(new Set(endpoints.map((e) => e.id)))}>
-                        Select all
+            {source === "pages" && (
+              <Panel title="Which pages should each visitor open?" meta="in this order">
+                <div className="flex flex-wrap gap-1.5">
+                  {SUGGESTED_PAGES.map((p) => {
+                    const on = pages.has(p.id);
+                    return (
+                      <Button
+                        key={p.id}
+                        variant="outline"
+                        size="sm"
+                        aria-pressed={on}
+                        className={cn("h-8 text-xs", on && "border-primary bg-elev-3 text-foreground")}
+                        onClick={() =>
+                          setPages((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(p.id)) next.delete(p.id);
+                            else next.add(p.id);
+                            return next;
+                          })
+                        }
+                      >
+                        {on && <Check className="mr-1 size-3" />}
+                        {p.label}
+                        <span className="ml-1.5 font-mono text-fg-subtle">{p.path}</span>
                       </Button>
-                      <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setCatalogOps(new Set())}>
-                        Clear
-                      </Button>
-                    </div>
-                  </div>
-                  <ul className="max-h-56 divide-y divide-border overflow-y-auto rounded-md border border-border">
-                    {endpoints.map((e) => {
-                      const on = catalogOps.has(e.id);
-                      return (
-                        <li key={e.id}>
-                          <button
-                            type="button"
-                            aria-pressed={on}
-                            onClick={() =>
-                              setCatalogOps((prev) => {
-                                const next = new Set(prev);
-                                if (next.has(e.id)) next.delete(e.id);
-                                else next.add(e.id);
-                                return next;
-                              })
-                            }
-                            className={cn(
-                              "flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs transition-colors duration-200 hover:bg-elev-3",
-                              on ? "text-foreground" : "text-muted-foreground",
-                            )}
-                          >
-                            <span
-                              className={cn(
-                                "flex size-4 shrink-0 items-center justify-center rounded border",
-                                on ? "border-primary bg-primary text-primary-foreground" : "border-border-strong",
-                              )}
-                            >
-                              {on && <Check className="size-3" />}
-                            </span>
-                            <span className="w-12 shrink-0 font-mono text-fg-subtle">{e.method}</span>
-                            <span className="truncate" title={e.summary ?? e.path}>
-                              {e.summary || e.path}
-                            </span>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                    );
+                  })}
+                </div>
+                <p className="mt-2 text-xs text-fg-subtle">
+                  Your pages have different addresses? Change them, add sign-in, or send form data on the next screen, under Advanced
+                  setup.
+                </p>
+              </Panel>
+            )}
+
+            {source === "collection" && (
+              <Panel title="Pick a collection">
+                <PickList
+                  items={collections.data?.items ?? []}
+                  picked={collectionId}
+                  onPick={setCollectionId}
+                  label={(c) => ({ id: c.id, name: c.name })}
+                  empty="No saved collections yet. Build one under API → Runner."
+                  loading={collections.isLoading}
+                />
+                {collectionId && collection.isLoading ? (
+                  <p className="mt-2 text-xs text-fg-subtle">Reading the collection…</p>
+                ) : (
                   <ImportPreview result={preview} />
-                </>
-              ) : (
-                catalogRef && <p className="text-xs text-fg-subtle">This spec has no operations.</p>
+                )}
+              </Panel>
+            )}
+
+            {source === "mock" && (
+              <Panel title="Pick a mock server">
+                <PickList
+                  items={mocks.data?.items ?? []}
+                  picked={mockId}
+                  onPick={setMockId}
+                  label={(m) => ({ id: m.id, name: m.name, meta: `${m.routes?.length ?? 0} routes` })}
+                  empty="No mock servers yet. Create one under API → Mock."
+                  loading={mocks.isLoading}
+                />
+                {mockId && mock.isLoading ? <p className="mt-2 text-xs text-fg-subtle">Reading the mock server…</p> : <ImportPreview result={preview} />}
+              </Panel>
+            )}
+
+            {source === "catalog" && (
+              <Panel title="Pick an API">
+                <div className="space-y-3">
+                  <PickList
+                    items={catalogApis.data?.items ?? []}
+                    picked={catalogRef}
+                    onPick={setCatalogRef}
+                    label={(a) => ({ id: a.slug, name: a.name })}
+                    empty="Nothing in the catalog yet. Import a spec under API Catalog."
+                    loading={catalogApis.isLoading}
+                  />
+                  {catalogRef && catalogEndpoints.isLoading ? (
+                    <p className="text-xs text-fg-subtle">Reading the operations…</p>
+                  ) : catalogRef && endpoints.length > 0 ? (
+                    <>
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-fg-subtle">
+                          {catalogOps.size} of {endpoints.length} operations selected
+                        </span>
+                        <div className="flex gap-1.5">
+                          <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setCatalogOps(new Set(endpoints.map((e) => e.id)))}>
+                            Select all
+                          </Button>
+                          <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setCatalogOps(new Set())}>
+                            Clear
+                          </Button>
+                        </div>
+                      </div>
+                      <ul className="max-h-56 divide-y divide-border overflow-y-auto rounded-md border border-border">
+                        {endpoints.map((e) => {
+                          const on = catalogOps.has(e.id);
+                          return (
+                            <li key={e.id}>
+                              <button
+                                type="button"
+                                aria-pressed={on}
+                                onClick={() =>
+                                  setCatalogOps((prev) => {
+                                    const next = new Set(prev);
+                                    if (next.has(e.id)) next.delete(e.id);
+                                    else next.add(e.id);
+                                    return next;
+                                  })
+                                }
+                                className={cn(
+                                  "flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs transition-colors duration-200 hover:bg-elev-3",
+                                  on ? "text-foreground" : "text-muted-foreground",
+                                )}
+                              >
+                                <span
+                                  className={cn(
+                                    "flex size-4 shrink-0 items-center justify-center rounded border",
+                                    on ? "border-primary bg-primary text-primary-foreground" : "border-border-strong",
+                                  )}
+                                >
+                                  {on && <Check className="size-3" />}
+                                </span>
+                                <span className="w-12 shrink-0 font-mono text-fg-subtle">{e.method}</span>
+                                <span className="truncate" title={e.summary ?? e.path}>
+                                  {e.summary || e.path}
+                                </span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      <ImportPreview result={preview} />
+                    </>
+                  ) : (
+                    catalogRef && <p className="text-xs text-fg-subtle">This spec has no operations.</p>
+                  )}
+                </div>
+              </Panel>
+            )}
+
+            <AdvancedSection title="Advanced setup" description="Write the visitor journey as a k6 script instead of picking pages.">
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-pressed={source === "script"}
+                  className={cn(source === "script" && "border-primary bg-elev-3 text-foreground")}
+                  onClick={() => setSource(source === "script" ? "pages" : "script")}
+                >
+                  <Code2 className="mr-1.5 size-3.5" />
+                  {source === "script" ? "Writing a script — switch back" : "Write a script"}
+                </Button>
+                <span className="text-xs text-fg-subtle">
+                  You land in the script editor with a starter script. A script sets its own traffic and goals, so the next steps
+                  are skipped.
+                </span>
+              </div>
+            </AdvancedSection>
+          </>
+        )}
+
+        {step === 1 && (
+          <Panel title="What kind of traffic do you want to simulate?">
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {TRAFFIC_KINDS.map((k) => {
+                const shape = LOAD_PRESETS.find((p) => p.id === k.id)!.build(Math.max(1, visitors));
+                return (
+                  <ChoiceCard
+                    key={k.id}
+                    on={kind === k.id}
+                    onClick={() => setKind(k.id)}
+                    title={k.label}
+                    hint={`${k.hint} · about ${fmtDuration(profileSeconds(shape))}`}
+                  />
+                );
+              })}
+            </div>
+          </Panel>
+        )}
+
+        {step === 2 && (
+          <Panel title="How many visitors do you expect at the busiest moment?">
+            <p className="mb-3 text-xs text-muted-foreground">
+              A <span className="text-foreground">simulated visitor</span> is a pretend person who opens your pages one after another,
+              pausing about a second between them, again and again for the whole test. 100 simulated visitors behave roughly like
+              100 people using the app at the same moment.
+            </p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {VISITOR_PRESETS.map((n) => (
+                <Button
+                  key={n}
+                  variant="outline"
+                  size="sm"
+                  aria-pressed={!custom && visitors === n}
+                  className={cn("h-8 min-w-16 text-xs tabular-nums", !custom && visitors === n && "border-primary bg-elev-3 text-foreground")}
+                  onClick={() => {
+                    setCustom(false);
+                    setVisitors(n);
+                  }}
+                >
+                  {n}
+                </Button>
+              ))}
+              <Button
+                variant="outline"
+                size="sm"
+                aria-pressed={custom}
+                className={cn("h-8 text-xs", custom && "border-primary bg-elev-3 text-foreground")}
+                onClick={() => setCustom(true)}
+              >
+                Custom
+              </Button>
+              {custom && (
+                <Input
+                  className="h-8 w-28 text-xs tabular-nums"
+                  inputMode="numeric"
+                  value={visitors}
+                  autoFocus
+                  onChange={(e) => setVisitors(Math.max(0, Math.round(Number(e.target.value) || 0)))}
+                />
               )}
             </div>
-          )}
+            {cap && (
+              <p className="mt-2 text-xs text-fg-subtle">
+                {production ? "Production" : "This workspace"} allows up to {cap.maxVus} visitors for {fmtDuration(cap.maxDurationSeconds)}.
+              </p>
+            )}
+          </Panel>
+        )}
 
-          {source === "script" && (
-            <Notice tone="info" className="mt-4">
-              You will land in the script editor with a starter k6 script. Imports are for the request builder, not scripts.
-            </Notice>
-          )}
-        </Panel>
+        {step === 3 && (
+          <Panel title="What does success look like?" meta={thresholds.length ? `${thresholds.length} goal${thresholds.length === 1 ? "" : "s"}` : "no goals — nothing will be judged"}>
+            <div className="space-y-2">
+              <GoalRow on={speedOn} onToggle={() => setSpeedOn(!speedOn)}>
+                Pages respond within
+                <Input
+                  className="h-7 w-16 text-xs tabular-nums"
+                  inputMode="decimal"
+                  value={speedSeconds}
+                  disabled={!speedOn}
+                  onChange={(e) => setSpeedSeconds(Math.max(0.05, Number(e.target.value) || 0))}
+                />
+                seconds for 95 out of every 100 requests
+              </GoalRow>
+              <GoalRow on={errorsOn} onToggle={() => setErrorsOn(!errorsOn)}>
+                Less than
+                <Input
+                  className="h-7 w-16 text-xs tabular-nums"
+                  inputMode="decimal"
+                  value={errorPct}
+                  disabled={!errorsOn}
+                  onChange={(e) => setErrorPct(Math.max(0, Number(e.target.value) || 0))}
+                />
+                % of requests fail
+              </GoalRow>
+              <GoalRow on={checksOn} onToggle={() => setChecksOn(!checksOn)}>
+                Visitors get the page they asked for at least
+                <Input
+                  className="h-7 w-16 text-xs tabular-nums"
+                  inputMode="decimal"
+                  value={checksPct}
+                  disabled={!checksOn}
+                  onChange={(e) => setChecksPct(Math.min(100, Math.max(0, Number(e.target.value) || 0)))}
+                />
+                % of the time
+              </GoalRow>
+            </div>
+            <p className="mt-2 text-xs text-fg-subtle">
+              A result is &ldquo;Ready&rdquo; when every goal is met. More goals — response times for single pages, page-paint timings
+              in a real browser — are on the saved test.
+            </p>
+          </Panel>
+        )}
+
+        {step === 4 && (
+          <>
+            <Panel title="Where is it safe to send this traffic?">
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                {PLACES.map((p) => (
+                  <ChoiceCard
+                    key={p.id}
+                    on={environment === p.id}
+                    onClick={() => setEnvironment(p.id)}
+                    title={p.label}
+                    hint={p.hint}
+                    badge={p.recommended ? "recommended" : undefined}
+                  />
+                ))}
+              </div>
+              {target && <TargetApproval baseUrl={target} />}
+            </Panel>
+
+            <Panel title="Before you start">
+              <ul className="space-y-2 text-[13px]">
+                <li className="flex gap-2">
+                  <Check className="mt-0.5 size-4 shrink-0 text-fg-subtle" />
+                  <span>
+                    This test sends traffic to <span className="font-mono text-foreground">{host || "—"}</span> ({environment}).
+                  </span>
+                </li>
+                {source === "script" ? (
+                  <li className="flex gap-2">
+                    <Check className="mt-0.5 size-4 shrink-0 text-fg-subtle" />
+                    <span>The script decides how many visitors and for how long — you will write it on the next screen.</span>
+                  </li>
+                ) : (
+                  <>
+                    <li className="flex gap-2">
+                      <Check className="mt-0.5 size-4 shrink-0 text-fg-subtle" />
+                      <span>
+                        {kindLabel}: up to <span className="text-foreground tabular-nums">{fmtCount(profilePeak(load))}</span> simulated
+                        visitors for <span className="text-foreground">{fmtDuration(profileSeconds(load))}</span>, each opening{" "}
+                        {steps.length} page{steps.length === 1 ? "" : "s"} — roughly up to{" "}
+                        {fmtCount(estimateRequests(load, steps))} requests in total.
+                      </span>
+                    </li>
+                    <li className="flex gap-2">
+                      <Check className="mt-0.5 size-4 shrink-0 text-fg-subtle" />
+                      <span>
+                        {thresholds.length === 0
+                          ? "No goals are set, so the result will not say whether it coped."
+                          : `It is ready if ${[
+                              speedOn ? `95 of 100 requests answer within ${fmtMs(speedSeconds * 1000)}` : null,
+                              errorsOn ? `fewer than ${errorPct}% fail` : null,
+                              checksOn ? `at least ${checksPct}% get the right page` : null,
+                            ]
+                              .filter(Boolean)
+                              .join(", and ")}.`}
+                      </span>
+                    </li>
+                    <li className="flex gap-2">
+                      <Check className="mt-0.5 size-4 shrink-0 text-fg-subtle" />
+                      <span>
+                        {readOnly
+                          ? "Visitors only read pages — no data will be changed."
+                          : "Some visits send data (forms or API writes), so test records may be created — use a destination where that is fine."}
+                      </span>
+                    </li>
+                  </>
+                )}
+              </ul>
+              {production && (
+                <Notice tone="warn" className="mt-3">
+                  This may affect real users: they share the app&apos;s capacity while the test runs.
+                  {limits ? ` Production tests are held to ${limits.production.maxVus} visitors, ${fmtDuration(limits.production.maxDurationSeconds)} and ${limits.production.maxRps} requests a second.` : ""}{" "}
+                  You will be asked to type the address to confirm before it starts.
+                </Notice>
+              )}
+              {overCap && cap && (
+                <Notice tone="error" className="mt-3">
+                  Too much for {production ? "production" : "this workspace"}: at most {cap.maxVus} visitors for {fmtDuration(cap.maxDurationSeconds)}. Go back and lower the visitors.
+                </Notice>
+              )}
+            </Panel>
+          </>
+        )}
       </Frame>
+
+      <div className="flex flex-wrap items-center gap-2">
+        {step > 0 && (
+          <Button variant="outline" onClick={() => go(source === "script" && step === 4 ? 0 : step - 1)} disabled={busy}>
+            <ArrowLeft className="mr-1.5 size-4" />
+            Back
+          </Button>
+        )}
+        {problem && <span className="text-xs text-warn">{problem}</span>}
+        <div className="ml-auto flex items-center gap-2">
+          {step < 4 ? (
+            <Button onClick={() => go(source === "script" && step === 0 ? 4 : step + 1)} disabled={!!problem}>
+              Next
+              <ArrowRight className="ml-1.5 size-4" />
+            </Button>
+          ) : (
+            <>
+              <Button variant="outline" onClick={() => void save(false)} disabled={busy || overCap}>
+                Save without starting
+              </Button>
+              <Button onClick={() => void save(true)} disabled={busy || overCap || !host} className="cta">
+                {busy ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : <Play className="mr-1.5 size-4" />}
+                {production ? "Save and confirm" : source === "script" ? "Save and write the script" : "Start test"}
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
     </div>
+  );
+}
+
+export default function TestAnAppPage() {
+  return (
+    <Suspense fallback={<p className="p-6 text-xs text-fg-subtle">Loading…</p>}>
+      <TestAnAppWizard />
+    </Suspense>
   );
 }

@@ -1,223 +1,195 @@
 "use client";
 
-// K6_TESTING L0 — performance tests: build one, run it from a Docker host you
-// choose, read what happened. Tests · Runs · Load generators.
-import { useState } from "react";
+// K6_TESTING — the load testing landing page. It answers "can my app cope?"
+// from the most recent result before offering anything to build: the answer,
+// how it was reached, and the next thing to do. Building starts from an intent
+// (a launch, a spike, the limit) rather than an empty test.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Gauge, OctagonX, Plus } from "lucide-react";
+import { ArrowRight, FlaskConical, Mountain, Play, Rocket, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { EmptyState, FilterChips, Frame, PageHeader } from "@/components/ops";
+import { EmptyState, Frame, PageHeader } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api/errors";
 import { useWorkspaceSlug } from "@/lib/auth-store";
-import {
-  isActiveRunStatus,
-  useCancelAllLoadTestRuns,
-  useLoadTestRuns,
-  useLoadTests,
-} from "@/hooks/api/useLoadTests";
-import { RunnerPanel } from "@/components/performance/RunnerPanel";
-import { TargetsPanel } from "@/components/performance/TargetsPanel";
-import {
-  RunStatusPill,
-  describeLoad,
-  fmtCount,
-  fmtMs,
-  fmtRate,
-  runHeadline,
-} from "@/components/performance/shared";
+import { relativeTime } from "@/lib/infra-format";
+import { isActiveRunStatus, useLoadTestRuns, useRunLoadTest } from "@/hooks/api/useLoadTests";
+import type { LoadTestRunBrief } from "@/lib/api/endpoints/loadtests";
+import { RunStatusPill, fmtCount } from "@/components/performance/shared";
+import { AnswerCard, goalResults, runAnswer, runVerdict, type RunAnswer } from "@/components/performance/verdict";
 
-type Tab = "tests" | "runs" | "runners" | "targets";
+const GOALS: Array<{ intent: string; title: string; body: string; icon: typeof Rocket }> = [
+  {
+    intent: "launch",
+    title: "Test before a launch",
+    body: "Simulate the traffic you expect on launch day and check it against your goals.",
+    icon: Rocket,
+  },
+  {
+    intent: "spike",
+    title: "Prepare for a traffic spike",
+    body: "See how the app behaves when lots of visitors arrive at once — a sale, a post, a newsletter.",
+    icon: TrendingUp,
+  },
+  {
+    intent: "limit",
+    title: "Find the breaking point",
+    body: "Add visitors step by step until the app starts to struggle, so you know how much it can take.",
+    icon: Mountain,
+  },
+];
 
-const when = (iso: string | null): string => (iso ? new Date(iso).toLocaleString() : "—");
-
-
-function TestsTab({ onNew }: { onNew: () => void }) {
-  const { data, isLoading, error } = useLoadTests();
-  const items = data?.items ?? [];
-  if (isLoading) return <p className="p-4 text-xs text-fg-subtle">Loading…</p>;
-  if (error) return <p className="p-4 text-xs text-error">{isApiError(error) ? error.message : "Could not load tests"}</p>;
-  if (items.length === 0) {
-    return (
-      <EmptyState
-        icon={<Gauge />}
-        title="No performance tests yet"
-        description="Describe what one user does, say how many users, and see how the system holds up."
-        action={
-          <Button onClick={onNew} className="cta">
-            <Plus className="mr-1 size-4" />
-            New test
-          </Button>
-        }
-      />
-    );
-  }
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Test</TableHead>
-          <TableHead>Target</TableHead>
-          <TableHead>Load</TableHead>
-          <TableHead>Last run</TableHead>
-          <TableHead className="text-right">p95</TableHead>
-          <TableHead className="text-right">Errors</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {items.map((test) => (
-          <TableRow key={test.id}>
-            <TableCell>
-              <Link href={`/performance/tests/${test.id}`} className="font-medium text-foreground hover:underline">
-                {test.name}
-              </Link>
-              <p className="text-xs text-fg-subtle">
-                {test.definition.environment} · {test.mode === "builder" ? `${test.definition.steps.length} step${test.definition.steps.length === 1 ? "" : "s"}` : "script"}
-              </p>
-            </TableCell>
-            <TableCell className="max-w-[260px] truncate font-mono text-xs text-muted-foreground">{test.definition.target.baseUrl || "—"}</TableCell>
-            <TableCell className="text-xs tabular-nums text-muted-foreground">{test.mode === "builder" ? describeLoad(test.definition.load) : "set by the script"}</TableCell>
-            <TableCell>
-              {test.lastRun ? (
-                <Link href={`/performance/runs/${test.lastRun.id}`} className="inline-flex items-center gap-2">
-                  <RunStatusPill status={test.lastRun.status} />
-                  <span className="text-xs tabular-nums text-fg-subtle">#{test.lastRun.number}</span>
-                </Link>
-              ) : (
-                <span className="text-xs text-fg-subtle">never run</span>
-              )}
-            </TableCell>
-            <TableCell className="text-right text-xs tabular-nums">{fmtMs(test.lastRun?.summary?.latency.p95)}</TableCell>
-            <TableCell className="text-right text-xs tabular-nums">{fmtRate(test.lastRun?.summary?.failedRate)}</TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  );
+/** The latest result, phrased about the app rather than about the run. */
+function headline(run: LoadTestRunBrief, answer: RunAnswer): RunAnswer {
+  const v = runVerdict(run.status);
+  const title =
+    v === "ready"
+      ? answer.title.startsWith("Finished")
+        ? `${run.testName} finished its last test — no goals were set`
+        : `${run.testName} is ready for this much traffic`
+      : v === "attention"
+        ? `${run.testName} needs attention — it missed a traffic goal`
+        : v === "incomplete"
+          ? `${run.testName}'s last test did not finish`
+          : `${run.testName} is being tested now`;
+  // the attention answer's first line is "At N visitors:", already said in the meta
+  return { ...answer, title, lines: answer.lines.filter((l) => !l.startsWith("At ") && !l.startsWith("Tested with")) };
 }
 
-function RunsTab() {
-  const [filter, setFilter] = useState<"all" | "active" | "completed" | "failed">("all");
-  const { data, isLoading, error } = useLoadTestRuns(filter === "all" ? undefined : { status: filter });
-  const items = data?.items ?? [];
-  return (
-    <>
-      <FilterChips
-        value={filter}
-        onChange={setFilter}
-        options={[
-          { value: "all", label: "All" },
-          { value: "active", label: "Running" },
-          { value: "completed", label: "Passed" },
-          { value: "failed", label: "Failed" },
-        ]}
-      />
-      {isLoading && <p className="p-4 text-xs text-fg-subtle">Loading…</p>}
-      {error && <p className="p-4 text-xs text-error">{isApiError(error) ? error.message : "Could not load runs"}</p>}
-      {!isLoading && !error && items.length === 0 && (
-        <EmptyState icon={<Gauge />} title="No runs here" description="Open a test and press Run." />
-      )}
-      {items.length > 0 && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Run</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Result</TableHead>
-              <TableHead className="text-right">Requests</TableHead>
-              <TableHead>Ran on</TableHead>
-              <TableHead>Started</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {items.map((run) => (
-              <TableRow key={run.id}>
-                <TableCell>
-                  <Link href={`/performance/runs/${run.id}`} className="font-medium text-foreground hover:underline">
-                    {run.testName} <span className="tabular-nums text-fg-subtle">#{run.number}</span>
-                  </Link>
-                </TableCell>
-                <TableCell>
-                  <RunStatusPill status={run.status} />
-                </TableCell>
-                <TableCell className="max-w-[360px] truncate text-xs tabular-nums text-muted-foreground">{runHeadline(run) || "—"}</TableCell>
-                <TableCell className="text-right text-xs tabular-nums">{fmtCount(run.summary?.requests)}</TableCell>
-                <TableCell className="text-xs text-muted-foreground">{run.runnerLabel}</TableCell>
-                <TableCell className="text-xs tabular-nums text-fg-subtle">{when(run.startedAt ?? run.createdAt)}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-    </>
-  );
-}
-
-export default function PerformancePage() {
+export default function LoadTestingPage() {
   const slug = useWorkspaceSlug();
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>("tests");
-  const active = useLoadTestRuns({ status: "active" });
-  const cancelAll = useCancelAllLoadTestRuns();
-  const running = (active.data?.items ?? []).filter((r) => isActiveRunStatus(r.status)).length;
+  const runs = useLoadTestRuns({ limit: 10 });
+  const rerun = useRunLoadTest();
+  const items = runs.data?.items ?? [];
+  const live = items.find((r) => isActiveRunStatus(r.status));
+  const latest = live ?? items[0];
 
-  const stopAll = async () => {
-    if (!window.confirm(`Stop ${running} running test${running === 1 ? "" : "s"}? Load stops immediately; a stopped run has no final report.`)) return;
+  const runAgain = async (run: LoadTestRunBrief) => {
+    // production asks for a typed confirmation, which lives on the test page
+    if (run.environment === "production") {
+      router.push(`/performance/tests/${run.testId}`);
+      return;
+    }
     try {
-      const result = await cancelAll.mutateAsync();
-      toast.info(`${result.cancelled} run${result.cancelled === 1 ? "" : "s"} stopping`);
+      const started = await rerun.mutateAsync({ id: run.testId });
+      router.push(`/performance/runs/${started.id}`);
     } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Could not stop the runs");
+      toast.error(isApiError(err) ? err.message : "Could not start the test");
     }
   };
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <PageHeader
-        eyebrow="monitoring · performance"
-        title="Performance"
-        description="Send load at a system and see how it holds up. Tests run in an isolated container on a Docker host you choose."
+        eyebrow="monitoring · load testing"
+        title="Can your app handle busy traffic?"
+        description="Simulate visitors before a launch, promotion or release — without affecting real customers."
         actions={
-          <>
-            {running > 0 && (
-              <Button variant="outline" onClick={stopAll} disabled={cancelAll.isPending}>
-                <OctagonX className="mr-1.5 size-4 text-error" />
-                Stop all ({running})
-              </Button>
-            )}
-            <Button onClick={() => router.push("/performance/new")} className="cta">
-              <Plus className="mr-1 size-4" />
-              New test
-            </Button>
-          </>
+          <Button onClick={() => router.push("/performance/new")} className="cta">
+            <FlaskConical className="mr-1.5 size-4" />
+            Test an app
+          </Button>
         }
       />
-      <Frame crumbs={[slug, "performance", tab === "runners" ? "load generators" : tab]} bodyClassName="p-0 space-y-0 sm:p-0">
-        <FilterChips
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: "tests", label: "Tests" },
-            { value: "runs", label: "Runs", count: running || undefined },
-            { value: "runners", label: "Load generators" },
-            { value: "targets", label: "Targets" },
-          ]}
+
+      {runs.isLoading ? (
+        <p className="text-xs text-fg-subtle">Loading…</p>
+      ) : latest ? (
+        (() => {
+          const answer = headline(latest, runAnswer(latest, goalResults(latest)));
+          const s = latest.summary;
+          const meta = `Last tested ${relativeTime(latest.finishedAt ?? latest.startedAt ?? latest.createdAt)}${
+            s ? ` with ${fmtCount(s.vusMax)} simulated visitor${s.vusMax === 1 ? "" : "s"}` : ""
+          } · ${latest.environment}`;
+          return (
+            <AnswerCard
+              answer={answer}
+              meta={meta}
+              actions={
+                <>
+                  <Button variant="outline" size="sm" render={<Link href={`/performance/runs/${latest.id}`} />}>
+                    {live ? "Watch it run" : "View result"}
+                  </Button>
+                  {!live && (
+                    <Button variant="outline" size="sm" onClick={() => void runAgain(latest)} disabled={rerun.isPending}>
+                      <Play className="mr-1.5 size-3.5" />
+                      Run again
+                    </Button>
+                  )}
+                </>
+              }
+            />
+          );
+        })()
+      ) : (
+        <EmptyState
+          icon={<FlaskConical />}
+          title="You haven't tested an app yet"
+          description="Pick an app, say how many visitors to expect, and we'll tell you whether it copes — and what to fix if it doesn't."
+          action={
+            <Button onClick={() => router.push("/performance/new")} className="cta">
+              Test an app
+            </Button>
+          }
         />
-        {tab === "tests" && <TestsTab onNew={() => router.push("/performance/new")} />}
-        {tab === "runs" && <RunsTab />}
-        {tab === "runners" && (
-          <div className="p-3 sm:p-4">
-            <RunnerPanel />
-          </div>
-        )}
-        {tab === "targets" && (
-          <div className="p-3 sm:p-4">
-            <TargetsPanel />
-          </div>
-        )}
-      </Frame>
+      )}
+
+      <section className="space-y-2">
+        <h2 className="text-sm font-medium text-foreground">What would you like to check?</h2>
+        <div className="grid gap-3 md:grid-cols-3">
+          {GOALS.map((goal) => {
+            const Icon = goal.icon;
+            return (
+              <Link
+                key={goal.intent}
+                href={`/performance/new?intent=${goal.intent}`}
+                className="surface-highlight group flex flex-col gap-2 rounded-lg border border-border bg-card p-4 transition-colors duration-200 hover:border-border-strong"
+              >
+                <Icon className="size-5 text-fg-subtle group-hover:text-foreground" />
+                <span className="text-[13px] font-medium text-foreground">{goal.title}</span>
+                <span className="text-xs text-muted-foreground">{goal.body}</span>
+                <span className="mt-auto inline-flex items-center gap-1 pt-1 text-xs text-fg-subtle group-hover:text-foreground">
+                  Start <ArrowRight className="size-3" />
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      {items.length > 0 && (
+        <Frame
+          crumbs={[slug, "load testing", "recent results"]}
+          right={
+            <Link href="/performance/runs" className="text-fg-subtle hover:text-foreground">
+              All results
+            </Link>
+          }
+          bodyClassName="p-0 space-y-0 sm:p-0"
+        >
+          <ul className="divide-y divide-border">
+            {items.slice(0, 5).map((run) => {
+              const answer = runAnswer(run, goalResults(run));
+              return (
+                <li key={run.id}>
+                  <Link
+                    href={`/performance/runs/${run.id}`}
+                    className="flex items-center gap-3 px-4 py-2.5 text-xs transition-colors duration-200 hover:bg-muted/40"
+                  >
+                    <RunStatusPill status={run.status} />
+                    <span className="w-48 shrink-0 truncate font-medium text-foreground">
+                      {run.testName} <span className="tabular-nums text-fg-subtle">#{run.number}</span>
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-muted-foreground">{answer.lines.join(" ") || answer.title}</span>
+                    <span className="shrink-0 tabular-nums text-fg-subtle">{relativeTime(run.finishedAt ?? run.startedAt ?? run.createdAt)}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </Frame>
+      )}
     </div>
   );
 }

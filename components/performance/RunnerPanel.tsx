@@ -93,7 +93,7 @@ function RunnerDialog({ open, onClose }: { open: boolean; onClose: () => void })
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Add a load generator</DialogTitle>
+          <DialogTitle>Add a traffic source</DialogTitle>
           <DialogDescription>
             A machine with Docker on it, or a namespace on a Kubernetes cluster. Tests run there as a container, so the
             traffic comes from that network.
@@ -333,7 +333,7 @@ export function RunnerPanel() {
   return (
     <div className="space-y-3">
       <Panel
-        title="Load generators"
+        title="Traffic sources"
         meta={
           <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
             <Plus className="mr-1 size-3.5" />

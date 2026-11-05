@@ -44,7 +44,7 @@ export function TargetsPanel() {
           public host. The list below is recorded but not checked.
         </Notice>
       )}
-      <Panel title="Approved hosts" meta={items.length ? `${items.length}` : undefined}>
+      <Panel title="Approved destinations" meta={items.length ? `${items.length}` : undefined}>
         <p className="mb-3 text-xs text-fg-subtle">
           A test may load a host that is a verified domain of one of your{" "}
           <Link href="/apps" className="underline underline-offset-2">
@@ -74,7 +74,7 @@ export function TargetsPanel() {
           <EmptyState
             className="py-8"
             icon={<ShieldCheck />}
-            title="No host approved yet"
+            title="No destination approved yet"
             description="Verified application domains can already be tested. Anything else needs approving here first."
           />
         ) : (
@@ -123,14 +123,14 @@ export function TargetApproval({ baseUrl }: { baseUrl: string }) {
     return <p className="mt-2 text-xs text-ok">{status.host} is a verified domain of this workspace.</p>;
   }
   if (status.basis === "approved") {
-    return <p className="mt-2 text-xs text-ok">{status.host} is an approved load test target.</p>;
+    return <p className="mt-2 text-xs text-ok">{status.host} is an approved test destination.</p>;
   }
   return (
     <Notice tone="warn" className="mt-2">
       <div className="flex flex-wrap items-center gap-2">
         <span>
-          <span className="font-mono">{status.host}</span> is not an approved target, so a run would be refused. It must be a
-          verified application domain or approved by a workspace admin.
+          <span className="font-mono">{status.host}</span> is not an approved test destination, so the test would be refused. It must be a
+          verified domain of one of your apps, or approved by a workspace admin.
         </span>
         {admin ? (
           <Button
@@ -139,15 +139,15 @@ export function TargetApproval({ baseUrl }: { baseUrl: string }) {
             className="h-7 text-xs"
             disabled={approve.isPending}
             onClick={() => {
-              if (!window.confirm(`Approve ${status.host}? This says the workspace may generate load at that host.`)) return;
+              if (!window.confirm(`Approve ${status.host}? This says the workspace may send test traffic to that host.`)) return;
               approve.mutate({ host: status.host! }, { onError: (err) => toast.error(message(err, "Could not approve the host")) });
             }}
           >
             Approve {status.host}
           </Button>
         ) : (
-          <Link href="/performance" className="underline underline-offset-2">
-            Performance → Targets
+          <Link href="/performance/destinations" className="underline underline-offset-2">
+            Ask an admin to approve it
           </Link>
         )}
       </div>

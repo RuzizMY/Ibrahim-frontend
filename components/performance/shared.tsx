@@ -28,22 +28,23 @@ const RUN_TONE: Record<LoadTestRunStatus, Status> = {
   timeout: "warn",
 };
 
+// the outcome in a reader's words: "passed" and "threshold" were the engine's
 const RUN_WORD: Record<LoadTestRunStatus, string> = {
-  queued: "queued",
-  validating: "checking",
+  queued: "waiting",
+  validating: "preparing",
   starting: "starting",
   running: "running",
   stopping: "stopping",
-  completed: "passed",
-  threshold_failed: "threshold",
-  failed: "failed",
-  cancelled: "cancelled",
-  timeout: "timeout",
+  completed: "ready",
+  threshold_failed: "needs attention",
+  failed: "incomplete",
+  cancelled: "stopped",
+  timeout: "ran too long",
 };
 
 export function RunStatusPill({ status, className }: { status: LoadTestRunStatus; className?: string }) {
   return (
-    <StatusPill status={RUN_TONE[status] ?? "neutral"} className={cn("w-[84px] justify-center", className)}>
+    <StatusPill status={RUN_TONE[status] ?? "neutral"} className={cn("w-[112px] justify-center", className)}>
       {RUN_WORD[status] ?? status}
     </StatusPill>
   );
@@ -88,9 +89,25 @@ export const fmtBytes = (bytes: number): string => {
 export const profilePeak = (load: LoadProfile): number => Math.max(load.startVus, ...load.stages.map((s) => s.target));
 export const profileSeconds = (load: LoadProfile): number => load.stages.reduce((sum, s) => sum + s.seconds, 0);
 
-/** "100 users for 5m" — the one-line reading of a profile. */
+/**
+ * Roughly how many requests a profile sends: visitor-seconds (the area under
+ * the profile) over the time one pass through the steps takes, which is at
+ * least its pauses. An upper bound — a slow app answers fewer.
+ */
+export function estimateRequests(load: LoadProfile, steps: LoadTestStep[]): number {
+  let area = 0;
+  let prev = load.startVus;
+  for (const stage of load.stages) {
+    area += ((prev + stage.target) / 2) * stage.seconds;
+    prev = stage.target;
+  }
+  const pass = steps.reduce((sum, s) => sum + Math.max(0.2, s.thinkSeconds), 0) || 1;
+  return Math.round((area / pass) * Math.max(1, steps.length));
+}
+
+/** "100 visitors for 5m" — the one-line reading of a profile. */
 export const describeLoad = (load: LoadProfile): string =>
-  `${profilePeak(load)} user${profilePeak(load) === 1 ? "" : "s"} for ${fmtDuration(profileSeconds(load))}`;
+  `${profilePeak(load)} visitor${profilePeak(load) === 1 ? "" : "s"} for ${fmtDuration(profileSeconds(load))}`;
 
 export type LoadPresetId = "constant" | "ramp" | "spike" | "stress" | "soak";
 
@@ -101,14 +118,14 @@ export type LoadPresetId = "constant" | "ramp" | "spike" | "stress" | "soak";
 export const LOAD_PRESETS: Array<{ id: LoadPresetId; label: string; hint: string; build: (users: number) => LoadProfile }> = [
   {
     id: "constant",
-    label: "Constant",
-    hint: "Hold a fixed number of users",
+    label: "Normal traffic",
+    hint: "A steady number of visitors, like a normal day",
     build: (n) => ({ startVus: n, stages: [{ seconds: 300, target: n }] }),
   },
   {
     id: "ramp",
-    label: "Ramp up",
-    hint: "Climb, hold, come back down",
+    label: "Build-up",
+    hint: "Visitors arrive gradually, stay, then leave",
     build: (n) => ({
       startVus: 0,
       stages: [
@@ -120,8 +137,8 @@ export const LOAD_PRESETS: Array<{ id: LoadPresetId; label: string; hint: string
   },
   {
     id: "spike",
-    label: "Spike",
-    hint: "A sudden burst over a low baseline",
+    label: "Sudden spike",
+    hint: "A quiet app suddenly gets a rush of visitors",
     build: (n) => {
       const base = Math.max(1, Math.round(n / 10));
       return {
@@ -138,8 +155,8 @@ export const LOAD_PRESETS: Array<{ id: LoadPresetId; label: string; hint: string
   },
   {
     id: "stress",
-    label: "Stress",
-    hint: "Step up until something gives",
+    label: "Find the limit",
+    hint: "Add visitors step by step until the app struggles",
     build: (n) => ({
       startVus: 0,
       stages: [0.25, 0.5, 0.75, 1].flatMap((share) => [
@@ -150,8 +167,8 @@ export const LOAD_PRESETS: Array<{ id: LoadPresetId; label: string; hint: string
   },
   {
     id: "soak",
-    label: "Soak",
-    hint: "A steady load for a long time",
+    label: "Long-term stability",
+    hint: "Steady traffic for a long time, to catch slow leaks",
     build: (n) => ({
       startVus: 0,
       stages: [

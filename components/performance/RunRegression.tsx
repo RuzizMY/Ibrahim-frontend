@@ -55,12 +55,12 @@ export function RunRegression({ run, baseline }: { run: LoadTestRun; baseline: L
   const worse = [...rows, ...steps].filter((r) => r.verdict === "worse").length;
   return (
     <Panel
-      title="Against the baseline"
+      title="Against your comparison result"
       meta={
         <span>
           {worse > 0 ? `${worse} worse · ` : ""}
           <Link href={`/performance/runs/${baseline.id}`} className="underline underline-offset-2">
-            run #{baseline.number}
+            result #{baseline.number}
           </Link>
         </span>
       }

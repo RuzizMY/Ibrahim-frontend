@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Frame, Notice, PageHeader, Panel } from "@/components/ops";
+import { AdvancedSection } from "@/components/apps/AdvancedSection";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api/errors";
 import { useWorkspaceSlug } from "@/lib/auth-store";
@@ -28,9 +29,11 @@ import type { LoadTest, LoadTestGeneratorChoice, LoadTestValidation } from "@/li
 import { GeneratorsEditor, generatorsProblem } from "@/components/performance/GeneratorsEditor";
 import { AlertRuleSheetHost } from "@/components/alerts/AlertRuleLauncher";
 import { TestEditor, type TestDraft } from "@/components/performance/TestEditor";
-import { RunStatusPill, describeLoad, fmtCount, fmtMs, fmtRate } from "@/components/performance/shared";
+import { RunStatusPill, describeLoad, estimateRequests, fmtCount, fmtDuration, fmtMs, fmtRate, profilePeak, profileSeconds } from "@/components/performance/shared";
+import { goalSentence } from "@/components/performance/verdict";
 
 const message = (err: unknown, fallback: string): string => (isApiError(err) ? err.message : fallback);
+
 
 export default function PerformanceTestPage() {
   const { id } = useParams<{ id: string }>();
@@ -120,9 +123,9 @@ function TestScreen({ test }: { test: LoadTest }) {
     try {
       const result = await validate.mutateAsync({ id, body: { mode: draft.mode, definition: draft.definition, script: draft.script } });
       setReport(result);
-      if (result.ok) toast.success("Nothing wrong with this test");
+      if (result.ok) toast.success("The setup looks right — ready to start");
     } catch (err) {
-      toast.error(message(err, "Could not check the test"));
+      toast.error(message(err, "Could not review the setup"));
     }
   };
 
@@ -141,7 +144,7 @@ function TestScreen({ test }: { test: LoadTest }) {
         const problems = (err.details as { problems?: LoadTestValidation["problems"] } | undefined)?.problems;
         if (problems && limits) setReport({ ok: false, problems, script: "", requirements: null, limits: limits.default });
       }
-      toast.error(message(err, "Could not start the run"));
+      toast.error(message(err, "Could not start the test"));
     }
   };
 
@@ -155,10 +158,10 @@ function TestScreen({ test }: { test: LoadTest }) {
   };
 
   const onDelete = async () => {
-    if (!window.confirm(`Delete "${test.name}" and all of its runs?`)) return;
+    if (!window.confirm(`Delete "${test.name}" and all of its results?`)) return;
     try {
       await remove.mutateAsync(id);
-      router.push("/performance");
+      router.push("/performance/tests");
     } catch (err) {
       toast.error(message(err, "Could not delete"));
     }
@@ -170,9 +173,9 @@ function TestScreen({ test }: { test: LoadTest }) {
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <PageHeader
         eyebrow={
-          <Link href="/performance" className="inline-flex items-center gap-1 hover:text-foreground">
+          <Link href="/performance/tests" className="inline-flex items-center gap-1 hover:text-foreground">
             <ArrowLeft className="size-3" />
-            performance
+            load testing · saved tests
           </Link>
         }
         title={
@@ -193,7 +196,7 @@ function TestScreen({ test }: { test: LoadTest }) {
             </Button>
             <Button variant="outline" onClick={check} disabled={validate.isPending}>
               {validate.isPending && <Loader2 className="mr-1.5 size-3.5 animate-spin" />}
-              Check
+              Review setup
             </Button>
             <Button
               variant="outline"
@@ -205,7 +208,7 @@ function TestScreen({ test }: { test: LoadTest }) {
             </Button>
             <Button onClick={onRun} disabled={run.isPending || update.isPending || !!generatorProblem} className="cta">
               {run.isPending ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : <Play className="mr-1.5 size-4" />}
-              {dirty ? "Save & run" : "Run"}
+              Start test
             </Button>
           </>
         }
@@ -213,7 +216,7 @@ function TestScreen({ test }: { test: LoadTest }) {
 
       {report && !report.ok && (
         <Notice tone="error">
-          <p className="font-medium">This test cannot run yet</p>
+          <p className="font-medium">This test cannot start yet</p>
           <ul className="mt-1 list-disc space-y-0.5 pl-4">
             {report.problems.map((p, i) => (
               <li key={i}>{p.message}</li>
@@ -222,8 +225,17 @@ function TestScreen({ test }: { test: LoadTest }) {
         </Notice>
       )}
 
-      <Frame crumbs={[slug, "performance", test.name]}>
-        <Panel title="Runs on">
+      <Frame crumbs={[slug, "load testing", test.name]}>
+        <TestEditor draft={draft} onChange={setDraft} limits={limits} secretKeys={test.secretKeys} secrets={secrets} onSecrets={setSecrets} />
+
+        <AdvancedSection
+          title="Test machine"
+          description={
+            generators.length > 0
+              ? `Traffic comes from ${generators.length} traffic sources, shared by weight.`
+              : "Which machine simulates the visitors. The platform's own machine works with no setup."
+          }
+        >
           <GeneratorsEditor
             runnerId={runnerId}
             onRunner={setRunnerId}
@@ -240,29 +252,29 @@ function TestScreen({ test }: { test: LoadTest }) {
           )}
           <p className="mt-2 text-xs text-fg-subtle">
             The traffic comes from {generators.length > 0 ? "these machines" : "this machine"}. Add your own under{" "}
-            <Link href="/performance" className="underline underline-offset-2">
-              Performance → Load generators
+            <Link href="/performance/sources" className="underline underline-offset-2">
+              Load testing → Where traffic comes from
             </Link>
             .
           </p>
-        </Panel>
+        </AdvancedSection>
 
-        <TestEditor draft={draft} onChange={setDraft} limits={limits} secretKeys={test.secretKeys} secrets={secrets} onSecrets={setSecrets} />
-
-        <Panel title="Run history" meta={history.length ? `${history.length} most recent` : undefined}>
+        <Panel title="Results" meta={history.length ? `${history.length} most recent` : undefined}>
           {history.length === 0 ? (
-            <p className="text-xs text-fg-subtle">Not run yet.</p>
+            <p className="text-xs text-fg-subtle">Not tested yet.</p>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Run</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Users</TableHead>
+                  <TableHead>Result</TableHead>
+                  <TableHead>Outcome</TableHead>
+                  <TableHead className="text-right">Visitors</TableHead>
                   <TableHead className="text-right">Requests</TableHead>
-                  <TableHead className="text-right">p95</TableHead>
-                  <TableHead className="text-right">Errors</TableHead>
-                  <TableHead>Ran on</TableHead>
+                  <TableHead className="text-right" title="95 out of every 100 requests finished within this time">
+                    Typical worst-case
+                  </TableHead>
+                  <TableHead className="text-right">Failed requests</TableHead>
+                  <TableHead>Test machine</TableHead>
                   <TableHead>Started</TableHead>
                 </TableRow>
               </TableHeader>
@@ -298,16 +310,37 @@ function TestScreen({ test }: { test: LoadTest }) {
         <Dialog open onOpenChange={(next) => !next && setConfirming(false)}>
           <DialogContent className="max-w-md">
             <DialogHeader>
-              <DialogTitle>Run against production?</DialogTitle>
-              <DialogDescription>
-                This sends real traffic to <span className="font-mono text-foreground">{host || "the target"}</span>. Real users share
-                that capacity while it runs.
-              </DialogDescription>
+              <DialogTitle>Test the live app?</DialogTitle>
+              <DialogDescription>Review what this test will do before it starts.</DialogDescription>
             </DialogHeader>
+            <dl className="grid grid-cols-[120px_minmax(0,1fr)] gap-x-3 gap-y-1.5 rounded-lg border border-border bg-elev-2 p-3 text-xs">
+              <dt className="text-fg-subtle">Destination</dt>
+              <dd className="truncate font-mono text-foreground">{host || "the target"} · production</dd>
+              {draft.mode === "builder" ? (
+                <>
+                  <dt className="text-fg-subtle">Expected peak</dt>
+                  <dd className="tabular-nums text-foreground">{fmtCount(profilePeak(draft.definition.load))} simulated visitors</dd>
+                  <dt className="text-fg-subtle">Duration</dt>
+                  <dd className="tabular-nums text-foreground">{fmtDuration(profileSeconds(draft.definition.load))}</dd>
+                  <dt className="text-fg-subtle">Requests</dt>
+                  <dd className="tabular-nums text-foreground">roughly up to {fmtCount(estimateRequests(draft.definition.load, draft.definition.steps))}</dd>
+                  <dt className="text-fg-subtle">Ready if</dt>
+                  <dd className="text-foreground">
+                    {draft.definition.thresholds.length ? draft.definition.thresholds.map(goalSentence).join("; ") : "no goals set"}
+                  </dd>
+                </>
+              ) : (
+                <>
+                  <dt className="text-fg-subtle">Traffic</dt>
+                  <dd className="text-foreground">set by the script</dd>
+                </>
+              )}
+            </dl>
+            <Notice tone="error">This may affect real users: they share the app&apos;s capacity while the test runs.</Notice>
             {limits && (
               <Notice tone="warn">
-                Held to {limits.production.maxVus} users, {Math.round(limits.production.maxDurationSeconds / 60)} minutes and{" "}
-                {limits.production.maxRps} requests/s. You can stop it at any time from the run page.
+                Held to {limits.production.maxVus} visitors, {Math.round(limits.production.maxDurationSeconds / 60)} minutes and{" "}
+                {limits.production.maxRps} requests a second. You can stop it at any time from the result page.
               </Notice>
             )}
             <div className="space-y-1.5 text-xs">
@@ -327,7 +360,7 @@ function TestScreen({ test }: { test: LoadTest }) {
                   void start(true);
                 }}
               >
-                Generate real traffic
+                Start test on production
               </Button>
             </DialogFooter>
           </DialogContent>

@@ -14,10 +14,10 @@ const keyOf = (g: LoadTestGeneratorChoice): string => g.runnerId ?? "platform";
 /** What stops this list from being run, in words. Null when nothing does. */
 export function generatorsProblem(generators: LoadTestGeneratorChoice[], max: number): string | null {
   if (generators.length === 0) return null;
-  if (generators.length === 1) return "Add a second load generator, or switch back to one.";
-  if (generators.length > max) return `A run can be spread across at most ${max} load generators.`;
+  if (generators.length === 1) return "Add a second traffic source, or switch back to one.";
+  if (generators.length > max) return `A test can be spread across at most ${max} traffic sources.`;
   if (new Set(generators.map(keyOf)).size !== generators.length) {
-    return "The same load generator is listed twice — give it a larger weight instead.";
+    return "The same traffic source is listed twice — give it a larger weight instead.";
   }
   return null;
 }
@@ -68,8 +68,8 @@ export function GeneratorsEditor({
         value={several ? "several" : "one"}
         onChange={(next) => (next === "several" ? startSeveral() : onGenerators([]))}
         options={[
-          { value: "one", label: "One load generator" },
-          { value: "several", label: "Several" },
+          { value: "one", label: "One machine" },
+          { value: "several", label: "Several traffic sources" },
         ]}
       />
 
@@ -105,11 +105,11 @@ export function GeneratorsEditor({
           </div>
           <Button variant="outline" size="sm" onClick={addRow} disabled={generators.length >= max || generators.length > runners.length}>
             <Plus className="mr-1 size-3.5" />
-            Add a load generator
+            Add a traffic source
           </Button>
           {problem && <Notice tone="warn">{problem}</Notice>}
           <p className="text-xs text-fg-subtle">
-            Each load generator takes its share of the users and of the request-rate cap, and they start together. The limits
+            Each traffic source takes its share of the visitors and of the request-rate cap, and they start together. The limits
             are for the whole run, not per machine. If one stops early the others are stopped: part of a test is not a result.
           </p>
         </>

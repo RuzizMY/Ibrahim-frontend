@@ -262,7 +262,7 @@ const NAV_SECTIONS: NavGroup[] = [
       // K6_TESTING L0 — load tests run from a Docker host the workspace chooses
       {
         href: "/performance",
-        label: "Performance",
+        label: "Load testing",
         icon: Gauge,
         match: (p) => p === "/performance" || p.startsWith("/performance/"),
       },

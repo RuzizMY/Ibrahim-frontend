@@ -51,6 +51,7 @@ import type {
 } from "@/lib/api/endpoints/loadtests";
 import { ImportCollectionDialog } from "./ImportCollectionDialog";
 import { TargetApproval } from "./TargetsPanel";
+import { AdvancedSection } from "@/components/apps/AdvancedSection";
 import { cn } from "@/lib/utils";
 import { GENERATED_VALUES, LOAD_PRESETS, blankStep, fmtDuration, newStepId, profilePeak, profileSeconds } from "./shared";
 
@@ -66,20 +67,20 @@ const METHODS: LoadTestMethod[] = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEA
 const ENVIRONMENTS: LoadTestEnvironment[] = ["development", "staging", "production", "custom"];
 
 const THRESHOLD_LABEL: Record<LoadTestThresholdMetric, { label: string; unit: string }> = {
-  p50: { label: "p50 latency", unit: "ms" },
-  p90: { label: "p90 latency", unit: "ms" },
-  p95: { label: "p95 latency", unit: "ms" },
-  p99: { label: "p99 latency", unit: "ms" },
-  avg: { label: "Average latency", unit: "ms" },
+  p50: { label: "Half of requests (p50)", unit: "ms" },
+  p90: { label: "90 of 100 requests (p90)", unit: "ms" },
+  p95: { label: "95 of 100 requests (p95)", unit: "ms" },
+  p99: { label: "99 of 100 requests (p99)", unit: "ms" },
+  avg: { label: "Average response time", unit: "ms" },
   max: { label: "Slowest request", unit: "ms" },
-  error_rate: { label: "Error rate", unit: "%" },
-  checks_rate: { label: "Checks passing", unit: "%" },
-  rps: { label: "Requests per second", unit: "/s" },
-  lcp: { label: "LCP · largest paint (p75)", unit: "ms" },
-  fcp: { label: "FCP · first paint (p75)", unit: "ms" },
-  ttfb: { label: "TTFB · first byte (p75)", unit: "ms" },
-  inp: { label: "INP · input delay (p75)", unit: "ms" },
-  cls: { label: "CLS · layout shift (p75)", unit: "" },
+  error_rate: { label: "Failed requests", unit: "%" },
+  checks_rate: { label: "Expected responses", unit: "%" },
+  rps: { label: "Requests a second", unit: "/s" },
+  lcp: { label: "Main content shown (LCP)", unit: "ms" },
+  fcp: { label: "Page starts to appear (FCP)", unit: "ms" },
+  ttfb: { label: "Server starts answering (TTFB)", unit: "ms" },
+  inp: { label: "Reacts to a click (INP)", unit: "ms" },
+  cls: { label: "Layout shift (CLS)", unit: "" },
 };
 
 const VITAL_METRICS: LoadTestThresholdMetric[] = ["lcp", "fcp", "ttfb", "inp", "cls"];
@@ -681,7 +682,7 @@ function LoadEditor({ load, onChange, maxVus, maxSeconds }: { load: LoadProfile;
   // which preset this profile currently matches (if any) — so its chip lights up
   const activePreset = LOAD_PRESETS.find((p) => JSON.stringify(p.build(Math.max(1, peak))) === JSON.stringify(load))?.id;
   return (
-    <Panel title="Load" meta={`${peak} users peak · ${fmtDuration(seconds)}`}>
+    <Panel title="Simulated traffic" meta={`${peak} visitors at the busiest moment · ${fmtDuration(seconds)}`}>
       <div className="flex flex-wrap gap-1.5">
         {LOAD_PRESETS.map((preset) => {
           const on = preset.id === activePreset;
@@ -709,7 +710,7 @@ function LoadEditor({ load, onChange, maxVus, maxSeconds }: { load: LoadProfile;
               inputMode="numeric"
               onChange={(e) => onChange({ ...load, startVus: Math.max(0, Math.round(num(e.target.value))) })}
             />
-            <span className="text-fg-subtle">users</span>
+            <span className="text-fg-subtle">visitors</span>
           </div>
           {load.stages.map((stage, i) => (
             <div key={i} className="flex items-center gap-2 text-xs">
@@ -727,7 +728,7 @@ function LoadEditor({ load, onChange, maxVus, maxSeconds }: { load: LoadProfile;
                 inputMode="numeric"
                 onChange={(e) => setStage(i, { target: Math.max(0, Math.round(num(e.target.value))) })}
               />
-              <span className="text-fg-subtle">users</span>
+              <span className="text-fg-subtle">visitors</span>
               <Button
                 variant="ghost"
                 size="icon"
@@ -754,7 +755,7 @@ function LoadEditor({ load, onChange, maxVus, maxSeconds }: { load: LoadProfile;
       </div>
       {over && (
         <Notice tone="error" className="mt-3">
-          Past the limit for this environment: at most {maxVus} users for {fmtDuration(maxSeconds)}.
+          Past the limit for this environment: at most {maxVus} visitors for {fmtDuration(maxSeconds)}.
         </Notice>
       )}
     </Panel>
@@ -897,7 +898,7 @@ function ThresholdEditor({
     (Object.keys(THRESHOLD_LABEL) as LoadTestThresholdMetric[]).filter((m) => browser || m === current || !VITAL_METRICS.includes(m));
   const set = (i: number, patch: Partial<LoadTestThreshold>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   return (
-    <Panel title="Pass when" meta={rows.length ? `${rows.length} rule${rows.length === 1 ? "" : "s"}` : "no rules — every run passes"}>
+    <Panel title="Performance goals" meta={rows.length ? `${rows.length} goal${rows.length === 1 ? "" : "s"} — ready when every one is met` : "no goals — nothing is judged"}>
       <div className="space-y-1.5">
         {rows.map((row, i) => (
           <div key={i} className="flex items-center gap-2 text-xs">
@@ -935,7 +936,7 @@ function ThresholdEditor({
         ))}
         <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => onChange([...rows, { metric: "p95", op: "<", value: 500 }])}>
           <Plus className="mr-1 size-3" />
-          Add rule
+          Add goal
         </Button>
       </div>
     </Panel>
@@ -1115,6 +1116,9 @@ export function TestEditor({
   const [importing, setImporting] = useState(false);
   const journey: LoadTestBrowserJourney = definition.browser ?? { vus: 1, steps: [] };
   const authed = definition.auth.type !== "none";
+  // open the disclosure when something in it is already in use, so nothing set is hidden
+  const advancedInUse =
+    mode === "script" || authed || !!definition.data || journey.steps.length > 0 || definition.variables.length > 0 || secretKeys.length > 0;
 
   const moveStep = (i: number, delta: number) => {
     const steps = [...definition.steps];
@@ -1126,10 +1130,10 @@ export function TestEditor({
 
   return (
     <div className="space-y-3">
-      <Panel title="Target">
+      <Panel title="Destination">
         <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_200px]">
           <div className="space-y-1.5">
-            <Label className="text-xs">Base URL</Label>
+            <Label className="text-xs">The app&apos;s address</Label>
             <Input
               className="font-mono text-xs"
               value={definition.target.baseUrl}
@@ -1155,7 +1159,7 @@ export function TestEditor({
         </div>
         {production && cap && (
           <Notice tone="warn" className="mt-3">
-            Production tests generate real traffic. They are held to {cap.maxVus} users, {fmtDuration(cap.maxDurationSeconds)} and{" "}
+            Production tests send real traffic and may affect real users. They are held to {cap.maxVus} visitors, {fmtDuration(cap.maxDurationSeconds)} and{" "}
             {cap.maxRps} requests/s, and each run asks for confirmation.
           </Notice>
         )}
@@ -1169,29 +1173,14 @@ export function TestEditor({
           />
         )}
         <p className="mt-2 text-xs text-fg-subtle">
-          The load generator can reach public addresses. A private one (10.x, 192.168.x, an internal hostname) must first be
-          allowed in Settings → Server Egress, and must be reachable from the machine that generates the load.
+          The test machine can reach public addresses. A private one (10.x, 192.168.x, an internal hostname) must first be
+          allowed in Settings → Server Egress, and must be reachable from the test machine.
         </p>
       </Panel>
 
-      <div className="flex items-center gap-3">
-        <FilterChips
-          className="border-b-0 px-0 py-0 sm:px-0"
-          value={mode}
-          onChange={(next) => onChange({ ...draft, mode: next })}
-          options={[
-            { value: "builder", label: "Requests" },
-            { value: "script", label: "Script" },
-          ]}
-        />
-        <span className="text-xs text-fg-subtle">
-          {mode === "builder" ? "List the requests one user makes, in order." : "Write the scenario yourself — the script owns its load and thresholds."}
-        </span>
-      </div>
-
       {mode === "builder" ? (
         <>
-          <Panel title="Scenario" meta={`${definition.steps.length} step${definition.steps.length === 1 ? "" : "s"}, run in order by every user`}>
+          <Panel title="What each visitor does" meta={`${definition.steps.length} step${definition.steps.length === 1 ? "" : "s"}, in order, again and again`}>
             <div className="space-y-2">
               {definition.steps.map((step, i) => (
                 <StepCard
@@ -1230,19 +1219,11 @@ export function TestEditor({
               </p>
             </div>
           </Panel>
-          <AuthPanel definition={definition} onChange={(next) => onChange({ ...draft, definition: next })} />
-          <DataPanel data={definition.data} onChange={(data) => setDef({ data })} />
           <LoadEditor
             load={definition.load}
             onChange={(load) => setDef({ load })}
             maxVus={cap?.maxVus ?? Infinity}
             maxSeconds={cap?.maxDurationSeconds ?? Infinity}
-          />
-          <BrowserJourneyPanel
-            journey={journey}
-            onChange={(browser) => setDef({ browser })}
-            maxVus={cap?.maxBrowserVus}
-            hasRequests={definition.steps.length > 0}
           />
           <ThresholdEditor rows={definition.thresholds} onChange={(thresholds) => setDef({ thresholds })} browser={journey.steps.length > 0} />
         </>
@@ -1278,9 +1259,43 @@ export function TestEditor({
         </Panel>
       )}
 
-      <VariableEditor definition={definition} onChange={(next) => onChange({ ...draft, definition: next })} secretKeys={secretKeys} secrets={secrets} onSecrets={onSecrets} mode={mode} />
+      <AdvancedSection
+        title="Advanced setup"
+        description="Sign-in, test data, a real browser journey, variables, what to watch — or write the whole test as a script."
+        defaultOpen={advancedInUse}
+      >
+        <div className="space-y-3">
+          <div className="flex items-center gap-3">
+            <FilterChips
+              className="border-b-0 px-0 py-0 sm:px-0"
+              value={mode}
+              onChange={(next) => onChange({ ...draft, mode: next })}
+              options={[
+                { value: "builder", label: "Pick requests" },
+                { value: "script", label: "Write a script" },
+              ]}
+            />
+            <span className="text-xs text-fg-subtle">
+              {mode === "builder" ? "List the requests one visitor makes, in order." : "Write the journey yourself — the script sets its own traffic and goals."}
+            </span>
+          </div>
 
-      <WatchPanel watch={definition.watch} onChange={(watch) => setDef({ watch })} />
+          {mode === "builder" && (
+            <>
+              <AuthPanel definition={definition} onChange={(next) => onChange({ ...draft, definition: next })} />
+              <DataPanel data={definition.data} onChange={(data) => setDef({ data })} />
+              <BrowserJourneyPanel
+                journey={journey}
+                onChange={(browser) => setDef({ browser })}
+                maxVus={cap?.maxBrowserVus}
+                hasRequests={definition.steps.length > 0}
+              />
+            </>
+          )}
+          <VariableEditor definition={definition} onChange={(next) => onChange({ ...draft, definition: next })} secretKeys={secretKeys} secrets={secrets} onSecrets={onSecrets} mode={mode} />
+          <WatchPanel watch={definition.watch} onChange={(watch) => setDef({ watch })} />
+        </div>
+      </AdvancedSection>
 
       {importing && (
         <ImportCollectionDialog

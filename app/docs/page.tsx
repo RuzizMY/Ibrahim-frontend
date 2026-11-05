@@ -64,7 +64,7 @@ const TOC: TocGroup[] = [
       { id: "pipelines", title: "Pipelines & builds" },
       { id: "releases", title: "Releases, promotion & rollback" },
       { id: "domains-scaling", title: "Domains, env vars & scaling" },
-      { id: "performance", title: "Performance tests" },
+      { id: "performance", title: "Load testing" },
     ],
   },
   {
@@ -1196,20 +1196,20 @@ ORDER BY 1;`}
             </DocSection>
 
             {/* ─── Observe ────────────────────────────────────────────── */}
-            <DocSection id="performance" eyebrow="Ship" title="Performance tests">
+            <DocSection id="performance" eyebrow="Ship" title="Load testing">
               <p>
-                <strong>Performance</strong> sends real load at a service and tells you whether it held up. A test is
+                <strong>Load testing</strong> sends simulated visitors at a service and tells you whether it coped. A test is
                 saved once and run many times; every run keeps its own copy of the test, so editing a test never rewrites
                 an old result.
               </p>
               <Steps>
-                <Step title="Approve the target">
+                <Step title="Approve the destination">
                   A run is refused unless the host is a verified domain of your workspace or an admin approved it in{" "}
-                  <strong>Performance → Targets</strong>. This stops anyone pointing load at a host you do not own.
+                  <strong>Load testing → Advanced → Approved test destinations</strong>. This stops anyone pointing load at a host you do not own.
                 </Step>
                 <Step title="Build the scenario">
                   <p>
-                    <strong>Performance → Tests → New</strong>. Add the requests in the builder, or paste a script.
+                    <strong>Load testing → Test an app</strong>. Pick the pages, the kind of traffic, how many visitors and your goals; requests, scripts and sign-in are under Advanced setup on the saved test.
                     Import an existing collection from the Endpoint Runner if you have one.
                   </p>
                   <DefList
@@ -1228,7 +1228,7 @@ ORDER BY 1;`}
                 </Step>
                 <Step title="Choose where it runs">
                   The platform’s own Docker host needs no setup. Add your own in{" "}
-                  <strong>Performance → Load generators</strong>: a Docker daemon by address, or a namespace on a connected
+                  <strong>Load testing → Advanced → Where traffic comes from</strong>: a Docker daemon by address, or a namespace on a connected
                   Kubernetes cluster. <strong>Runs on → Several</strong> splits one run across generators by weight and
                   merges the result.
                 </Step>
@@ -2676,7 +2676,7 @@ tasks:
                       ["Register page says registration is closed", "Set ALLOW_REGISTRATION=1 on the API, or ask an admin to add you in Settings → Members."],
                       ["First deploy fails with target_required", "Create a deploy target and mark it default in My Apps → Settings."],
                       ["Build fails with “Module not found” but works on your laptop", "File-name case. Builds run on Linux, which is case-sensitive — make the import match the file name exactly."],
-                      ["Performance run refused with target_not_approved", "Verify the domain on the application, or have an admin add the host in Performance → Targets."],
+                      ["Load test refused with target_not_approved", "Verify the domain on the application, or have an admin add the host in Load testing → Advanced → Approved test destinations."],
                       ["App domain on Kubernetes never gets an address or certificate", "Open the cluster’s Overview → Setup and fix what is not ready — ingress controller, HTTPS, pull secret."],
                       ["Tracker create refused: no “Ibrahim case” column", "Add a URL column / custom field with that name to the Notion database or ClickUp list."],
                       ["Deploy to a fleet agent host fails closed", "The deploy script needs approval by a second admin — the app’s Settings → Environment tab."],
