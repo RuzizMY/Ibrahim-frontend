@@ -685,38 +685,42 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div className="space-y-1.5">
                         <Label className="text-xs">What to scan</Label>
-                        <select
-                          className="h-9 w-full rounded-md border border-border bg-elev-3 px-2 text-xs text-foreground"
+                        <Select
                           value={String(selectedStep.with?.kind ?? "filesystem")}
-                          onChange={(e) =>
+                          onValueChange={(v) =>
                             updateStep(selectedJobId, selectedIndex, {
-                              with: { ...(selectedStep.with ?? {}), kind: e.target.value },
+                              with: { ...(selectedStep.with ?? {}), kind: v ?? "filesystem" },
                             })
                           }
                         >
-                          <option value="dependencies">Dependencies (lockfiles)</option>
-                          <option value="container">The image this build makes</option>
-                          <option value="secrets">Secrets committed to the repo</option>
-                          <option value="filesystem">Everything in the repository</option>
-                        </select>
+                          <SelectTrigger className="w-full text-xs"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="dependencies">Dependencies (lockfiles)</SelectItem>
+                            <SelectItem value="container">The image this build makes</SelectItem>
+                            <SelectItem value="secrets">Secrets committed to the repo</SelectItem>
+                            <SelectItem value="filesystem">Everything in the repository</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </div>
                       <div className="space-y-1.5">
                         <Label className="text-xs">Stop the build at</Label>
-                        <select
-                          className="h-9 w-full rounded-md border border-border bg-elev-3 px-2 text-xs text-foreground"
+                        <Select
                           value={String(selectedStep.with?.failOn ?? "high")}
-                          onChange={(e) =>
+                          onValueChange={(v) =>
                             updateStep(selectedJobId, selectedIndex, {
-                              with: { ...(selectedStep.with ?? {}), failOn: e.target.value },
+                              with: { ...(selectedStep.with ?? {}), failOn: v ?? "high" },
                             })
                           }
                         >
-                          <option value="critical">Critical</option>
-                          <option value="high">High or worse</option>
-                          <option value="medium">Medium or worse</option>
-                          <option value="low">Anything at all</option>
-                          <option value="none">Nothing — just report</option>
-                        </select>
+                          <SelectTrigger className="w-full text-xs"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="critical">Critical</SelectItem>
+                            <SelectItem value="high">High or worse</SelectItem>
+                            <SelectItem value="medium">Medium or worse</SelectItem>
+                            <SelectItem value="low">Anything at all</SelectItem>
+                            <SelectItem value="none">Nothing — just report</SelectItem>
+                          </SelectContent>
+                        </Select>
                         <p className="text-[11px] text-fg-subtle">
                           {String(selectedStep.with?.failOn ?? "high") === "none"
                             ? "Findings are recorded and the build carries on."

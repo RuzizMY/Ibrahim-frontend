@@ -43,6 +43,7 @@ import { cn } from "@/lib/utils";
 
 import { ApplyManifestDialog, type OpenObjectTarget } from "./ApplyManifestDialog";
 import { FrameTable, Notice, formatBytes, k8sTone, relTime } from "./shared";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const SOURCE_LABEL: Record<NodePoolSource, string> = {
   eks: "EKS node group",
@@ -695,18 +696,19 @@ function NodeEditBody({
                   placeholder="value (optional)"
                   className="h-8 flex-1 text-xs"
                 />
-                <select
+                <Select
                   value={row.effect}
-                  onChange={(e) => setTaints((p) => p.map((r) => (r.id === row.id ? { ...r, effect: e.target.value } : r)))}
-                  className="h-8 rounded-md border border-border bg-elev-2 px-2 text-xs text-foreground"
-                  aria-label="Effect"
+                  onValueChange={(v) => v && setTaints((p) => p.map((r) => (r.id === row.id ? { ...r, effect: v } : r)))}
                 >
-                  {TAINT_EFFECTS.map((e) => (
-                    <option key={e} value={e}>
-                      {e}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger className="text-xs" aria-label="Effect"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {TAINT_EFFECTS.map((e) => (
+                      <SelectItem key={e} value={e} className="text-xs">
+                        {e}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <Button variant="ghost" size="icon-sm" onClick={() => setTaints((p) => p.filter((r) => r.id !== row.id))} title="Remove">
                   <Trash2 className="size-3.5" />
                 </Button>

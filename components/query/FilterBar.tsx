@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, Filter, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import {
   DATE_OPS,
@@ -22,8 +23,7 @@ import type { QueryFilterControl } from "@/hooks/useQueryFilters";
 /**
  * Supabase-style column filter + sort bar, shared by the SQL / Mongo / ES
  * Discover pages. All state lives in useQueryFilters(); this component only
- * renders it. Native <select> is deliberate — @base-ui Select's onValueChange
- * hands back `string | null`, which buys nothing here.
+ * renders it.
  */
 export function FilterBar({
   control,
@@ -56,11 +56,15 @@ export function FilterBar({
   // Close on outside click / Escape so host pages don't have to wire it up.
   useEffect(() => {
     if (!open) return;
+    // A Select's popup is portalled to <body>: a press or Escape inside one
+    // belongs to the panel, not outside it.
+    const inSelectPopup = (target: EventTarget | null) =>
+      target instanceof Element && target.closest('[data-slot="select-content"]') != null;
     const onDown = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+      if (!rootRef.current?.contains(e.target as Node) && !inSelectPopup(e.target)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape" && !inSelectPopup(e.target)) setOpen(false);
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
@@ -117,11 +121,10 @@ export function FilterBar({
               <div className="space-y-2">
                 {filters.map((f) => (
                   <div key={f.id} className="flex items-center gap-1.5">
-                    <select
-                      className="h-7 text-xs text-foreground bg-elev-2 border border-input rounded-md px-1.5 tabular-nums w-[38%]"
-                      value={f.column}
-                      onChange={(e) => {
-                        const column = e.target.value;
+                    <Select
+                      value={f.column || null}
+                      onValueChange={(v) => {
+                        const column = v ?? "";
                         // picking a date field starts at "from this instant", the usual question
                         if (isDate(column) && !isDate(f.column) && !DATE_OPS.includes(f.op)) {
                           patchFilter(f.id, { column, op: "gte", value: "" });
@@ -132,28 +135,28 @@ export function FilterBar({
                         }
                       }}
                     >
-                      <option value="">column…</option>
-                      {fields.map((c) => (
-                        <option key={c.name} value={c.name}>{c.name}</option>
-                      ))}
-                    </select>
-                    <select
-                      className="h-7 text-xs text-foreground bg-elev-2 border border-input rounded-md px-1.5 w-[32%]"
-                      value={f.op}
-                      onChange={(e) => patchFilter(f.id, { op: e.target.value as FilterOp })}
-                    >
-                      {FILTER_OPS.map((o) => (
-                        <option key={o.op} value={o.op}>[{o.symbol}] {o.label}</option>
-                      ))}
-                    </select>
+                      <SelectTrigger size="sm" className="w-[38%] text-xs tabular-nums"><SelectValue placeholder="column…" /></SelectTrigger>
+                      <SelectContent searchPlaceholder="Search columns…">
+                        {fields.map((c) => (
+                          <SelectItem key={c.name} value={c.name} className="text-xs">{c.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Select value={f.op} onValueChange={(v) => v && patchFilter(f.id, { op: v as FilterOp })}>
+                      <SelectTrigger size="sm" className="w-[32%] text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {FILTER_OPS.map((o) => (
+                          <SelectItem key={o.op} value={o.op} className="text-xs">[{o.symbol}] {o.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     {f.op === "is" ? (
-                      <select
-                        className="h-7 text-xs text-foreground bg-elev-2 border border-input rounded-md px-1.5 flex-1 tabular-nums"
-                        value={f.value || "NULL"}
-                        onChange={(e) => patchFilter(f.id, { value: e.target.value })}
-                      >
-                        {IS_VALUES.map((v) => <option key={v} value={v}>{v}</option>)}
-                      </select>
+                      <Select value={f.value || "NULL"} onValueChange={(v) => v && patchFilter(f.id, { value: v })}>
+                        <SelectTrigger size="sm" className="flex-1 text-xs tabular-nums"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {IS_VALUES.map((v) => <SelectItem key={v} value={v} className="text-xs">{v}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
                     ) : usesPicker(f.column, f.op) ? (
                       <Input
                         type="datetime-local"
@@ -197,24 +200,21 @@ export function FilterBar({
               <div className="space-y-2">
                 {sorts.map((s) => (
                   <div key={s.id} className="flex items-center gap-1.5">
-                    <select
-                      className="h-7 text-xs text-foreground bg-elev-2 border border-input rounded-md px-1.5 tabular-nums w-[38%]"
-                      value={s.column}
-                      onChange={(e) => patchSort(s.id, { column: e.target.value })}
-                    >
-                      <option value="">column…</option>
-                      {fields.map((c) => (
-                        <option key={c.name} value={c.name}>{c.name}</option>
-                      ))}
-                    </select>
-                    <select
-                      className="h-7 text-xs text-foreground bg-elev-2 border border-input rounded-md px-1.5 flex-1"
-                      value={s.dir}
-                      onChange={(e) => patchSort(s.id, { dir: e.target.value as SortDir })}
-                    >
-                      <option value="asc">ascending</option>
-                      <option value="desc">descending</option>
-                    </select>
+                    <Select value={s.column || null} onValueChange={(v) => patchSort(s.id, { column: v ?? "" })}>
+                      <SelectTrigger size="sm" className="w-[38%] text-xs tabular-nums"><SelectValue placeholder="column…" /></SelectTrigger>
+                      <SelectContent searchPlaceholder="Search columns…">
+                        {fields.map((c) => (
+                          <SelectItem key={c.name} value={c.name} className="text-xs">{c.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Select value={s.dir} onValueChange={(v) => v && patchSort(s.id, { dir: v as SortDir })}>
+                      <SelectTrigger size="sm" className="flex-1 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="asc" className="text-xs">ascending</SelectItem>
+                        <SelectItem value="desc" className="text-xs">descending</SelectItem>
+                      </SelectContent>
+                    </Select>
                     <button
                       className="text-fg-subtle hover:text-error shrink-0 px-0.5 transition-colors"
                       onClick={() => removeSort(s.id)}

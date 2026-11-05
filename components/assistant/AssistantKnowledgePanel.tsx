@@ -40,6 +40,7 @@ import type {
   AssistantContextSourceKind,
   AssistantMemoryTier,
 } from "@/lib/api/endpoints/assistant";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 /**
  * PLAN_9 N4 — what the assistant has read.
@@ -238,36 +239,33 @@ export function AssistantKnowledgePanel() {
           <div className="space-y-2 rounded-lg border border-border bg-elev-2 p-2.5">
             <Input value={sourceName} placeholder="Source name" onChange={(e) => setSourceName(e.target.value)} />
             <div className="grid grid-cols-2 gap-2">
-              <select
-                className="h-9 rounded-md border border-border bg-elev-3 px-2 text-xs text-foreground"
-                value={sourceKind}
-                onChange={(e) => setSourceKind(e.target.value as AssistantContextSourceKind)}
-              >
-                <option value="filesystem">Filesystem</option>
-                <option value="s3">S3</option>
-                <option value="r2">R2</option>
-                <option value="minio">MinIO</option>
-              </select>
-              <select
-                className="h-9 rounded-md border border-border bg-elev-3 px-2 text-xs text-foreground"
-                value={sourceTier}
-                onChange={(e) => setSourceTier(e.target.value as AssistantMemoryTier)}
-              >
-                <option value="semantic">Semantic</option>
-                <option value="procedural">Procedural</option>
-                <option value="episodic">Episodic</option>
-                <option value="working">Working</option>
-              </select>
+              <Select value={sourceKind} onValueChange={(v) => v && setSourceKind(v as AssistantContextSourceKind)}>
+                <SelectTrigger className="w-full text-xs" aria-label="Source kind"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="filesystem">Filesystem</SelectItem>
+                  <SelectItem value="s3">S3</SelectItem>
+                  <SelectItem value="r2">R2</SelectItem>
+                  <SelectItem value="minio">MinIO</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={sourceTier} onValueChange={(v) => v && setSourceTier(v as AssistantMemoryTier)}>
+                <SelectTrigger className="w-full text-xs" aria-label="Memory tier"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="semantic">Semantic</SelectItem>
+                  <SelectItem value="procedural">Procedural</SelectItem>
+                  <SelectItem value="episodic">Episodic</SelectItem>
+                  <SelectItem value="working">Working</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <select
-                className="h-9 rounded-md border border-border bg-elev-3 px-2 text-xs text-foreground"
-                value={sourceVisibility}
-                onChange={(e) => setSourceVisibility(e.target.value as "internal" | "portal")}
-              >
-                <option value="internal">Internal</option>
-                <option value="portal">Portal</option>
-              </select>
+              <Select value={sourceVisibility} onValueChange={(v) => v && setSourceVisibility(v as "internal" | "portal")}>
+                <SelectTrigger className="w-full text-xs" aria-label="Visibility"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="internal">Internal</SelectItem>
+                  <SelectItem value="portal">Portal</SelectItem>
+                </SelectContent>
+              </Select>
               <Input value={sourcePriority} type="number" min={-100} max={100} placeholder="priority" onChange={(e) => setSourcePriority(e.target.value)} />
             </div>
             <div className="grid grid-cols-2 gap-2">

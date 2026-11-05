@@ -63,6 +63,7 @@ import {
 } from "@/components/query/ValueEditor";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 // ══════════════════════════════════════════════════════════════════
 // TYPES
@@ -1274,15 +1275,16 @@ export function SqlDiscoverView({
 
             {/* Pagination (backend LIMIT / OFFSET) */}
             <ToolbarDivider />
-            <select
-              className="h-7 text-xs bg-background border border-border/50 rounded-md px-1.5 text-foreground tabular-nums shrink-0"
-              value={pageLimit}
+            <Select
+              value={String(pageLimit)}
               disabled={tableLoading}
-              onChange={(e) => loadTable(activeTable, { limit: Number(e.target.value), offset: 0 })}
-              title="Rows per page"
+              onValueChange={(v) => v && loadTable(activeTable, { limit: Number(v), offset: 0 })}
             >
-              {PAGE_SIZES.map((n) => <option key={n} value={n}>{n} / page</option>)}
-            </select>
+              <SelectTrigger size="sm" className="shrink-0 text-xs tabular-nums" title="Rows per page"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {PAGE_SIZES.map((n) => <SelectItem key={n} value={String(n)} className="text-xs tabular-nums">{n} / page</SelectItem>)}
+              </SelectContent>
+            </Select>
             <span className="text-xs text-muted-foreground shrink-0 tabular-nums px-1">
               {rows.length === 0 ? "0" : `${pageOffset + 1}–${pageOffset + rows.length}`}
             </span>
@@ -1480,13 +1482,15 @@ export function SqlDiscoverView({
             </div>
             <div>
               <label className="text-muted-foreground block mb-1">Type</label>
-              <select
-                className="w-full h-7 text-xs bg-background border border-input rounded-md px-2 text-foreground"
+              <Select
                 value={colEditorData.type ?? "varchar"}
-                onChange={(e) => setColEditorData((p) => ({ ...p, type: e.target.value as SqlType }))}
+                onValueChange={(v) => v && setColEditorData((p) => ({ ...p, type: v as SqlType }))}
               >
-                {SQL_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
+                <SelectTrigger size="sm" className="w-full text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {SQL_TYPES.map((t) => <SelectItem key={t} value={t} className="text-xs">{t}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
             <div>
               <label className="text-muted-foreground block mb-1">Default / Expression</label>

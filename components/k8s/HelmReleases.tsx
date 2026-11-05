@@ -41,6 +41,7 @@ import { cn } from "@/lib/utils";
 import { EDITOR_OPTIONS, type OpenObjectTarget } from "./ApplyManifestDialog";
 import { HelmReleaseDialog, type HelmDialogTarget } from "./HelmReleaseDialog";
 import { FrameTable, Notice, relTime } from "./shared";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const STATUS_TONE: Record<HelmReleaseStatus, Status> = {
   deployed: "ok",
@@ -103,18 +104,17 @@ export function HelmReleases({
           </p>
           <div className="w-52">
             <Label className="sr-only">Namespace</Label>
-            <select
-              value={namespace}
-              onChange={(e) => setNamespace(e.target.value)}
-              className="h-8 w-full rounded-md border border-border bg-elev-2 px-2 text-xs text-foreground"
-            >
-              <option value="">All namespaces</option>
-              {namespaces.map((ns) => (
-                <option key={ns} value={ns}>
-                  {ns}
-                </option>
-              ))}
-            </select>
+            <Select value={namespace} onValueChange={(v) => setNamespace(v ?? "")}>
+              <SelectTrigger className="w-full text-xs" aria-label="Namespace"><SelectValue /></SelectTrigger>
+              <SelectContent searchPlaceholder="Search namespaces…">
+                <SelectItem value="" className="text-xs">All namespaces</SelectItem>
+                {namespaces.map((ns) => (
+                  <SelectItem key={ns} value={ns} className="text-xs">
+                    {ns}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
 

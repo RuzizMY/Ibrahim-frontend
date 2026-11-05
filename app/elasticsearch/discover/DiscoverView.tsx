@@ -33,6 +33,7 @@ import type { ResultSet } from "@/lib/sheet-export";
 import { useQueryFilters } from "@/hooks/useQueryFilters";
 import { newFilter, type FieldDef, type FilterCond } from "@/lib/query-filter";
 import type { DiscoverDoc, DiscoverDriver, DiscoverQuery } from "@/lib/discover-driver";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 // ---- View-local types ------------------------------------------------------
 //
@@ -942,15 +943,16 @@ export function DiscoverView({
                 <div className="flex items-center gap-2 shrink-0">
                   <ResultExportButtons getResult={buildExportSet} disabled={rows.length === 0} compact />
                   <ToolbarDivider />
-                  <select
-                    className="h-7 rounded-md border border-border bg-elev-2 px-1.5 tabular-nums text-[11px] text-foreground transition-colors hover:bg-elev-3"
-                    value={pageSize}
+                  <Select
+                    value={String(pageSize)}
                     disabled={searchQuery.isFetching}
-                    onChange={(e) => setPageSize(Number(e.target.value))}
-                    title="Rows per page"
+                    onValueChange={(v) => v && setPageSize(Number(v))}
                   >
-                    {PAGE_SIZES.map((n) => <option key={n} value={n}>{n} / page</option>)}
-                  </select>
+                    <SelectTrigger size="sm" className="tabular-nums text-[11px]" title="Rows per page"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {PAGE_SIZES.map((n) => <SelectItem key={n} value={String(n)} className="text-xs tabular-nums">{n} / page</SelectItem>)}
+                    </SelectContent>
+                  </Select>
                   <span className="px-1 text-[11px] tabular-nums text-muted-foreground">
                     {docs.length === 0 ? "0" : `${pageOffset + 1}–${pageOffset + docs.length}`}
                     {total > 0 && ` of ${total}`}

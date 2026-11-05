@@ -30,6 +30,7 @@ import { isApiError } from "@/lib/api";
 import type { Addon, Blueprint, BlueprintInput } from "@/lib/api/endpoints/k8s";
 
 import { Notice } from "./shared";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 interface ItemDraft {
   id: string;
@@ -50,7 +51,6 @@ interface OverrideDraft {
 type ClusterDrafts = Record<string, Record<string, OverrideDraft>>;
 
 const NAME_PATTERN = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
-const SELECT_CLASS = "h-8 w-full rounded-md border border-border bg-elev-2 px-2 text-xs text-foreground";
 const YAML_CLASS = "min-h-20 font-mono text-xs md:text-xs";
 
 /** Lowercase, dashes, 40 characters, and not one already taken — overrides are keyed by it. */
@@ -258,23 +258,25 @@ function BlueprintForm({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-[13px] font-medium text-foreground">Add-ons</h3>
               <div className="flex flex-wrap items-center gap-2">
-                <select
-                  value=""
-                  onChange={(e) => {
-                    const a = byAddon.get(e.target.value);
+                <Select
+                  value={null}
+                  onValueChange={(v) => {
+                    const a = byAddon.get(v ?? "");
                     if (a) addAddon(a);
                   }}
                   disabled={unused.length === 0}
-                  className={`${SELECT_CLASS} w-56`}
-                  aria-label="Add from the catalog"
                 >
-                  <option value="">{unused.length ? "Add from the catalog…" : "Every catalog add-on is listed"}</option>
-                  {unused.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.title} · {a.version}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger className="w-56 text-xs" aria-label="Add from the catalog">
+                    <SelectValue placeholder={unused.length ? "Add from the catalog…" : "Every catalog add-on is listed"} />
+                  </SelectTrigger>
+                  <SelectContent searchPlaceholder="Search add-ons…">
+                    {unused.map((a) => (
+                      <SelectItem key={a.id} value={a.id} className="text-xs">
+                        {a.title} · {a.version}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <Button variant="outline" size="sm" onClick={addCustom}>
                   <Plus className="mr-1.5 size-3.5" />
                   Another chart
@@ -459,18 +461,21 @@ function ChartSource({ item, onChange }: { item: ItemDraft; onChange: (change: P
     <div className="grid gap-3 sm:grid-cols-[200px_1fr]">
       <div className="space-y-1">
         <Label className="text-[11px] font-normal text-fg-subtle">Repository</Label>
-        <select
-          value={item.repoId ?? ""}
-          onChange={(e) => onChange({ repoId: e.target.value, chart: "", version: "" })}
-          className={SELECT_CLASS}
+        <Select
+          value={item.repoId || null}
+          onValueChange={(v) => onChange({ repoId: v ?? "", chart: "", version: "" })}
         >
-          <option value="">Pick a repository</option>
-          {list.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger className="w-full text-xs" aria-label="Repository">
+            <SelectValue placeholder="Pick a repository" />
+          </SelectTrigger>
+          <SelectContent searchPlaceholder="Search repositories…">
+            {list.map((r) => (
+              <SelectItem key={r.id} value={r.id} className="text-xs">
+                {r.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
       <div className="space-y-1">
         <Label className="text-[11px] font-normal text-fg-subtle">Chart</Label>
