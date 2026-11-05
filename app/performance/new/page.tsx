@@ -19,9 +19,12 @@ import {
   Library,
   Loader2,
   Play,
+  Plus,
   Server,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Frame, Notice, PageHeader, Panel } from "@/components/ops";
@@ -30,14 +33,16 @@ import { toast } from "@/components/api/toast";
 import { cn } from "@/lib/utils";
 import { isApiError } from "@/lib/api/errors";
 import { useWorkspaceSlug } from "@/lib/auth-store";
-import { useCreateLoadTest, useLoadTestLimits, useRunLoadTest } from "@/hooks/api/useLoadTests";
+import { useCreateLoadTest, useLoadTestLimits, useLoadTestRunners, useRunLoadTest } from "@/hooks/api/useLoadTests";
+import { GeneratorsEditor, generatorsProblem } from "@/components/performance/GeneratorsEditor";
 import { useApiCollection, useApiCollections, useMockServer, useMockServers } from "@/hooks/api/useApiBuilder";
 import { useCatalogApis, useCatalogEndpoints } from "@/hooks/api/useApiCatalog";
 import { catalogEndpointsToSteps, collectionToSteps, mockServerToSteps, type CollectionImport } from "@/lib/loadtest-import";
-import type { LoadTestEnvironment, LoadTestStep, LoadTestThreshold } from "@/lib/api/endpoints/loadtests";
+import type { LoadTestEnvironment, LoadTestGeneratorChoice, LoadTestMethod, LoadTestStep, LoadTestThreshold } from "@/lib/api/endpoints/loadtests";
 import {
+  CARD_SELECTED,
+  CHIP_SELECTED,
   LOAD_PRESETS,
-  STARTER_SCRIPT,
   blankDefinition,
   blankStep,
   estimateRequests,
@@ -49,24 +54,50 @@ import {
   type LoadPresetId,
 } from "@/components/performance/shared";
 import { TargetApproval } from "@/components/performance/TargetsPanel";
+import { K6_EXAMPLES, ScriptEditor } from "@/components/performance/ScriptEditor";
 
 type Source = "pages" | "collection" | "mock" | "catalog" | "script";
 
 const SOURCES: Array<{ id: Exclude<Source, "script">; label: string; hint: string; icon: typeof FolderInput }> = [
-  { id: "pages", label: "Pages of a website or API", hint: "Type the address, pick the pages", icon: Globe },
+  { id: "pages", label: "Pages of a website or API", hint: "Type the address, then the paths to open", icon: Globe },
   { id: "collection", label: "A saved collection", hint: "Requests you saved under API", icon: FolderInput },
   { id: "mock", label: "A mock server", hint: "Its routes become visits", icon: Server },
   { id: "catalog", label: "The API catalog", hint: "Pick operations off a spec", icon: Library },
 ];
 
-/** The journeys most apps have — a starting point, each one a page a visitor opens. */
-const SUGGESTED_PAGES: Array<{ id: string; label: string; path: string }> = [
-  { id: "home", label: "Home page", path: "/" },
-  { id: "signin", label: "Sign-in page", path: "/login" },
-  { id: "search", label: "Search", path: "/search?q=test" },
-  { id: "product", label: "A product page", path: "/products/1" },
-  { id: "checkout", label: "Checkout page", path: "/checkout" },
+/** Common pages and API calls — shortcuts that add a row; every row stays editable. */
+const SUGGESTED_PAGES: Array<{ label: string; method: LoadTestMethod; path: string }> = [
+  { label: "Home page", method: "GET", path: "/" },
+  { label: "Sign-in page", method: "GET", path: "/login" },
+  { label: "Search", method: "GET", path: "/search?q=test" },
+  { label: "Product page", method: "GET", path: "/products/1" },
+  { label: "Checkout page", method: "GET", path: "/checkout" },
+  { label: "API health", method: "GET", path: "/api/health" },
+  { label: "API list", method: "GET", path: "/api/items" },
+  { label: "API create", method: "POST", path: "/api/items" },
 ];
+
+const VISIT_METHODS: LoadTestMethod[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+const sendsBody = (m: LoadTestMethod) => m === "POST" || m === "PUT" || m === "PATCH";
+
+interface Visit {
+  id: string;
+  method: LoadTestMethod;
+  path: string;
+  /** JSON sent by POST / PUT / PATCH */
+  body: string;
+}
+
+let visitSeq = 0;
+const newVisit = (method: LoadTestMethod = "GET", path = "/"): Visit => ({
+  id: `v${visitSeq++}`,
+  method,
+  path,
+  body: sendsBody(method) ? '{\n  "name": "load test"\n}' : "",
+});
+
+/** "/api/items" → "GET /api/items" — a step name the result can show. */
+const visitName = (v: Visit) => `${v.method} ${v.path || "/"}`;
 
 /** The kinds of day a person plans for, each a starting shape over the presets. */
 const TRAFFIC_KINDS: Array<{ id: LoadPresetId; label: string; hint: string }> = [
@@ -238,12 +269,17 @@ function ChoiceCard({
       onClick={onClick}
       className={cn(
         "flex flex-col gap-1 rounded-lg border p-3 text-left transition-colors duration-200",
-        on ? "border-primary bg-elev-3" : "border-border bg-elev-2 hover:border-border-strong",
+        on ? CARD_SELECTED : "border-border bg-elev-2 hover:border-border-strong",
       )}
     >
       <span className="flex items-center gap-2">
         {icon}
         <span className={cn("text-[13px] font-medium", on ? "text-foreground" : "text-muted-foreground")}>{title}</span>
+        {on && (
+          <span className="flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <Check className="size-2.5" />
+          </span>
+        )}
         {badge && <span className="ml-auto rounded-md border border-ok/15 bg-ok/10 px-1.5 text-[11px] text-ok">{badge}</span>}
       </span>
       <span className="text-xs text-fg-subtle">{hint}</span>
@@ -285,6 +321,7 @@ function TestAnAppWizard() {
   const create = useCreateLoadTest();
   const run = useRunLoadTest();
   const { data: limits } = useLoadTestLimits();
+  const { data: runnerList } = useLoadTestRunners();
 
   const [step, setStep] = useState(0);
   const [reached, setReached] = useState(0);
@@ -293,11 +330,12 @@ function TestAnAppWizard() {
   const [name, setName] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
   const [source, setSource] = useState<Source>("pages");
-  const [pages, setPages] = useState<Set<string>>(new Set(["home"]));
+  const [visits, setVisits] = useState<Visit[]>(() => [newVisit("GET", "/")]);
   const [collectionId, setCollectionId] = useState("");
   const [mockId, setMockId] = useState("");
   const [catalogRef, setCatalogRef] = useState("");
   const [catalogOps, setCatalogOps] = useState<Set<string>>(new Set());
+  const [script, setScript] = useState(K6_EXAMPLES[0].code);
 
   // 2 · 3 — traffic
   const [kind, setKind] = useState<LoadPresetId>(INTENT_KIND[params.get("intent") ?? ""] ?? "constant");
@@ -314,6 +352,9 @@ function TestAnAppWizard() {
 
   // 5 — where
   const [environment, setEnvironment] = useState<LoadTestEnvironment>("staging");
+  // where the visitors are simulated from: one machine (null = workspace default), or several by weight
+  const [runnerId, setRunnerId] = useState<string | null>(null);
+  const [generators, setGenerators] = useState<LoadTestGeneratorChoice[]>([]);
 
   const collections = useApiCollections({ limit: 100 });
   const collection = useApiCollection(source === "collection" ? collectionId : "");
@@ -341,10 +382,19 @@ function TestAnAppWizard() {
 
   const steps = useMemo<LoadTestStep[]>(() => {
     if (source === "pages") {
-      return SUGGESTED_PAGES.filter((p) => pages.has(p.id)).map((p) => ({ ...blankStep(p.label), url: p.path }));
+      return visits
+        .filter((v) => v.path.trim())
+        .map((v) => {
+          const step = { ...blankStep(visitName(v)), method: v.method, url: v.path.trim() };
+          if (sendsBody(v.method) && v.body.trim()) {
+            step.body = { mode: "json", content: v.body, form: [] };
+            step.headers = [{ key: "Content-Type", value: "application/json", enabled: true }];
+          }
+          return step;
+        });
     }
     return preview?.steps ?? [];
-  }, [source, pages, preview]);
+  }, [source, visits, preview]);
 
   const target = (baseUrl.trim() || preview?.baseUrl || "").replace(/\/+$/, "");
   const host = (() => {
@@ -369,10 +419,22 @@ function TestAnAppWizard() {
   const stepProblem = (i: number): string | null => {
     if (i === 0) {
       if (!name.trim()) return "Give the test a name.";
-      if (source === "script") return host ? null : "Enter the address to test.";
+      if (source === "script") return !host ? "Enter the address to test." : script.trim() ? null : "Write a script, or pick an example.";
       if (source === "pages") {
         if (!host) return "Enter the address of the app, like https://staging.example.com.";
-        if (steps.length === 0) return "Pick at least one page for visitors to open.";
+        if (steps.length === 0) return "Add at least one page or API path for visitors to open.";
+        const bad = visits.find((v) => v.path.trim() && !v.path.trim().startsWith("/") && !/^https?:\/\//.test(v.path.trim()));
+        if (bad) return `"${bad.path}" should start with / (a path on the app), like /api/items.`;
+        const badJson = visits.find((v) => {
+          if (!sendsBody(v.method) || !v.body.trim()) return false;
+          try {
+            JSON.parse(v.body);
+            return false;
+          } catch {
+            return true;
+          }
+        });
+        if (badJson) return `The data sent by ${visitName(badJson)} is not valid JSON.`;
         return null;
       }
       if ((source === "collection" && !collectionId) || (source === "mock" && !mockId) || (source === "catalog" && !catalogRef))
@@ -385,7 +447,13 @@ function TestAnAppWizard() {
     if (i === 2 && overCap && cap) return `This is more than ${production ? "production" : "this workspace"} allows: at most ${cap.maxVus} visitors for ${fmtDuration(cap.maxDurationSeconds)}.`;
     return null;
   };
-  const problem = stepProblem(step);
+  const maxGenerators = limits?.maxGenerators ?? 5;
+  // a browser's measurements cannot be merged across machines, so it runs on one
+  const drivesBrowser = source === "script" && /['"]k6\/(experimental\/)?browser['"]/.test(script);
+  const generatorProblem =
+    generatorsProblem(generators, maxGenerators) ??
+    (drivesBrowser && generators.length > 1 ? "A script that drives a browser runs on one machine. Switch to one." : null);
+  const problem = stepProblem(step) ?? (step === 4 ? generatorProblem : null);
 
   const go = (i: number) => {
     setStep(i);
@@ -404,14 +472,21 @@ function TestAnAppWizard() {
     }
     let testId: string;
     try {
-      const test = await create.mutateAsync({ name: name.trim(), mode, definition: def, script: mode === "script" ? STARTER_SCRIPT : "" });
+      const test = await create.mutateAsync({
+        name: name.trim(),
+        mode,
+        definition: def,
+        script: mode === "script" ? script : "",
+        runnerId,
+        generators,
+      });
       testId = test.id;
     } catch (err) {
       toast.error(isApiError(err) ? err.message : "Could not save the test");
       return;
     }
     // production asks for the host typed back; that confirmation lives on the test page
-    if (!start || production || mode === "script") {
+    if (!start || production) {
       router.push(`/performance/tests/${testId}`);
       return;
     }
@@ -480,36 +555,109 @@ function TestAnAppWizard() {
             </Panel>
 
             {source === "pages" && (
-              <Panel title="Which pages should each visitor open?" meta="in this order">
-                <div className="flex flex-wrap gap-1.5">
+              <Panel title="Which pages or API paths should each visitor open?" meta="in this order, again and again">
+                <ol className="space-y-2">
+                  {visits.map((v, i) => {
+                    const set = (patch: Partial<Visit>) => setVisits((all) => all.map((x) => (x.id === v.id ? { ...x, ...patch } : x)));
+                    return (
+                      <li key={v.id} className="rounded-lg border border-border bg-elev-2 p-2">
+                        <div className="flex items-center gap-2">
+                          <span className="w-5 shrink-0 text-center text-xs tabular-nums text-fg-subtle">{i + 1}</span>
+                          <Select
+                            value={v.method}
+                            onValueChange={(m) => {
+                              const method = (m ?? "GET") as LoadTestMethod;
+                              set({ method, body: sendsBody(method) ? v.body || newVisit(method).body : "" });
+                            }}
+                          >
+                            <SelectTrigger className="h-8 w-24 font-mono text-xs">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {VISIT_METHODS.map((m) => (
+                                <SelectItem key={m} value={m} className="font-mono text-xs">
+                                  {m}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <Input
+                            className="h-8 min-w-0 flex-1 font-mono text-xs"
+                            value={v.path}
+                            placeholder="/api/orders?page=1"
+                            onChange={(e) => set({ path: e.target.value })}
+                          />
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8"
+                            title="Remove"
+                            disabled={visits.length === 1}
+                            onClick={() => setVisits((all) => all.filter((x) => x.id !== v.id))}
+                          >
+                            <Trash2 className="size-3.5" />
+                          </Button>
+                        </div>
+                        {sendsBody(v.method) && (
+                          <div className="mt-2 pl-7">
+                            <p className="mb-1 text-[11px] text-fg-subtle">
+                              Data to send (JSON). Use <code className="font-mono">{"{{$uuid}}"}</code> or{" "}
+                              <code className="font-mono">{"{{$email}}"}</code> to make each request unique.
+                            </p>
+                            <textarea
+                              className="min-h-20 w-full rounded-md border border-border bg-background p-2 font-mono text-xs text-foreground outline-none focus-visible:border-border-strong"
+                              value={v.body}
+                              spellCheck={false}
+                              onChange={(e) => set({ body: e.target.value })}
+                            />
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs"
+                    disabled={visits.length >= 50}
+                    onClick={() => setVisits((all) => [...all, newVisit("GET", "")])}
+                  >
+                    <Plus className="mr-1 size-3.5" />
+                    Add a path
+                  </Button>
+                  <span className="ml-1 text-xs text-fg-subtle">or add a common one:</span>
                   {SUGGESTED_PAGES.map((p) => {
-                    const on = pages.has(p.id);
+                    const on = visits.some((v) => v.method === p.method && v.path === p.path);
                     return (
                       <Button
-                        key={p.id}
+                        key={`${p.method} ${p.path}`}
                         variant="outline"
                         size="sm"
                         aria-pressed={on}
-                        className={cn("h-8 text-xs", on && "border-primary bg-elev-3 text-foreground")}
+                        className={cn("h-7 text-xs", on && CHIP_SELECTED)}
+                        disabled={!on && visits.length >= 50}
                         onClick={() =>
-                          setPages((prev) => {
-                            const next = new Set(prev);
-                            if (next.has(p.id)) next.delete(p.id);
-                            else next.add(p.id);
-                            return next;
-                          })
+                          setVisits((all) =>
+                            on
+                              ? all.length > 1
+                                ? all.filter((v) => !(v.method === p.method && v.path === p.path))
+                                : all
+                              : // an empty starter row is replaced rather than kept beside the shortcut
+                                [...all.filter((v) => v.path.trim() !== ""), newVisit(p.method, p.path)],
+                          )
                         }
                       >
                         {on && <Check className="mr-1 size-3" />}
                         {p.label}
-                        <span className="ml-1.5 font-mono text-fg-subtle">{p.path}</span>
                       </Button>
                     );
                   })}
                 </div>
                 <p className="mt-2 text-xs text-fg-subtle">
-                  Your pages have different addresses? Change them, add sign-in, or send form data on the next screen, under Advanced
-                  setup.
+                  A path is added to the app&apos;s address: <span className="font-mono">{(target || "https://your-app") + (visits[0]?.path || "/")}</span>.
+                  Headers, sign-in and checks on the response are on the saved test, under Advanced setup.
                 </p>
               </Panel>
             )}
@@ -621,21 +769,31 @@ function TestAnAppWizard() {
               </Panel>
             )}
 
-            <AdvancedSection title="Advanced setup" description="Write the visitor journey as a k6 script instead of picking pages.">
+            {source === "script" && (
+              <Panel title="Your script" meta="k6 JavaScript">
+                <ScriptEditor value={script} onChange={setScript} height={420} />
+              </Panel>
+            )}
+
+            <AdvancedSection
+              title="Advanced setup"
+              description="Write the visitor journey as a k6 script instead of picking pages."
+              defaultOpen={source === "script"}
+            >
               <div className="flex flex-wrap items-center gap-3">
                 <Button
                   variant="outline"
                   size="sm"
                   aria-pressed={source === "script"}
-                  className={cn(source === "script" && "border-primary bg-elev-3 text-foreground")}
+                  className={cn(source === "script" && CHIP_SELECTED)}
                   onClick={() => setSource(source === "script" ? "pages" : "script")}
                 >
                   <Code2 className="mr-1.5 size-3.5" />
                   {source === "script" ? "Writing a script — switch back" : "Write a script"}
                 </Button>
                 <span className="text-xs text-fg-subtle">
-                  You land in the script editor with a starter script. A script sets its own traffic and goals, so the next steps
-                  are skipped.
+                  Write the journey in k6 JavaScript, starting from an example. A script sets its own traffic and goals, so the next
+                  three steps are skipped.
                 </span>
               </div>
             </AdvancedSection>
@@ -675,7 +833,7 @@ function TestAnAppWizard() {
                   variant="outline"
                   size="sm"
                   aria-pressed={!custom && visitors === n}
-                  className={cn("h-8 min-w-16 text-xs tabular-nums", !custom && visitors === n && "border-primary bg-elev-3 text-foreground")}
+                  className={cn("h-8 min-w-16 text-xs tabular-nums", !custom && visitors === n && CHIP_SELECTED)}
                   onClick={() => {
                     setCustom(false);
                     setVisitors(n);
@@ -688,7 +846,7 @@ function TestAnAppWizard() {
                 variant="outline"
                 size="sm"
                 aria-pressed={custom}
-                className={cn("h-8 text-xs", custom && "border-primary bg-elev-3 text-foreground")}
+                className={cn("h-8 text-xs", custom && CHIP_SELECTED)}
                 onClick={() => setCustom(true)}
               >
                 Custom
@@ -773,6 +931,29 @@ function TestAnAppWizard() {
               {target && <TargetApproval baseUrl={target} />}
             </Panel>
 
+            <Panel
+              title="Where the traffic comes from"
+              meta={generators.length > 0 ? `${generators.length} traffic sources, sharing the visitors` : "one machine"}
+            >
+              <GeneratorsEditor
+                runnerId={runnerId}
+                onRunner={setRunnerId}
+                generators={generators}
+                onGenerators={setGenerators}
+                runners={runnerList?.items ?? []}
+                platformLabel={runnerList?.platform.label ?? "Platform Docker host"}
+                max={maxGenerators}
+              />
+              <p className="mt-2 text-xs text-fg-subtle">
+                One machine is enough for most tests. Use several when one cannot send enough traffic on its own, or to send it from
+                different places — each takes a share of the visitors by its weight. Add machines under{" "}
+                <Link href="/performance/sources" className="underline underline-offset-2">
+                  Advanced → Where traffic comes from
+                </Link>
+                .
+              </p>
+            </Panel>
+
             <Panel title="Before you start">
               <ul className="space-y-2 text-[13px]">
                 <li className="flex gap-2">
@@ -784,7 +965,15 @@ function TestAnAppWizard() {
                 {source === "script" ? (
                   <li className="flex gap-2">
                     <Check className="mt-0.5 size-4 shrink-0 text-fg-subtle" />
-                    <span>The script decides how many visitors and for how long — you will write it on the next screen.</span>
+                    <span>
+                      The script decides how many visitors, for how long, and its goals
+                      {(() => {
+                        const vus = /\bvus:\s*(\d+)/.exec(script)?.[1];
+                        const duration = /\bduration:\s*'([^']+)'/.exec(script)?.[1];
+                        return vus || duration ? ` (${[vus && `${vus} visitors`, duration && `for ${duration}`].filter(Boolean).join(" ")})` : "";
+                      })()}
+                      . Before any request is sent it is checked against the workspace limits.
+                    </span>
                   </li>
                 ) : (
                   <>
@@ -793,7 +982,7 @@ function TestAnAppWizard() {
                       <span>
                         {kindLabel}: up to <span className="text-foreground tabular-nums">{fmtCount(profilePeak(load))}</span> simulated
                         visitors for <span className="text-foreground">{fmtDuration(profileSeconds(load))}</span>, each opening{" "}
-                        {steps.length} page{steps.length === 1 ? "" : "s"} — roughly up to{" "}
+                        {steps.length} page{steps.length === 1 ? "" : "s"} or API path{steps.length === 1 ? "" : "s"} — roughly up to{" "}
                         {fmtCount(estimateRequests(load, steps))} requests in total.
                       </span>
                     </li>
@@ -855,12 +1044,12 @@ function TestAnAppWizard() {
             </Button>
           ) : (
             <>
-              <Button variant="outline" onClick={() => void save(false)} disabled={busy || overCap}>
+              <Button variant="outline" onClick={() => void save(false)} disabled={busy || overCap || !!generatorProblem}>
                 Save without starting
               </Button>
-              <Button onClick={() => void save(true)} disabled={busy || overCap || !host} className="cta">
+              <Button onClick={() => void save(true)} disabled={busy || overCap || !host || !!generatorProblem} className="cta">
                 {busy ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : <Play className="mr-1.5 size-4" />}
-                {production ? "Save and confirm" : source === "script" ? "Save and write the script" : "Start test"}
+                {production ? "Save and confirm" : "Start test"}
               </Button>
             </>
           )}

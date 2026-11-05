@@ -11,7 +11,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Frame, Notice, PageHeader, Panel } from "@/components/ops";
-import { AdvancedSection } from "@/components/apps/AdvancedSection";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api/errors";
 import { useWorkspaceSlug } from "@/lib/auth-store";
@@ -228,13 +227,9 @@ function TestScreen({ test }: { test: LoadTest }) {
       <Frame crumbs={[slug, "load testing", test.name]}>
         <TestEditor draft={draft} onChange={setDraft} limits={limits} secretKeys={test.secretKeys} secrets={secrets} onSecrets={setSecrets} />
 
-        <AdvancedSection
-          title="Test machine"
-          description={
-            generators.length > 0
-              ? `Traffic comes from ${generators.length} traffic sources, shared by weight.`
-              : "Which machine simulates the visitors. The platform's own machine works with no setup."
-          }
+        <Panel
+          title="Where the traffic comes from"
+          meta={generators.length > 0 ? `${generators.length} traffic sources, sharing the visitors` : "one machine"}
         >
           <GeneratorsEditor
             runnerId={runnerId}
@@ -257,7 +252,7 @@ function TestScreen({ test }: { test: LoadTest }) {
             </Link>
             .
           </p>
-        </AdvancedSection>
+        </Panel>
 
         <Panel title="Results" meta={history.length ? `${history.length} most recent` : undefined}>
           {history.length === 0 ? (

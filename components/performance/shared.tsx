@@ -15,6 +15,15 @@ import { StatusPill, type Status } from "@/components/ops";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
+/**
+ * A chosen option has to read as chosen in both themes: a chip inverts to the
+ * neutral primary (white on dark, near-black on light); a card gets a solid
+ * outline and a ring. A border tint alone was invisible.
+ */
+export const CHIP_SELECTED =
+  "border-primary bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground dark:hover:bg-primary/90";
+export const CARD_SELECTED = "border-foreground bg-elev-3 ring-2 ring-foreground/20";
+
 const RUN_TONE: Record<LoadTestRunStatus, Status> = {
   queued: "neutral",
   validating: "info",

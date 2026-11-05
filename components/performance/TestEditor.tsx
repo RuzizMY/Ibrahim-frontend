@@ -8,7 +8,6 @@
 // (`KVTable`) and the test's authentication is its `AuthEditor` — one request
 // editor in the product, not a second one that drifts.
 import { useMemo, useRef, useState } from "react";
-import dynamic from "next/dynamic";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, FileUp, Import, Loader2, Plus, Trash2, X } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
@@ -26,7 +25,6 @@ import { useServices } from "@/hooks/api/useObserve";
 import { useTraceOperations } from "@/hooks/api/useTelemetry";
 import { isApiError } from "@/lib/api/errors";
 import { areaStops, chartAxis, chartGrid, chartTooltip } from "@/lib/chart-theme";
-import { IBRAHIM_MONACO_THEME, defineIbrahimTheme } from "@/lib/monaco-theme";
 import type {
   LoadProfile,
   LoadTestAssertOp,
@@ -51,11 +49,11 @@ import type {
 } from "@/lib/api/endpoints/loadtests";
 import { ImportCollectionDialog } from "./ImportCollectionDialog";
 import { TargetApproval } from "./TargetsPanel";
+import { ScriptEditor } from "./ScriptEditor";
 import { AdvancedSection } from "@/components/apps/AdvancedSection";
 import { cn } from "@/lib/utils";
-import { GENERATED_VALUES, LOAD_PRESETS, blankStep, fmtDuration, newStepId, profilePeak, profileSeconds } from "./shared";
+import { CHIP_SELECTED, GENERATED_VALUES, LOAD_PRESETS, blankStep, fmtDuration, newStepId, profilePeak, profileSeconds } from "./shared";
 
-const Editor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
 
 export interface TestDraft {
   mode: LoadTestMode;
@@ -691,7 +689,7 @@ function LoadEditor({ load, onChange, maxVus, maxSeconds }: { load: LoadProfile;
               key={preset.id}
               variant="outline"
               size="sm"
-              className={on ? "h-7 border-primary bg-elev-3 text-xs text-foreground" : "h-7 text-xs"}
+              className={cn("h-7 text-xs", on && CHIP_SELECTED)}
               title={preset.hint}
               onClick={() => onChange(preset.build(Math.max(1, peak)))}
             >
@@ -1228,34 +1226,22 @@ export function TestEditor({
           <ThresholdEditor rows={definition.thresholds} onChange={(thresholds) => setDef({ thresholds })} browser={journey.steps.length > 0} />
         </>
       ) : (
-        <Panel title="Script" meta="k6 JavaScript">
-          <div className="h-[460px] overflow-hidden rounded-md border border-border">
-            <Editor
-              height="100%"
-              defaultLanguage="javascript"
-              theme={IBRAHIM_MONACO_THEME}
-              beforeMount={defineIbrahimTheme}
-              value={draft.script}
-              onChange={(next) => onChange({ ...draft, script: next ?? "" })}
-              options={{
-                minimap: { enabled: false },
-                fontSize: 13,
-                fontFamily: "var(--font-mono)",
-                scrollBeyondLastLine: false,
-                padding: { top: 12, bottom: 12 },
-                tabSize: 2,
-              }}
-            />
-          </div>
-          <p className="mt-2 text-xs text-fg-subtle">
-            Runs in an isolated container, never on the API server. The target is <code className="font-mono">__ENV.BASE_URL</code>.
-            {cap
-              ? ` Before any request is sent the script is inspected: more than ${cap.maxVus} users or ${fmtDuration(cap.maxDurationSeconds)} is refused, and requests are capped at ${cap.maxRps}/s.`
-              : ""}
-            {cap?.maxBrowserVus
-              ? ` A script that imports k6/browser runs in the image that has one, with at most ${cap.maxBrowserVus} browsers, on one load generator.`
-              : ""}
-          </p>
+        <Panel title="Script" meta="k6 JavaScript — what each visitor does, and how many">
+          <ScriptEditor
+            value={draft.script}
+            onChange={(script) => onChange({ ...draft, script })}
+            footer={
+              <p>
+                Runs in an isolated container, never on the API server.
+                {cap
+                  ? ` Before any request is sent the script is checked: more than ${cap.maxVus} visitors or ${fmtDuration(cap.maxDurationSeconds)} is refused, and requests are capped at ${cap.maxRps} a second.`
+                  : ""}
+                {cap?.maxBrowserVus
+                  ? ` A script that imports k6/browser runs in the image that has one, with at most ${cap.maxBrowserVus} browsers, on one test machine.`
+                  : ""}
+              </p>
+            }
+          />
         </Panel>
       )}
 
