@@ -24,6 +24,7 @@ import {
   Home,
   Rocket,
 } from "lucide-react";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
 interface TabGroup {
@@ -89,27 +90,21 @@ export function AppTabs({ appId }: { appId: string }) {
 
   return (
     <div className="space-y-2">
-      <nav className="app-type -mx-1 flex items-center gap-0.5 overflow-x-auto border-b border-border px-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-        {GROUPS.map((group) => {
-          const active = group === activeGroup;
-          const Icon = group.icon;
-          return (
-            <Link
-              key={group.label}
-              href={href(group.segments[0]!.segment)}
-              className={cn(
-                "relative -mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-[13px] font-medium transition-colors duration-200",
-                active
-                  ? "border-primary text-foreground"
-                  : "border-transparent text-fg-subtle hover:text-foreground",
-              )}
-            >
-              <Icon className={cn("size-4", active ? "text-foreground" : "text-fg-subtle")} />
-              {group.label}
-            </Link>
-          );
-        })}
-      </nav>
+      {/* Same segmented tabs as /apps — the value follows the route, each tab is a link. */}
+      <Tabs value={activeGroup.label}>
+        <TabsList>
+          {GROUPS.map((group) => {
+            const Icon = group.icon;
+            const to = href(group.segments[0]!.segment);
+            return (
+              <TabsTrigger key={group.label} value={group.label} nativeButton={false} render={<Link href={to} />}>
+                <Icon className="size-3.5" />
+                {group.label}
+              </TabsTrigger>
+            );
+          })}
+        </TabsList>
+      </Tabs>
 
       {/* Only a group with somewhere else to go gets a second row — a lone tab
           would render a row of one, which reads as a control that does nothing. */}

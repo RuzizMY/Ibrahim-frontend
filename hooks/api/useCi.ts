@@ -4,7 +4,7 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { CiExecutionsQuery, CiSettings, CiWindowQuery } from "@/lib/api/endpoints/ci";
+import type { CiExecutionsQuery, CiOpenCaseInput, CiSettings, CiWindowQuery } from "@/lib/api/endpoints/ci";
 import { queryKeys } from "./queryKeys";
 
 export function useCiSummary(q: CiWindowQuery) {
@@ -84,5 +84,55 @@ export function useCiRun(runId: string | null | undefined) {
     queryKey: queryKeys.ci("run", { runId }),
     queryFn: () => api.pipelines.runs.get(runId!),
     enabled: !!runId,
+  });
+}
+
+/** Open (or return the already-open) support case for a job, optionally sending it to a tracker. */
+export function useOpenCiJobCase() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ projectId, jobId, ...body }: CiOpenCaseInput & { projectId: string; jobId: string }) =>
+      api.ci.openJobCase(projectId, jobId, body),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["ci"] });
+      qc.invalidateQueries({ queryKey: ["support"] });
+    },
+  });
+}
+
+export function useCiPrComments() {
+  return useQuery({ queryKey: queryKeys.ci("pr-comments"), queryFn: () => api.ci.prComments() });
+}
+
+export function useCiProjectSettings(projectId: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.ci("project-settings", { projectId }),
+    queryFn: () => api.ci.projectSettings(projectId!),
+    enabled: !!projectId,
+  });
+}
+
+export function useUpdateCiProjectSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ projectId, prComments }: { projectId: string; prComments: boolean }) =>
+      api.ci.updateProjectSettings(projectId, { prComments }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["ci"] });
+    },
+  });
+}
+
+export function useCheckCiToken() {
+  return useMutation({ mutationFn: (projectId: string) => api.ci.checkToken(projectId) });
+}
+
+export function usePostCiPrComment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (runId: string) => api.ci.postPrComment(runId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["ci"] });
+    },
   });
 }

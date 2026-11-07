@@ -165,9 +165,32 @@ export interface LoadTestAlertQuery {
   window?: string;
 }
 
+/**
+ * docs/CI.md — a condition over CI health, computed by the same functions `/ci`
+ * draws with. `success-rate` in %, `failures` and `unhealthy-jobs` as counts,
+ * `p95-queue` in seconds, `duration-regression` as % against the previous
+ * window. A rate over a window with no runs is an evaluation error, never 0.
+ */
+export type CiAlertCheck = "success-rate" | "failures" | "unhealthy-jobs" | "p95-queue" | "duration-regression";
+export type CiAlertHealth = "broken" | "flaky" | "degraded" | "possible_flake";
+
+export interface CiAlertQuery {
+  kind: "ci";
+  check: CiAlertCheck;
+  /** the pipeline (an application's project); absent = every pipeline */
+  projectId?: string;
+  /** one job inside `projectId` */
+  jobId?: string;
+  branch?: string;
+  window?: string;
+  /** `unhealthy-jobs` only */
+  health?: CiAlertHealth[];
+}
+
 export type AlertQuery =
   | CompositeAlertQuery
   | LoadTestAlertQuery
+  | CiAlertQuery
   | AnalyticsAlertQuery
   | MetricAlertQuery
   | K8sAlertQuery

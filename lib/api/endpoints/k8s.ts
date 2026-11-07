@@ -1110,6 +1110,190 @@ export interface TrafficView {
   truncated: string[];
 }
 
+// ---- docs/KUBE.md phase 5 + data enhancements ------------------------------------
+
+export type EscalationChannel = "email" | "slack" | "teams" | "pagerduty" | "phone" | "other";
+export interface EscalationStep {
+  afterMinutes: number;
+  channel: EscalationChannel;
+  contact: string;
+}
+
+export interface OwnerRule {
+  id: string;
+  /** null = this namespace on every cluster */
+  clusterId: string | null;
+  namespace: string;
+  /** both null = the namespace default */
+  kind: string | null;
+  name: string | null;
+  team: string;
+  ownerUserId: string | null;
+  contact: string;
+  escalation: EscalationStep[];
+  runbookUrl: string | null;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type OwnerRuleInput = {
+  clusterId?: string | null;
+  namespace: string;
+  kind?: string | null;
+  name?: string | null;
+  team?: string;
+  ownerUserId?: string | null;
+  contact?: string;
+  escalation?: EscalationStep[];
+  runbookUrl?: string | null;
+  notes?: string;
+};
+
+export interface ResolvedOwner {
+  source: "workload" | "namespace" | "label";
+  ruleId: string | null;
+  anyCluster: boolean;
+  team: string | null;
+  ownerUserId: string | null;
+  contact: string | null;
+  escalation: EscalationStep[];
+  runbookUrl: string | null;
+}
+
+export interface DeploymentRef {
+  id: string;
+  version: string;
+  commitSha: string;
+  status: string;
+  releaseId: string | null;
+  finishedAt: string | null;
+  scan: { critical: number; high: number; medium: number; low: number } | null;
+}
+
+export interface WorkloadChange {
+  at: string;
+  source: "deployment" | "rollout" | "operation" | "autoscale" | "build";
+  text: string;
+  status?: string;
+}
+
+export interface WorkloadInsight {
+  key: string;
+  kind: string;
+  namespace: string;
+  name: string;
+  application: { id: string; name: string; slug: string; environment: string | null } | null;
+  owner: ResolvedOwner | null;
+  release: { current: DeploymentRef | null; previous: DeploymentRef | null } | null;
+  ci: { runId: string; number: number; status: string; commitSha: string | null; message: string | null; finishedAt: string | null } | null;
+  loadTest: {
+    runId: string;
+    testId: string;
+    testName: string;
+    status: string;
+    finishedAt: string | null;
+    thresholdsPassed: boolean | null;
+    p95Ms: number | null;
+    failedRatePct: number | null;
+  } | null;
+  security: { open: number; critical: number; high: number; medium: number; low: number } | null;
+  /** null = no trace matched (not "no traffic") */
+  traffic: {
+    windowMinutes: number;
+    requests: number;
+    requestsPerMinute: number;
+    errorRatePct: number | null;
+    p95Ms: number | null;
+    basis: "pods" | "application";
+  } | null;
+  logs: { errorLines: number; windowMinutes: number } | null;
+  changes: WorkloadChange[];
+}
+
+export interface WorkloadInsightsResponse {
+  clusterId: string;
+  namespace: string | null;
+  workloads: WorkloadInsight[];
+  unread: Array<{ what: string; error: string }>;
+  generatedAt: string;
+}
+
+export interface CostLine {
+  key: string;
+  hourly: number;
+  monthly: number;
+  cpuRequested: number;
+  memoryRequested: number;
+  pods: number;
+}
+
+export interface ClusterCost {
+  clusterId: string;
+  currency: string;
+  basis: {
+    prices: "rate" | "list_price" | "mixed" | "none";
+    allocation: string;
+    catalog: { source: string; fetchedAt: string } | null;
+  };
+  rate: CostRate | null;
+  totalMonthly: number;
+  allocatedMonthly: number;
+  idleMonthly: number;
+  pools: Array<{
+    pool: string;
+    nodes: number;
+    unpricedNodes: number;
+    hourly: number;
+    monthly: number;
+    allocatedMonthly: number;
+    idleMonthly: number;
+    idleShare: number | null;
+  }>;
+  namespaces: CostLine[];
+  workloads: Array<CostLine & { namespace: string; kind: string | null; name: string }>;
+  unpriced: Array<{ node: string; pool: string; reason: string }>;
+  podsUnpriced: number;
+  unread: Array<{ what: string; error: string }>;
+  podsTruncated: boolean;
+  generatedAt: string;
+}
+
+export interface CostRate {
+  costPerCoreHour: number;
+  costPerGibHour: number;
+  currency: string;
+}
+
+export interface ResourceForecast {
+  share: number | null;
+  slopePerDay: number | null;
+  daysToTight: number | null;
+  daysToFull: number | null;
+  r2: number | null;
+}
+
+export interface PoolForecast {
+  pool: string;
+  days: number;
+  nodes: number;
+  cpu: ResourceForecast;
+  memory: ResourceForecast;
+  limiting: "cpu" | "memory" | null;
+  confidence: "high" | "medium" | "low";
+  reason: string;
+  sentence: string;
+  podsPendingPeak: number;
+  history: Array<{ day: string; cpuShare: number | null; memoryShare: number | null }>;
+}
+
+export interface CapacityForecast {
+  clusterId: string;
+  windowDays: number;
+  pools: PoolForecast[];
+  generatedAt: string;
+}
+
 export interface TrafficTimelineEntry {
   at: string;
   source: "event" | "operation" | "deployment" | "alert";
@@ -1288,6 +1472,29 @@ export const k8s = {
 
   /** §13 + §12 preflight: pools from the nodes' own labels, requests vs allocatable, upgrade readiness. Live, read-only. */
   nodePools: (clusterId: string) => get<NodePoolsView>(`/k8s/clusters/${clusterId}/node-pools`),
+
+  // ---- docs/KUBE.md phase 5: insights · cost · forecast · ownership --------
+
+  /** Per workload: application, release, build, load test, security, traffic, owner, changes. */
+  workloadInsights: (clusterId: string, namespace?: string) =>
+    get<WorkloadInsightsResponse>(`/k8s/clusters/${clusterId}/workload-insights`, {
+      query: namespace ? { namespace } : undefined,
+    }),
+  cost: (clusterId: string) => get<ClusterCost>(`/k8s/clusters/${clusterId}/cost`),
+  costRate: {
+    get: (clusterId: string) => get<{ rate: CostRate | null }>(`/k8s/clusters/${clusterId}/cost-rate`),
+    set: (clusterId: string, body: CostRate) => put<{ rate: CostRate }>(`/k8s/clusters/${clusterId}/cost-rate`, { body }),
+    clear: (clusterId: string) => del<void>(`/k8s/clusters/${clusterId}/cost-rate`),
+  },
+  capacityForecast: (clusterId: string, days = 30) =>
+    get<CapacityForecast>(`/k8s/clusters/${clusterId}/capacity/forecast`, { query: { days } }),
+  ownerRules: {
+    list: (query?: { clusterId?: string; namespace?: string }) => get<{ items: OwnerRule[] }>("/k8s/owners", { query }),
+    create: (body: OwnerRuleInput) => post<OwnerRule>("/k8s/owners", { body }),
+    update: (id: string, body: Partial<Omit<OwnerRuleInput, "clusterId" | "namespace" | "kind" | "name">>) =>
+      patch<OwnerRule>(`/k8s/owners/${id}`, { body }),
+    remove: (id: string) => del<void>(`/k8s/owners/${id}`),
+  },
 
   // ---- §11 add-ons + blueprints -------------------------------------------
 

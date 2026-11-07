@@ -41,6 +41,10 @@ interface Props {
   onNavigate?: (row: { kind: string; namespace: string; name: string }) => void;
   /** open a pod-exec session against this object — wired by the cluster page */
   onOpenShell?: (target: { namespace: string; pod: string; container?: string }) => void;
+  /** open on this tab — an issue's "View logs" lands on the logs, not the events */
+  initialTab?: "containers" | "events" | "logs" | "yaml";
+  /** start the logs on the container that already exited (the crashloop case) */
+  previousLogs?: boolean;
 }
 
 const VERB_LABEL: Record<K8sVerb, string> = {
@@ -84,9 +88,21 @@ function ContainerRow({ container }: { container: PodContainerSummary }) {
   );
 }
 
-function LogsTab({ clusterId, namespace, pod, containers }: { clusterId: string; namespace: string; pod: string; containers: PodContainerSummary[] }) {
+function LogsTab({
+  clusterId,
+  namespace,
+  pod,
+  containers,
+  initialPrevious = false,
+}: {
+  clusterId: string;
+  namespace: string;
+  pod: string;
+  containers: PodContainerSummary[];
+  initialPrevious?: boolean;
+}) {
   const [container, setContainer] = useState<string>(containers[0]?.name ?? "");
-  const [previous, setPrevious] = useState(false);
+  const [previous, setPrevious] = useState(initialPrevious);
   const logs = useK8sLogs(clusterId, {
     namespace,
     pod,
@@ -143,7 +159,16 @@ function LogsTab({ clusterId, namespace, pod, containers }: { clusterId: string;
   );
 }
 
-export function ResourceDetailPanel({ clusterId, kind, namespace, name, onNavigate, onOpenShell }: Props) {
+export function ResourceDetailPanel({
+  clusterId,
+  kind,
+  namespace,
+  name,
+  onNavigate,
+  onOpenShell,
+  initialTab,
+  previousLogs,
+}: Props) {
   const [operation, setOperation] = useState<OperationTarget | null>(null);
   const [editing, setEditing] = useState<OpenObjectTarget | null>(null);
   // Ingress and Service have a form (§7 · §8); every kind has the YAML editor
@@ -266,7 +291,7 @@ export function ResourceDetailPanel({ clusterId, kind, namespace, name, onNaviga
               </div>
             )}
 
-            <Tabs defaultValue={isPod ? "containers" : "events"}>
+            <Tabs defaultValue={initialTab && (isPod || (initialTab !== "logs" && initialTab !== "containers")) ? initialTab : isPod ? "containers" : "events"}>
               <TabsList>
                 {isPod && <TabsTrigger value="containers">Containers</TabsTrigger>}
                 <TabsTrigger value="events">Events</TabsTrigger>
@@ -313,7 +338,13 @@ export function ResourceDetailPanel({ clusterId, kind, namespace, name, onNaviga
 
               {isPod && (
                 <TabsContent value="logs" className="pt-3">
-                  <LogsTab clusterId={clusterId} namespace={namespace} pod={name} containers={containers} />
+                  <LogsTab
+                    clusterId={clusterId}
+                    namespace={namespace}
+                    pod={name}
+                    containers={containers}
+                    initialPrevious={previousLogs ?? false}
+                  />
                 </TabsContent>
               )}
 

@@ -6,7 +6,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { GitBranch, Inbox, RotateCcw } from "lucide-react";
+import { GitBranch, Inbox, LifeBuoy, RotateCcw } from "lucide-react";
 import { toast } from "@/components/api/toast";
 import { EmptyState, LedgerCard, LedgerFilters, LedgerSearch, Notice, SortHead, ledgerRow, useSort } from "@/components/ops";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { useCiJobs, useSetCiPolicy } from "@/hooks/api/useCi";
 import { isApiError } from "@/lib/api";
 import type { CiJobRow, CiWindowQuery } from "@/lib/api/endpoints/ci";
 import { cn } from "@/lib/utils";
+import { JobActions } from "./JobActions";
 import { HEALTH_META, HealthChip, TrendDots, fmtCost, fmtMs, fmtPct, timeAgo } from "./shared";
 
 type SortKey = "job" | "executions" | "failureRate" | "flakyRate" | "median" | "p95" | "total" | "queue" | "health" | "last";
@@ -115,6 +116,15 @@ export function JobsTable({
                       <div className="flex items-center gap-1 text-xs text-muted-foreground">
                         <RotateCcw className="size-3" /> auto-retry ×{r.autoRetry.maxRetries}
                       </div>
+                    )}
+                    {r.openCase && (
+                      <Link
+                        href={`/support/cases/${r.openCase.id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline"
+                      >
+                        <LifeBuoy className="size-3" /> SUP-{r.openCase.number}
+                      </Link>
                     )}
                   </td>
                   {!scoped && (
@@ -229,6 +239,9 @@ export function JobDetail({ row, canWrite }: { row: CiJobRow; canWrite: boolean 
         >
           {enabled ? "Stop retrying automatically" : "Approve automatic retry"}
         </Button>
+      </div>
+      <div className="-mx-4">
+        <JobActions row={row} canWrite={canWrite} />
       </div>
     </div>
   );

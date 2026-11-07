@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { useCiAutoRetries, useCiPolicies, useCiSettings, useRemoveCiPolicy, useUpdateCiSettings } from "@/hooks/api/useCi";
 import { isApiError } from "@/lib/api";
 import type { CiWindowQuery } from "@/lib/api/endpoints/ci";
+import { PrCommentsPanel } from "./PrCommentsPanel";
 import { timeAgo } from "./shared";
 
 export function CiSettingsPanel({ q, isAdmin, canWrite }: { q: CiWindowQuery; isAdmin: boolean; canWrite: boolean }) {
@@ -132,6 +133,8 @@ export function CiSettingsPanel({ q, isAdmin, canWrite }: { q: CiWindowQuery; is
           )}
         </div>
       </Panel>
+
+      <PrCommentsPanel projectId={q.projectId} canWrite={canWrite} />
 
       <Panel title="Automatic retries in this window" className="lg:col-span-2">
         {(retries.data?.items.length ?? 0) === 0 ? (

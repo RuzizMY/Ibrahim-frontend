@@ -282,6 +282,11 @@ export const queryKeys = {
   // tables, so they are cheap to poll and stay useful while clusters are down.
   k8sSetup: (id: string) => wsKey("k8s-setup", id),
   k8sTraffic: (id: string, namespace?: string) => wsKey("k8s-traffic", id, namespace),
+  k8sWorkloadInsights: (id: string, namespace?: string) => wsKey("k8s-workload-insights", id, namespace),
+  k8sCost: (id: string) => wsKey("k8s-cost", id),
+  k8sCostRate: (id: string) => wsKey("k8s-cost-rate", id),
+  k8sForecast: (id: string, days?: number) => wsKey("k8s-forecast", id, days),
+  k8sOwnerRules: (args?: object) => wsKey("k8s-owner-rules", args),
   k8sTrafficTimeline: (id: string, args?: object) => wsKey("k8s-traffic-timeline", id, args),
   k8sHelmRepos: () => wsKey("k8s-helm-repos"),
   k8sHelmCharts: (repoId: string, q?: string) => wsKey("k8s-helm-charts", repoId, q),

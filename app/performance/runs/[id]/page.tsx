@@ -11,6 +11,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Check, ClipboardList, Flag, GitCompare, ListTree, Loader2, OctagonX, X } from "lucide-react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Frame, KpiRow, KpiTile, LiveIndicator, Notice, PageHeader, Panel, StatusPill } from "@/components/ops";
 import { toast } from "@/components/api/toast";
@@ -398,21 +399,15 @@ export default function PerformanceRunPage() {
             setTab("summary");
           }
           return (
-            <nav className="app-type -mx-1 flex items-center gap-0.5 overflow-x-auto border-b border-border px-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-              {sections.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setTab(s.id)}
-                  className={
-                    "relative -mb-px inline-flex shrink-0 items-center border-b-2 px-3 py-2.5 text-[13px] font-medium transition-colors duration-200 " +
-                    (activeTab === s.id ? "border-primary text-foreground" : "border-transparent text-fg-subtle hover:text-foreground")
-                  }
-                >
-                  {s.label}
-                </button>
-              ))}
-            </nav>
+            <Tabs value={activeTab} onValueChange={(v) => setTab(v as RunTab)}>
+              <TabsList>
+                {sections.map((s) => (
+                  <TabsTrigger key={s.id} value={s.id}>
+                    {s.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
           );
         })()}
 

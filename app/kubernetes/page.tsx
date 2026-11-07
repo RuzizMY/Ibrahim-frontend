@@ -1,483 +1,284 @@
 "use client";
 
-// Kubernetes fleet dashboard (PLAN_5 K0 · K3).
+// Kubernetes → Overview (docs/KUBE.md "New default").
 //
-// Every number on this page comes from the backend's cached health snapshots and
-// resource cache — the page never fans out to N API servers. That is what keeps
-// it honest at 100 clusters, and it is also why freshness is shown rather than
-// assumed: a stale cluster is called out instead of quietly averaged in.
+// Leads with a plain-language answer — is everything okay, and if not, what —
+// then four action-oriented sections: what needs attention, what is safe to
+// ship to, capacity, and what changed. The fleet half reads the backend's
+// health + resource cache (no cluster is contacted), and says how old that is;
+// the cluster in the scope bar, if any, adds the live diagnosis on top.
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Activity, Boxes, Columns3, Loader2, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
+import { CheckCircle2, CircleAlert, FileClock, Gauge, Plus, Rocket } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
-import { toast } from "@/components/api/toast";
-import { BulkActionBar } from "@/components/k8s/BulkActionBar";
 import { ConnectClusterDialog } from "@/components/k8s/ConnectClusterDialog";
-import { FleetIngressRoutes } from "@/components/k8s/FleetIngressRoutes";
+import { IssueList, UnreadNotice } from "@/components/k8s/Issues";
 import { K8sAlertRules } from "@/components/k8s/K8sAlertRules";
-import {
-  ClusterStatusBadge,
-  FrameTable,
-  Notice,
-  StatusBadge,
-  formatBytes,
-  relTime,
-  useWorkspaceSlug,
-} from "@/components/k8s/shared";
-import { Eyebrow, Frame, KpiRow, KpiTile, Meta, Panel, Pill } from "@/components/ops";
+import { useObjectActions } from "@/components/k8s/object-actions";
+import { PoolCapacity } from "@/components/k8s/PoolCapacity";
+import { CapacityForecastList } from "@/components/k8s/ClusterInsights";
+import { relTime, useWorkspaceSlug } from "@/components/k8s/shared";
+import { EmptyState, Eyebrow, Frame, Meta, Notice, Panel, StatusDot, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  useClusters,
-  useDeleteCluster,
-  useK8sFleet,
-  useProbeCluster,
-  useTestCluster,
-} from "@/hooks/api/useK8s";
-import { isApiError } from "@/lib/api";
-import type { Cluster, FleetSummary } from "@/lib/api/endpoints/k8s";
+import { operationLabel } from "@/components/k8s/OperationHistory";
+import { useClusterIssues, useClusters, useK8sFleet, useK8sOperations } from "@/hooks/api/useK8s";
+import type { Cluster, FleetSummary, NodePoolsView } from "@/lib/api/endpoints/k8s";
+import { useK8sScope } from "@/lib/k8s-scope";
+import { correlatedOperations, fleetIssues, headline, type K8sIssue } from "@/lib/k8s-workloads";
 
-/** Where the credential comes from — the one thing that is not obvious from the name. */
-function ConnectionBadge({ cluster }: { cluster: Cluster }) {
-  const label =
-    cluster.connectionMode === "deploy_target"
-      ? "adopted"
-      : cluster.connectionMode === "cloud_eks"
-        ? "eks · iam"
-        : cluster.connectionMode === "cloud_doks"
-          ? "doks · token"
-          : "kubeconfig";
-  return <Pill className="px-2 py-0 text-[11px]">{label}</Pill>;
-}
 
-/** A distribution bar: proportion first, exact counts on hover. */
-function Distribution({
-  rows,
-  emptyText,
-}: {
-  rows: Array<{ key: string; count: number }>;
-  emptyText: string;
-}) {
-  const total = rows.reduce((n, r) => n + r.count, 0);
-  if (total === 0) return <p className="text-xs text-fg-subtle">{emptyText}</p>;
+function SectionTitle({ icon, children, meta }: { icon: React.ReactNode; children: React.ReactNode; meta?: React.ReactNode }) {
   return (
-    <div className="space-y-2.5">
-      {rows.map((row) => (
-        <div key={row.key} title={`${row.key}: ${row.count}`}>
-          <div className="flex items-baseline justify-between gap-2 text-xs">
-            <span className="truncate text-muted-foreground">{row.key}</span>
-            <span className="tabular-nums text-[11px] text-fg-subtle">{row.count}</span>
-          </div>
-          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-elev-3">
-            <div
-              className="h-full rounded-full bg-primary/70 transition-[width] duration-700 ease-out-expo"
-              style={{ width: `${Math.max(3, (row.count / total) * 100)}%` }}
-            />
-          </div>
-        </div>
-      ))}
+    <div className="mb-2 flex items-center gap-2 [&_svg]:size-3.5 [&_svg]:text-fg-subtle">
+      {icon}
+      <h2 className="text-[13px] font-semibold text-foreground">{children}</h2>
+      {meta && <span className="ml-auto text-[11px] text-fg-subtle">{meta}</span>}
     </div>
   );
 }
 
-/** The two conditions that make the rest of the page less trustworthy, stated up front. */
-function FreshnessNotice({ fleet }: { fleet: FleetSummary }) {
-  const stale = fleet.clusters.stale;
-  const skew = fleet.versionSkew;
-  if (stale.length === 0 && skew.length === 0) return null;
-  return (
-    <div className="space-y-1.5">
-      {stale.length > 0 && (
-        <Notice>
-          <span className="font-medium">
-            {stale.length} cluster{stale.length === 1 ? "" : "s"} not probed recently
-          </span>{" "}
-          <span className="text-muted-foreground">
-            — their numbers below are the last ones we got: {stale.map((c) => c.name).join(", ")}
-          </span>
-        </Notice>
-      )}
-      {skew.length > 0 && (
-        <Notice>
-          <span className="font-medium">Kubelet version skew</span>{" "}
-          <span className="text-muted-foreground">
-            — {skew.map((c) => `${c.name} (${c.versions.join(", ")})`).join("; ")}
-          </span>
-        </Notice>
-      )}
-    </div>
-  );
+/** Per cluster: can a change go out now, and if not, why not. */
+function readiness(cluster: Cluster, fleet: FleetSummary | undefined): { status: Status; text: string } {
+  const stale = fleet?.clusters.stale.some((s) => s.id === cluster.id);
+  const broken = fleet?.problems.byCluster.find((b) => b.clusterId === cluster.id)?.objects ?? 0;
+  if (cluster.status === "error") return { status: "error", text: "unreachable — fix the connection before shipping" };
+  if (stale) return { status: "warn", text: "not reporting recently — its health is unknown" };
+  if (broken > 0) return { status: "warn", text: `${broken} unhealthy object${broken === 1 ? "" : "s"} — resolve before shipping` };
+  if (cluster.health && cluster.health.nodeNotReady > 0) return { status: "warn", text: `${cluster.health.nodeNotReady} machine(s) not ready` };
+  if (cluster.status === "connected") return { status: "ok", text: "healthy — safe to ship" };
+  return { status: "neutral", text: "not probed yet" };
 }
 
-export default function KubernetesPage() {
+export default function KubernetesOverviewPage() {
   const router = useRouter();
   const workspaceSlug = useWorkspaceSlug();
+  const { clusterId, namespace } = useK8sScope();
   const [connectOpen, setConnectOpen] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string[]>([]);
 
   const clusters = useClusters();
   const fleet = useK8sFleet();
-  const test = useTestCluster();
-  const probe = useProbeCluster();
-  const remove = useDeleteCluster();
+  const operations = useK8sOperations({ ...(clusterId ? { clusterId } : {}), limit: 12 });
+  const live = useClusterIssues(clusterId, namespace || undefined);
+  const actions = useObjectActions(clusterId);
 
   const items = useMemo(() => clusters.data?.items ?? [], [clusters.data]);
-  const summary = fleet.data;
+  const scoped = items.find((c) => c.id === clusterId) ?? null;
+  const names = useMemo(() => new Map(items.map((c) => [c.id, c.name])), [items]);
 
-  const toggle = (id: string) =>
-    setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  const allSelected = items.length > 0 && selected.length === items.length;
+  // the scoped cluster's live issues replace its cached ones — never both
+  const issues = useMemo<K8sIssue[]>(() => {
+    const cached = fleetIssues(fleet.data).filter((i) => !scoped || i.clusterId !== scoped.id);
+    const own = scoped ? live.issues.map((i) => ({ ...i, clusterId: scoped.id, clusterName: scoped.name })) : [];
+    return [...own, ...cached];
+  }, [fleet.data, live.issues, scoped]);
 
-  const runTest = async (cluster: Cluster) => {
-    setBusyId(cluster.id);
-    try {
-      const res = await test.mutateAsync(cluster.id);
-      if (res.ok) toast.success(res.message);
-      else toast.error(res.message);
-    } finally {
-      setBusyId(null);
+  const head = headline(issues);
+  const freshest = fleet.data?.cache.newestSeenAt ?? items.map((c) => c.lastSeenAt).filter(Boolean).sort().at(-1) ?? null;
+
+  // a change that landed shortly before an object on it went bad — correlation, said as such
+  const correlated = useMemo(() => correlatedOperations(operations.data?.items ?? [], issues), [issues, operations.data]);
+
+  const onIssueAction = (issue: K8sIssue, action: Parameters<typeof actions.runIssueAction>[0]) => {
+    if (issue.clusterId && issue.clusterId !== clusterId) {
+      router.push(`/kubernetes/clusters/${issue.clusterId}?view=issues`);
+      return;
     }
+    actions.runIssueAction(action);
   };
 
-  const runProbe = async (cluster: Cluster) => {
-    setBusyId(cluster.id);
-    try {
-      await probe.mutateAsync(cluster.id);
-    } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Probe failed");
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const runDelete = async (cluster: Cluster) => {
-    // deleting the cluster never touches an adopted deploy target's credential —
-    // say so, because the two look like the same thing from here
-    const extra = cluster.deployTargetId
-      ? "\n\nThe linked deploy target and its kubeconfig are left untouched."
-      : "";
-    if (!window.confirm(`Remove ${cluster.name} from the registry?${extra}`)) return;
-    try {
-      await remove.mutateAsync(cluster.id);
-      setSelected((prev) => prev.filter((id) => id !== cluster.id));
-      toast.success(`Removed ${cluster.name}`);
-    } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Delete failed");
-    }
-  };
-
-  const clusterStatus = summary
-    ? summary.clusters.error > 0
-      ? "error"
-      : summary.clusters.degraded > 0
-        ? "warn"
-        : "ok"
-    : "neutral";
-  const nodeStatus = summary ? (summary.nodes.notReady > 0 ? "warn" : "ok") : "neutral";
-  const podStatus = summary ? (summary.pods.failed > 0 ? "error" : summary.pods.pending > 0 ? "warn" : "ok") : "neutral";
+  if (clusters.data && items.length === 0) {
+    return (
+      <div className="@container w-full space-y-5 p-3 sm:p-4">
+        <EmptyState
+          title="No clusters connected yet"
+          description="Connect a cluster — a kubeconfig, an adopted deploy target, or one from a cloud account — and this page will tell you whether it is healthy, safe to ship to, and has room."
+          action={
+            <Button className="cta" onClick={() => setConnectOpen(true)}>
+              <Plus className="mr-2 size-4" />
+              Connect cluster
+            </Button>
+          }
+        />
+        <ConnectClusterDialog
+          open={connectOpen}
+          onOpenChange={setConnectOpen}
+          onCreated={(id) => router.push(`/kubernetes/clusters/${id}`)}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
-        <div className="min-w-0">
-          <Eyebrow>platform · kubernetes</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Kubernetes</h1>
-          <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
-            Every cluster this workspace manages. Read from the platform&apos;s own health and resource cache — no
-            cluster is contacted to render this page.
-          </p>
+      <div className="pb-1">
+        <Eyebrow>kubernetes · overview</Eyebrow>
+        <div className="mt-1.5 flex items-center gap-2.5">
+          {head.tone === "ok" ? (
+            <CheckCircle2 className="size-5 text-ok" />
+          ) : (
+            <CircleAlert className={head.tone === "error" ? "size-5 text-error" : "size-5 text-warn"} />
+          )}
+          <h1 className="text-2xl font-semibold tracking-tight">{fleet.isLoading ? "Checking Kubernetes…" : head.title}</h1>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" render={<Link href="/kubernetes/search" />}>
-            <Search className="mr-2 size-4" />
-            Search
-          </Button>
-          <Button
-            variant="outline"
-            disabled={selected.length < 2}
-            title={selected.length < 2 ? "Select at least two clusters" : undefined}
-            onClick={() => router.push(`/kubernetes/compare?${selected.map((id) => `clusterId=${id}`).join("&")}`)}
-          >
-            <Columns3 className="mr-2 size-4" />
-            Compare
-          </Button>
-          {/* the one brand CTA on this screen */}
-          <Button className="cta" onClick={() => setConnectOpen(true)}>
-            <Plus className="mr-2 size-4" />
-            Connect cluster
-          </Button>
+        <p className="mt-1 max-w-3xl text-[13px] text-muted-foreground">
+          {fleet.isLoading ? "Reading the latest health of every cluster." : head.sentence}{" "}
+          <span className="text-fg-subtle">
+            Last data refresh: {freshest ? `${relTime(freshest)} ago` : "never"}
+            {scoped ? ` · ${scoped.name} read live` : ""}.
+          </span>
+        </p>
+      </div>
+
+      {scoped && <UnreadNotice unread={live.unread} />}
+
+      <div className="grid gap-3 xl:grid-cols-[3fr_2fr]">
+        <Frame
+          crumbs={[workspaceSlug, "kubernetes", "needs attention"]}
+          right={<Meta parts={[`${issues.length} issue${issues.length === 1 ? "" : "s"}`, scoped ? `${scoped.name} live · others cached` : "from the cache"]} />}
+        >
+          <QueryState isLoading={fleet.isLoading || (Boolean(scoped) && live.isLoading)} isError={fleet.isError} error={fleet.error}>
+            <IssueList
+              issues={issues}
+              limit={8}
+              onAction={onIssueAction}
+              prefix={(i) => (i.clusterName && items.length > 1 ? <span className="text-fg-subtle">{i.clusterName} · </span> : null)}
+            />
+          </QueryState>
+        </Frame>
+
+        <div className="space-y-3">
+          <Panel>
+            <SectionTitle icon={<Rocket />} meta="per cluster">
+              Safe to ship
+            </SectionTitle>
+            <div className="space-y-1.5">
+              {items.slice(0, 8).map((c) => {
+                const r = readiness(c, fleet.data);
+                return (
+                  <Link
+                    key={c.id}
+                    href={`/kubernetes/clusters/${c.id}`}
+                    className="flex items-start gap-2 rounded-md px-1 py-1 text-xs hover:bg-muted/40"
+                  >
+                    <StatusDot status={r.status} className="mt-1" />
+                    <span className="min-w-0">
+                      <span className="text-foreground">{c.name}</span>
+                      {(c.labels.environment ?? c.labels.env) && (
+                        <span className="text-fg-subtle"> · {c.labels.environment ?? c.labels.env}</span>
+                      )}
+                      <span className="block text-muted-foreground">{r.text}</span>
+                    </span>
+                  </Link>
+                );
+              })}
+              {items.length > 8 && (
+                <Link href="/kubernetes/infrastructure" className="block px-1 text-[11px] text-fg-subtle hover:text-foreground">
+                  All {items.length} clusters →
+                </Link>
+              )}
+            </div>
+          </Panel>
+
+          <Panel>
+            <SectionTitle icon={<Gauge />} meta={scoped ? `${scoped.name} · live` : "fleet · cached"}>
+              Capacity
+            </SectionTitle>
+            <CapacitySection fleet={fleet.data} pools={scoped ? live.pools : undefined} pendingIssues={live.issues.filter((i) => i.category === "capacity").length} />
+            {scoped && (
+              <div className="mt-3 border-t border-border pt-3">
+                <p className="mb-1.5 text-[11px] text-fg-subtle">Where it is heading</p>
+                <CapacityForecastList clusterId={scoped.id} compact />
+              </div>
+            )}
+          </Panel>
         </div>
       </div>
 
-      <KpiRow className="lg:grid-cols-5">
-        <KpiTile
-          label="Clusters"
-          status={clusterStatus}
-          value={summary?.clusters.total ?? items.length}
-          hint={
-            summary
-              ? `${summary.clusters.connected} healthy · ${summary.clusters.degraded} degraded · ${summary.clusters.error} error`
-              : undefined
-          }
-        />
-        <KpiTile
-          label="Nodes"
-          status={nodeStatus}
-          value={summary?.nodes.total ?? 0}
-          hint={summary ? `${summary.nodes.ready} ready · ${summary.nodes.notReady} not ready` : undefined}
-        />
-        <KpiTile
-          label="Pods"
-          status={podStatus}
-          value={summary?.pods.total ?? 0}
-          hint={summary ? `${summary.pods.pending} pending · ${summary.pods.failed} failed` : undefined}
-        />
-        <KpiTile
-          label="Capacity"
-          value={Math.round(summary?.capacity.cpuCores ?? 0)}
-          unit="cores"
-          hint={formatBytes(summary?.capacity.memoryBytes)}
-        />
-        <KpiTile
-          label="Indexed objects"
-          value={summary?.cache.objects ?? 0}
-          hint={summary?.cache.newestSeenAt ? `synced ${relTime(summary.cache.newestSeenAt)} ago` : "never synced"}
-        />
-      </KpiRow>
-
-      {summary && <FreshnessNotice fleet={summary} />}
-
-      <BulkActionBar selected={selected} onClear={() => setSelected([])} totalVisible={items.length} />
-
       <Frame
-        crumbs={[workspaceSlug, "kubernetes", "clusters"]}
-        right={<Meta parts={[`${items.length} cluster${items.length === 1 ? "" : "s"}`, selected.length ? `${selected.length} selected` : null]} />}
-      >
-        <p className="text-[13px] text-muted-foreground">
-          Health is refreshed on a backend schedule; Probe re-runs it now. Tick clusters to act on several at once.
-        </p>
-        <QueryState
-          isLoading={clusters.isLoading}
-          isError={clusters.isError}
-          error={clusters.error}
-          isEmpty={items.length === 0}
-          emptyIcon={Boxes}
-          emptyTitle="No clusters connected"
-          emptyText="Adopt a Kubernetes deploy target, paste a kubeconfig, or import one from a cloud account."
-        >
-          <FrameTable>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-8 pl-4">
-                    <input
-                      type="checkbox"
-                      aria-label="Select every cluster"
-                      className="accent-primary"
-                      checked={allSelected}
-                      onChange={() => setSelected(allSelected ? [] : items.map((c) => c.id))}
-                    />
-                  </TableHead>
-                  <TableHead>name</TableHead>
-                  <TableHead>status</TableHead>
-                  <TableHead>version</TableHead>
-                  <TableHead className="text-right">nodes</TableHead>
-                  <TableHead className="text-right">pods</TableHead>
-                  <TableHead>provider</TableHead>
-                  <TableHead>source</TableHead>
-                  <TableHead>last seen</TableHead>
-                  <TableHead className="pr-4 text-right">actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((cluster) => (
-                  <TableRow
-                    key={cluster.id}
-                    className="cursor-pointer"
-                    onClick={() => router.push(`/kubernetes/clusters/${cluster.id}`)}
-                  >
-                    <TableCell className="pl-4" onClick={(e) => e.stopPropagation()}>
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${cluster.name}`}
-                        className="accent-primary"
-                        checked={selected.includes(cluster.id)}
-                        onChange={() => toggle(cluster.id)}
-                      />
-                    </TableCell>
-                    <TableCell className="text-xs">
-                      <Link href={`/kubernetes/clusters/${cluster.id}`} className="text-foreground hover:text-primary">
-                        {cluster.name}
-                      </Link>
-                      {cluster.lastError && (
-                        <p className="max-w-xs truncate text-[11px] text-error" title={cluster.lastError}>
-                          {cluster.lastError}
-                        </p>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <ClusterStatusBadge status={cluster.status} fixed />
-                    </TableCell>
-                    <TableCell className="tabular-nums text-xs text-muted-foreground">{cluster.version ?? "—"}</TableCell>
-                    <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
-                      {cluster.health ? `${cluster.health.nodeReady}/${cluster.health.nodeCount}` : "—"}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
-                      {cluster.health?.podCount ?? "—"}
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {cluster.provider}
-                      {cluster.region ? <span className="text-fg-subtle"> · {cluster.region}</span> : ""}
-                    </TableCell>
-                    <TableCell>
-                      <ConnectionBadge cluster={cluster} />
-                    </TableCell>
-                    <TableCell className="tabular-nums text-[11px] text-fg-subtle">
-                      {cluster.lastSeenAt ? `${relTime(cluster.lastSeenAt)} ago` : "never"}
-                    </TableCell>
-                    <TableCell className="pr-4 text-right" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex justify-end gap-0.5">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={busyId === cluster.id}
-                          onClick={() => runTest(cluster)}
-                        >
-                          Test
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          disabled={busyId === cluster.id}
-                          onClick={() => runProbe(cluster)}
-                          title="Probe now"
-                        >
-                          {busyId === cluster.id ? (
-                            <Loader2 className="size-3.5 animate-spin" />
-                          ) : (
-                            <RefreshCw className="size-3.5" />
-                          )}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          className="hover:bg-error/12 hover:text-error"
-                          onClick={() => runDelete(cluster)}
-                          title="Remove from registry"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </FrameTable>
-        </QueryState>
-      </Frame>
-
-      <FleetIngressRoutes />
-
-      <Frame crumbs={[workspaceSlug, "kubernetes", "fleet"]} right={<Meta parts={["from the resource cache"]} />}>
-        <div className="grid gap-3 lg:grid-cols-3">
-          <Panel title="Version distribution" meta="server version per cluster">
-            <Distribution
-              rows={(summary?.versions ?? []).map((v) => ({ key: v.version, count: v.clusters }))}
-              emptyText="No clusters registered."
-            />
-          </Panel>
-          <Panel title="Providers" meta="provider · distribution">
-            <Distribution
-              rows={(summary?.providers ?? []).map((p) => ({
-                key: `${p.provider} · ${p.distribution}`,
-                count: p.clusters,
-              }))}
-              emptyText="No clusters registered."
-            />
-          </Panel>
-          <Panel title="Cache coverage" meta="what search can find">
-            <Distribution
-              rows={(summary?.cache.kinds ?? []).slice(0, 6).map((k) => ({ key: k.kind, count: k.objects }))}
-              emptyText="Nothing indexed yet — the cache syncs on a backend schedule."
-            />
-          </Panel>
-        </div>
-      </Frame>
-
-      <Frame
-        crumbs={[workspaceSlug, "kubernetes", "unhealthy objects"]}
+        crumbs={[workspaceSlug, "kubernetes", "recent changes"]}
         right={
-          <Meta
-            parts={[summary?.problems.total ? `${summary.problems.total} across the fleet` : null, "newest first"]}
-          />
+          <Link href="/kubernetes/changes" className="text-[11px] text-fg-subtle hover:text-foreground">
+            Change history →
+          </Link>
         }
       >
-        <p className="text-[13px] text-muted-foreground">Objects the last cache sync found in a broken state.</p>
         <QueryState
-          isLoading={fleet.isLoading}
-          isError={fleet.isError}
-          error={fleet.error}
-          isEmpty={(summary?.problems.items.length ?? 0) === 0}
-          emptyIcon={Activity}
-          emptyTitle="Nothing broken in the cache"
-          emptyText="Every indexed object was in a healthy state at the last sync."
+          isLoading={operations.isLoading}
+          isError={operations.isError}
+          error={operations.error}
+          isEmpty={(operations.data?.items.length ?? 0) === 0}
+          emptyIcon={FileClock}
+          emptyTitle="No changes recorded"
+          emptyText="Restarts, scaling, rollbacks and applied configuration land here as they run."
         >
-          <FrameTable>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="pl-4">cluster</TableHead>
-                  <TableHead>kind</TableHead>
-                  <TableHead>namespace</TableHead>
-                  <TableHead>name</TableHead>
-                  <TableHead>status</TableHead>
-                  <TableHead className="pr-4 text-right">seen</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {(summary?.problems.items ?? []).slice(0, 25).map((p) => (
-                  <TableRow key={`${p.clusterId}-${p.kind}-${p.namespace}-${p.name}`}>
-                    <TableCell className="pl-4 text-xs">
-                      <Link href={`/kubernetes/clusters/${p.clusterId}`} className="text-foreground hover:text-primary">
-                        {p.clusterName}
-                      </Link>
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{p.kind}</TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{p.namespace || "—"}</TableCell>
-                    <TableCell className="text-xs text-foreground">{p.name}</TableCell>
-                    <TableCell>
-                      <StatusBadge status={p.status} fixed />
-                    </TableCell>
-                    <TableCell className="pr-4 text-right tabular-nums text-[11px] text-fg-subtle">
-                      {relTime(p.seenAt)} ago
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </FrameTable>
+          <div className="divide-y divide-border">
+            {(operations.data?.items ?? []).map((op) => (
+              <div key={op.id} className="flex items-start gap-2.5 py-2 text-xs">
+                <StatusDot status={op.status === "ok" ? "ok" : "error"} className="mt-1" />
+                <span className="min-w-0 flex-1">
+                  <span className="text-foreground">
+                    {operationLabel(op.verb)} · {op.name}
+                  </span>
+                  <span className="text-fg-subtle">
+                    {" "}
+                    in {names.get(op.clusterId) ?? "a cluster"}
+                    {op.namespace ? ` / ${op.namespace}` : ""}
+                  </span>
+                  {op.status === "failed" && op.error && <span className="block truncate text-error">{op.error}</span>}
+                  {correlated.has(op.id) && (
+                    <span className="block text-warn">Happened shortly before this object became unhealthy.</span>
+                  )}
+                </span>
+                <span className="shrink-0 tabular-nums text-[11px] text-fg-subtle">
+                  {relTime(op.createdAt)} ago · {op.actorType}
+                </span>
+              </div>
+            ))}
+          </div>
         </QueryState>
       </Frame>
 
-      <K8sAlertRules clusters={items} />
+      {!scoped && items.length > 0 && (
+        <Notice tone="info">
+          Pick a cluster in the scope bar above to add its live diagnosis — causes, recent rollouts and recommended actions —
+          to this page.
+        </Notice>
+      )}
 
-      <ConnectClusterDialog
-        open={connectOpen}
-        onOpenChange={setConnectOpen}
-        onCreated={(id) => router.push(`/kubernetes/clusters/${id}`)}
-      />
+      <K8sAlertRules clusters={items} />
+      {actions.dialogs}
+    </div>
+  );
+}
+
+function CapacitySection({
+  fleet,
+  pools,
+  pendingIssues,
+}: {
+  fleet: FleetSummary | undefined;
+  pools: NodePoolsView | undefined;
+  pendingIssues: number;
+}) {
+  if (pools) return <PoolCapacity pools={pools} waiting={pendingIssues} />;
+  if (!fleet) return <p className="text-xs text-fg-subtle">Loading…</p>;
+  const { cpuCores, cpuAllocatableCores, memoryAllocatableBytes } = fleet.capacity;
+  return (
+    <div className="space-y-1.5 text-xs">
+      <p className="text-foreground">
+        {Math.round(cpuAllocatableCores || cpuCores)} cores ·{" "}
+        {memoryAllocatableBytes ? `${Math.round(memoryAllocatableBytes / 1024 ** 3)} GiB` : "—"} across {fleet.nodes.total} machines
+      </p>
+      <p className={fleet.pods.pending > 0 ? "text-warn" : "text-muted-foreground"}>
+        {fleet.pods.pending > 0
+          ? `${fleet.pods.pending} pod${fleet.pods.pending === 1 ? " is" : "s are"} waiting to start — some may not fit.`
+          : "Nothing is waiting for room."}
+      </p>
+      {fleet.nodes.notReady > 0 && <p className="text-error">{fleet.nodes.notReady} machine(s) not ready.</p>}
+      <p className="text-[11px] text-fg-subtle">Pick a cluster for per-pool allocation.</p>
     </div>
   );
 }

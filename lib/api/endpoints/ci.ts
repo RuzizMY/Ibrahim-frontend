@@ -1,7 +1,7 @@
 // docs/CI.md — CI health. Computed by the backend from pipeline runs + test
 // reports on read; the only stored state is the cost rate and which jobs a
 // person approved for automatic retry.
-import { del, get, put } from "../client";
+import { del, get, post, put } from "../client";
 
 export interface CiWindowQuery {
   from?: string;
@@ -88,6 +88,14 @@ export interface CiJobRow extends CiProjectRef {
   lastStatus: CiExecStatus | null;
   estimatedCost: number | null;
   autoRetry: { enabled: boolean; maxRetries: number } | null;
+  /** the open support case for this job, opened from CI health — one at a time */
+  openCase: CiCaseRef | null;
+}
+
+export interface CiCaseRef {
+  id: string;
+  number: number;
+  status: string;
 }
 
 export type CiExecStatus = "success" | "error" | "canceled";
@@ -228,6 +236,56 @@ export interface CiAutoRetry extends CiProjectRef {
   createdAt: string;
 }
 
+/** The one comment kept on a pull request; a failed post carries the provider's reason. */
+export interface CiPrComment {
+  id: string;
+  projectId: string;
+  prNumber: number;
+  prUrl: string | null;
+  commentId: string | null;
+  commentUrl: string | null;
+  lastRunId: string;
+  lastRunNumber: number;
+  lastSha: string | null;
+  status: "posted" | "failed";
+  /** permission = the token can read the repo but not write to it */
+  errorKind: "permission" | "provider" | null;
+  error: string | null;
+  updatedAt: string;
+}
+
+export interface CiProjectSettings {
+  projectId: string;
+  /** on unless somebody turned it off for this pipeline */
+  prComments: boolean;
+  provider: string | null;
+  permissionHint: string | null;
+  recentComments: CiPrComment[];
+}
+
+export interface CiTokenCheck {
+  /** unknown = the provider does not list a token's permissions; the first post is the real check */
+  verdict: "ok" | "missing" | "unknown" | "error";
+  login: string | null;
+  scopes: string[];
+  hint: string | null;
+  error?: string;
+}
+
+export interface CiOpenCaseInput {
+  note?: string;
+  windowDays?: number;
+  tracker?: { connectorId: string; target?: Record<string, unknown> };
+}
+
+export interface CiOpenCaseResult {
+  case: CiCaseRef;
+  created: boolean;
+  tracker: { link: { key?: string | null; url?: string | null }; reused: boolean } | null;
+  /** the case was opened; only the tracker record was refused */
+  trackerError: string | null;
+}
+
 export const ci = {
   summary: (q: CiWindowQuery) => get<CiSummary>("/ci/summary", { query: q }),
   jobs: (q: CiWindowQuery) => get<{ items: CiJobRow[]; currency: string; truncated: boolean }>("/ci/jobs", { query: q }),
@@ -249,4 +307,16 @@ export const ci = {
   removePolicy: (projectId: string, jobId: string) =>
     del<void>(`/ci/policies/${projectId}/${encodeURIComponent(jobId)}`),
   autoRetries: (q: CiWindowQuery) => get<{ items: CiAutoRetry[] }>("/ci/auto-retries", { query: q }),
+  openJobCase: (projectId: string, jobId: string, body: CiOpenCaseInput) =>
+    post<CiOpenCaseResult>(`/ci/jobs/${projectId}/${encodeURIComponent(jobId)}/case`, { body }),
+  projectSettings: (projectId: string) => get<CiProjectSettings>(`/ci/projects/${projectId}/settings`),
+  updateProjectSettings: (projectId: string, body: { prComments: boolean }) =>
+    put<{ projectId: string; prComments: boolean }>(`/ci/projects/${projectId}/settings`, { body }),
+  prComments: () =>
+    get<{ items: (CiPrComment & CiProjectRef & { provider: string | null; permissionHint: string | null })[]; disabledProjects: string[] }>(
+      "/ci/pr-comments",
+    ),
+  checkToken: (projectId: string) => post<CiTokenCheck>(`/ci/projects/${projectId}/pr-comments/check`),
+  postPrComment: (runId: string) =>
+    post<{ outcome: "posted" | "failed" | "skipped"; reason?: string }>(`/ci/runs/${runId}/pr-comment`),
 };

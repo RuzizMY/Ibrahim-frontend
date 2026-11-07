@@ -23,7 +23,9 @@ import {
   ShieldCheck,
   Wrench,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
 interface Tab {
@@ -59,12 +61,6 @@ const ADVANCED: Array<{ href: string; label: string; hint: string; icon: typeof 
   { href: "/security/settings", label: "Settings", hint: "Engines and production access", icon: Settings2 },
 ];
 
-const tabClass = (active: boolean) =>
-  cn(
-    "relative -mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-[13px] font-medium transition-colors duration-200",
-    active ? "border-primary text-foreground" : "border-transparent text-fg-subtle hover:text-foreground",
-  );
-
 export function SecurityTabs() {
   const pathname = usePathname();
   const router = useRouter();
@@ -73,20 +69,26 @@ export function SecurityTabs() {
 
   return (
     <div className="space-y-2">
-      <nav className="app-type -mx-1 flex items-center gap-0.5 overflow-x-auto border-b border-border px-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-        {TABS.map((tab) => {
-          const active = tab === current;
-          const Icon = tab.icon;
-          return (
-            <Link key={tab.href} href={tab.href} className={tabClass(active)}>
-              <Icon className={cn("size-4", active ? "text-foreground" : "text-fg-subtle")} />
-              {tab.label}
-            </Link>
-          );
-        })}
+      <div className="flex flex-wrap items-center gap-2">
+        {/* Same segmented tabs as /apps — the value follows the route, each tab is a link. */}
+        <Tabs value={current?.href ?? null}>
+          <TabsList>
+            {TABS.map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <TabsTrigger key={tab.href} value={tab.href} nativeButton={false} render={<Link href={tab.href} />}>
+                  <Icon className="size-3.5" />
+                  {tab.label}
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
+        </Tabs>
         <DropdownMenu>
-          <DropdownMenuTrigger className={cn(tabClass(!!advanced), "ml-auto outline-none")}>
-            <Wrench className={cn("size-4", advanced ? "text-foreground" : "text-fg-subtle")} />
+          <DropdownMenuTrigger
+            render={<Button variant={advanced ? "secondary" : "outline"} size="sm" className="ml-auto" />}
+          >
+            <Wrench className="size-3.5" />
             {advanced ? advanced.label : "Advanced tools"}
             <ChevronDown className="size-3.5 text-fg-subtle" />
           </DropdownMenuTrigger>
@@ -105,7 +107,7 @@ export function SecurityTabs() {
             })}
           </DropdownMenuContent>
         </DropdownMenu>
-      </nav>
+      </div>
       {current?.children && (
         <div className="flex items-center gap-1">
           {current.children.map((child) => {

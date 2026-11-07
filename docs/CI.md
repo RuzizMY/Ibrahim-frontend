@@ -134,7 +134,79 @@ and the per-commit cap (1–3) is not used up. Each retry writes a `ci_auto_retr
 sentence and a `BuildAutoRetried` timeline event; the build summary shows it.
 
 PR/commit summaries: `GET /ci/runs/:runId/summary` — shown in the build panel on `/apps/[id]/pipeline`
-and in the execution drawer. Posting it as a PR comment on the git provider is **not** built yet.
+and in the execution drawer, and posted on the pull request (below).
 
-Not built: multi-CI-provider ingest (GitHub Actions / Jenkins / Buildkite), CI issue tracking / external
-sync, alert rules on CI health, posting summaries to the provider.
+## Built — PR comments, CI alert rules, CI issues as cases (2026-11-07)
+
+### Build summary as a PR comment — on by default
+
+Migration `0094_ci_pr_comments` (two new tables, nothing existing touched).
+
+- **The PR number** is kept from the webhook on the run's `commit` jsonb (`commit.pr = { number, url }`, no
+  column): GitHub `pull_request.number`, GitLab the merge request's per-project **`iid`** (not its global
+  `id` — the API addresses an MR by `iid`), Bitbucket `pullrequest.id`. Push, tag and manual runs carry none,
+  and a payload without a number is never given a guessed one. Retries copy the commit, so a retried PR
+  build comments on the same PR.
+- **On for every pipeline unless someone turns it off.** `ci_project_settings` holds only overrides — an
+  absent row means on. The switch is per pipeline (CI health → Settings → Pull request comments) because
+  the comment is public on that repository.
+- **One comment per PR.** `ci_pr_comments` keeps the provider's comment id per (project, PR); every later
+  build EDITS it (GitHub `PATCH issues/comments/:id`, GitLab `PUT merge_requests/:iid/notes/:id`, Bitbucket
+  `PUT pullrequests/:id/comments/:id`). A comment a person deleted (404 on the edit) is recreated.
+  The body starts with `<!-- ibrahim-ci-summary -->`.
+- **Newest build wins.** A build that finishes after a newer build of the same PR does not overwrite it
+  (`last_run_number`). Two builds finishing together are serialized by a Redis lock, so they cannot both
+  create a comment.
+- **Never fails a build.** Posting runs after the run row is written (`finish` in the runner), and again
+  after an automatic retry is queued so the comment names the retry. A refusal is stored with the
+  provider's reason; 401/403/404 on the write is reported as **permission** — a token that can read the
+  repo but not comment. Needs GitHub `repo` / `public_repo` or fine-grained Pull requests: write, GitLab
+  `api`, Bitbucket Pull requests: write.
+- **Checking the token**: `POST /ci/projects/:id/pr-comments/check`. Only a GitHub classic token lists
+  its scopes; everywhere else the answer is `unknown` and the first post is the real check. A failed post
+  can be re-sent with `POST /ci/runs/:runId/pr-comment` after fixing the token, without pushing again.
+
+Routes: `GET/PUT /ci/projects/:projectId/settings` · `GET /ci/pr-comments` · `POST /ci/projects/:projectId/pr-comments/check` ·
+`POST /ci/runs/:runId/pr-comment`.
+
+### Alert rules on CI health — a `ci` condition kind
+
+No migration (conditions are jsonb). `alerts/schemas.ts` → `ciQuerySchema`, evaluated by
+`ci-insights/alerts.ts` with the SAME `loadRuns` + `kpis` / `jobHealth` the page draws with.
+
+| Check | Value | Usual comparison |
+|---|---|---|
+| `success-rate` | % of finished executions that passed (canceled excluded) | `<` 90 |
+| `failures` | failed executions in the window (0 is an answer) | `>` 0 |
+| `unhealthy-jobs` | jobs whose verdict is in `health` (default broken + flaky) | `>` 0 |
+| `p95-queue` | seconds a run waited for a runner, p95 | `>` 120 |
+| `duration-regression` | median job duration vs the previous window of equal length, % | `>` 20 |
+
+Scope: every pipeline, one pipeline (`projectId`, checked to be in the workspace) or one job (`jobId`,
+refused without `projectId` because job ids repeat across pipelines); optional `branch`; window ≤ 90 days.
+A rate, percentile or change over a window with nothing to measure **throws** — the evaluator reads that
+as "no answer", so a pipeline that simply did not run never fires a 0% success-rate rule. Channels,
+escalation, silencing, "open an incident" and incident trackers all come from the
+shipped alerts module. UI: `/alerts` → New alert rule → **CI health**, or a job's drawer → **Alert on this job**
+(`components/alerts/CiAlertRuleSheet.tsx`).
+
+### CI issues → a support case → Jira / Notion / ClickUp
+
+`POST /ci/jobs/:projectId/:jobId/case` opens a **support case** (`type: bug`, `metadata.source = 'ci'`) whose
+description is the job's verdict and reasons over the last `windowDays` (default 14), linked to the
+application when there is one. **One open case per job** — asking again returns it, and the Jobs table
+shows `SUP-n` on that row. With `tracker: { connectorId }` it then calls the shipped `createRecord`, so
+the tracker module never learns what a pipeline is; a tracker refusal is returned beside the case
+(`trackerError`) rather than costing the case. Needs `write:pipelines` **and** `write:support`. UI: a job's
+drawer → **Track this as an issue**. A `ci` alert rule with "open an incident" + incident trackers is the
+automatic version of the same path.
+
+The tracker sync itself has still **not been tested against a real Jira, Notion or ClickUp** — that is
+true independent of this change.
+
+Tests: `test/ci-insights-integrations.test.ts` (pure: checks, schema refusals, comment body, error
+classification, PR numbers per provider, case text) · `test/ci-insights-routes.test.ts` (default-on
+settings, not-a-PR refusal, one case per job, a `ci` rule previewed over real runs).
+
+Not built: multi-CI-provider ingest (GitHub Actions / Jenkins / Buildkite); a commit status / check run
+(only the comment is posted).

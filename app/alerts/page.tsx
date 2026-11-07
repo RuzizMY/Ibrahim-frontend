@@ -84,6 +84,17 @@ function conditionLabel(c: AlertCondition | undefined): string {
     const what = q.check === "p95" ? "p95 (ms)" : q.check === "error-rate" ? "error rate (%)" : "p95 vs baseline (%)";
     return `latest performance test run: ${what} ${c.operator} ${c.threshold}`;
   }
+  if (c.query.kind === "ci") {
+    const q = c.query;
+    const what: Record<string, string> = {
+      "success-rate": "CI success rate (%)",
+      failures: "failed CI executions",
+      "unhealthy-jobs": `CI jobs ${(q.health ?? ["broken", "flaky"]).join("/")}`,
+      "p95-queue": "CI p95 queue (s)",
+      "duration-regression": "CI median duration vs previous (%)",
+    };
+    return `${what[q.check] ?? q.check} over ${q.window ?? "24h"} ${c.operator} ${c.threshold}`;
+  }
   const base = baseConditionLabel(c);
   return c.warning ? `${base} · warn ${c.operator} ${c.warning.threshold}` : base;
 }
@@ -117,6 +128,11 @@ function ruleServiceId(rule: AlertRule): string | null {
 /** K6_TESTING L3 — a performance test rule is edited by its own sheet. */
 function ruleIsLoadTest(rule: AlertRule): boolean {
   return rule.condition?.query?.kind === "loadtest";
+}
+
+/** docs/CI.md — a CI health rule is edited by its own sheet. */
+function ruleIsCi(rule: AlertRule): boolean {
+  return rule.condition?.query?.kind === "ci";
 }
 
 /** O4 — a composite rule is edited by its own sheet. */
@@ -268,6 +284,10 @@ export default function AlertsPage() {
     }
     if (ruleIsLoadTest(rule)) {
       setEditing({ target: { loadTest: true }, rule });
+      return;
+    }
+    if (ruleIsCi(rule)) {
+      setEditing({ target: { ci: true }, rule });
       return;
     }
     const telemetry = ruleTelemetryKind(rule);
@@ -507,6 +527,7 @@ export default function AlertsPage() {
                     (telemetry === "logs" ? "log search" : telemetry === "traces" ? "spans" : "") ||
                     (ruleIsComposite(rule) ? "other rules" : "") ||
                     (ruleIsLoadTest(rule) ? rule.labels?.test || "performance tests" : "") ||
+                    (ruleIsCi(rule) ? rule.labels?.job || rule.labels?.pipeline || "CI health" : "") ||
                     (serviceId ? "service" : "—");
                   const busy = updateRule.isPending || deleteRule.isPending;
                   const state = rule.state?.status;
@@ -570,7 +591,7 @@ export default function AlertsPage() {
                             variant="ghost"
                             size="icon-sm"
                             title="Edit"
-                            disabled={busy || (!serviceId && !telemetry && !ruleIsComposite(rule) && !ruleIsLoadTest(rule))}
+                            disabled={busy || (!serviceId && !telemetry && !ruleIsComposite(rule) && !ruleIsLoadTest(rule) && !ruleIsCi(rule))}
                             onClick={() => startEdit(rule)}
                           >
                             <Pencil className="size-3.5" />

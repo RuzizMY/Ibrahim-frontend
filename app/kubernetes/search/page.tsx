@@ -7,8 +7,9 @@
 // clusters at all. The trade is freshness, so every row shows when the poll last
 // saw it and the header says plainly that this is an index, not the API server.
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Boxes, Layers, Search as SearchIcon, X } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
@@ -34,15 +35,25 @@ const ANY_KIND = "__any";
 const PAGE = 100;
 
 export default function KubernetesSearchPage() {
+  return (
+    <Suspense>
+      <SearchInner />
+    </Suspense>
+  );
+}
+
+function SearchInner() {
   const workspaceSlug = useWorkspaceSlug();
   const meta = useK8sMeta();
   const clusters = useClusters();
+  // the command bar links here ("Show failed pods", "Search for …") — the URL seeds the form
+  const params = useSearchParams();
 
-  const [q, setQ] = useState("");
-  const [kind, setKind] = useState<string>(ANY_KIND);
-  const [namespace, setNamespace] = useState("");
+  const [q, setQ] = useState(params.get("q") ?? "");
+  const [kind, setKind] = useState<string>(params.get("kind") ?? ANY_KIND);
+  const [namespace, setNamespace] = useState(params.get("namespace") ?? "");
   const [labelSelector, setLabelSelector] = useState("");
-  const [unhealthy, setUnhealthy] = useState(false);
+  const [unhealthy, setUnhealthy] = useState(params.get("unhealthy") === "1");
   const [clusterIds, setClusterIds] = useState<string[]>([]);
   const [offset, setOffset] = useState(0);
 

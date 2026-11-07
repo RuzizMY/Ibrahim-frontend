@@ -1,8 +1,8 @@
 // Kubernetes hooks (PLAN_5 K0 + K1).
 "use client";
 
-import { useEffect } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo } from "react";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { openStream } from "@/lib/api/realtime";
 import type {
@@ -13,14 +13,27 @@ import type {
   CreateClusterInput,
   ExecSessionInput,
   HelmReleaseInput,
+  CostRate,
   LogQuery,
   OperationInput,
+  OwnerRuleInput,
   ResourceListQuery,
   SearchQuery,
   SetupFixInput,
   SetupRoutingInput,
   UpdateClusterInput,
 } from "@/lib/api/endpoints/k8s";
+import {
+  buildWorkloads,
+  capacityIssues,
+  nodeIssues,
+  sortIssues,
+  trafficIssues,
+  workloadIssue,
+  type K8sIssue,
+  type PodUsage,
+  type Workload,
+} from "@/lib/k8s-workloads";
 import { queryKeys } from "./queryKeys";
 
 /**
@@ -622,5 +635,197 @@ export function useK8sTrafficTimeline(
     queryFn: () => api.k8s.traffic.timeline(clusterId, query!),
     enabled: !!clusterId && !!query,
     staleTime: LIVE_STALE_MS,
+  });
+}
+
+// ---- docs/KUBE.md workload workspace + issues ---------------------------------
+
+const WORKLOAD_READS = [
+  "deployments",
+  "statefulsets",
+  "daemonsets",
+  "cronjobs",
+  "jobs",
+  "replicasets",
+  "pods",
+  "services",
+  "ingresses",
+] as const;
+
+/**
+ * Applications assembled from the live lists the cluster page already reads
+ * (`lib/k8s-workloads.ts`). Nine list calls, each cached by the same key the
+ * resource browser uses, so switching between the two views re-lists nothing.
+ */
+export function useClusterWorkloads(clusterId: string | null, namespace?: string, opts?: { enabled?: boolean }) {
+  const enabled = !!clusterId && (opts?.enabled ?? true);
+  const query = { ...(namespace ? { namespace } : {}), limit: 500 };
+  const reads = useQueries({
+    queries: WORKLOAD_READS.map((kind) => ({
+      queryKey: queryKeys.k8sResources(clusterId ?? "", kind, query),
+      queryFn: () => api.k8s.resources.list(clusterId!, kind, query),
+      enabled,
+      staleTime: LIVE_STALE_MS,
+    })),
+  });
+  const usage = useK8sPodMetrics(clusterId ?? "", namespace, enabled);
+
+  const stamps = reads.map((r) => r.dataUpdatedAt).join(",");
+  const workloads = useMemo<Workload[]>(() => {
+    const items = Object.fromEntries(WORKLOAD_READS.map((kind, i) => [kind, reads[i]!.data?.items ?? []]));
+    return buildWorkloads({
+      ...items,
+      podUsage: usage.data?.available ? (usage.data.items as unknown as PodUsage[]) : null,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `stamps` changes exactly when a list does
+  }, [stamps, usage.dataUpdatedAt]);
+
+  const failed = reads.filter((r) => r.isError);
+  return {
+    workloads,
+    isLoading: reads.some((r) => r.isLoading),
+    isFetching: reads.some((r) => r.isFetching),
+    /** the first failed list — a missing kind is reported, never read as "none" */
+    error: failed[0]?.error ?? null,
+    unread: WORKLOAD_READS.filter((_, i) => reads[i]!.isError),
+    metricsAvailable: usage.data?.available ?? null,
+    refetch: () => {
+      reads.forEach((r) => r.refetch());
+      usage.refetch();
+    },
+  };
+}
+
+/**
+ * Every plain-language issue for one cluster: workloads, machines, traffic
+ * paths and pool capacity. Each source is optional — one that failed to read
+ * is listed in `unread` rather than silently contributing nothing.
+ */
+export function useClusterIssues(clusterId: string | null, namespace?: string, opts?: { enabled?: boolean }) {
+  const enabled = !!clusterId && (opts?.enabled ?? true);
+  const work = useClusterWorkloads(clusterId, namespace, { enabled });
+  const nodes = useK8sResources(clusterId ?? "", "nodes", { limit: 500 }, enabled);
+  const traffic = useK8sTraffic(clusterId, namespace || undefined, { enabled });
+  const pools = useNodePools(clusterId ?? "", enabled);
+
+  const issues = useMemo<K8sIssue[]>(
+    () =>
+      sortIssues([
+        ...work.workloads.map((w) => workloadIssue(w)).filter((i): i is K8sIssue => i !== null),
+        ...nodeIssues(nodes.data?.items ?? []),
+        ...trafficIssues(traffic.data),
+        ...capacityIssues(pools.data),
+      ]),
+    [work.workloads, nodes.data, traffic.data, pools.data],
+  );
+
+  const unread = [
+    ...work.unread,
+    ...(nodes.isError ? ["nodes"] : []),
+    ...(traffic.isError ? ["traffic"] : []),
+    ...(pools.isError ? ["node pools"] : []),
+  ];
+  return {
+    issues,
+    workloads: work.workloads,
+    pools: pools.data,
+    isLoading: work.isLoading || nodes.isLoading,
+    isFetching: work.isFetching || nodes.isFetching || traffic.isFetching || pools.isFetching,
+    error: work.error,
+    unread,
+    metricsAvailable: work.metricsAvailable,
+    refetch: () => {
+      work.refetch();
+      nodes.refetch();
+      traffic.refetch();
+      pools.refetch();
+    },
+  };
+}
+
+// ---- docs/KUBE.md phase 5: insights · cost · forecast · ownership ----------------
+
+/** What the rest of the platform knows about each workload. Live k8s reads + joins, so cached briefly. */
+export function useWorkloadInsights(clusterId: string | null, namespace?: string, opts?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: queryKeys.k8sWorkloadInsights(clusterId ?? "", namespace),
+    queryFn: () => api.k8s.workloadInsights(clusterId!, namespace),
+    enabled: !!clusterId && (opts?.enabled ?? true),
+    staleTime: 30_000,
+  });
+}
+
+/** Lists every node and pod, so it is not polled. */
+export function useClusterCost(clusterId: string | null, opts?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: queryKeys.k8sCost(clusterId ?? ""),
+    queryFn: () => api.k8s.cost(clusterId!),
+    enabled: !!clusterId && (opts?.enabled ?? true),
+    staleTime: 60_000,
+  });
+}
+
+export function useCostRate(clusterId: string) {
+  return useQuery({ queryKey: queryKeys.k8sCostRate(clusterId), queryFn: () => api.k8s.costRate.get(clusterId), enabled: !!clusterId });
+}
+
+export function useSetCostRate(clusterId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: CostRate | null): Promise<void> => {
+      if (body) await api.k8s.costRate.set(clusterId, body);
+      else await api.k8s.costRate.clear(clusterId);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.k8sCostRate(clusterId) });
+      qc.invalidateQueries({ queryKey: queryKeys.k8sCost(clusterId) });
+    },
+  });
+}
+
+/** Read from stored daily rows — no cluster call. */
+export function useCapacityForecast(clusterId: string | null, days = 30) {
+  return useQuery({
+    queryKey: queryKeys.k8sForecast(clusterId ?? "", days),
+    queryFn: () => api.k8s.capacityForecast(clusterId!, days),
+    enabled: !!clusterId,
+  });
+}
+
+export function useOwnerRules(query?: { clusterId?: string; namespace?: string }) {
+  return useQuery({ queryKey: queryKeys.k8sOwnerRules(query), queryFn: () => api.k8s.ownerRules.list(query) });
+}
+
+/** Create or edit an ownership rule; both move every resolved owner, so insights refetch too. */
+export function useSaveOwnerRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (args: { id?: string; body: OwnerRuleInput }) => {
+      if (!args.id) return api.k8s.ownerRules.create(args.body);
+      const { team, ownerUserId, contact, escalation, runbookUrl, notes } = args.body;
+      return api.k8s.ownerRules.update(args.id, {
+        ...(team !== undefined ? { team } : {}),
+        ...(ownerUserId !== undefined ? { ownerUserId } : {}),
+        ...(contact !== undefined ? { contact } : {}),
+        ...(escalation !== undefined ? { escalation } : {}),
+        ...(runbookUrl !== undefined ? { runbookUrl } : {}),
+        ...(notes !== undefined ? { notes } : {}),
+      });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.k8sOwnerRules() });
+      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === "k8s-workload-insights" });
+    },
+  });
+}
+
+export function useDeleteOwnerRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.k8s.ownerRules.remove(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.k8sOwnerRules() });
+      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === "k8s-workload-insights" });
+    },
   });
 }
