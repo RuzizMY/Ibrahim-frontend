@@ -19,8 +19,6 @@ import { ChevronDown, ChevronRight, Loader2, Network, Pencil, Plus, RefreshCw } 
 import { QueryState } from "@/components/api/QueryState";
 import { EmptyState, FilterChips, Frame, Meta, Panel, Pill, StatusDot, StatusPill, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useK8sTraffic, useK8sTrafficTimeline } from "@/hooks/api/useK8s";
 import type {
@@ -545,18 +543,20 @@ function DnsPanel({ view, onOpen }: { view: TrafficView; onOpen: (ref: TrafficOb
 export function TrafficPaths({
   clusterId,
   namespaces,
+  namespace,
   crumbs,
   onOpenObject,
   onCreate,
 }: {
   clusterId: string;
   namespaces: string[];
+  /** the scope bar's team space — "" is every namespace. The scope bar is the one picker. */
+  namespace: string;
   crumbs: string[];
   onOpenObject: (target: OpenObjectTarget) => void;
   /** open the Create dialog on one kind */
   onCreate?: (kind: CreatableKind) => void;
 }) {
-  const [namespace, setNamespace] = useState("");
   const [view, setView] = useState<View>("routes");
   const [problemsOnly, setProblemsOnly] = useState(false);
   const [editing, setEditing] = useState<{ kind: EditableKind; target: OpenObjectTarget } | null>(null);
@@ -625,22 +625,6 @@ export function TrafficPaths({
 
       <div className="space-y-3 p-3 sm:p-4">
         <div className="flex flex-wrap items-end gap-3">
-          <div className="w-52 space-y-1">
-            <Label className="text-[11px] font-normal text-fg-subtle">Namespace</Label>
-            <Select value={namespace} onValueChange={(v) => setNamespace(v ?? "")}>
-              <SelectTrigger size="sm">
-                <SelectValue placeholder="All namespaces" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="">All namespaces</SelectItem>
-                {namespaces.map((ns) => (
-                  <SelectItem key={ns} value={ns}>
-                    {ns}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
           {(view === "routes" || view === "services") && (
             <label className="flex items-center gap-2 pb-1.5 text-xs text-muted-foreground">
               <input type="checkbox" checked={problemsOnly} onChange={(e) => setProblemsOnly(e.target.checked)} className="accent-primary" />
@@ -657,7 +641,7 @@ export function TrafficPaths({
         )}
         {data && data.truncated.length > 0 && (
           <Notice tone="info">
-            The cluster has more {data.truncated.join(", ")} than one read returns, so this view is partial. Pick a namespace to see it whole.
+            The cluster has more {data.truncated.join(", ")} than one read returns, so this view is partial. Pick a team space in the scope bar above to see it whole.
           </Notice>
         )}
 

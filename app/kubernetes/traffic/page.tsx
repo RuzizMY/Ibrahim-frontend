@@ -15,7 +15,7 @@ import { useK8sScope } from "@/lib/k8s-scope";
 
 export default function KubernetesTrafficPage() {
   const workspaceSlug = useWorkspaceSlug();
-  const clusterId = useK8sScope((s) => s.clusterId);
+  const { clusterId, namespace } = useK8sScope();
   const cluster = useCluster(clusterId ?? "");
   const namespaces = useK8sResources(clusterId ?? "", "namespaces", { limit: 500 }, Boolean(clusterId));
   const actions = useObjectActions(clusterId);
@@ -35,6 +35,7 @@ export default function KubernetesTrafficPage() {
           key={clusterId}
           clusterId={clusterId}
           namespaces={(namespaces.data?.items ?? []).map((n) => n.name)}
+          namespace={namespace}
           crumbs={[workspaceSlug, "kubernetes", cluster.data?.name ?? "cluster"]}
           onOpenObject={(t) => actions.openObject(t)}
         />

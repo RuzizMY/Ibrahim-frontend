@@ -123,7 +123,7 @@ function ResourceBrowser({
   namespaces,
   onSelect,
   crumbs,
-  initialNamespace = "",
+  namespace,
 }: {
   clusterId: string;
   kinds: string[];
@@ -131,11 +131,10 @@ function ResourceBrowser({
   onSelect: (row: ResourceSummary) => void;
   /** workspace / kubernetes / cluster — the kind is appended here */
   crumbs: string[];
-  /** the scope bar's namespace — the browser starts where the person already is */
-  initialNamespace?: string;
+  /** the scope bar's team space — "" is every namespace. The scope bar is the one picker. */
+  namespace: string;
 }) {
   const [kind, setKind] = useState(kinds[0]!);
-  const [namespace, setNamespace] = useState(initialNamespace);
   const [labelSelector, setLabelSelector] = useState("");
 
   const clusterScoped = CLUSTER_SCOPED.has(kind);
@@ -174,25 +173,6 @@ function ResourceBrowser({
             </SelectContent>
           </Select>
         </div>
-
-        {!clusterScoped && (
-          <div className="w-52 space-y-1">
-            <Label className="text-[11px] font-normal text-fg-subtle">Namespace</Label>
-            <Select value={namespace} onValueChange={(v) => setNamespace(v ?? "")}>
-              <SelectTrigger size="sm">
-                <SelectValue placeholder="All namespaces" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="">All namespaces</SelectItem>
-                {namespaces.map((ns) => (
-                  <SelectItem key={ns} value={ns}>
-                    {ns}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
 
         <div className="w-64 space-y-1">
           <Label className="text-[11px] font-normal text-fg-subtle">Label selector</Label>
@@ -308,7 +288,7 @@ function ClusterDetail() {
       namespaces={namespaces}
       onSelect={openDetail}
       crumbs={crumbs}
-      initialNamespace={scopeNs}
+      namespace={scopeNs}
     />
   );
 
@@ -501,6 +481,7 @@ function ClusterDetail() {
           <TrafficPaths
             clusterId={clusterId}
             namespaces={namespaces}
+            namespace={scopeNs}
             crumbs={crumbs}
             onOpenObject={openObject}
             onCreate={setCreating}
