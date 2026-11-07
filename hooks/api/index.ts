@@ -34,3 +34,4 @@ export * from "./useCloudAccounts";
 export * from "./useEsIndexAdmin";
 export * from "./useCloudflare";
 export * from "./useSupport";
+export * from "./useCi";

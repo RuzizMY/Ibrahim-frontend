@@ -58,6 +58,7 @@ import {
   CalendarClock,
   Gauge,
   Rocket,
+  HeartPulse,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -201,6 +202,8 @@ const NAV_SECTIONS: NavGroup[] = [
         icon: Rocket,
         match: (p) => p === "/apps" || p.startsWith("/apps/"),
       },
+      // docs/CI.md — build reliability, flakiness, queue time, runners and cost across every pipeline
+      { href: "/ci", label: "CI health", icon: HeartPulse },
       // PLAN_13 S2 — "Deploy History" was a second entry for what My Apps already
       // is: the same feed lives there as the Activity tab, and deploy targets are
       // workspace furniture that moved to My Apps → Settings.

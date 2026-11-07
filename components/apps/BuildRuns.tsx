@@ -49,6 +49,7 @@ import { useLayoutStore } from "@/lib/store";
 import { useAuthStore } from "@/lib/auth-store";
 import { cn } from "@/lib/utils";
 import { CommitLine, runCommit } from "./CommitLine";
+import { RunSummaryCard } from "@/components/ci/RunSummaryCard";
 
 // ─── Display helpers ──────────────────────────────────────────────────────────
 
@@ -164,6 +165,9 @@ export function RunDetailPanel({ run }: { run: PipelineRun }) {
           </div>
         )}
       </div>
+
+      {/* docs/CI.md §6 — the build in sentences, once it has an outcome */}
+      {!running && <RunSummaryCard runId={run.id} />}
 
       {(() => {
         const c = runCommit(run.commit);

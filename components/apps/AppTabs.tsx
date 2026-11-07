@@ -53,7 +53,15 @@ const GROUPS: TabGroup[] = [
       { segment: "traffic", label: "Traffic" },
     ],
   },
-  { label: "Pipeline", icon: GitBranch, segments: [{ segment: "pipeline", label: "Pipeline" }] },
+  {
+    label: "Pipeline",
+    icon: GitBranch,
+    // docs/CI.md — how it is configured, next to how it has been behaving
+    segments: [
+      { segment: "pipeline", label: "Pipeline" },
+      { segment: "ci", label: "CI health" },
+    ],
+  },
   { label: "Domains", icon: Globe, segments: [{ segment: "domains", label: "Domains" }] },
   {
     label: "Settings",

@@ -93,6 +93,9 @@ export const queryKeys = {
   alertRules: (args?: object) => wsKey("alert-rules", args),
   alerts: (args?: object) => wsKey("alerts", args),
   calendar: (args: object) => wsKey("calendar", args),
+  // docs/CI.md — CI health
+  ci: (part: string, args?: object) => wsKey("ci", part, args),
+  ciRunSummary: (runId: string) => wsKey("ci", "run-summary", runId),
 
   workflows: (args?: object) => wsKey("workflows", args),
   workflow: (id: string) => wsKey("workflows", id),
