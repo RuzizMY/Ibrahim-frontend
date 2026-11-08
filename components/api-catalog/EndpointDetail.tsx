@@ -175,7 +175,6 @@ export function EndpointDetail({
           </TabsTrigger>
           <TabsTrigger value="try" className="flex-none px-3 text-xs">Try it</TabsTrigger>
           <TabsTrigger value="metrics" className="flex-none px-3 text-xs">
-            <Activity className="size-3" />
             Metrics
           </TabsTrigger>
         </TabsList>

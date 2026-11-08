@@ -122,18 +122,15 @@ export default function ApplicationsPage() {
       <Tabs value={tab} onValueChange={(v) => setTab((v as AppsTab) ?? "apps")}>
         <TabsList>
           <TabsTrigger value="apps">
-            <LayoutGrid className="size-3.5" />
             Applications
           </TabsTrigger>
           {/* PLAN_13 S2 — the workspace-wide deploy feed. It used to be a page of
               its own beside this one, which meant deploy history had two homes. */}
           <TabsTrigger value="activity">
-            <Rocket className="size-3.5" />
             Activity
           </TabsTrigger>
           {/* Deploy targets + shared secrets: what every application here deploys onto */}
           <TabsTrigger value="settings">
-            <Settings className="size-3.5" />
             Settings
           </TabsTrigger>
         </TabsList>

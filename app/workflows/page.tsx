@@ -21,9 +21,7 @@ import {
   Pause,
   Settings2,
   Trash2,
-  ListChecks,
   History,
-  Gauge,
 } from "lucide-react";
 import { Eyebrow, Frame, KpiRow, KpiTile, Meta, Pill, StatusPill, statusTone, type Status } from "@/components/ops";
 import { PoolsPanel } from "@/components/workflow/PoolsPanel";
@@ -286,16 +284,13 @@ export default function WorkflowsPage() {
       <Tabs value={tab} onValueChange={(v) => setTab(v ?? "workflows")} className="min-h-0 flex-1">
         <TabsList>
           <TabsTrigger value="workflows">
-            <ListChecks className="size-3.5" />
             Workflows
           </TabsTrigger>
           <TabsTrigger value="runs">
-            <History className="size-3.5" />
             Runs
           </TabsTrigger>
           {/* W4 — pools throttle across workflows, so they live beside them, not inside one */}
           <TabsTrigger value="pools">
-            <Gauge className="size-3.5" />
             Pools
           </TabsTrigger>
         </TabsList>

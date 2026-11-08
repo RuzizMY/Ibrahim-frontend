@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, Calendar, Filter, Plus, X, Database, RefreshCw, Save, Play, LayoutList, Code, BarChart2, Activity, Terminal, ChevronDown, ChevronLeft, ChevronRight, Trash2, Inbox, Maximize2, Minimize2 } from "lucide-react";
+import { Search, Calendar, Filter, Plus, X, Database, RefreshCw, Save, Play, Code, BarChart2, ChevronDown, ChevronLeft, ChevronRight, Trash2, Inbox, Maximize2, Minimize2 } from "lucide-react";
 import { JsonViewer } from "@/components/ui/json-viewer";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
@@ -881,26 +881,21 @@ export function DiscoverView({
           <div className={`px-4 py-2 border-b border-border bg-card shrink-0 ${tableExpanded ? "hidden" : ""}`}>
             <TabsList>
               <TabsTrigger value="table" className="px-3 text-xs">
-                <LayoutList className="size-3.5" />
                 Table View
               </TabsTrigger>
               <TabsTrigger value="json" className="px-3 text-xs">
-                <Code className="size-3.5" />
                 JSON View
               </TabsTrigger>
               <TabsTrigger value="visualization" className="px-3 text-xs">
-                <BarChart2 className="size-3.5" />
                 Visualization
               </TabsTrigger>
               {driver.renderHealth && (
                 <TabsTrigger value="health" className="px-3 text-xs">
-                  <Activity className="size-3.5" />
                   Health
                 </TabsTrigger>
               )}
               {driver.renderConsole && (
                 <TabsTrigger value="console" className="px-3 text-xs">
-                  <Terminal className="size-3.5" />
                   Console
                 </TabsTrigger>
               )}

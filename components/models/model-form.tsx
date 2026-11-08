@@ -57,9 +57,7 @@ import {
   Box,
   Braces,
   CheckCircle2,
-  Cloud,
   File as FileIcon,
-  FolderSymlink,
   Gauge,
   GitBranch,
   Globe,
@@ -809,15 +807,12 @@ export function SourceFields({ form, mode }: { form: ModelFormState; mode: Model
       >
         <TabsList className="w-full">
           <TabsTrigger value="upload" className="text-xs">
-            <UploadCloud className="size-3.5" />
             Upload file
           </TabsTrigger>
           <TabsTrigger value="path" className="text-xs">
-            <FolderSymlink className="size-3.5" />
             Storage path
           </TabsTrigger>
           <TabsTrigger value="provider" className="text-xs">
-            <Cloud className="size-3.5" />
             External provider
           </TabsTrigger>
         </TabsList>

@@ -23,7 +23,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  Boxes,
   Database,
   Landmark,
   LayoutGrid,
@@ -174,15 +173,12 @@ export default function ApplicationsPage() {
       <Tabs value={tab} onValueChange={(v) => setTab(v ?? "store")}>
         <TabsList>
           <TabsTrigger value="store">
-            <LayoutGrid className="size-3.5" />
             App Store
           </TabsTrigger>
           <TabsTrigger value="stacks">
-            <Boxes className="size-3.5" />
             Stacks
           </TabsTrigger>
           <TabsTrigger value="installed">
-            <Package className="size-3.5" />
             Installed
             {activeCount > 0 && (
               <span className="ml-0.5 tabular-nums text-[11px] text-fg-subtle">{activeCount}</span>

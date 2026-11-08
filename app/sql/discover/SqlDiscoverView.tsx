@@ -18,8 +18,6 @@ import {
   Play,
   X,
   AlertTriangle,
-  List,
-  Layers,
   MoreVertical,
   Edit,
   Expand,
@@ -1328,11 +1326,9 @@ export function SqlDiscoverView({
             <div className="border-b border-border bg-card shrink-0 px-4 py-2">
               <TabsList>
                 <TabsTrigger value="data" className="px-3 text-xs">
-                  <List className="size-3.5" />
                   Data
                 </TabsTrigger>
                 <TabsTrigger value="structure" className="px-3 text-xs">
-                  <Layers className="size-3.5" />
                   Structure
                 </TabsTrigger>
               </TabsList>

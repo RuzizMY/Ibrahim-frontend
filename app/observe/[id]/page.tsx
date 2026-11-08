@@ -59,7 +59,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  Bell,
   LayoutTemplate,
   MoreVertical,
   Pencil,
@@ -86,7 +85,6 @@ import {
 import { useServiceAlertRules } from "@/hooks/api/useAlerts";
 import { hostFromUrl, useCloudflareZoneForHost } from "@/hooks/api/useCloudflare";
 import { HostEdgePanel } from "@/components/cloudflare/HostEdgePanel";
-import { CloudflareMark } from "@/components/cloudflare/shared";
 import { MetricPanel } from "@/components/observe/MetricPanel";
 import { ServiceAlerts } from "@/components/observe/ServiceAlerts";
 import { PanelEditorSheet } from "@/components/observe/PanelEditorSheet";
@@ -911,7 +909,6 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                       <TabsList>
                         <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
                         <TabsTrigger value="alerts">
-                          <Bell className="size-3.5" />
                           Alerts
                           {ruleCount > 0 &&
                             (firingRules > 0 ? (
@@ -924,7 +921,6 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                         </TabsTrigger>
                         {hasEdge && edgeZone && (
                           <TabsTrigger value="domain">
-                            <CloudflareMark className="size-3.5" />
                             Domain
                             <span className="ml-1 text-[11px] text-fg-subtle">{edgeZone.name}</span>
                           </TabsTrigger>

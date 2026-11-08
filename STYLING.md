@@ -434,10 +434,10 @@ Two variants, both from Lucent:
 
 Remove the `.dark [data-slot="tabs-list"][data-variant="default"]` "filter chip" override. The segmented style above replaces it.
 
-**Active marker (both variants):** the active trigger's icon and its 2px bar are `--brand` — the sidebar's
-active marker, applied in `globals.css` by `data-slot` so `components/ui/tabs.tsx` stays untouched. Segmented:
-the bar sits inside the raised segment (10px in from each side, 2px up); vertical lists put it on the left.
-Line: the underline itself turns brand. Never a blue fill — that is the one CTA.
+**Active tab (both variants):** a solid `--brand` segment with `--brand-foreground` text, applied in
+`globals.css` by `data-slot` so `components/ui/tabs.tsx` stays untouched; the line variant's underline is
+off, the fill says it. This is the one deliberate exception to "one blue CTA per screen". **Tabs carry
+text only — never an icon** in a `TabsTrigger`; a count or a `StatusPill` after the label is fine.
 
 ### 5.6 Data grid / table
 

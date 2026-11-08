@@ -7,7 +7,7 @@
 // behind "Advanced" instead of competing with the main flow.
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, FlaskConical, Gauge, History, Library, Server, ShieldCheck, Wrench } from "lucide-react";
+import { ChevronDown, Gauge, Server, ShieldCheck, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -16,15 +16,14 @@ import { cn } from "@/lib/utils";
 interface Tab {
   href: string;
   label: string;
-  icon: typeof Gauge;
   match: (p: string) => boolean;
 }
 
 const TABS: Tab[] = [
-  { href: "/performance", label: "Can my app cope?", icon: Gauge, match: (p) => p === "/performance" },
-  { href: "/performance/new", label: "Test an app", icon: FlaskConical, match: (p) => p.startsWith("/performance/new") },
-  { href: "/performance/runs", label: "Results", icon: History, match: (p) => p.startsWith("/performance/runs") },
-  { href: "/performance/tests", label: "Saved tests", icon: Library, match: (p) => p.startsWith("/performance/tests") },
+  { href: "/performance", label: "Can my app cope?", match: (p) => p === "/performance" },
+  { href: "/performance/new", label: "Test an app", match: (p) => p.startsWith("/performance/new") },
+  { href: "/performance/runs", label: "Results", match: (p) => p.startsWith("/performance/runs") },
+  { href: "/performance/tests", label: "Saved tests", match: (p) => p.startsWith("/performance/tests") },
 ];
 
 const ADVANCED: Array<{ href: string; label: string; hint: string; icon: typeof Gauge }> = [
@@ -44,10 +43,8 @@ export function LoadTestingTabs() {
       <Tabs value={current?.href ?? null}>
         <TabsList>
           {TABS.map((tab) => {
-            const Icon = tab.icon;
             return (
               <TabsTrigger key={tab.href} value={tab.href} nativeButton={false} render={<Link href={tab.href} />}>
-                <Icon className="size-3.5" />
                 {tab.label}
               </TabsTrigger>
             );

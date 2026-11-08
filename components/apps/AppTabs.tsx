@@ -23,23 +23,20 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, Cog, Home, Rocket, Server, ShieldCheck } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AppContextBar } from "@/components/apps/AppContextBar";
 import { cn } from "@/lib/utils";
 
 interface TabGroup {
   label: string;
-  icon: typeof Home;
   /** the first is where the group's own tab links to */
   segments: { segment: string; label: string }[];
 }
 
 const GROUPS: TabGroup[] = [
-  { label: "Overview", icon: Home, segments: [{ segment: "", label: "Overview" }] },
+  { label: "Overview", segments: [{ segment: "", label: "Overview" }] },
   {
     label: "Operate",
-    icon: Activity,
     segments: [
       { segment: "metrics", label: "Health" },
       { segment: "logs", label: "Logs & traces" },
@@ -48,7 +45,6 @@ const GROUPS: TabGroup[] = [
   },
   {
     label: "Deliver",
-    icon: Rocket,
     // PLAN_11 §7/§22 — what CAN be deployed, next to what HAS been; docs/CI.md —
     // how it is configured, next to how it has been behaving
     segments: [
@@ -61,7 +57,6 @@ const GROUPS: TabGroup[] = [
   },
   {
     label: "Protect & test",
-    icon: ShieldCheck,
     segments: [
       { segment: "security", label: "Security" },
       { segment: "performance", label: "Performance" },
@@ -69,7 +64,6 @@ const GROUPS: TabGroup[] = [
   },
   {
     label: "Runtime",
-    icon: Server,
     segments: [
       { segment: "kubernetes", label: "Kubernetes" },
       { segment: "cloud", label: "Cloud" },
@@ -78,7 +72,6 @@ const GROUPS: TabGroup[] = [
   },
   {
     label: "Configure",
-    icon: Cog,
     segments: [
       { segment: "domains", label: "Domains" },
       { segment: "environment", label: "Environments" },
@@ -109,11 +102,9 @@ export function AppTabs({ appId }: { appId: string }) {
       <Tabs value={activeGroup.label}>
         <TabsList>
           {GROUPS.map((group) => {
-            const Icon = group.icon;
             const to = href(group.segments[0]!.segment);
             return (
               <TabsTrigger key={group.label} value={group.label} nativeButton={false} render={<Link href={to} />}>
-                <Icon className="size-3.5" />
                 {group.label}
               </TabsTrigger>
             );

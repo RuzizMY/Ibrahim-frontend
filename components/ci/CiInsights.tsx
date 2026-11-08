@@ -5,7 +5,6 @@
 // pinned. Tabs: Overview · Jobs · Executions · Tests · Runners · Settings.
 
 import { useEffect, useState } from "react";
-import { Activity, BookCopy, FlaskConical, ListChecks, Server, Settings2, Workflow } from "lucide-react";
 import { useLayoutStore } from "@/lib/store";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -84,28 +83,28 @@ export function CiInsights({ projectId }: { projectId?: string }) {
       <div className="flex flex-wrap items-center gap-2">
         <TabsList>
           <TabsTrigger value="overview">
-            <Activity /> Overview
+            Overview
           </TabsTrigger>
           <TabsTrigger value="jobs">
-            <Workflow /> Jobs
+            Jobs
           </TabsTrigger>
           <TabsTrigger value="executions">
-            <ListChecks /> Executions
+            Executions
           </TabsTrigger>
           <TabsTrigger value="tests">
-            <FlaskConical /> Tests
+            Tests
           </TabsTrigger>
           <TabsTrigger value="runners">
-            <Server /> Runners
+            Runners
           </TabsTrigger>
           {/* docs/CI_GAPS.md G8 — workspace-wide, so not on an application's CI tab */}
           {!projectId && (
             <TabsTrigger value="library">
-              <BookCopy /> Library
+              Library
             </TabsTrigger>
           )}
           <TabsTrigger value="settings">
-            <Settings2 /> Settings
+            Settings
           </TabsTrigger>
         </TabsList>
         <div className="ml-auto flex flex-wrap items-center gap-2">

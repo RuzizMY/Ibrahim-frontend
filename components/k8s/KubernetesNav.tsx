@@ -28,7 +28,6 @@ import {
   Network,
   Route,
   Search,
-  Server,
   TerminalSquare,
   Wrench,
 } from "lucide-react";
@@ -64,7 +63,6 @@ import { cn } from "@/lib/utils";
 interface Tab {
   href: string;
   label: string;
-  icon: typeof Boxes;
   match: (p: string) => boolean;
   children?: Array<{
     href: string;
@@ -77,19 +75,16 @@ const TABS: Tab[] = [
   {
     href: "/kubernetes",
     label: "Overview",
-    icon: LayoutDashboard,
     match: (p) => p === "/kubernetes",
   },
   {
     href: "/kubernetes/applications",
     label: "Applications",
-    icon: AppWindow,
     match: (p) => p.startsWith("/kubernetes/applications"),
   },
   {
     href: "/kubernetes/infrastructure",
     label: "Infrastructure",
-    icon: Server,
     match: (p) =>
       p.startsWith("/kubernetes/infrastructure") ||
       p.startsWith("/kubernetes/clusters") ||
@@ -110,13 +105,11 @@ const TABS: Tab[] = [
   {
     href: "/kubernetes/traffic",
     label: "Traffic",
-    icon: Route,
     match: (p) => p.startsWith("/kubernetes/traffic"),
   },
   {
     href: "/kubernetes/changes",
     label: "Changes",
-    icon: FileClock,
     match: (p) =>
       p.startsWith("/kubernetes/changes") ||
       p.startsWith("/kubernetes/blueprints"),
@@ -136,7 +129,6 @@ const TABS: Tab[] = [
   {
     href: "/kubernetes/search",
     label: "Search",
-    icon: Search,
     match: (p) => p.startsWith("/kubernetes/search"),
   },
 ];
@@ -218,7 +210,6 @@ export function KubernetesNav() {
         <Tabs value={current?.href ?? null}>
           <TabsList>
             {TABS.map((tab) => {
-              const Icon = tab.icon;
               return (
                 <TabsTrigger
                   key={tab.href}
@@ -226,7 +217,6 @@ export function KubernetesNav() {
                   nativeButton={false}
                   render={<Link href={tab.href} />}
                 >
-                  <Icon className="size-3.5" />
                   {tab.label}
                 </TabsTrigger>
               );

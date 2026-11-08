@@ -11,18 +11,7 @@
 // "Advanced tools" rather than competing with the main flow.
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  ArrowLeftRight,
-  CalendarClock,
-  ChevronDown,
-  History,
-  LayoutDashboard,
-  ListChecks,
-  Settings2,
-  ShieldAlert,
-  ShieldCheck,
-  Wrench,
-} from "lucide-react";
+import { ArrowLeftRight, ChevronDown, ListChecks, Settings2, ShieldCheck, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -31,7 +20,6 @@ import { cn } from "@/lib/utils";
 interface Tab {
   href: string;
   label: string;
-  icon: typeof ShieldCheck;
   /** owns the active state for these path prefixes (beyond its own href) */
   match: (p: string) => boolean;
   /** a second strip shown while this tab is active */
@@ -39,14 +27,13 @@ interface Tab {
 }
 
 const TABS: Tab[] = [
-  { href: "/security", label: "Security health", icon: LayoutDashboard, match: (p) => p === "/security" },
-  { href: "/security/targets", label: "Protected apps", icon: ShieldCheck, match: (p) => p.startsWith("/security/targets") },
-  { href: "/security/findings", label: "Issues", icon: ShieldAlert, match: (p) => p.startsWith("/security/findings") },
-  { href: "/security/runs", label: "Checks", icon: History, match: (p) => p.startsWith("/security/runs") },
+  { href: "/security", label: "Security health", match: (p) => p === "/security" },
+  { href: "/security/targets", label: "Protected apps", match: (p) => p.startsWith("/security/targets") },
+  { href: "/security/findings", label: "Issues", match: (p) => p.startsWith("/security/findings") },
+  { href: "/security/runs", label: "Checks", match: (p) => p.startsWith("/security/runs") },
   {
     href: "/security/schedules",
     label: "Automation",
-    icon: CalendarClock,
     match: (p) => p.startsWith("/security/schedules") || p.startsWith("/security/gates"),
     children: [
       { href: "/security/schedules", label: "Regular checks", match: (p) => p.startsWith("/security/schedules") },
@@ -74,10 +61,8 @@ export function SecurityTabs() {
         <Tabs value={current?.href ?? null}>
           <TabsList>
             {TABS.map((tab) => {
-              const Icon = tab.icon;
               return (
                 <TabsTrigger key={tab.href} value={tab.href} nativeButton={false} render={<Link href={tab.href} />}>
-                  <Icon className="size-3.5" />
                   {tab.label}
                 </TabsTrigger>
               );

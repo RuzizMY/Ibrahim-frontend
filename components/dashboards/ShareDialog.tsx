@@ -13,7 +13,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Globe, Link2, RefreshCw, Trash2, Users } from "lucide-react";
+import { Copy, Link2, RefreshCw, Trash2 } from "lucide-react";
 import { StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
@@ -157,15 +157,12 @@ export function ShareDialog({
         <Tabs defaultValue="people" className="space-y-4">
           <TabsList>
             <TabsTrigger value="people">
-              <Users className="mr-2 size-3.5" />
               People
             </TabsTrigger>
             <TabsTrigger value="link">
-              <Link2 className="mr-2 size-3.5" />
               Public link
             </TabsTrigger>
             <TabsTrigger value="embed">
-              <Globe className="mr-2 size-3.5" />
               Embed
             </TabsTrigger>
           </TabsList>

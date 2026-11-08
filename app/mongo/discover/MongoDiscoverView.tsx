@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { JsonViewer } from "@/components/ui/json-viewer";
 import { QueryState } from "@/components/api/QueryState";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Leaf, Play, RefreshCw, ChevronLeft, ChevronRight, LayoutList, Braces, Pencil, Check, X, Code2, Expand, SlidersHorizontal } from "lucide-react";
+import { Leaf, Play, RefreshCw, ChevronLeft, ChevronRight, Pencil, Check, X, Code2, Expand, SlidersHorizontal } from "lucide-react";
 import { api } from "@/lib/api";
 import type { MongoFindInput, MongoUpdateInput } from "@/lib/api/endpoints/query";
 import { toast } from "@/components/api/toast";
@@ -555,11 +555,9 @@ export function MongoDiscoverView({ sourceId, collection }: { sourceId: string; 
             <div className="flex items-center justify-between border-b border-border bg-card shrink-0 px-4 py-2">
               <TabsList>
                 <TabsTrigger value="table" className="px-3 text-xs">
-                  <LayoutList className="size-3.5" />
                   Table
                 </TabsTrigger>
                 <TabsTrigger value="json" className="px-3 text-xs">
-                  <Braces className="size-3.5" />
                   JSON
                 </TabsTrigger>
               </TabsList>

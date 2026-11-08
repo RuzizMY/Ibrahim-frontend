@@ -433,18 +433,17 @@
 [data-slot="tabs-list"][data-variant="default"] { border-radius: var(--radius-lg); padding: 3px; }
 [data-slot="tabs-list"][data-variant="default"] [data-slot="tabs-trigger"] { border-radius: var(--radius-md); }
 
-/* Active tab = the sidebar's marker: a 2px --brand bar and a --brand icon on the
-   raised segment (never a blue fill — blue fill is the one CTA). The trigger
-   already owns an ::after (the line variant's underline); this lights it for
-   the segmented variant, inside the segment, and re-colours the line one. */
-[data-slot="tabs-trigger"][data-active] > svg { color: var(--brand); }
-[data-slot="tabs-trigger"][data-active]::after { background-color: var(--brand); }
-[data-slot="tabs-list"][data-variant="default"]:not([data-orientation="vertical"]) > [data-slot="tabs-trigger"][data-active]::after {
-  opacity: 1; left: 10px; right: 10px; bottom: 2px; height: 2px;
+/* Active tab = a solid --brand segment with white text, in both variants. Tabs
+   carry text only — no icons — so the fill is the whole signal. The line
+   variant's underline is switched off: the fill already says which one. */
+[data-slot="tabs-trigger"][data-active] {
+  background-color: var(--brand);
+  border-color: transparent;
+  color: var(--brand-foreground);
+  border-radius: var(--radius-md);
 }
-[data-slot="tabs-list"][data-variant="default"][data-orientation="vertical"] > [data-slot="tabs-trigger"][data-active]::after {
-  opacity: 1; top: 6px; bottom: 6px; left: 2px; right: auto; width: 2px;
-}
+[data-slot="tabs-trigger"][data-active]:hover { color: var(--brand-foreground); }
+[data-slot="tabs-trigger"][data-active]::after { opacity: 0; }
 
 /* Phones: a row of tabs wider than the screen scrolls sideways instead of
    pushing the page wider (start-aligned, or the first tabs would be cut off). */

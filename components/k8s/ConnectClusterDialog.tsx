@@ -10,7 +10,7 @@
 //            derived from that account, so there is no second secret to rotate.
 
 import { useState } from "react";
-import { Cloud, FileKey, Loader2, Link2 } from "lucide-react";
+import { Cloud, Loader2 } from "lucide-react";
 
 import { toast } from "@/components/api/toast";
 import { Button } from "@/components/ui/button";
@@ -150,15 +150,12 @@ export function ConnectClusterDialog({
           <Tabs value={mode} onValueChange={(v) => setMode((v ?? "adopt") as Mode)}>
             <TabsList>
               <TabsTrigger value="adopt">
-                <Link2 className="mr-1.5 size-3.5" />
                 Adopt existing
               </TabsTrigger>
               <TabsTrigger value="kubeconfig">
-                <FileKey className="mr-1.5 size-3.5" />
                 Kubeconfig
               </TabsTrigger>
               <TabsTrigger value="cloud">
-                <Cloud className="mr-1.5 size-3.5" />
                 Cloud account
               </TabsTrigger>
             </TabsList>

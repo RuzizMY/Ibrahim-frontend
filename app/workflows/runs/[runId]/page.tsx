@@ -14,10 +14,8 @@ import {
   Ban,
   CalendarRange,
   ChevronRight,
-  Clock,
   CornerLeftUp,
   Layers,
-  ListChecks,
   RotateCcw,
   Stethoscope,
   Terminal,
@@ -321,15 +319,12 @@ export default function WorkflowRunPage({ params }: { params: Promise<{ runId: s
             <Tabs defaultValue="timeline" className="min-h-0 flex-1">
               <TabsList>
                 <TabsTrigger value="timeline">
-                  <Clock className="size-3.5" />
                   Timeline
                 </TabsTrigger>
                 <TabsTrigger value="tasks">
-                  <ListChecks className="size-3.5" />
                   Tasks
                 </TabsTrigger>
                 <TabsTrigger value="logs">
-                  <Terminal className="size-3.5" />
                   Log
                 </TabsTrigger>
                 <TabsTrigger value="output">Output</TabsTrigger>
