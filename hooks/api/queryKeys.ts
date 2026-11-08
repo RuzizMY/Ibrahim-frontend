@@ -200,6 +200,10 @@ export const queryKeys = {
   applicationEnvironments: (id: string) => wsKey("applications", id, "environments"),
   applicationDeployments: (id: string, limit?: number) => wsKey("applications", id, "deployments", limit),
   applicationTimeline: (id: string, args?: object) => wsKey("applications", id, "timeline", args),
+  // docs/APPS.md — overview, unified story, identity contract
+  applicationOverview: (id: string, args?: object) => wsKey("applications", id, "overview", args),
+  applicationStory: (id: string, args?: object) => wsKey("applications", id, "story", args),
+  applicationRelations: (id: string, envId?: string) => wsKey("applications", id, "relations", envId),
   // PLAN_6 A3 — failure explanations and the two-mode log view
   applicationFailures: (id: string, limit?: number) => wsKey("applications", id, "failures", limit),
   applicationFailure: (id: string, ref: string) => wsKey("applications", id, "failure", ref),

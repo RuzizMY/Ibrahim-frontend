@@ -11,6 +11,7 @@
 // A stepper reading "3" over a cluster running 1 is worse than no stepper.
 
 import { use, useEffect, useState } from "react";
+import { useAppContextStore, useAppScope } from "@/lib/app-context";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -40,7 +41,9 @@ import { cn } from "@/lib/utils";
 export default function ApplicationScalingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const appQuery = useApplication(id);
-  const [envId, setEnvId] = useState<string | undefined>(undefined);
+  // docs/APPS.md — the environment is the context bar's, both ways
+  const envId = useAppScope(id).environmentId;
+  const setEnvId = (v: string | undefined) => useAppContextStore.getState().setEnvironment(id, v);
   const environments = appQuery.data?.environments ?? [];
   const scalingQuery = useAppScaling(id, envId);
   const save = usePutAppScaling();

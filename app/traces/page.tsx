@@ -44,12 +44,27 @@ const MIN_DURATIONS = [
 
 const ANY = "__any__";
 
+function readTraceParams(): { range: string; service: string; errorsOnly: boolean } {
+  const fallback = { range: "now-1h", service: ANY, errorsOnly: false };
+  if (typeof window === "undefined") return fallback;
+  const params = new URLSearchParams(window.location.search);
+  const range = params.get("range");
+  return {
+    range: range && RANGES.some((r) => r.value === range) ? range : range === "now-6h" ? "now-24h" : fallback.range,
+    service: params.get("service") || ANY,
+    errorsOnly: params.get("errors") === "1",
+  };
+}
+
 export default function TracesPage() {
-  const [range, setRange] = useState("now-1h");
-  const [service, setService] = useState(ANY);
+  // `?service=&range=&errors=1` — an application's context lands here already
+  // scoped (docs/APPS.md). Read once off window so the page needs no Suspense.
+  const [initial] = useState(readTraceParams);
+  const [range, setRange] = useState(initial.range);
+  const [service, setService] = useState(initial.service);
   const [operation, setOperation] = useState(ANY);
   const [minDuration, setMinDuration] = useState("0");
-  const [errorsOnly, setErrorsOnly] = useState(false);
+  const [errorsOnly, setErrorsOnly] = useState(initial.errorsOnly);
   const [text, setText] = useState("");
   /** the rule being built from the filters on screen */
   const [alertTarget, setAlertTarget] = useState<AlertTarget | null>(null);

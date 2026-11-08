@@ -13,18 +13,19 @@
 //
 // Nothing was removed and no route changed — every deep link still resolves, and
 // a group is just which tab lights up when you are on one of its pages.
+//
+// docs/APPS.md — Apps is the service home, so the groups follow the questions
+// a person brings to a service: is it OK (Operate), what shipped (Deliver), is it
+// safe and fast (Protect & test), where does it run (Runtime), how is it set up
+// (Configure). Every pre-existing route keeps its segment; the new ones —
+// timeline, security, performance, kubernetes, cloud, edge, relations — are views
+// of the specialist modules already scoped to this application.
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  Activity,
-  Cog,
-  GitBranch,
-  Globe,
-  Home,
-  Rocket,
-} from "lucide-react";
+import { Activity, Cog, Home, Rocket, Server, ShieldCheck } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AppContextBar } from "@/components/apps/AppContextBar";
 import { cn } from "@/lib/utils";
 
 interface TabGroup {
@@ -37,40 +38,53 @@ interface TabGroup {
 const GROUPS: TabGroup[] = [
   { label: "Overview", icon: Home, segments: [{ segment: "", label: "Overview" }] },
   {
-    label: "Deployments",
-    icon: Rocket,
-    // PLAN_11 §7/§22 — what CAN be deployed, next to what HAS been
-    segments: [
-      { segment: "deployments", label: "History" },
-      { segment: "releases", label: "Releases" },
-    ],
-  },
-  {
-    label: "Observability",
+    label: "Operate",
     icon: Activity,
     segments: [
-      { segment: "logs", label: "Logs" },
-      { segment: "metrics", label: "Metrics" },
+      { segment: "metrics", label: "Health" },
+      { segment: "logs", label: "Logs & traces" },
       { segment: "traffic", label: "Traffic" },
     ],
   },
   {
-    label: "Pipeline",
-    icon: GitBranch,
-    // docs/CI.md — how it is configured, next to how it has been behaving
+    label: "Deliver",
+    icon: Rocket,
+    // PLAN_11 §7/§22 — what CAN be deployed, next to what HAS been; docs/CI.md —
+    // how it is configured, next to how it has been behaving
     segments: [
+      { segment: "timeline", label: "Timeline" },
+      { segment: "deployments", label: "Deployments" },
+      { segment: "releases", label: "Releases" },
       { segment: "pipeline", label: "Pipeline" },
       { segment: "ci", label: "CI health" },
     ],
   },
-  { label: "Domains", icon: Globe, segments: [{ segment: "domains", label: "Domains" }] },
   {
-    label: "Settings",
+    label: "Protect & test",
+    icon: ShieldCheck,
+    segments: [
+      { segment: "security", label: "Security" },
+      { segment: "performance", label: "Performance" },
+    ],
+  },
+  {
+    label: "Runtime",
+    icon: Server,
+    segments: [
+      { segment: "kubernetes", label: "Kubernetes" },
+      { segment: "cloud", label: "Cloud" },
+      { segment: "edge", label: "Edge" },
+    ],
+  },
+  {
+    label: "Configure",
     icon: Cog,
     segments: [
-      { segment: "settings", label: "Build & repo" },
+      { segment: "domains", label: "Domains" },
       { segment: "environment", label: "Environments" },
       { segment: "scaling", label: "Scaling" },
+      { segment: "relations", label: "Relationships" },
+      { segment: "settings", label: "Build & repo" },
     ],
   },
 ];
@@ -90,6 +104,7 @@ export function AppTabs({ appId }: { appId: string }) {
 
   return (
     <div className="space-y-2">
+      <AppContextBar appId={appId} />
       {/* Same segmented tabs as /apps — the value follows the route, each tab is a link. */}
       <Tabs value={activeGroup.label}>
         <TabsList>

@@ -13,6 +13,7 @@
 // the process printed already carries `appId`.
 
 import { Suspense, use, useEffect, useState } from "react";
+import { useAppScope } from "@/lib/app-context";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ScrollText } from "lucide-react";
@@ -165,6 +166,10 @@ function RuntimeLogs({ appId, environments }: { appId: string; environments: App
   // Live first: it needs nothing installed. Collected is the searchable one, and
   // it is empty until a collector ships this application's output.
   const [view, setView] = useState<"live" | "collected">("live");
+  // docs/APPS.md — collected logs follow the context bar's environment too
+  const scoped = useAppScope(appId).environmentId;
+  const env = environments.find((e) => e.id === scoped) ?? environments.find((e) => e.slot === "production");
+  const envValue = env ? (env.slot === "dev" ? "development" : env.slot) : null;
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -200,7 +205,14 @@ function RuntimeLogs({ appId, environments }: { appId: string; environments: App
       ) : (
         <div className="space-y-2">
           <div className="h-[65vh] overflow-hidden rounded-lg border border-border">
-            <LogsExplorer scope={[{ field: "appId", op: "eq", value: appId }]} scopeLabel="this application" />
+            <LogsExplorer
+              key={envValue ?? "all"}
+              scope={[
+                { field: "appId", op: "eq", value: appId },
+                ...(envValue ? [{ field: "environment", op: "eq" as const, value: envValue }] : []),
+              ]}
+              scopeLabel={env ? `this application · ${env.name}` : "this application"}
+            />
           </div>
           <p className="text-[11px] text-fg-subtle">
             Empty here means no collector is shipping this application&apos;s output — not that it printed

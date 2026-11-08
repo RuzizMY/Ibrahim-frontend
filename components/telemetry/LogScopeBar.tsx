@@ -59,6 +59,11 @@ const URL_FACETS = [
   { param: "service", field: "service.name" },
   { param: "node", field: "nodeId" },
   { param: "source", field: "sourceId" },
+  // docs/APPS.md — an application's context lands here already scoped
+  { param: "app", field: "appId" },
+  { param: "env", field: "environment" },
+  { param: "version", field: "service.version" },
+  { param: "level", field: "severity" },
 ] as const;
 
 export function readLogsFilters(): FilterCond[] {

@@ -15,6 +15,7 @@ import { Loader2, RefreshCw, ScrollText } from "lucide-react";
 import { EmptyState, Notice, Pill, StatusDot, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { useAppInstanceLogs } from "@/hooks/api/useApplications";
+import { useAppContextStore, useAppScope } from "@/lib/app-context";
 import { isApiError } from "@/lib/api";
 import type { AppEnvironment } from "@/lib/api/endpoints/applications";
 import { cn } from "@/lib/utils";
@@ -23,7 +24,9 @@ const TAILS = [100, 300, 1000] as const;
 
 export function InstanceLogs({ appId, environments }: { appId: string; environments: AppEnvironment[] }) {
   const production = environments.find((e) => e.slot === "production") ?? environments[0];
-  const [environmentId, setEnvironmentId] = useState<string | undefined>(production?.id);
+  // docs/APPS.md — the environment is the context bar's, both ways
+  const environmentId = useAppScope(appId).environmentId ?? production?.id;
+  const setEnvironmentId = (v: string) => useAppContextStore.getState().setEnvironment(appId, v);
   const [tailLines, setTailLines] = useState<number>(300);
   const [previous, setPrevious] = useState(false);
   const [follow, setFollow] = useState(true);

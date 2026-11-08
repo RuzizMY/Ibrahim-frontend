@@ -3,6 +3,10 @@
 // PLAN_6 A0 — application overview. The §32 default disclosure: what it is, where
 // it deploys, what happened last. The deep tools (pipeline runs, deploy targets,
 // k8s) are one click away under Advanced, never rebuilt here.
+//
+// docs/APPS.md — the overview opens on a DECISION (verdict, what needs attention,
+// delivery confidence, runtime, next step, service map) for the environment the
+// context bar names; deploy activity and history follow it, not the other way round.
 
 import { use, useState } from "react";
 import Link from "next/link";
@@ -44,6 +48,8 @@ import { ApprovalBanner } from "@/components/apps/ApprovalBanner";
 import { LatestChanges } from "@/components/apps/LatestChanges";
 import { DeployTimeline, PhaseBadge, isInFlight } from "@/components/apps/DeployTimeline";
 import { FailureCard } from "@/components/apps/FailureCard";
+import { AppDecision } from "@/components/apps/story/AppDecision";
+import { AppStoryTimeline } from "@/components/apps/story/AppStoryTimeline";
 import {
   useAppApprovals,
   useAppFailure,
@@ -252,6 +258,9 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
               <FailureCard appId={app.id} failure={failure} environments={app.environments} />
             )}
 
+            {/* docs/APPS.md — the decision first: is it OK, what changed, what next */}
+            <AppDecision appId={app.id} appName={app.name} />
+
             {/* A2 §13 — what it is doing right now */}
             <Frame
               crumbs={[crumbRoot, app.slug, "activity"]}
@@ -287,6 +296,9 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                 </div>
               )}
             </Frame>
+
+            {/* docs/APPS.md — the latest of the unified timeline; the whole story is a tab away */}
+            <AppStoryTimeline appId={app.id} limit={8} crumbs={[crumbRoot, app.slug, "what changed"]} />
 
             {/* Source + build config, as reviewed. A1 fills detection in; until
                 then an app created by hand shows what it does not know yet. */}
@@ -510,13 +522,15 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                   <Rocket className="size-3.5" />
                   Where &amp; how it runs
                 </Button>
-                <Button variant="outline" size="sm" render={<Link href="/kubernetes" />}>
+                {/* docs/APPS.md — the runtime views are scoped to THIS app's workload,
+                    not the module front page where it would have to be searched for */}
+                <Button variant="outline" size="sm" render={<Link href={`/apps/${app.id}/kubernetes`} />}>
                   <Boxes className="size-3.5" />
                   Kubernetes
                 </Button>
-                <Button variant="outline" size="sm" render={<Link href="/infrastructure" />}>
+                <Button variant="outline" size="sm" render={<Link href={`/apps/${app.id}/relations`} />}>
                   <Settings2 className="size-3.5" />
-                  Infrastructure
+                  Relationships
                 </Button>
               </div>
             </Widget>

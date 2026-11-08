@@ -10,7 +10,8 @@
 // zero" look identical on a line chart and mean completely different things, so
 // the backend returns a source per series and the empty state prints it.
 
-import { use, useState } from "react";
+import { use } from "react";
+import { useAppContextStore, useAppScope } from "@/lib/app-context";
 import Link from "next/link";
 import { ArrowLeft, Activity, TriangleAlert } from "lucide-react";
 import {
@@ -87,8 +88,11 @@ export default function ApplicationMetricsPage({ params }: { params: Promise<{ i
   const { id } = use(params);
   const appQuery = useApplication(id);
   const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
-  const [environmentId, setEnvironmentId] = useState<string | undefined>(undefined);
-  const [range, setRange] = useState<MetricRange>("1h");
+  // docs/APPS.md — environment and range are the context bar's; picking one here
+  // moves the bar too, so every app view stays on the same environment
+  const { environmentId, range } = useAppScope(id);
+  const setEnvironmentId = (v: string | undefined) => useAppContextStore.getState().setEnvironment(id, v);
+  const setRange = (v: MetricRange) => useAppContextStore.getState().setRange(id, v);
   const metricsQuery = useAppMetrics(id, { environmentId, range });
 
   const environments = appQuery.data?.environments ?? [];

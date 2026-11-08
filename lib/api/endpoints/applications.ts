@@ -1109,6 +1109,191 @@ export interface AwaitingApprovalResult {
   message: string;
 }
 
+// ---- docs/APPS.md — the application as a service home ----------------------------------------
+
+/** A typed pointer to evidence; `lib/app-context.ts` turns it into a route with the app scope applied. */
+export type EvidenceLink =
+  | { to: "build"; runId: string }
+  | { to: "release"; releaseId: string }
+  | { to: "deployment"; deploymentId: string }
+  | { to: "approvals" }
+  | { to: "failure"; failureId: string }
+  | { to: "metrics" }
+  | { to: "logs"; errorsOnly?: boolean }
+  | { to: "traces"; errorsOnly?: boolean }
+  | { to: "alert"; alertId: string }
+  | { to: "observe_service"; serviceId: string }
+  | { to: "load_test"; testId: string }
+  | { to: "load_test_run"; runId: string }
+  | { to: "security_target"; targetId: string }
+  | { to: "security_finding"; findingId: string; targetId: string }
+  | { to: "k8s_cluster"; clusterId: string; namespace?: string }
+  | { to: "k8s_workload"; clusterId: string; namespace: string; name: string }
+  | { to: "cloud_account"; accountId: string }
+  | { to: "cloudflare_zone"; zoneId: string; hostname?: string }
+  | { to: "domains" }
+  | { to: "ci" };
+
+export type StoryTone = "ok" | "info" | "warn" | "error" | "deploy" | "neutral";
+
+export const RELATION_KINDS = [
+  "runs_on",
+  "routes_through",
+  "depends_on",
+  "tests",
+  "scans",
+  "observed_as",
+  "built_by",
+] as const;
+export type RelationKind = (typeof RELATION_KINDS)[number];
+
+export const RELATION_ENTITY_TYPES = [
+  "deploy_target",
+  "k8s_cluster",
+  "k8s_workload",
+  "cloud_account",
+  "cloud_resource",
+  "cloudflare_zone",
+  "hostname",
+  "observe_service",
+  "telemetry_service",
+  "security_target",
+  "load_test",
+  "pipeline",
+  "external_service",
+] as const;
+export type RelationEntityType = (typeof RELATION_ENTITY_TYPES)[number];
+
+export interface AppRelation {
+  /** derived: a deterministic key; manual: the row id */
+  key: string;
+  kind: RelationKind;
+  entity: { type: RelationEntityType; id: string; name: string; ref: Record<string, string> };
+  environmentId: string | null;
+  source: "deployment" | "discovery" | "manifest" | "telemetry" | "manual";
+  /** 0..100 — 100 is configuration, below it an observation */
+  confidence: number;
+  evidence: string;
+  validFrom: string | null;
+  validTo: string | null;
+  manual: boolean;
+}
+
+export interface AppRelationSet {
+  relations: AppRelation[];
+  rejected: AppRelation[];
+  gaps: string[];
+}
+
+export interface CreateRelationInput {
+  environmentId?: string | null;
+  kind: RelationKind;
+  entityType: RelationEntityType;
+  entityId: string;
+  entityName?: string;
+  ref?: Record<string, string>;
+  evidence?: string;
+}
+
+export type StoryKind =
+  | "build"
+  | "tests"
+  | "scan"
+  | "release"
+  | "deploy"
+  | "canary"
+  | "approval"
+  | "failure"
+  | "load_test"
+  | "alert"
+  | "security"
+  | "k8s_operation"
+  | "k8s_event"
+  | "edge_change";
+
+export interface StoryEntry {
+  id: string;
+  at: string;
+  kind: StoryKind;
+  title: string;
+  detail: string | null;
+  tone: StoryTone;
+  environmentId: string | null;
+  version: string | null;
+  commitSha: string | null;
+  link: EvidenceLink | null;
+}
+
+export interface AppStory {
+  from: string;
+  to: string;
+  entries: StoryEntry[];
+  gaps: string[];
+  truncated: boolean;
+}
+
+export type AppVerdict = "healthy" | "attention" | "failing" | "not_deployed";
+
+export interface OverviewFinding {
+  id: string;
+  area: "health" | "delivery" | "security" | "performance" | "runtime" | "edge";
+  severity: "error" | "warn" | "info";
+  title: string;
+  evidence: string | null;
+  link: EvidenceLink | null;
+}
+
+export interface ConfidenceItem {
+  id: "ci" | "tests" | "scan" | "signature" | "load_test" | "canary" | "rollback";
+  label: string;
+  state: "pass" | "fail" | "warn" | "running" | "unknown";
+  detail: string;
+  link: EvidenceLink | null;
+}
+
+export interface RuntimeFacet {
+  label: string;
+  tone: StoryTone;
+  summary: string;
+  link: EvidenceLink | null;
+}
+
+export interface ServiceMapNode {
+  id: string;
+  kind: "visitor" | "edge" | "hostname" | "router" | "app" | "workload" | "cluster" | "dependency";
+  label: string;
+  tone: StoryTone;
+  fact: string;
+  link: EvidenceLink | null;
+}
+
+export interface Recommendation {
+  id: string;
+  title: string;
+  reason: string;
+  link: EvidenceLink | null;
+  /** `fromDeploymentId` is rolled back; it lands on `toVersion` */
+  action: { kind: "rollback"; fromDeploymentId: string; toVersion: string } | null;
+}
+
+export interface AppOverview {
+  environmentId: string | null;
+  environmentName: string | null;
+  generatedAt: string;
+  verdict: AppVerdict;
+  headline: string;
+  live: { deploymentId: string; version: string; commitSha: string | null; releaseId: string | null; deployedAt: string } | null;
+  rollback: { deploymentId: string; version: string } | null;
+  attention: OverviewFinding[];
+  confidence: ConfidenceItem[];
+  runtime: { kubernetes: RuntimeFacet | null; cloud: RuntimeFacet | null; edge: RuntimeFacet | null };
+  map: { nodes: ServiceMapNode[]; edges: { from: string; to: string }[] };
+  recommendations: Recommendation[];
+  freshness: { source: string; observedAt: string | null }[];
+  relations: AppRelation[];
+  gaps: string[];
+}
+
 export const applications = {
   list: (query?: ListApplicationsQuery) => get<Page<Application>>("/applications", { query }),
   get: (id: string) => get<Application>(`/applications/${id}`),
@@ -1241,6 +1426,21 @@ export const applications = {
     get: (id: string, environmentId?: string) =>
       get<AppScaling>(`/applications/${id}/scaling`, { query: { environmentId } }),
     put: (id: string, body: PutScalingInput) => put<PutScalingResult>(`/applications/${id}/scaling`, { body }),
+  },
+  /** docs/APPS.md — the decision overview for one environment. */
+  overview: (id: string, query?: { environmentId?: string; range?: MetricRange }) =>
+    get<AppOverview>(`/applications/${id}/overview`, { query }),
+  /** docs/APPS.md — commits, builds, scans, releases, deploys, canary, load tests, alerts on one axis. */
+  story: (id: string, query?: { environmentId?: string; range?: MetricRange; from?: string; to?: string }) =>
+    get<AppStory>(`/applications/${id}/story`, { query }),
+  /** docs/APPS.md — the identity contract: derived + manual relationships. */
+  relations: {
+    list: (id: string, environmentId?: string) =>
+      get<AppRelationSet>(`/applications/${id}/relations`, { query: { environmentId } }),
+    add: (id: string, body: CreateRelationInput) => post<AppRelation>(`/applications/${id}/relations`, { body }),
+    reject: (id: string, key: string) => post<void>(`/applications/${id}/relations/reject`, { body: { key } }),
+    /** a manual row's id, or a rejected derivation's key (restores it) */
+    remove: (id: string, key: string) => del<void>(`/applications/${id}/relations/${encodeURIComponent(key)}`),
   },
   power: {
     get: (id: string, environmentId?: string) =>

@@ -18,6 +18,7 @@ import type {
   CopyVarsInput,
   CreateApplicationInput,
   CreateDomainInput,
+  CreateRelationInput,
   CreateEnvironmentInput,
   DeployInput,
   DetectInput,
@@ -653,5 +654,61 @@ export function useDeleteAppEnvironment() {
       // the server re-syncs the project's branch rules from the environments
       qc.invalidateQueries({ queryKey: ["projects"] });
     },
+  });
+}
+
+// ---- docs/APPS.md — the application as a service home -----------------------------------------
+
+/** The decision overview. Polls once a minute: it is the page somebody leaves open. */
+export function useAppOverview(id: string | null | undefined, query?: { environmentId?: string; range?: MetricRange }) {
+  return useQuery({
+    queryKey: queryKeys.applicationOverview(id ?? "", query),
+    queryFn: () => api.applications.overview(id!, query),
+    enabled: !!id,
+    refetchInterval: 60_000,
+  });
+}
+
+export function useAppStory(
+  id: string | null | undefined,
+  query?: { environmentId?: string; range?: MetricRange; from?: string; to?: string },
+) {
+  return useQuery({
+    queryKey: queryKeys.applicationStory(id ?? "", query),
+    queryFn: () => api.applications.story(id!, query),
+    enabled: !!id,
+  });
+}
+
+export function useAppRelations(id: string | null | undefined, environmentId?: string) {
+  return useQuery({
+    queryKey: queryKeys.applicationRelations(id ?? "", environmentId),
+    queryFn: () => api.applications.relations.list(id!, environmentId),
+    enabled: !!id,
+  });
+}
+
+/** Relationships feed the overview and the map, so every write refreshes the application. */
+export function useAddAppRelation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: CreateRelationInput }) => api.applications.relations.add(id, body),
+    onSuccess: (_r, { id }) => qc.invalidateQueries({ queryKey: queryKeys.application(id) }),
+  });
+}
+
+export function useRejectAppRelation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, key }: { id: string; key: string }) => api.applications.relations.reject(id, key),
+    onSuccess: (_r, { id }) => qc.invalidateQueries({ queryKey: queryKeys.application(id) }),
+  });
+}
+
+export function useRemoveAppRelation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, key }: { id: string; key: string }) => api.applications.relations.remove(id, key),
+    onSuccess: (_r, { id }) => qc.invalidateQueries({ queryKey: queryKeys.application(id) }),
   });
 }
