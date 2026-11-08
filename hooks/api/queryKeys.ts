@@ -223,6 +223,7 @@ export const queryKeys = {
   applicationsSummary: () => wsKey("applications-summary"),
   // PLAN_6 A7 — pipeline builder, template switch preview, changes, approvals
   applicationPipeline: (id: string, envId?: string) => wsKey("applications", id, "pipeline", envId),
+  applicationPipelineSource: (id: string) => wsKey("applications", id, "pipeline-source"),
   applicationChanges: (id: string, args?: object) => wsKey("applications", id, "changes", args),
   applicationCommitDiff: (id: string, sha: string, base?: string | null) =>
     wsKey("applications", id, "commit-diff", sha, base ?? null),

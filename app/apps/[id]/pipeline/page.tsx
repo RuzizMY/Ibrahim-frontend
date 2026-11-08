@@ -2,16 +2,18 @@
 
 // PLAN_6 A7 §10/§11 — the pipeline builder.
 //
-// The config surface for someone who outgrew Magic Deploy but should still never
-// see YAML. Four templates generate the pipeline; the canvas edits the generated
-// one; a YAML project is shown read-only because round-tripping YAML ↔ visual is
-// out of scope (§9) and silently converting a committed file would be worse than
-// refusing.
+// The config surface for someone who outgrew Magic Deploy. Four templates
+// generate the pipeline; the canvas edits the generated one; the YAML tab edits
+// the SAME stored definition as text (components/apps/PipelineYamlEditor.tsx —
+// rendered and parsed by the server, comments kept). A pipeline defined by a
+// repository file is read-only here until somebody presses "Manage in Ibrahim",
+// which copies it in after a preview — a committed file is never converted
+// silently, and the take-over can be undone.
 //
 // Switching a template PREVIEWS first. Regenerating over a hand-edited canvas is
 // destructive, so the diff is shown and the apply is a second, deliberate click.
 
-import { use, useEffect, useState } from "react";
+import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowDown,
@@ -26,8 +28,9 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  Undo2,
 } from "lucide-react";
-import { Eyebrow, FilterChips, Frame, GlowCard, Meta, Panel, Pill, StatusPill, statusTone } from "@/components/ops";
+import { Eyebrow, FilterChips, Frame, GlowCard, Meta, Notice, Panel, Pill, StatusPill, statusTone } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -48,16 +51,20 @@ import { AppTabs } from "@/components/apps/AppTabs";
 import { PipelineDiffList } from "@/components/apps/PipelineDiffList";
 import { BuildRuns } from "@/components/apps/BuildRuns";
 import { PipelineCanvas } from "@/components/apps/PipelineCanvas";
+import { PipelineYamlEditor } from "@/components/apps/PipelineYamlEditor";
 import {
   useAppPipeline,
   useApplication,
+  useReturnPipelineToRepository,
   useSaveAppPipeline,
   useSwitchTemplate,
+  useTakeOverPipeline,
 } from "@/hooks/api/useApplications";
 import { isApiError } from "@/lib/api";
 import type {
   PipelineDefinition,
   PipelineStepDef,
+  PipelineTakeOver,
   PipelineTemplate,
   TemplateSwitchResult,
 } from "@/lib/api/endpoints/applications";
@@ -77,6 +84,8 @@ const SHIPPING_STEPS = new Set(["deploy", "docker-push"]);
 const isGatingScan = (step: { uses?: string; with?: Record<string, unknown> }): boolean =>
   step.uses === "scan" && (step.with?.failOn ?? "high") !== "none";
 
+type EditorMode = "visual" | "yaml";
+
 export default function ApplicationPipelinePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const appQuery = useApplication(id);
@@ -89,6 +98,30 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
   const [draft, setDraft] = useState<PipelineDefinition | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [preview, setPreview] = useState<TemplateSwitchResult | null>(null);
+  // Visual | YAML — one stored pipeline, two editors; `?mode=yaml` deep-links
+  const [mode, setModeState] = useState<EditorMode>("visual");
+  const [yamlDirty, setYamlDirty] = useState(false);
+  // a switch that would leave unsaved edits behind waits here for a decision
+  const [pendingMode, setPendingMode] = useState<EditorMode | null>(null);
+  const [takeOver, setTakeOver] = useState<PipelineTakeOver | null>(null);
+  const [confirmReturn, setConfirmReturn] = useState(false);
+  const takeOverM = useTakeOverPipeline();
+  const returnM = useReturnPipelineToRepository();
+
+  // read after mount rather than through `useSearchParams` (the /apps precedent),
+  // which would put the page behind a Suspense boundary for one parameter
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("mode") === "yaml") setModeState("yaml");
+  }, []);
+  const commitMode = (next: EditorMode) => {
+    setModeState(next);
+    setPendingMode(null);
+    const url = new URL(window.location.href);
+    if (next === "yaml") url.searchParams.set("mode", "yaml");
+    else url.searchParams.delete("mode");
+    window.history.replaceState(null, "", url);
+  };
+  const onYamlDirty = useCallback((d: boolean) => setYamlDirty(d), []);
   // K6_TESTING L3 — a `load-test` step names a saved test (names are unique per workspace)
   const loadTestNames = (useLoadTests({ limit: 100 }).data?.items ?? []).map((t) => t.name);
 
@@ -103,6 +136,45 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
   }, [view?.definition]);
 
   const dirty = !!draft && !!view?.definition && JSON.stringify(draft) !== JSON.stringify(view.definition);
+
+  const setMode = (next: EditorMode) => {
+    if (next === mode) return;
+    if ((next === "yaml" && dirty) || (next === "visual" && yamlDirty)) setPendingMode(next);
+    else commitMode(next);
+  };
+
+  const discardCanvas = () => setDraft(view?.definition ? structuredClone(view.definition) : null);
+
+  const previewTakeOver = () =>
+    takeOverM.mutate(
+      { id, body: {} },
+      {
+        onSuccess: setTakeOver,
+        onError: (err) => toast.error(isApiError(err) ? err.message : "Could not read the pipeline file"),
+      },
+    );
+
+  const applyTakeOver = () =>
+    takeOver &&
+    takeOverM.mutate(
+      { id, body: { apply: true, expectedSourceHash: takeOver.sourceHash } },
+      {
+        onSuccess: () => {
+          setTakeOver(null);
+          toast.success("The pipeline is managed here now — edit it on the canvas or as YAML");
+        },
+        onError: (err) => toast.error(isApiError(err) ? err.message : "Could not take the pipeline over"),
+      },
+    );
+
+  const returnToRepository = () =>
+    returnM.mutate(id, {
+      onSuccess: (res) => {
+        setConfirmReturn(false);
+        toast.success(`Builds read ${res.path} from the repository again`);
+      },
+      onError: (err) => toast.error(isApiError(err) ? err.message : "Could not switch back to the repository file"),
+    });
 
   // the canvas shows last-run status from the server view; while editing, the
   // draft's steps are what matters, so they are merged for display
@@ -165,12 +237,15 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
       },
     );
 
-  const save = () => {
+  const save = (after?: () => void) => {
     if (!draft) return;
     saveM.mutate(
       { id, definition: draft },
       {
-        onSuccess: () => toast.success("Pipeline saved"),
+        onSuccess: () => {
+          toast.success("Pipeline saved");
+          after?.();
+        },
         onError: (err) => toast.error(isApiError(err) ? err.message : "Could not save the pipeline"),
       },
     );
@@ -334,13 +409,42 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
               </div>
             </section>
 
-            {view.sourceType === "yaml" && (
+            {view.sourceType !== "none" && (
+              <FilterChips
+                className="border-b-0 p-0 sm:p-0"
+                options={[
+                  { value: "visual" as const, label: "Visual" },
+                  { value: "yaml" as const, label: "YAML" },
+                ]}
+                value={mode}
+                onChange={setMode}
+              />
+            )}
+
+            {view.sourceType === "yaml" && mode === "visual" && (
               <Panel title="Defined in the repository" icon={<FileCode2 />}>
-                <p className="text-[13px] text-muted-foreground">
-                  This pipeline comes from <code className="font-mono text-xs text-foreground">{view.yamlPath}</code>. Edit it
-                  there, or pick a template above to manage it here instead.
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-[13px] text-muted-foreground">
+                    This pipeline comes from <code className="font-mono text-xs text-foreground">{view.yamlPath}</code>.
+                    Edit it there, or manage it here to change it on the canvas and as YAML.
+                  </p>
+                  <Button size="xs" disabled={takeOverM.isPending} onClick={previewTakeOver}>
+                    {takeOverM.isPending && <Loader2 className="size-3 animate-spin" />}
+                    Manage in Ibrahim
+                  </Button>
+                </div>
               </Panel>
+            )}
+
+            {mode === "yaml" && view.sourceType !== "none" && (
+              <PipelineYamlEditor
+                appId={id}
+                canvasDirty={dirty}
+                onSaveCanvas={() => save()}
+                onDirtyChange={onYamlDirty}
+                onManage={previewTakeOver}
+                onReturnToRepository={() => setConfirmReturn(true)}
+              />
             )}
 
             {view.sourceType === "none" && (
@@ -352,13 +456,13 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
               </Panel>
             )}
 
-            {draft && (
+            {draft && mode === "visual" && (
               <Frame
                 crumbs={[workspace?.slug ?? "workspace", "apps", appQuery.data?.name ?? "application", "pipeline"]}
                 right={
                   <>
                     {view.approval?.required && <StatusPill status="warn">approval required</StatusPill>}
-                    <Button size="xs" disabled={!dirty || saveM.isPending} onClick={save}>
+                    <Button size="xs" disabled={!dirty || saveM.isPending} onClick={() => save()}>
                       {saveM.isPending ? <Loader2 className="size-3 animate-spin" /> : <Save className="size-3" />}
                       Save
                     </Button>
@@ -402,7 +506,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                     )}
                     <span className="inline-flex items-center gap-1 text-[11px] text-fg-subtle">
                       <GitBranch className="size-3" />
-                      runs on {draft.triggers.push.branches.join(", ")}
+                      {draft.triggers.push ? `runs on ${draft.triggers.push.branches.join(", ")}` : "no push trigger"}
                     </span>
                   </div>
 
@@ -466,7 +570,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
             )}
 
             {/* the step configuration panel — §10's add / configure / reorder */}
-            {selectedStep && selectedJobId && (
+            {selectedStep && selectedJobId && mode === "visual" && (
               <Frame
                 crumbs={[
                   appQuery.data?.name ?? "application",
@@ -892,6 +996,126 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
             >
               {switchM.isPending && <Loader2 className="size-4 animate-spin" />}
               Use this pipeline
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* switching editors with unsaved edits — they edit one pipeline, so one side must win */}
+      <Dialog open={!!pendingMode} onOpenChange={(open) => !open && setPendingMode(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{pendingMode === "yaml" ? "Save the canvas first?" : "Leave unsaved YAML?"}</DialogTitle>
+            <DialogDescription>
+              {pendingMode === "yaml"
+                ? "The YAML shows the saved pipeline, so the canvas edits would not appear in it."
+                : "The canvas shows the saved pipeline. Your YAML edits are not saved and will be lost."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPendingMode(null)}>
+              Cancel
+            </Button>
+            {pendingMode === "yaml" ? (
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    discardCanvas();
+                    commitMode("yaml");
+                  }}
+                >
+                  Discard canvas edits
+                </Button>
+                <Button disabled={saveM.isPending} onClick={() => save(() => commitMode("yaml"))}>
+                  {saveM.isPending && <Loader2 className="size-4 animate-spin" />}
+                  Save and switch
+                </Button>
+              </>
+            ) : (
+              <Button
+                onClick={() => {
+                  setYamlDirty(false);
+                  commitMode("visual");
+                }}
+              >
+                Discard YAML edits
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* "Manage in Ibrahim" — what taking a repository file over changes, before it does */}
+      <Dialog open={!!takeOver} onOpenChange={(open) => !open && setTakeOver(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileCode2 className="size-4 text-fg-subtle" />
+              Manage {takeOver?.path} in Ibrahim?
+            </DialogTitle>
+            <DialogDescription>
+              A copy of the file on {takeOver?.branch} — comments included — becomes the pipeline, editable on the
+              canvas and as YAML.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 text-xs">
+            <ul className="space-y-1">
+              {takeOver?.definition.jobs.map((job) => (
+                <li key={job.id} className="text-muted-foreground">
+                  <span className="text-fg-subtle">·</span> <span className="text-foreground">{job.name ?? job.id}</span>{" "}
+                  — {job.steps.length} {job.steps.length === 1 ? "step" : "steps"}
+                  {job.needs.length > 0 && <span className="text-fg-subtle"> · after {job.needs.join(", ")}</span>}
+                </li>
+              ))}
+            </ul>
+            <Notice tone="warn">
+              Builds stop reading {takeOver?.path} from the repository. This copy is used for <b>every</b> branch, so a
+              branch with its own version of the file builds with this one instead. The file stays in the repository,
+              and you can switch back later.
+            </Notice>
+            {(takeOver?.warnings.length ?? 0) > 0 && (
+              <div className="space-y-1">
+                {takeOver?.warnings.slice(0, 5).map((w) => (
+                  <p key={`${w.line}:${w.message}`} className="text-warn">
+                    {w.line !== null && <span className="tabular-nums">Line {w.line}: </span>}
+                    {w.message}
+                  </p>
+                ))}
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setTakeOver(null)}>
+              Cancel
+            </Button>
+            <Button disabled={takeOverM.isPending} onClick={applyTakeOver}>
+              {takeOverM.isPending && <Loader2 className="size-4 animate-spin" />}
+              Manage in Ibrahim
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={confirmReturn} onOpenChange={setConfirmReturn}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Undo2 className="size-4 text-fg-subtle" />
+              Use the repository file again?
+            </DialogTitle>
+            <DialogDescription>
+              Builds go back to reading the file from the repository on each branch. Every change made here since the
+              take-over is dropped — copy the YAML first if you want to commit it.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmReturn(false)}>
+              Cancel
+            </Button>
+            <Button disabled={returnM.isPending} onClick={returnToRepository}>
+              {returnM.isPending && <Loader2 className="size-4 animate-spin" />}
+              Use the repository file
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -904,7 +904,8 @@ export interface PipelineJobDef {
 }
 
 export interface PipelineDefinition {
-  triggers: { push: { branches: string[] }; manual: boolean };
+  /** `push` is absent on a pipeline that only runs by hand or on tags (a taken-over file can say so) */
+  triggers: { push?: { branches: string[] }; manual: boolean };
   jobs: PipelineJobDef[];
 }
 
@@ -968,6 +969,48 @@ export interface PipelineView {
     durationMs: number | null;
   } | null;
   templates: { id: PipelineTemplate; title: string; summary: string; audience: string; current: boolean }[];
+}
+
+/** One problem in the YAML editor's text — a line wherever the server could find one. */
+export interface PipelineSourceIssue {
+  message: string;
+  /** canonical path into the definition, e.g. `jobs.1.steps.3.uses` */
+  path: string | null;
+  line: number | null;
+  col: number | null;
+}
+
+/** `GET /applications/:id/pipeline/source` — the YAML tier over the same stored definition. */
+export interface PipelineSourceView {
+  /** false for a repository file and for an app with no repository */
+  editable: boolean;
+  source: string | null;
+  /** `yours` = the text last saved here · `generated` = rendered · `repository` = the file */
+  origin: "yours" | "generated" | "repository" | null;
+  /** the user's own text exists, but the definition changed elsewhere since (canvas, environments) */
+  setAside: boolean;
+  /** version token a save sends back — moves on every definition change */
+  hash: string;
+  repository: { path: string; branch: string; error: string | null } | null;
+  adoptedFrom: { path: string; branch: string; at: string } | null;
+}
+
+export interface PipelineSourceSaveResult {
+  definition: PipelineDefinition;
+  warnings: PipelineSourceIssue[];
+  saved: boolean;
+  hash: string;
+}
+
+/** "Manage in Ibrahim" — preview (or result) of taking a repository file over. */
+export interface PipelineTakeOver {
+  path: string;
+  branch: string;
+  source: string;
+  sourceHash: string;
+  definition: PipelineDefinition;
+  warnings: PipelineSourceIssue[];
+  applied: boolean;
 }
 
 export interface PipelineDiff {
@@ -1405,6 +1448,16 @@ export const applications = {
     /** omit `apply` to preview the diff — switching regenerates the definition */
     template: (id: string, body: TemplateSwitchInput) =>
       post<TemplateSwitchResult>(`/applications/${id}/pipeline/template`, { body }),
+    /** the YAML tier — same definition as the canvas, rendered by the server */
+    source: (id: string) => get<PipelineSourceView>(`/applications/${id}/pipeline/source`),
+    /** `dryRun` only checks; a save must name the `hash` it loaded (409 `pipeline_changed`) */
+    saveSource: (id: string, body: { source: string; hash?: string; dryRun?: boolean }) =>
+      put<PipelineSourceSaveResult>(`/applications/${id}/pipeline/source`, { body }),
+    /** omit `apply` to preview — taking over stops builds reading the repository file */
+    takeOver: (id: string, body: { apply?: boolean; expectedSourceHash?: string }) =>
+      post<PipelineTakeOver>(`/applications/${id}/pipeline/take-over`, { body }),
+    returnToRepository: (id: string) =>
+      post<{ path: string }>(`/applications/${id}/pipeline/return-to-repository`, { body: {} }),
   },
   /** A7 §12 — commits on the environment's branch with their pipeline stages. */
   changes: (id: string, query?: { environmentId?: string; limit?: number; branch?: string }) =>

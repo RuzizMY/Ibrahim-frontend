@@ -567,6 +567,47 @@ export function useSwitchTemplate() {
   });
 }
 
+/** The YAML tier. Refetches with the app tree, so a canvas save moves its `hash` too. */
+export function useAppPipelineSource(id: string | null | undefined, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.applicationPipelineSource(id ?? ""),
+    queryFn: () => api.applications.pipeline.source(id!),
+    enabled: !!id && enabled,
+  });
+}
+
+/** Save — or with `dryRun`, only check — YAML. A dry run changed nothing and invalidates nothing. */
+export function useSaveAppPipelineSource() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: { source: string; hash?: string; dryRun?: boolean } }) =>
+      api.applications.pipeline.saveSource(id, body),
+    onSuccess: (result) => {
+      if (result.saved) qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT });
+    },
+  });
+}
+
+/** "Manage in Ibrahim". A preview must not invalidate — same rule as a template switch. */
+export function useTakeOverPipeline() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: { apply?: boolean; expectedSourceHash?: string } }) =>
+      api.applications.pipeline.takeOver(id, body),
+    onSuccess: (result) => {
+      if (result.applied) qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT });
+    },
+  });
+}
+
+export function useReturnPipelineToRepository() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.applications.pipeline.returnToRepository(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}
+
 export function useAppChanges(
   id: string | null | undefined,
   query?: { environmentId?: string; limit?: number; branch?: string },
