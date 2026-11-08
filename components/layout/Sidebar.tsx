@@ -61,6 +61,12 @@ import {
   Gauge,
   Rocket,
   HeartPulse,
+  Shield,
+  ShieldAlert,
+  Crosshair,
+  ListChecks,
+  History,
+  ArrowLeftRight,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -152,8 +158,12 @@ type NavItem = {
   match?: (pathname: string) => boolean;
 };
 
-/** A titled group of nav items. The icon fronts the group on the collapsed rail. */
-type NavGroup = { title: string; icon: LucideIcon; items: NavItem[] };
+/**
+ * A titled group of nav items. The icon fronts the group on the collapsed rail.
+ * `owns` claims routes that are not items themselves (a connection's own page),
+ * so landing on one still opens the group's drill view.
+ */
+type NavGroup = { title: string; icon: LucideIcon; items: NavItem[]; owns?: (pathname: string) => boolean };
 
 const DASHBOARD_NAV: NavItem = {
   href: "/",
@@ -283,6 +293,25 @@ const NAV_SECTIONS: NavGroup[] = [
     ],
   },
   {
+    // BURPSUITE Phase 3 — scoped, approved security testing: target → plan → run → finding
+    title: "Security",
+    icon: Shield,
+    items: [
+      {
+        href: "/security",
+        label: "Targets",
+        icon: Crosshair,
+        match: (p) => p === "/security" || p.startsWith("/security/targets"),
+      },
+      { href: "/security/plans", label: "Plans", icon: ListChecks },
+      { href: "/security/runs", label: "Runs", icon: History },
+      { href: "/security/traffic", label: "Traffic", icon: ArrowLeftRight },
+      { href: "/security/findings", label: "Findings", icon: ShieldAlert },
+      { href: "/security/schedules", label: "Schedules", icon: CalendarClock },
+      { href: "/security/gates", label: "Gates", icon: ShieldCheck },
+    ],
+  },
+  {
     title: "Automation",
     icon: Workflow,
     items: [
@@ -328,6 +357,7 @@ const DATA_GROUP: NavGroup = {
   title: "Data Sources",
   icon: Database,
   items: [DATA_SOURCES_NAV, ...DATA_NAV],
+  owns: (p) => ["/elasticsearch", "/sql", "/mongo"].some((r) => p === r || p.startsWith(`${r}/`)),
 };
 const API_GROUP: NavGroup = { title: "API", icon: Globe, items: API_NAV };
 
@@ -393,7 +423,9 @@ export function navCrumbs(pathname: string): string[] {
 
 /** The group holding the current page, if any — the drill view the sidebar opens on. */
 function activeGroupTitle(groups: NavGroup[], pathname: string): string | null {
-  return groups.find((g) => g.items.some((item) => isNavActive(pathname, item)))?.title ?? null;
+  const group =
+    groups.find((g) => g.items.some((item) => isNavActive(pathname, item))) ?? groups.find((g) => g.owns?.(pathname));
+  return group?.title ?? null;
 }
 
 /**
@@ -626,12 +658,23 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
     ];
     // Each connection lands where its tree row does: ES on its overview, SQL and
     // Mongo on Discover with the connection selected.
+    // A pick also opens the Data Sources view with that connection's tree row
+    // expanded — the route may not change (already on /sql/discover), so the
+    // drill cannot wait for it.
+    const reveal = (ds: Source, type: string) => {
+      setDrill(DATA_GROUP.title);
+      setExpandedTypes((prev) => ({ ...prev, [type]: true }));
+      setExpandedSources((prev) => ({ ...prev, [ds.id]: true }));
+    };
     const conns: SearchEntry[] = sources.flatMap((ds): SearchEntry[] => {
       const base = { id: `c-${ds.id}`, group: "Connections", label: ds.name, hint: ds.type, icon: Database };
-      if (ds.type === "elasticsearch") return [{ ...base, href: `/elasticsearch/connections/${ds.id}` }];
-      if (isSqlSourceType(ds.type)) return [{ ...base, href: "/sql/discover", onSelect: () => setSelection(ds.id, ds.type) }];
-      if (ds.type === "mongodb") return [{ ...base, href: "/mongo/discover", onSelect: () => setSelection(ds.id, "mongodb") }];
-      return [{ ...base, href: "/data-sources" }];
+      if (ds.type === "elasticsearch")
+        return [{ ...base, href: `/elasticsearch/connections/${ds.id}`, onSelect: () => reveal(ds, "Elasticsearch") }];
+      if (isSqlSourceType(ds.type))
+        return [{ ...base, href: "/sql/discover", onSelect: () => { setSelection(ds.id, ds.type); reveal(ds, "SQL"); } }];
+      if (ds.type === "mongodb")
+        return [{ ...base, href: "/mongo/discover", onSelect: () => { setSelection(ds.id, "mongodb"); reveal(ds, "MongoDB"); } }];
+      return [{ ...base, href: "/data-sources", onSelect: () => setDrill(DATA_GROUP.title) }];
     });
     return [...pages, ...conns];
   }, [navSections, sources, setSelection]);

@@ -3,26 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  ArrowLeftRight,
   BarChart3,
   BookMarked,
   Bot,
   Boxes,
   BrainCircuit,
-  CalendarClock,
   CalendarDays,
   Cloud,
   Cpu,
-  Crosshair,
   FileText,
   FlaskConical,
   Grip,
-  History,
   LayoutDashboard,
-  ListChecks,
   Package,
-  ShieldAlert,
-  ShieldCheck,
   Table2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -87,24 +80,6 @@ const LAUNCHER_GROUPS: LauncherGroup[] = [
       { href: "/features", label: "Feature Store", icon: Boxes },
       // PLAN_9 — runs on a registry model, so it sits beside the registry
       { href: "/assistant", label: "Assistant", icon: Bot },
-    ],
-  },
-  {
-    // BURPSUITE Phase 3 — scoped, approved security testing: target → plan → run → finding
-    title: "Security",
-    items: [
-      {
-        href: "/security",
-        label: "Targets",
-        icon: Crosshair,
-        match: (p) => p === "/security" || p.startsWith("/security/targets"),
-      },
-      { href: "/security/plans", label: "Plans", icon: ListChecks },
-      { href: "/security/runs", label: "Runs", icon: History },
-      { href: "/security/traffic", label: "Traffic", icon: ArrowLeftRight },
-      { href: "/security/findings", label: "Findings", icon: ShieldAlert },
-      { href: "/security/schedules", label: "Schedules", icon: CalendarClock },
-      { href: "/security/gates", label: "Gates", icon: ShieldCheck },
     ],
   },
   {

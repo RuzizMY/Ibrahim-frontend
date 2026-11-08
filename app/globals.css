@@ -433,6 +433,19 @@
 [data-slot="tabs-list"][data-variant="default"] { border-radius: var(--radius-lg); padding: 3px; }
 [data-slot="tabs-list"][data-variant="default"] [data-slot="tabs-trigger"] { border-radius: var(--radius-md); }
 
+/* Active tab = the sidebar's marker: a 2px --brand bar and a --brand icon on the
+   raised segment (never a blue fill — blue fill is the one CTA). The trigger
+   already owns an ::after (the line variant's underline); this lights it for
+   the segmented variant, inside the segment, and re-colours the line one. */
+[data-slot="tabs-trigger"][data-active] > svg { color: var(--brand); }
+[data-slot="tabs-trigger"][data-active]::after { background-color: var(--brand); }
+[data-slot="tabs-list"][data-variant="default"]:not([data-orientation="vertical"]) > [data-slot="tabs-trigger"][data-active]::after {
+  opacity: 1; left: 10px; right: 10px; bottom: 2px; height: 2px;
+}
+[data-slot="tabs-list"][data-variant="default"][data-orientation="vertical"] > [data-slot="tabs-trigger"][data-active]::after {
+  opacity: 1; top: 6px; bottom: 6px; left: 2px; right: auto; width: 2px;
+}
+
 /* Phones: a row of tabs wider than the screen scrolls sideways instead of
    pushing the page wider (start-aligned, or the first tabs would be cut off). */
 @media (max-width: 767px) {

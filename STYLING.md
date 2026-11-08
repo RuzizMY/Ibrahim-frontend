@@ -434,6 +434,11 @@ Two variants, both from Lucent:
 
 Remove the `.dark [data-slot="tabs-list"][data-variant="default"]` "filter chip" override. The segmented style above replaces it.
 
+**Active marker (both variants):** the active trigger's icon and its 2px bar are `--brand` — the sidebar's
+active marker, applied in `globals.css` by `data-slot` so `components/ui/tabs.tsx` stays untouched. Segmented:
+the bar sits inside the raised segment (10px in from each side, 2px up); vertical lists put it on the left.
+Line: the underline itself turns brand. Never a blue fill — that is the one CTA.
+
 ### 5.6 Data grid / table
 
 Lucent's data grid, measured:

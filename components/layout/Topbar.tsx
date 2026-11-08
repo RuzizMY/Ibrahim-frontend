@@ -80,7 +80,7 @@ export function Topbar() {
           />
         </Button>
 
-        {/* Pages, Integrations, Build, Visualization, Security, ML and Docs live here, not in the sidebar. */}
+        {/* Pages, Integrations, Build, Visualization, ML and Docs live here, not in the sidebar. */}
         <AppLauncher />
 
       </div>
