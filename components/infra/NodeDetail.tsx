@@ -9,8 +9,8 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Copy, ExternalLink, Loader2, Maximize2, Minimize2, ShieldAlert } from "lucide-react";
 import {
-  Area,
-  AreaChart,
+  Line,
+  LineChart,
   ReferenceLine,
   CartesianGrid,
   ResponsiveContainer,
@@ -31,7 +31,7 @@ import { ServicePriorityEditor } from "@/components/infra/ServicePriorityEditor"
 import { CollectorStatus } from "@/components/telemetry/CollectorStatus";
 import { LogScopeBar, logScopeFor, logsHref } from "@/components/telemetry/LogScopeBar";
 import { LogsExplorer } from "@/components/telemetry/LogsExplorer";
-import { Frame, StatusDot, StatusPill, type Status } from "@/components/ops";
+import { CHART_CARD_MARGIN, ChartCard, Frame, StatusDot, StatusPill, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -47,7 +47,7 @@ import { EVENT_KIND_LABEL, LOADTEST_EVENT_KINDS, NODE_EVENT_KINDS, NODE_MARKER_E
 import { isApiError } from "@/lib/api";
 import type { InfraNode, InfraRange, NodeMetric } from "@/lib/api/endpoints/infra";
 import { useLayoutStore } from "@/lib/store";
-import { chartAxis, chartGrid, chartTooltip } from "@/lib/chart-theme";
+import { chartAxis, chartGrid, chartLine, chartTooltip } from "@/lib/chart-theme";
 import {
   formatClock,
   formatStamp,
@@ -187,11 +187,12 @@ const SERIES: Array<{
   label: string;
   colour: string;
   unit: "percent" | "kbps";
+  help: string;
 }> = [
-  { key: "cpu", label: "CPU", colour: "var(--chart-1)", unit: "percent" },
-  { key: "memory", label: "Memory", colour: "var(--chart-2)", unit: "percent" },
-  { key: "disk", label: "Disk", colour: "var(--chart-3)", unit: "percent" },
-  { key: "network", label: "Network", colour: "var(--primary)", unit: "kbps" },
+  { key: "cpu", label: "CPU", colour: "var(--chart-1)", unit: "percent", help: "Share of all cores busy, per bucket." },
+  { key: "memory", label: "Memory", colour: "var(--chart-2)", unit: "percent", help: "Share of RAM in use, per bucket." },
+  { key: "disk", label: "Disk", colour: "var(--chart-3)", unit: "percent", help: "Share of the root filesystem used, per bucket." },
+  { key: "network", label: "Network", colour: "var(--primary)", unit: "kbps", help: "Bytes in and out across all interfaces, per bucket." },
 ];
 
 function formatValue(value: number, unit: "percent" | "kbps"): string {
@@ -362,7 +363,7 @@ function NodeOverview({ node }: { node: InfraNode }) {
           host under general load.
         </p>
 
-        <div className="grid gap-3 xl:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {SERIES.map((series) => (
             <MetricChart key={series.key} nodeId={node.id} range={range} series={series} markers={markers} />
           ))}
@@ -417,22 +418,16 @@ function MetricChart({
   const domain: [number, number | "auto"] = series.unit === "percent" ? [0, 100] : [0, "auto"];
 
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-elev-2 p-3.5">
-      <div className="flex items-baseline justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs">
-          <span className="size-1.5 rounded-full" style={{ background: series.colour }} aria-hidden />
-          <h4 className="font-medium text-foreground">{series.label}</h4>
-        </div>
-        <div className="flex items-baseline gap-3 tabular-nums">
-          {peak > 0 && (
-            <span className="text-[11px] text-fg-subtle">peak {formatValue(peak, series.unit)}</span>
-          )}
-          <span className="text-sm font-semibold tabular-nums text-foreground">
-            {latest ? formatValue(latest.value, series.unit) : "—"}
-          </span>
-        </div>
-      </div>
-
+    <ChartCard
+      title={series.label}
+      help={series.help}
+      headline={
+        <>
+          {latest ? formatValue(latest.value, series.unit) : "—"}
+          {peak > 0 && <> · peak {formatValue(peak, series.unit)}</>}
+        </>
+      }
+    >
       <QueryState
         isLoading={query.isLoading}
         isError={query.isError}
@@ -442,64 +437,49 @@ function MetricChart({
         emptyText={`This node reported no ${series.label.toLowerCase()} samples in the last ${range}.`}
         onRetry={() => query.refetch()}
       >
-        <ResponsiveContainer width="100%" height={180}>
-          <AreaChart data={points} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
-            <defs>
-              <linearGradient id={`fill-${series.key}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={series.colour} stopOpacity={0.28} />
-                <stop offset="100%" stopColor={series.colour} stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid {...chartGrid} />
-            {/* a real time axis: buckets are spaced by timestamp, so a reporting gap
-                shows as a gap instead of being squeezed out by index spacing */}
-            <XAxis
-              dataKey="ts"
-              type="number"
-              scale="time"
-              domain={["dataMin", "dataMax"]}
-              tickFormatter={(v: number) => formatClock(v)}
-              {...chartAxis}
-              minTickGap={32}
-            />
-            <YAxis
-              domain={domain}
-              {...chartAxis}
-              width={44}
-              tickFormatter={(v: number) => (series.unit === "percent" ? `${v}%` : String(v))}
-            />
-            <Tooltip
-              contentStyle={chartTooltip.contentStyle}
-              labelStyle={chartTooltip.labelStyle}
-              itemStyle={chartTooltip.itemStyle}
-              cursor={chartTooltip.cursor}
-              labelFormatter={(v) => formatStamp(Number(v))}
-              formatter={(v) => [formatValue(Number(v), series.unit), series.label] as [string, string]}
-            />
-            {/* numeric time axis, so an event lands at its exact instant; one outside the
-                sampled window is discarded by recharts rather than pinned to an edge */}
-            {markers.map((m) => (
-              <ReferenceLine
-                key={m.id}
-                x={m.ts}
-                stroke={MARKER_STROKE[m.kind] ?? "var(--fg-subtle)"}
-                strokeDasharray="3 3"
-                ifOverflow="discard"
+        <div className="h-36">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={points} margin={CHART_CARD_MARGIN}>
+              <CartesianGrid {...chartGrid} />
+              {/* a real time axis: buckets are spaced by timestamp, so a reporting gap
+                  shows as a gap instead of being squeezed out by index spacing */}
+              <XAxis
+                dataKey="ts"
+                type="number"
+                scale="time"
+                domain={["dataMin", "dataMax"]}
+                tickFormatter={(v: number) => formatClock(v)}
+                {...chartAxis}
+                minTickGap={28}
               />
-            ))}
-            <Area
-              type="monotone"
-              dataKey="value"
-              stroke={series.colour}
-              strokeWidth={1.5}
-              fill={`url(#fill-${series.key})`}
-              isAnimationActive={false}
-              dot={false}
-            />
-          </AreaChart>
-        </ResponsiveContainer>
+              <YAxis
+                domain={domain}
+                {...chartAxis}
+                width={48}
+                tickFormatter={(v: number) => (series.unit === "percent" ? `${v}%` : String(v))}
+              />
+              <Tooltip
+                {...chartTooltip}
+                labelFormatter={(v) => formatStamp(Number(v))}
+                formatter={(v) => [formatValue(Number(v), series.unit), series.label] as [string, string]}
+              />
+              {/* numeric time axis, so an event lands at its exact instant; one outside the
+                  sampled window is discarded by recharts rather than pinned to an edge */}
+              {markers.map((m) => (
+                <ReferenceLine
+                  key={m.id}
+                  x={m.ts}
+                  stroke={MARKER_STROKE[m.kind] ?? "var(--fg-subtle)"}
+                  strokeDasharray="3 3"
+                  ifOverflow="discard"
+                />
+              ))}
+              <Line dataKey="value" stroke={series.colour} {...chartLine} type="monotone" isAnimationActive={false} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
       </QueryState>
-    </div>
+    </ChartCard>
   );
 }
 

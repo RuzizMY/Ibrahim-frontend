@@ -7,7 +7,7 @@
 
 import { format } from "date-fns";
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { HelpCircle } from "lucide-react";
+import { CHART_CARD_MARGIN, ChartCard } from "@/components/ops";
 import { chartAxis, chartBar, chartGrid, chartLine, chartTooltip } from "@/lib/chart-theme";
 import type { CiSeriesPoint } from "@/lib/api/endpoints/ci";
 
@@ -41,19 +41,10 @@ export function CompareChart({
   }));
   const label = (t: string) => format(new Date(t), bucketMs >= 86_400_000 ? "MMM d" : "MMM d HH:mm");
   return (
-    <div className="surface-highlight flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-4">
-      <div className="flex items-center justify-between gap-2 text-sm">
-        <span className="flex items-center gap-1.5 font-semibold text-foreground">
-          {title}
-          <HelpCircle className="size-3.5 text-muted-foreground" aria-label={help}>
-            <title>{help}</title>
-          </HelpCircle>
-        </span>
-        {headline && <span className="tabular-nums text-xs text-muted-foreground">{headline}</span>}
-      </div>
+    <ChartCard title={title} help={help} headline={headline}>
       <div className="h-36">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: -12 }}>
+          <ComposedChart data={data} margin={CHART_CARD_MARGIN}>
             <CartesianGrid {...chartGrid} />
             <XAxis dataKey="t" {...chartAxis} tickFormatter={label} minTickGap={28} />
             <YAxis {...chartAxis} width={48} tickFormatter={(v: number) => formatValue(v)} allowDecimals={false} />
@@ -79,6 +70,6 @@ export function CompareChart({
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-    </div>
+    </ChartCard>
   );
 }

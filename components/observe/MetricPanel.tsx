@@ -20,6 +20,7 @@ import {
 } from "recharts";
 import { ChevronDown, ChevronUp, GripVertical, Pencil, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CHART_CARD_MARGIN, ChartCard } from "@/components/ops";
 import { chartAxis, chartBar, chartGrid, chartLine, chartSeam, chartTooltip } from "@/lib/chart-theme";
 import { SegmentedDial } from "@/components/viz/SegmentedDial";
 import type {
@@ -132,7 +133,7 @@ function PanelTooltip({
 const MAX_LABELLED_MARKERS = 4;
 
 // room on the left for "858 MB" / "1.1 GB" — a negative margin clipped the first digit
-const CHART_MARGIN = { top: 8, right: 8, bottom: 0, left: 0 };
+const CHART_MARGIN = CHART_CARD_MARGIN;
 
 export function MetricPanel({
   panel,
@@ -488,24 +489,26 @@ export function MetricPanel({
   const showLegend = chartSeries.length > 1 && panel.type !== "table";
   const chartHeight = Math.max(panel.layout.h * 22, 160);
 
+  // the /ci headline: where a single-series chart ends; stat, gauge and table already say it
+  const headline =
+    !editing && chartSeries.length === 1 && !percentileMode && ["line", "area", "bar"].includes(panel.type)
+      ? formatMetricValue(seriesStats(series?.[keys[0]]).last, unit)
+      : undefined;
+
   return (
-    <div
-      className={cn(
-        "surface-highlight flex h-full flex-col rounded-lg border border-border bg-card p-4 text-[13px]",
-        editing && "border-dashed border-border-strong",
-      )}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="flex items-center gap-2 truncate text-xs font-medium text-foreground">
-            {editing && <GripVertical className="size-3.5 shrink-0 text-fg-subtle" />}
-            <span className="truncate">{panel.title}</span>
-          </p>
-          {panel.description && (
-            <p className="mt-0.5 truncate text-[11px] text-fg-subtle">{panel.description}</p>
-          )}
-        </div>
-        {editing ? (
+    <ChartCard
+      className={cn("h-full text-[13px]", editing && "border-dashed border-border-strong")}
+      title={
+        <span className="flex items-center gap-2">
+          {editing && <GripVertical className="size-3.5 shrink-0 text-fg-subtle" />}
+          {panel.title}
+        </span>
+      }
+      help={panel.description || undefined}
+      headline={headline}
+      legend={showLegend ? chartSeries.map((s) => ({ label: s.label, color: SERIES_STROKE[s.color] })) : undefined}
+      actions={
+        editing ? (
           <div className="-mr-1 -mt-1 flex shrink-0 items-center gap-0.5">
             <Button variant="ghost" size="icon" className="size-6" onClick={() => onMove?.(-1)}>
               <ChevronUp className="size-3.5" />
@@ -525,27 +528,13 @@ export function MetricPanel({
               <Trash2 className="size-3.5" />
             </Button>
           </div>
-        ) : (
-          <span className="shrink-0 tabular-nums text-[11px] text-fg-subtle">{panel.type}</span>
-        )}
-      </div>
-      {showLegend && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-3">
-          {chartSeries.map((s) => (
-            <span key={s.key} className="flex items-center gap-1.5 text-[11px] text-fg-subtle">
-              <span
-                className="inline-block size-1.5 rounded-full"
-                style={{ backgroundColor: SERIES_STROKE[s.color] }}
-              />
-              {s.label}
-            </span>
-          ))}
-        </div>
-      )}
-      <div className="relative mt-3 flex-1" style={{ minHeight: chartHeight }}>
+        ) : undefined
+      }
+    >
+      <div className="relative flex-1" style={{ minHeight: chartHeight }}>
         {/* absolute so ResponsiveContainer measures the box the row stretched to, never 0 */}
         <div className="absolute inset-0">{body()}</div>
       </div>
-    </div>
+    </ChartCard>
   );
 }
