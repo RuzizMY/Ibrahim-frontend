@@ -786,6 +786,48 @@ export interface PutScalingResult extends AppScaling {
   message: string;
 }
 
+// ── previews: one environment per pull request (docs/CI_GAPS.md B6) ─────────
+
+export interface AppPreviewSettings {
+  enabled: boolean;
+  /** null = the staging environment's target, else the app's own */
+  targetId: string | null;
+  /** `preview.example.com` → `pr-42.preview.example.com` */
+  baseDomain: string | null;
+  ttlHours: number;
+  maxOpen: number;
+}
+
+export type AppPreviewStatus = "deploying" | "live" | "failed" | "removing" | "removed" | "refused";
+
+export interface AppPreview {
+  id: string;
+  prNumber: number;
+  prUrl: string | null;
+  branch: string | null;
+  sha: string | null;
+  runId: string | null;
+  runNumber: number | null;
+  targetType: string | null;
+  status: AppPreviewStatus;
+  url: string | null;
+  error: string | null;
+  expiresAt: string | null;
+  removedAt: string | null;
+  removedReason: string | null;
+  updatedAt: string;
+}
+
+export interface AppPreviewsState {
+  settings: AppPreviewSettings;
+  target: { id: string; name: string; type: string } | null;
+  /** why previews cannot run on that target; null = they can */
+  refusal: string | null;
+  /** null = the pipeline file lives in the repository and is read at build time */
+  pipelineRunsOnPullRequests: boolean | null;
+  previews?: AppPreview[];
+}
+
 // ── power: stop / start an environment ────────────────────────────────────
 
 /** Read from the target each time — there is no stored "stopped" flag to drift. */
@@ -918,6 +960,10 @@ export interface PipelineJobDef {
   parallelism?: number;
   /** docs/CI_GAPS.md G9 — run this job only when this holds; `failure()` = a job it needs failed */
   if?: string;
+  /** docs/CI_GAPS.md G10 — run on a Fleet Agent host by role tag or name; `container: false` = on the host itself */
+  placement?: { label?: string; node?: string; container?: boolean; gpus?: "all" | number };
+  /** docs/CI_GAPS.md G11 — a short-lived OIDC token (`IBRAHIM_OIDC_TOKEN`); `awsRoleArn` also sets the AWS SDK variables */
+  oidc?: boolean | { audience?: string | string[]; awsRoleArn?: string };
   /** docs/CI_GAPS.md G8 — a job template from the workspace library (`ws/node-ci@1`); then `steps` is empty */
   uses?: string;
   with?: Record<string, unknown>;
@@ -965,6 +1011,8 @@ export interface PipelineStepView {
   attempts?: number | null;
   /** PLAN_11 R1 §43 — it failed, and `continueOnError` let the job carry on */
   tolerated?: boolean;
+  /** docs/CI_GAPS.md B1 — a `test-split` step's impact order on the last run (changedFiles null = not known) */
+  impact?: { changedFiles: number | null; impacted: number; files: number } | null;
 }
 
 export interface PipelineJobView {
@@ -1530,6 +1578,11 @@ export const applications = {
     reject: (id: string, key: string) => post<void>(`/applications/${id}/relations/reject`, { body: { key } }),
     /** a manual row's id, or a rejected derivation's key (restores it) */
     remove: (id: string, key: string) => del<void>(`/applications/${id}/relations/${encodeURIComponent(key)}`),
+  },
+  previews: {
+    get: (id: string) => get<AppPreviewsState>(`/applications/${id}/previews`),
+    saveSettings: (id: string, body: AppPreviewSettings) => put<AppPreviewsState>(`/applications/${id}/previews/settings`, { body }),
+    remove: (id: string, previewId: string) => del<{ status: string }>(`/applications/${id}/previews/${previewId}`),
   },
   power: {
     get: (id: string, environmentId?: string) =>

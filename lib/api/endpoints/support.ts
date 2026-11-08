@@ -477,6 +477,59 @@ export interface CaseSubject {
   serviceNames: string[];
 }
 
+/** docs/CI_GAPS.md B3 — the build behind the deployment a case links (or the last one before its first symptom) */
+export interface ShippedFinding {
+  kind:
+    | "skipped_tests"
+    | "skipped_test_step"
+    | "passed_on_retry"
+    | "tolerated_failure"
+    | "flaky_job"
+    | "auto_retried"
+    | "tests_removed"
+    | "untested_change"
+    | "failing_tests";
+  tone: "warn" | "info";
+  text: string;
+}
+
+export interface ShippedRelease {
+  deploymentId: string;
+  /** false = not linked; the deployment that landed before the first symptom */
+  linked: boolean;
+  environment: string;
+  version: string;
+  deployedAt: string;
+  minutesBeforeSymptom: number | null;
+  release: { id: string; number: number } | null;
+  build: {
+    runId: string;
+    number: number;
+    projectId: string;
+    applicationId: string | null;
+    commit: { sha: string; shortSha: string; message: string } | null;
+  } | null;
+  previous: { deploymentId: string; version: string; sha: string | null } | null;
+  diff: {
+    files: number;
+    truncated: boolean;
+    url: string | null;
+    sourceFiles: string[];
+    testFiles: Array<{ path: string; status: "added" | "removed" | "modified" | "renamed" }>;
+  } | null;
+  diffNote: string | null;
+  tests: { total: number; passed: number; failed: number; skipped: number } | null;
+  skippedCases: Array<{ name: string; file: string | null }>;
+  findings: ShippedFinding[];
+}
+
+export interface WhatShipped {
+  caseId: string;
+  firstSymptomAt: string;
+  releases: ShippedRelease[];
+  note: string | null;
+}
+
 export interface CaseCorrelationReport {
   firstSymptomAt: string;
   subject: CaseSubject;
@@ -809,6 +862,7 @@ export const support = {
     // Phase 6 — correlation, technical links, technical timeline
     correlations: (id: string) =>
       get<CaseCorrelationReport>(`/support/cases/${id}/correlations`),
+    whatShipped: (id: string) => get<WhatShipped>(`/support/cases/${id}/what-shipped`),
     technicalLinks: (id: string) =>
       get<{ items: SupportCaseLink[] }>(`/support/cases/${id}/technical-links`),
     technicalTimeline: (id: string) =>

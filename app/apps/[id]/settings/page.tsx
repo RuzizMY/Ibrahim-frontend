@@ -41,6 +41,8 @@ import {
 import { ConfigImportDialog, type ImportedVar } from "@/components/apps/ConfigImportDialog";
 import { AdvancedSection } from "@/components/apps/AdvancedSection";
 import { StaticAssetsCard } from "@/components/apps/StaticAssetsCard";
+import { HostJobsCard, OidcIssuerCard } from "@/components/apps/HostJobsCard";
+import { PreviewsCard } from "@/components/apps/PreviewsCard";
 import { RunCommandSettings } from "@/components/apps/StartCommand";
 import { WebhookSetup } from "@/components/apps/WebhookSetup";
 import { useApplication, useDeleteApplication, useUpdateApplication } from "@/hooks/api/useApplications";
@@ -443,10 +445,21 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
 
               <BuildSecrets projectId={projectId} appName={app?.name ?? "application"} />
 
+              {/* docs/CI_GAPS.md B6 — one environment per pull request */}
+              {app && <PreviewsCard appId={app.id} appName={app.name} projectId={projectId} />}
+
+              {/* docs/CI_GAPS.md G10 — only when the pipeline places a job on a Fleet Agent host */}
+              <HostJobsCard projectId={projectId} appName={app?.name ?? "application"} />
+
               {/* PLAN_11 R6 §30 — the per-release asset store, under the
                   disclosure because a beginner never has to know it exists */}
               <AdvancedSection description="Where this application's built files are served from between releases">
                 <StaticAssetsCard projectId={projectId} />
+              </AdvancedSection>
+
+              {/* docs/CI_GAPS.md G11 — what a cloud trust policy needs to know about this issuer */}
+              <AdvancedSection description="Deploy to AWS, GCP or Azure without a stored key">
+                <OidcIssuerCard />
               </AdvancedSection>
 
             </>

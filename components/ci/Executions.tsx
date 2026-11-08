@@ -25,6 +25,8 @@ import { useCiExecutions, useCiRun } from "@/hooks/api/useCi";
 import type { CiExecution, CiExecutionsQuery, CiWindowQuery } from "@/lib/api/endpoints/ci";
 import { cn } from "@/lib/utils";
 import { RunSummaryCard } from "./RunSummaryCard";
+import { ShipVerdictCard } from "./ShipVerdictCard";
+import { BuildCostCard } from "./BuildCostCard";
 import { fmtMs, timeAgo } from "./shared";
 
 const PAGE = 50;
@@ -282,6 +284,8 @@ export function ExecutionDetail({ e }: { e: CiExecution }) {
         {!runQ.isLoading && steps.length === 0 && <p className="text-xs text-muted-foreground">This build did not record its steps.</p>}
       </div>
 
+      <ShipVerdictCard runId={e.runId} />
+      <BuildCostCard runId={e.runId} />
       <RunSummaryCard runId={e.runId} />
     </div>
   );

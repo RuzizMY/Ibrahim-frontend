@@ -209,6 +209,98 @@ export interface CiRunSummary {
   autoRetryOf: { runId: string } | null;
 }
 
+/** docs/CI_GAPS.md B2 — one build as "safe to ship?" */
+export type CiShipCheckState = "pass" | "warn" | "fail" | "running" | "unknown";
+export type CiShipVerdictWord = "ship" | "caution" | "hold" | "pending";
+export type CiShipLink =
+  | { to: "build"; runId: string }
+  | { to: "release"; releaseId: string }
+  | { to: "load_test_run"; runId: string }
+  | { to: "case"; caseId: string }
+  | { to: "observe_service"; serviceId: string };
+
+export interface CiShipCheck {
+  id: "build" | "tests" | "scan" | "load_test" | "incidents" | "error_budget";
+  label: string;
+  state: CiShipCheckState;
+  detail: string;
+  link: CiShipLink | null;
+}
+
+export interface CiShipVerdict {
+  runId: string;
+  runNumber: number;
+  verdict: CiShipVerdictWord;
+  headline: string;
+  checks: CiShipCheck[];
+  /** labels of the checks that could not be answered — never read as a pass */
+  unchecked: string[];
+  applicationId: string | null;
+  environment: { id: string; name: string } | null;
+  generatedAt: string;
+}
+
+/** docs/CI_GAPS.md B4 — build minutes beside what production costs to run, and what this change adds */
+export interface CiCostLine {
+  tone: "ok" | "info" | "warn";
+  text: string;
+}
+
+export interface CiBuildCost {
+  runId: string;
+  currency: string;
+  build: {
+    minutes: number;
+    /** null until a cost per runner minute is set */
+    cost: number | null;
+    baseline: { medianMinutes: number; runs: number; branch: string } | null;
+    deltaPct: number | null;
+  };
+  runtime: {
+    environment: string;
+    instances: string;
+    perInstance: { cpu: number | null; memoryMb: number | null } | null;
+    /** null = requests were never set on the platform — not zero */
+    total: { cpu: number; memoryGib: number } | null;
+    monthly: number | null;
+    priced: "rate" | "none";
+    note: string | null;
+  } | null;
+  /** resource manifests this change touched, read at base and head */
+  change: {
+    files: Array<{ path: string; before: { cpu: number; memoryGib: number } | null; after: { cpu: number; memoryGib: number } | null; note: string | null }>;
+    delta: { cpu: number; memoryGib: number };
+    monthly: number | null;
+    note: string | null;
+  } | null;
+  lines: CiCostLine[];
+}
+
+/** docs/CI_GAPS.md B5 — a change the builds themselves say the pipeline should make */
+export type CiSuggestionKind = "retry_flaky_step" | "ignore_docs_pushes" | "step_timeout" | "split_tests";
+
+export interface CiSuggestion {
+  id: string;
+  kind: CiSuggestionKind;
+  title: string;
+  why: string;
+  savesMinutes: number | null;
+  /** null = advice to act on by hand */
+  patch: Record<string, unknown> | null;
+  diff: Array<{ op: " " | "+" | "-"; text: string }> | null;
+}
+
+export interface CiSuggestionReport {
+  projectId: string;
+  /** the definition version an apply must name */
+  hash: string | null;
+  applicable: boolean;
+  reason: string | null;
+  windowDays: number;
+  runsRead: number;
+  items: CiSuggestion[];
+}
+
 export interface CiSettings {
   costPerMinute: number;
   currency: string;
@@ -298,6 +390,11 @@ export const ci = {
     ),
   runners: (q: CiWindowQuery) => get<CiRunnersResponse>("/ci/runners", { query: q }),
   runSummary: (runId: string) => get<CiRunSummary>(`/ci/runs/${runId}/summary`),
+  runVerdict: (runId: string) => get<CiShipVerdict>(`/ci/runs/${runId}/verdict`),
+  runCost: (runId: string) => get<CiBuildCost>(`/ci/runs/${runId}/cost`),
+  suggestions: (projectId: string) => get<CiSuggestionReport>(`/ci/projects/${projectId}/suggestions`),
+  applySuggestion: (projectId: string, body: { suggestionId: string; hash: string }) =>
+    post<{ applied: true; hash: string; suggestion: CiSuggestion }>(`/ci/projects/${projectId}/suggestions/apply`, { body }),
   settings: () => get<CiSettings>("/ci/settings"),
   updateSettings: (body: Partial<Pick<CiSettings, "costPerMinute" | "currency" | "autoRetryEnabled">>) =>
     put<CiSettings>("/ci/settings", { body }),

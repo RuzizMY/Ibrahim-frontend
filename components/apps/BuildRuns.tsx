@@ -50,6 +50,8 @@ import { useAuthStore } from "@/lib/auth-store";
 import { cn } from "@/lib/utils";
 import { CommitLine, runCommit } from "./CommitLine";
 import { RunSummaryCard } from "@/components/ci/RunSummaryCard";
+import { ShipVerdictCard } from "@/components/ci/ShipVerdictCard";
+import { BuildCostCard } from "@/components/ci/BuildCostCard";
 import { DebugJobButton } from "@/components/ci/DebugTerminal";
 
 // ─── Display helpers ──────────────────────────────────────────────────────────
@@ -174,6 +176,10 @@ export function RunDetailPanel({ run }: { run: PipelineRun }) {
       </div>
 
       {/* docs/CI.md §6 — the build in sentences, once it has an outcome */}
+      {/* docs/CI_GAPS.md B2 — green means ship, not compiled */}
+      {!running && <ShipVerdictCard runId={run.id} />}
+      {/* docs/CI_GAPS.md B4 — the build's minutes beside what running it costs */}
+      {!running && <BuildCostCard runId={run.id} />}
       {!running && <RunSummaryCard runId={run.id} />}
 
       {(() => {

@@ -48,6 +48,7 @@ import { QueryState } from "@/components/api/QueryState";
 import { useLoadTests } from "@/hooks/api/useLoadTests";
 import { toast } from "@/components/api/toast";
 import { AppTabs } from "@/components/apps/AppTabs";
+import { PipelineSuggestions } from "@/components/ci/PipelineSuggestions";
 import { PipelineDiffList } from "@/components/apps/PipelineDiffList";
 import { BuildRuns } from "@/components/apps/BuildRuns";
 import { PipelineCanvas } from "@/components/apps/PipelineCanvas";
@@ -950,6 +951,9 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                   </div>
               </Frame>
             )}
+
+            {/* docs/CI_GAPS.md B5 — what the builds themselves say to change */}
+            {appQuery.data?.projectId && <PipelineSuggestions projectId={appQuery.data.projectId} canvasDirty={dirty} />}
 
             {/* build operability — dispatch, cancel, retry, artifacts */}
             {appQuery.data?.projectId && (

@@ -511,3 +511,33 @@ export function useEndDebugSession() {
     onSuccess: (_d, id) => qc.invalidateQueries({ queryKey: queryKeys.debugSession(id) }),
   });
 }
+
+// ---- docs/CI_GAPS.md G10 / G11 --------------------------------------------------------
+
+export function useProjectPlacements(projectId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.projectPlacements(projectId ?? ""),
+    queryFn: () => api.pipelines.placements.list(projectId!),
+    enabled: !!projectId,
+  });
+}
+
+export function useApprovePlacement(projectId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (jobId: string) => api.pipelines.placements.approve(projectId, jobId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.projectPlacements(projectId) }),
+  });
+}
+
+export function useRevokePlacement(projectId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (jobId: string) => api.pipelines.placements.revoke(projectId, jobId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.projectPlacements(projectId) }),
+  });
+}
+
+export function usePipelineOidc() {
+  return useQuery({ queryKey: queryKeys.pipelineOidc(), queryFn: () => api.pipelines.oidc(), staleTime: 5 * 60_000 });
+}

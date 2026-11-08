@@ -39,6 +39,49 @@ export function useCiRunSummary(runId: string | null | undefined) {
   });
 }
 
+/** B2 — incidents and budget move while the build sits there, so this one refreshes */
+export function useCiRunVerdict(runId: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.ciRunVerdict(runId ?? ""),
+    queryFn: () => api.ci.runVerdict(runId!),
+    enabled: !!runId,
+    refetchInterval: 60_000,
+  });
+}
+
+/** B4 — the build's minutes, production's running cost and what this change adds to it */
+export function useCiRunCost(runId: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.ciRunCost(runId ?? ""),
+    queryFn: () => api.ci.runCost(runId!),
+    enabled: !!runId,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** B5 — what the last 30 days of builds say this pipeline should change */
+export function useCiSuggestions(projectId: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.ciSuggestions(projectId ?? ""),
+    queryFn: () => api.ci.suggestions(projectId!),
+    enabled: !!projectId,
+  });
+}
+
+export function useApplyCiSuggestion() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ projectId, suggestionId, hash }: { projectId: string; suggestionId: string; hash: string }) =>
+      api.ci.applySuggestion(projectId, { suggestionId, hash }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["ci"] });
+      // the stored definition moved — the canvas and the YAML pane both read it
+      qc.invalidateQueries({ queryKey: ["applications"] });
+      qc.invalidateQueries({ queryKey: ["projects"] });
+    },
+  });
+}
+
 export function useCiSettings() {
   return useQuery({ queryKey: queryKeys.ci("settings"), queryFn: () => api.ci.settings() });
 }

@@ -147,6 +147,15 @@ function StepNode({ data }: NodeProps<StepNodeData>) {
         <p className="mt-1 text-[11px] text-warn">failed — allowed to continue</p>
       )}
 
+      {/* docs/CI_GAPS.md B1 — the tests this change touches run first */}
+      {data.step.impact && (
+        <p className="mt-1 tabular-nums text-[11px] text-fg-subtle">
+          {data.step.impact.changedFiles === null
+            ? "impact order: changed files not known"
+            : `${data.step.impact.impacted} of ${data.step.impact.files} test files run first`}
+        </p>
+      )}
+
       {/* PLAN_11 R2 §12 — a scan's verdict on its own card. "Nothing found" is
           stated, because a blank card would read the same as an unscanned one. */}
       {data.step.scan && (

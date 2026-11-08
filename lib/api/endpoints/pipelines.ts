@@ -387,7 +387,38 @@ export interface DebugTicket {
   expiresAt: string;
 }
 
+// ── docs/CI_GAPS.md G10 / G11 — your own hosts, cloud identity ─────────────
+
+export interface PlacedJob {
+  jobId: string;
+  name: string;
+  runsOn: string;
+  placement: { label?: string; node?: string; container: boolean; gpus?: "all" | number };
+  /** step names, so the approver reads what will run */
+  steps: string[];
+  hash: string;
+  /** `current: false` = the job changed since it was approved; builds fail closed until re-approved */
+  approval: { approvedBy: string; approvedAt: string; current: boolean } | null;
+}
+
+export interface OidcIssuerInfo {
+  enabled: boolean;
+  issuer: string;
+  providerUrl: string;
+  defaultAudience: string;
+  ttlSeconds: number;
+  publiclyReachable: boolean;
+}
+
 export const pipelines = {
+  oidc: () => get<OidcIssuerInfo>("/pipelines/oidc"),
+  placements: {
+    list: (projectId: string) => get<{ data: PlacedJob[] }>(`/projects/${projectId}/placements`),
+    approve: (projectId: string, jobId: string) =>
+      post<PlacedJob>(`/projects/${projectId}/placements/${encodeURIComponent(jobId)}/approve`),
+    revoke: (projectId: string, jobId: string) =>
+      del<void>(`/projects/${projectId}/placements/${encodeURIComponent(jobId)}/approve`),
+  },
   library: {
     list: () => get<{ data: LibraryItem[] }>("/pipeline-library"),
     get: (id: string) => get<Omit<LibraryItem, "latestVersion" | "inputs"> & { versions: LibraryVersion[] }>(`/pipeline-library/${id}`),

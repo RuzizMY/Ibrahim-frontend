@@ -467,6 +467,17 @@ export function useCaseCorrelations(caseId: string, enabled = true) {
   });
 }
 
+/** B3 — reads a provider compare on the server, so it is not refetched on focus */
+export function useCaseWhatShipped(caseId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.supportCaseWhatShipped(caseId),
+    queryFn: () => api.support.cases.whatShipped(caseId),
+    enabled: Boolean(caseId) && enabled,
+    refetchOnWindowFocus: false,
+    staleTime: 60_000,
+  });
+}
+
 export function useCaseTechnicalLinks(caseId: string) {
   return useQuery({
     queryKey: queryKeys.supportCaseTechnicalLinks(caseId),

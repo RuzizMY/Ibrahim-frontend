@@ -96,6 +96,9 @@ export const queryKeys = {
   // docs/CI.md — CI health
   ci: (part: string, args?: object) => wsKey("ci", part, args),
   ciRunSummary: (runId: string) => wsKey("ci", "run-summary", runId),
+  ciRunVerdict: (runId: string) => wsKey("ci", "run-verdict", runId),
+  ciRunCost: (runId: string) => wsKey("ci", "run-cost", runId),
+  ciSuggestions: (projectId: string) => wsKey("ci", "suggestions", projectId),
 
   workflows: (args?: object) => wsKey("workflows", args),
   workflow: (id: string) => wsKey("workflows", id),
@@ -158,6 +161,9 @@ export const queryKeys = {
   pipelineLibraryItem: (id: string) => wsKey("pipeline-library", id),
   pipelineLibraryUsage: (id: string) => wsKey("pipeline-library", id, "usage"),
   pipelineLibraryDiff: (id: string, from: number, to: number) => wsKey("pipeline-library", id, "diff", from, to),
+  // docs/CI_GAPS.md G10 / G11
+  projectPlacements: (projectId: string) => wsKey("projects", projectId, "placements"),
+  pipelineOidc: () => wsKey("pipeline-oidc"),
   // docs/CI_GAPS.md G7
   debugSession: (id: string) => wsKey("debug-sessions", id),
   projectWebhook: (id: string) => wsKey("projects", id, "webhook"),
@@ -225,6 +231,7 @@ export const queryKeys = {
   applicationDomainDetect: (id: string, domain: string) => wsKey("applications", id, "domains", "detect", domain),
   applicationScaling: (id: string, envId?: string) => wsKey("applications", id, "scaling", envId),
   applicationPower: (id: string, envId?: string) => wsKey("applications", id, "power", envId),
+  applicationPreviews: (id: string) => wsKey("applications", id, "previews"),
   // PLAN_6 A6 — app metrics and the workspace infrastructure rollup
   applicationMetrics: (id: string, args?: object) => wsKey("applications", id, "metrics", args),
   applicationsSummary: () => wsKey("applications-summary"),
@@ -456,6 +463,8 @@ export const queryKeys = {
   supportCaseCorrelations: (id: string) => wsKey("support-cases", id, "correlations"),
   supportCaseTechnicalLinks: (id: string) => wsKey("support-cases", id, "technical-links"),
   supportCaseTechnicalTimeline: (id: string) => wsKey("support-cases", id, "technical-timeline"),
+  // docs/CI_GAPS.md B3 — the build behind the deployment
+  supportCaseWhatShipped: (id: string) => wsKey("support-cases", id, "what-shipped"),
   // PLAN_10 Phase 8 — workspace support policy + spilled evidence payloads
   supportSettings: () => wsKey("support-settings"),
   supportEvidencePayload: (evidenceId: string) => wsKey("support-evidence", evidenceId, "payload"),

@@ -28,6 +28,7 @@ import type {
   PipelineDefinition,
   PutScalingInput,
   AppPowerInput,
+  AppPreviewSettings,
   PutVarsInput,
   TemplateSwitchInput,
   Timeline,
@@ -484,6 +485,35 @@ export function usePutAppScaling() {
     mutationFn: ({ id, body }: { id: string; body: PutScalingInput }) =>
       api.applications.scaling.put(id, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}
+
+// ── previews (docs/CI_GAPS.md B6) ─────────────────────────────────────────
+
+/** polls while a preview is mid-flight, so "deploying" turns into a URL without a reload */
+export function useAppPreviews(id: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.applicationPreviews(id ?? ""),
+    queryFn: () => api.applications.previews.get(id!),
+    enabled: !!id,
+    refetchInterval: (q) =>
+      q.state.data?.previews?.some((p) => p.status === "deploying" || p.status === "removing") ? 5_000 : false,
+  });
+}
+
+export function useSaveAppPreviewSettings(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: AppPreviewSettings) => api.applications.previews.saveSettings(id, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.applicationPreviews(id) }),
+  });
+}
+
+export function useRemoveAppPreview(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (previewId: string) => api.applications.previews.remove(id, previewId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.applicationPreviews(id) }),
   });
 }
 

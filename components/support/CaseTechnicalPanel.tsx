@@ -42,8 +42,9 @@ import {
   useLinkTechnicalResource,
 } from "@/hooks/api/useSupport";
 import { Notice, timeAgo, useWorkspaceSlug } from "./shared";
+import { WhatShipped } from "./WhatShipped";
 
-type Tab = "suggested" | "linked" | "timeline";
+type Tab = "suggested" | "linked" | "timeline" | "shipped";
 
 const KIND_ICON: Record<string, typeof FileText> = {
   log: FileText,
@@ -132,6 +133,8 @@ export function CaseTechnicalPanel({ caseId }: { caseId: string }) {
             count: (links.data?.items.length ?? 0) > 0 ? links.data?.items.length : undefined,
           },
           { value: "timeline", label: "Timeline" },
+          // docs/CI_GAPS.md B3 — the build behind the deployment
+          { value: "shipped", label: "What shipped" },
         ]}
       />
 
@@ -304,6 +307,8 @@ export function CaseTechnicalPanel({ caseId }: { caseId: string }) {
             </div>
           </QueryState>
         )}
+
+        {tab === "shipped" && <WhatShipped caseId={caseId} enabled />}
 
         {tab === "timeline" && (
           <QueryState
