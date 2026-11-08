@@ -5,6 +5,7 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import {
+  ArrowLeft,
   ChevronDown,
   Check,
   ChevronRight,
@@ -62,7 +63,7 @@ import {
   HeartPulse,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { useLayoutStore } from "@/lib/store";
 import { useDiscoverTabs, type DiscoverSurface } from "@/lib/discover-tabs";
@@ -127,7 +128,6 @@ import {
   WorkspaceSwitcher,
   groupLabelClass,
   menuButtonClass,
-  subButtonClass,
   type SearchEntry,
 } from "./sidebar-parts";
 
@@ -391,23 +391,27 @@ export function navCrumbs(pathname: string): string[] {
   return best.group ? [best.group, best.label] : [best.label];
 }
 
-/**
- * A top-level item with children (Tempo's "Tasks" / "Reports"): the row toggles,
- * a chevron turns, and the children hang off a hairline as text-only sub rows.
- * Starts open only when it holds the current page, and opens itself when it
- * comes to. On the icon rail the same group is a flyout instead.
- */
-function NavCollapsible({ group, pathname, collapsed }: { group: NavGroup; pathname: string; collapsed: boolean }) {
-  const active = group.items.some((item) => isNavActive(pathname, item));
-  const [open, setOpen] = useState(active);
-  const [wasActive, setWasActive] = useState(active);
-  const id = useId();
-  // Navigating into the group opens it; navigating away leaves it as it is.
-  if (active !== wasActive) {
-    setWasActive(active);
-    if (active) setOpen(true);
-  }
+/** The group holding the current page, if any — the drill view the sidebar opens on. */
+function activeGroupTitle(groups: NavGroup[], pathname: string): string | null {
+  return groups.find((g) => g.items.some((item) => isNavActive(pathname, item)))?.title ?? null;
+}
 
+/**
+ * A top-level item with children. There is no inline dropdown: the row drills
+ * the whole sidebar into the group (see `NavDrillPanel`), so the root list stays
+ * one short column of nouns. On the icon rail the same group is a flyout instead.
+ */
+function NavGroupRow({
+  group,
+  pathname,
+  collapsed,
+  onOpen,
+}: {
+  group: NavGroup;
+  pathname: string;
+  collapsed: boolean;
+  onOpen: (title: string) => void;
+}) {
   if (collapsed) {
     return (
       <li className="relative">
@@ -417,36 +421,64 @@ function NavCollapsible({ group, pathname, collapsed }: { group: NavGroup; pathn
   }
 
   const Icon = group.icon;
+  const active = group.items.some((item) => isNavActive(pathname, item));
   return (
     <li className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        aria-controls={id}
-        data-active={active}
-        // open, the active child carries the bar; one marker per location
-        className={cn(menuButtonClass, open && "before:hidden")}
-      >
+      <button type="button" onClick={() => onOpen(group.title)} data-active={active} className={menuButtonClass}>
         <Icon aria-hidden />
         <span>{group.title}</span>
-        <ChevronRight
-          aria-hidden
-          className={cn("ml-auto size-4 shrink-0 opacity-60 transition-transform duration-200", open && "rotate-90")}
-        />
+        <ChevronRight aria-hidden className="ml-auto size-4 shrink-0 opacity-60" />
       </button>
-      {open && (
-        <ul id={id} className="mx-3.5 flex min-w-0 translate-x-px flex-col gap-1 border-l border-border px-2.5 py-0.5">
+    </li>
+  );
+}
+
+/**
+ * The drilled sidebar: a back button and the group's title on top, then only that
+ * group's pages. Anything else the group owns (the connection trees, the API
+ * collections) renders below it as `children`.
+ */
+function NavDrillPanel({
+  group,
+  pathname,
+  onBack,
+  children,
+}: {
+  group: NavGroup;
+  pathname: string;
+  onBack: () => void;
+  children?: ReactNode;
+}) {
+  const Icon = group.icon;
+  return (
+    <>
+      <div className="relative flex w-full min-w-0 flex-col p-2">
+        <div className="mb-1 flex h-8 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onBack}
+            title="Back to menu"
+            aria-label="Back to menu"
+            className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4"
+          >
+            <ArrowLeft aria-hidden />
+          </button>
+          <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          <span className="truncate text-sm font-medium text-foreground">{group.title}</span>
+        </div>
+        <ul className="flex w-full min-w-0 flex-col gap-px">
           {group.items.map((item) => (
             <li key={item.href} className="relative">
-              <Link href={item.href} data-active={isNavActive(pathname, item)} className={subButtonClass}>
+              <Link href={item.href} data-active={isNavActive(pathname, item)} className={menuButtonClass}>
+                <item.icon aria-hidden />
                 <span>{item.label}</span>
               </Link>
             </li>
           ))}
         </ul>
-      )}
-    </li>
+      </div>
+      {children}
+    </>
   );
 }
 
@@ -533,6 +565,19 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
   const setMobileNavOpen = useLayoutStore((s) => s.setMobileNavOpen);
   // Gated nav (Cloudflare appears only when connected) — one array, both layouts.
   const navSections = useNavSections();
+  const navGroups = useMemo(() => [...navSections, DATA_GROUP, API_GROUP], [navSections]);
+
+  // Drill-down: `drill` names the group the sidebar is showing, null = the root
+  // list. It follows the route — landing on a page (from the tree, ⌘K or a link)
+  // opens that page's group, the dashboard returns to the root — and Back only
+  // changes what is shown, never where you are.
+  const [drill, setDrill] = useState<string | null>(() => activeGroupTitle(navGroups, pathname));
+  const [drillPath, setDrillPath] = useState(pathname);
+  if (pathname !== drillPath) {
+    setDrillPath(pathname);
+    setDrill(activeGroupTitle(navGroups, pathname));
+  }
+  const drillGroup = isCollapsed ? undefined : navGroups.find((g) => g.title === drill);
 
   // ES / SQL expand state — type headers start open so the connections are
   // visible; individual connections stay closed until opened, so nothing is
@@ -684,100 +729,9 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
   // style through `group-data-[state=collapsed]/sb:`, so the 250px → 48px
   // change animates instead of swapping layouts.
 
-  const state = isCollapsed ? "collapsed" : "expanded";
-
-  return (
-    <>
-      <div
-        data-state={state}
-        className={cn(
-          "group/sb app-rail app-type flex h-full shrink-0 flex-col overflow-hidden transition-[width] duration-200 ease-linear",
-          isMobile ? "w-full" : isCollapsed ? "w-12" : "w-[250px]",
-        )}
-      >
-        {/* Header — logo + name, the alerts bell (and close, in the drawer). */}
-        <div className="flex flex-row items-center justify-between gap-2 p-2 group-data-[state=collapsed]/sb:flex-col group-data-[state=collapsed]/sb:items-start">
-          <Link href="/" className="inline-flex min-h-10 items-center gap-2 px-0.5">
-            <Image
-              src="/brand/ibrahim-mark-dark.svg"
-              alt="Ibrahim"
-              width={28}
-              height={28}
-              priority
-              className="size-7 shrink-0"
-            />
-            <span className="text-sm font-medium text-zinc-100 group-data-[state=collapsed]/sb:hidden">Ibrahim</span>
-          </Link>
-          <div className="inline-flex items-center gap-0.5 group-data-[state=collapsed]/sb:mx-auto group-data-[state=collapsed]/sb:flex-col">
-            {!isMobile && (
-              <button
-                type="button"
-                title={isCollapsed ? "Expand sidebar (⌘B)" : "Collapse sidebar (⌘B)"}
-                aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-                onClick={() => setIsCollapsed((c) => !c)}
-                className="inline-flex size-7 items-center justify-center rounded-md text-zinc-200 hover:bg-zinc-700 [&_svg]:size-4"
-              >
-                {isCollapsed ? <PanelLeftOpen aria-hidden /> : <PanelLeftClose aria-hidden />}
-              </button>
-            )}
-            {isMobile && (
-              <button
-                type="button"
-                title="Close menu"
-                aria-label="Close menu"
-                onClick={() => setMobileNavOpen(false)}
-                className="inline-flex size-7 items-center justify-center rounded-md text-zinc-200 hover:bg-zinc-700 [&_svg]:size-4"
-              >
-                <X aria-hidden />
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Content — scrolls; the quota card pins to the bottom of it. */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-auto [scrollbar-width:none] group-data-[state=collapsed]/sb:overflow-hidden [&::-webkit-scrollbar]:hidden">
-          <div className="px-2 py-2">
-            <SidebarSearch entries={searchEntries} />
-          </div>
-
-          <nav aria-label="Main" className="flex flex-col">
-            <div className="relative flex w-full min-w-0 flex-col p-2">
-              <div className={cn(groupLabelClass, "group-data-[state=collapsed]/sb:hidden")}>Platform</div>
-              <ul className="flex w-full min-w-0 flex-col gap-px">
-                <li className="relative">
-                  <Link
-                    href={DASHBOARD_NAV.href}
-                    title={DASHBOARD_NAV.label}
-                    data-active={isNavActive(pathname, DASHBOARD_NAV)}
-                    className={menuButtonClass}
-                  >
-                    <DASHBOARD_NAV.icon aria-hidden />
-                    <span>{DASHBOARD_NAV.label}</span>
-                  </Link>
-                </li>
-                {navSections.map((section) =>
-                  section.items.length === 1 ? (
-                    <li key={section.title} className="relative">
-                      <Link
-                        href={section.items[0].href}
-                        title={section.items[0].label}
-                        data-active={isNavActive(pathname, section.items[0])}
-                        className={menuButtonClass}
-                      >
-                        <section.icon aria-hidden />
-                        <span>{section.items[0].label}</span>
-                      </Link>
-                    </li>
-                  ) : (
-                    <NavCollapsible key={section.title} group={section} pathname={pathname} collapsed={isCollapsed} />
-                  ),
-                )}
-                <NavCollapsible group={DATA_GROUP} pathname={pathname} collapsed={isCollapsed} />
-                <NavCollapsible group={API_GROUP} pathname={pathname} collapsed={isCollapsed} />
-              </ul>
-            </div>
-
-            {/* Connection browsers — pick an index, a table or a collection. */}
+  // Connection browsers — pick an index, a table or a collection. Shown inside the
+  // Data Sources drill view.
+  const connectionsSection = (
             <SidebarGroupSection label="Connections">
               <div className="space-y-1">
                       {/* Elasticsearch */}
@@ -890,8 +844,11 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                       </div>
               </div>
             </SidebarGroupSection>
+  );
 
-            {/* API collections — the request tree, with its own "+" menu. */}
+  // API collections — the request tree, with its own "+" menu. Shown inside the API
+  // drill view.
+  const collectionsSection = (
             <SidebarGroupSection
               label="API collections"
               action={
@@ -1064,6 +1021,113 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                           ))}
               </div>
             </SidebarGroupSection>
+  );
+
+  const state = isCollapsed ? "collapsed" : "expanded";
+
+  return (
+    <>
+      <div
+        data-state={state}
+        className={cn(
+          "group/sb app-rail app-type flex h-full shrink-0 flex-col overflow-hidden transition-[width] duration-200 ease-linear",
+          isMobile ? "w-full" : isCollapsed ? "w-12" : "w-[250px]",
+        )}
+      >
+        {/* Header — logo + name, the alerts bell (and close, in the drawer). */}
+        <div className="flex flex-row items-center justify-between gap-2 p-2 group-data-[state=collapsed]/sb:flex-col group-data-[state=collapsed]/sb:items-start">
+          <Link href="/" className="inline-flex min-h-10 items-center gap-2 px-0.5">
+            <Image
+              src="/brand/ibrahim-mark-dark.svg"
+              alt="Ibrahim"
+              width={28}
+              height={28}
+              priority
+              className="size-7 shrink-0"
+            />
+            <span className="text-sm font-medium text-zinc-100 group-data-[state=collapsed]/sb:hidden">Ibrahim</span>
+          </Link>
+          <div className="inline-flex items-center gap-0.5 group-data-[state=collapsed]/sb:mx-auto group-data-[state=collapsed]/sb:flex-col">
+            {!isMobile && (
+              <button
+                type="button"
+                title={isCollapsed ? "Expand sidebar (⌘B)" : "Collapse sidebar (⌘B)"}
+                aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                onClick={() => setIsCollapsed((c) => !c)}
+                className="inline-flex size-7 items-center justify-center rounded-md text-zinc-200 hover:bg-zinc-700 [&_svg]:size-4"
+              >
+                {isCollapsed ? <PanelLeftOpen aria-hidden /> : <PanelLeftClose aria-hidden />}
+              </button>
+            )}
+            {isMobile && (
+              <button
+                type="button"
+                title="Close menu"
+                aria-label="Close menu"
+                onClick={() => setMobileNavOpen(false)}
+                className="inline-flex size-7 items-center justify-center rounded-md text-zinc-200 hover:bg-zinc-700 [&_svg]:size-4"
+              >
+                <X aria-hidden />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Content — scrolls; the quota card pins to the bottom of it. */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-auto [scrollbar-width:none] group-data-[state=collapsed]/sb:overflow-hidden [&::-webkit-scrollbar]:hidden">
+          <div className="px-2 py-2">
+            <SidebarSearch entries={searchEntries} />
+          </div>
+
+          <nav aria-label="Main" className="flex flex-col">
+            {drillGroup ? (
+              <NavDrillPanel group={drillGroup} pathname={pathname} onBack={() => setDrill(null)}>
+                {drillGroup === DATA_GROUP && connectionsSection}
+                {drillGroup === API_GROUP && collectionsSection}
+              </NavDrillPanel>
+            ) : (
+            <div className="relative flex w-full min-w-0 flex-col p-2">
+              <div className={cn(groupLabelClass, "group-data-[state=collapsed]/sb:hidden")}>Platform</div>
+              <ul className="flex w-full min-w-0 flex-col gap-px">
+                <li className="relative">
+                  <Link
+                    href={DASHBOARD_NAV.href}
+                    title={DASHBOARD_NAV.label}
+                    data-active={isNavActive(pathname, DASHBOARD_NAV)}
+                    className={menuButtonClass}
+                  >
+                    <DASHBOARD_NAV.icon aria-hidden />
+                    <span>{DASHBOARD_NAV.label}</span>
+                  </Link>
+                </li>
+                {navSections.map((section) =>
+                  section.items.length === 1 ? (
+                    <li key={section.title} className="relative">
+                      <Link
+                        href={section.items[0].href}
+                        title={section.items[0].label}
+                        data-active={isNavActive(pathname, section.items[0])}
+                        className={menuButtonClass}
+                      >
+                        <section.icon aria-hidden />
+                        <span>{section.items[0].label}</span>
+                      </Link>
+                    </li>
+                  ) : (
+                    <NavGroupRow
+                      key={section.title}
+                      group={section}
+                      pathname={pathname}
+                      collapsed={isCollapsed}
+                      onOpen={setDrill}
+                    />
+                  ),
+                )}
+                <NavGroupRow group={DATA_GROUP} pathname={pathname} collapsed={isCollapsed} onOpen={setDrill} />
+                <NavGroupRow group={API_GROUP} pathname={pathname} collapsed={isCollapsed} onOpen={setDrill} />
+              </ul>
+            </div>
+            )}
           </nav>
 
           <div className="mt-auto">
@@ -1075,7 +1139,6 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
         <div className="flex flex-col gap-2 p-2 pb-2">
           <WorkspaceSwitcher isMobile={isMobile} />
         </div>
-
 
       {/* Add collection / folder / request dialog */}
       {addDialog && (
