@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#FFFFFF" stroke-opacity="0.05" stroke-width="1"/>
+    </pattern>
+    <radialGradient id="glow" cx="0.22" cy="0.5" r="0.6">
+      <stop offset="0" stop-color="#155DFC" stop-opacity="0.45"/><stop offset="1" stop-color="#155DFC" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="#0A0A0A"/>
+  <rect width="1200" height="630" fill="url(#grid)"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+  <g transform="translate(96 175) scale(4.4)">
+  <path d="M41.3 14.06 A22 22 0 1 1 22.7 14.06" fill="none" stroke="#2B7FFF" stroke-width="5.5" stroke-linecap="round"/>
+  <rect x="28" y="24" width="8" height="22" rx="4" fill="#FFFFFF"/>
+  <circle cx="32" cy="12" r="5.25" fill="#FF6B1A"/></g>
+  <g transform="translate(470 196) scale(2.6)">
+  <g fill="none" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 18.75 V37.25 M16.5 6.75 V37.25 M46.5 37.25 V28 A9.25 9.25 0 0 1 55.75 18.75 H57.5 M86.5 18.75 V37.25 M100 6.75 V37.25 M100 28 A9.25 9.25 0 0 1 118.5 28 V37.25 M132 18.75 V37.25 M145 37.25 V26 A7 7 0 0 1 159 26 V37.25 M159 26 A7 7 0 0 1 173 26 V37.25"/>
+    <circle cx="25.75" cy="28" r="9.25"/>
+    <circle cx="77.25" cy="28" r="9.25"/>
+  </g>
+  <circle cx="3" cy="8" r="3.4" fill="#FF6B1A"/>
+  <circle cx="132" cy="8" r="3.4" fill="#FF6B1A"/></g>
+  <text x="472" y="380" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="40" font-weight="600" fill="#FFFFFF" letter-spacing="-0.5">Build, ship and run — in one place.</text>
+  <text x="472" y="432" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="24" fill="#A1A1A1">CI/CD · Deployments · Workflows · Metrics · Logs · Alerts</text>
+</svg>

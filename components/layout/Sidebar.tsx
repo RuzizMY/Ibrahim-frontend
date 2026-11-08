@@ -425,7 +425,8 @@ function NavCollapsible({ group, pathname, collapsed }: { group: NavGroup; pathn
         aria-expanded={open}
         aria-controls={id}
         data-active={active}
-        className={menuButtonClass}
+        // open, the active child carries the bar; one marker per location
+        className={cn(menuButtonClass, open && "before:hidden")}
       >
         <Icon aria-hidden />
         <span>{group.title}</span>
@@ -698,12 +699,12 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
         <div className="flex flex-row items-center justify-between gap-2 p-2 group-data-[state=collapsed]/sb:flex-col group-data-[state=collapsed]/sb:items-start">
           <Link href="/" className="inline-flex min-h-10 items-center gap-2 px-0.5">
             <Image
-              src="/logo_ibrahim.png"
+              src="/brand/ibrahim-mark-dark.svg"
               alt="Ibrahim"
-              width={128}
-              height={128}
+              width={28}
+              height={28}
               priority
-              className="size-7 shrink-0 rounded-full object-cover"
+              className="size-7 shrink-0"
             />
             <span className="text-sm font-medium text-zinc-100 group-data-[state=collapsed]/sb:hidden">Ibrahim</span>
           </Link>

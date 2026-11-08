@@ -45,12 +45,13 @@ import { useTelemetryUsage } from "@/hooks/api/useTelemetry";
 // ─── Shared row classes ──────────────────────────────────────────────────────
 // shadcn's sidebar-menu-button / sub-button, as Tempo ships them. The rail
 // re-points --accent onto the zinc-800 row surface (globals.css .app-rail).
+// Active = that surface + a 2px --brand bar + a --brand icon (STYLING.md); never a blue fill.
 
 export const menuButtonClass =
-  "flex h-8 w-full min-w-0 items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm text-foreground outline-none transition-[width,height,padding,background-color] hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-[active=true]:bg-accent data-[active=true]:font-medium [&>span:last-child]:truncate [&_svg]:size-4 [&_svg]:shrink-0 group-data-[state=collapsed]/sb:size-8 group-data-[state=collapsed]/sb:p-2";
+  "relative flex h-8 w-full min-w-0 items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm text-foreground outline-none transition-[width,height,padding,background-color] hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-[active=true]:bg-accent data-[active=true]:font-medium data-[active=true]:[&>svg:first-child]:text-brand before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-brand before:opacity-0 data-[active=true]:before:opacity-100 [&>span:last-child]:truncate [&_svg]:size-4 [&_svg]:shrink-0 group-data-[state=collapsed]/sb:size-8 group-data-[state=collapsed]/sb:p-2";
 
 export const subButtonClass =
-  "flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 text-sm text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-[active=true]:bg-accent data-[active=true]:font-medium [&>span:last-child]:truncate";
+  "relative flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 text-sm text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-[active=true]:bg-accent data-[active=true]:font-medium before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-brand before:opacity-0 data-[active=true]:before:opacity-100 [&>span:last-child]:truncate";
 
 export const groupLabelClass =
   "flex h-8 w-full shrink-0 items-center rounded-md px-2 text-xs font-medium text-foreground/70 outline-none focus-visible:ring-2 focus-visible:ring-ring [&>svg]:size-4 [&>svg]:shrink-0";

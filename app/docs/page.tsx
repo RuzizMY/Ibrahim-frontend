@@ -713,8 +713,8 @@ export default function DocsPage() {
       <header className="border-b border-border bg-card px-4 py-3 sm:px-6">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
           <Link href="/docs" className="flex items-center gap-2.5">
-            <Image src="/logo_ibrahim.png" alt="Ibrahim" width={28} height={28} className="rounded-md" />
-            <span className="text-sm font-semibold text-foreground">Ibrahim</span>
+            <Image src="/brand/ibrahim-logo.svg" alt="Ibrahim" width={112} height={28} className="dark:hidden" />
+            <Image src="/brand/ibrahim-logo-dark.svg" alt="Ibrahim" width={112} height={28} className="hidden dark:block" />
             <span className="text-[13px] text-fg-subtle">Docs</span>
           </Link>
           <div className="flex items-center gap-2">

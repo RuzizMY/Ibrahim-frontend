@@ -114,16 +114,9 @@ export function AuthSplitLayout({ children }: { children: React.ReactNode }) {
           className="pointer-events-none absolute -top-48 left-1/2 h-[400px] w-[800px] -translate-x-1/2 rounded-full bg-primary/25 opacity-35 blur-[80px]"
         />
         <div className="relative mx-auto w-full max-w-sm space-y-8">
-          <div className="flex items-center gap-2.5">
-            <Image
-              src="/logo_ibrahim.png"
-              alt="Ibrahim"
-              width={28}
-              height={28}
-              className="rounded-full ring-1 ring-border"
-              priority
-            />
-            <span className="text-sm font-semibold tracking-tight text-foreground">Ibrahim</span>
+          <div className="flex items-center">
+            <Image src="/brand/ibrahim-logo.svg" alt="Ibrahim" width={112} height={28} className="dark:hidden" priority />
+            <Image src="/brand/ibrahim-logo-dark.svg" alt="Ibrahim" width={112} height={28} className="hidden dark:block" priority />
           </div>
           {children}
         </div>
