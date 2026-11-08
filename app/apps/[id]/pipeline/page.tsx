@@ -193,6 +193,10 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
         ports: service.ports ?? [],
       })),
       resources: job.resources ?? null,
+      // G5/G6 — a matrix / parallel job runs as copies; the card says how many
+      matrix: job.matrix,
+      parallelism: job.parallelism,
+      copies: executed?.copies,
       status: executed?.status ?? null,
       steps: job.steps.map((step, index) => {
         const ran = executed?.steps[index];

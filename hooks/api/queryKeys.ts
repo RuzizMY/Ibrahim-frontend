@@ -153,6 +153,13 @@ export const queryKeys = {
   /** PLAN_11 R2 §12 */
   runScans: (runId: string) => wsKey("run-scans", runId),
   signingKey: () => wsKey("pipeline-signing-key"),
+  // docs/CI_GAPS.md G8 — the workspace step library
+  pipelineLibrary: () => wsKey("pipeline-library"),
+  pipelineLibraryItem: (id: string) => wsKey("pipeline-library", id),
+  pipelineLibraryUsage: (id: string) => wsKey("pipeline-library", id, "usage"),
+  pipelineLibraryDiff: (id: string, from: number, to: number) => wsKey("pipeline-library", id, "diff", from, to),
+  // docs/CI_GAPS.md G7
+  debugSession: (id: string) => wsKey("debug-sessions", id),
   projectWebhook: (id: string) => wsKey("projects", id, "webhook"),
   gitConnections: (args?: object) => wsKey("git-connections", args),
   gitConnectionWebhooks: (id: string) => wsKey("git-connections", id, "webhooks"),

@@ -50,6 +50,7 @@ import { useAuthStore } from "@/lib/auth-store";
 import { cn } from "@/lib/utils";
 import { CommitLine, runCommit } from "./CommitLine";
 import { RunSummaryCard } from "@/components/ci/RunSummaryCard";
+import { DebugJobButton } from "@/components/ci/DebugTerminal";
 
 // ─── Display helpers ──────────────────────────────────────────────────────────
 
@@ -138,6 +139,12 @@ export function RunDetailPanel({ run }: { run: PipelineRun }) {
   const release = releaseQ.data ?? null;
   const scanSummary = scansQ.data?.summary ?? null;
   const scanRuns = scansQ.data?.items ?? [];
+  const role = useAuthStore((s) => s.workspaces.find((w) => w.id === s.activeWorkspaceId)?.role);
+  const canDebug = role === "owner" || role === "admin" || role === "editor";
+  const failedJobs =
+    run.status === "error"
+      ? ((run.jobs ?? []) as { id: string; name?: string; status?: string }[]).filter((j) => j.status === "error")
+      : [];
 
   return (
     <div className="space-y-3 p-4">
@@ -211,6 +218,15 @@ export function RunDetailPanel({ run }: { run: PipelineRun }) {
           <RefreshCw className="size-3.5" /> Retry
         </Button>
       </div>
+
+      {/* docs/CI_GAPS.md G7 — a shell in a failed job's container, up to the step that broke */}
+      {canDebug && failedJobs.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {failedJobs.map((job) => (
+            <DebugJobButton key={job.id} runId={run.id} jobId={job.id} jobName={job.name ?? job.id} />
+          ))}
+        </div>
+      )}
 
       <div className="overflow-hidden rounded-lg border border-border bg-card">
         <div className="flex items-center gap-2 border-b border-border px-3 py-2 text-[11px] text-fg-subtle">

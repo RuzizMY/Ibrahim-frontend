@@ -311,7 +311,101 @@ export interface StaticAssets {
   bundles: StaticBundle[];
 }
 
+// ── docs/CI_GAPS.md G8 — workspace step library ─────────────────────────────
+
+export type LibraryKind = "step" | "job";
+
+export interface LibraryInput {
+  name: string;
+  type: "string" | "number" | "boolean";
+  required: boolean;
+  default?: string | number | boolean;
+  description?: string;
+}
+
+export interface LibraryItem {
+  id: string;
+  name: string;
+  /** what a pipeline writes, before `@<version>` */
+  ref: string;
+  kind: LibraryKind;
+  description: string;
+  createdAt: string;
+  updatedAt: string;
+  latestVersion: number;
+  inputs: LibraryInput[];
+}
+
+export interface LibraryVersion {
+  version: number;
+  inputs: LibraryInput[];
+  definition: Record<string, unknown>;
+  changelog: string;
+  createdBy: string | null;
+  createdAt: string;
+  /** the version as YAML — what the editor opens */
+  source?: string;
+}
+
+export interface LibraryUsage {
+  latestVersion: number;
+  data: { projectId: string; projectName: string; version: number; where: string[]; behind: number }[];
+  /** pipelines whose file lives in the repository — read at run time, so not listed */
+  unscanned: number;
+}
+
+export interface LibraryDiff {
+  from: number;
+  to: number;
+  fromYaml: string;
+  toYaml: string;
+  lines: { op: " " | "+" | "-"; text: string }[];
+}
+
+// ── docs/CI_GAPS.md G7 — debug a failed job ─────────────────────────────────
+
+export interface DebugSession {
+  id: string;
+  runId: string;
+  runNumber: number;
+  jobId: string;
+  jobName: string;
+  status: "preparing" | "ready" | "failed" | "ended";
+  error: string | null;
+  failingStep: { index: number; name: string };
+  /** only an admin's session gets the job's secrets; a pull request never does */
+  withSecrets: boolean;
+  createdAt: string;
+  expiresAt: string;
+  lastActivityAt: string;
+  endedReason: string | null;
+}
+
+export interface DebugTicket {
+  sessionToken: string;
+  wsUrl: string;
+  expiresAt: string;
+}
+
 export const pipelines = {
+  library: {
+    list: () => get<{ data: LibraryItem[] }>("/pipeline-library"),
+    get: (id: string) => get<Omit<LibraryItem, "latestVersion" | "inputs"> & { versions: LibraryVersion[] }>(`/pipeline-library/${id}`),
+    create: (body: { name: string; kind: LibraryKind; description?: string; source: string; changelog?: string }) =>
+      post<LibraryItem & { versions: LibraryVersion[] }>("/pipeline-library", { body }),
+    publish: (id: string, body: { source: string; changelog?: string; description?: string }) =>
+      post<LibraryVersion>(`/pipeline-library/${id}/versions`, { body }),
+    usage: (id: string) => get<LibraryUsage>(`/pipeline-library/${id}/usage`),
+    diff: (id: string, from: number, to: number) => get<LibraryDiff>(`/pipeline-library/${id}/diff`, { query: { from, to } }),
+    remove: (id: string) => del<void>(`/pipeline-library/${id}`),
+  },
+  debug: {
+    start: (runId: string, jobId: string) =>
+      post<DebugSession & DebugTicket>(`/runs/${runId}/jobs/${encodeURIComponent(jobId)}/debug`),
+    get: (id: string) => get<DebugSession>(`/debug-sessions/${id}`),
+    ticket: (id: string) => post<DebugTicket>(`/debug-sessions/${id}/ticket`),
+    end: (id: string) => del<void>(`/debug-sessions/${id}`),
+  },
   projects: {
     list: (query?: ListQuery) => get<Page<Project>>("/projects", { query }),
     get: (id: string) => get<Project>(`/projects/${id}`),

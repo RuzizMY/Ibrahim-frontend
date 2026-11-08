@@ -5,7 +5,7 @@
 // pinned. Tabs: Overview · Jobs · Executions · Tests · Runners · Settings.
 
 import { useEffect, useState } from "react";
-import { Activity, FlaskConical, ListChecks, Server, Settings2, Workflow } from "lucide-react";
+import { Activity, BookCopy, FlaskConical, ListChecks, Server, Settings2, Workflow } from "lucide-react";
 import { useLayoutStore } from "@/lib/store";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -17,10 +17,11 @@ import { CiSettingsPanel } from "./CiSettingsPanel";
 import { ExecutionDetail, ExecutionsTable } from "./Executions";
 import { JobDetail, JobsTable } from "./JobsTable";
 import { RunnersTable } from "./RunnersTable";
+import { StepLibrary } from "./StepLibrary";
 import { TestsTable } from "./TestsTable";
 import { RangePicker, windowFor, type CiRange } from "./shared";
 
-const TABS = ["overview", "jobs", "executions", "tests", "runners", "settings"] as const;
+const TABS = ["overview", "jobs", "executions", "tests", "runners", "library", "settings"] as const;
 type Tab = (typeof TABS)[number];
 
 export function CiInsights({ projectId }: { projectId?: string }) {
@@ -97,6 +98,12 @@ export function CiInsights({ projectId }: { projectId?: string }) {
           <TabsTrigger value="runners">
             <Server /> Runners
           </TabsTrigger>
+          {/* docs/CI_GAPS.md G8 — workspace-wide, so not on an application's CI tab */}
+          {!projectId && (
+            <TabsTrigger value="library">
+              <BookCopy /> Library
+            </TabsTrigger>
+          )}
           <TabsTrigger value="settings">
             <Settings2 /> Settings
           </TabsTrigger>
@@ -149,6 +156,11 @@ export function CiInsights({ projectId }: { projectId?: string }) {
           onOpen={openExecution}
         />
       </TabsContent>
+      {!projectId && (
+        <TabsContent value="library">
+          <StepLibrary canWrite={canWrite} />
+        </TabsContent>
+      )}
       <TabsContent value="tests">
         <TestsTable q={q} />
       </TabsContent>

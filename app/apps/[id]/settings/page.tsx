@@ -300,6 +300,10 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
                   />
                   Cancel a running build when a newer commit supersedes it
                 </label>
+                <p className="-mt-2 pl-5 text-[11px] text-fg-subtle">
+                  Pull requests, and branches that deploy nowhere. A branch that ships keeps every build, and a build
+                  that has started deploying always finishes.
+                </p>
 
                 <div className="space-y-2">
                   <Label className={lbl}>Where pushes go</Label>

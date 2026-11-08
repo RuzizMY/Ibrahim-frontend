@@ -873,6 +873,11 @@ export interface PipelineStepDef {
   retry?: { attempts?: number; backoffSeconds?: number };
   /** PLAN_11 R1 §43 — the step may fail without failing the job (refused on `deploy`/`docker-push`) */
   continueOnError?: boolean;
+  /**
+   * docs/CI_GAPS.md G9 — run only when this holds: `branch`, `tag`, `trigger`, `env.X`,
+   * `changed('glob')`, `success()` / `failure()` / `always()`, `&& || ! ( )`.
+   */
+  if?: string;
 }
 
 /** PLAN_11 R1 §16 — what the job asks the runner for; the runner clamps it. */
@@ -900,12 +905,38 @@ export interface PipelineJobDef {
   services?: PipelineServiceDef[];
   /** PLAN_11 R1 §16 — cpu / memory / disk request for this job's container */
   resources?: PipelineResourcesDef;
+  /** docs/CI_GAPS.md G12 — checkout paths handed to the jobs that need this one */
+  persist?: string[];
+  /** docs/CI_GAPS.md G12 — start from what upstream jobs persisted */
+  attach?: boolean;
+  /**
+   * docs/CI_GAPS.md G5 — one run per combination (`{ node: [18, 20] }`, plus an
+   * optional `exclude` list); `${{ matrix.node }}` is substituted when the run starts.
+   */
+  matrix?: Record<string, Array<string | number | boolean | Record<string, string | number | boolean>>>;
+  /** docs/CI_GAPS.md G6 — N copies; a `test-split` step gives each its share of the test files */
+  parallelism?: number;
+  /** docs/CI_GAPS.md G9 — run this job only when this holds; `failure()` = a job it needs failed */
+  if?: string;
+  /** docs/CI_GAPS.md G8 — a job template from the workspace library (`ws/node-ci@1`); then `steps` is empty */
+  uses?: string;
+  with?: Record<string, unknown>;
   steps: PipelineStepDef[];
+}
+
+/** docs/CI_GAPS.md G4 — globs over changed paths; one or the other, never both */
+export interface PipelinePathFilter {
+  paths?: string[];
+  pathsIgnore?: string[];
 }
 
 export interface PipelineDefinition {
   /** `push` is absent on a pipeline that only runs by hand or on tags (a taken-over file can say so) */
-  triggers: { push?: { branches: string[] }; manual: boolean };
+  triggers: {
+    push?: { branches: string[] } & PipelinePathFilter;
+    pullRequest?: PipelinePathFilter & Record<string, unknown>;
+    manual: boolean;
+  };
   jobs: PipelineJobDef[];
 }
 
@@ -937,6 +968,11 @@ export interface PipelineStepView {
 }
 
 export interface PipelineJobView {
+  /** docs/CI_GAPS.md G5/G6 — the last run's copies of a matrix / parallel job; `status` is the worst one */
+  copies?: { id: string; name: string; status: string | null }[];
+  /** G5/G6 — copied off the definition by the page so the canvas can say how many times the job runs */
+  matrix?: PipelineJobDef["matrix"];
+  parallelism?: number;
   id: string;
   name: string;
   runsOn: string;

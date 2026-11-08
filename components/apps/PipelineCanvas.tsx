@@ -24,7 +24,7 @@ import ReactFlow, {
   type NodeProps,
 } from "reactflow";
 import "reactflow/dist/style.css";
-import { AlertTriangle, Database, Repeat, RotateCcw, ShieldCheck, Timer } from "lucide-react";
+import { AlertTriangle, Copy, Database, Repeat, RotateCcw, ShieldCheck, Timer } from "lucide-react";
 import { StatusDot, StatusPill, type Status } from "@/components/ops";
 import type { PipelineJobView, PipelineStepView } from "@/lib/api/endpoints/applications";
 import { cn } from "@/lib/utils";
@@ -57,6 +57,21 @@ interface StepNodeData {
   step: PipelineStepView;
   job: string;
   selected: boolean;
+  /** docs/CI_GAPS.md G5/G6 — on a fanned-out job's first card: "3 copies", "4 nodes" */
+  fanOut?: string | null;
+}
+
+/** How many times a matrix / parallel job runs, in words; null for a job that runs once. */
+function fanOutLabel(job: PipelineJobView): string | null {
+  let cells = 1;
+  if (job.matrix) {
+    const axes = Object.entries(job.matrix).filter(([k]) => k !== "exclude");
+    cells = axes.reduce((n, [, values]) => n * values.length, 1) - (job.matrix.exclude?.length ?? 0);
+  }
+  const nodes = job.parallelism ?? 1;
+  if (cells <= 1 && nodes <= 1) return null;
+  if (nodes <= 1) return `${cells} copies`;
+  return cells > 1 ? `${cells} × ${nodes} nodes` : `${nodes} nodes`;
 }
 
 interface ApprovalNodeData {
@@ -159,6 +174,12 @@ function StepNode({ data }: NodeProps<StepNodeData>) {
 
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {data.step.uses && <Tag>{data.step.uses}</Tag>}
+        {data.fanOut && (
+          <Tag className="tabular-nums">
+            <Copy className="size-2.5" />
+            {data.fanOut}
+          </Tag>
+        )}
         {data.step.always && (
           <Tag>
             <Repeat className="size-2.5" />
@@ -298,7 +319,7 @@ export function PipelineCanvas({
           id: key,
           type: "step",
           position: { x: column * COLUMN_WIDTH, y: row * ROW_HEIGHT + 60 },
-          data: { step, job: job.id, selected: selected === key },
+          data: { step, job: job.id, selected: selected === key, fanOut: row === 0 ? fanOutLabel(job) : null },
           draggable: Boolean(onReorder),
         });
         if (row > 0) {

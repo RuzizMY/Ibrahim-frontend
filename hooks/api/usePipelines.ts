@@ -430,3 +430,84 @@ export function useAnalyticsGeo(projectId: string, range?: AnalyticsRange) {
     enabled: !!projectId,
   });
 }
+
+// ---- docs/CI_GAPS.md G8 — workspace step library ------------------------------------
+
+export function usePipelineLibrary() {
+  return useQuery({ queryKey: queryKeys.pipelineLibrary(), queryFn: () => api.pipelines.library.list() });
+}
+
+export function usePipelineLibraryItem(id: string | null) {
+  return useQuery({
+    queryKey: queryKeys.pipelineLibraryItem(id ?? ""),
+    queryFn: () => api.pipelines.library.get(id!),
+    enabled: !!id,
+  });
+}
+
+export function usePipelineLibraryUsage(id: string | null) {
+  return useQuery({
+    queryKey: queryKeys.pipelineLibraryUsage(id ?? ""),
+    queryFn: () => api.pipelines.library.usage(id!),
+    enabled: !!id,
+  });
+}
+
+export function usePipelineLibraryDiff(id: string | null, from: number | null, to: number | null) {
+  return useQuery({
+    queryKey: queryKeys.pipelineLibraryDiff(id ?? "", from ?? 0, to ?? 0),
+    queryFn: () => api.pipelines.library.diff(id!, from!, to!),
+    enabled: !!id && !!from && !!to && from !== to,
+  });
+}
+
+export function useCreateLibraryItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.pipelines.library.create,
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.pipelineLibrary() }),
+  });
+}
+
+export function usePublishLibraryVersion(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { source: string; changelog?: string }) => api.pipelines.library.publish(id, body),
+    // the list, the item and its usage ("behind by") all move
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.pipelineLibrary() }),
+  });
+}
+
+export function useDeleteLibraryItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.pipelines.library.remove(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.pipelineLibrary() }),
+  });
+}
+
+// ---- docs/CI_GAPS.md G7 — debug a failed job ----------------------------------------
+
+export function useStartDebugSession() {
+  return useMutation({
+    mutationFn: ({ runId, jobId }: { runId: string; jobId: string }) => api.pipelines.debug.start(runId, jobId),
+  });
+}
+
+export function useDebugSession(id: string | null) {
+  return useQuery({
+    queryKey: queryKeys.debugSession(id ?? ""),
+    queryFn: () => api.pipelines.debug.get(id!),
+    enabled: !!id,
+    // the countdown and "ended because…" are read off this
+    refetchInterval: 15_000,
+  });
+}
+
+export function useEndDebugSession() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.pipelines.debug.end(id),
+    onSuccess: (_d, id) => qc.invalidateQueries({ queryKey: queryKeys.debugSession(id) }),
+  });
+}
