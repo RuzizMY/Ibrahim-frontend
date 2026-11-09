@@ -25,9 +25,12 @@ import {
   usePipelineLibraryItem,
   usePipelineLibraryUsage,
   usePublishLibraryVersion,
+  useUpgradeLibraryPins,
 } from "@/hooks/api/usePipelines";
 import { isApiError } from "@/lib/api";
 import type { LibraryItem, LibraryKind } from "@/lib/api/endpoints/pipelines";
+import { LibraryStarters, StartersHeading } from "@/components/ci/LibraryStarters";
+import { LibraryDuplicates } from "@/components/ci/LibraryDuplicates";
 import { IBRAHIM_MONACO_THEME, defineIbrahimTheme } from "@/lib/monaco-theme";
 import { cn } from "@/lib/utils";
 
@@ -106,7 +109,7 @@ export function StepLibrary({ canWrite }: { canWrite: boolean }) {
           <EmptyState
             icon={<BookCopy />}
             title="Nothing in the library yet"
-            description="Write a step once — install, lint, test — and use it in every pipeline as ws/<name>@1."
+            description="Add a starter below, or write a step once — install, lint, test — and use it in every pipeline as ws/<name>@1."
             action={
               canWrite ? (
                 <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
@@ -148,6 +151,15 @@ export function StepLibrary({ canWrite }: { canWrite: boolean }) {
           </Table>
         )}
       </QueryState>
+
+      <div className="mt-5 border-t border-border pt-4 empty:hidden">
+        <LibraryDuplicates canWrite={canWrite} onCreated={(item) => setOpenId(item.id)} />
+      </div>
+
+      <div className="mt-5 space-y-3 border-t border-border pt-4">
+        <StartersHeading />
+        <LibraryStarters canWrite={canWrite} onAdded={(item) => setOpenId(item.id)} />
+      </div>
 
       <CreateItemDialog open={creating} onOpenChange={setCreating} onCreated={(id) => setOpenId(id)} />
       <ItemDialog id={openId} item={items.find((i) => i.id === openId) ?? null} canWrite={canWrite} onClose={() => setOpenId(null)} />
@@ -259,6 +271,7 @@ function ItemDialog({
   const detailQ = usePipelineLibraryItem(id);
   const usageQ = usePipelineLibraryUsage(id);
   const publish = usePublishLibraryVersion(id ?? "");
+  const upgrade = useUpgradeLibraryPins(id ?? "");
   const remove = useDeleteLibraryItem();
   const versions = detailQ.data?.versions ?? [];
   const latest = versions[0]?.version ?? 0;
@@ -267,7 +280,24 @@ function ItemDialog({
   const [compare, setCompare] = useState<{ from: number; to: number } | null>(null);
   const pair = compare ?? (latest > 1 ? { from: latest - 1, to: latest } : null);
   const diffQ = usePipelineLibraryDiff(id, pair?.from ?? null, pair?.to ?? null);
-  const behind = useMemo(() => (usageQ.data?.data ?? []).filter((u) => u.behind > 0).length, [usageQ.data]);
+  const behindIds = useMemo(
+    () => [...new Set((usageQ.data?.data ?? []).filter((u) => u.behind > 0).map((u) => u.projectId))],
+    [usageQ.data],
+  );
+
+  // a pin moves only when a person says so — this is that, for several pipelines at once
+  async function upgradePins(projectIds: string[]) {
+    try {
+      const res = await upgrade.mutateAsync({ projectIds });
+      const moved = res.results.filter((r) => r.status === "updated");
+      const refused = res.results.filter((r) => r.status === "refused");
+      if (moved.length) toast.success(`${moved.map((r) => r.projectName).join(", ")} now on v${res.to}`);
+      for (const r of refused) toast.error(`${r.projectName}: ${r.reason ?? "refused"}`);
+      await usageQ.refetch();
+    } catch (err) {
+      toast.error(isApiError(err) ? err.message : "Could not upgrade");
+    }
+  }
 
   const close = () => {
     setDraft(null);
@@ -317,6 +347,17 @@ function ItemDialog({
                           <StatusPill status="ok">latest</StatusPill>
                         )}
                         <span className="truncate text-[11px] text-muted-foreground">{u.where.join(" · ")}</span>
+                        {canWrite && u.behind > 0 && (
+                          <Button
+                            size="xs"
+                            variant="ghost"
+                            className="ml-auto shrink-0"
+                            disabled={upgrade.isPending}
+                            onClick={() => void upgradePins([u.projectId])}
+                          >
+                            Upgrade to v{latest}
+                          </Button>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -327,10 +368,20 @@ function ItemDialog({
                   </p>
                 )}
               </QueryState>
-              {behind > 0 && (
-                <p className="text-[11px] text-muted-foreground">
-                  A pipeline moves to a new version only when its definition says so — change its <code className="font-mono">@N</code>.
-                </p>
+              {behindIds.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warn/15 bg-warn/10 px-3 py-2">
+                  <p className="text-[11px] text-warn">
+                    {behindIds.length === 1 ? "1 pipeline is" : `${behindIds.length} pipelines are`} on an older version. Read
+                    what changed below, then move them — each is re-checked against v{latest} and one that no longer fits is
+                    left as it is.
+                  </p>
+                  {canWrite && behindIds.length > 1 && (
+                    <Button size="xs" variant="outline" disabled={upgrade.isPending} onClick={() => void upgradePins(behindIds)}>
+                      {upgrade.isPending && <Loader2 className="size-3 animate-spin" />}
+                      Upgrade all to v{latest}
+                    </Button>
+                  )}
+                </div>
               )}
             </section>
 

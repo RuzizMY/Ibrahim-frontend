@@ -62,6 +62,8 @@ export function PipelineYamlEditor({
   const [draft, setDraft] = useState<string | null>(null);
   const [errors, setErrors] = useState<PipelineSourceIssue[]>([]);
   const [warnings, setWarnings] = useState<PipelineSourceIssue[]>([]);
+  // GitHub Actions spellings understood — from the loaded text, then from each check
+  const [checkedSpellings, setCheckedSpellings] = useState<PipelineSourceIssue[] | null>(null);
   const [stale, setStale] = useState(false);
 
   const serverSource = view?.source ?? "";
@@ -72,8 +74,10 @@ export function PipelineYamlEditor({
     setDraft(null);
     setErrors([]);
     setWarnings([]);
+    setCheckedSpellings(null);
     setStale(false);
   }, [serverSource, view?.hash]);
+  const spellings = useMemo(() => checkedSpellings ?? view?.spellings ?? [], [checkedSpellings, view?.spellings]);
 
   const value = draft ?? serverSource;
   const changed = draft !== null && draft !== serverSource;
@@ -91,6 +95,7 @@ export function PipelineYamlEditor({
           onSuccess: (res) => {
             setErrors([]);
             setWarnings(res.warnings);
+            setCheckedSpellings(res.spellings ?? []);
           },
           onError: (err) => {
             setErrors(issuesOf(err));
@@ -124,8 +129,9 @@ export function PipelineYamlEditor({
     ref.monaco.editor.setModelMarkers(model, "pipeline", [
       ...errors.filter((i) => i.line !== null).map((i) => toMarker(i, ref.monaco.MarkerSeverity.Error)),
       ...warnings.filter((i) => i.line !== null).map((i) => toMarker(i, ref.monaco.MarkerSeverity.Warning)),
+      ...spellings.filter((i) => i.line !== null).map((i) => toMarker(i, ref.monaco.MarkerSeverity.Info)),
     ]);
-  }, [errors, warnings]);
+  }, [errors, warnings, spellings]);
 
   const save = () => {
     if (!view || !editable || !changed || draft === null) return;
@@ -253,6 +259,22 @@ export function PipelineYamlEditor({
             {issue.message}
           </p>
         ))}
+        {spellings.length > 0 && (
+          <details className="text-[11px] text-muted-foreground">
+            <summary className="cursor-pointer text-fg-subtle transition-colors hover:text-foreground">
+              {spellings.length} GitHub Actions {spellings.length === 1 ? "spelling" : "spellings"} understood — see what each is
+              read as
+            </summary>
+            <ul className="mt-1 space-y-0.5 pl-3">
+              {spellings.map((issue) => (
+                <li key={`${issue.line}:${issue.message}`}>
+                  {issue.line !== null && <span className="tabular-nums text-fg-subtle">Line {issue.line}: </span>}
+                  {issue.message}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         {errors.length === 0 &&
           warnings.slice(0, 4).map((issue) => (
             <p key={`${issue.line}:${issue.message}`} className="flex items-start gap-1.5 text-[11px] text-warn">

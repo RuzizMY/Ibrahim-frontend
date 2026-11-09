@@ -469,6 +469,54 @@ export function useCreateLibraryItem() {
   });
 }
 
+export function useLibraryStarters() {
+  return useQuery({ queryKey: queryKeys.pipelineLibraryStarters(), queryFn: () => api.pipelines.library.starters() });
+}
+
+export function useAddLibraryStarter() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ starterId, name }: { starterId: string; name?: string }) =>
+      api.pipelines.library.addStarter(starterId, name ? { name } : {}),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.pipelineLibrary() }),
+  });
+}
+
+export function useLibraryDuplicates() {
+  return useQuery({ queryKey: queryKeys.pipelineLibraryDuplicates(), queryFn: () => api.pipelines.library.duplicates() });
+}
+
+/** Makes the item and swaps it into the ticked pipelines — so the pipelines' own views move too. */
+export function useApplyLibraryDuplicate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; name: string; description?: string; replace: string[] }) =>
+      api.pipelines.library.applyDuplicate(id, body),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.pipelineLibrary() });
+      qc.invalidateQueries({ queryKey: ["projects"] });
+      qc.invalidateQueries({ queryKey: ["applications"] });
+    },
+  });
+}
+
+/** A preview only — nothing is written. */
+export function useExtractLibraryItem() {
+  return useMutation({ mutationFn: api.pipelines.library.extract });
+}
+
+export function useUpgradeLibraryPins(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { projectIds: string[]; to?: number }) => api.pipelines.library.upgrade(id, body),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.pipelineLibrary() });
+      qc.invalidateQueries({ queryKey: ["projects"] });
+      qc.invalidateQueries({ queryKey: ["applications"] });
+    },
+  });
+}
+
 export function usePublishLibraryVersion(id: string) {
   const qc = useQueryClient();
   return useMutation({

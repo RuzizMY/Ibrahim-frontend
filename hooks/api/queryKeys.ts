@@ -159,6 +159,9 @@ export const queryKeys = {
   // docs/CI_GAPS.md G8 — the workspace step library
   pipelineLibrary: () => wsKey("pipeline-library"),
   pipelineLibraryItem: (id: string) => wsKey("pipeline-library", id),
+  // under the library prefix, so anything that invalidates the library refreshes `installed`
+  pipelineLibraryStarters: () => wsKey("pipeline-library", "starters"),
+  pipelineLibraryDuplicates: () => wsKey("pipeline-library", "duplicates"),
   pipelineLibraryUsage: (id: string) => wsKey("pipeline-library", id, "usage"),
   pipelineLibraryDiff: (id: string, from: number, to: number) => wsKey("pipeline-library", id, "diff", from, to),
   // docs/CI_GAPS.md G10 / G11

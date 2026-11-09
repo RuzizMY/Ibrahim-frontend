@@ -1068,6 +1068,8 @@ export interface PipelineSourceIssue {
 export interface PipelineSourceView {
   /** false for a repository file and for an app with no repository */
   editable: boolean;
+  /** GitHub Actions spellings in the text shown, and what they are read as */
+  spellings?: PipelineSourceIssue[];
   source: string | null;
   /** `yours` = the text last saved here · `generated` = rendered · `repository` = the file */
   origin: "yours" | "generated" | "repository" | null;
@@ -1082,6 +1084,8 @@ export interface PipelineSourceView {
 export interface PipelineSourceSaveResult {
   definition: PipelineDefinition;
   warnings: PipelineSourceIssue[];
+  /** GitHub Actions spellings that were understood, and what they were read as */
+  spellings?: PipelineSourceIssue[];
   saved: boolean;
   hash: string;
 }
@@ -1094,6 +1098,8 @@ export interface PipelineTakeOver {
   sourceHash: string;
   definition: PipelineDefinition;
   warnings: PipelineSourceIssue[];
+  /** GitHub Actions spellings understood in the file */
+  spellings?: PipelineSourceIssue[];
   applied: boolean;
 }
 

@@ -2,6 +2,7 @@
 // All under /api/v1 (project/run/connection paths are workspace-scoped).
 import { get, post, patch, put, del } from "../client";
 import type { ListQuery, Page } from "../types";
+import type { PipelineStepDef } from "./applications";
 
 export type PipelineSource =
   | { type: "yaml"; path?: string }
@@ -347,6 +348,53 @@ export interface LibraryVersion {
   source?: string;
 }
 
+/** A ready-made item a workspace can add to its own library (backend `library-starters.ts`). */
+export interface LibraryStarter {
+  id: string;
+  /** the name it is added under, `ws/<name>` */
+  name: string;
+  kind: LibraryKind;
+  title: string;
+  summary: string;
+  audience: string;
+  inputs: LibraryInput[];
+  /** the workspace already has an item with this name */
+  installed: boolean;
+  /** the YAML that gets added — readable before adding */
+  source: string;
+}
+
+/** Steps several pipelines repeat (backend `library-suggest.ts`). */
+export interface LibraryDuplicate {
+  id: string;
+  /** distinct pipelines that hold it */
+  pipelines: number;
+  inputs: LibraryInput[];
+  /** the item it would become — `${{ inputs.x }}` where the copies differ */
+  steps: PipelineStepDef[];
+  /** per occurrence, same order: that copy's values */
+  values: Record<string, string | number | boolean>[];
+  occurrences: { projectId: string; projectName: string; jobId: string; jobName: string; from: number }[];
+}
+
+export interface LibraryExtractPreview {
+  inputs: LibraryInput[];
+  steps: PipelineStepDef[];
+  /** the inputs as they apply to the selected steps */
+  values: Record<string, string | number | boolean>;
+  /** other pipelines holding the same steps */
+  matches: { projectId: string; projectName: string; jobId: string; jobName: string }[];
+  /** publishing would refuse this — say why before anyone presses Save */
+  problem: string | null;
+}
+
+export interface LibraryWriteResult {
+  projectId: string;
+  projectName: string;
+  status: "updated" | "unchanged" | "refused";
+  reason?: string;
+}
+
 export interface LibraryUsage {
   latestVersion: number;
   data: { projectId: string; projectName: string; version: number; where: string[]; behind: number }[];
@@ -422,13 +470,33 @@ export const pipelines = {
   library: {
     list: () => get<{ data: LibraryItem[] }>("/pipeline-library"),
     get: (id: string) => get<Omit<LibraryItem, "latestVersion" | "inputs"> & { versions: LibraryVersion[] }>(`/pipeline-library/${id}`),
-    create: (body: { name: string; kind: LibraryKind; description?: string; source: string; changelog?: string }) =>
+    create: (
+      body: { name: string; kind: LibraryKind; description?: string; changelog?: string } & (
+        | { source: string }
+        | { inputs: LibraryInput[]; definition: Record<string, unknown> }
+      ),
+    ) =>
       post<LibraryItem & { versions: LibraryVersion[] }>("/pipeline-library", { body }),
     publish: (id: string, body: { source: string; changelog?: string; description?: string }) =>
       post<LibraryVersion>(`/pipeline-library/${id}/versions`, { body }),
     usage: (id: string) => get<LibraryUsage>(`/pipeline-library/${id}/usage`),
     diff: (id: string, from: number, to: number) => get<LibraryDiff>(`/pipeline-library/${id}/diff`, { query: { from, to } }),
     remove: (id: string) => del<void>(`/pipeline-library/${id}`),
+    starters: () => get<{ data: LibraryStarter[] }>("/pipeline-library/starters"),
+    duplicates: () => get<{ data: LibraryDuplicate[]; unscanned: number }>("/pipeline-library/duplicates"),
+    applyDuplicate: (id: string, body: { name: string; description?: string; replace: string[] }) =>
+      post<{ item: LibraryItem; results: (LibraryWriteResult & { replaced: number })[] }>(
+        `/pipeline-library/duplicates/${encodeURIComponent(id)}/apply`,
+        { body },
+      ),
+    extract: (body: { steps: PipelineStepDef[]; projectId?: string }) =>
+      post<LibraryExtractPreview>("/pipeline-library/extract", { body }),
+    /** moves every pin of this item in the named pipelines; `to` defaults to the latest */
+    upgrade: (id: string, body: { projectIds: string[]; to?: number }) =>
+      post<{ to: number; results: (LibraryWriteResult & { from: number[] })[] }>(`/pipeline-library/${id}/upgrade`, { body }),
+    /** adds a starter as an ordinary workspace item; answers in the list shape */
+    addStarter: (starterId: string, body: { name?: string } = {}) =>
+      post<LibraryItem>(`/pipeline-library/starters/${encodeURIComponent(starterId)}/add`, { body }),
   },
   debug: {
     start: (runId: string, jobId: string) =>

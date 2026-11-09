@@ -19,6 +19,8 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  BookOpen,
+  PackagePlus,
   FileCode2,
   GitBranch,
   Loader2,
@@ -53,6 +55,9 @@ import { PipelineDiffList } from "@/components/apps/PipelineDiffList";
 import { BuildRuns } from "@/components/apps/BuildRuns";
 import { PipelineCanvas } from "@/components/apps/PipelineCanvas";
 import { PipelineYamlEditor } from "@/components/apps/PipelineYamlEditor";
+import { PipelineStory } from "@/components/apps/PipelineStory";
+import { AddFromLibraryDialog, LibraryStepSettings } from "@/components/apps/LibraryStepPicker";
+import { ExtractLibraryDialog } from "@/components/apps/ExtractLibraryDialog";
 import {
   useAppPipeline,
   useApplication,
@@ -70,6 +75,7 @@ import type {
   TemplateSwitchResult,
 } from "@/lib/api/endpoints/applications";
 import { useAuthStore } from "@/lib/auth-store";
+import { describeStep, humanize, isLibraryRef, parseLibraryRef } from "@/lib/pipeline-words";
 import { cn } from "@/lib/utils";
 
 /**
@@ -107,6 +113,12 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
   const [takeOver, setTakeOver] = useState<PipelineTakeOver | null>(null);
   const [confirmReturn, setConfirmReturn] = useState(false);
   const takeOverM = useTakeOverPipeline();
+  // docs/CI_GAPS.md G8 — the job a ready-made library step is being added to
+  const [libraryFor, setLibraryFor] = useState<string | null>(null);
+  // a whole stage from a job template
+  const [stageDialog, setStageDialog] = useState(false);
+  // "Save as library item" — the stage and the step it was opened on
+  const [extractAt, setExtractAt] = useState<{ jobId: string; index: number } | null>(null);
   const returnM = useReturnPipelineToRepository();
 
   // read after mount rather than through `useSearchParams` (the /apps precedent),
@@ -199,7 +211,11 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
       parallelism: job.parallelism,
       copies: executed?.copies,
       status: executed?.status ?? null,
-      steps: job.steps.map((step, index) => {
+      // G8 — a stage from a job template has no steps of its own; one card stands for it
+      steps: (job.uses && job.steps.length === 0
+        ? [{ name: `From library: ${humanize(parseLibraryRef(job.uses)?.name ?? job.uses)}`, uses: job.uses, with: job.with } as PipelineStepDef]
+        : job.steps
+      ).map((step, index) => {
         const ran = executed?.steps[index];
         return {
           name: step.name ?? step.uses ?? "step",
@@ -311,6 +327,47 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
     );
   };
 
+  // G8 — "Save as library item": steps from..to (inclusive) become one reference
+  const replaceSteps = (jobId: string, from: number, to: number, step: PipelineStepDef) => {
+    setDraft((prev) =>
+      prev
+        ? {
+            ...prev,
+            jobs: prev.jobs.map((job) =>
+              job.id === jobId ? { ...job, steps: [...job.steps.slice(0, from), step, ...job.steps.slice(to + 1)] } : job,
+            ),
+          }
+        : prev,
+    );
+    setSelected(`${jobId}:${from}`);
+  };
+
+  // G8 — a stage from a job template: its body comes from the library, the caller owns id + needs
+  const addStage = (step: PipelineStepDef, after: string[]) => {
+    if (!draft || !step.uses) return;
+    const base = parseLibraryRef(step.uses)?.name ?? "stage";
+    let id = base;
+    for (let n = 2; draft.jobs.some((j) => j.id === id); n++) id = `${base}-${n}`;
+    setDraft({
+      ...draft,
+      jobs: [...draft.jobs, { id, name: step.name ?? humanize(base), runsOn: "node-20", needs: after, uses: step.uses, with: step.with, steps: [] }],
+    });
+    setSelected(`${id}:0`);
+  };
+
+  const removeJob = (jobId: string) => {
+    setSelected(null);
+    setDraft((prev) =>
+      prev
+        ? {
+            ...prev,
+            // and out of every `needs` — a dangling need is a refusal on save
+            jobs: prev.jobs.filter((j) => j.id !== jobId).map((j) => ({ ...j, needs: j.needs.filter((n) => n !== jobId) })),
+          }
+        : prev,
+    );
+  };
+
   // a new step lands right after the selected one when it is in this job —
   // otherwise at the end — and is selected, so it can be edited straight away
   const insertStep = (
@@ -346,6 +403,11 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
     draft && selectedJobId && Number.isInteger(selectedIndex)
       ? (draft.jobs.find((j) => j.id === selectedJobId)?.steps[selectedIndex] ?? null)
       : null;
+  // a stage built from a job template — selected through its one card
+  const selectedStage = draft?.jobs.find((j) => j.id === selectedJobId && !!j.uses) ?? null;
+  // steps can only be added to a stage that has its own
+  const stepJobs = (draft?.jobs ?? []).filter((j) => !j.uses);
+  const stepTarget = selectedJobId && selectedStep && !selectedStage ? selectedJobId : stepJobs[0]?.id;
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
@@ -461,6 +523,22 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
               </Panel>
             )}
 
+            {/* the same draft in sentences — a line opens that step's settings below */}
+            {draft && mode === "visual" && (
+              <PipelineStory
+                definition={draft}
+                environmentName={view.approval?.environmentName}
+                lastRunJobs={view.jobs}
+                selected={selected}
+                onSelect={(key) => {
+                  setSelected(key);
+                  requestAnimationFrame(() =>
+                    document.getElementById("step-settings")?.scrollIntoView({ behavior: "smooth", block: "nearest" }),
+                  );
+                }}
+              />
+            )}
+
             {draft && mode === "visual" && (
               <Frame
                 crumbs={[workspace?.slug ?? "workspace", "apps", appQuery.data?.name ?? "application", "pipeline"]}
@@ -496,12 +574,23 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                   />
 
                   <div className="flex flex-wrap items-center gap-2">
-                    {draft.jobs.map((job) => (
+                    {stepJobs.map((job) => (
                       <Button key={job.id} variant="outline" size="xs" onClick={() => addStep(job.id)}>
                         <Plus className="size-3" />
                         {selectedJobId === job.id && selectedStep ? `Step after “${selectedStep.name ?? selectedStep.uses ?? "step"}”` : `Step in ${job.name}`}
                       </Button>
                     ))}
+                    {/* G8 — a ready-made step from the workspace library, configured by a form */}
+                    {stepTarget && (
+                      <Button variant="outline" size="xs" onClick={() => setLibraryFor(stepTarget)}>
+                        <BookOpen className="size-3" />
+                        Ready-made step in {draft.jobs.find((j) => j.id === stepTarget)?.name}
+                      </Button>
+                    )}
+                    <Button variant="outline" size="xs" onClick={() => setStageDialog(true)}>
+                      <BookOpen className="size-3" />
+                      Ready-made stage
+                    </Button>
                     {/* K6_TESTING L3 — a saved performance test as a gate; it goes last, after the deploy it tests */}
                     {draft.jobs.length > 0 && (
                       <Button variant="ghost" size="xs" onClick={() => addLoadTestStep(draft.jobs[draft.jobs.length - 1].id)}>
@@ -574,9 +663,66 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
               </Frame>
             )}
 
+            {/* G8 — a stage from a job template: its form, version and wiring */}
+            {selectedStage && mode === "visual" && (
+              <Frame
+                id="step-settings"
+                crumbs={[appQuery.data?.name ?? "application", "pipeline", selectedStage.name]}
+                right={
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label="Remove stage"
+                    className="text-fg-subtle hover:text-error"
+                    onClick={() => removeJob(selectedStage.id)}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                }
+                bodyClassName="space-y-3"
+              >
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Name</Label>
+                    <Input
+                      value={selectedStage.name}
+                      className="text-xs"
+                      onChange={(e) => updateJob(selectedStage.id, { name: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Starts</Label>
+                    <Select
+                      value={selectedStage.needs[0] ?? "start"}
+                      onValueChange={(v) => updateJob(selectedStage.id, { needs: !v || v === "start" ? [] : [v] })}
+                    >
+                      <SelectTrigger className="w-full text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="start">At the start of the build</SelectItem>
+                        {draft!.jobs
+                          .filter((j) => j.id !== selectedStage.id)
+                          .map((j) => (
+                            <SelectItem key={j.id} value={j.id}>
+                              After {j.name} passes
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <LibraryStepSettings
+                  step={{ uses: selectedStage.uses, with: selectedStage.with }}
+                  onChange={(patch) => updateJob(selectedStage.id, patch)}
+                />
+              </Frame>
+            )}
+
             {/* the step configuration panel — §10's add / configure / reorder */}
             {selectedStep && selectedJobId && mode === "visual" && (
               <Frame
+                id="step-settings"
                 crumbs={[
                   appQuery.data?.name ?? "application",
                   "pipeline",
@@ -586,8 +732,18 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                 right={
                   <>
                     <span className="hidden text-[11px] text-fg-subtle sm:inline">
-                      {selectedStep.uses ? `Built-in step: ${selectedStep.uses}` : "Shell step"}
+                      {isLibraryRef(selectedStep.uses)
+                        ? "Ready-made step from your library"
+                        : selectedStep.uses
+                          ? `Built-in: ${describeStep(selectedStep).text}`
+                          : "A command you wrote"}
                     </span>
+                    {!isLibraryRef(selectedStep.uses) && (
+                      <Button variant="ghost" size="xs" onClick={() => setExtractAt({ jobId: selectedJobId, index: selectedIndex })}>
+                        <PackagePlus className="size-3" />
+                        Save as library item
+                      </Button>
+                    )}
                     <Button variant="ghost" size="xs" onClick={() => addStep(selectedJobId)}>
                       <Plus className="size-3" />
                       Step below
@@ -839,7 +995,15 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                     </div>
                   )}
 
+                  {isLibraryRef(selectedStep.uses) && (
+                    <LibraryStepSettings
+                      step={selectedStep}
+                      onChange={(patch) => updateStep(selectedJobId, selectedIndex, patch)}
+                    />
+                  )}
+
                   {selectedStep.uses &&
+                    !isLibraryRef(selectedStep.uses) &&
                     selectedStep.uses !== "test-report" &&
                     selectedStep.uses !== "http-test" &&
                     selectedStep.uses !== "load-test" &&
@@ -966,6 +1130,31 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
         )}
       </QueryState>
 
+      <AddFromLibraryDialog
+        open={stageDialog}
+        onOpenChange={setStageDialog}
+        kind="job"
+        jobName=""
+        stages={(draft?.jobs ?? []).map((j) => ({ id: j.id, name: j.name }))}
+        onAdd={addStage}
+      />
+
+      <ExtractLibraryDialog
+        key={extractAt ? `${extractAt.jobId}:${extractAt.index}` : "closed"}
+        job={draft?.jobs.find((j) => j.id === extractAt?.jobId) ?? null}
+        startIndex={extractAt?.index ?? 0}
+        projectId={appQuery.data?.projectId ?? undefined}
+        onClose={() => setExtractAt(null)}
+        onExtracted={(from, to, step) => extractAt && replaceSteps(extractAt.jobId, from, to, step)}
+      />
+
+      <AddFromLibraryDialog
+        open={!!libraryFor}
+        onOpenChange={(open) => !open && setLibraryFor(null)}
+        jobName={draft?.jobs.find((j) => j.id === libraryFor)?.name ?? "this stage"}
+        onAdd={(step) => libraryFor && insertStep(libraryFor, step)}
+      />
+
       {/* §11 — the switch preview: what changes, before it changes */}
       <Dialog open={!!preview} onOpenChange={(open) => !open && setPreview(null)}>
         <DialogContent className="sm:max-w-lg">
@@ -1091,6 +1280,22 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                   </p>
                 ))}
               </div>
+            )}
+            {/* most files taken over are GitHub workflows — say what their spellings became */}
+            {(takeOver?.spellings?.length ?? 0) > 0 && (
+              <details className="text-muted-foreground">
+                <summary className="cursor-pointer text-fg-subtle hover:text-foreground">
+                  {takeOver!.spellings!.length} GitHub Actions spellings understood
+                </summary>
+                <ul className="mt-1 space-y-0.5 pl-3">
+                  {takeOver!.spellings!.map((w) => (
+                    <li key={`${w.line}:${w.message}`}>
+                      {w.line !== null && <span className="tabular-nums text-fg-subtle">Line {w.line}: </span>}
+                      {w.message}
+                    </li>
+                  ))}
+                </ul>
+              </details>
             )}
           </div>
           <DialogFooter>
