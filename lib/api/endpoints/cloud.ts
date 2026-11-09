@@ -8,7 +8,7 @@ import type { CloudAccountProvider, CloudResource } from "./cloud-accounts";
 export type CloudTone = "ok" | "warn" | "error" | "unknown";
 export type CloudFindingArea = "reliability" | "cost" | "optimisation" | "freshness" | "connection";
 
-export type CloudReviewStateName = "open" | "approved" | "assigned" | "dismissed";
+export type CloudReviewStateName = "open" | "approved" | "assigned" | "scheduled" | "implemented" | "verified" | "dismissed";
 
 /** The stored review decision on a finding. No row = nobody has looked at it yet. */
 export interface CloudReviewState {
@@ -18,6 +18,12 @@ export interface CloudReviewState {
   snoozedUntil: string | null;
   decidedBy: string | null;
   decidedAt: string | null;
+  scheduledFor: string | null;
+  implementedAt: string | null;
+  verifiedAt: string | null;
+  estimatedMonthlySaving: number | null;
+  realizedMonthlySaving: number | null;
+  savingCurrency: string | null;
 }
 
 export interface CloudOverviewFinding {
@@ -270,6 +276,10 @@ export interface CloudReviewInput {
   assigneeId?: string | null;
   note?: string;
   snoozeDays?: number;
+  scheduledFor?: string | null;
+  estimatedMonthlySaving?: number | null;
+  realizedMonthlySaving?: number | null;
+  savingCurrency?: string | null;
   kind: string;
   title: string;
   accountId?: string | null;

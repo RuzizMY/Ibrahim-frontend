@@ -12,8 +12,10 @@
 import { useState } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
   Ban,
   Check,
+  CircleDollarSign,
   Gift,
   Info,
   Loader2,
@@ -31,10 +33,12 @@ import {
   useAnalyzeCloudCost,
   useCloudCostAnalysis,
   useCloudCostCapabilities,
+  useCloudCostBreakdown,
   useCloudCostExtras,
+  useCloudResources,
   useCloudCostSignals,
 } from "@/hooks/api/useCloudAccounts";
-import type { CloudAccount, CostAnalysis, CostSignal } from "@/lib/api/endpoints/cloud-accounts";
+import type { CloudAccount, CloudCost, CostAnalysis, CostSignal } from "@/lib/api/endpoints/cloud-accounts";
 
 const Section = ({
   icon: Icon,
@@ -58,6 +62,152 @@ const Section = ({
     {children}
   </div>
 );
+
+/**
+ * The first thing on a cost page should be a decision, not a chart.  This is
+ * deliberately assembled only from provider-backed numbers already available
+ * to the account: paid, forecast, and provider-priced savings never share a
+ * total because they mean different things.
+ */
+export function CostDecisionCenter({
+  accountId,
+  period,
+  bill,
+}: {
+  accountId: string;
+  period: { from: string; to: string };
+  bill: CloudCost;
+}) {
+  const caps = useCloudCostCapabilities(accountId);
+  const extras = useCloudCostExtras(
+    accountId,
+    period,
+    Boolean(caps.data?.extras.forecast || caps.data?.extras.anomalies || caps.data?.extras.rightsizing),
+  );
+  const signals = useCloudCostSignals(accountId, period);
+
+  const forecast = extras.data?.forecast ?? null;
+  const anomaly = extras.data?.anomalies[0] ?? null;
+  const pricedSignals = (signals.data?.signals ?? []).filter((signal) => signal.estimatedMonthlySaving != null);
+  const pricedSaving = pricedSignals.reduce((sum, signal) => sum + (signal.estimatedMonthlySaving ?? 0), 0);
+  const budget = bill.budgets?.find((item) => item.limit > 0) ?? null;
+  const overBudget = budget && budget.actual > budget.limit;
+  const forecastOverBudget = budget && forecast && forecast.amount > budget.limit;
+  const next = anomaly
+    ? { title: `Investigate ${anomaly.service} cost anomaly`, detail: `Provider detected ${fmtMoney(anomaly.totalImpact, bill.currency)} of unusual spend.`, target: "cost-opportunities" }
+    : forecastOverBudget
+      ? { title: `Review ${budget.name} before month end`, detail: `Forecast is ${fmtMoney(forecast.amount - budget.limit, bill.currency)} over budget.`, target: "cost-budgets" }
+      : overBudget
+        ? { title: `Review ${budget.name}`, detail: `Actual spend is ${fmtMoney(budget.actual - budget.limit, bill.currency)} above budget.`, target: "cost-budgets" }
+        : pricedSignals.length > 0
+          ? { title: `Review ${pricedSignals.length} savings ${pricedSignals.length === 1 ? "opportunity" : "opportunities"}`, detail: "Savings are priced by the provider and still need a technical review.", target: "cost-opportunities" }
+          : { title: "Review allocation coverage", detail: "Use provider tags to attribute shared cloud spend to an owner, application and environment.", target: "cost-breakdown" };
+
+  const jump = () => document.getElementById(next.target)?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  return (
+    <section className="space-y-3 rounded-lg border border-border bg-elev-2 p-3.5" aria-labelledby="cost-decision-title">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <div className="flex items-center gap-2 text-xs font-medium text-foreground">
+            <CircleDollarSign className="size-4 text-fg-subtle" />
+            <h2 id="cost-decision-title">Cost decision center</h2>
+          </div>
+          <p className="mt-1 text-[11px] text-fg-subtle">Keep billed spend, forecast risk and possible savings separate.</p>
+        </div>
+        <Button variant="outline" size="sm" className="h-7 px-2 text-[11px]" onClick={jump}>
+          Review next <ArrowRight className="size-3" />
+        </Button>
+      </div>
+
+      <div className="grid gap-2 sm:grid-cols-3">
+        <DecisionMetric label="Actual billed spend" value={fmtMoney(bill.total, bill.currency)} detail={`${bill.period.from} → ${bill.period.to} · provider billing`} />
+        <DecisionMetric
+          label="Provider forecast"
+          value={forecast ? fmtMoney(forecast.amount, forecast.currency) : "Not available"}
+          detail={forecast ? `${forecast.from} → ${forecast.to} · provider projection` : "No forecast exposed by this connection"}
+          tone={forecastOverBudget ? "warn" : "neutral"}
+        />
+        <DecisionMetric
+          label="Identified monthly savings"
+          value={pricedSignals.length > 0 ? `${fmtMoney(pricedSaving, pricedSignals[0]?.currency ?? bill.currency)}/mo` : "Not priced"}
+          detail={pricedSignals.length > 0 ? `${pricedSignals.length} provider-priced resource${pricedSignals.length === 1 ? "" : "s"} · requires review` : "Do not infer a saving when the provider did not price it"}
+          tone={pricedSignals.length > 0 ? "ok" : "neutral"}
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-2.5 py-2">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-foreground">{next.title}</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">{next.detail}</p>
+        </div>
+        {anomaly && <StatusPill status="warn">provider anomaly</StatusPill>}
+      </div>
+    </section>
+  );
+}
+
+function DecisionMetric({ label, value, detail, tone = "neutral" }: { label: string; value: string; detail: string; tone?: Status }) {
+  return (
+    <div className={cn("rounded-md border border-border bg-card px-2.5 py-2.5", tone === "warn" && "border-warn/20", tone === "ok" && "border-ok/20")}>
+      <p className="text-[11px] text-fg-subtle">{label}</p>
+      <p className={cn("mt-1 text-base font-semibold tracking-tight tabular-nums", tone === "warn" ? "text-warn" : tone === "ok" ? "text-ok" : "text-foreground")}>{value}</p>
+      <p className="mt-1 text-[10px] leading-relaxed text-fg-subtle">{detail}</p>
+    </div>
+  );
+}
+
+/** Allocation is a provider-billing view grouped by real resource tags — no
+ * inferred ownership and no allocation percentage that cannot be audited. */
+export function CostAllocationPanel({ accountId, period, currency }: { accountId: string; period: { from: string; to: string }; currency: string }) {
+  const caps = useCloudCostCapabilities(accountId);
+  const resources = useCloudResources(accountId);
+  const tagKeys = [...new Set((resources.data?.items ?? []).flatMap((resource) => Object.keys((resource.metadata?.tags as Record<string, unknown> | undefined) ?? {})))];
+  const preferred = ["application", "app", "team", "environment", "env", "owner", "cost-center"];
+  const defaultKey = preferred.find((key) => tagKeys.includes(key)) ?? tagKeys[0] ?? "";
+  const [chosen, setChosen] = useState("");
+  const tagKey = chosen || defaultKey;
+  const breakdown = useCloudCostBreakdown(
+    accountId,
+    { ...period, groupBy: "tag", tagKey, granularity: "MONTHLY", limit: 25, compare: true },
+    caps.data?.dimensions.includes("tag") === true && !!tagKey,
+  );
+
+  if (caps.data && !caps.data.dimensions.includes("tag")) return null;
+  if (!resources.isLoading && tagKeys.length === 0) {
+    return <NoticeLine title="Allocation needs resource tags" detail="No application, team, environment or owner tags were discovered in this account. Add tags before using them for chargeback." />;
+  }
+  if (!tagKey) return null;
+  const rows = breakdown.data?.items ?? [];
+  const unallocated = rows.find((row) => /^(no tag|untagged|\(none\)|none|other)$/i.test(row.key));
+  return (
+    <Section icon={CircleDollarSign} title="Cost allocation" action={
+      <select aria-label="Allocate spend by tag" value={tagKey} onChange={(e) => setChosen(e.target.value)} className="h-7 rounded-md border border-input bg-card px-2 text-[11px] text-foreground">
+        {tagKeys.map((key) => <option key={key} value={key}>{key}</option>)}
+      </select>
+    }>
+      {breakdown.isLoading ? <div className="flex h-12 items-center justify-center text-fg-subtle"><Loader2 className="size-4 animate-spin" /></div> : breakdown.isError ? (
+        <p className="text-[11px] text-muted-foreground">This provider could not group the selected billing window by <span className="font-mono">{tagKey}</span>.</p>
+      ) : (
+        <>
+          {unallocated && <div className="mb-2 rounded-md bg-warn/12 px-2.5 py-1.5 text-[11px] text-warn">{fmtMoney(unallocated.cost, currency)} is unallocated for tag <span className="font-mono">{tagKey}</span>.</div>}
+          <div className="space-y-1.5">
+            {rows.filter((row) => row !== unallocated).slice(0, 8).map((row) => (
+              <div key={row.key} className="flex items-center justify-between gap-3 text-[11px]">
+                <span className="min-w-0 truncate text-foreground">{row.key}</span>
+                <span className="shrink-0 tabular-nums text-muted-foreground">{fmtMoney(row.cost, currency)} · {(row.share * 100).toFixed(0)}%</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </Section>
+  );
+}
+
+function NoticeLine({ title, detail }: { title: string; detail: string }) {
+  return <div className="rounded-md border border-border bg-elev-2 px-3 py-2"><p className="text-xs font-medium text-foreground">{title}</p><p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">{detail}</p></div>;
+}
 
 /** A commitment nobody uses is the most expensive line on a bill nobody reads. */
 function UtilizationBar({ pct, label, detail }: { pct: number; label: string; detail: string }) {

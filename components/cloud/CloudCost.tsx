@@ -12,7 +12,7 @@ import type { CloudAccount } from "@/lib/api/endpoints/cloud-accounts";
 import { AccountPicker, fmtMoney, NoCloudAccounts } from "@/components/cloud/shared";
 import { ServiceBreakdown } from "@/components/cloud/CostDetail";
 import { Meta, Panel } from "@/components/ops";
-import { CostAnalysisPanel, CostExtrasPanel, CostSignalsPanel } from "@/components/cloud/CostInsights";
+import { CostAllocationPanel, CostAnalysisPanel, CostDecisionCenter, CostExtrasPanel, CostSignalsPanel } from "@/components/cloud/CostInsights";
 
 // ── Billing date range ──
 // Cost Explorer `End` is exclusive, so presets that include today run `to` to
@@ -148,7 +148,11 @@ export function AccountCostView({ account }: { account: CloudAccount }) {
           names the provider that cannot report them. */}
       <CostExtrasPanel accountId={account.id} period={period} currency={cost.data?.currency ?? "USD"} />
 
-      <CostSignalsPanel accountId={account.id} period={period} />
+      <CostAllocationPanel accountId={account.id} period={period} currency={cost.data?.currency ?? "USD"} />
+
+      <div id="cost-opportunities" className="scroll-mt-4">
+        <CostSignalsPanel accountId={account.id} period={period} />
+      </div>
 
       <CostAnalysisPanel account={account} period={period} />
     </div>
@@ -167,10 +171,14 @@ export function AccountCostBody({
   const { currency, budgets } = data;
   return (
     <div className="space-y-4">
-      <ServiceBreakdown accountId={accountId} period={period} summary={data} />
+      <CostDecisionCenter accountId={accountId} period={period} bill={data} />
+
+      <div id="cost-breakdown" className="scroll-mt-4">
+        <ServiceBreakdown accountId={accountId} period={period} summary={data} />
+      </div>
 
       {budgets && budgets.length > 0 && (
-        <Panel title="Budgets" meta={`${budgets.length}`}>
+        <Panel id="cost-budgets" title="Budgets" meta={`${budgets.length}`}>
           <div className="space-y-3">
             {budgets.map((b) => {
               const pct = b.limit > 0 ? Math.min(100, (b.actual / b.limit) * 100) : 0;

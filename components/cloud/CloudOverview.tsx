@@ -207,12 +207,7 @@ export function CloudOverview({
                 hint={unreadable > 0 ? `${unreadable} account${unreadable === 1 ? "" : "s"} unreadable` : "oldest inventory read"}
               />
             </KpiRow>
-            {data.spend.length > 1 && (
-              <Notice tone="neutral">
-                Spend is in {data.spend.length} currencies and is not added together:{" "}
-                {data.spend.map((s) => fmtMoney(s.total, s.currency)).join(" · ")}
-              </Notice>
-            )}
+            <PortfolioRollup accounts={data.accounts} />
           </Frame>
 
           <Frame
@@ -260,6 +255,36 @@ export function CloudOverview({
         </div>
       )}
     </QueryState>
+  );
+}
+
+/** Provider and currency stay as separate groups: converting or summing them
+ * here would turn an exchange-rate assumption into a financial statement. */
+function PortfolioRollup({ accounts }: { accounts: CloudAccountOverview[] }) {
+  const groups = new Map<string, { provider: string; currency: string; total: number; forecast: number | null; accounts: number }>();
+  for (const account of accounts) {
+    if (account.cost.total == null || !account.cost.currency) continue;
+    const key = `${account.provider}:${account.cost.currency}`;
+    const current = groups.get(key) ?? { provider: account.provider, currency: account.cost.currency, total: 0, forecast: 0, accounts: 0 };
+    current.total += account.cost.total;
+    current.accounts++;
+    current.forecast = current.forecast == null || account.cost.forecast == null ? null : current.forecast + account.cost.forecast;
+    groups.set(key, current);
+  }
+  const rows = [...groups.values()];
+  if (rows.length === 0) return null;
+  return (
+    <Panel title="Cloud portfolio" description="Provider-billed spend by provider and currency. Currencies are never combined.">
+      <div className="divide-y divide-border rounded-md border border-border bg-card">
+        {rows.map((row) => (
+          <div key={`${row.provider}:${row.currency}`} className="grid grid-cols-[1fr_auto_auto] items-center gap-3 px-3 py-2 text-xs">
+            <div className="min-w-0"><span className="font-medium text-foreground">{providerLabel(row.provider)}</span><span className="ml-1.5 text-muted-foreground">{row.accounts} account{row.accounts === 1 ? "" : "s"}</span></div>
+            <span className="tabular-nums text-foreground">{fmtMoney(row.total, row.currency)}</span>
+            <span className="min-w-[86px] text-right tabular-nums text-muted-foreground">{row.forecast == null ? "forecast —" : `forecast ${fmtMoney(row.forecast, row.currency)}`}</span>
+          </div>
+        ))}
+      </div>
+    </Panel>
   );
 }
 
@@ -340,6 +365,8 @@ function ReviewControls({ finding: f }: { finding: CloudOverviewFinding }) {
   const members = useMembers(workspaceId).data?.items ?? [];
   const set = useSetCloudReview();
   const r = f.review;
+  const [scheduledFor, setScheduledFor] = useState("");
+  const [realizedSaving, setRealizedSaving] = useState("");
   const nameOf = (id: string | null) => members.find((m) => m.userId === id)?.name ?? "someone";
   const send = (body: Omit<CloudReviewInput, "kind" | "title" | "accountId" | "resourceId">) =>
     set.mutate({
@@ -347,6 +374,13 @@ function ReviewControls({ finding: f }: { finding: CloudOverviewFinding }) {
       body: { ...body, kind: f.area, title: f.title, accountId: f.accountId, resourceId: f.resourceId },
     });
   const reviewed = r && r.state !== "open";
+  const lifecycleLabel = r?.state === "scheduled"
+    ? `scheduled ${r.scheduledFor ? new Date(r.scheduledFor).toLocaleString() : ""}`
+    : r?.state === "implemented"
+      ? "implemented — verify on a later bill"
+      : r?.state === "verified"
+        ? r.realizedMonthlySaving != null ? `verified ${fmtMoney(r.realizedMonthlySaving, r.savingCurrency ?? f.currency ?? "USD")}/mo` : "verified"
+        : null;
 
   return (
     <div className="mt-2 ml-5 flex flex-wrap items-center gap-1.5 text-xs">
@@ -358,7 +392,7 @@ function ReviewControls({ finding: f }: { finding: CloudOverviewFinding }) {
               ? r.snoozedUntil
                 ? `dismissed until ${new Date(r.snoozedUntil).toLocaleDateString()}`
                 : "dismissed"
-              : "approved"}
+              : lifecycleLabel ?? "approved"}
         </StatusPill>
       )}
       {reviewed && r.decidedAt && (
@@ -369,10 +403,27 @@ function ReviewControls({ finding: f }: { finding: CloudOverviewFinding }) {
       )}
       <span className="ml-auto flex flex-wrap items-center gap-1">
         {set.isPending && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
-        {r?.state !== "approved" && (
+        {(!r || r.state === "open") && (
           <Button variant="ghost" size="sm" className="h-6 px-1.5 text-xs" onClick={() => send({ state: "approved" })}>
             <Check className="size-3.5" /> Approve
           </Button>
+        )}
+        {(r?.state === "approved" || r?.state === "assigned") && (
+          <span className="flex items-center gap-1">
+            <input aria-label="Scheduled time" type="datetime-local" value={scheduledFor} onChange={(e) => setScheduledFor(e.target.value)} className="h-6 rounded border border-input bg-card px-1 text-[11px]" />
+            <Button variant="ghost" size="sm" className="h-6 px-1.5 text-xs" disabled={!scheduledFor} onClick={() => send({ state: "scheduled", scheduledFor: new Date(scheduledFor).toISOString(), estimatedMonthlySaving: f.estimatedMonthlySaving, savingCurrency: f.currency })}>
+              Schedule
+            </Button>
+          </span>
+        )}
+        {r?.state === "scheduled" && (
+          <Button variant="ghost" size="sm" className="h-6 px-1.5 text-xs" onClick={() => send({ state: "implemented" })}>Mark implemented</Button>
+        )}
+        {r?.state === "implemented" && (f.currency || r.savingCurrency) && (
+          <span className="flex items-center gap-1">
+            <input aria-label="Realized monthly saving" inputMode="decimal" value={realizedSaving} onChange={(e) => setRealizedSaving(e.target.value.replace(/[^\d.]/g, ""))} placeholder="RM/mo" className="h-6 w-16 rounded border border-input bg-card px-1 text-[11px]" />
+            <Button variant="ghost" size="sm" className="h-6 px-1.5 text-xs" disabled={!realizedSaving} onClick={() => send({ state: "verified", realizedMonthlySaving: Number(realizedSaving), savingCurrency: r.savingCurrency ?? f.currency ?? undefined })}>Verify saving</Button>
+          </span>
         )}
         <Select
           value={null}
