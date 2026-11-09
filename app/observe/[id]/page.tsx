@@ -6,6 +6,7 @@
 // auto-generated layout (one chart per mapped metric) until one is saved.
 
 import { useEffect, useMemo, useState, use, type CSSProperties } from "react";
+import { OwnerChip } from "@/components/teams/OwnerChip";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -850,6 +851,8 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                               </SelectContent>
                             </Select>
                           )}
+                          {/* docs/TEAMS.md §8 — an incident on an owned service goes to the team's on-call */}
+                          <OwnerChip resourceType="monitored_service" resourceId={service.id} className="h-8" />
                           {/* PLAN_9 N7 — scoped to this service: SLO summary read up
                               front, logs and traces available to explain it */}
                           <ExplainWithAssistant

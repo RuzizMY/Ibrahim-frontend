@@ -8,6 +8,7 @@
 // any verb, which is deny-by-default rather than an oversight.
 
 import { useState } from "react";
+import { useTeams } from "@/hooks/api/useTeams";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
@@ -47,12 +48,19 @@ export function AccessBindings({ clusterId }: { clusterId: string }) {
   const create = useCreateK8sBinding();
   const remove = useDeleteK8sBinding();
 
-  const [subjectId, setSubjectId] = useState("");
+  // docs/TEAMS.md TM3 — a binding names a person or a team; `team:<id>` / `user:<id>`
+  const [subject, setSubject] = useState("");
+  const teams = useTeams();
+  const [subjectType, subjectId] = (subject ? subject.split(":") : ["user", ""]) as ["user" | "team", string];
   const [namespacePattern, setNamespacePattern] = useState("*");
   const [verbs, setVerbs] = useState<Array<K8sBindingVerb | "*">>(["restart"]);
   const [allClusters, setAllClusters] = useState(false);
 
-  const memberName = (userId: string) => {
+  const memberName = (userId: string, type: "user" | "team" = "user") => {
+    if (type === "team") {
+      const team = teams.data?.items.find((t) => t.id === userId);
+      return team ? `Team · ${team.name}` : `team ${userId.slice(0, 8)}…`;
+    }
     const found = members.data?.items.find((m) => m.userId === userId);
     return found ? `${found.name || found.email} (${found.role})` : `${userId.slice(0, 8)}…`;
   };
@@ -64,13 +72,14 @@ export function AccessBindings({ clusterId }: { clusterId: string }) {
     if (!subjectId || verbs.length === 0) return;
     try {
       await create.mutateAsync({
+        subjectType,
         subjectId,
         clusterId: allClusters ? null : clusterId,
         namespacePattern,
         verbs,
       });
       toast.success("Binding created");
-      setSubjectId("");
+      setSubject("");
       setVerbs(["restart"]);
     } catch (err) {
       toast.error(isApiError(err) ? err.message : "Could not create the binding");
@@ -83,14 +92,19 @@ export function AccessBindings({ clusterId }: { clusterId: string }) {
         <div className="space-y-3">
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-64 space-y-1">
-            <Label className="text-[11px] font-normal text-fg-subtle">Member</Label>
-            <Select value={subjectId} onValueChange={(v) => setSubjectId(v ?? "")}>
+            <Label className="text-[11px] font-normal text-fg-subtle">Member or team</Label>
+            <Select value={subject} onValueChange={(v) => setSubject(v ?? "")}>
               <SelectTrigger size="sm">
-                <SelectValue placeholder="Pick a member" />
+                <SelectValue placeholder="Pick a member or team" />
               </SelectTrigger>
               <SelectContent>
-                {(members.data?.items ?? []).map((m) => (
-                  <SelectItem key={m.userId} value={m.userId}>
+                {(teams.data?.items ?? []).map((t) => (
+                  <SelectItem key={`team:${t.id}`} value={`team:${t.id}`}>
+                    Team · {t.name}
+                  </SelectItem>
+                ))}
+                {(members.data?.items ?? []).filter((m) => !m.serviceTeamId).map((m) => (
+                  <SelectItem key={`user:${m.userId}`} value={`user:${m.userId}`}>
                     {m.name || m.email} · {m.role}
                   </SelectItem>
                 ))}
@@ -173,7 +187,7 @@ export function AccessBindings({ clusterId }: { clusterId: string }) {
             <TableBody>
               {(bindings.data?.items ?? []).map((b) => (
                 <TableRow key={b.id}>
-                  <TableCell className="pl-4 text-xs text-foreground">{memberName(b.subjectId)}</TableCell>
+                  <TableCell className="pl-4 text-xs text-foreground">{memberName(b.subjectId, b.subjectType)}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">
                     {b.clusterId ? "this cluster" : "every cluster"}
                   </TableCell>

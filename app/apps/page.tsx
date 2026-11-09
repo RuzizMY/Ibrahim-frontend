@@ -6,6 +6,7 @@
 // after a migration.
 
 import { useEffect, useMemo, useState } from "react";
+import { TeamFilter } from "@/components/teams/TeamFilter";
 import Link from "next/link";
 import { LayoutGrid, Link2, Plus, Rocket, Settings } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -56,7 +57,8 @@ export default function ApplicationsPage() {
   const [adoptOpen, setAdoptOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<Application | null>(null);
 
-  const appsQuery = useApplications();
+  const [ownerTeam, setOwnerTeam] = useState<string | undefined>(undefined);
+  const appsQuery = useApplications(ownerTeam ? { team: ownerTeam } : undefined);
   const adoptableQuery = useAdoptableSources();
   const adoptM = useAdoptApplication();
   const deleteM = useDeleteApplication();
@@ -185,11 +187,14 @@ export default function ApplicationsPage() {
                   ]}
                 />
                 <LedgerSearch field="Application" value={search} onChange={setSearch} />
+                {/* docs/TEAMS.md §8 — by owning team, filtered server-side */}
+                <TeamFilter value={ownerTeam} onChange={setOwnerTeam} />
                 <LedgerClear
-                  disabled={!search && statusFilter === "all"}
+                  disabled={!search && statusFilter === "all" && !ownerTeam}
                   onClick={() => {
                     setSearch("");
                     setStatusFilter("all");
+                    setOwnerTeam(undefined);
                   }}
                 />
               </>

@@ -483,4 +483,15 @@ export const queryKeys = {
   supportCasePostmortemPreview: (id: string, connectorId: string) => wsKey("support-cases", id, "postmortem-preview", connectorId),
   trackerSync: (connectorId: string) => wsKey("tracker-sync", connectorId),
   supportCaseTrackers: (id: string) => wsKey("support-cases", id, "trackers"),
+  // docs/TEAMS.md — teams, ownership and access
+  teams: () => wsKey("teams"),
+  team: (id: string) => wsKey("teams", id),
+  teamTokens: (id: string) => wsKey("teams", id, "tokens"),
+  teamOncall: (id: string) => wsKey("teams", id, "oncall"),
+  oncallNow: () => wsKey("oncall-now"),
+  owners: (args?: object) => wsKey("owners", args),
+  myAccess: () => wsKey("my-access"),
+  moduleAccess: () => wsKey("module-access"),
+  accessSimulate: (userId: string) => wsKey("access-simulate", userId),
+  objectAccess: (type: string, id: string) => wsKey("object-access", type, id),
 };

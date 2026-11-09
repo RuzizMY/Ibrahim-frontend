@@ -10,6 +10,11 @@ export interface Page<T> {
 export interface ListQuery {
   limit?: number;
   cursor?: string;
+  /**
+   * docs/TEAMS.md §8 — `mine` · a team slug · `unowned`. Honoured by the lists of
+   * ownable objects (applications, services, nodes, clusters); ignored elsewhere.
+   */
+  team?: string;
 }
 
 /** Workspace membership roles, ascending. */

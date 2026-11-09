@@ -14,6 +14,8 @@
 // same generic table, because that is genuinely all a Kubernetes read view is.
 
 import { Suspense, useEffect, useState } from "react";
+import { ObjectAccess } from "@/components/teams/ObjectAccess";
+import { OwnerChip } from "@/components/teams/OwnerChip";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Boxes, ChevronDown, FileCode2, Loader2, Plus, RefreshCw, Wrench } from "lucide-react";
@@ -319,6 +321,7 @@ function ClusterDetail() {
           />
         </div>
         <div className="flex flex-wrap items-center gap-2 md:shrink-0">
+          <OwnerChip resourceType="k8s_cluster" resourceId={clusterId} className="h-8" />
           {/* PLAN_9 N7 — read-only by construction: the cluster drawer can list objects
               and read events, and has no operation to run */}
           <ExplainWithAssistant
@@ -549,6 +552,8 @@ function ClusterDetail() {
           <AccessBindings clusterId={clusterId} />
         </Frame>
       )}
+      {/* docs/TEAMS.md TM3 — who may open the cluster at all, beside who may run which verb */}
+      {view === "access" && <ObjectAccess resourceType="k8s_cluster" resourceId={clusterId} />}
 
       {view === "shell" && (
         <Frame crumbs={[...crumbs, "technical console"]}>

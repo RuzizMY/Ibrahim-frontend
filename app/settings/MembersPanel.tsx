@@ -29,6 +29,7 @@ import {
   useResetMemberPassword,
 } from "@/hooks/api/useWorkspaces";
 import { useAuthStore } from "@/lib/auth-store";
+import { useTeams } from "@/hooks/api/useTeams";
 import type { Member } from "@/lib/api/endpoints/workspaces";
 import type { Role } from "@/lib/api/types";
 import { isApiError } from "@/lib/api";
@@ -270,7 +271,9 @@ function MemberRow({
   actorRole,
   actorId,
   ownerCount,
+  teamName,
 }: {
+  teamName?: string;
   member: Member;
   workspaceId: string;
   actorRole: Role | null;
@@ -282,13 +285,17 @@ function MemberRow({
   const [resetting, setResetting] = useState(false);
 
   const isSelf = member.userId === actorId;
+  // docs/TEAMS.md TM4 — a team's service account is managed from its team, never here
+  const isService = !!member.serviceTeamId;
   const isOwner = member.role === "owner";
   const isAdmin = actorRole !== null && ROLE_RANK[actorRole] >= ROLE_RANK.admin;
   const lastOwner = isOwner && ownerCount <= 1;
 
   // Mirrors the API: admins manage members, only owners touch owner rows, and
   // the workspace always keeps one owner.
-  const roleLock = !isAdmin
+  const roleLock = isService
+    ? "A team service account stays an editor"
+    : !isAdmin
     ? "Only an admin or owner can change roles"
     : isOwner && actorRole !== "owner"
       ? "Only an owner can change an owner's role"
@@ -339,7 +346,9 @@ function MemberRow({
           <p className="truncate text-foreground">{member.name || member.email}</p>
           {isSelf && <span className="text-[11px] text-fg-subtle">you</span>}
         </div>
-        <p className="truncate text-[11px] text-fg-subtle">{member.email}</p>
+        <p className="truncate text-[11px] text-fg-subtle">
+          {isService ? `Service account of ${teamName ?? "a team"} — manage it on the Teams tab` : member.email}
+        </p>
       </div>
       <span title={roleLock ?? undefined}>
         {/* a role this viewer cannot change reads as a tag, not a dead control */}
@@ -360,7 +369,7 @@ function MemberRow({
         </Select>
         )}
       </span>
-      {isAdmin && (
+      {isAdmin && !isService && (
         <span title={member.passwordReset.allowed ? "Reset password" : (member.passwordReset.reason ?? undefined)}>
           <Button
             variant="ghost"
@@ -373,7 +382,7 @@ function MemberRow({
           </Button>
         </span>
       )}
-      <span title={removeLock ?? (isSelf ? "Leave workspace" : "Remove member")}>
+      {!isService && <span title={removeLock ?? (isSelf ? "Leave workspace" : "Remove member")}>
         <Button
           variant="ghost"
           size="icon"
@@ -383,7 +392,7 @@ function MemberRow({
         >
           {remove.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
         </Button>
-      </span>
+      </span>}
       {resetting && (
         <ResetPasswordDialog member={member} workspaceId={workspaceId} onClose={() => setResetting(false)} />
       )}
@@ -398,6 +407,8 @@ export function MembersPanel() {
   const query = useMembers(workspaceId ?? "");
   const members = query.data?.items ?? [];
   const ownerCount = members.filter((m) => m.role === "owner").length;
+  const teamsQuery = useTeams();
+  const teamNames = new Map((teamsQuery.data?.items ?? []).map((t) => [t.id, t.name]));
   const isAdmin = actorRole !== null && ROLE_RANK[actorRole] >= ROLE_RANK.admin;
 
   if (!workspaceId) {
@@ -448,6 +459,7 @@ export function MembersPanel() {
                 actorRole={actorRole}
                 actorId={actorId}
                 ownerCount={ownerCount}
+                teamName={m.serviceTeamId ? teamNames.get(m.serviceTeamId) : undefined}
               />
             ))}
           </ul>

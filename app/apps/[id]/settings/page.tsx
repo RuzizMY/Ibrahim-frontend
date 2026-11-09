@@ -10,6 +10,7 @@
 // what lives here is what the *builder* needs, not what the process reads.
 
 import { use, useEffect, useMemo, useState, type ReactNode } from "react";
+import { ObjectAccess } from "@/components/teams/ObjectAccess";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, GitBranch, KeyRound, Loader2, Plus, Save, Trash2, TriangleAlert,
   FileUp,
@@ -463,6 +464,22 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
               </AdvancedSection>
 
             </>
+          )}
+
+          {/* docs/TEAMS.md TM3 — who may open this application, and who may deploy to each
+              environment (an environment with grants is protected: deploying needs "operate" on it) */}
+          {app && (
+            <AdvancedSection description="Limit this application, or deploys to one environment, to particular teams or people">
+              <div className="space-y-3">
+                <ObjectAccess resourceType="application" resourceId={app.id} />
+                {(app.environments ?? []).map((e) => (
+                  <div key={e.id}>
+                    <p className="mb-1 text-[11px] text-fg-subtle">Deploys to {e.name}</p>
+                    <ObjectAccess resourceType="environment" resourceId={e.id} />
+                  </div>
+                ))}
+              </div>
+            </AdvancedSection>
           )}
 
           <Frame crumbs={[app?.name ?? "application", "settings", "danger zone"]} bodyClassName="space-y-5">

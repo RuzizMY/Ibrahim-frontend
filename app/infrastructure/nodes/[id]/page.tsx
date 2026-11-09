@@ -12,6 +12,8 @@ import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
 import { NodeDetail } from "@/components/infra/NodeDetail";
+import { ObjectAccess } from "@/components/teams/ObjectAccess";
+import { OwnerChip } from "@/components/teams/OwnerChip";
 import { Meta, Pill, StatusDot, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { useDeleteInfraNode, useInfraNode } from "@/hooks/api/useInfra";
@@ -84,6 +86,8 @@ export default function NodeDetailPage() {
               </div>
 
               <div className="flex items-center gap-1">
+                {/* docs/TEAMS.md §8 — the team responsible for this host */}
+                <OwnerChip resourceType="infra_node" resourceId={node.id} />
                 {/* Wave 1 (docs/AI_ASSISTANT_TOOLS.md §10.1): the page where "why is this host
                     down?" is asked had no drawer at all. The scope carries the node id, which is
                     what narrows searchEvents to this host's own lifecycle. */}
@@ -115,6 +119,8 @@ export default function NodeDetailPage() {
             </div>
 
             <NodeDetail node={node} />
+            {/* docs/TEAMS.md TM3 — renders only for admins and Fleet managers */}
+            <ObjectAccess resourceType="infra_node" resourceId={node.id} className="mt-5" />
           </>
         )}
       </QueryState>

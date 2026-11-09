@@ -30,7 +30,7 @@ import type { ApiToken, TokenScope } from "@/lib/api/endpoints/api-tokens";
 import { isApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-const ALL_SCOPES: TokenScope[] = [
+export const ALL_SCOPES: TokenScope[] = [
   "read:*",
   "write:workflows",
   "run:workflows",
@@ -48,6 +48,7 @@ const ALL_SCOPES: TokenScope[] = [
   "write:assistant",
   "write:support",
   "ingest:support",
+  "write:scim",
 ];
 
 const lbl = "text-[11px] font-normal text-fg-subtle";
@@ -59,7 +60,7 @@ function tokenStatus(t: ApiToken): { label: string; tone: Status } {
   return { label: "active", tone: "ok" };
 }
 
-function ScopePicker({
+export function ScopePicker({
   value,
   onChange,
 }: {

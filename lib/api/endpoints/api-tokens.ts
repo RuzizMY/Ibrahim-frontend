@@ -22,7 +22,9 @@ export type TokenScope =
   /** PLAN_10 Phase 1 — support cases/customers/tasks/SLA. Reads ride read:*. */
   | "write:support"
   /** PLAN_10 Phase 2 — browser diagnostic SDK ingest. Write-only: grants no read. */
-  | "ingest:support";
+  | "ingest:support"
+  /** docs/TEAMS.md TM4 — an identity provider syncing users and groups over SCIM 2.0 (admin-owned tokens only). */
+  | "write:scim";
 
 export interface ApiToken {
   id: string;

@@ -14,6 +14,7 @@ import { isApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/ops";
 import { Button } from "@/components/ui/button";
+import { ModuleRestricted } from "@/components/teams/ModuleRestricted";
 
 interface QueryStateProps {
   isLoading: boolean;
@@ -65,6 +66,10 @@ export function QueryState({
   }
 
   if (isError) {
+    // docs/TEAMS.md — a restricted module is a sentence about access, not a failure
+    if (isApiError(error) && error.code === "module_restricted") {
+      return <ModuleRestricted module={error.details?.module as string | undefined} className={cn("py-16", className)} />;
+    }
     const message = isApiError(error)
       ? error.message
       : error instanceof Error

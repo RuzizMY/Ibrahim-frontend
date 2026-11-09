@@ -4,6 +4,7 @@
 // Cloud spend lives at /cost; Kubernetes lives at /kubernetes.
 
 import { useMemo, useState } from "react";
+import { TeamFilter } from "@/components/teams/TeamFilter";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -102,7 +103,9 @@ export default function InfrastructurePage() {
 // ---------------------------------------------------------------------------
 
 function NodesTab() {
-  const nodesQuery = useInfraNodes();
+  // docs/TEAMS.md §8 — by owning team, filtered server-side
+  const [ownerTeam, setOwnerTeam] = useState<string | undefined>(undefined);
+  const nodesQuery = useInfraNodes(ownerTeam ? { team: ownerTeam } : undefined);
   const [enrollOpen, setEnrollOpen] = useState(false);
   const [addDataOpen, setAddDataOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -237,6 +240,7 @@ function NodesTab() {
                   className="h-7 w-40 pl-7 text-xs sm:w-48"
                 />
               </div>
+              <TeamFilter value={ownerTeam} onChange={setOwnerTeam} className="h-7 w-32 sm:w-36" />
               <Select value={roleFilter} onValueChange={(v) => setRoleFilter(v ?? "all")}>
                 <SelectTrigger size="sm" className="h-7 w-32 text-xs sm:w-36">
                   <SelectValue placeholder="Role tag" />

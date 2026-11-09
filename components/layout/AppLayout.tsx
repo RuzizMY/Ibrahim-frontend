@@ -10,6 +10,9 @@ import { FloatingPanels } from "@/components/dashboards/FloatingPanels";
 import { useLayoutStore } from "@/lib/store";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Button } from "@/components/ui/button";
+import { ModuleRestricted } from "@/components/teams/ModuleRestricted";
+import { useMyAccess } from "@/hooks/api/useTeams";
+import { moduleForPath } from "@/lib/module-routes";
 
 // Routes that render without the app shell (sidebar/topbar) and without an auth
 // guard — the sign-in surfaces themselves.
@@ -40,6 +43,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
   const isBare = AUTH_ROUTES.has(pathname) || isPortalRoute(pathname) || isEmbedRoute(pathname) || isSharedRoute(pathname);
   const isPublic = isDocsRoute(pathname);
+  // docs/TEAMS.md §6.5 — the route's module, when /me/access says this member has none of it
+  const myAccess = useMyAccess(isAuthenticated && !isBare);
+  const pathModule = moduleForPath(pathname);
+  const restrictedModule = pathModule && myAccess.data?.modules[pathModule] === "none" ? pathModule : null;
 
   // Close the drawer on Escape while it's open.
   useEffect(() => {
@@ -124,7 +131,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       <div className="flex flex-1 min-w-0 flex-col overflow-hidden">
         <Topbar />
         <main className="flex flex-1 min-h-0 flex-col overflow-y-auto">
-          {children}
+          {/* docs/TEAMS.md §6.5 — a page whose module this member may not use says so, once */}
+          {restrictedModule ? <ModuleRestricted module={restrictedModule} className="m-4" /> : children}
         </main>
       </div>
 

@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Eyebrow, FilterChips, FocusRow, Frame, GlowCard, Panel, StatusPill, type Status } from "@/components/ops";
+import { Eyebrow, FilterChips, FocusRow, Frame, GlowCard, Panel, StatusPill, statusTone, type Status } from "@/components/ops";
 import { AdvancedSection } from "@/components/apps/AdvancedSection";
 import {
   Select,
@@ -29,6 +29,10 @@ import {
   Trash2,
   Send,
   AlertTriangle,
+  Cloud,
+  GitBranch,
+  Github,
+  Gitlab,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -55,8 +59,13 @@ import {
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { api, isApiError } from "@/lib/api";
-import { CloudAccountsPanel } from "@/components/cloud/CloudAccountsPanel";
-import { GitConnectionsPanel } from "@/components/settings/GitConnectionsPanel";
+import { CloudAccountDetail, CloudConnectPane } from "@/components/cloud/CloudAccountsPanel";
+import { CLOUD_PROVIDERS } from "@/components/cloud/shared";
+import { useCloudAccounts } from "@/hooks/api/useCloudAccounts";
+import { useGitConnections } from "@/hooks/api/usePipelines";
+import type { CloudAccountProvider } from "@/lib/api/endpoints/cloud-accounts";
+import type { GitConnection } from "@/lib/api/endpoints/pipelines";
+import { GitConnectionDetail, GitConnectPane } from "@/components/settings/GitConnectionsPanel";
 import { FirewallPanel } from "@/components/settings/FirewallPanel";
 import { SigningKeyPanel } from "@/components/settings/SigningKeyPanel";
 import { RegistryPanel } from "@/components/settings/RegistryPanel";
@@ -64,6 +73,8 @@ import { EgressPanel } from "@/components/settings/EgressPanel";
 import { TelemetryLimitsPanel } from "@/components/telemetry/TelemetryLimitsPanel";
 import { ApiTokensPanel } from "./ApiTokensPanel";
 import { MembersPanel } from "./MembersPanel";
+import { TeamsPanel } from "./TeamsPanel";
+import { AccessPanel } from "./AccessPanel";
 
 // ─── Connector Definitions ──────────────────────────────────────────────────
 
@@ -1950,46 +1961,106 @@ function SourceEditor({
   );
 }
 
-// ─── Connector Picker (add new source) ────────────────────────────────────────
+// ─── Integrations: one rail for every connector kind ─────────────────────────
+
+/**
+ * Every integration the workspace can hold, grouped by what it does. Form
+ * connectors (data · notification · tracker) are `dataSources` rows; cloud
+ * accounts and git connections are their own objects with their own panes.
+ */
+type IntegrationGroup = ConnectorCategory | "cloud" | "git";
+
+const GROUPS: { id: IntegrationGroup; label: string; blurb: string }[] = [
+  { id: "data", label: "Data sources", blurb: "Databases, search clusters, object storage and APIs the platform reads from." },
+  { id: "notification", label: "Notifications", blurb: "Where alerts, digests and support replies are delivered — email, chat and on-call." },
+  { id: "tracker", label: "Issue trackers", blurb: "Jira sites, Notion and ClickUp workspaces a case or incident can open and link records in." },
+  { id: "cloud", label: "Cloud", blurb: "Provider accounts for resource inventory, cost and Cloudflare." },
+  { id: "git", label: "Git", blurb: "Accounts whose repositories can be imported as applications." },
+];
+
+const GIT_PROVIDERS: { id: GitConnection["provider"]; label: string; tagline: string; icon: React.ReactNode }[] = [
+  { id: "github", label: "GitHub", tagline: "Personal access token — import repositories", icon: <Github className="h-5 w-5" /> },
+  { id: "gitlab", label: "GitLab", tagline: "gitlab.com or self-hosted", icon: <Gitlab className="h-5 w-5" /> },
+  { id: "bitbucket", label: "Bitbucket", tagline: "Atlassian API token", icon: <GitBranch className="h-5 w-5" /> },
+];
+
+type PickerItem = { key: string; name: string; tagline: string; icon: React.ReactNode; onPick: () => void };
 
 function ConnectorPicker({
-  category,
-  onPick,
+  initialGroup = "all",
+  onPickConnector,
+  onPickCloud,
+  onPickGit,
 }: {
-  category: ConnectorCategory;
-  onPick: (type: ConnectorType) => void;
+  initialGroup?: IntegrationGroup | "all";
+  onPickConnector: (type: ConnectorType) => void;
+  onPickCloud: (provider: CloudAccountProvider) => void;
+  onPickGit: (provider: GitConnection["provider"]) => void;
 }) {
-  const options = CONNECTORS.filter((c) => c.category === category);
+  const [group, setGroup] = useState<IntegrationGroup | "all">(initialGroup);
+
+  const itemsFor = (g: IntegrationGroup): PickerItem[] => {
+    if (g === "cloud") {
+      return CLOUD_PROVIDERS.map((p) => ({
+        key: `cloud-${p.key}`,
+        name: p.label,
+        tagline: "Inventory, topology and spend",
+        icon: <Cloud className="h-5 w-5" />,
+        onPick: () => onPickCloud(p.key),
+      }));
+    }
+    if (g === "git") {
+      return GIT_PROVIDERS.map((p) => ({ key: `git-${p.id}`, name: p.label, tagline: p.tagline, icon: p.icon, onPick: () => onPickGit(p.id) }));
+    }
+    return CONNECTORS.filter((c) => c.category === g).map((c) => ({
+      key: c.id,
+      name: c.name,
+      tagline: c.tagline,
+      icon: c.icon,
+      onPick: () => onPickConnector(c.id),
+    }));
+  };
+
+  const shown = GROUPS.filter((g) => group === "all" || g.id === group);
+
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-3 sm:p-4">
       <div>
-        <h2 className="text-base font-semibold text-foreground">
-          {CATEGORY_COPY[category].pickTitle}
-        </h2>
+        <h2 className="text-base font-semibold text-foreground">Add an integration</h2>
         <p className="mt-0.5 text-[13px] text-muted-foreground">
-          {CATEGORY_COPY[category].pickBlurb}
+          Pick a connector. You can add as many connections of the same type as you need — credentials go to the vault.
         </p>
       </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {options.map((conn) => (
-          <GlowCard key={conn.id} className="p-0">
-            <button
-              type="button"
-              onClick={() => onPick(conn.id)}
-              className="group flex w-full items-center gap-3 p-4 text-left"
-            >
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-elev-2 text-muted-foreground transition-colors duration-200 group-hover:text-foreground">
-                {conn.icon}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-medium text-foreground">{conn.name}</span>
-                <span className="mt-0.5 block truncate text-[11px] text-fg-subtle">{conn.tagline}</span>
-              </span>
-              <ChevronRight className="size-3.5 shrink-0 text-fg-subtle transition-transform duration-200 group-hover:translate-x-0.5" />
-            </button>
-          </GlowCard>
-        ))}
-      </div>
+      <FilterChips
+        options={[{ value: "all" as const, label: "All" }, ...GROUPS.map((g) => ({ value: g.id, label: g.label }))]}
+        value={group}
+        onChange={setGroup}
+        className="flex-wrap border-b-0 px-0 py-0 sm:px-0"
+      />
+      {shown.map((g) => (
+        <section key={g.id} className="space-y-2">
+          <div>
+            <p className="text-xs font-medium text-foreground">{g.label}</p>
+            <p className="text-[11px] text-fg-subtle">{g.blurb}</p>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {itemsFor(g.id).map((item) => (
+              <GlowCard key={item.key} className="p-0">
+                <button type="button" onClick={item.onPick} className="group flex w-full items-center gap-3 p-4 text-left">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-elev-2 text-muted-foreground transition-colors duration-200 group-hover:text-foreground">
+                    {item.icon}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-medium text-foreground">{item.name}</span>
+                    <span className="mt-0.5 block truncate text-[11px] text-fg-subtle">{item.tagline}</span>
+                  </span>
+                  <ChevronRight className="size-3.5 shrink-0 text-fg-subtle transition-transform duration-200 group-hover:translate-x-0.5" />
+                </button>
+              </GlowCard>
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }
@@ -1999,35 +2070,63 @@ function ConnectorPicker({
 type Mode =
   | { kind: "pick" }
   | { kind: "add"; type: ConnectorType }
-  | { kind: "edit"; id: string };
+  | { kind: "edit"; id: string }
+  | { kind: "cloud-add"; provider: CloudAccountProvider }
+  | { kind: "cloud"; id: string }
+  | { kind: "git-add"; provider: GitConnection["provider"] }
+  | { kind: "git"; id: string };
 
-/** Connection list + editor for one integration category (data / notification). */
-function ConnectionsPanel({ category }: { category: ConnectorCategory }) {
+/** Every connection in the workspace — data sources, channels, trackers, cloud, git — in one rail. */
+function IntegrationsPanel({ initialGroup }: { initialGroup?: IntegrationGroup }) {
   const query = useDataSources();
+  const cloudQ = useCloudAccounts();
+  const gitQ = useGitConnections();
   const create = useCreateDataSource();
   const update = useUpdateDataSource();
   const del = useDeleteDataSource();
 
-  // Only sources with a settings form in this category are editable here.
-  const dataSources = (query.data?.items ?? []).filter(
-    (s) => isFormConnector(s.type) && CONNECTOR_CATEGORY[s.type] === category,
+  // Only sources with a settings form are editable here.
+  const dataSources = (query.data?.items ?? []).filter((s) => isFormConnector(s.type));
+  const cloudAccounts = cloudQ.data?.items ?? [];
+  const gitConnections = gitQ.data?.items ?? [];
+  const total = dataSources.length + cloudAccounts.length + gitConnections.length;
+
+  // A deep link from an old tab (`?tab=cloud`, `?tab=git`) opens that group's
+  // pane; otherwise the first connection once the list resolves.
+  const [mode, setMode] = useState<Mode>(() =>
+    initialGroup === "git" ? { kind: "git-add", provider: "github" } : initialGroup === "cloud" ? { kind: "cloud-add", provider: "aws" } : { kind: "pick" },
   );
+  const [initialized, setInitialized] = useState(initialGroup === "git" || initialGroup === "cloud");
 
-  const [mode, setMode] = useState<Mode>({ kind: "pick" });
-  const [initialized, setInitialized] = useState(false);
-
-  // Default to the first source once the list resolves (once only, so an
-  // explicit "add new" pick isn't clobbered by a refetch).
   useEffect(() => {
     if (initialized || !query.isSuccess) return;
-    if (dataSources[0]) setMode({ kind: "edit", id: dataSources[0].id });
+    const first = initialGroup
+      ? dataSources.find((s) => CONNECTOR_CATEGORY[s.type as ConnectorType] === initialGroup)
+      : dataSources[0];
+    if (first) setMode({ kind: "edit", id: first.id });
     setInitialized(true);
-  }, [initialized, query.isSuccess, dataSources]);
+  }, [initialized, query.isSuccess, dataSources, initialGroup]);
 
-  const activeSource =
-    mode.kind === "edit" ? dataSources.find((ds) => ds.id === mode.id) ?? null : null;
-  // Source got deleted (or bad id) — fall back to picker
-  const effectiveMode: Mode = mode.kind === "edit" && !activeSource ? { kind: "pick" } : mode;
+  // An old `?tab=cloud` / `?tab=git` link lands on the first connection when there is one.
+  useEffect(() => {
+    if (initialGroup !== "cloud" || !cloudQ.isSuccess) return;
+    setMode((m) => (m.kind === "cloud-add" && cloudAccounts[0] ? { kind: "cloud", id: cloudAccounts[0].id } : m));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cloudQ.isSuccess]);
+  useEffect(() => {
+    if (initialGroup !== "git" || !gitQ.isSuccess) return;
+    setMode((m) => (m.kind === "git-add" && gitConnections[0] ? { kind: "git", id: gitConnections[0].id } : m));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gitQ.isSuccess]);
+
+  const activeSource = mode.kind === "edit" ? dataSources.find((ds) => ds.id === mode.id) ?? null : null;
+  const activeCloud = mode.kind === "cloud" ? cloudAccounts.find((a) => a.id === mode.id) ?? null : null;
+  const activeGit = mode.kind === "git" ? gitConnections.find((c) => c.id === mode.id) ?? null : null;
+  // Deleted (or bad id) — fall back to the picker
+  const effectiveMode: Mode =
+    (mode.kind === "edit" && !activeSource) || (mode.kind === "cloud" && !activeCloud) || (mode.kind === "git" && !activeGit)
+      ? { kind: "pick" }
+      : mode;
   const activeType: ConnectorType | null =
     effectiveMode.kind === "add"
       ? effectiveMode.type
@@ -2044,7 +2143,7 @@ function ConnectionsPanel({ category }: { category: ConnectorCategory }) {
         toast.success(`Created ${created.name}.`);
         setMode({ kind: "edit", id: created.id });
       } catch (err) {
-        toast.error(isApiError(err) ? err.message : "Could not create data source.");
+        toast.error(isApiError(err) ? err.message : "Could not create integration.");
       }
     } else if (activeSource) {
       try {
@@ -2061,7 +2160,7 @@ function ConnectionsPanel({ category }: { category: ConnectorCategory }) {
 
   const handleDelete = async () => {
     if (effectiveMode.kind !== "edit" || !activeSource) return;
-    if (!window.confirm(`Delete data source "${activeSource.name}"? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete "${activeSource.name}"? This cannot be undone.`)) return;
     const id = activeSource.id;
     const remaining = dataSources.filter((ds) => ds.id !== id);
     try {
@@ -2069,8 +2168,47 @@ function ConnectionsPanel({ category }: { category: ConnectorCategory }) {
       toast.success("Deleted.");
       setMode(remaining[0] ? { kind: "edit", id: remaining[0].id } : { kind: "pick" });
     } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Could not delete data source.");
+      toast.error(isApiError(err) ? err.message : "Could not delete integration.");
     }
+  };
+
+  const rows = (g: IntegrationGroup): React.ReactNode[] => {
+    if (g === "cloud") {
+      return cloudAccounts.map((acc) => (
+        <FocusRow
+          key={acc.id}
+          status={statusTone(acc.status)}
+          name={acc.name}
+          secondary={CLOUD_PROVIDERS.find((p) => p.key === acc.provider)?.label ?? acc.provider}
+          active={effectiveMode.kind === "cloud" && effectiveMode.id === acc.id}
+          onSelect={() => setMode({ kind: "cloud", id: acc.id })}
+        />
+      ));
+    }
+    if (g === "git") {
+      return gitConnections.map((c) => (
+        <FocusRow
+          key={c.id}
+          status="ok"
+          name={c.accountLogin}
+          secondary={GIT_PROVIDERS.find((p) => p.id === c.provider)?.label ?? c.provider}
+          active={effectiveMode.kind === "git" && effectiveMode.id === c.id}
+          onSelect={() => setMode({ kind: "git", id: c.id })}
+        />
+      ));
+    }
+    return dataSources
+      .filter((ds) => CONNECTOR_CATEGORY[ds.type as ConnectorType] === g)
+      .map((ds) => (
+        <FocusRow
+          key={ds.id}
+          status={sourceTone(ds.status)}
+          name={ds.name}
+          secondary={META[ds.type as ConnectorType].name}
+          active={effectiveMode.kind === "edit" && effectiveMode.id === ds.id}
+          onSelect={() => setMode({ kind: "edit", id: ds.id })}
+        />
+      ));
   };
 
   return (
@@ -2083,42 +2221,39 @@ function ConnectionsPanel({ category }: { category: ConnectorCategory }) {
         className="flex-1"
       >
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        {/* ── Source list ── */}
-        <aside className="max-h-64 w-full shrink-0 space-y-1 overflow-y-auto border-b border-border px-3 py-4 md:max-h-none md:w-72 md:border-b-0 md:border-r">
+        {/* ── Connection list, grouped by category ── */}
+        <aside className="max-h-64 w-full shrink-0 overflow-y-auto border-b border-border px-3 py-4 md:max-h-none md:w-72 md:border-b-0 md:border-r">
           <div className="mb-2 flex items-center justify-between px-2">
             <p className="text-xs font-medium text-fg-subtle">
               Connections
-              {dataSources.length > 0 && <span className="ml-1.5 tabular-nums">{dataSources.length}</span>}
+              {total > 0 && <span className="ml-1.5 tabular-nums">{total}</span>}
             </p>
             <Button
               variant="ghost"
               size="icon"
               className="size-6 text-fg-subtle hover:text-foreground"
-              title={CATEGORY_COPY[category].add}
+              title="Add integration"
               onClick={() => setMode({ kind: "pick" })}
             >
               <Plus className="size-3.5" />
             </Button>
           </div>
 
-          {dataSources.length === 0 && (
-            <p className="px-2 text-[11px] text-fg-subtle">
-              {CATEGORY_COPY[category].empty}
-            </p>
+          {total === 0 && (
+            <p className="px-2 text-[11px] text-fg-subtle">No integrations yet. Add your first one.</p>
           )}
 
-          {dataSources.map((ds) => {
-            const meta = META[ds.type as ConnectorType];
-            const isActive = effectiveMode.kind === "edit" && effectiveMode.id === ds.id;
+          {GROUPS.map((g) => {
+            const list = rows(g.id);
+            if (list.length === 0) return null;
             return (
-              <FocusRow
-                key={ds.id}
-                status={sourceTone(ds.status)}
-                name={ds.name}
-                secondary={meta.name}
-                active={isActive}
-                onSelect={() => setMode({ kind: "edit", id: ds.id })}
-              />
+              <div key={g.id} className="mt-3 space-y-1">
+                <p className="flex items-center justify-between px-2 text-[11px] text-fg-subtle">
+                  <span>{g.label}</span>
+                  <span className="tabular-nums">{list.length}</span>
+                </p>
+                {list}
+              </div>
             );
           })}
         </aside>
@@ -2126,7 +2261,12 @@ function ConnectionsPanel({ category }: { category: ConnectorCategory }) {
         {/* ── Editor / picker ── */}
         <main className="flex-1 overflow-y-auto">
           {effectiveMode.kind === "pick" && (
-            <ConnectorPicker category={category} onPick={(type) => setMode({ kind: "add", type })} />
+            <ConnectorPicker
+              initialGroup={initialGroup}
+              onPickConnector={(type) => setMode({ kind: "add", type })}
+              onPickCloud={(provider) => setMode({ kind: "cloud-add", provider })}
+              onPickGit={(provider) => setMode({ kind: "git-add", provider })}
+            />
           )}
           {effectiveMode.kind === "add" && (
             <SourceEditor
@@ -2149,6 +2289,27 @@ function ConnectionsPanel({ category }: { category: ConnectorCategory }) {
               onDelete={handleDelete}
             />
           )}
+          {effectiveMode.kind === "cloud-add" && (
+            <CloudConnectPane
+              initialProvider={effectiveMode.provider}
+              onCreated={(acc) => setMode({ kind: "cloud", id: acc.id })}
+            />
+          )}
+          {effectiveMode.kind === "cloud" && activeCloud && <CloudAccountDetail account={activeCloud} />}
+          {effectiveMode.kind === "git-add" && (
+            <GitConnectPane
+              key={effectiveMode.provider}
+              initialProvider={effectiveMode.provider}
+              onCreated={(c) => setMode({ kind: "git", id: c.id })}
+            />
+          )}
+          {effectiveMode.kind === "git" && activeGit && (
+            <GitConnectionDetail
+              key={activeGit.id}
+              connection={activeGit}
+              onDeleted={() => setMode({ kind: "pick" })}
+            />
+          )}
         </main>
       </div>
       </QueryState>
@@ -2159,12 +2320,9 @@ function ConnectionsPanel({ category }: { category: ConnectorCategory }) {
 // ─── Main Page (tab shell) ────────────────────────────────────────────────────
 
 const TABS = [
-  { id: "sources", label: "Data Sources", title: "Data sources", blurb: "Databases, search clusters, object storage and APIs the platform reads from. Credentials go to the vault." },
-  { id: "notifications", label: "Integrations", title: "Notification integrations", blurb: "Where alerts, digests and support replies are delivered — email, chat and on-call." },
-  // TRACKER_SYNC.md — external issue trackers a case or incident is mirrored into
-  { id: "trackers", label: "Trackers", title: "Issue trackers", blurb: "Jira sites, Notion workspaces and ClickUp workspaces a case or incident can open and link records in. Credentials go to the vault." },
-  { id: "cloud", label: "Cloud", title: "Cloud accounts", blurb: "Provider accounts for resource inventory, cost and Cloudflare." },
-  { id: "git", label: "Git", title: "Git connections", blurb: "Accounts whose repositories can be imported as applications." },
+  // Data sources, notification channels, trackers, cloud accounts and git
+  // connections — one rail, grouped by category (see IntegrationsPanel).
+  { id: "integrations", label: "Integrations", title: "Integrations", blurb: "Data sources, notification channels, issue trackers, cloud accounts and git connections. Credentials go to the vault." },
   // PLAN_11 R2 §42 — the workspace cosign key builds sign pushed images with
   { id: "signing", label: "Signing", title: "Image signing", blurb: "The cosign key every pushed image is signed with." },
   // KUBERNETES.md §28 CS4 — where built images go; the REGISTRY_* env values are only the default now
@@ -2178,12 +2336,16 @@ const TABS = [
   { id: "telemetry", label: "Telemetry", title: "Telemetry usage & limits", blurb: "Ingest against limits, retention, sampling, metric cardinality and drop rules." },
   { id: "tokens", label: "API Tokens", title: "API tokens", blurb: "Scoped tokens for scripts, CI and telemetry shippers." },
   { id: "members", label: "Members", title: "Members", blurb: "Who can open this workspace, and with which role." },
+  // docs/TEAMS.md — teams group members; Access decides which modules a team may use
+  { id: "teams", label: "Teams", title: "Teams", blurb: "Groups of members, what they own, who is on call, and their service-account tokens." },
+  { id: "access", label: "Access", title: "Module access", blurb: "Restrict a module to the teams and people you grant. Open modules follow the workspace role." },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
 
 export default function SettingsPage() {
-  const [view, setView] = useState<TabId>("sources");
+  const [view, setView] = useState<TabId>("integrations");
+  const [initialGroup, setInitialGroup] = useState<IntegrationGroup | undefined>(undefined);
   const active = TABS.find((t) => t.id === view)!;
 
   // `?tab=cloud` — Cloudflare no longer has its own tab (the credential is a
@@ -2195,6 +2357,19 @@ export default function SettingsPage() {
     // deploy targets + shared secrets moved to My Apps → Settings
     if (wanted === "infrastructure") {
       window.location.replace("/apps?tab=settings");
+      return;
+    }
+    // The five tabs folded into Integrations still resolve, opening their group.
+    const legacy: Record<string, IntegrationGroup> = {
+      sources: "data",
+      notifications: "notification",
+      trackers: "tracker",
+      cloud: "cloud",
+      git: "git",
+    };
+    if (wanted && legacy[wanted]) {
+      setInitialGroup(legacy[wanted]);
+      setView("integrations");
       return;
     }
     if (wanted && TABS.some((t) => t.id === wanted)) setView(wanted as TabId);
@@ -2217,15 +2392,7 @@ export default function SettingsPage() {
         />
       </div>
 
-      {view === "sources" && <ConnectionsPanel key="data" category="data" />}
-      {view === "notifications" && <ConnectionsPanel key="notification" category="notification" />}
-      {view === "trackers" && <ConnectionsPanel key="tracker" category="tracker" />}
-      {view === "cloud" && <CloudAccountsPanel />}
-      {view === "git" && (
-        <div className="flex-1 overflow-y-auto">
-          <GitConnectionsPanel />
-        </div>
-      )}
+      {view === "integrations" && <IntegrationsPanel key={initialGroup ?? "all"} initialGroup={initialGroup} />}
       {view === "egress" && (
         <div className="flex-1 overflow-y-auto">
           <EgressPanel />
@@ -2259,6 +2426,16 @@ export default function SettingsPage() {
       {view === "members" && (
         <div className="flex-1 overflow-y-auto">
           <MembersPanel />
+        </div>
+      )}
+      {view === "teams" && (
+        <div className="flex-1 overflow-y-auto">
+          <TeamsPanel />
+        </div>
+      )}
+      {view === "access" && (
+        <div className="flex-1 overflow-y-auto">
+          <AccessPanel />
         </div>
       )}
     </div>

@@ -21,6 +21,8 @@ export interface Member {
    * a reset needs admin in EVERY workspace the member belongs to.
    */
   passwordReset: { allowed: boolean; reason: string | null };
+  /** docs/TEAMS.md TM4 — set on a team's service account (a token owner that cannot sign in) */
+  serviceTeamId?: string | null;
 }
 
 /** `name` + `password` create the account when no one has one under `email`. */

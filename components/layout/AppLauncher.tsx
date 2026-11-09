@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouteVisible } from "@/hooks/api/useTeams";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
@@ -99,7 +100,12 @@ function isActive(pathname: string, item: LauncherItem): boolean {
 /** Topbar app grid — a dropdown of tiles, grouped, one tile per destination. */
 export function AppLauncher() {
   const pathname = usePathname();
-  const anyActive = LAUNCHER_GROUPS.some((g) => g.items.some((item) => isActive(pathname, item)));
+  // docs/TEAMS.md §6.5 — a tile whose module this member may not use is left out
+  const visible = useRouteVisible();
+  const groups = LAUNCHER_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => visible(i.href)) })).filter(
+    (g) => g.items.length > 0,
+  );
+  const anyActive = groups.some((g) => g.items.some((item) => isActive(pathname, item)));
 
   return (
     <DropdownMenu>
@@ -119,7 +125,7 @@ export function AppLauncher() {
         <Grip className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={8} className="app-type max-h-[80vh] w-80 overflow-y-auto p-2">
-        {LAUNCHER_GROUPS.map((group) => (
+        {groups.map((group) => (
           <div key={group.title} className="mb-1 last:mb-0">
             <DropdownMenuLabel className="rail-section px-2 pb-1 pt-1.5 text-muted-foreground">
               {group.title}

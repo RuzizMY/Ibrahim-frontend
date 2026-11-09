@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useRouteVisible } from "@/hooks/api/useTeams";
+import { moduleForPath } from "@/lib/module-routes";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -372,15 +374,22 @@ const API_GROUP: NavGroup = { title: "API", icon: Globe, items: API_NAV };
 function useNavSections(): NavGroup[] {
   const { data } = useCloudflareAccounts();
   const hasCloudflare = (data?.items.length ?? 0) > 0;
+  // docs/TEAMS.md §6.5 — an item whose module this member may not use is left out,
+  // and a section left empty goes with it. The server refuses those modules anyway.
+  const visible = useRouteVisible();
 
   return useMemo(() => {
-    if (!hasCloudflare) return NAV_SECTIONS;
-    return NAV_SECTIONS.map((section) =>
-      section.title === "Infrastructure"
-        ? { ...section, items: [...section.items, CLOUDFLARE_NAV] }
-        : section,
-    );
-  }, [hasCloudflare]);
+    const sections = !hasCloudflare
+      ? NAV_SECTIONS
+      : NAV_SECTIONS.map((section) =>
+          section.title === "Infrastructure"
+            ? { ...section, items: [...section.items, CLOUDFLARE_NAV] }
+            : section,
+        );
+    return sections
+      .map((section) => ({ ...section, items: section.items.filter((i) => visible(i.href)) }))
+      .filter((section) => section.items.length > 0);
+  }, [hasCloudflare, visible]);
 }
 
 /**
@@ -597,6 +606,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
   const setMobileNavOpen = useLayoutStore((s) => s.setMobileNavOpen);
   // Gated nav (Cloudflare appears only when connected) — one array, both layouts.
   const navSections = useNavSections();
+  const routeVisible = useRouteVisible();
   const navGroups = useMemo(() => [...navSections, DATA_GROUP, API_GROUP], [navSections]);
 
   // Drill-down: `drill` names the group the sidebar is showing, null = the root
@@ -645,7 +655,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
     const pages: SearchEntry[] = [
       { id: "p-dashboard", group: "Pages", label: DASHBOARD_NAV.label, href: DASHBOARD_NAV.href, icon: DASHBOARD_NAV.icon },
       ...[...navSections, DATA_GROUP, API_GROUP].flatMap((g) =>
-        g.items.map((item) => ({
+        g.items.filter((item) => routeVisible(item.href)).map((item) => ({
           id: `p-${g.title}-${item.href}`,
           group: "Pages",
           label: item.label,
@@ -677,7 +687,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
       return [{ ...base, href: "/data-sources", onSelect: () => setDrill(DATA_GROUP.title) }];
     });
     return [...pages, ...conns];
-  }, [navSections, sources, setSelection]);
+  }, [navSections, sources, setSelection, routeVisible]);
 
   // API collections come from the backend; UI tree is mapped from the DTOs.
   const { data: collectionsPage } = useApiCollections();
@@ -1124,7 +1134,11 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
 
           <nav aria-label="Main" className="flex flex-col">
             {drillGroup ? (
-              <NavDrillPanel group={drillGroup} pathname={pathname} onBack={() => setDrill(null)}>
+              <NavDrillPanel
+                group={{ ...drillGroup, items: drillGroup.items.filter((i) => routeVisible(i.href)) }}
+                pathname={pathname}
+                onBack={() => setDrill(null)}
+              >
                 {drillGroup === DATA_GROUP && connectionsSection}
                 {drillGroup === API_GROUP && collectionsSection}
               </NavDrillPanel>
@@ -1166,8 +1180,12 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                     />
                   ),
                 )}
-                <NavGroupRow group={DATA_GROUP} pathname={pathname} collapsed={isCollapsed} onOpen={setDrill} />
-                <NavGroupRow group={API_GROUP} pathname={pathname} collapsed={isCollapsed} onOpen={setDrill} />
+                {DATA_GROUP.items.some((i) => routeVisible(i.href)) && (
+                  <NavGroupRow group={DATA_GROUP} pathname={pathname} collapsed={isCollapsed} onOpen={setDrill} />
+                )}
+                {API_GROUP.items.some((i) => routeVisible(i.href) && moduleForPath(i.href)) && (
+                  <NavGroupRow group={API_GROUP} pathname={pathname} collapsed={isCollapsed} onOpen={setDrill} />
+                )}
               </ul>
             </div>
             )}

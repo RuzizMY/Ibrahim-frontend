@@ -9,6 +9,7 @@
 // context bar names; deploy activity and history follow it, not the other way round.
 
 import { use, useState } from "react";
+import { OwnerChip } from "@/components/teams/OwnerChip";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -196,6 +197,8 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Pill className="px-2 py-0 text-[11px]">{app.kind}</Pill>
+                {/* docs/TEAMS.md §8 — the team responsible for this application */}
+                <OwnerChip resourceType="application" resourceId={app.id} />
                 {/* PLAN_9 N7 — scoped to this application: the drawer reads its
                     failures, timeline and build log itself */}
                 <ExplainWithAssistant

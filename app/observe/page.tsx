@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useMemo, type ReactNode } from "react";
+import { TeamFilter } from "@/components/teams/TeamFilter";
+import { useTeams } from "@/hooks/api/useTeams";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -173,7 +175,12 @@ export default function ObservePage() {
   const [range, setRange] = useState<ObserveRange>("24h");
   const [addOpen, setAddOpen] = useState(false);
 
-  const q = useServices();
+  // docs/TEAMS.md §8 — with real teams the filter is by OWNER, server-side; the free-text
+  // `team` label filter stays for workspaces that have not created teams yet
+  const [ownerTeam, setOwnerTeam] = useState<string | undefined>(undefined);
+  const teamsQuery = useTeams();
+  const hasTeams = (teamsQuery.data?.items.length ?? 0) > 0;
+  const q = useServices(ownerTeam ? { team: ownerTeam } : undefined);
   const rows = useMemo(() => q.data?.items ?? [], [q.data]);
   const summaries = useServiceSummaries(
     rows.map((s) => s.id),
@@ -339,6 +346,9 @@ export default function ObservePage() {
                   </button>
                 ))}
               </div>
+              {hasTeams ? (
+                <TeamFilter value={ownerTeam} onChange={setOwnerTeam} className="h-8 w-40 text-sm" />
+              ) : (
               <Select value={teamFilter} onValueChange={(v) => setTeamFilter(v ?? ALL_TEAMS)}>
                 <SelectTrigger className="h-8 w-36 text-sm" aria-label="Team">
                   <SelectValue>{(v: string) => (v === ALL_TEAMS ? "All teams" : v)}</SelectValue>
@@ -352,6 +362,7 @@ export default function ObservePage() {
                   ))}
                 </SelectContent>
               </Select>
+              )}
             </div>
           </div>
 

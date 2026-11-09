@@ -50,6 +50,7 @@ import { trackers } from "./endpoints/trackers";
 import { loadTests } from "./endpoints/loadtests";
 import { registry } from "./endpoints/registry";
 import { security } from "./endpoints/security";
+import { teams, owners, access } from "./endpoints/teams";
 
 export const api = {
   auth,
@@ -101,6 +102,10 @@ export const api = {
   security,
   // KUBERNETES.md §28 CS4 — the workspace container registry
   registry,
+  // docs/TEAMS.md — teams, ownership and module / object access
+  teams,
+  owners,
+  access,
 };
 
 export { ApiError, isApiError, validationIssues } from "./errors";
@@ -112,6 +117,7 @@ export * from "./types";
 export * from "./endpoints/auth";
 export * from "./endpoints/workspaces";
 export * from "./endpoints/api-tokens";
+export * from "./endpoints/teams";
 export * from "./endpoints/secrets";
 export * from "./endpoints/data-sources";
 export * from "./endpoints/query";

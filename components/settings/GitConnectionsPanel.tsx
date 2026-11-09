@@ -29,10 +29,11 @@ import {
   useGitConnectionWebhooks,
   useGitConnections,
 } from "@/hooks/api/usePipelines";
+import type { GitConnection } from "@/lib/api/endpoints/pipelines";
 import { InstallWebhookButton, WebhookReason, WebhookStatusPill } from "@/components/apps/WebhookSetup";
 import { isApiError } from "@/lib/api";
 
-type Provider = "github" | "gitlab" | "bitbucket";
+type Provider = GitConnection["provider"];
 
 const lbl = "text-[11px] font-normal text-fg-subtle";
 
@@ -139,19 +140,138 @@ function ConnectionWebhooks({ connectionId }: { connectionId: string }) {
   );
 }
 
-export function GitConnectionsPanel() {
-  const q = useGitConnections();
-  const createM = useCreateGitConnection();
+/** One git connection: who it is, its scopes, the webhook check, and remove. */
+export function GitConnectionDetail({
+  connection: c,
+  onDeleted,
+}: {
+  connection: GitConnection;
+  onDeleted?: () => void;
+}) {
   const deleteM = useDeleteGitConnection();
+  const [confirming, setConfirming] = useState(false);
+  const [showWebhooks, setShowWebhooks] = useState(false);
+  const meta = PROVIDER_META[c.provider] ?? PROVIDER_META.github;
+  const Icon = meta.icon;
 
-  const [provider, setProvider] = useState<Provider>("github");
+  const remove = () => {
+    setConfirming(false);
+    deleteM.mutate(c.id, {
+      onSuccess: () => {
+        toast.success("Connection removed");
+        onDeleted?.();
+      },
+      onError: (err) => toast.error(isApiError(err) ? err.message : "Delete failed"),
+    });
+  };
+
+  return (
+    <div className="max-w-4xl space-y-3 p-3 sm:p-4">
+      <Frame crumbs={["workspace", "settings", "git", c.accountLogin]}>
+        <div className="flex items-center gap-3">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-elev-3">
+            <Icon className="size-4 text-fg-subtle" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-base font-semibold text-foreground" title={c.accountLogin}>
+              {c.accountLogin}
+            </p>
+            <Meta
+              parts={[meta.label, c.authType, `added ${new Date(c.createdAt).toLocaleDateString()}`]}
+              className="block truncate"
+            />
+          </div>
+          <StatusPill status="ok" className="w-[74px] justify-center">
+            connected
+          </StatusPill>
+        </div>
+        <p className="text-[13px] text-muted-foreground">
+          Every repository this account can see is importable as an application — a connection is the account, not
+          one repo.
+        </p>
+
+        {(c.baseUrl || c.scopes.length > 0) && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {c.baseUrl && (
+              <span className="mr-1 inline-flex min-w-0 items-center gap-1.5 text-[11px] text-fg-subtle">
+                <Link2 className="size-3 shrink-0" />
+                <span className="truncate tabular-nums" title={c.baseUrl}>
+                  {c.baseUrl}
+                </span>
+              </span>
+            )}
+            {c.scopes.map((scope) => (
+              <Pill key={scope} className="px-2 py-0 text-[11px]">
+                {scope}
+              </Pill>
+            ))}
+          </div>
+        )}
+
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            aria-expanded={showWebhooks}
+            onClick={() => setShowWebhooks((v) => !v)}
+          >
+            <Webhook className="h-3.5 w-3.5" />
+            Test webhooks
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="text-error hover:bg-error/12 hover:text-error"
+            disabled={deleteM.isPending}
+            onClick={() => setConfirming((v) => !v)}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Remove
+          </Button>
+        </div>
+
+        {showWebhooks && <ConnectionWebhooks connectionId={c.id} />}
+
+        {confirming && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-error/12 px-2.5 py-2 pl-3">
+            <span className="text-xs text-error">
+              Remove this account? Applications already using it block the delete.
+            </span>
+            <div className="flex gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setConfirming(false)}>
+                Cancel
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-error hover:bg-error/12 hover:text-error"
+                disabled={deleteM.isPending}
+                onClick={remove}
+              >
+                {deleteM.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Remove"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Frame>
+    </div>
+  );
+}
+
+/** The add form for one git connection; the token goes to the vault. */
+export function GitConnectPane({
+  initialProvider = "github",
+  onCreated,
+}: {
+  initialProvider?: Provider;
+  onCreated?: (connection: GitConnection) => void;
+}) {
+  const createM = useCreateGitConnection();
+
+  const [provider, setProvider] = useState<Provider>(initialProvider);
   const [token, setToken] = useState("");
   const [username, setUsername] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
-  const [confirmId, setConfirmId] = useState<string | null>(null);
-  const [webhooksId, setWebhooksId] = useState<string | null>(null);
-
-  const connections = q.data?.items ?? [];
 
   const connect = () => {
     if (!token.trim()) return;
@@ -164,145 +284,20 @@ export function GitConnectionsPanel() {
         baseUrl: baseUrl.trim() || undefined,
       },
       {
-        onSuccess: () => {
+        onSuccess: (created) => {
           setToken("");
           setUsername("");
           setBaseUrl("");
           toast.success("Git connection added");
+          onCreated?.(created);
         },
         onError: (err) => toast.error(isApiError(err) ? err.message : "Could not connect"),
       },
     );
   };
 
-  const remove = (id: string) => {
-    setConfirmId(null);
-    deleteM.mutate(id, {
-      onSuccess: () => toast.success("Connection removed"),
-      onError: (err) => toast.error(isApiError(err) ? err.message : "Delete failed"),
-    });
-  };
-
   return (
     <div className="max-w-4xl space-y-3 p-3 sm:p-4">
-      <Frame
-        crumbs={["workspace", "settings", "git"]}
-        right={
-          connections.length > 0 ? (
-            <span className="tabular-nums text-[11px] text-fg-subtle">{connections.length} connected</span>
-          ) : undefined
-        }
-      >
-        <div>
-          <p className="text-xs font-medium text-foreground">Connected accounts</p>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">
-            Every repository each account can see is importable as an application — a connection is the account, not
-            one repo.
-          </p>
-        </div>
-        <QueryState
-          isLoading={q.isLoading}
-          isError={q.isError}
-          error={q.error}
-          isEmpty={connections.length === 0}
-          emptyIcon={Github}
-          emptyTitle="No git connections"
-          emptyText="Add a personal access token below to import repositories."
-          onRetry={() => q.refetch()}
-        >
-          <ul className="divide-y divide-border rounded-lg border border-border bg-elev-2">
-            {connections.map((c) => {
-              const meta = PROVIDER_META[c.provider] ?? PROVIDER_META.github;
-              const Icon = meta.icon;
-              const confirming = confirmId === c.id;
-              return (
-                <li key={c.id} className="px-3 py-2.5 text-[13px] transition-colors duration-200 hover:bg-elev-3">
-                  <div className="flex items-center gap-3">
-                    <div className="flex size-7 shrink-0 items-center justify-center rounded-md border border-border bg-elev-3">
-                      <Icon className="size-3.5 text-fg-subtle" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-foreground" title={c.accountLogin}>
-                        {c.accountLogin}
-                      </p>
-                      <Meta
-                        parts={[meta.label, c.authType, `added ${new Date(c.createdAt).toLocaleDateString()}`]}
-                        className="block truncate"
-                      />
-                    </div>
-                    <StatusPill status="ok" className="hidden w-[74px] justify-center sm:inline-flex">
-                      connected
-                    </StatusPill>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-7 shrink-0 px-2 text-xs"
-                      aria-expanded={webhooksId === c.id}
-                      onClick={() => setWebhooksId(webhooksId === c.id ? null : c.id)}
-                    >
-                      <Webhook className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Test webhooks</span>
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Remove ${c.accountLogin}`}
-                      className="size-7 shrink-0 text-fg-subtle hover:text-error"
-                      disabled={deleteM.isPending}
-                      onClick={() => setConfirmId(confirming ? null : c.id)}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-
-                  {(c.baseUrl || c.scopes.length > 0) && (
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-10">
-                      {c.baseUrl && (
-                        <span className="mr-1 inline-flex min-w-0 items-center gap-1.5 text-[11px] text-fg-subtle">
-                          <Link2 className="size-3 shrink-0" />
-                          <span className="truncate tabular-nums" title={c.baseUrl}>
-                            {c.baseUrl}
-                          </span>
-                        </span>
-                      )}
-                      {c.scopes.map((scope) => (
-                        <Pill key={scope} className="px-2 py-0 text-[11px]">
-                          {scope}
-                        </Pill>
-                      ))}
-                    </div>
-                  )}
-
-                  {webhooksId === c.id && <ConnectionWebhooks connectionId={c.id} />}
-
-                  {confirming && (
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md bg-error/12 px-2.5 py-2 pl-3">
-                      <span className="text-xs text-error">
-                        Remove this account? Applications already using it block the delete.
-                      </span>
-                      <div className="flex gap-2">
-                        <Button variant="ghost" size="sm" onClick={() => setConfirmId(null)}>
-                          Cancel
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="text-error hover:bg-error/12 hover:text-error"
-                          disabled={deleteM.isPending}
-                          onClick={() => remove(c.id)}
-                        >
-                          {deleteM.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Remove"}
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </QueryState>
-      </Frame>
-
       <Frame crumbs={["workspace", "settings", "git", "new connection"]}>
         <div>
           <p className="text-xs font-medium text-foreground">Add a connection</p>
