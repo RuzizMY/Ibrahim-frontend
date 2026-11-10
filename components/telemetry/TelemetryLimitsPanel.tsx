@@ -335,10 +335,16 @@ function RetentionCard() {
           right={data.esVersion ? <Meta parts={[`elasticsearch ${data.esVersion}`]} /> : undefined}
         >
           <p className="text-[13px] text-muted-foreground">
-            How long each signal is kept before Elasticsearch deletes it. Set by whoever operates this deployment; the
+            How long each signal is kept before the telemetry store deletes it. Set by whoever operates this deployment; the
             right-hand column is what the cluster reports, not what was asked for.
           </p>
-          {!data.reachable && (
+          {data.esInUse === false && (
+            <Notice tone="info">
+              Telemetry is stored in ClickHouse only. Each signal expires by its table TTL after the period below;
+              Elasticsearch is not used by this deployment.
+            </Notice>
+          )}
+          {data.esInUse !== false && !data.reachable && (
             <Notice tone="warn">
               Elasticsearch is unreachable, so what is actually applied cannot be read right now.
             </Notice>
@@ -363,7 +369,7 @@ function RetentionCard() {
                 <th className={th}>signal</th>
                 <th className={th}>stream</th>
                 <th className={th}>kept for</th>
-                <th className={cn(th, "text-right")}>in the cluster</th>
+                {data.esInUse !== false && <th className={cn(th, "text-right")}>in the cluster</th>}
               </tr>
             </thead>
             <tbody>
@@ -381,13 +387,15 @@ function RetentionCard() {
                     <td className={cn(td, "capitalize text-foreground")}>{row.signal}</td>
                     <td className={cn(td, "text-muted-foreground")}>{stream}</td>
                     <td className={cn(td, "tabular-nums text-muted-foreground")}>{formatRetention(configured)}</td>
-                    <td className={cn(td, "text-right")}>
-                      {data.reachable && (data.supported || data.mechanism === "ilm") ? (
-                        <AppliedBadge configured={configured} applied={applied} />
-                      ) : (
-                        <span className="text-fg-subtle">—</span>
-                      )}
-                    </td>
+                    {data.esInUse !== false && (
+                      <td className={cn(td, "text-right")}>
+                        {data.reachable && (data.supported || data.mechanism === "ilm") ? (
+                          <AppliedBadge configured={configured} applied={applied} />
+                        ) : (
+                          <span className="text-fg-subtle">—</span>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 );
               })}

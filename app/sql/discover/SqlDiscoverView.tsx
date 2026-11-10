@@ -58,6 +58,7 @@ import {
   isExpandableText,
   isJsonColumnType,
   looksLikeJson,
+  toMutateValue,
 } from "@/components/query/ValueEditor";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -507,12 +508,13 @@ function FieldEditor({ col, value, onChange, onExpand }: {
             className="flex items-center gap-1 text-[11px] text-fg-subtle hover:text-foreground"
           >
             <Expand className="h-3 w-3" />
-            {binary ? "View" : "Expand"}
+            {binary ? (binary.encoding === "hex" ? "View" : "Edit") : "Expand"}
           </button>
         )}
       </label>
       {binary ? (
-        // Editable would mean writing the decoding back as text.
+        // Shown decoded; edits go through the full editor, which writes the
+        // text back as bytes rather than as the `{"type":"Buffer"…}` string.
         <div className="rounded-md border border-border bg-elev-2 px-2 py-1.5 font-mono text-[11px] text-muted-foreground line-clamp-3 break-all">
           {binary.text.slice(0, 200) || "(empty)"}
         </div>
@@ -891,20 +893,20 @@ export function SqlDiscoverView({
         const values: Record<string, unknown> = {};
         for (const c of activeTable.columns) {
           if (c.isPrimaryKey) continue;
-          values[c.name] = d.current[c.name];
+          values[c.name] = toMutateValue(d.current[c.name]);
         }
         statements.push({ type: "insert", schema: activeTable.schema, table: activeTable.name, values });
       } else if (d.type === "update") {
         const values: Record<string, unknown> = {};
-        for (const col of d.changedCells) values[col] = d.current[col];
+        for (const col of d.changedCells) values[col] = toMutateValue(d.current[col]);
         statements.push({
           type: "update", schema: activeTable.schema, table: activeTable.name,
-          values, where: pk ? { [pk]: d.original[pk] } : {},
+          values, where: pk ? { [pk]: toMutateValue(d.original[pk]) } : {},
         });
       } else {
         statements.push({
           type: "delete", schema: activeTable.schema, table: activeTable.name,
-          where: pk ? { [pk]: d.original[pk] } : {},
+          where: pk ? { [pk]: toMutateValue(d.original[pk]) } : {},
         });
       }
     }
@@ -1142,8 +1144,9 @@ export function SqlDiscoverView({
       if (isDeleted(row._rowId)) return;
       const v = row[col.name];
       const text = v === null || v === undefined ? "" : String(v);
-      // A binary cell is shown decoded, so an inline editor over it would let
-      // somebody "edit" a rendering and store it back as text.
+      // A binary cell is shown decoded, so it is edited in the full editor,
+      // which encodes the text back into bytes; an inline input would hand the
+      // raw `{"type":"Buffer"…}` string to whoever typed in it.
       if (decodeBufferJson(text)) {
         setExpandedCell({ rowId: row._rowId, colName: col.name, text });
         return;

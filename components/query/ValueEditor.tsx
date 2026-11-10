@@ -123,6 +123,34 @@ export function decodeBufferJson(text: string): DecodedBinary | null {
 }
 
 /**
+ * The inverse of {@link decodeBufferJson} for a UTF-8 edit: the edited text,
+ * encoded back into the same Buffer JSON the cell arrived as. Keeping one
+ * representation means the grid still renders the cell decoded and dirty
+ * tracking still compares strings; only the save turns it into a wire value.
+ */
+export function encodeBufferJson(text: string): string {
+  return JSON.stringify({ type: "Buffer", data: [...new TextEncoder().encode(text)] });
+}
+
+/**
+ * What the mutate route is sent for one cell. A Buffer JSON string becomes
+ * `{ $binary: <base64> }`, which the backend binds as exact bytes. Sent as a
+ * string it would be stored as the literal `{"type":"Buffer"…}` text.
+ */
+export function toMutateValue(v: unknown): unknown {
+  if (typeof v !== "string" || !BUFFER_SHAPE.test(v.trim())) return v;
+  try {
+    const o = JSON.parse(v) as { type?: string; data?: unknown };
+    if (o?.type !== "Buffer" || !Array.isArray(o.data)) return v;
+    let bin = "";
+    for (const b of o.data as number[]) bin += String.fromCharCode(b);
+    return { $binary: btoa(bin) };
+  } catch {
+    return v;
+  }
+}
+
+/**
  * One clipped line for the grid, in place of the byte list.
  *
  * Cached because this runs in a cell renderer: a page is fifty rows wide and a
@@ -259,22 +287,26 @@ export function ValueEditorDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, field, context]);
 
-  // Binary is read-only whatever the caller said: the value on screen is a
-  // decoding, and saving it would write that decoding back as text. Editing a
-  // bytea column is a job for a SQL statement that says what it means.
-  const locked = readOnly || binary !== null;
+  // A binary value that decodes as UTF-8 text is editable: the save encodes
+  // the text back into bytes (see `encodeBufferJson`), so what is written is
+  // the bytes of what is on screen, not a description of them. A hex dump is
+  // a rendering of bytes that are not text, so it stays read-only.
+  const locked = readOnly || binary?.encoding === "hex";
 
   const err = mode === "json" ? jsonError(text) : null;
   // A text column holding malformed JSON is still a valid text value, so the
   // error is a warning there. A real json/jsonb column would be refused by the
   // database, so refuse it here where the reader can still fix it.
   const blocked = err !== null && isJsonColumnType(columnType);
-  const changed = text !== initial;
+  const changed = text !== (binary ? binary.text : initial);
 
   const save = useCallback(() => {
     if (locked || blocked) return;
-    onSave(text);
-  }, [locked, blocked, onSave, text]);
+    // Unchanged bytes go back exactly as they came, so opening and saving a
+    // blob never marks the cell dirty.
+    if (binary) onSave(text === binary.text ? initial : encodeBufferJson(text));
+    else onSave(text);
+  }, [locked, blocked, onSave, text, binary, initial]);
 
   // Monaco swallows key events, so ⌘/Ctrl+Enter is registered on the editor
   // itself; a ref keeps the command calling the CURRENT save, not the one that
@@ -315,6 +347,7 @@ export function ValueEditorDialog({
             {binary ? (
               <span className="text-[11px] font-normal text-fg-subtle">
                 binary · {binary.bytes} bytes · decoded as {binary.encoding}
+                {binary.encoding === "hex" && " · read-only"}
               </span>
             ) : (
               readOnly && <span className="text-[11px] font-normal text-fg-subtle">read-only</span>

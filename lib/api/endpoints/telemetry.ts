@@ -525,6 +525,8 @@ export interface AppliedLifecycle {
 }
 
 export interface TelemetryRetention {
+  /** false when TELEMETRY_STORE=clickhouse: retention is the ClickHouse TTL and the platform ES is not read */
+  esInUse?: boolean;
   reachable: boolean;
   esVersion: string | null;
   /** data stream lifecycle needs Elasticsearch ≥ minVersion; below it retention runs on ILM */
