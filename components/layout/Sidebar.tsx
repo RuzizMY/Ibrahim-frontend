@@ -273,7 +273,6 @@ const NAV_SECTIONS: NavGroup[] = [
       // stays pointed at connected customer sources; these two read ibrahim-logs
       // and ibrahim-traces, which our collectors ship.
       { href: "/logs", label: "Logs", icon: ScrollText },
-      { href: "/logs-2", label: "Logs (2)", icon: ScrollText },
       {
         href: "/traces",
         label: "Traces",

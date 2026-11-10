@@ -13,6 +13,8 @@ import { BellPlus, Inbox, RefreshCw, Search } from "lucide-react";
 import { QueryState } from "@/components/api/QueryState";
 import { AlertRuleSheetHost, type AlertTarget } from "@/components/alerts/AlertRuleLauncher";
 import { Eyebrow, FilterChips, Frame, Meta, StatusPill } from "@/components/ops";
+import { QueryBarFeedback } from "@/components/telemetry/QueryBarFeedback";
+import { QuerySyntaxHelp } from "@/components/telemetry/QuerySyntaxHelp";
 import { serviceColour, formatDuration } from "@/components/telemetry/TraceWaterfall";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -154,11 +156,12 @@ export default function TracesPage() {
             <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
             <Input
               className="h-8 pl-8 text-[13px]"
-              placeholder="Search span names and attributes…"
+              placeholder='Search span names… (e.g. checkout OR attributes.http.route:/api/*)'
               value={text}
               onChange={(e) => setText(e.target.value)}
             />
           </div>
+          <QuerySyntaxHelp signal="traces" compact />
 
           <Select value={service} onValueChange={(v) => { setService(v ?? ANY); setOperation(ANY); }}>
             <SelectTrigger className="h-8 w-44 text-xs">
@@ -214,6 +217,15 @@ export default function TracesPage() {
             </SelectContent>
           </Select>
         </div>
+        {(traces.isError || traces.data?.warnings) && (
+          <div className="border-b border-border px-3 py-2 sm:px-4">
+            <QueryBarFeedback
+              error={traces.error}
+              warnings={traces.isError ? undefined : traces.data?.warnings}
+              query={text.trim()}
+            />
+          </div>
+        )}
 
         <FilterChips
           options={[

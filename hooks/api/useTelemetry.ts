@@ -104,7 +104,7 @@ export function useLogSearch(input: LogSearchInput, enabled = true, opts?: { kee
   });
 }
 
-/** Bucketed counts for one search — `/logs-2` stacks three of these by severity. */
+/** Bucketed counts for one search — `/logs` → Basic stacks three of these by severity. */
 export function useLogHistogram(input: LogSearchInput & { interval: string }, enabled = true) {
   return useQuery({
     queryKey: queryKeys.telemetryLogHistogram(input),
@@ -370,6 +370,14 @@ export function useTelemetryRetention() {
   return useQuery({
     queryKey: queryKeys.telemetryRetention(),
     queryFn: () => api.telemetry.retention.get(),
+  });
+}
+
+/** docs/CLICKHOUSE.md §2.2 — which store each signal is written to and read from. */
+export function useTelemetryStore() {
+  return useQuery({
+    queryKey: queryKeys.telemetryStore(),
+    queryFn: () => api.telemetry.store.get(),
   });
 }
 

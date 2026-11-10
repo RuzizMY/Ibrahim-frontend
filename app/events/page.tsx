@@ -10,10 +10,11 @@ import { useMemo } from "react";
 
 import { DiscoverView } from "@/app/elasticsearch/discover/DiscoverView";
 import { DiscoverFrame } from "@/components/query/DiscoverFrame";
+import { QuerySyntaxHelp } from "@/components/telemetry/QuerySyntaxHelp";
 import { eventsDiscoverDriver } from "@/lib/discover-driver";
 
 export default function EventsPage() {
-  const driver = useMemo(() => eventsDiscoverDriver(), []);
+  const driver = useMemo(() => eventsDiscoverDriver({ queryHelp: <QuerySyntaxHelp signal="events" /> }), []);
   return (
     <div className="flex h-full flex-col overflow-hidden">
       {/* the explorer in window chrome — workspace / telemetry / events */}

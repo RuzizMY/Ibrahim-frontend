@@ -96,6 +96,21 @@ function CreateTeam() {
   );
 }
 
+/** The one team-role picker — the member rows and the add row both use it, so they line up. */
+function TeamRoleSelect({ value, onChange }: { value: TeamRole; onChange: (v: TeamRole) => void }) {
+  return (
+    <Select value={value} onValueChange={(v) => v && onChange(v as TeamRole)}>
+      <SelectTrigger className="h-8 w-32 text-xs">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="member">Member</SelectItem>
+        <SelectItem value="maintainer">Maintainer</SelectItem>
+      </SelectContent>
+    </Select>
+  );
+}
+
 function MembersSection({ team }: { team: TeamDetail }) {
   const isAdmin = useIsAdmin();
   const actorId = useAuthStore((s) => s.user?.id ?? null);
@@ -143,26 +158,18 @@ function MembersSection({ team }: { team: TeamDetail }) {
                   </p>
                 </div>
                 {isAdmin && !team.synced ? (
-                  <Select
+                  <TeamRoleSelect
                     value={m.teamRole}
-                    onValueChange={(v) => {
-                      if (!v || v === m.teamRole) return;
+                    onChange={(v) => {
+                      if (v === m.teamRole) return;
                       update.mutate(
-                        { teamId: team.id, userId: m.userId, teamRole: v as TeamRole },
+                        { teamId: team.id, userId: m.userId, teamRole: v },
                         { onError: (err) => toast.error(errMsg(err, "Could not change the role.")) },
                       );
                     }}
-                  >
-                    <SelectTrigger className="h-8 w-32 text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="member">Member</SelectItem>
-                      <SelectItem value="maintainer">Maintainer</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  />
                 ) : (
-                  <Pill className="w-28 justify-center py-0.5 text-[11px]">{m.teamRole}</Pill>
+                  <Pill className="w-32 justify-center py-0.5 text-[11px]">{m.teamRole}</Pill>
                 )}
                 {(editable || (self && !team.synced)) && (
                   <Button
@@ -187,7 +194,7 @@ function MembersSection({ team }: { team: TeamDetail }) {
         </ul>
       )}
       {editable && (
-        <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-border pt-3">
+        <div className="mt-3 flex flex-wrap items-end gap-3 border-t border-border px-1.5 pt-3">
           <div className="min-w-56 flex-1 space-y-1.5">
             <Label className={lbl}>Add a workspace member</Label>
             <Select value={pick} onValueChange={(v) => setPick(v ?? "")}>
@@ -204,15 +211,10 @@ function MembersSection({ team }: { team: TeamDetail }) {
             </Select>
           </div>
           {isAdmin && (
-            <Select value={role} onValueChange={(v) => setRole((v as TeamRole | null) ?? "member")}>
-              <SelectTrigger className="h-8 w-32 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="member">Member</SelectItem>
-                <SelectItem value="maintainer">Maintainer</SelectItem>
-              </SelectContent>
-            </Select>
+            <div className="space-y-1.5">
+              <Label className={lbl}>Team role</Label>
+              <TeamRoleSelect value={role} onChange={setRole} />
+            </div>
           )}
           <Button size="sm" className="h-8" onClick={handleAdd} disabled={!pick || add.isPending}>
             {add.isPending && <Loader2 className="size-3.5 animate-spin" />}

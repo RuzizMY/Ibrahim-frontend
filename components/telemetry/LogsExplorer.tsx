@@ -15,6 +15,7 @@ import { BellPlus, Radio } from "lucide-react";
 import { DiscoverView } from "@/app/elasticsearch/discover/DiscoverView";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
 import { LogDocDrawer } from "@/components/telemetry/LogDocDrawer";
+import { QuerySyntaxHelp } from "@/components/telemetry/QuerySyntaxHelp";
 import { useNodeNames } from "@/components/telemetry/LogScopeBar";
 import { AlertRuleSheetHost, type AlertTarget } from "@/components/alerts/AlertRuleLauncher";
 import { StatusDot } from "@/components/ops";
@@ -55,6 +56,7 @@ export function LogsExplorer({
         facetValueLabel: (field, value) => (field === "nodeId" ? nodeName(value) : value),
         initialFilters,
         onFiltersChange,
+        queryHelp: <QuerySyntaxHelp signal="logs" />,
         renderDoc: (doc, ctx) => <LogDocDrawer doc={doc} onAddFilter={ctx.addFilter} />,
         renderToolbar: ({ query }) => (
           <>

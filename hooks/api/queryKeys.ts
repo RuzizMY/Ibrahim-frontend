@@ -418,6 +418,7 @@ export const queryKeys = {
   telemetryDropLabels: () => wsKey("telemetry-drop-labels"),
   // DATADOG_IMPLT_2 O3 — retention per signal and direct-OTLP sampling
   telemetryRetention: () => wsKey("telemetry-retention"),
+  telemetryStore: () => wsKey("telemetry-store"),
   telemetrySampling: () => wsKey("telemetry-sampling"),
 
   // PLAN_9 N1 — assistant conversations and the workspace's model choice

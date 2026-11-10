@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, Calendar, Filter, Plus, X, Database, RefreshCw, Save, Play, Code, BarChart2, ChevronDown, ChevronLeft, ChevronRight, Trash2, Inbox, Maximize2, Minimize2 } from "lucide-react";
+import { Search, Filter, Plus, X, Database, RefreshCw, Save, Play, Code, BarChart2, ChevronDown, ChevronLeft, ChevronRight, Trash2, Inbox, Maximize2, Minimize2 } from "lucide-react";
 import { JsonViewer } from "@/components/ui/json-viewer";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useQuery } from "@tanstack/react-query";
 import { isApiError } from "@/lib/api";
+import { QueryBarFeedback } from "@/components/telemetry/QueryBarFeedback";
 import { useSavedSearches, useCreateSavedSearch, useDeleteSavedSearch } from "@/hooks/api";
 import { toast } from "@/components/api/toast";
 import { QueryState } from "@/components/api/QueryState";
@@ -26,6 +27,8 @@ import { chartGrid, chartAxis, chartTooltip, chartBar, barFill } from "@/lib/cha
 import { useLayoutStore } from "@/lib/store";
 import { useDiscoverTabs } from "@/lib/discover-tabs";
 import { FilterBar } from "@/components/query/FilterBar";
+import { TimeRangePicker } from "@/components/query/TimeRangePicker";
+import { autoInterval, isCustomRange, rangeDurationMs, rangeLabel as formatRangeLabel } from "@/lib/time-range";
 import { ResultExportButtons } from "@/components/query/ResultExportButtons";
 import { ResultGrid, type GridColumn } from "@/components/query/ResultGrid";
 import { DiscoverToolbar, ToolbarDivider, ToolbarSpacer, ToolbarCount } from "@/components/query/DiscoverToolbar";
@@ -187,8 +190,10 @@ export function DiscoverView({
   const [rangeFrom, setRangeFrom] = useState<string | null>(() =>
     driver.timeRanges ? (driver.defaultFrom ?? driver.timeRanges[0]?.from ?? null) : null,
   );
-  const rangeLabel =
-    timeRanges.find((r) => r.from === rangeFrom)?.label ?? "All time";
+  // ISO upper bound of a custom range; null = now
+  const [rangeTo, setRangeTo] = useState<string | null>(null);
+  const rangeValue = useMemo(() => ({ from: rangeFrom, to: rangeTo }), [rangeFrom, rangeTo]);
+  const rangeLabel = formatRangeLabel(rangeValue, timeRanges);
 
   // Structured column filters + sort (shared with SQL / Mongo Discover).
   const filterCtl = useQueryFilters();
@@ -252,7 +257,7 @@ export function DiscoverView({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPageOffset(0);
-  }, [debouncedQuery, appliedFilters, appliedSorts, pageSize, rangeFrom]);
+  }, [debouncedQuery, appliedFilters, appliedSorts, pageSize, rangeFrom, rangeTo]);
 
   // Real field list from the store's schema, independent of query text/filters.
   // Resolved first so the time field can be picked before search/histogram run.
@@ -271,14 +276,16 @@ export function DiscoverView({
   // (an ES index without @timestamp would otherwise throw a shard exception).
   const timeField = useMemo(() => driver.resolveTimeField(fields), [driver, fields]);
 
-  const histogramInterval = rangeFrom
-    ? (HISTOGRAM_INTERVALS[rangeFrom] ?? "5m")
-    : ALL_TIME_INTERVAL;
+  const histogramInterval = !rangeFrom
+    ? ALL_TIME_INTERVAL
+    : isCustomRange(rangeValue)
+      ? autoInterval(rangeDurationMs(rangeValue)).interval
+      : (HISTOGRAM_INTERVALS[rangeFrom] ?? "5m");
 
   /** Everything the user has expressed, before any store gets involved. */
   const discoverQuery = useMemo<DiscoverQuery>(
-    () => ({ text: debouncedQuery, filters: appliedFilters, sorts: appliedSorts, from: rangeFrom }),
-    [debouncedQuery, appliedFilters, appliedSorts, rangeFrom],
+    () => ({ text: debouncedQuery, filters: appliedFilters, sorts: appliedSorts, from: rangeFrom, to: rangeTo }),
+    [debouncedQuery, appliedFilters, appliedSorts, rangeFrom, rangeTo],
   );
 
   // Two parallel queries keyed by driver + query (+ timeField, so they refetch
@@ -367,7 +374,7 @@ export function DiscoverView({
   // checked would export documents the reader is no longer looking at.
   useEffect(() => {
     setSelectedDocs((prev) => (prev.size ? new Set() : prev));
-  }, [pageOffset, query, appliedFilters, rangeFrom]);
+  }, [pageOffset, query, appliedFilters, rangeFrom, rangeTo]);
   const chartData = useMemo<ChartPoint[]>(
     () => (histogramQuery.data ?? []).map((p) => ({ time: shortTime(p.key), hits: p.hits })),
     [histogramQuery.data],
@@ -505,7 +512,9 @@ export function DiscoverView({
         timeField: timeField ?? "@timestamp",
         // Backend only accepts a fixed relative set — "All time" has no
         // representation, so persist the widest option it allows.
-        timeRange: { type: "relative", value: rangeFrom === "now-1h" ? "1h" : rangeFrom === "now-24h" ? "24h" : rangeFrom === "now-15m" ? "15m" : "7d" },
+        timeRange: isCustomRange(rangeValue)
+          ? { type: "absolute", from: rangeFrom!, to: rangeTo ?? new Date().toISOString() }
+          : { type: "relative", value: rangeFrom === "now-1h" ? "1h" : rangeFrom === "now-24h" ? "24h" : rangeFrom === "now-15m" ? "15m" : "7d" },
       });
       toast.success(`Saved search "${name}"`);
     } catch (err) {
@@ -775,31 +784,16 @@ export function DiscoverView({
             <span className="truncate text-muted-foreground">{driver.indexLabel}</span>
           </div>
           <div className="flex items-center gap-2">
-            <DropdownMenu>
-              <DropdownMenuTrigger className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-elev-2 px-3 text-xs font-medium text-foreground cursor-pointer select-none transition-colors hover:bg-elev-3 outline-none focus-visible:ring-1 focus-visible:ring-ring">
-                <Calendar className="mr-2 size-3.5 text-fg-subtle" />
-                {rangeLabel}
-                <ChevronDown className="ml-2 size-3.5 text-fg-subtle" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuLabel>Time range</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {timeRanges.map((r) => (
-                  <DropdownMenuItem
-                    key={r.label}
-                    onClick={() => setRangeFrom(r.from)}
-                    className={r.from === rangeFrom ? "text-primary" : undefined}
-                  >
-                    {r.label}
-                  </DropdownMenuItem>
-                ))}
-                {!timeField && (
-                  <div className="px-2 py-1.5 text-xs text-fg-subtle">
-                    No time field in this index — range ignored.
-                  </div>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <TimeRangePicker
+              value={rangeValue}
+              presets={timeRanges}
+              maxDays={driver.maxRangeDays}
+              onChange={(v) => {
+                setRangeFrom(v.from);
+                setRangeTo(v.to ?? null);
+              }}
+            />
+            {!timeField && <span className="text-xs text-fg-subtle">No time field — range ignored</span>}
             {driver.renderToolbar?.({ query: discoverQuery })}
             <Button variant="ghost" size="icon-sm" onClick={refresh} title="Refresh">
               <RefreshCw className={`size-3.5 text-fg-subtle ${searchQuery.isFetching ? "animate-spin" : ""}`} />
@@ -819,6 +813,7 @@ export function DiscoverView({
                 onChange={(e) => setQuery(e.target.value)}
               />
             </div>
+            {driver.queryHelp}
 
             {/* Saved searches menu — only for stores backed by a data-source row */}
             {savedSearchSource && (
@@ -871,6 +866,13 @@ export function DiscoverView({
             </Button>
           </div>
 
+          {/* docs/CLICKHOUSE.md §9 — where the platform query bar refused, and its warnings.
+              The customer ES proxy sends neither, so this stays empty there. */}
+          <QueryBarFeedback
+            error={searchQuery.error}
+            warnings={searchQuery.isError ? undefined : searchQuery.data?.warnings}
+            query={debouncedQuery}
+          />
         </div>
 
         {/* Structured column filters + sort (shared with SQL / Mongo Discover) */}

@@ -31,6 +31,7 @@ import {
   useTelemetryDropLabels,
   useTelemetryRetention,
   useTelemetrySampling,
+  useTelemetryStore,
   useTelemetryUsage,
 } from "@/hooks/api/useTelemetry";
 import { isApiError } from "@/lib/api";
@@ -40,7 +41,10 @@ import type {
   AppliedLifecycle,
   IngestRefusalCounts,
   ResolvedTelemetryLimit,
+  TelemetryBackup,
+  TelemetryRetention,
   TelemetrySignalName,
+  TelemetryStoreSignal,
 } from "@/lib/api/endpoints/telemetry";
 import { useAuthStore } from "@/lib/auth-store";
 import { cn } from "@/lib/utils";
@@ -79,6 +83,7 @@ export function TelemetryLimitsPanel() {
     <div className="max-w-4xl space-y-3 p-3 sm:p-4">
       <UsageCard />
       <RetentionCard />
+      <StoreCard />
       <SamplingCard />
       <CardinalityCard />
       <DropRulesCard />
@@ -403,12 +408,162 @@ function RetentionCard() {
               the tier is corrected.
             </Notice>
           )}
-          <p className="text-[11px] text-fg-subtle">
-            Keeping data past these windows is an Elasticsearch snapshot to object storage, run by the operator.
-          </p>
+          {data.reachable && <LongTermStorage storage={data.storage} backup={data.backup ?? null} />}
         </Frame>
       )}
     </QueryState>
+  );
+}
+
+// ─── store (docs/CLICKHOUSE.md §9) ────────────────────────────────────────────
+
+function sinceDay(iso?: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
+}
+
+function storeLabel(row: TelemetryStoreSignal): string {
+  const since = sinceDay(row.dualSince);
+  switch (row.store) {
+    case "elasticsearch":
+      return "Elasticsearch";
+    case "dual":
+      return since ? `Elasticsearch · ClickHouse collecting since ${since}` : "Elasticsearch · ClickHouse collecting";
+    case "shadow":
+      return since ? `Elasticsearch · ClickHouse compared (collecting since ${since})` : "Elasticsearch · ClickHouse compared";
+    case "clickhouse":
+      return row.write === "dual" ? "ClickHouse · Elasticsearch still written" : "ClickHouse";
+  }
+}
+
+/** Read-only: where each signal lives while the platform moves its telemetry to ClickHouse. */
+function StoreCard() {
+  const q = useTelemetryStore();
+  const data = q.data;
+  if (!data) return null;
+  const anyClickHouse = data.signals.some((s) => s.store !== "elasticsearch");
+  return (
+    <Frame crumbs={["telemetry", "store"]}>
+      <p className="text-[13px] text-muted-foreground">
+        Where each signal is stored and read from. Set by whoever operates this deployment.
+      </p>
+      {anyClickHouse && !data.clickhouse.reachable && (
+        <Notice tone="warn">ClickHouse is not answering. Reads that use it fail until it is back.</Notice>
+      )}
+      <FrameTable>
+        <thead>
+          <tr className="border-b border-border text-left text-[11px] text-fg-subtle">
+            <th className={th}>signal</th>
+            <th className={th}>store</th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.signals.map((row) => (
+            <tr key={row.signal} className="border-b border-border last:border-b-0">
+              <td className={cn(td, "capitalize text-foreground")}>{row.signal}</td>
+              <td className={cn(td, "text-muted-foreground")}>{storeLabel(row)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </FrameTable>
+    </Frame>
+  );
+}
+
+function formatWhen(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+/** The newer of the two invocations decides the state; an older failure is history. */
+function backupState(backup: TelemetryBackup): { tone: "ok" | "info" | "error" | "neutral"; label: string } {
+  if (!backup.repository.exists) {
+    return backup.configured ? { tone: "error", label: "no repository" } : { tone: "neutral", label: "off" };
+  }
+  if (!backup.policy) return backup.configured ? { tone: "error", label: "not applied" } : { tone: "neutral", label: "off" };
+  const ok = backup.policy.lastSuccess?.at ? Date.parse(backup.policy.lastSuccess.at) : 0;
+  const bad = backup.policy.lastFailure?.at ? Date.parse(backup.policy.lastFailure.at) : 0;
+  if (bad > ok) return { tone: "error", label: "last run failed" };
+  if (!ok) return { tone: "info", label: "no run yet" };
+  return { tone: "ok", label: "backing up" };
+}
+
+/**
+ * ILM keeps live data searchable until its retention; SLM keeps a COPY in object storage
+ * past it. Both are deployment env, so this only reports what the cluster holds.
+ */
+function LongTermStorage({
+  storage,
+  backup,
+}: {
+  storage: TelemetryRetention["storage"];
+  backup: TelemetryBackup | null;
+}) {
+  const state = backup ? backupState(backup) : null;
+  const policy = backup?.policy;
+  return (
+    <div className="space-y-2 border-t border-border pt-3">
+      <div className="flex items-center justify-between gap-2">
+        <h4 className="text-[13px] font-medium text-foreground">Backup to object storage</h4>
+        {state && <StatusPill status={state.tone}>{state.label}</StatusPill>}
+      </div>
+      {!backup ? (
+        <p className="text-[12px] text-muted-foreground">This cluster exposes no snapshot API, so backup status cannot be read.</p>
+      ) : !backup.repository.exists && !backup.configured ? (
+        <p className="text-[12px] text-muted-foreground">
+          Not configured. Set <code className="font-mono text-[11px]">ES_SNAPSHOT_S3_BUCKET</code> and{" "}
+          <code className="font-mono text-[11px]">ES_SLM_SCHEDULE</code> on the API server to keep a nightly copy of
+          every signal in S3 past the windows above.
+        </p>
+      ) : (
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-[12px]">
+          <dt className="text-fg-subtle">repository</dt>
+          <dd className="text-muted-foreground">
+            {backup.repository.exists
+              ? `${backup.repository.name} · ${backup.repository.type}${backup.repository.bucket ? ` · ${backup.repository.bucket}${backup.repository.basePath ? `/${backup.repository.basePath}` : ""}` : ""}`
+              : `${backup.repository.name} — not registered (check the API server log)`}
+          </dd>
+          {policy && (
+            <>
+              <dt className="text-fg-subtle">schedule</dt>
+              <dd className="text-muted-foreground">
+                <code className="font-mono text-[11px]">{policy.schedule}</code> (UTC) · next {formatWhen(policy.nextAt)}
+              </dd>
+              <dt className="text-fg-subtle">kept for</dt>
+              <dd className="tabular-nums text-muted-foreground">
+                {formatRetention(policy.expireAfter)}
+                {policy.maxCount ? `, at most ${policy.maxCount} snapshots` : ""}
+              </dd>
+              <dt className="text-fg-subtle">last success</dt>
+              <dd className="tabular-nums text-muted-foreground">
+                {policy.lastSuccess ? formatWhen(policy.lastSuccess.at) : "none yet"} · {policy.taken} taken
+                {policy.failed ? `, ${policy.failed} failed` : ""}
+              </dd>
+            </>
+          )}
+        </dl>
+      )}
+      {policy?.lastFailure && state?.tone === "error" && (
+        <Notice tone="error">
+          {policy.lastFailure.snapshot} failed {formatWhen(policy.lastFailure.at)}
+          {policy.lastFailure.reason ? `: ${policy.lastFailure.reason}` : ""}
+        </Notice>
+      )}
+      {storage?.enabled && (
+        <p className="text-[11px] text-fg-subtle">
+          Live data tiers: {storage.warmAfter ? `warm after ${formatRetention(storage.warmAfter)}` : "no warm phase"}
+          {storage.coldAfter
+            ? `, then searchable from ${storage.snapshotRepo} after ${formatRetention(storage.coldAfter)} (Enterprise licence)`
+            : ""}
+          . Retention above runs on ILM while tiers are on.
+        </p>
+      )}
+      <p className="text-[11px] text-fg-subtle">
+        A snapshot is a copy, not a searchable index — reading data past its window means restoring it into the cluster.
+      </p>
+    </div>
   );
 }
 

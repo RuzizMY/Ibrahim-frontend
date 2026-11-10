@@ -66,6 +66,18 @@ const URL_FACETS = [
   { param: "level", field: "severity" },
 ] as const;
 
+/**
+ * Which `/logs` tab a URL opens on. `?mode=advanced` names it; a deep link carrying
+ * explorer facets (`?service=` · `?node=` · `?app=` …) was written for the explorer,
+ * so it opens there too. Anything else is Basic.
+ */
+export function readLogsMode(): "basic" | "advanced" {
+  if (typeof window === "undefined") return "basic";
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("mode") === "advanced") return "advanced";
+  return URL_FACETS.some(({ param }) => params.has(param)) ? "advanced" : "basic";
+}
+
 export function readLogsFilters(): FilterCond[] {
   if (typeof window === "undefined") return [];
   const params = new URLSearchParams(window.location.search);
@@ -77,7 +89,8 @@ export function readLogsFilters(): FilterCond[] {
 
 /** The `/logs` URL for the facet selections in effect; other filters stay out of the URL. */
 export function logsHrefForFilters(filters: FilterCond[]): string {
-  const params = new URLSearchParams();
+  // only the Advanced tab keeps its facets in the URL, so the link reopens on it
+  const params = new URLSearchParams({ mode: "advanced" });
   for (const { param, field } of URL_FACETS) {
     const f = filters.find((x) => x.column === field && x.op === "in" && x.value.trim());
     if (f) params.set(param, f.value);
