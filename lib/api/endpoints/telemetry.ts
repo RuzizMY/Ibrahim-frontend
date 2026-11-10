@@ -170,6 +170,11 @@ export interface LogSearchResult {
   timedOut?: boolean;
   /** some shards could not answer (timeout included) — what is shown is not everything (O7) */
   partial?: boolean;
+  /**
+   * docs/CLICKHOUSE.md §5 — `contains_unindexed:<field>` (a contains search scans) and
+   * `iql_fallback:<reason>` (lint mode answered a query IQL refuses). Absent when empty.
+   */
+  warnings?: string[];
 }
 
 /** O7 — "has anything arrived since `from`". Cheap at any window: it stops at the first match. */
@@ -330,7 +335,7 @@ const logs = {
 const traces = {
   arrival: (body: ArrivalInput) => post<{ received: boolean }>("/telemetry/traces/arrival", { body }),
   search: (body: TraceSearchInput) =>
-    post<{ items: TraceSummary[]; total: number }>("/telemetry/traces/search", { body }),
+    post<{ items: TraceSummary[]; total: number; warnings?: string[] }>("/telemetry/traces/search", { body }),
   get: (traceId: string) => get<AssembledTrace>(`/telemetry/traces/${traceId}`),
   logs: (traceId: string, params?: { spanId?: string; limit?: number }) =>
     get<{ items: LogHit[]; total: number }>(`/telemetry/traces/${traceId}/logs`, { query: params }),
@@ -537,6 +542,27 @@ export interface TelemetryRetention {
   tiers: Array<{ tier: string; stream: string; applied: AppliedLifecycle }>;
   /** where THIS workspace's logs are written */
   logs: { tier: string | null; tierUnknown: boolean; stream: string; configured: string | null };
+  /** warm/cold ILM phases as configured (cold = searchable snapshot, Enterprise licence) */
+  storage?: { enabled: boolean; warmAfter: string | null; coldAfter: string | null; snapshotRepo: string | null };
+  /** SLM backup into object storage, as the cluster reports it; null = unreachable or no snapshot API */
+  backup?: TelemetryBackup | null;
+}
+
+export interface TelemetryBackup {
+  repository: { name: string; exists: boolean; type: string | null; bucket: string | null; basePath: string | null };
+  /** a schedule is set in env — distinct from `policy`, which is what the cluster holds */
+  configured: boolean;
+  policy: {
+    id: string;
+    schedule: string;
+    expireAfter: string | null;
+    maxCount: number | null;
+    lastSuccess: { snapshot: string; at: string | null } | null;
+    lastFailure: { snapshot: string; at: string | null; reason: string | null } | null;
+    nextAt: string | null;
+    taken: number;
+    failed: number;
+  } | null;
 }
 
 export interface TelemetrySampling {
@@ -549,6 +575,32 @@ export interface TelemetrySampling {
 
 const retention = {
   get: () => get<TelemetryRetention>("/telemetry/retention"),
+};
+
+// ---- docs/CLICKHOUSE.md C4 — which store holds each signal -----------------------------------
+
+export type TelemetryWriteMode = "es" | "dual" | "clickhouse";
+export type TelemetryReadMode = "es" | "shadow" | "clickhouse";
+
+export interface TelemetryStoreSignal {
+  signal: RetentionSignal;
+  write: TelemetryWriteMode;
+  read: TelemetryReadMode;
+  /** one word for the pair: es only · written to both · ES served + ClickHouse compared · ClickHouse */
+  store: "elasticsearch" | "dual" | "shadow" | "clickhouse";
+  /** when ClickHouse started receiving this signal; absent while it is ES-only */
+  dualSince?: string;
+  /** when reads switched to ClickHouse; present only while read is `clickhouse` (§7.5's 7-day wait) */
+  readSince?: string;
+}
+
+export interface TelemetryStore {
+  signals: TelemetryStoreSignal[];
+  clickhouse: { configured: boolean; reachable: boolean };
+}
+
+const store = {
+  get: () => get<TelemetryStore>("/telemetry/store"),
 };
 
 /** PUT is admin only; `null` removes the policy */
@@ -578,5 +630,6 @@ export const telemetry = {
   cardinality,
   dropLabels,
   retention,
+  store,
   sampling,
 };
