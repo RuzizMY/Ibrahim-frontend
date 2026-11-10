@@ -35,8 +35,10 @@ export interface DiscoverQuery {
   text: string;
   filters: FilterCond[];
   sorts: SortCond[];
-  /** relative anchor (`now-1h`), or null for "all time" */
+  /** relative anchor (`now-1h`) or an ISO instant (custom range), or null for "all time" */
   from: string | null;
+  /** ISO upper bound of a custom range; absent / null = now */
+  to?: string | null;
 }
 
 export interface DiscoverPaging {
@@ -62,6 +64,11 @@ export interface DiscoverDriver {
   sourceLabel: string;
   indexLabel: string;
   searchPlaceholder: string;
+  /**
+   * docs/CLICKHOUSE.md §9 — the "?" beside the query bar: the store's query syntax. Platform
+   * telemetry only; the customer explorer keeps Elasticsearch's own query_string.
+   */
+  queryHelp?: ReactNode;
 
   fields(): Promise<FieldDef[]>;
   /**
@@ -74,7 +81,7 @@ export interface DiscoverDriver {
     query: DiscoverQuery,
     paging: DiscoverPaging,
     ctx: { fields: FieldDef[]; timeField: string | null },
-  ): Promise<{ docs: DiscoverDoc[]; total: number }>;
+  ): Promise<{ docs: DiscoverDoc[]; total: number; warnings?: string[] }>;
 
   histogram(
     query: DiscoverQuery,
@@ -122,6 +129,8 @@ export interface DiscoverDriver {
   timeRanges?: Array<{ label: string; from: string }>;
   /** the range a fresh tab opens on; defaults to the first of `timeRanges` */
   defaultFrom?: string;
+  /** the widest custom range the store answers (O7's ceiling); omitted = unbounded */
+  maxRangeDays?: number;
 }
 
 /** Logs and traces: the plane refuses wider than 7 days by default. */
@@ -204,7 +213,9 @@ export function esDiscoverDriver(opts: EsDriverOptions): DiscoverDriver {
   };
 
   const timeRangeOf = (query: DiscoverQuery, timeField: string | null) =>
-    timeField ? { field: timeField, ...(query.from ? { from: query.from } : {}) } : undefined;
+    timeField
+      ? { field: timeField, ...(query.from ? { from: query.from } : {}), ...(query.to ? { to: query.to } : {}) }
+      : undefined;
 
   return {
     id: `es:${sourceId}:${index}`,
@@ -281,7 +292,11 @@ function toTelemetryFilters(filters: FilterCond[]): TelemetryFilter[] {
  * would quietly answer only the last day. The filter still rides along, so a strict
  * `gt`/`lt` keeps its exclusive edge.
  */
-function telemetryWindow(filters: FilterCond[], from: string | null | undefined): { from?: string; to?: string } {
+function telemetryWindow(
+  filters: FilterCond[],
+  from: string | null | undefined,
+  to?: string | null,
+): { from?: string; to?: string } {
   let lower: string | undefined;
   let upper: string | undefined;
   for (const f of usableFilters(filters)) {
@@ -291,7 +306,7 @@ function telemetryWindow(filters: FilterCond[], from: string | null | undefined)
   }
   return {
     ...(lower ? { from: lower } : from ? { from } : {}),
-    ...(upper ? { to: upper } : {}),
+    ...(upper ? { to: upper } : to ? { to } : {}),
   };
 }
 
@@ -299,7 +314,7 @@ const toTelemetryInput = (query: DiscoverQuery): LogSearchInput => ({
   q: query.text.trim() || undefined,
   filters: toTelemetryFilters(query.filters),
   sorts: usableSorts(query.sorts).map((s) => ({ field: s.column, direction: s.dir })),
-  ...telemetryWindow(query.filters, query.from),
+  ...telemetryWindow(query.filters, query.from, query.to),
 });
 
 export interface TelemetryDriverOptions {
@@ -312,6 +327,7 @@ export interface TelemetryDriverOptions {
   facetValueLabel?: DiscoverDriver["facetValueLabel"];
   initialFilters?: DiscoverDriver["initialFilters"];
   onFiltersChange?: DiscoverDriver["onFiltersChange"];
+  queryHelp?: DiscoverDriver["queryHelp"];
 }
 
 /** Friendly headings for the log facet axes the plane returns (`FACET_FIELDS` server-side). */
@@ -339,6 +355,7 @@ export function telemetryDiscoverDriver(opts: TelemetryDriverOptions = {}): Disc
     sourceLabel: "Platform telemetry",
     indexLabel: opts.scopeLabel ?? "logs",
     searchPlaceholder: 'Search... (e.g. severity:ERROR AND "connection refused")',
+    queryHelp: opts.queryHelp,
     renderDoc: opts.renderDoc,
     renderToolbar: opts.renderToolbar,
     liveDocs: opts.liveDocs,
@@ -348,6 +365,7 @@ export function telemetryDiscoverDriver(opts: TelemetryDriverOptions = {}): Disc
     onFiltersChange: opts.onFiltersChange,
     timeRanges: TELEMETRY_TIME_RANGES,
     defaultFrom: "now-24h",
+    maxRangeDays: 7,
 
     fields: async () =>
       (await api.telemetry.logs.fields()).items.map((f) => ({
@@ -366,6 +384,7 @@ export function telemetryDiscoverDriver(opts: TelemetryDriverOptions = {}): Disc
       return {
         docs: res.items.map((h) => ({ id: h.id, index: "", source: h.source })),
         total: res.total,
+        warnings: res.warnings,
       };
     },
 
@@ -388,14 +407,16 @@ export function telemetryDiscoverDriver(opts: TelemetryDriverOptions = {}): Disc
  * structured input and the same UI as `/logs` (D7: a driver, not a fork); the query bar
  * searches kind / resourceType / resourceId / actor, so `kind:node.*` finds every agent event.
  */
-export function eventsDiscoverDriver(): DiscoverDriver {
+export function eventsDiscoverDriver(opts: { queryHelp?: ReactNode } = {}): DiscoverDriver {
   return {
     id: "telemetry:events",
     sourceLabel: "Platform events",
     indexLabel: "events",
     searchPlaceholder: 'Search... (e.g. kind:node.* OR kind:"alert.incident_failed")',
+    queryHelp: opts.queryHelp,
     timeRanges: EVENT_TIME_RANGES,
     defaultFrom: "now-24h",
+    maxRangeDays: 90,
 
     fields: async () =>
       (await api.telemetry.events.fields()).items.map((f) => ({
@@ -411,7 +432,11 @@ export function eventsDiscoverDriver(): DiscoverDriver {
         offset: paging.offset,
         limit: paging.limit,
       });
-      return { docs: res.items.map((h) => ({ id: h.id, index: "", source: h.source })), total: res.total };
+      return {
+        docs: res.items.map((h) => ({ id: h.id, index: "", source: h.source })),
+        total: res.total,
+        warnings: res.warnings,
+      };
     },
 
     histogram: async (query, interval) => {
