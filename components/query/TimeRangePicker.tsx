@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   addDays,
   addMonths,
+  differenceInCalendarDays,
   endOfMonth,
   format,
   isAfter,
@@ -179,7 +180,8 @@ export function TimeRangePicker({ value, onChange, presets, maxDays, align = "en
           <div className="flex shrink-0 flex-row flex-wrap gap-1 border-b border-border p-2 sm:w-40 sm:flex-col sm:flex-nowrap sm:border-r sm:border-b-0">
             <span className="hidden px-2 pt-1 pb-1.5 text-xs text-muted-foreground sm:block">Quick ranges</span>
             {presets.map((p) => {
-              const active = !custom && p.from === value.from;
+              // picking a custom range takes the selection off the preset, even before Apply
+              const active = !custom && !start && p.from === value.from;
               return (
                 <button
                   key={p.label}
@@ -244,6 +246,12 @@ export function TimeRangePicker({ value, onChange, presets, maxDays, align = "en
               ))}
               {days.map((d) => {
                 const future = isAfter(d, today);
+                // with a start picked and no end yet, an end past the store's ceiling could
+                // never apply — grey it out instead of letting the reader find out at Apply.
+                // maxDays - 1 because a picked end day runs to 23:59:59.
+                const pastLimit = Boolean(
+                  maxDays && start && !end && differenceInCalendarDays(d, start) > maxDays - 1,
+                );
                 const isStart = start && isSameDay(d, start);
                 const isEnd = previewEnd && isSameDay(d, previewEnd);
                 const edge = isStart || isEnd;
@@ -252,7 +260,8 @@ export function TimeRangePicker({ value, onChange, presets, maxDays, align = "en
                   <button
                     key={d.toISOString()}
                     type="button"
-                    disabled={future}
+                    disabled={future || pastLimit}
+                    title={pastLimit ? `At most ${maxDays} days` : undefined}
                     data-today={isSameDay(d, today) || undefined}
                     onClick={() => pick(d)}
                     onMouseEnter={() => setHover(d)}
@@ -301,9 +310,9 @@ export function TimeRangePicker({ value, onChange, presets, maxDays, align = "en
                 : tooWide
                   ? `At most ${maxDays} days.`
                   : !start
-                    ? "Pick a start day, then an end day. Your local time."
+                    ? `Pick a start day, then an end day. Your local time.${maxDays ? ` At most ${maxDays} days.` : ""}`
                     : !end
-                      ? "Pick an end day — or apply for this one day."
+                      ? `Pick an end day${maxDays ? ` (up to ${maxDays} days)` : ""} — or apply for this one day.`
                       : `Your local time.${maxDays ? ` At most ${maxDays} days.` : ""}`}
             </p>
 
