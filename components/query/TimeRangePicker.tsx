@@ -59,6 +59,7 @@ const timeOf = (d: Date) => format(d, "HH:mm:ss");
 export function TimeRangePicker({ value, onChange, presets, maxDays, align = "end", className }: Props) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const calendarRef = useRef<HTMLDivElement>(null);
   const custom = isCustomRange(value);
 
   // draft state for the custom range
@@ -197,19 +198,28 @@ export function TimeRangePicker({ value, onChange, presets, maxDays, align = "en
                 </button>
               );
             })}
-            <div
+            <button
+              type="button"
+              onClick={() => {
+                // the calendar IS the custom range — send the reader there (it sits below on
+                // a phone) and start them on today, the day a custom range most often ends
+                calendarRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+                calendarRef.current?.querySelector<HTMLButtonElement>("button[data-today]")?.focus();
+              }}
               className={cn(
-                "flex h-7 items-center justify-between gap-2 rounded px-2 text-xs",
-                custom ? "bg-elev-3 font-medium text-foreground" : "text-muted-foreground",
+                "flex h-7 items-center justify-between gap-2 rounded px-2 text-left text-xs transition-colors",
+                custom || start
+                  ? "bg-elev-3 font-medium text-foreground"
+                  : "text-muted-foreground hover:bg-muted/40 hover:text-foreground",
               )}
             >
               Custom range
-              {custom && <Check className="hidden size-3.5 sm:block" />}
-            </div>
+              {custom ? <Check className="hidden size-3.5 sm:block" /> : <ChevronRight className="hidden size-3.5 sm:block" />}
+            </button>
           </div>
 
           {/* calendar */}
-          <div className="min-w-0 flex-1 space-y-3 p-3">
+          <div ref={calendarRef} className="min-w-0 flex-1 space-y-3 p-3">
             <div className="flex items-center justify-between">
               <Button variant="ghost" size="icon-sm" aria-label="Previous month" onClick={() => setMonth((m) => addMonths(m, -1))}>
                 <ChevronLeft className="size-3.5" />
@@ -243,6 +253,7 @@ export function TimeRangePicker({ value, onChange, presets, maxDays, align = "en
                     key={d.toISOString()}
                     type="button"
                     disabled={future}
+                    data-today={isSameDay(d, today) || undefined}
                     onClick={() => pick(d)}
                     onMouseEnter={() => setHover(d)}
                     className={cn(
