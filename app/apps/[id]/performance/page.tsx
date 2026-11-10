@@ -1,6 +1,6 @@
 "use client";
 
-// docs/APPS.md "Protect & test → Performance" — the load tests that watch this
+// docs/APPS.md "Security & testing → Performance" — the load tests that watch this
 // application, their latest runs against the baseline, and which release each
 // run exercised (from the timeline's time correlation). Running one stays on the
 // test page, where the target approval and production guard live.

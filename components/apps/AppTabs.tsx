@@ -15,9 +15,9 @@
 // a group is just which tab lights up when you are on one of its pages.
 //
 // docs/APPS.md — Apps is the service home, so the groups follow the questions
-// a person brings to a service: is it OK (Operate), what shipped (Deliver), is it
-// safe and fast (Protect & test), where does it run (Runtime), how is it set up
-// (Configure). Every pre-existing route keeps its segment; the new ones —
+// a person brings to a service: is it OK (Monitoring), what shipped (Deploys), is it
+// safe and fast (Security & testing), where does it run (Hosting), how is it set up
+// (Settings). Every pre-existing route keeps its segment; the new ones —
 // timeline, security, performance, kubernetes, cloud, edge, relations — are views
 // of the specialist modules already scoped to this application.
 
@@ -36,7 +36,7 @@ interface TabGroup {
 const GROUPS: TabGroup[] = [
   { label: "Overview", segments: [{ segment: "", label: "Overview" }] },
   {
-    label: "Operate",
+    label: "Monitoring",
     segments: [
       { segment: "metrics", label: "Health" },
       { segment: "logs", label: "Logs & traces" },
@@ -44,7 +44,7 @@ const GROUPS: TabGroup[] = [
     ],
   },
   {
-    label: "Deliver",
+    label: "Deploys",
     // PLAN_11 §7/§22 — what CAN be deployed, next to what HAS been; docs/CI.md —
     // how it is configured, next to how it has been behaving
     segments: [
@@ -56,14 +56,14 @@ const GROUPS: TabGroup[] = [
     ],
   },
   {
-    label: "Protect & test",
+    label: "Security & testing",
     segments: [
       { segment: "security", label: "Security" },
       { segment: "performance", label: "Performance" },
     ],
   },
   {
-    label: "Runtime",
+    label: "Hosting",
     segments: [
       { segment: "kubernetes", label: "Kubernetes" },
       { segment: "cloud", label: "Cloud" },
@@ -71,7 +71,7 @@ const GROUPS: TabGroup[] = [
     ],
   },
   {
-    label: "Configure",
+    label: "Settings",
     segments: [
       { segment: "domains", label: "Domains" },
       { segment: "environment", label: "Environments" },

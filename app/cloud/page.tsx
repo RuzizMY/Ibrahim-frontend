@@ -162,7 +162,7 @@ export default function CloudPage() {
         <TabsContent value="architecture">
           <Frame
             crumbs={[workspaceSlug, "cloud", "architecture"]}
-            className="flex h-[calc(100vh-14rem)] min-h-[28rem] flex-col"
+            className="flex h-[calc(100dvh-5rem)] min-h-[36rem] flex-col"
             bodyClassName="flex min-h-0 flex-1 flex-col space-y-0 p-0 sm:p-0"
           >
             <TopologyCanvas

@@ -1,6 +1,6 @@
 "use client";
 
-// docs/APPS.md "Protect & test → Security" — app-level posture in one place: what
+// docs/APPS.md "Security & testing → Security" — app-level posture in one place: what
 // the build scans found in the release that is live, and the open findings on the
 // security targets made from this environment. Managing a finding stays on
 // /security; this page is scoped so nobody searches for the application there.
