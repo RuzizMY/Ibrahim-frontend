@@ -51,6 +51,7 @@ import { toast } from "@/components/api/toast";
 import { RunPlacement } from "@/components/apps/RunPlacement";
 import {
   NewAppVariables,
+  mergeExampleVars,
   filledVars,
   invalidVarKey,
   variablesSummary,
@@ -229,6 +230,8 @@ export default function NewApplicationPage() {
     setJavaVersion(d.javaVersion ?? "");
     setPythonVersion(d.pythonVersion ?? "");
     setHealthPath(d.healthPath ?? "");
+    // the names the repo's .env.example lists — never its values
+    setVars((prev) => mergeExampleVars(prev, d.envExample, !!repo));
     if (!d.rootDir) setRepoPackages({ repo, items: d.packages ?? [] });
     if (!kindTouched && d.kind) setKind(d.kind);
     // R5 §9 — the kind and the detected test suite decide where the pipeline
@@ -1284,7 +1287,7 @@ export default function NewApplicationPage() {
               </Reveal>
 
               <Reveal summary={variablesSummary(vars)} action="Add">
-                <NewAppVariables value={vars} onChange={setVars} canBuild={!skippedSource && !!repo} />
+                <NewAppVariables value={vars} onChange={setVars} canBuild={!skippedSource && !!repo} example={detection?.envExample} />
               </Reveal>
             </div>
           </Frame>

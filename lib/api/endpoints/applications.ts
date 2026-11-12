@@ -70,6 +70,11 @@ export interface AppDetected {
   pythonVersion?: string | null;
   /** a health endpoint the manifest proves the application serves */
   healthPath?: string | null;
+  /**
+   * Variable NAMES listed by the repository's `.env.example` (or `.env.sample` ·
+   * `.env.template` · `.env.dist`) in the root directory — never a value.
+   */
+  envExample?: EnvExample | null;
   monorepo?: boolean;
   monorepoPackages?: string[];
   monorepoNote?: string | null;
@@ -308,6 +313,14 @@ export interface CreateApplicationInput {
 
 /** Where a variable is needed: the running app, the build (a build secret), or both. */
 export type AppVarScope = "runtime" | "build" | "both";
+
+export interface EnvExample {
+  /** relative to the application's root directory */
+  file: string;
+  /** `secret` — the name reads like a credential */
+  keys: { key: string; secret: boolean }[];
+  truncated: boolean;
+}
 
 export interface CreateAppVar {
   key: string;

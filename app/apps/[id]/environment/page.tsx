@@ -165,6 +165,7 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
                 className="py-8"
               >
                 <EnvVarEditor
+                  key={environment.id}
                   appId={id}
                   environment={environment}
                   vars={varsQuery.data?.items ?? []}

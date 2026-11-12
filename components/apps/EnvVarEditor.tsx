@@ -22,7 +22,7 @@
 //     offers the deploy rather than pretending it already happened.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Eye, EyeOff, FileUp, KeyRound, Loader2, Plus, Rocket, Save, Trash2 } from "lucide-react";
+import { AlertCircle, Check, Eye, EyeOff, FileUp, KeyRound, Loader2, Plus, Rocket, Save, Trash2 } from "lucide-react";
 import { EmptyState } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -155,6 +155,37 @@ function planSave(changed: Draft[], canBuild: boolean): Plan {
   return plan;
 }
 
+/**
+ * A row as the server now holds it, after a successful Save. Applied locally
+ * because the refetch does not always change what the list was loaded from (a
+ * build secret re-set under the same key lists exactly as before), and waiting
+ * on it left every saved row looking unsaved.
+ */
+function committed(d: Draft, canBuild: boolean): Draft {
+  if (!d.touched || !d.key.trim()) return d;
+  const key = d.key.trim();
+  const scope = canBuild ? d.scope : "runtime";
+  const runtime = scope !== "build";
+  const build = scope !== "runtime";
+  const isSecret = runtime ? d.isSecret : true;
+  return {
+    ...d,
+    key,
+    originalKey: key,
+    scope,
+    isSecret,
+    inRuntime: runtime,
+    inBuild: build,
+    // a secret is never shown again once written — the same rule as a reload
+    value: isSecret ? "" : d.value,
+    valueHidden: isSecret,
+    origValue: isSecret ? "" : d.value,
+    origSecret: runtime ? d.isSecret : false,
+    touched: false,
+    scopeTouched: true,
+  };
+}
+
 const touchesRuntime = (p: Plan) => p.put.length > 0 || p.deleteRuntime.length > 0;
 
 export function EnvVarEditor({
@@ -185,6 +216,8 @@ export function EnvVarEditor({
   const [importing, setImporting] = useState(false);
   const [importScope, setImportScope] = useState<ImportScope>("auto");
   const [saving, setSaving] = useState(false);
+  /** the last Save landed and nothing has been edited since — the button says so */
+  const [justSaved, setJustSaved] = useState(false);
   // read by the re-seed effect: a refetch landing mid-save must not wipe the draft
   const savingRef = useRef(false);
   /** row awaiting a production delete confirmation */
@@ -214,8 +247,10 @@ export function EnvVarEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature]);
 
-  const update = (index: number, patch: Partial<Draft>) =>
+  const update = (index: number, patch: Partial<Draft>) => {
+    setJustSaved(false);
     setDrafts((prev) => prev.map((d, i) => (i === index ? { ...d, ...patch, touched: true } : d)));
+  };
 
   /**
    * An import lands in the DRAFT, not on the server: the imported rows arrive
@@ -225,6 +260,7 @@ export function EnvVarEditor({
    * rather than added twice.
    */
   const applyImport = (imported: ImportedVar[]) => {
+    setJustSaved(false);
     setDrafts((prev) => {
       const next = [...prev];
       for (const v of imported) {
@@ -292,6 +328,9 @@ export function EnvVarEditor({
       }
       if (plan.setBuild.length > 0) done.push(`${plan.setBuild.length} for the build`);
       setConfirming(false);
+      setDrafts((prev) => prev.map((d) => committed(d, canBuild)));
+      setReveal({});
+      setJustSaved(true);
       toast.success(
         `Saved${done.length ? ` — ${done.join(", ")}` : ""}${
           pendingDeploy || plan.setBuild.length > 0 ? ". Deploy to apply" : ""
@@ -459,7 +498,8 @@ export function EnvVarEditor({
         <Button
           variant="outline"
           size="sm"
-          onClick={() =>
+          onClick={() => {
+            setJustSaved(false);
             setDrafts((prev) => [
               ...prev,
               {
@@ -476,8 +516,8 @@ export function EnvVarEditor({
                 touched: true,
                 scopeTouched: false,
               },
-            ])
-          }
+            ]);
+          }}
         >
           <Plus className="h-3.5 w-3.5" />
           Add variable
@@ -486,13 +526,20 @@ export function EnvVarEditor({
           <FileUp className="h-3.5 w-3.5" />
           Import file
         </Button>
-        <Button size="sm" disabled={changed.length === 0 || busy} onClick={submit}>
-          {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-          Save{" "}
-          {changed.length > 0 && (
-            <span className="rounded-full bg-background/15 px-1.5 text-[11px] tabular-nums">{changed.length}</span>
-          )}
-        </Button>
+        {justSaved && changed.length === 0 ? (
+          <span className="inline-flex h-8 items-center gap-1.5 px-2 text-xs text-ok">
+            <Check className="h-3.5 w-3.5" />
+            Saved
+          </span>
+        ) : (
+          <Button size="sm" disabled={changed.length === 0 || busy} onClick={submit}>
+            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+            {saving ? "Saving…" : "Save"}
+            {changed.length > 0 && !saving && (
+              <span className="rounded-full bg-background/15 px-1.5 text-[11px] tabular-nums">{changed.length}</span>
+            )}
+          </Button>
+        )}
         {needsConfirmation(environment) && touchesRuntime(plan) && (
           <span className="text-[11px] text-fg-subtle">This is production — you will be asked to confirm.</span>
         )}

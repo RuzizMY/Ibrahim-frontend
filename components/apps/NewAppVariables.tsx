@@ -17,7 +17,7 @@ import { Eye, EyeOff, FileUp, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ConfigImportDialog, type ImportedVar } from "@/components/apps/ConfigImportDialog";
-import type { CreateAppVar } from "@/lib/api/endpoints/applications";
+import type { CreateAppVar, EnvExample } from "@/lib/api/endpoints/applications";
 import {
   ImportScopePicker,
   VarScopeToggle,
@@ -30,6 +30,32 @@ import { cn } from "@/lib/utils";
 export interface WizardVar extends CreateAppVar {
   /** the scope was picked by hand, so typing a key no longer moves it */
   scopeTouched?: boolean;
+  /** listed from the repository's example file — left empty, it is not created */
+  fromExample?: boolean;
+}
+
+/** An example row nobody filled in: a name the repo mentions, not a value somebody chose. */
+const unfilledExample = (v: WizardVar) => v.fromExample && v.value === "";
+
+/**
+ * Lay a detection's example keys over the wizard's rows. Rows somebody typed or
+ * filled in are kept as they are; example rows still empty from an EARLIER
+ * detect (another root directory) are dropped, since they named another folder.
+ */
+export function mergeExampleVars(vars: WizardVar[], example: EnvExample | null | undefined, canBuild: boolean): WizardVar[] {
+  const kept = vars.filter((v) => !unfilledExample(v));
+  if (!example) return kept;
+  const have = new Set(kept.map((v) => v.key.trim()));
+  const added: WizardVar[] = example.keys
+    .filter((k) => !have.has(k.key))
+    .map((k) => ({
+      key: k.key,
+      value: "",
+      isSecret: k.secret,
+      scope: suggestedScope(k.key, canBuild),
+      fromExample: true,
+    }));
+  return [...kept, ...added];
 }
 
 const KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -37,7 +63,7 @@ const KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 /** Rows worth sending: a key was typed. */
 export const filledVars = (vars: WizardVar[]): CreateAppVar[] =>
   vars
-    .filter((v) => v.key.trim().length > 0)
+    .filter((v) => v.key.trim().length > 0 && !unfilledExample(v))
     .map((v) => ({ key: v.key.trim(), value: v.value, isSecret: v.isSecret, scope: v.scope }));
 
 export const invalidVarKey = (vars: WizardVar[]): string | null =>
@@ -45,19 +71,25 @@ export const invalidVarKey = (vars: WizardVar[]): string | null =>
 
 export function variablesSummary(vars: WizardVar[]): string {
   const filled = filledVars(vars);
-  if (filled.length === 0) return "Variables: none yet — add them now or later";
+  const waiting = vars.filter(unfilledExample).length;
+  const ask = waiting > 0 ? ` · ${waiting} from the example file still need a value` : "";
+  if (filled.length === 0)
+    return waiting > 0 ? `Variables: ${waiting} listed by the example file need a value` : "Variables: none yet — add them now or later";
   const build = filled.filter((v) => v.scope !== "runtime").length;
   const runtime = filled.filter((v) => v.scope !== "build").length;
-  return `Variables: ${filled.length} — ${runtime} for the running app, ${build} for the build`;
+  return `Variables: ${filled.length} — ${runtime} for the running app, ${build} for the build${ask}`;
 }
 
 export function NewAppVariables({
   value,
   onChange,
   canBuild,
+  example,
 }: {
   value: WizardVar[];
   onChange: (next: WizardVar[]) => void;
+  /** what detection read from the repository's example file, for the note above the rows */
+  example?: EnvExample | null;
   /** false when no repository is connected: there is no build to give a secret to */
   canBuild: boolean;
 }) {
@@ -92,6 +124,13 @@ export function NewAppVariables({
         build secrets for the pipeline. You can change either later under Settings → Variables & environments.
         {!canBuild && " No repository is connected, so there is no build — everything here is runtime."}
       </p>
+      {example && value.some((v) => v.fromExample) && (
+        <p className="rounded-md bg-info/10 px-2.5 py-2 text-xs text-info">
+          Listed from <span className="font-mono">{example.file}</span> in the repository — names only, its values are
+          never read. Fill in what this app needs; a row left empty is not created.
+          {example.truncated && " The file lists more than 200 names, so only the first 200 are shown."}
+        </p>
+      )}
 
       <div className="space-y-2">
         {value.map((row, index) => {
@@ -116,7 +155,7 @@ export function NewAppVariables({
               <Input
                 value={row.value}
                 type={secret && !shown ? "password" : "text"}
-                placeholder="value"
+                placeholder={row.fromExample ? "value — leave empty to skip" : "value"}
                 className="min-w-40 flex-1 font-mono text-xs"
                 onChange={(e) => update(index, { value: e.target.value })}
               />
