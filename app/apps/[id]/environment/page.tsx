@@ -6,7 +6,7 @@
 // the branch that deploys into it, and the promotion path from the environment
 // before it. Everything destructive on production asks for its name first.
 
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRightLeft, Layers, Loader2, Plus, Save, ShieldCheck, Trash2 } from "lucide-react";
 import { EmptyState, FilterChips, Frame, StatusDot } from "@/components/ops";
@@ -32,6 +32,7 @@ import {
   useUpdateApplication,
 } from "@/hooks/api/useApplications";
 import { useDeployService, useDeployTargets } from "@/hooks/api/useDeployments";
+import { useProjectSecrets } from "@/hooks/api/usePipelines";
 import { AgentScriptApproval } from "@/components/deployments/panels";
 import { isApiError } from "@/lib/api";
 import type {
@@ -66,6 +67,10 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
     null;
   const environment = environments.find((e) => e.id === selectedEnvId) ?? null;
   const varsQuery = useAppVars(id, selectedEnvId);
+  // build secrets belong to the pipeline, so an image-only app has none
+  const projectId = appQuery.data?.projectId ?? null;
+  const secretsQuery = useProjectSecrets(projectId);
+  const buildKeys = useMemo(() => (secretsQuery.data?.items ?? []).map((s) => s.key), [secretsQuery.data]);
 
   const deploy = (onStarted?: () => void) => {
     if (!environment) return;
@@ -139,29 +144,32 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
               <div>
                 <p className="text-xs font-medium text-foreground">Variables and secrets</p>
                 <p className="mt-0.5 text-[13px] text-muted-foreground">
-                  Configuration {environment.name} runs with. Secrets are stored in the vault and never shown again.
+                  Configuration {environment.name} runs with and builds with. Secrets are stored in the vault and
+                  never shown again.
                 </p>
                 <p className="mt-1 text-xs text-fg-subtle">
                   {!appQuery.data?.serviceId && "Not deployed yet — what you save here is applied on the first deploy. "}
-                  These reach the running application only. A value the build itself needs (an npm token, anything
-                  inlined like NEXT_PUBLIC_*) is a{" "}
-                  <Link href={`/apps/${id}/settings`} className="text-primary hover:underline">
-                    build secret
-                  </Link>
-                  .
+                  {projectId
+                    ? `Runtime values reach ${environment.name}'s running app. Build values (an npm token, anything inlined like NEXT_PUBLIC_*) are build secrets, shared by every environment. Both does each.`
+                    : "This application deploys an image, so there is no build — every value here is for the running app."}
                 </p>
               </div>
               <QueryState
-                isLoading={varsQuery.isLoading}
-                isError={varsQuery.isError}
-                error={varsQuery.error}
-                onRetry={() => varsQuery.refetch()}
+                isLoading={varsQuery.isLoading || secretsQuery.isLoading}
+                isError={varsQuery.isError || secretsQuery.isError}
+                error={varsQuery.error ?? secretsQuery.error}
+                onRetry={() => {
+                  void varsQuery.refetch();
+                  if (projectId) void secretsQuery.refetch();
+                }}
                 className="py-8"
               >
                 <EnvVarEditor
                   appId={id}
                   environment={environment}
                   vars={varsQuery.data?.items ?? []}
+                  projectId={projectId}
+                  buildKeys={buildKeys}
                   pendingRestart={varsQuery.data?.pendingRestart ?? false}
                   onDeploy={deploy}
                   deploying={deployM.isPending}

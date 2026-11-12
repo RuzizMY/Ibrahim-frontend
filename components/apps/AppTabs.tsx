@@ -74,7 +74,7 @@ const GROUPS: TabGroup[] = [
     label: "Settings",
     segments: [
       { segment: "domains", label: "Domains" },
-      { segment: "environment", label: "Environments" },
+      { segment: "environment", label: "Variables & environments" },
       { segment: "scaling", label: "Scaling" },
       { segment: "relations", label: "Relationships" },
       { segment: "settings", label: "Build & repo" },

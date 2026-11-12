@@ -17,7 +17,14 @@ import { Eye, EyeOff, FileUp, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ConfigImportDialog, type ImportedVar } from "@/components/apps/ConfigImportDialog";
-import type { AppVarScope, CreateAppVar } from "@/lib/api/endpoints/applications";
+import type { CreateAppVar } from "@/lib/api/endpoints/applications";
+import {
+  ImportScopePicker,
+  VarScopeToggle,
+  importedScope,
+  suggestedScope,
+  type ImportScope,
+} from "@/components/apps/var-scope";
 import { cn } from "@/lib/utils";
 
 export interface WizardVar extends CreateAppVar {
@@ -26,26 +33,6 @@ export interface WizardVar extends CreateAppVar {
 }
 
 const KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
-
-/** Prefixes a bundler inlines at build time — the value must exist during the build too. */
-const BUILD_INLINED = /^(NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|REACT_APP_|PUBLIC_|GATSBY_|EXPO_PUBLIC_)/;
-
-const suggestedScope = (key: string, canBuild: boolean): AppVarScope =>
-  canBuild && BUILD_INLINED.test(key) ? "both" : "runtime";
-
-const SCOPES: { id: AppVarScope; label: string; title: string }[] = [
-  { id: "runtime", label: "Runtime", title: "Given to the running application, in every environment" },
-  { id: "build", label: "Build", title: "A build secret — available while the pipeline builds, not to the running app" },
-  { id: "both", label: "Both", title: "Needed while building and while running, e.g. NEXT_PUBLIC_* values" },
-];
-
-/** "auto" keeps the per-key prefix rule; the rest apply one scope to every imported row. */
-type ImportScope = "auto" | AppVarScope;
-
-const IMPORT_SCOPES: { id: ImportScope; label: string; title: string }[] = [
-  { id: "auto", label: "By name", title: "NEXT_PUBLIC_*, VITE_* and similar go to both; everything else to runtime" },
-  ...SCOPES,
-];
 
 /** Rows worth sending: a key was typed. */
 export const filledVars = (vars: WizardVar[]): CreateAppVar[] =>
@@ -85,11 +72,12 @@ export function NewAppVariables({
     const next = [...value];
     for (const v of imported) {
       const at = next.findIndex((d) => d.key.trim() === v.key);
-      const row: WizardVar =
-        importScope === "auto" || !canBuild
-          ? { ...v, scope: suggestedScope(v.key, canBuild) }
-          : // picked for the whole file, so it counts as chosen by hand
-            { ...v, scope: importScope, scopeTouched: true };
+      const row: WizardVar = {
+        ...v,
+        scope: importedScope(importScope, v.key, canBuild),
+        // picked for the whole file, so it counts as chosen by hand
+        scopeTouched: importScope !== "auto" && canBuild,
+      };
       if (at >= 0) next[at] = row;
       else next.push(row);
     }
@@ -101,7 +89,7 @@ export function NewAppVariables({
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
         Runtime values go to the running application in every environment created here. Build values become
-        build secrets for the pipeline. You can change either later under Settings.
+        build secrets for the pipeline. You can change either later under Settings → Variables & environments.
         {!canBuild && " No repository is connected, so there is no build — everything here is runtime."}
       </p>
 
@@ -132,25 +120,11 @@ export function NewAppVariables({
                 className="min-w-40 flex-1 font-mono text-xs"
                 onChange={(e) => update(index, { value: e.target.value })}
               />
-              <div className="flex overflow-hidden rounded-md border border-border">
-                {SCOPES.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    title={s.title}
-                    disabled={!canBuild && s.id !== "runtime"}
-                    onClick={() => update(index, { scope: s.id, scopeTouched: true })}
-                    className={cn(
-                      "px-2 py-1 text-[11px] transition-colors disabled:cursor-not-allowed disabled:opacity-40",
-                      row.scope === s.id
-                        ? "bg-elev-3 text-foreground"
-                        : "text-fg-subtle hover:text-foreground",
-                    )}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-              </div>
+              <VarScopeToggle
+                value={row.scope}
+                canBuild={canBuild}
+                onChange={(scope) => update(index, { scope, scopeTouched: true })}
+              />
               <Button
                 variant={secret ? "outline" : "ghost"}
                 size="xs"
@@ -214,38 +188,7 @@ export function NewAppVariables({
         onImport={applyImport}
         existingKeys={value.map((v) => v.key.trim()).filter(Boolean)}
         destination="the new application"
-        extra={
-          canBuild && (
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-muted-foreground">Use these for</span>
-              <div className="flex overflow-hidden rounded-md border border-border">
-                {IMPORT_SCOPES.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    title={s.title}
-                    onClick={() => setImportScope(s.id)}
-                    className={cn(
-                      "px-2 py-1 text-[11px] transition-colors",
-                      importScope === s.id ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
-                    )}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-              </div>
-              <span className="text-fg-subtle">
-                {importScope === "build"
-                  ? "Build secrets only — the running app will not see them."
-                  : importScope === "both"
-                    ? "Given to the build and to the running app."
-                    : importScope === "runtime"
-                      ? "The running app only."
-                      : "Each row can still be changed after import."}
-              </span>
-            </div>
-          )
-        }
+        extra={canBuild && <ImportScopePicker value={importScope} onChange={setImportScope} />}
       />
     </div>
   );

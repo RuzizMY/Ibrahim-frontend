@@ -9,11 +9,11 @@
 // Runtime environment variables are per-environment and stay under Environment;
 // what lives here is what the *builder* needs, not what the process reads.
 
-import { use, useEffect, useMemo, useState, type ReactNode } from "react";
+import { use, useEffect, useState, type ReactNode } from "react";
 import { ObjectAccess } from "@/components/teams/ObjectAccess";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, GitBranch, KeyRound, Loader2, Plus, Save, Trash2, TriangleAlert,
-  FileUp,
+ 
 } from "lucide-react";
 import { EmptyState, Frame } from "@/components/ops";
 import { Button } from "@/components/ui/button";
@@ -39,7 +39,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ConfigImportDialog, type ImportedVar } from "@/components/apps/ConfigImportDialog";
 import { AdvancedSection } from "@/components/apps/AdvancedSection";
 import { StaticAssetsCard } from "@/components/apps/StaticAssetsCard";
 import { HostJobsCard, OidcIssuerCard } from "@/components/apps/HostJobsCard";
@@ -50,10 +49,7 @@ import { useApplication, useDeleteApplication, useUpdateApplication } from "@/ho
 import { AppPowerCard } from "@/components/apps/AppPowerCard";
 import {
   useDeleteProject,
-  useDeleteProjectSecret,
   useProject,
-  useProjectSecrets,
-  useSetProjectSecret,
   useUpdateProject,
 } from "@/hooks/api/usePipelines";
 import type { BranchRule } from "@/lib/api/endpoints/pipelines";
@@ -444,7 +440,18 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
                 </Frame>
               )}
 
-              <BuildSecrets projectId={projectId} appName={app?.name ?? "application"} />
+              {/* build secrets live beside the runtime variables now — one list, a
+                  Runtime · Build · Both choice per row */}
+              <Frame crumbs={[app?.name ?? "application", "settings", "build secrets"]}>
+                <SectionTitle title="Build secrets" icon={<KeyRound />}>
+                  Edited with the rest of the application&apos;s variables: pick <b>Build</b> or <b>Both</b> on a row.
+                </SectionTitle>
+                <div>
+                  <Button variant="outline" size="sm" nativeButton={false} render={<Link href={`/apps/${id}/environment`} />}>
+                    Open variables
+                  </Button>
+                </div>
+              </Frame>
 
               {/* docs/CI_GAPS.md B6 — one environment per pull request */}
               {app && <PreviewsCard appId={app.id} appName={app.name} projectId={projectId} />}
@@ -596,165 +603,5 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
         </DialogContent>
       </Dialog>
     </div>
-  );
-}
-
-// ─── Build secrets ────────────────────────────────────────────────────────────
-
-function BuildSecrets({ projectId, appName }: { projectId: string; appName: string }) {
-  const secretsQ = useProjectSecrets(projectId);
-  const setM = useSetProjectSecret();
-  const delM = useDeleteProjectSecret();
-  const [key, setKey] = useState("");
-  const [value, setValue] = useState("");
-  const [importing, setImporting] = useState(false);
-  const [importCount, setImportCount] = useState(0);
-
-  // The vault lists `{ id, key }` rows; only the name is ever shown.
-  const keys = useMemo(() => (secretsQ.data?.items ?? []).map((s) => s.key), [secretsQ.data]);
-
-  /**
-   * A build secret has no draft state — each one is its own PUT — so an import
-   * writes them one at a time and reports what actually landed. Sequential on
-   * purpose: a partial failure then names the key it stopped on, instead of
-   * leaving a dozen parallel writes in an unknown order.
-   */
-  const importSecrets = async (vars: ImportedVar[]) => {
-    setImportCount(vars.length);
-    let saved = 0;
-    try {
-      for (const v of vars) {
-        await setM.mutateAsync({ id: projectId, key: v.key, value: v.value });
-        saved++;
-      }
-      toast.success(`${saved} build secret${saved === 1 ? "" : "s"} saved`);
-    } catch (err) {
-      toast.error(
-        `${isApiError(err) ? err.message : "Import failed"} — ${saved} of ${vars.length} saved`,
-      );
-    } finally {
-      setImportCount(0);
-      setImporting(false);
-    }
-  };
-
-  const add = () => {
-    if (!key.trim() || !value) return;
-    setM.mutate(
-      { id: projectId, key: key.trim(), value },
-      {
-        onSuccess: () => {
-          setKey("");
-          setValue("");
-          toast.success("Secret saved");
-        },
-        onError: (err) => toast.error(isApiError(err) ? err.message : "Could not save the secret"),
-      },
-    );
-  };
-
-  return (
-    <Frame
-      crumbs={[appName, "settings", "build secrets"]}
-      right={
-        keys.length > 0 ? (
-          <span className="tabular-nums text-[11px] text-fg-subtle">
-            {keys.length} {keys.length === 1 ? "secret" : "secrets"}
-          </span>
-        ) : undefined
-      }
-    >
-      <SectionTitle title="Build secrets" icon={<KeyRound />}>
-        Available to the build only — registry credentials, private package tokens. Values never come back out.
-        Anything the running app needs belongs under Environment.
-      </SectionTitle>
-      <QueryState
-        isLoading={secretsQ.isLoading}
-        isError={secretsQ.isError}
-        error={secretsQ.error}
-        isEmpty={keys.length === 0}
-        emptyIcon={KeyRound}
-        emptyTitle="No build secrets"
-        onRetry={() => secretsQ.refetch()}
-      >
-        <ul className="divide-y divide-border rounded-lg border border-border bg-elev-2">
-          {keys.map((k) => (
-            <li key={k} className="flex h-9 items-center gap-3 px-3 text-xs transition-colors hover:bg-elev-3">
-              <span className="flex-1 truncate text-foreground">{k}</span>
-              <span className="text-fg-subtle">••••••••</span>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7 text-fg-subtle hover:text-error"
-                disabled={delM.isPending}
-                onClick={() =>
-                  delM.mutate(
-                    { id: projectId, key: k },
-                    {
-                      onSuccess: () => toast.success("Secret removed"),
-                      onError: (err) => toast.error(isApiError(err) ? err.message : "Delete failed"),
-                    },
-                  )
-                }
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </QueryState>
-
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="min-w-40 flex-1 space-y-1.5">
-          <Label className={lbl}>Key</Label>
-          <Input
-            value={key}
-            placeholder="NPM_TOKEN"
-            className="h-8 font-mono text-xs"
-            onChange={(e) => setKey(e.target.value)}
-          />
-        </div>
-        <div className="min-w-40 flex-1 space-y-1.5">
-          <Label className={lbl}>Value</Label>
-          <Input
-            value={value}
-            type="password"
-            className="h-8 font-mono text-xs"
-            onChange={(e) => setValue(e.target.value)}
-          />
-        </div>
-        <Button size="sm" className="h-8" disabled={!key.trim() || !value || setM.isPending} onClick={add}>
-          {setM.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-          Add
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8"
-          disabled={importCount > 0}
-          onClick={() => setImporting(true)}
-        >
-          {importCount > 0 ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <FileUp className="h-3.5 w-3.5" />
-          )}
-          Import file
-        </Button>
-      </div>
-
-      {/* Same reader as the Environment tab. Everything imported here is a
-          secret by definition — the toggle is off, not hidden, so nobody
-          thinks a plain build variable is possible and wonders where it went. */}
-      <ConfigImportDialog
-        open={importing}
-        onOpenChange={setImporting}
-        onImport={(vars) => void importSecrets(vars)}
-        existingKeys={keys}
-        alwaysSecret
-        destination="the build"
-        pending={importCount > 0}
-      />
-    </Frame>
   );
 }
