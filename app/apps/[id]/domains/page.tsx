@@ -52,8 +52,8 @@ import {
   useVerifyAppDomain,
 } from "@/hooks/api/useApplications";
 import { isApiError } from "@/lib/api";
-import type { AcmeState, AppDomain, DomainStatus, RouteStep } from "@/lib/api/endpoints/applications";
-import { ChangeDomain, domainAddress, parseDomainAddress } from "@/components/apps/AppDomainsCard";
+import type { AcmeState, AppDomain, AppEnvSlot, DomainStatus, RouteStep } from "@/lib/api/endpoints/applications";
+import { ChangeDomain, domainAddress, domainEnvironment, parseDomainAddress } from "@/components/apps/AppDomainsCard";
 import { cn } from "@/lib/utils";
 
 const STATUS_META: Record<DomainStatus, { label: string; status: Status }> = {
@@ -121,7 +121,7 @@ export default function ApplicationDomainsPage({ params }: { params: Promise<{ i
         >
           <div className="space-y-3">
             {items.map((domain) => (
-              <DomainRow key={domain.id} appId={id} domain={domain} />
+              <DomainRow key={domain.id} appId={id} domain={domain} environments={appQuery.data?.environments ?? []} />
             ))}
           </div>
         </QueryState>
@@ -368,7 +368,16 @@ function AddRouteCard({
 const STEP_ORDER: RouteStep["name"][] = ["dns", "ingress", "service", "app"];
 const STEP_LABEL: Record<RouteStep["name"], string> = { dns: "DNS", ingress: "Ingress", service: "Service", app: "App" };
 
-function DomainRow({ appId, domain }: { appId: string; domain: AppDomain }) {
+function DomainRow({
+  appId,
+  domain,
+  environments,
+}: {
+  appId: string;
+  domain: AppDomain;
+  environments: { id: string; name: string; slot: AppEnvSlot }[];
+}) {
+  const env = domainEnvironment(domain, environments);
   const [copied, setCopied] = useState(false);
   const verify = useVerifyAppDomain();
   const remove = useDeleteAppDomain();
@@ -407,6 +416,11 @@ function DomainRow({ appId, domain }: { appId: string; domain: AppDomain }) {
           >
             {address}
           </a>
+          {env && (
+            <Pill className="text-[11px]" title={`Serves the ${env.name} environment`}>
+              {env.name}
+            </Pill>
+          )}
           <StatusPill status={status.status}>{status.label}</StatusPill>
           <StatusPill status={ssl.status} className="gap-1">
             <ShieldCheck className="size-3" />
@@ -525,7 +539,7 @@ function DomainRow({ appId, domain }: { appId: string; domain: AppDomain }) {
       <Meta
         parts={[
           <>
-            route to <span className="text-muted-foreground">{domain.environmentId ? "selected environment" : "production"}</span>
+            route to <span className="text-muted-foreground">{env?.name ?? "production"}</span>
           </>,
           domain.target && (
             <>

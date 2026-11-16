@@ -114,6 +114,42 @@ const CUSTOM_PATTERN = "__pattern__";
 
 export const isGlob = (pattern: string): boolean => /[*?[\]{}]/.test(pattern);
 
+/** `release/*` → one path segment, `**` → any depth, `?` → one character. */
+function globToRegExp(pattern: string): RegExp {
+  let out = "";
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i];
+    if (c === "*" && pattern[i + 1] === "*") {
+      out += ".*";
+      i++;
+    } else if (c === "*") out += "[^/]*";
+    else if (c === "?") out += "[^/]";
+    else out += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp(`^${out}$`);
+}
+
+/**
+ * The environment a branch deploys to, by the same order the server derives
+ * branch rules in (`branch-sync.ts`): an exact branch first, so `release/*` on
+ * one environment cannot swallow `release/2` named by another; then globs, in
+ * environment order. null when no environment names the branch.
+ */
+export function environmentForBranch<E extends { branchPattern: string; order?: number }>(
+  environments: E[],
+  branch: string,
+): E | null {
+  const sorted = [...environments].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const exact = sorted.find((e) => e.branchPattern.trim() === branch);
+  if (exact) return exact;
+  return (
+    sorted.find((e) => {
+      const p = e.branchPattern.trim();
+      return !!p && isGlob(p) && globToRegExp(p).test(branch);
+    }) ?? null
+  );
+}
+
 /**
  * A branch rule's pattern is a GLOB (`release/*`), so the provider's branch list
  * is a dropdown with a "Pattern…" escape hatch rather than the only allowed

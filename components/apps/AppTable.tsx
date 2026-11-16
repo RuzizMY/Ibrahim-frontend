@@ -69,7 +69,18 @@ const KIND_LABEL: Record<AppKind, string> = {
 };
 
 const branchOf = (app: Application) => app.repo?.defaultBranch ?? app.environments?.[0]?.branchPattern ?? null;
-const envOf = (app: Application) => app.lastEnvironment ?? app.environments?.slice(-1)[0]?.slot ?? null;
+const ENV_ORDER = ["production", "staging", "development", "preview"];
+const envRank = (env: string) => {
+  const i = ENV_ORDER.indexOf(env);
+  return i === -1 ? ENV_ORDER.length : i;
+};
+/** Every environment serving a healthy release, production first. */
+const liveOf = (app: Application) =>
+  [...(app.liveEnvironments ?? [])].sort(
+    (a, b) => envRank(a.environment) - envRank(b.environment) || a.environment.localeCompare(b.environment),
+  );
+const envOf = (app: Application) =>
+  liveOf(app)[0]?.environment ?? app.lastEnvironment ?? app.environments?.slice(-1)[0]?.slot ?? null;
 const sourceOf = (app: Application) =>
   app.config?.image ? `${app.config.image}:${app.config.imageTag ?? "latest"}` : (app.repo?.repo ?? null);
 
@@ -157,7 +168,7 @@ function AppRow({ app, onDelete }: { app: Application; onDelete?: (app: Applicat
         />
       </td>
       <td>
-        <EnvChip env={envOf(app)} />
+        <EnvCell app={app} />
       </td>
       <td>
         <TwoLine
@@ -197,5 +208,29 @@ function AppRow({ app, onDelete }: { app: Application; onDelete?: (app: Applicat
         )}
       </td>
     </tr>
+  );
+}
+
+/**
+ * Every environment that is running, not only the one deployed last: a staging
+ * deploy leaves production serving. An environment whose newest attempt is still
+ * going (or failed) keeps its live chip — the previous release is what answers.
+ */
+function EnvCell({ app }: { app: Application }) {
+  const live = liveOf(app);
+  if (live.length === 0) return <EnvChip env={envOf(app)} />;
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      {live.map((env) => (
+        <span
+          key={env.environment}
+          title={`${env.environment} serving ${env.version} (${env.commitSha.slice(0, 7)}) since ${new Date(
+            env.deployedAt,
+          ).toLocaleString()}`}
+        >
+          <EnvChip env={env.environment} />
+        </span>
+      ))}
+    </div>
   );
 }

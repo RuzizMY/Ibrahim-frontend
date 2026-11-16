@@ -43,7 +43,8 @@ import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
 import { AppTabs } from "@/components/apps/AppTabs";
-import { BranchPicker, DEFAULT_BRANCH, isGlob } from "@/components/apps/BranchPicker";
+import { BranchPicker, DEFAULT_BRANCH, environmentForBranch, isGlob } from "@/components/apps/BranchPicker";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CommitLine } from "@/components/apps/CommitLine";
 import { ApprovalBanner } from "@/components/apps/ApprovalBanner";
 import { LatestChanges } from "@/components/apps/LatestChanges";
@@ -82,6 +83,9 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
   // which is what makes the server's own default (the project's default branch)
   // reachable from the picker instead of being shadowed by it.
   const [branch, setBranch] = useState<string>(DEFAULT_BRANCH);
+  // which environment the header's Deploy button ships to; production until picked,
+  // and moved by the branch picker when an environment names the chosen branch
+  const [deployEnvId, setDeployEnvId] = useState<string | undefined>(undefined);
   // which environment "Latest changes" lists and deploys into; production until picked
   const [changesEnvId, setChangesEnvId] = useState<string | undefined>(undefined);
   const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
@@ -123,7 +127,25 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
   // whose production environment has none can only fail. Saying so here beats a
   // `target_required` toast on a button that looked ready.
   const environments = app?.environments ?? [];
-  const deployEnvironment = environments.find((e) => e.slot === "production") ?? environments[0] ?? null;
+  const deployEnvironment =
+    environments.find((e) => e.id === deployEnvId) ??
+    environments.find((e) => e.slot === "production") ??
+    environments[0] ??
+    null;
+  // picking a branch an environment deploys (staging → Staging) moves the button
+  // to that environment; a branch nobody names leaves the choice where it was
+  const pickBranch = (next: string) => {
+    setBranch(next);
+    if (next === DEFAULT_BRANCH) return;
+    const match = environmentForBranch(environments, next);
+    if (match) setDeployEnvId(match.id);
+  };
+  // picking an environment builds ITS branch — a branch chosen for another
+  // environment would otherwise ride along into this one
+  const pickEnvironment = (next: string) => {
+    setDeployEnvId(next);
+    setBranch(DEFAULT_BRANCH);
+  };
   // what Deploy builds when no branch is picked: the environment's own branch,
   // or the repository default when that is a glob (the server's same fallback)
   const envBranch =
@@ -215,14 +237,38 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                     defaultBranch={deployBranch}
                     defaultSuffix={envBranch && deployEnvironment ? deployEnvironment.name : "default"}
                     value={branch}
-                    onChange={setBranch}
+                    onChange={pickBranch}
                     disabled={busy}
                   />
                 )}
+                {environments.length > 1 && deployEnvironment && (
+                  <Select
+                    value={deployEnvironment.id}
+                    disabled={busy}
+                    onValueChange={(v) => v && pickEnvironment(v)}
+                  >
+                    <SelectTrigger size="sm" className="h-8 w-auto min-w-32 text-xs" aria-label="Environment to deploy to">
+                      <SelectValue>{deployEnvironment.name}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {environments.map((env) => (
+                        <SelectItem key={env.id} value={env.id}>
+                          {env.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
                 {/* The one brand CTA on this screen. */}
-                <Button size="sm" className="cta" disabled={busy || needsTarget} onClick={() => deploy()}>
+                <Button
+                  size="sm"
+                  className="cta"
+                  disabled={busy || needsTarget}
+                  onClick={() => deploy(deployEnvironment?.id)}
+                >
                   {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Rocket className="size-3.5" />}
-                  {app.status === "never_deployed" ? "Deploy" : "Redeploy"}
+                  {live.has(deployEnvironment?.slot ?? "") ? "Redeploy" : "Deploy"}
+                  {environments.length > 1 && deployEnvironment ? ` to ${deployEnvironment.name}` : ""}
                 </Button>
               </div>
             </div>
@@ -389,7 +435,7 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
 
             {/* the address people reach it on — shown and changeable here, with
                 DNS records and SSL one hop away on the Domains tab */}
-            <AppDomainsCard appId={app.id} provisioned={!!app.serviceId} />
+            <AppDomainsCard appId={app.id} provisioned={!!app.serviceId} environments={environments} />
 
             {/* Environments */}
             <Frame

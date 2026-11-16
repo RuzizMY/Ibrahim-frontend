@@ -16,13 +16,28 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Check, Globe, Loader2, Pencil, Plus, X } from "lucide-react";
-import { StatusPill, Widget, type Status } from "@/components/ops";
+import { Pill, StatusPill, Widget, type Status } from "@/components/ops";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/api/toast";
 import { useAppDomains, useCreateAppDomain, useDeleteAppDomain } from "@/hooks/api/useApplications";
 import { isApiError } from "@/lib/api";
-import type { AppDomain, DomainStatus } from "@/lib/api/endpoints/applications";
+import type { AppDomain, AppEnvironment, DomainStatus } from "@/lib/api/endpoints/applications";
+
+type EnvRef = Pick<AppEnvironment, "id" | "name" | "slot">;
+
+/**
+ * The environment a domain serves. A domain with no environment routes to
+ * production on the server, so that is what it is called here too.
+ */
+export function domainEnvironment(domain: Pick<AppDomain, "environmentId">, environments: EnvRef[]): EnvRef | null {
+  return (
+    (domain.environmentId ? environments.find((e) => e.id === domain.environmentId) : undefined) ??
+    environments.find((e) => e.slot === "production") ??
+    null
+  );
+}
 
 const STATUS_META: Record<DomainStatus, { label: string; status: Status }> = {
   active: { label: "live", status: "ok" },
@@ -143,11 +158,27 @@ export function ChangeDomain({ appId, domain }: { appId: string; domain: AppDoma
   );
 }
 
-export function AppDomainsCard({ appId, provisioned }: { appId: string; provisioned: boolean }) {
+export function AppDomainsCard({
+  appId,
+  provisioned,
+  environments = [],
+}: {
+  appId: string;
+  provisioned: boolean;
+  environments?: EnvRef[];
+}) {
   const query = useAppDomains(appId);
   const create = useCreateAppDomain();
   const [adding, setAdding] = useState<string | null>(null);
-  const items = query.data?.items ?? [];
+  const production = environments.find((e) => e.slot === "production") ?? environments[0];
+  const [addEnvId, setAddEnvId] = useState<string>("");
+  const addEnv = environments.find((e) => e.id === addEnvId) ?? production;
+  // group by environment so "which hostname is staging" is read, not inferred
+  const items = [...(query.data?.items ?? [])].sort((a, b) => {
+    const ea = environments.findIndex((e) => e.id === domainEnvironment(a, environments)?.id);
+    const eb = environments.findIndex((e) => e.id === domainEnvironment(b, environments)?.id);
+    return ea - eb;
+  });
 
   const add = () => {
     const address = parseDomainAddress(adding ?? "");
@@ -155,7 +186,11 @@ export function AppDomainsCard({ appId, provisioned }: { appId: string; provisio
     create.mutate(
       {
         id: appId,
-        body: { domain: address.host, ...(address.pathPrefix ? { pathPrefix: address.pathPrefix } : {}) },
+        body: {
+          domain: address.host,
+          ...(address.pathPrefix ? { pathPrefix: address.pathPrefix } : {}),
+          ...(addEnv ? { environmentId: addEnv.id } : {}),
+        },
       },
       {
         onSuccess: (created) => {
@@ -180,6 +215,7 @@ export function AppDomainsCard({ appId, provisioned }: { appId: string; provisio
       <div className="space-y-2">
         {items.map((domain) => {
           const status = STATUS_META[domain.status];
+          const env = domainEnvironment(domain, environments);
           return (
             <div key={domain.id} className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -191,6 +227,11 @@ export function AppDomainsCard({ appId, provisioned }: { appId: string; provisio
                 >
                   {domainAddress(domain)}
                 </a>
+                {env && environments.length > 1 && (
+                  <Pill className="px-1.5 py-0 text-[11px]" title={`Serves the ${env.name} environment`}>
+                    {env.name}
+                  </Pill>
+                )}
                 <StatusPill status={status.status}>{status.label}</StatusPill>
               </div>
               <ChangeDomain appId={appId} domain={domain} />
@@ -225,6 +266,20 @@ export function AppDomainsCard({ appId, provisioned }: { appId: string; provisio
                   if (e.key === "Escape") setAdding(null);
                 }}
               />
+              {environments.length > 1 && addEnv && (
+                <Select value={addEnv.id} onValueChange={(v) => setAddEnvId(v ?? "")}>
+                  <SelectTrigger size="sm" className="h-7 w-auto min-w-28 text-xs" aria-label="Environment this domain serves">
+                    <SelectValue>{addEnv.name}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {environments.map((e) => (
+                      <SelectItem key={e.id} value={e.id}>
+                        {e.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
               <Button size="xs" disabled={create.isPending || !parseDomainAddress(adding).valid} onClick={add}>
                 {create.isPending ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}
                 Add

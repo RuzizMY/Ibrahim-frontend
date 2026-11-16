@@ -182,6 +182,14 @@ export interface RuntimeCatalog {
   byTarget: Record<string, AppRuntime[]>;
 }
 
+export interface AppLiveEnvironment {
+  environment: Environment;
+  deploymentId: string;
+  version: string;
+  commitSha: string;
+  deployedAt: string;
+}
+
 export interface AppEnvironment {
   id: string;
   appId: string;
@@ -251,6 +259,12 @@ export interface Application {
   version: string | null;
   commitSha: string | null;
   lastEnvironment: Environment | null;
+  /**
+   * What each environment is serving: its newest HEALTHY deployment. A staging
+   * deploy does not stop production, so the newest attempt alone is not the answer.
+   * Absent on servers older than this field.
+   */
+  liveEnvironments?: AppLiveEnvironment[];
   labels: string[];
   archivedAt: string | null;
   createdBy: string | null;
