@@ -1,43 +1,17 @@
 "use client";
 
-// Fleet Agents — the node registry and agent enrollment.
+// Fleet Agents — the node registry. Adding anything goes through the one Connect
+// wizard (components/telemetry/AddDataWizard.tsx).
 // Cloud spend lives at /cost; Kubernetes lives at /kubernetes.
 
 import { useMemo, useState } from "react";
 import { TeamFilter } from "@/components/teams/TeamFilter";
 import Link from "next/link";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Cpu,
-  HardDrive,
-  MemoryStick,
-  Copy,
-  Loader2,
-  Plus,
-  RefreshCw,
-  Search,
-  Server,
-  ShieldCheck,
-  TerminalSquare,
-} from "lucide-react";
+import { Cpu, HardDrive, MemoryStick, Plus, RefreshCw, Search, Server } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 import { QueryState } from "@/components/api/QueryState";
 import {
@@ -54,15 +28,12 @@ import {
   type Status,
   type StatusCell,
 } from "@/components/ops";
-import { toast } from "@/components/api/toast";
 import { AgentUpdates } from "@/components/infra/AgentUpdates";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AddDataWizard } from "@/components/telemetry/AddDataWizard";
 import { FleetTokens } from "@/components/telemetry/FleetTokens";
-import { api, isApiError } from "@/lib/api";
-import { API_BASE } from "@/lib/api/config";
-import type { CreateNodeInput, InfraNode } from "@/lib/api/endpoints/infra";
-import { useCreateInfraNode, useInfraNodes } from "@/hooks/api/useInfra";
+import type { InfraNode } from "@/lib/api/endpoints/infra";
+import { useInfraNodes } from "@/hooks/api/useInfra";
 import { nodeStatus, relativeTime } from "@/lib/infra-format";
 import { cn } from "@/lib/utils";
 
@@ -106,7 +77,6 @@ function NodesTab() {
   // docs/TEAMS.md §8 — by owning team, filtered server-side
   const [ownerTeam, setOwnerTeam] = useState<string | undefined>(undefined);
   const nodesQuery = useInfraNodes(ownerTeam ? { team: ownerTeam } : undefined);
-  const [enrollOpen, setEnrollOpen] = useState(false);
   const [addDataOpen, setAddDataOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -204,16 +174,16 @@ function NodesTab() {
             >
               <RefreshCw className={cn("size-3.5", nodesQuery.isFetching && "animate-spin")} />
             </Button>
-            {/* PLAN_7 T6: the guided path — pick Linux / Docker / Kubernetes / Direct
-                OTLP and end on a live "receiving" indicator. "Enroll node" stays for the
-                registry case: recording a host with its cloud metadata, no install yet. */}
-            <Button variant="outline" size="sm" onClick={() => setEnrollOpen(true)}>
-              Enroll node
-            </Button>
-            {/* The one brand CTA on this screen — teal via `cta`. */}
-            <Button size="sm" className="cta" onClick={() => setAddDataOpen(true)}>
+            {/* One front door: servers, Docker hosts, clusters and apps (this replaced the
+                separate "Enroll node" dialog — the same agent was behind both). */}
+            <Button
+              size="sm"
+              className="cta"
+              title="Connect a server, a Docker host, a Kubernetes cluster or an application"
+              onClick={() => setAddDataOpen(true)}
+            >
               <Plus className="size-3.5" />
-              Add data
+              Connect
             </Button>
           </div>
         </div>
@@ -282,7 +252,6 @@ function NodesTab() {
         </div>
       </div>
 
-      <EnrollNodeDialog open={enrollOpen} onOpenChange={setEnrollOpen} />
       {/* Renders nothing until this workspace has minted one. A token baked into an
           image outlives whoever baked it, so revoking has to be reachable from the
           node list rather than only from the wizard that created it. */}
@@ -463,345 +432,6 @@ function NodeCard({ node }: { node: InfraNode }) {
         </div>
       </GlowCard>
     </Link>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Enroll node dialog
-// ---------------------------------------------------------------------------
-
-const NODE_PROVIDERS = [
-  { value: "aws", label: "AWS (EC2)" },
-  { value: "gcp", label: "Google Cloud (GCE)" },
-  { value: "azure", label: "Azure (VM)" },
-  { value: "digitalocean", label: "DigitalOcean (Droplet)" },
-  { value: "linode", label: "Linode / Akamai" },
-  { value: "hetzner", label: "Hetzner" },
-  { value: "vultr", label: "Vultr" },
-  { value: "onprem", label: "On-prem / Bare metal" },
-  { value: "other", label: "Other" },
-];
-
-// The agent reads /proc for host metrics and the docker socket for containers,
-// so only Linux is runnable today (PLAN_2 §6.1: run-powershell unimplemented).
-const NODE_OS = [
-  { value: "linux", label: "Linux (Ubuntu, Debian, RHEL, Alpine…)", supported: true },
-  { value: "windows", label: "Windows Server", supported: false },
-  { value: "macos", label: "macOS", supported: false },
-];
-
-/** Agent flags the client may opt into on the host — everything is deny-by-default. */
-const AGENT_CAPABILITIES = [
-  {
-    flag: "--allow-terminal",
-    what: "Browser terminal (pty over the agent socket)",
-  },
-  {
-    flag: "--allow-script",
-    what: "run-script remediation action",
-  },
-  {
-    flag: "--allowed-paths /var/www:/etc/nginx",
-    what: "File browser + transfer, limited to these path prefixes",
-  },
-];
-
-function EnrollNodeDialog({
-  open,
-  onOpenChange,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const createNode = useCreateInfraNode();
-  const [name, setName] = useState("");
-  const [rolesRaw, setRolesRaw] = useState("");
-  const [provider, setProvider] = useState("none");
-  const [region, setRegion] = useState("");
-  const [instanceType, setInstanceType] = useState("");
-  const [os, setOs] = useState("linux");
-  const [joinToken, setJoinToken] = useState<string | null>(null);
-
-  const osSupported = NODE_OS.find((o) => o.value === os)?.supported ?? false;
-
-  const agentCommand = joinToken
-    ? [
-        `sudo ./ibrahim-agent-linux-amd64 install \\`,
-        `  --url ${API_BASE} \\`,
-        `  --join-token ${joinToken}`,
-      ].join("\n")
-    : "";
-
-  function reset() {
-    setName("");
-    setRolesRaw("");
-    setProvider("none");
-    setRegion("");
-    setInstanceType("");
-    setOs("linux");
-    setJoinToken(null);
-  }
-
-  function handleClose(next: boolean) {
-    if (!next) reset();
-    onOpenChange(next);
-  }
-
-  async function handleCreate() {
-    const trimmed = name.trim();
-    if (!trimmed) {
-      toast.error("Name is required");
-      return;
-    }
-    const roleTags = rolesRaw
-      .split(",")
-      .map((r) => r.trim())
-      .filter(Boolean);
-    const body: CreateNodeInput = {
-      name: trimmed,
-      ...(roleTags.length ? { roleTags } : {}),
-      ...(provider !== "none"
-        ? {
-            cloud: {
-              provider,
-              ...(region.trim() ? { region: region.trim() } : {}),
-              ...(instanceType.trim() ? { instanceType: instanceType.trim() } : {}),
-            },
-          }
-        : {}),
-    };
-    try {
-      const created = await createNode.mutateAsync(body);
-      setJoinToken(created.joinToken);
-      toast.success("Node enrolled");
-    } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Failed to enroll node");
-    }
-  }
-
-  async function copy(text: string, label: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success(`${label} copied`);
-    } catch {
-      toast.error("Could not copy to clipboard");
-    }
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-xl max-h-[88vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Enroll node</DialogTitle>
-        </DialogHeader>
-
-        {joinToken ? (
-          <div className="space-y-4">
-            {/* ── Step 2: what was generated + what the client runs ── */}
-            <p className="text-sm text-muted-foreground">
-              Node registered. A <span className="text-foreground font-medium">one-time join token</span> was
-              generated — it is shown once and cannot be retrieved again (it can be
-              rotated from the node detail page).
-            </p>
-
-            <div className="space-y-1.5">
-              <div className="tabular-nums text-[11px] font-medium text-fg-subtle">
-                Join token
-              </div>
-              <div className="flex items-start gap-2">
-                <pre className="min-w-0 flex-1 overflow-x-auto rounded-md border border-border bg-elev-2 p-3 font-mono text-xs text-muted-foreground">
-                  {joinToken}
-                </pre>
-                <Button variant="outline" size="icon" onClick={() => copy(joinToken, "Join token")}>
-                  <Copy className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-1.5 tabular-nums text-[11px] font-medium text-fg-subtle">
-                <TerminalSquare className="h-3.5 w-3.5" /> Run on the server
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Copy the <span className="tabular-nums">ibrahim-agent</span> binary for the host&apos;s
-                architecture to the server (one static file, nothing to install) and run{" "}
-                <span className="tabular-nums">install</span> as root — it enrolls with the token and
-                registers a systemd service, so metrics, services and the docker socket are readable.
-              </p>
-              <div className="flex items-start gap-2">
-                <pre className="min-w-0 flex-1 overflow-x-auto rounded-md border border-border bg-elev-2 p-3 font-mono text-xs text-muted-foreground whitespace-pre">
-                  {agentCommand}
-                </pre>
-                <Button variant="outline" size="icon" onClick={() => copy(agentCommand.replace(/ \\\n/g, " "), "Command")}>
-                  <Copy className="h-4 w-4" />
-                </Button>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                On first run the agent generates an ed25519 keypair, exchanges this join
-                token for a long-lived agent token, and stores both in{" "}
-                <span className="tabular-nums">/etc/ibrahim/agent.json</span> (0600). It then
-                connects over WSS (HTTP-poll fallback) and starts streaming metrics —
-                the node flips to <span className="text-ok">online</span> here
-                within its report interval. Only outbound HTTPS/WSS is needed; no inbound ports.
-              </p>
-            </div>
-
-            {/* ── Opt-in capabilities / policy ── */}
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-1.5 tabular-nums text-[11px] font-medium text-fg-subtle">
-                <ShieldCheck className="h-3.5 w-3.5" /> Optional capabilities (deny by default)
-              </div>
-              <div className="divide-y divide-border rounded-md border border-border bg-elev-2">
-                {AGENT_CAPABILITIES.map((c) => (
-                  <div key={c.flag} className="px-3 py-2 text-xs flex flex-col gap-0.5">
-                    <span className="tabular-nums text-primary">{c.flag}</span>
-                    <span className="text-muted-foreground">{c.what}</span>
-                  </div>
-                ))}
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Remote commands are additionally gated by the platform-side per-node
-                allowlist (node detail → Policy) and every envelope is ed25519-signed by
-                the control plane — both the host flag and the policy must allow an action
-                before it runs.
-              </p>
-            </div>
-
-            <DialogFooter>
-              <Button onClick={() => handleClose(false)}>Done</Button>
-            </DialogFooter>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {/* ── Step 1: node details ── */}
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Name</label>
-              <Input
-                placeholder="e.g., worker-01"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-2">
-                <label className="text-sm font-medium">
-                  Cloud provider <span className="text-muted-foreground">(optional)</span>
-                </label>
-                <Select value={provider} onValueChange={(v) => setProvider(v ?? "none")}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Where does it run?" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Not specified</SelectItem>
-                    {NODE_PROVIDERS.map((p) => (
-                      <SelectItem key={p.value} value={p.value}>
-                        {p.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Operating system</label>
-                <Select value={os} onValueChange={(v) => setOs(v ?? "linux")}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="OS" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {NODE_OS.map((o) => (
-                      <SelectItem key={o.value} value={o.value}>
-                        {o.label}
-                        {!o.supported ? " — not supported yet" : ""}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {provider !== "none" && (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">
-                    Region <span className="text-muted-foreground">(optional)</span>
-                  </label>
-                  <Input
-                    placeholder="e.g., us-east-1"
-                    value={region}
-                    onChange={(e) => setRegion(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">
-                    Instance type <span className="text-muted-foreground">(optional)</span>
-                  </label>
-                  <Input
-                    placeholder="e.g., t3.medium"
-                    value={instanceType}
-                    onChange={(e) => setInstanceType(e.target.value)}
-                  />
-                </div>
-              </div>
-            )}
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium">
-                Role tags <span className="text-muted-foreground">(optional)</span>
-              </label>
-              <Input
-                placeholder="comma separated, e.g. worker, gpu"
-                value={rolesRaw}
-                onChange={(e) => setRolesRaw(e.target.value)}
-              />
-            </div>
-
-            {!osSupported && (
-              <div className="flex items-start gap-2 rounded-md border border-border bg-warn/12 p-3 text-xs text-muted-foreground">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-warn" />
-                <div>
-                  The agent currently runs on <span className="text-foreground font-medium">Linux only</span> —
-                  it reads host metrics from <span className="tabular-nums">/proc</span> and container
-                  stats from the docker socket. Windows and macOS support are on the roadmap.
-                </div>
-              </div>
-            )}
-
-            {/* ── What is supported / what will happen ── */}
-            <div className="space-y-2 rounded-md border border-border bg-elev-2 p-3 text-xs text-muted-foreground">
-              <div className="font-semibold text-foreground flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-ok" /> What the agent supports
-              </div>
-              <ul className="list-disc pl-4 space-y-0.5">
-                <li>Any Linux distro with <span className="tabular-nums">/proc</span> — VM, bare metal or Docker host, on any provider; one static binary, no runtime to install</li>
-                <li>CPU / memory / disk / network metrics, running containers, service status</li>
-                <li>Remote commands, browser terminal, file browser — each individually opt-in</li>
-                <li>Outbound-only networking (HTTPS + WSS) — no inbound ports on the server</li>
-              </ul>
-              <div className="font-semibold text-foreground pt-1">What happens when you enroll</div>
-              <ol className="list-decimal pl-4 space-y-0.5">
-                <li>The node is registered in this workspace and a one-time join token is generated</li>
-                <li>You run the single-file agent on the server with that token (exact command shown next)</li>
-                <li>The agent creates its keypair, exchanges the token for a long-lived credential, and connects</li>
-                <li>Metrics stream in and the node shows <span className="text-ok">online</span>; manage it from its detail page</li>
-              </ol>
-            </div>
-
-            <DialogFooter>
-              <Button variant="outline" onClick={() => handleClose(false)}>
-                Cancel
-              </Button>
-              <Button onClick={handleCreate} disabled={createNode.isPending || !osSupported}>
-                {createNode.isPending && (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                )}
-                Enroll
-              </Button>
-            </DialogFooter>
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
   );
 }
 

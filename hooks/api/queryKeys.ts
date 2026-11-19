@@ -251,6 +251,8 @@ export const queryKeys = {
 
   infraNodes: (args?: object) => wsKey("infra-nodes", args),
   fleetTokens: () => wsKey("infra-fleet-tokens"),
+  /** the public installer status — same answer for every workspace */
+  agentInstaller: () => ["agent-installer"] as const,
   // DATADOG_IMPLT_2 O5 — releases + fleet eligibility, and staged rollouts (list prefixes detail)
   agentReleases: () => wsKey("agent-releases"),
   agentRollouts: () => wsKey("agent-rollouts"),

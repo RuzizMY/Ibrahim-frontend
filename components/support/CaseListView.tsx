@@ -60,6 +60,7 @@ import {
   CASE_TYPES,
 } from "@/lib/api/endpoints/support";
 import { CaseSearchBar, useCaseQuery } from "@/components/support/CaseSearchBar";
+import { CaseBoard, CaseCalendar, CaseViewSwitcher, useCaseView } from "@/components/support/CaseViews";
 
 const CLOSED_STATUSES: CaseStatus[] = ["resolved", "closed", "cancelled"];
 
@@ -100,6 +101,7 @@ export function CaseListView({
   const [type, setType] = useState(ANY);
   const [severity, setSeverity] = useState(ANY);
   const [createOpen, setCreateOpen] = useState(false);
+  const [view, setView] = useCaseView();
   const names = useMemberNames();
 
   // the enum selects are this view's own; search, application, reporter, the
@@ -138,6 +140,11 @@ export function CaseListView({
     return { open, p1, breached, atRisk, unassigned };
   }, [items]);
   const loading = cases.isLoading;
+  // a pinned status filter leaves one column; otherwise every status gets one
+  const boardStatuses = useMemo<CaseStatus[]>(
+    () => (status === ANY ? CASE_STATUSES : [status as CaseStatus]),
+    [status],
+  );
   const noun = fixedType === "incident" ? "incidents" : "cases";
 
   return (
@@ -243,7 +250,15 @@ export function CaseListView({
             )}
             {title}
           </span>
-          <Meta parts={[loading ? null : `${items.length} ${noun}`, "newest first"]} />
+          <div className="flex items-center gap-3">
+            {view !== "calendar" && (
+              <Meta
+                className="hidden sm:block"
+                parts={[loading ? null : `${items.length} ${noun}`, view === "board" ? "by status" : "newest first"]}
+              />
+            )}
+            <CaseViewSwitcher value={view} onChange={setView} />
+          </div>
         </div>
         <FilterChips<string>
           className="mt-2 flex-wrap"
@@ -254,6 +269,11 @@ export function CaseListView({
             ...CASE_PRIORITIES.map((p) => ({ value: p, label: p })),
           ]}
         />
+        {view === "calendar" ? (
+          <div className="mt-2 border-t border-border">
+            <CaseCalendar params={query.params} />
+          </div>
+        ) : (
         <QueryState
           isLoading={cases.isLoading}
           isError={cases.isError}
@@ -264,6 +284,18 @@ export function CaseListView({
           emptyText={emptyText}
           onRetry={() => cases.refetch()}
         >
+          {view === "board" ? (
+            <CaseBoard
+              items={items}
+              statuses={boardStatuses}
+              names={names}
+              footnote={
+                cases.data?.nextCursor || cases.data?.nextOffset != null
+                  ? `Showing the ${items.length} newest ${noun} in this view.`
+                  : undefined
+              }
+            />
+          ) : (
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -341,7 +373,9 @@ export function CaseListView({
               </TableBody>
             </Table>
           </div>
+          )}
         </QueryState>
+        )}
       </div>
 
       <CaseFormSheet open={createOpen} onOpenChange={setCreateOpen} />

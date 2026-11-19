@@ -578,7 +578,7 @@ function OtelExamples() {
       {mode === "direct" ? (
         <p className="text-[13px] text-muted-foreground">
           Sends straight to <Kbd>{OTLP_ENDPOINT}</Kbd>. Create a write-only token in{" "}
-          <strong>Add data → Direct OTLP</strong> and put it where the examples say <Kbd>{"<ingest token>"}</Kbd>.
+          <strong>Fleet Agents → Connect → An application</strong> and put it where the examples say <Kbd>{"<ingest token>"}</Kbd>.
         </p>
       ) : (
         <p className="text-[13px] text-muted-foreground">
@@ -884,7 +884,7 @@ ALLOW_REGISTRATION=1                   # 0 = invite-only`}
                 </Step>
                 <Step title="Add a server">
                   <p>
-                    <strong>Fleet Agents → Add data</strong>. Copy the one-line install and run it on a host. It appears
+                    <strong>Fleet Agents → Connect</strong>. Copy the one-line install and run it on a host. It appears
                     online within seconds with CPU, memory and disk charts.
                   </p>
                 </Step>
@@ -957,24 +957,27 @@ ALLOW_REGISTRATION=1                   # 0 = invite-only`}
               </p>
               <Steps>
                 <Step title="Create an enrollment token">
-                  <p><strong>Fleet Agents → Add data</strong>, then pick your platform. The wizard shows the exact command with your token filled in.</p>
+                  <p><strong>Fleet Agents → Connect</strong>, then pick what you are connecting (a server, Docker host, Kubernetes cluster or an application) and, for a server, its operating system. The wizard shows the exact command with your token filled in.</p>
                   <Callout kind="note" title="Which token?">
                     <Kbd>ibrjoin_…</Kbd> enrolls <strong>one</strong> host. <Kbd>ibrfleet_…</Kbd> enrolls many — always use a fleet token for Kubernetes.
                   </Callout>
                   <DocImage alt="Add data wizard — choose platform" file="add-data-wizard.png" />
                 </Step>
                 <Step title="Run the install on your host">
-                  <p className="font-medium text-foreground">Linux</p>
+                  <p className="font-medium text-foreground">Linux or macOS — one command</p>
                   <CodeBlock
                     lang="bash"
-                    code={`sudo install -m 0755 ibrahim-agent-linux-amd64 /usr/local/bin/ibrahim-agent
-sudo ibrahim-agent install \\
+                    code={`curl -fsSL ${API_BASE}/agent/install.sh | sudo sh -s -- \\
   --url ${API_BASE} \\
   --join-token ibrfleet_… \\
-  --environment production
-
-sudo ibrahim-agent status`}
+  --environment production`}
                   />
+                  <p>
+                    The script picks the right build for the OS and CPU, downloads it from Ibrahim, checks its sha256,
+                    installs it to <Kbd>/usr/local/bin</Kbd>, enrolls and registers a systemd (Linux) or launchd (macOS)
+                    service. Running it again is safe. Add <Kbd>--allow-terminal</Kbd> / <Kbd>--allow-script</Kbd> to
+                    opt into the browser terminal and scripts; <Kbd>--uninstall</Kbd> removes it.
+                  </p>
                   <p className="font-medium text-foreground">Docker</p>
                   <CodeBlock
                     lang="bash"
@@ -1003,10 +1006,10 @@ sudo ibrahim-agent status`}
                   <p className="font-medium text-foreground">Windows (PowerShell as Administrator)</p>
                   <CodeBlock
                     lang="powershell"
-                    code={`.\\ibrahim-agent-windows-amd64.exe install \`
-  --url ${API_BASE} \`
-  --join-token ibrfleet_… \`
-  --environment production`}
+                    code={`& ([scriptblock]::Create((irm ${API_BASE}/agent/install.ps1))) \`
+  -Url ${API_BASE} \`
+  -JoinToken ibrfleet_… \`
+  -Environment production`}
                   />
                 </Step>
                 <Step title="Confirm it is online">

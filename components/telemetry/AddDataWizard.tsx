@@ -42,17 +42,22 @@ import {
   ArrowLeft,
   Boxes,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Circle,
   Container,
   Loader2,
   Radio,
+  Laptop,
   Layers,
+  Monitor,
   Server,
   Share2,
 } from "lucide-react";
 
 import { toast } from "@/components/api/toast";
+import { AgentInstallCommand } from "@/components/telemetry/AgentInstallCommand";
+import { HOST_OS, type HostOs } from "@/lib/agent-install";
 import { CopyBlock } from "@/components/telemetry/CopyBlock";
 import { DirectOtlpSetup } from "@/components/telemetry/DirectOtlpSetup";
 import { Eyebrow, GlowCard, LiveIndicator, Pill, StatusPill } from "@/components/ops";
@@ -66,6 +71,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import {
   useCreateFleetToken,
@@ -80,41 +86,70 @@ import { cn } from "@/lib/utils";
 
 type Path = "linux" | "docker" | "kubernetes" | "otlp";
 
+/**
+ * One front door for everything that can be connected (this used to be two: "Enroll
+ * node" for the host registry and "Add data" for telemetry — the same agent behind both).
+ * Each path says what you GET first, for someone who does not know what OTLP is, and the
+ * technical detail second, for someone who does.
+ */
 const PATHS: {
   id: Path;
+  group: "machine" | "app";
   label: string;
   icon: typeof Server;
   blurb: string;
-  signals: string;
+  gets: string;
+  tech: string;
 }[] = [
   {
     id: "linux",
-    label: "Linux server",
+    group: "machine",
+    label: "A server or computer",
     icon: Server,
-    blurb: "A VM or bare metal you can SSH into. One file, no dependencies.",
-    signals: "CPU · memory · disk · network · /var/log · journald · OTLP",
+    blurb: "A VM, cloud instance or physical machine running Linux, macOS or Windows.",
+    gets: "Health charts, logs, alerts — and a terminal, files and commands from here",
+    tech: "One curl / PowerShell line installs the agent as a service",
   },
   {
     id: "docker",
-    label: "Docker host",
+    group: "machine",
+    label: "A Docker host",
     icon: Container,
-    blurb: "One `docker run`. Discovers every container on the host.",
-    signals: "Host metrics · container stats · container logs · OTLP",
+    blurb: "A machine that runs your apps as containers.",
+    gets: "Everything a server gets, plus every container's status, usage and logs",
+    tech: "The agent itself runs as a container (`docker run`)",
   },
   {
     id: "kubernetes",
-    label: "Kubernetes",
+    group: "machine",
+    label: "A Kubernetes cluster",
     icon: Boxes,
-    blurb: "A DaemonSet on every node, with pod and namespace enrichment.",
-    signals: "Node metrics · pod logs · k8s metadata · OTLP from apps",
+    blurb: "Every node in the cluster, added in one go.",
+    gets: "Node health and pod logs, labelled with namespace and pod",
+    tech: "Helm DaemonSet with a reusable fleet token",
   },
   {
     id: "otlp",
-    label: "Direct OTLP",
+    group: "app",
+    label: "An application",
     icon: Share2,
-    blurb: "No agent. Your application's OpenTelemetry SDK exports straight here.",
-    signals: "Traces · logs · metrics the app emits itself",
+    blurb: "Your app reports its own traces, logs and metrics — nothing installed on the machine.",
+    gets: "Request traces, slow endpoints, errors, the app's own logs",
+    tech: "OpenTelemetry SDK exports straight to Ibrahim (OTLP)",
   },
+];
+
+/** Cloud metadata a single machine can carry (was the "Enroll node" dialog's). */
+const NODE_PROVIDERS = [
+  { value: "aws", label: "AWS (EC2)" },
+  { value: "gcp", label: "Google Cloud (GCE)" },
+  { value: "azure", label: "Azure (VM)" },
+  { value: "digitalocean", label: "DigitalOcean (Droplet)" },
+  { value: "linode", label: "Linode / Akamai" },
+  { value: "hetzner", label: "Hetzner" },
+  { value: "vultr", label: "Vultr" },
+  { value: "onprem", label: "On-prem / Bare metal" },
+  { value: "other", label: "Other" },
 ];
 
 /** The three paths that put an agent on a host; `otlp` installs nothing. */
@@ -133,6 +168,8 @@ interface Enrollment {
   joinToken: string;
   environment: string;
   clusterName: string;
+  /** the server path only: which command to show */
+  hostOs: HostOs;
 }
 
 /** Which credential step 2 mints. Only the three agent paths offer the choice. */
@@ -165,7 +202,7 @@ export function AddDataWizard({
       <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <Eyebrow>
-            telemetry · {path ? (PATHS.find((p) => p.id === path)?.label ?? path).toLowerCase() : "add data"}
+            {path ? (PATHS.find((p) => p.id === path)?.label ?? path) : "Servers · containers · clusters · apps"}
           </Eyebrow>
           <DialogTitle className="flex items-center text-base font-semibold tracking-tight">
             {path && (
@@ -178,7 +215,7 @@ export function AddDataWizard({
                 <ArrowLeft className="size-4" />
               </button>
             )}
-            Add data
+            Connect
           </DialogTitle>
         </DialogHeader>
 
@@ -208,31 +245,42 @@ export function AddDataWizard({
 
 function PathPicker({ onPick }: { onPick: (path: Path) => void }) {
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <p className="text-[13px] text-muted-foreground">
-        Where does the telemetry come from? Every path below ends with logs on{" "}
-        <span className="tabular-nums">/logs</span> and metrics on the charts already built for
-        them — nothing here creates a second monitoring surface.
+        What do you want Ibrahim to watch? For machines, a small agent is installed that reports
+        health and logs here and lets you manage the machine from this page — nothing is scraped from
+        outside, and only outbound connections are used. Apps can instead report about themselves.
       </p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {PATHS.map((p) => (
-          <GlowCard key={p.id} className="p-0">
-            <button
-              type="button"
-              onClick={() => onPick(p.id)}
-              className="group flex w-full flex-col gap-2 p-4 text-left"
-            >
-              <div className="flex items-center gap-2">
-                <p.icon className="size-4 text-fg-subtle transition-colors group-hover:text-primary" />
-                <span className="text-[13px] font-medium text-foreground">{p.label}</span>
-                <ChevronRight className="ml-auto size-4 text-fg-subtle opacity-0 transition-opacity group-hover:opacity-100" />
-              </div>
-              <p className="text-xs text-muted-foreground">{p.blurb}</p>
-              <p className="tabular-nums text-[11px] text-fg-subtle">{p.signals}</p>
-            </button>
-          </GlowCard>
-        ))}
-      </div>
+      {(["machine", "app"] as const).map((group) => (
+        <div key={group} className="space-y-2">
+          <p className="text-[11px] text-fg-subtle">
+            {group === "machine" ? "Machines — installs the Ibrahim agent" : "Applications — no install"}
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {PATHS.filter((p) => p.group === group).map((p) => (
+              <GlowCard key={p.id} className="p-0">
+                <button
+                  type="button"
+                  onClick={() => onPick(p.id)}
+                  className="group flex h-full w-full flex-col gap-1.5 p-4 text-left"
+                >
+                  <div className="flex items-center gap-2">
+                    <p.icon className="size-4 text-fg-subtle transition-colors group-hover:text-primary" />
+                    <span className="text-[13px] font-medium text-foreground">{p.label}</span>
+                    <ChevronRight className="ml-auto size-4 text-fg-subtle opacity-0 transition-opacity group-hover:opacity-100" />
+                  </div>
+                  <p className="text-xs text-muted-foreground">{p.blurb}</p>
+                  <p className="text-xs text-foreground/80">
+                    <span className="text-fg-subtle">You get: </span>
+                    {p.gets}
+                  </p>
+                  <p className="mt-auto pt-1 text-[11px] text-fg-subtle">{p.tech}</p>
+                </button>
+              </GlowCard>
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -254,10 +302,17 @@ function EnrollForm({
   // single-use join token is exactly the thing that made `helm install` a per-node
   // chore. The other two default to one host, which is what most people mean.
   const [mode, setMode] = useState<Mode>(path === "kubernetes" ? "fleet" : "one");
+  const [hostOs, setHostOs] = useState<HostOs>("linux");
   const [name, setName] = useState("");
   const [environment, setEnvironment] = useState("production");
   const [clusterName, setClusterName] = useState("");
   const [rolesRaw, setRolesRaw] = useState("");
+  // cloud details — what the old "Enroll node" dialog asked; one host only, since a fleet
+  // token's hosts each describe themselves
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [provider, setProvider] = useState("none");
+  const [region, setRegion] = useState("");
+  const [instanceType, setInstanceType] = useState("");
   const [maxHosts, setMaxHosts] = useState("25");
   const [expiresDays, setExpiresDays] = useState("30");
   const pending = createNode.isPending || createFleet.isPending;
@@ -265,7 +320,7 @@ function EnrollForm({
   async function submit() {
     const trimmed = name.trim();
     if (!trimmed) {
-      toast.error(mode === "fleet" ? "Give the token a name" : "Give the host a name");
+      toast.error(mode === "fleet" ? "Give this group of machines a name" : "Give the machine a name");
       return;
     }
     if (path === "kubernetes" && !clusterName.trim()) {
@@ -295,12 +350,22 @@ function EnrollForm({
           joinToken: created.token,
           environment: env,
           clusterName: clusterName.trim(),
+          hostOs,
         });
         return;
       }
       const created = await createNode.mutateAsync({
         name: trimmed,
         ...(roleTags.length ? { roleTags } : {}),
+        ...(provider !== "none"
+          ? {
+              cloud: {
+                provider,
+                ...(region.trim() ? { region: region.trim() } : {}),
+                ...(instanceType.trim() ? { instanceType: instanceType.trim() } : {}),
+              },
+            }
+          : {}),
       });
       onEnrolled({
         nodeId: created.id,
@@ -308,6 +373,7 @@ function EnrollForm({
         joinToken: created.joinToken,
         environment: env,
         clusterName: clusterName.trim(),
+        hostOs,
       });
     } catch (err) {
       toast.error(
@@ -322,30 +388,48 @@ function EnrollForm({
 
   return (
     <div className="space-y-4">
+      {path === "linux" && (
+        <div className="space-y-1.5">
+          <Label className="text-xs">What operating system does it run?</Label>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {HOST_OS.map((o) => (
+              <ModeCard
+                key={o.id}
+                selected={hostOs === o.id}
+                onSelect={() => setHostOs(o.id)}
+                icon={o.id === "windows" ? Monitor : o.id === "macos" ? Laptop : Server}
+                title={o.label}
+                detail={o.detail}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="grid gap-3 sm:grid-cols-2">
         <ModeCard
           selected={mode === "one"}
           onSelect={() => setMode("one")}
           icon={Server}
-          title="One host"
-          detail="You name it. Single-use token, bound to that node row."
+          title={path === "kubernetes" ? "A single-node cluster" : "Just this one"}
+          detail="You give it a name here. The command works once, on one machine."
         />
         <ModeCard
           selected={mode === "fleet"}
           onSelect={() => setMode("fleet")}
           icon={Layers}
-          title="Fleet of hosts"
-          detail="One reusable token. Each host arrives as its own node, named after itself."
+          title={path === "kubernetes" ? "Every node in the cluster" : "Several machines"}
+          detail="One command you can run on many machines (or bake into an image). Each shows up under its own hostname."
         />
       </div>
 
       <div className="space-y-1.5">
         <Label className="text-xs">
           {mode === "fleet"
-            ? "Token name"
+            ? "Name for this group"
             : path === "kubernetes"
               ? "Node name in Ibrahim"
-              : "Host name"}
+              : "Machine name"}
         </Label>
         <Input
           value={name}
@@ -360,7 +444,7 @@ function EnrollForm({
         />
         {mode === "fleet" && (
           <p className="text-[11px] text-fg-subtle">
-            Labels the credential, not a machine. Each host names itself from its own{" "}
+            Names the shared install command, not a machine. Each machine names itself from its own{" "}
             <span className="tabular-nums">hostname</span>, and a host that loses its state file
             reclaims the row it already had instead of adding a second.
           </p>
@@ -376,19 +460,65 @@ function EnrollForm({
             onChange={(e) => setEnvironment(e.target.value)}
           />
           <p className="text-[11px] text-fg-subtle">
-            Stamped on every log line and span this host ships.
+            production, staging, dev… — lets you filter logs and charts by it.
           </p>
         </div>
-        <div className="space-y-1.5">
-          <Label className="text-xs">
-            Role tags <span className="font-normal text-fg-subtle">(optional)</span>
-          </Label>
-          <Input
-            value={rolesRaw}
-            placeholder="web, gpu"
-            onChange={(e) => setRolesRaw(e.target.value)}
-          />
-        </div>
+      </div>
+
+      <div className="rounded-lg border border-border">
+        <button
+          type="button"
+          onClick={() => setMoreOpen((v) => !v)}
+          aria-expanded={moreOpen}
+          className="flex w-full items-center justify-between px-3 py-2 text-xs text-muted-foreground hover:text-foreground"
+        >
+          <span>
+            More details <span className="text-fg-subtle">(optional — tags{mode === "one" ? ", cloud provider, region, instance type" : ""})</span>
+          </span>
+          <ChevronDown className={cn("size-3.5 transition-transform", moreOpen && "rotate-180")} />
+        </button>
+        {moreOpen && (
+          <div className="space-y-3 border-t border-border p-3">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Role tags</Label>
+              <Input value={rolesRaw} placeholder="web, gpu" onChange={(e) => setRolesRaw(e.target.value)} />
+              <p className="text-[11px] text-fg-subtle">Comma separated. Used to group and target machines.</p>
+            </div>
+            {mode === "one" && (
+              <>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Where does it run?</Label>
+                  <Select value={provider} onValueChange={(v) => setProvider(v ?? "none")}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Not specified" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Not specified</SelectItem>
+                      {NODE_PROVIDERS.map((p) => (
+                        <SelectItem key={p.value} value={p.value}>
+                          {p.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                {provider !== "none" && (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Region</Label>
+                      <Input value={region} placeholder="e.g. ap-southeast-1" onChange={(e) => setRegion(e.target.value)} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Instance type</Label>
+                      <Input value={instanceType} placeholder="e.g. t3.medium" onChange={(e) => setInstanceType(e.target.value)} />
+                    </div>
+                  </div>
+                )}
+                <p className="text-[11px] text-fg-subtle">Shown on the machine and used by the cost and cloud views.</p>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       {path === "kubernetes" && (
@@ -456,7 +586,7 @@ function EnrollForm({
       <DialogFooter>
         <Button onClick={submit} disabled={pending}>
           {pending && <Loader2 className="size-4 animate-spin" />}
-          Generate install command
+          Get install command
         </Button>
       </DialogFooter>
     </div>
@@ -496,18 +626,13 @@ function installCommand(path: Path, e: Enrollment): { text: string; copy: string
     ].join("\n");
     return { text, copy: text.replace(/ \\\n\s*/g, " ") };
   }
-  const text = [
-    "sudo ./ibrahim-agent-linux-amd64 install \\",
-    `  --url ${API_BASE} \\`,
-    `  --join-token ${joinToken} \\`,
-    `  --environment ${e.environment}`,
-  ].join("\n");
-  return { text, copy: text.replace(/ \\\n\s*/g, " ") };
+  // a bare server renders <AgentInstallCommand>, which owns its own OS tabs and flags
+  return { text: "", copy: "" };
 }
 
 const INSTALL_NOTES: Record<string, string> = {
   linux:
-    "Copy the ibrahim-agent binary for the host's architecture to the server (one static file — log collection and OTLP receive are compiled in, so there is no Fluent Bit or OpenTelemetry Collector to install) and run install as root — it enrolls, then registers a systemd service so /proc, the journal and the docker socket are readable. Apps on the host can export OTLP to 127.0.0.1:4318 once it connects. Only outbound HTTPS and WSS are needed — no inbound ports.",
+    "Log collection and OTLP receive are compiled into the agent, so there is no Fluent Bit or OpenTelemetry Collector to install. Apps on the host can export OTLP to 127.0.0.1:4318 once it connects. For a fleet, bake the same line into cloud-init / user data or a launch template.",
   docker:
     "Each flag earns its place: the two ports publish OTLP receive on this host's loopback only, the socket is for container discovery, /var/lib/docker/containers holds the json-file logs the agent tails, /proc gives real host metrics rather than this container's cgroup, and the named volume keeps the agent's identity — lose it and the host re-enrolls as a new node.",
   kubernetes:
@@ -571,7 +696,15 @@ function InstallStep({
         )}
       </p>
 
-      <CopyBlock text={command.text} copyText={command.copy} label="Run on the host" />
+      {path === "linux" ? (
+        <AgentInstallCommand
+          joinToken={joinToken}
+          environment={enrollment.environment}
+          os={enrollment.hostOs}
+        />
+      ) : (
+        <CopyBlock text={command.text} copyText={command.copy} label="Run on the host" />
+      )}
       <p className="text-xs text-muted-foreground">{INSTALL_NOTES[path]}</p>
 
       <Separator />

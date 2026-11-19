@@ -451,6 +451,11 @@ export interface ResumeAgentRolloutInput {
   retryFailed?: boolean;
 }
 
+export interface AgentInstallerStatus {
+  builds: { os: "linux" | "darwin" | "windows"; arch: "amd64" | "arm64"; version: string | null }[];
+  installers: ("install.sh" | "install.ps1")[];
+}
+
 export const infra = {
   agentReleases: () => get<AgentReleasesResponse>("/infra/agent-releases"),
   agentRollouts: {
@@ -465,6 +470,13 @@ export const infra = {
     resume: (id: string, body: ResumeAgentRolloutInput) =>
       post<AgentRollout>(`/infra/agent-rollouts/${id}/resume`, { body }),
     cancel: (id: string) => post<AgentRollout>(`/infra/agent-rollouts/${id}/cancel`),
+  },
+  /**
+   * The one-line installer's view of this plane (public route): which agent build it
+   * would serve per os/arch, and whether install.sh / install.ps1 are published.
+   */
+  installer: {
+    status: () => get<AgentInstallerStatus>("/agent/installer-status"),
   },
   fleetTokens: {
     list: () => get<{ items: FleetToken[] }>("/infra/fleet-tokens"),

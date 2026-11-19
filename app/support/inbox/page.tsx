@@ -21,7 +21,9 @@ import {
   useWorkspaceSlug,
   worstSla,
 } from "@/components/support/shared";
-import type { CaseListFilters, SupportCase } from "@/lib/api/endpoints/support";
+import type { CaseListFilters, CaseStatus, SupportCase } from "@/lib/api/endpoints/support";
+import { OPEN_CASE_STATUSES } from "@/lib/api/endpoints/support";
+import { CaseBoard, CaseCalendar, CaseViewSwitcher, useCaseView } from "@/components/support/CaseViews";
 import { CaseSearchBar, useCaseQuery } from "@/components/support/CaseSearchBar";
 import { useAuthStore } from "@/lib/auth-store";
 
@@ -29,6 +31,9 @@ type QueueKey = "unassigned" | "mine" | "all" | "sla" | "waiting" | "incidents";
 
 /** module-level so the shared query control sees a stable base object */
 const INBOX_BASE: CaseListFilters = { open: true, limit: 200 };
+
+/** the inbox board: every open status, plus Resolved as somewhere to drop a finished case */
+const BOARD_STATUSES: CaseStatus[] = [...OPEN_CASE_STATUSES, "resolved"];
 
 const QUEUES: { key: QueueKey; label: string }[] = [
   { key: "all", label: "All open" },
@@ -38,6 +43,26 @@ const QUEUES: { key: QueueKey; label: string }[] = [
   { key: "waiting", label: "Waiting customer" },
   { key: "incidents", label: "Incidents" },
 ];
+
+function queuePredicate(queue: QueueKey, userId: string | undefined): ((c: SupportCase) => boolean) | undefined {
+  switch (queue) {
+    case "unassigned":
+      return (c) => !c.assigneeId;
+    case "mine":
+      return (c) => c.assigneeId === userId;
+    case "sla":
+      return (c) => {
+        const s = worstSla(c);
+        return s === "breached" || s === "at_risk";
+      };
+    case "waiting":
+      return (c) => c.status === "waiting_customer";
+    case "incidents":
+      return (c) => c.type === "incident";
+    default:
+      return undefined;
+  }
+}
 
 export default function SupportInboxPage() {
   const [queue, setQueue] = useState<QueueKey>("all");
@@ -52,27 +77,13 @@ export default function SupportInboxPage() {
   // counts *within the current search*, which is what a filtered inbox should say.
   const query = useCaseQuery(INBOX_BASE);
   const cases = useSupportCases(query.params);
-  const items = cases.data?.items ?? [];
+  const items = useMemo(() => cases.data?.items ?? [], [cases.data]);
 
-  const filtered = useMemo(() => {
-    switch (queue) {
-      case "unassigned":
-        return items.filter((c) => !c.assigneeId);
-      case "mine":
-        return items.filter((c) => c.assigneeId === userId);
-      case "sla":
-        return items.filter((c) => {
-          const s = worstSla(c);
-          return s === "breached" || s === "at_risk";
-        });
-      case "waiting":
-        return items.filter((c) => c.status === "waiting_customer");
-      case "incidents":
-        return items.filter((c) => c.type === "incident");
-      default:
-        return items;
-    }
-  }, [items, queue, userId]);
+  const [view, setView] = useCaseView();
+
+  // the queue chips as one predicate, so the list, the board and the calendar narrow alike
+  const inQueue = useMemo(() => queuePredicate(queue, userId), [queue, userId]);
+  const filtered = useMemo(() => (inQueue ? items.filter(inQueue) : items), [items, inQueue]);
 
   const counts = useMemo(() => {
     const bySla = items.filter((c) => ["breached", "at_risk"].includes(worstSla(c))).length;
@@ -110,7 +121,17 @@ export default function SupportInboxPage() {
 
       <Frame
         crumbs={[slug, "support", "inbox"]}
-        right={<Meta parts={[`${filtered.length} shown`, "newest first"]} />}
+        right={
+          <div className="flex items-center gap-3">
+            {view !== "calendar" && (
+              <Meta
+                className="hidden sm:block"
+                parts={[`${filtered.length} shown`, view === "board" ? "by status" : "newest first"]}
+              />
+            )}
+            <CaseViewSwitcher value={view} onChange={setView} />
+          </div>
+        }
         bodyClassName="p-0 sm:p-0 space-y-0"
       >
         <FilterChips<QueueKey>
@@ -119,6 +140,9 @@ export default function SupportInboxPage() {
           onChange={setQueue}
           options={QUEUES.map((q) => ({ value: q.key, label: q.label, count: counts[q.key] ?? 0 }))}
         />
+        {view === "calendar" ? (
+          <CaseCalendar params={query.params} filter={inQueue} />
+        ) : (
         <QueryState
           isLoading={cases.isLoading}
           isError={cases.isError}
@@ -130,6 +154,14 @@ export default function SupportInboxPage() {
           onRetry={() => cases.refetch()}
           className="p-6"
         >
+          {view === "board" ? (
+            <CaseBoard
+              items={filtered}
+              statuses={BOARD_STATUSES}
+              names={names}
+              footnote="A case moved to Resolved leaves the inbox."
+            />
+          ) : (
           <ul className="p-2">
             {filtered.map((c: SupportCase) => (
               <li key={c.id}>
@@ -166,7 +198,9 @@ export default function SupportInboxPage() {
               </li>
             ))}
           </ul>
+          )}
         </QueryState>
+        )}
       </Frame>
 
       <CaseFormSheet open={createOpen} onOpenChange={setCreateOpen} />

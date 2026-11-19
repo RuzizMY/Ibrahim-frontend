@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { Copy, ExternalLink, Loader2, Maximize2, Minimize2, ShieldAlert } from "lucide-react";
+import { ExternalLink, Loader2, Maximize2, Minimize2, ShieldAlert } from "lucide-react";
 import {
   Line,
   LineChart,
@@ -44,6 +44,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useNodeCredential, useNodeMetrics, useRotateNodeCert } from "@/hooks/api/useInfra";
 import { useResourceEvents } from "@/hooks/api/useTelemetry";
 import { EVENT_KIND_LABEL, LOADTEST_EVENT_KINDS, NODE_EVENT_KINDS, NODE_MARKER_EVENT_KINDS } from "@/lib/api/endpoints/telemetry";
+import { AgentInstallCommand } from "@/components/telemetry/AgentInstallCommand";
+import { toHostOs } from "@/lib/agent-install";
 import { isApiError } from "@/lib/api";
 import type { InfraNode, InfraRange, NodeMetric } from "@/lib/api/endpoints/infra";
 import { useLayoutStore } from "@/lib/store";
@@ -556,25 +558,15 @@ function AgentCredentialPanel({ node }: { node: InfraNode }) {
         <div className="space-y-2 rounded-lg border border-border bg-elev-2 p-3.5">
           <p className="text-xs font-medium text-foreground">New join token</p>
           <p className="text-[11px] text-fg-subtle">
-            Shown once. Re-enrol the agent with it — the previous credential and agent token are
-            already revoked.
+            Shown once. Run this on the host to re-enrol — it moves the old identity aside and
+            spends the new token. The previous credential and agent token are already revoked.
           </p>
-          <div className="flex items-center gap-2">
-            <code className="min-w-0 flex-1 overflow-x-auto rounded-md border border-border bg-card px-2 py-1.5 font-mono text-xs text-muted-foreground">
-              {issuedToken}
-            </code>
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => {
-                void navigator.clipboard.writeText(issuedToken);
-                toast.success("Copied");
-              }}
-              aria-label="Copy join token"
-            >
-              <Copy className="h-4 w-4" />
-            </Button>
-          </div>
+          <AgentInstallCommand
+            joinToken={issuedToken}
+            reenroll
+            showCapabilities={false}
+            os={toHostOs(node.host?.os)}
+          />
         </div>
       )}
 

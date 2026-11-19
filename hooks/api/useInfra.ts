@@ -83,6 +83,17 @@ export function useFleetTokens(opts?: { pollMs?: number; enabled?: boolean }) {
   });
 }
 
+/** What the one-line installer can serve; drives the warning above the install command. */
+export function useAgentInstaller(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.agentInstaller(),
+    queryFn: () => api.infra.installer.status(),
+    enabled,
+    staleTime: 60_000,
+    retry: false,
+  });
+}
+
 // ---- agent upgrades (DATADOG_IMPLT_2 O5) ----------------------------------------
 
 /** Published releases plus every host's version and why a rollout could not touch it. */
