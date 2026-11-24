@@ -11,6 +11,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { CopyRuleDialog } from "@/components/alerts/CopyRuleDialog";
 import {
   Sheet,
   SheetContent,
@@ -31,6 +33,7 @@ import {
   Bell,
   ChevronDown,
   ChevronRight,
+  Copy,
   Loader2,
   Minus,
   TrendingDown,
@@ -39,7 +42,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Pill, StatusPill } from "@/components/ops";
-import { isApiError } from "@/lib/api";
+import { apiErrorText } from "@/lib/api";
 import { toast } from "@/components/api/toast";
 import {
   useCreateAlertRule,
@@ -47,7 +50,10 @@ import {
   useUpdateAlertRule,
 } from "@/hooks/api/useAlerts";
 import {
+  ALERT_OPERATORS,
   METRIC_CONDITION_AGGS,
+  OPERATOR_WORDS,
+  type AlertOperator,
   type AlertRule,
   type AlertRulePreview,
   type CreateAlertRuleInput,
@@ -63,7 +69,10 @@ import {
   RulePreviewCard,
   RuleThresholdFields,
   RuleTimingFields,
+  ScaledInput,
   WINDOWS,
+  FOR_DURATIONS,
+  SEVERITIES,
   baseDraftFromRule,
   baseDraftValid,
   baseRuleBody,
@@ -80,9 +89,13 @@ import { metricLabel } from "./panel-utils";
 import {
   DIRECTION_LABEL,
   describeMetric,
+  didYouMean,
   rangeForAgg,
   rangeLabel,
+  thresholdScale,
   thresholdWarning,
+  toShown,
+  toStored,
   type MetricDirection,
   type MetricGuide,
 } from "./metric-guide";
@@ -201,6 +214,42 @@ function draftFromRule(rule: AlertRule | null, mapping: MetricMapping): Draft {
   };
 }
 
+/** "5m" → "5 minutes"; "0s" → "right away". */
+function durationWords(d: string): string {
+  if (d === "0s") return "right away";
+  const m = /^(\d+)(s|m|h)$/.exec(d);
+  if (!m) return d;
+  const n = Number(m[1]);
+  const unit = m[2] === "s" ? "second" : m[2] === "m" ? "minute" : "hour";
+  return `for ${n} ${unit}${n === 1 ? "" : "s"}`;
+}
+
+const SEVERITY_WORDS: Record<string, string> = {
+  critical: "Urgent — wake someone up",
+  warning: "Important — look today",
+  info: "Just so I know",
+};
+
+/**
+ * A rule that uses anything the Basic form does not show opens in Advanced, so
+ * editing it in Basic can never silently keep a setting nobody can see.
+ */
+function needsAdvanced(rule: AlertRule | null): boolean {
+  if (!rule) return false;
+  const q = rule.condition?.query as { agg?: string; window?: string } | undefined;
+  return (
+    (q?.agg ?? "avg") !== "avg" ||
+    (q?.window ?? "5m") !== "5m" ||
+    (rule.condition?.evaluateEvery ?? "1m") !== "1m" ||
+    !!rule.condition?.warning ||
+    !!rule.condition?.openIncident ||
+    !!rule.escalation ||
+    !rule.autoResolve ||
+    (rule.channels ?? []).some((c) => !!c.template?.trim()) ||
+    !!rule.description?.trim()
+  );
+}
+
 interface AlertRuleSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -229,6 +278,9 @@ export function AlertRuleSheet({
   const [activeChannel, setActiveChannel] = useState<number | null>(null);
   /** the "what can I alert on?" list — closed by default, it is reference material */
   const [catalogOpen, setCatalogOpen] = useState(false);
+  /** Basic = one sentence + who to tell; Advanced = every setting. Per form, never global. */
+  const [mode, setMode] = useState<"basic" | "advanced">(() => (needsAdvanced(rule) ? "advanced" : "basic"));
+  const [copyOpen, setCopyOpen] = useState(false);
 
   const create = useCreateAlertRule();
   const update = useUpdateAlertRule();
@@ -240,12 +292,42 @@ export function AlertRuleSheet({
       setDraft(draftFromRule(rule, mapping));
       setPreview(null);
       setActiveChannel(null);
+      setMode(needsAdvanced(rule) ? "advanced" : "basic");
     }
     // mapping identity changes on every service refetch — key off the rule only
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, rule]);
 
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+
+  // The metric's value RIGHT NOW, read as soon as a metric is picked — the one
+  // number that settles "is this 0–1 or 0–100" without reading any docs.
+  const livePreview = usePreviewAlertRule();
+  const [live, setLive] = useState<{ key: string; value: number | null; error: string | null } | null>(null);
+  const liveKey = `${service.id}:${draft.metric}:${draft.agg}:${draft.window}`;
+  useEffect(() => {
+    if (!open || !draft.metric) return;
+    const key = liveKey;
+    const timer = setTimeout(() => {
+      livePreview
+        .mutateAsync({
+          name: "Current value",
+          condition: {
+            query: { kind: "metric", serviceId: service.id, metric: draft.metric, agg: draft.agg, window: draft.window },
+            operator: ">",
+            threshold: 0,
+            forDuration: "0s",
+            evaluateEvery: "1m",
+          },
+        })
+        .then((r) => setLive({ key, value: r.value, error: r.error }))
+        .catch(() => setLive({ key, value: null, error: "could not be read" }));
+    }, 400);
+    return () => clearTimeout(timer);
+    // livePreview is stable per mount; the key covers everything the read depends on
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, liveKey]);
+  const liveNow = live?.key === liveKey ? live : null;
 
   const thresholdValue = Number(draft.threshold);
   const thresholdValid = draft.threshold.trim() !== "" && Number.isFinite(thresholdValue);
@@ -258,8 +340,12 @@ export function AlertRuleSheet({
   );
   const aggRange = guide ? rangeForAgg(guide, draft.agg) : null;
   /** an unreachable threshold is a rule that fires forever or never — say so now */
+  /** how the threshold is typed: a 0–1 share becomes a percentage, every box gets its unit */
+  const scale = thresholdScale(guide, draft.agg);
+  const shownThreshold = Number(toShown(draft.threshold, scale));
+  // checked in SHOWN units, so the sentence talks about the same numbers the user typed
   const rangeWarning = thresholdValid
-    ? thresholdWarning(aggRange, draft.operator, thresholdValue)
+    ? thresholdWarning(scale.factor === 1 ? aggRange : scale.shownRange, draft.operator, shownThreshold)
     : null;
 
   const applySuggestion = (g: MetricGuide) => {
@@ -275,8 +361,53 @@ export function AlertRuleSheet({
     });
     setPreview(null);
   };
+  /** a Basic rule needs no name typed: the sentence IS the name */
+  const autoName = `${service.name}: ${metricLabel(draft.metric, mapping[draft.metric])} ${OPERATOR_WORDS[draft.operator]} ${
+    toShown(draft.threshold, scale) || "?"
+  }${scale.suffix ? ` ${scale.suffix}` : ""}`.slice(0, 120);
+  const currentShown =
+    liveNow?.value !== null && liveNow?.value !== undefined ? Number(toShown(String(liveNow.value), scale)) : null;
+  const meant = thresholdValid ? didYouMean(shownThreshold, scale, liveNow?.value ?? null) : null;
+  const scaleBelow = (
+    <div className="space-y-1">
+      <p className="text-[11px] text-muted-foreground">
+        Right now:{" "}
+        {!draft.metric ? (
+          "—"
+        ) : !liveNow ? (
+          <span className="inline-flex items-center gap-1">
+            <Loader2 className="size-3 animate-spin" /> reading…
+          </span>
+        ) : currentShown !== null ? (
+          <b className="tabular-nums text-foreground">
+            {Number(currentShown.toFixed(4))}
+            {scale.suffix ? ` ${scale.suffix}` : ""}
+          </b>
+        ) : (
+          <span>no value yet{liveNow.error ? ` (${liveNow.error})` : ""}</span>
+        )}
+      </p>
+      {meant !== null && (
+        <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-warn">
+          <AlertTriangle className="size-3" />
+          {scale.shownRange?.max === 100
+            ? `This box is a percentage — ${shownThreshold} means ${shownThreshold}%, not ${Number((shownThreshold * 100).toFixed(4))}%.`
+            : `It reads ${currentShown} right now, so it looks like a 0–1 number.`}
+          <button
+            type="button"
+            className="underline underline-offset-2 hover:text-foreground"
+            onClick={() => set({ threshold: toStored(String(meant), scale) })}
+          >
+            Use {meant}
+            {scale.suffix ? ` ${scale.suffix}` : ""}
+          </button>
+        </p>
+      )}
+    </div>
+  );
+
   const canSave =
-    baseDraftValid(draft) &&
+    baseDraftValid({ ...draft, name: draft.name.trim() || autoName }) &&
     !!draft.metric &&
     metricKeys.includes(draft.metric) &&
     !create.isPending &&
@@ -284,7 +415,7 @@ export function AlertRuleSheet({
 
   function buildBody(): CreateAlertRuleInput {
     return {
-      name: draft.name.trim(),
+      name: draft.name.trim() || autoName,
       description: draft.description.trim(),
       severity: draft.severity,
       enabled: draft.enabled,
@@ -337,7 +468,7 @@ export function AlertRuleSheet({
       setPreview(result);
       setActiveChannel(channelIndex);
     } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Preview failed");
+      toast.error(apiErrorText(err, "Preview failed"));
     }
   }
 
@@ -351,15 +482,31 @@ export function AlertRuleSheet({
       onSaved?.(saved);
       onOpenChange(false);
     } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Failed to save the alert rule");
+      toast.error(apiErrorText(err, "Failed to save the alert rule"));
     }
   }
 
   const busy = create.isPending || update.isPending;
 
-  const conditionSummary = `${draft.agg}(${draft.metric || "metric"}) over ${draft.window} ${draft.operator} ${
-    draft.threshold || "?"
-  }${draft.forDuration !== "0s" ? ` for ${draft.forDuration}` : ""}`;
+  const conditionSummary = `Tell me when ${metricLabel(draft.metric, mapping[draft.metric]) || "the metric"} (${
+    draft.agg
+  } over ${draft.window}) ${OPERATOR_WORDS[draft.operator]} ${toShown(draft.threshold, scale) || "?"}${
+    scale.suffix ? ` ${scale.suffix}` : ""
+  } ${durationWords(draft.forDuration)}`;
+
+  const evaluateButton = (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="h-7 shrink-0 text-xs"
+      onClick={() => runPreview(activeChannel)}
+      disabled={previewRule.isPending || !thresholdValid || !draft.metric}
+    >
+      {previewRule.isPending ? <Loader2 className="mr-1 size-3 animate-spin" /> : <Wand2 className="mr-1 size-3" />}
+      Check it now
+    </Button>
+  );
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -373,6 +520,21 @@ export function AlertRuleSheet({
             Fires when a metric {service.name} collects crosses your threshold, then notifies the
             connectors you pick.
           </SheetDescription>
+          <div className="mt-2 inline-flex w-fit rounded-md border border-border bg-muted/50 p-0.5 text-xs">
+            {(["basic", "advanced"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setMode(m)}
+                className={cn(
+                  "rounded px-2.5 py-1 transition-colors",
+                  mode === m ? "bg-card font-medium text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {m === "basic" ? "Basic" : "Advanced"}
+              </button>
+            ))}
+          </div>
         </SheetHeader>
 
         <div className="grid flex-1 content-start gap-3 overflow-y-auto px-4 py-4 sm:px-6">
@@ -383,6 +545,123 @@ export function AlertRuleSheet({
             </div>
           )}
 
+          {mode === "basic" ? (
+            <div className={sectionCls}>
+              <RuleSectionHeader title="What should we watch?" actions={evaluateButton} />
+              <div className="flex flex-wrap items-center gap-2 text-[13px]">
+                <span className="text-muted-foreground">Tell me when</span>
+                <Select
+                  value={draft.metric}
+                  onValueChange={(v) => {
+                    set({ metric: v ?? draft.metric });
+                    setPreview(null);
+                  }}
+                  disabled={metricKeys.length === 0}
+                >
+                  <SelectTrigger className="h-8 w-auto min-w-40 text-[13px]">
+                    <SelectValue placeholder="pick something" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {metricKeys.map((k) => (
+                      <SelectItem key={k} value={k}>
+                        {metricLabel(k, mapping[k])}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Select value={draft.operator} onValueChange={(v) => set({ operator: (v as AlertOperator) ?? ">" })}>
+                  <SelectTrigger className="h-8 w-auto text-[13px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ALERT_OPERATORS.map((o) => (
+                      <SelectItem key={o} value={o}>
+                        {OPERATOR_WORDS[o]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <ScaledInput
+                  className="h-8 w-32"
+                  value={toShown(draft.threshold, scale)}
+                  suffix={scale.suffix}
+                  placeholder={scale.suffix === "%" ? "80" : "100"}
+                  onChange={(v) => set({ threshold: toStored(v, scale) })}
+                />
+                <Select value={draft.forDuration} onValueChange={(v) => set({ forDuration: v ?? "0s" })}>
+                  <SelectTrigger className="h-8 w-auto text-[13px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {FOR_DURATIONS.map((d) => (
+                      <SelectItem key={d} value={d}>
+                        {durationWords(d)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <p className={helpCls}>
+                {draft.forDuration === "0s"
+                  ? "You are told the first time it happens."
+                  : `It has to stay that way ${durationWords(draft.forDuration)} before you are told, so a short blip stays quiet.`}{" "}
+                Values are averaged over the last 5 minutes. {scale.hint}
+              </p>
+              {scaleBelow}
+
+              {guide && (
+                <MetricGuideCard
+                  guide={guide}
+                  agg={draft.agg}
+                  expr={mapping[draft.metric]?.expr}
+                  onUseSuggestion={() => applySuggestion(guide)}
+                />
+              )}
+              {rangeWarning && (
+                <div className="flex items-start gap-2 rounded-md bg-warn/12 px-2.5 py-2 text-xs text-warn">
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                  <span>{rangeWarning}</span>
+                </div>
+              )}
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className={fieldCls}>
+                  <Label className={lblCls}>How urgent is it?</Label>
+                  <Select value={draft.severity} onValueChange={(v) => set({ severity: (v as Draft["severity"]) ?? "warning" })}>
+                    <SelectTrigger className="text-[13px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {SEVERITIES.map((sv) => (
+                        <SelectItem key={sv} value={sv}>
+                          {SEVERITY_WORDS[sv] ?? sv}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className={fieldCls}>
+                  <Label className={lblCls}>Name (optional)</Label>
+                  <Input
+                    className="text-[13px]"
+                    value={draft.name}
+                    placeholder={autoName}
+                    onChange={(e) => set({ name: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              {preview && (
+                <RulePreviewCard
+                  preview={preview}
+                  channelLabel={
+                    activeChannel !== null ? channelSources.name(draft.channels[activeChannel]?.sourceId ?? "") : null
+                  }
+                />
+              )}
+            </div>
+          ) : (
+            <>
           {/* ── Identity ── */}
           <div className={sectionCls}>
             <RuleSectionHeader
@@ -397,23 +676,7 @@ export function AlertRuleSheet({
             <RuleSectionHeader
               title="Condition"
               meta="metric"
-              actions={
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-7 shrink-0 text-xs"
-                  onClick={() => runPreview(activeChannel)}
-                  disabled={previewRule.isPending || !thresholdValid || !draft.metric}
-                >
-                  {previewRule.isPending ? (
-                    <Loader2 className="mr-1 size-3 animate-spin" />
-                  ) : (
-                    <Wand2 className="mr-1 size-3" />
-                  )}
-                  Evaluate now
-                </Button>
-              }
+              actions={evaluateButton}
             />
             <p className="truncate rounded-md border border-border bg-card px-2.5 py-1.5 tabular-nums text-xs text-muted-foreground">
               {conditionSummary}
@@ -490,7 +753,7 @@ export function AlertRuleSheet({
                   </SelectContent>
                 </Select>
               </div>
-              <RuleThresholdFields allowWarning draft={draft} onChange={set} unit={guide?.unitLabel || undefined} />
+              <RuleThresholdFields allowWarning draft={draft} onChange={set} scale={scale} below={scaleBelow} />
             </div>
 
             {/* A threshold outside the metric's range is not a strict rule — it is
@@ -568,6 +831,8 @@ export function AlertRuleSheet({
               )}
             </div>
           )}
+            </>
+          )}
 
           {/* ── Channels ── */}
           <RuleNotifyEditor
@@ -581,11 +846,18 @@ export function AlertRuleSheet({
 
           {/* ── Escalation + behaviour ── */}
           {rule && <RuleTransitionsStrip ruleId={rule.id} />}
-          <RuleBehaviourEditor
-            draft={draft}
-            onChange={set}
-            autoResolveLabel="Auto-resolve when the metric returns below the threshold"
-          />
+          {mode === "advanced" ? (
+            <RuleBehaviourEditor
+              draft={draft}
+              onChange={set}
+              autoResolveLabel="Auto-resolve when the metric returns below the threshold"
+            />
+          ) : (
+            <p className={helpCls}>
+              The alert clears by itself once things are back to normal. Escalation, an earlier warning, incidents and
+              message templates are under Advanced.
+            </p>
+          )}
 
           <div className="flex flex-wrap items-center gap-2 text-[11px] text-fg-subtle">
             <Bell className="size-3.5 text-fg-subtle" />
@@ -596,6 +868,11 @@ export function AlertRuleSheet({
         </div>
 
         <SheetFooter className="flex-row justify-end gap-2 border-t border-border px-4 py-4 sm:px-6">
+          {rule && (
+            <Button variant="outline" className="mr-auto" onClick={() => setCopyOpen(true)}>
+              <Copy className="size-3.5" /> Copy to other services
+            </Button>
+          )}
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
@@ -604,6 +881,7 @@ export function AlertRuleSheet({
           </Button>
         </SheetFooter>
       </SheetContent>
+      {rule && copyOpen && <CopyRuleDialog rule={rule} open={copyOpen} onOpenChange={setCopyOpen} />}
     </Sheet>
   );
 }

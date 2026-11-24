@@ -661,6 +661,65 @@ export interface PutVarsResult {
   deploy: DeployResult | null;
 }
 
+// ── Guided "New environment" setup ────────────────────────────────────────
+
+export interface SettingHint {
+  likelyPerEnvironment: boolean;
+  /** a plain sentence shown beside the key */
+  reason: string | null;
+  /** plain values only: the source value with the environment's name swapped */
+  suggestedValue: string | null;
+}
+
+export interface EnvSetupPreviewVar {
+  key: string;
+  isSecret: boolean;
+  /** plain values only; a secret is null */
+  value: string | null;
+  hint: SettingHint;
+}
+
+export interface EnvSetupPreview {
+  from: { environmentId: string; name: string } | null;
+  vars: EnvSetupPreviewVar[];
+  domain: { basedOn: string | null; suggestion: string | null };
+}
+
+export interface EnvSetupVar {
+  key: string;
+  value: string;
+  isSecret?: boolean;
+}
+
+export interface EnvSetupInput {
+  name: string;
+  slot: AppEnvSlot;
+  branchPattern: string;
+  autoDeploy: boolean;
+  targetId?: string | null;
+  requiresApproval: boolean;
+  settings?: { fromEnvironmentId: string; keys?: string[]; overrides?: EnvSetupVar[] } | null;
+  vars?: EnvSetupVar[];
+  domain?: string | null;
+  deploy: boolean;
+}
+
+export type EnvSetupStepName = "environment" | "settings" | "domain" | "deploy";
+export type EnvSetupStepStatus = "done" | "skipped" | "failed";
+
+export interface EnvSetupStep {
+  step: EnvSetupStepName;
+  status: EnvSetupStepStatus;
+  message: string;
+  code?: string;
+}
+
+export interface EnvSetupResult {
+  environment: AppEnvironment;
+  steps: EnvSetupStep[];
+  deploy: { runId: string | null; deploymentId: string | null; phase: string } | null;
+}
+
 // ── A5: domains + SSL (§17) ───────────────────────────────────────────────
 
 export type DomainStatus = "pending" | "active" | "error";
@@ -901,6 +960,19 @@ export interface RuntimeSample {
   restarts: number | null;
 }
 
+export type AppUsageGapReason =
+  | "not_cluster"
+  | "unreachable"
+  | "metrics_server_missing"
+  | "metrics_forbidden"
+  | "no_samples"
+  | "metrics_error";
+
+export interface AppUsageGap {
+  reason: AppUsageGapReason;
+  message: string;
+}
+
 export interface AppMetrics {
   environment: AppEnvironment;
   environmentId: string;
@@ -910,6 +982,8 @@ export interface AppMetrics {
   /** why a chart is empty: nothing collects it yet vs it really is zero */
   sources: Record<AppMetricKey, "runtime" | "probe" | "none">;
   current: RuntimeSample;
+  /** why CPU/memory are empty right now; null when they were read. Optional: older servers omit it */
+  usageGap?: AppUsageGap | null;
   monitoredServiceId: string | null;
   /** deploys inside the window — the annotations that explain a spike */
   deployMarkers: { id: string; at: string; version: string; status: string }[];
@@ -1520,6 +1594,12 @@ export const applications = {
     update: (id: string, envId: string, body: UpdateEnvironmentInput) =>
       patch<AppEnvironment>(`/applications/${id}/environments/${envId}`, { body }),
     remove: (id: string, envId: string) => del<void>(`/applications/${id}/environments/${envId}`),
+    /** the guided wizard: source settings with hints + a web address suggestion. Never a secret value */
+    setupPreview: (id: string, query: { fromEnvironmentId?: string; name?: string }) =>
+      get<EnvSetupPreview>(`/applications/${id}/environments/setup/preview`, { query }),
+    /** create + copy settings + domain + first deploy; each step after the row reports on its own */
+    setup: (id: string, body: EnvSetupInput) =>
+      post<EnvSetupResult>(`/applications/${id}/environments/setup`, { body }),
   },
   /** A4 §16 — variables and secrets, per environment. */
   vars: {

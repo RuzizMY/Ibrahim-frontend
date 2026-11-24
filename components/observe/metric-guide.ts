@@ -437,3 +437,92 @@ export const DIRECTION_LABEL: Record<MetricDirection, string> = {
   "low-bad": "lower is worse",
   info: "neither end is inherently bad",
 };
+
+/**
+ * How a threshold is TYPED for this metric — the answer to "is it 0–1 or 0–100?".
+ *
+ * A share stored as 0–1 (error rate, check pass rate, utilization) is typed as a
+ * percentage: the box shows 80 %, the rule stores 0.8. Nobody has to know which
+ * scale the collector picked. `factor` converts stored → shown.
+ */
+export interface ThresholdScale {
+  /** shown = stored × factor */
+  factor: number;
+  /** what sits right of the box: "%", "ms", "checks" — never empty when known */
+  suffix: string;
+  /** one sentence under the box: the range, and what a typed number means */
+  hint: string;
+  /** the shown range, for the "did you mean" check */
+  shownRange: MetricRange | null;
+}
+
+export function thresholdScale(guide: MetricGuide | null, agg: MetricConditionAgg): ThresholdScale {
+  if (!guide) return { factor: 1, suffix: "", hint: "Pick a metric to see its scale.", shownRange: null };
+  if (agg === "count") {
+    return { factor: 1, suffix: "samples", hint: "How many samples arrived in the window — 0 means nothing was collected.", shownRange: { min: 0, max: null, discrete: true } };
+  }
+  const range = rangeForAgg(guide, agg);
+  const isShare = !!range && range.min === 0 && range.max === 1 && !range.discrete;
+  if (isShare) {
+    return {
+      factor: 100,
+      suffix: "%",
+      hint: "A share from 0% to 100%. Type it as a percentage — 80 means 80%. (Stored as 0.8.)",
+      shownRange: { min: 0, max: 100 },
+    };
+  }
+  const isFlag = !!range && range.min === 0 && range.max === 1 && range.discrete;
+  if (isFlag) {
+    return {
+      factor: 1,
+      suffix: "",
+      hint: "Only 1 or 0: 1 means yes / passing, 0 means no / failing.",
+      shownRange: range,
+    };
+  }
+  if (guide.unitLabel === "%") {
+    return { factor: 1, suffix: "%", hint: "A percentage from 0 to 100 — type 80 for 80%, not 0.8.", shownRange: range ?? { min: 0, max: 100 } };
+  }
+  const span = rangeLabel(range);
+  const suffix = guide.unitLabel;
+  return {
+    factor: 1,
+    suffix,
+    hint:
+      span || suffix
+        ? `Measured in ${suffix || "plain numbers"}${span ? `, ${span}` : ""}.`
+        : "This metric has no known unit — compare with its current value below.",
+    shownRange: range,
+  };
+}
+
+/** stored → what the box shows, without float noise (0.07 × 100 = 7, not 7.000000000000001) */
+export function toShown(stored: string, scale: ThresholdScale): string {
+  if (stored.trim() === "" || scale.factor === 1) return stored;
+  const n = Number(stored);
+  return Number.isFinite(n) ? String(Number((n * scale.factor).toFixed(6))) : stored;
+}
+
+/** what the box shows → stored */
+export function toStored(shown: string, scale: ThresholdScale): string {
+  if (shown.trim() === "" || scale.factor === 1) return shown;
+  const n = Number(shown);
+  return Number.isFinite(n) ? String(Number((n / scale.factor).toFixed(8))) : shown;
+}
+
+/**
+ * The classic mistake, caught as it is typed: 0.8 into a percentage box, or 80
+ * into a box whose current reading is 0.42. Returns the number they probably
+ * meant (in SHOWN units), or null.
+ */
+export function didYouMean(shownThreshold: number, scale: ThresholdScale, currentShown: number | null): number | null {
+  if (!Number.isFinite(shownThreshold) || shownThreshold === 0) return null;
+  const max = scale.shownRange?.max ?? null;
+  // a percentage box with a fraction typed into it
+  if (max === 100 && shownThreshold > 0 && shownThreshold < 1) return Number((shownThreshold * 100).toFixed(4));
+  // a 0–1 metric with no known scale, but its live value gives it away
+  if (max === null && currentShown !== null && currentShown >= 0 && currentShown <= 1 && shownThreshold > 1 && shownThreshold <= 100) {
+    return Number((shownThreshold / 100).toFixed(6));
+  }
+  return null;
+}

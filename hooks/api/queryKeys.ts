@@ -214,6 +214,8 @@ export const queryKeys = {
   applications: (args?: object) => wsKey("applications", args),
   application: (id: string) => wsKey("applications", id),
   applicationEnvironments: (id: string) => wsKey("applications", id, "environments"),
+  applicationEnvSetupPreview: (id: string, fromEnvId?: string, name?: string) =>
+    wsKey("applications", id, "environments", "setup-preview", fromEnvId, name),
   applicationDeployments: (id: string, limit?: number) => wsKey("applications", id, "deployments", limit),
   applicationTimeline: (id: string, args?: object) => wsKey("applications", id, "timeline", args),
   // docs/APPS.md — overview, unified story, identity contract
@@ -340,6 +342,13 @@ export const queryKeys = {
 
   cloudAccounts: (args?: object) => wsKey("cloud-accounts", args),
   cloudAccount: (id: string) => wsKey("cloud-accounts", id),
+  // docs/BARE_HOST.md B0 — servers Ibrahim creates in a customer's cloud account
+  provisioningAccounts: () => wsKey("cloud-servers", "accounts"),
+  serverAccounts: () => wsKey("cloud-servers", "accounts", "all"),
+  doScopes: () => wsKey("cloud-servers", "do-scopes"),
+  cloudServers: (applicationId?: string) => wsKey("cloud-servers", "list", applicationId ?? null),
+  cloudServerPreflight: (accountId: string, instanceType: string) => wsKey("cloud-servers", "preflight", accountId, instanceType),
+  cloudServerOrphans: (accountId: string) => wsKey("cloud-servers", "orphans", accountId),
   // docs/CLOUD.md — cross-account overview + the reference instance catalogue
   cloudOverview: (args?: object) => wsKey("cloud-overview", args),
   cloudViews: () => wsKey("cloud-views"),

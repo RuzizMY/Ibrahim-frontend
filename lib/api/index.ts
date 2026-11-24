@@ -39,6 +39,7 @@ import { pageTemplates } from "./endpoints/page-templates";
 import { remediation } from "./endpoints/remediation";
 import { shedding } from "./endpoints/shedding";
 import { cloudAccounts } from "./endpoints/cloud-accounts";
+import { cloudServers } from "./endpoints/cloud-servers";
 import { cloud } from "./endpoints/cloud";
 import { cloudflare } from "./endpoints/cloudflare";
 import { health } from "./endpoints/health";
@@ -85,6 +86,7 @@ export const api = {
   remediation,
   shedding,
   cloudAccounts,
+  cloudServers,
   cloud,
   cloudflare,
   pages,
@@ -108,7 +110,7 @@ export const api = {
   access,
 };
 
-export { ApiError, isApiError, validationIssues } from "./errors";
+export { ApiError, apiErrorText, isApiError, validationIssues } from "./errors";
 export { API_BASE, API_ORIGIN } from "./config";
 export * from "./realtime";
 export * from "./types";

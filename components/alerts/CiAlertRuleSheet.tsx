@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Pill, StatusPill } from "@/components/ops";
-import { isApiError } from "@/lib/api";
+import { apiErrorText } from "@/lib/api";
 import { toast } from "@/components/api/toast";
 import { useCreateAlertRule, usePreviewAlertRule, useUpdateAlertRule } from "@/hooks/api/useAlerts";
 import { useCiJobs } from "@/hooks/api/useCi";
@@ -208,7 +208,7 @@ export function CiAlertRuleSheet({
       );
       setActiveChannel(channelIndex);
     } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Preview failed");
+      toast.error(apiErrorText(err, "Preview failed"));
     }
   }
 
@@ -220,7 +220,7 @@ export function CiAlertRuleSheet({
       onSaved?.(saved);
       onOpenChange(false);
     } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Failed to save the alert rule");
+      toast.error(apiErrorText(err, "Failed to save the alert rule"));
     }
   }
 

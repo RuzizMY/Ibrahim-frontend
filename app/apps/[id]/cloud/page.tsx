@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState, Frame, Meta } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { AccountResourcesView } from "@/components/cloud/CloudResources";
+import { AppServers } from "@/components/cloud/AppServers";
 import { AppSection } from "@/components/apps/story/AppSection";
 import { useScopedRelations } from "@/components/apps/story/useScopedRelations";
 import { useCloudAccount } from "@/hooks/api/useCloudAccounts";
@@ -60,6 +61,7 @@ export default function AppCloudPage({ params }: { params: Promise<{ id: string 
           </>
         )}
       </QueryState>
+      <AppServers appId={id} />
     </AppSection>
   );
 }

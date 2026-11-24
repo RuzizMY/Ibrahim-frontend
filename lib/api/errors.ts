@@ -52,3 +52,14 @@ export function validationIssues(err: unknown): string[] {
     return path ? `${path}: ${message}` : message;
   });
 }
+
+/**
+ * A toast-ready sentence for any failed call: the server's message, plus the
+ * field-level reasons when it is a validation error — so "Request failed schema
+ * validation" never reaches a user without saying WHICH field.
+ */
+export function apiErrorText(err: unknown, fallback: string): string {
+  if (!isApiError(err)) return fallback;
+  const issues = validationIssues(err);
+  return issues.length > 0 ? `${err.message} — ${issues.join("; ")}` : err.message;
+}

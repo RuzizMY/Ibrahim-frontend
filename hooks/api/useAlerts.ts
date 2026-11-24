@@ -46,6 +46,15 @@ export function useCreateAlertRule() {
   });
 }
 
+/** "Apply to other services" — one copy per ticked service. */
+export function useCopyAlertRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, serviceIds }: { id: string; serviceIds: string[] }) => api.alerts.rules.copy(id, serviceIds),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["alert-rules"] }),
+  });
+}
+
 export function useUpdateAlertRule() {
   const qc = useQueryClient();
   return useMutation({

@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/select";
 import { Bell, Loader2, Plus, Trash2, Wand2 } from "lucide-react";
 import { Pill, StatusPill } from "@/components/ops";
-import { isApiError } from "@/lib/api";
+import { apiErrorText } from "@/lib/api";
 import { toast } from "@/components/api/toast";
 import {
   useCreateAlertRule,
@@ -314,7 +314,7 @@ export function TelemetryAlertRuleSheet({
       setPreview(result);
       setActiveChannel(channelIndex);
     } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Preview failed");
+      toast.error(apiErrorText(err, "Preview failed"));
     }
   }
 
@@ -328,7 +328,7 @@ export function TelemetryAlertRuleSheet({
       onSaved?.(saved);
       onOpenChange(false);
     } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Failed to save the alert rule");
+      toast.error(apiErrorText(err, "Failed to save the alert rule"));
     }
   }
 

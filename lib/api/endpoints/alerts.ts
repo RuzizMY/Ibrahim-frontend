@@ -229,6 +229,32 @@ export interface AlertRulePreview {
   scope: Record<string, unknown>;
 }
 
+export interface CopyAlertRuleResult {
+  results: Array<{
+    serviceId: string;
+    serviceName: string | null;
+    status: "created" | "skipped" | "failed";
+    ruleId?: string;
+    reason?: string;
+  }>;
+  created: number;
+  skipped: number;
+  failed: number;
+}
+
+/**
+ * The comparison in words, for the Basic form and every summary. The symbol is
+ * what the API stores; nobody outside engineering reads ">=" as a sentence.
+ */
+export const OPERATOR_WORDS: Record<AlertOperator, string> = {
+  ">": "goes above",
+  ">=": "reaches or goes above",
+  "<": "drops below",
+  "<=": "drops to or below",
+  "==": "is exactly",
+  "!=": "is anything other than",
+};
+
 export interface AlertRulePreviewInput {
   name?: string;
   description?: string;
@@ -337,6 +363,9 @@ export const alerts = {
     /** O4 — newest first */
     transitions: (id: string, query?: { limit?: number }) =>
       get<{ items: AlertTransition[] }>(`/alert-rules/${id}/transitions`, { query }),
+    /** copy a metric rule onto other services — one result per service, never all-or-nothing */
+    copy: (id: string, serviceIds: string[]) =>
+      post<CopyAlertRuleResult>(`/alert-rules/${id}/copy`, { body: { serviceIds } }),
     /** Evaluate + render without saving — powers the editor's live sample. */
     preview: (body: AlertRulePreviewInput) =>
       post<AlertRulePreview>("/alert-rules/preview", { body }),

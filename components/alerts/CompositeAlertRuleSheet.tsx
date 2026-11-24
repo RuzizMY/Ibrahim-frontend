@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { Pill, StatusDot, StatusPill } from "@/components/ops";
-import { isApiError } from "@/lib/api";
+import { apiErrorText } from "@/lib/api";
 import { toast } from "@/components/api/toast";
 import {
   useAlertRules,
@@ -162,7 +162,7 @@ export function CompositeAlertRuleSheet({
       );
       setActiveChannel(channelIndex);
     } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Preview failed");
+      toast.error(apiErrorText(err, "Preview failed"));
     }
   }
 
@@ -174,7 +174,7 @@ export function CompositeAlertRuleSheet({
       onSaved?.(saved);
       onOpenChange(false);
     } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Failed to save the alert rule");
+      toast.error(apiErrorText(err, "Failed to save the alert rule"));
     }
   }
 

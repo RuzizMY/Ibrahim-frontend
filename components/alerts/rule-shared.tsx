@@ -31,6 +31,7 @@ import { Pill, StatusDot, StatusPill, type Status } from "@/components/ops";
 import { useDataSources } from "@/hooks/api/useDataSources";
 import {
   ALERT_OPERATORS,
+  OPERATOR_WORDS,
   type AlertChannel,
   type AlertEscalation,
   type AlertOperator,
@@ -197,10 +198,10 @@ export function warningProblem(draft: BaseRuleDraft): string | null {
   const w = Number(draft.warningThreshold);
   const t = Number(draft.threshold);
   if (draft.warningThreshold.trim() === "" || !Number.isFinite(w)) return "Enter a warning threshold.";
-  if (draft.operator === "==" || draft.operator === "!=") return `"${draft.operator}" has no direction to warn before.`;
+  if (draft.operator === "==" || draft.operator === "!=") return `"${OPERATOR_WORDS[draft.operator]}" has no direction to warn before.`;
   if (!Number.isFinite(t)) return null;
   const rising = draft.operator === ">" || draft.operator === ">=";
-  if (rising ? w >= t : w <= t) return `With "${draft.operator} ${t}" the warning must be ${rising ? "below" : "above"} ${t}.`;
+  if (rising ? w >= t : w <= t) return `With "${OPERATOR_WORDS[draft.operator]} ${t}" the warning must be ${rising ? "below" : "above"} ${t}.`;
   return null;
 }
 
@@ -316,6 +317,8 @@ export function RuleThresholdFields({
   onChange,
   unit,
   allowWarning = false,
+  scale,
+  below,
 }: {
   draft: BaseRuleDraft;
   onChange: (patch: Partial<BaseRuleDraft>) => void;
@@ -323,23 +326,43 @@ export function RuleThresholdFields({
   unit?: string;
   /** O4 — the condition kind has a scale, so an earlier warning threshold means something */
   allowWarning?: boolean;
+  /**
+   * How the number is TYPED. `factor` converts stored → shown, so a 0–1 share is
+   * typed as 80 % and stored as 0.8; `suffix` sits inside the box; `hint` says the range.
+   */
+  scale?: { factor: number; suffix: string; hint: string };
+  /** under the hint: the current value, a "did you mean" — whatever the caller knows */
+  below?: ReactNode;
 }) {
   const problem = allowWarning ? warningProblem(draft) : null;
+  const factor = scale?.factor ?? 1;
+  const shown = (stored: string) => {
+    if (factor === 1 || stored.trim() === "") return stored;
+    const n = Number(stored);
+    return Number.isFinite(n) ? String(Number((n * factor).toFixed(6))) : stored;
+  };
+  const stored = (typed: string) => {
+    if (factor === 1 || typed.trim() === "") return typed;
+    const n = Number(typed);
+    return Number.isFinite(n) ? String(Number((n / factor).toFixed(8))) : typed;
+  };
+  const suffix = scale?.suffix ?? "";
   return (
     <>
       <div className={fieldCls}>
-        <Label className={lblCls}>Is</Label>
+        <Label className={lblCls}>When it</Label>
         <Select
           value={draft.operator}
           onValueChange={(v) => onChange({ operator: (v as AlertOperator) ?? ">" })}
         >
-          <SelectTrigger className="tabular-nums text-xs">
-            <SelectValue placeholder="Operator" />
+          <SelectTrigger className="text-xs">
+            <SelectValue placeholder="Pick a comparison" />
           </SelectTrigger>
           <SelectContent>
             {ALERT_OPERATORS.map((o) => (
               <SelectItem key={o} value={o}>
-                {o}
+                {OPERATOR_WORDS[o]}
+                <span className="ml-1.5 tabular-nums text-[11px] text-fg-subtle">{o}</span>
               </SelectItem>
             ))}
           </SelectContent>
@@ -347,14 +370,14 @@ export function RuleThresholdFields({
       </div>
       <div className={fieldCls}>
         <Label className={lblCls}>Threshold</Label>
-        <Input
-          className="tabular-nums text-xs"
-          value={draft.threshold}
-          inputMode="decimal"
-          placeholder="100"
-          onChange={(e) => onChange({ threshold: e.target.value })}
+        <ScaledInput
+          value={shown(draft.threshold)}
+          suffix={suffix}
+          placeholder={suffix === "%" ? "80" : "100"}
+          onChange={(v) => onChange({ threshold: stored(v) })}
         />
-        {unit && <p className={helpCls}>{unit}</p>}
+        {scale ? <p className={helpCls}>{scale.hint}</p> : unit && <p className={helpCls}>{unit}</p>}
+        {below}
       </div>
       {allowWarning && (
         <div className={cn(fieldCls, "col-span-full")}>
@@ -372,13 +395,13 @@ export function RuleThresholdFields({
           </label>
           {draft.warningEnabled && (
             <div className="flex flex-wrap items-center gap-2 pl-6">
-              <span className="tabular-nums text-xs text-muted-foreground">at {draft.operator}</span>
-              <Input
-                className="h-8 w-32 tabular-nums text-xs"
-                value={draft.warningThreshold}
-                inputMode="decimal"
+              <span className="text-xs text-muted-foreground">when it {OPERATOR_WORDS[draft.operator]}</span>
+              <ScaledInput
+                className="h-8 w-32"
+                value={shown(draft.warningThreshold)}
+                suffix={suffix}
                 placeholder="80"
-                onChange={(e) => onChange({ warningThreshold: e.target.value })}
+                onChange={(v) => onChange({ warningThreshold: stored(v) })}
               />
               {problem && <span className="text-[11px] text-warn">{problem}</span>}
             </div>
@@ -386,6 +409,52 @@ export function RuleThresholdFields({
         </div>
       )}
     </>
+  );
+}
+
+/**
+ * A number box with its unit INSIDE it, so "80" is never read without "%". Holds
+ * its own text while typing: "0." or "8" must not be reformatted mid-keystroke.
+ */
+export function ScaledInput({
+  value,
+  suffix,
+  placeholder,
+  className,
+  onChange,
+}: {
+  value: string;
+  suffix: string;
+  placeholder?: string;
+  className?: string;
+  onChange: (v: string) => void;
+}) {
+  const [text, setText] = useState(value);
+  const [focused, setFocused] = useState(false);
+  const display = focused ? text : value;
+  return (
+    <div className={cn("relative", className)}>
+      <Input
+        className={cn("h-full tabular-nums text-xs", suffix && "pr-16")}
+        value={display}
+        inputMode="decimal"
+        placeholder={placeholder}
+        onFocus={() => {
+          setText(value);
+          setFocused(true);
+        }}
+        onBlur={() => setFocused(false)}
+        onChange={(e) => {
+          setText(e.target.value);
+          onChange(e.target.value);
+        }}
+      />
+      {suffix && (
+        <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">
+          {suffix}
+        </span>
+      )}
+    </div>
   );
 }
 

@@ -1,0 +1,78 @@
+// docs/PLAN.md §7A N2 — servers Ibrahim creates in the customer's own AWS account, the
+// account's provisioning role, and the approvals in between. N4: DigitalOcean too.
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import type { CloudServer } from "@/lib/api/endpoints/cloud-servers";
+import { queryKeys } from "./queryKeys";
+
+/** A row is moving when AWS (or the agent) still has something to do. */
+const moving = (s: CloudServer) =>
+  s.status === "creating" ||
+  s.status === "terminating" ||
+  (s.status === "running" && (!s.publicIp || s.node?.status !== "online"));
+
+export function useProvisioningAccounts() {
+  return useQuery({ queryKey: queryKeys.provisioningAccounts(), queryFn: () => api.cloudServers.awsAccounts() });
+}
+
+/** Accounts on every cloud Ibrahim can create in (N4). */
+export function useServerAccounts() {
+  return useQuery({ queryKey: queryKeys.serverAccounts(), queryFn: () => api.cloudServers.accounts() });
+}
+
+export function useDoScopes(enabled: boolean) {
+  return useQuery({ queryKey: queryKeys.doScopes(), queryFn: () => api.cloudServers.doScopes(), enabled, staleTime: Infinity });
+}
+
+export function useCloudServers(applicationId?: string) {
+  return useQuery({
+    queryKey: queryKeys.cloudServers(applicationId),
+    queryFn: () => api.cloudServers.list(applicationId),
+    // each list read refreshes from AWS; poll only while something is on its way
+    refetchInterval: (query) => (query.state.data?.items.some(moving) ? 10_000 : false),
+  });
+}
+
+export function useServerPreflight(accountId: string | null, instanceType: string | null) {
+  return useQuery({
+    queryKey: queryKeys.cloudServerPreflight(accountId ?? "", instanceType ?? ""),
+    queryFn: () => api.cloudServers.preflight(accountId!, instanceType!),
+    enabled: !!accountId && !!instanceType,
+    retry: false,
+    staleTime: 30_000,
+  });
+}
+
+export function useCloudServerOrphans(accountId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.cloudServerOrphans(accountId ?? ""),
+    queryFn: () => api.cloudServers.orphans(accountId!),
+    enabled: !!accountId,
+    retry: false,
+  });
+}
+
+function useInvalidating<A, R>(fn: (args: A) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["cloud-servers"] }),
+  });
+}
+
+export const useConnectAws = () => useInvalidating((body: { name: string; region: string }) => api.cloudServers.connectAws(body));
+export const useSetProvisioningRole = () =>
+  useInvalidating(({ accountId, roleArn }: { accountId: string; roleArn: string }) => api.cloudServers.setRole(accountId, roleArn));
+export const useTestProvisioningAccount = () => useInvalidating((accountId: string) => api.cloudServers.testAccount(accountId));
+export const useConnectDo = () =>
+  useInvalidating((body: { name: string; region: string; token: string; acknowledgeTokenReach: true }) => api.cloudServers.connectDo(body));
+export const useSetDoToken = () =>
+  useInvalidating(({ accountId, token }: { accountId: string; token: string }) => api.cloudServers.setDoToken(accountId, token));
+export const useRequestCloudServer = () => useInvalidating(api.cloudServers.request);
+export const useApproveCloudServer = () => useInvalidating((id: string) => api.cloudServers.approve(id));
+export const useRejectCloudServer = () => useInvalidating((id: string) => api.cloudServers.reject(id));
+export const useTerminateCloudServer = () => useInvalidating((id: string) => api.cloudServers.terminate(id));
+export const useAdoptOrphan = () =>
+  useInvalidating(({ accountId, instanceId }: { accountId: string; instanceId: string }) => api.cloudServers.adopt(accountId, instanceId));

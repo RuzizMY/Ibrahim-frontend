@@ -44,7 +44,7 @@ import {
   usePreviewAlertRule,
 } from "@/hooks/api/useAlerts";
 import { useK8sMeta } from "@/hooks/api/useK8s";
-import { isApiError } from "@/lib/api";
+import { apiErrorText } from "@/lib/api";
 import type { AlertOperator, AlertRule, K8sAlertQuery } from "@/lib/api/endpoints/alerts";
 import type { Cluster, K8sAlertCheck } from "@/lib/api/endpoints/k8s";
 import type { Severity } from "@/lib/api/types";
@@ -109,7 +109,7 @@ export function K8sAlertRules({ clusters }: { clusters: Cluster[] }) {
       await remove.mutateAsync(rule.id);
       toast.success(`Deleted ${rule.name}`);
     } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Delete failed");
+      toast.error(apiErrorText(err, "Delete failed"));
     }
   };
 
@@ -286,7 +286,7 @@ function K8sAlertRuleDialog({
           : `${res.value} right now — ${res.wouldFire ? "would fire" : "would not fire"}`,
       );
     } catch (err) {
-      setPreviewValue(isApiError(err) ? err.message : "Preview failed");
+      setPreviewValue(apiErrorText(err, "Preview failed"));
     }
   };
 
@@ -303,7 +303,7 @@ function K8sAlertRuleDialog({
       setName("");
       setPreviewValue(null);
     } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Create failed");
+      toast.error(apiErrorText(err, "Create failed"));
     }
   };
 

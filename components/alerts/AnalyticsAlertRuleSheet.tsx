@@ -39,7 +39,7 @@ import {
 } from "@/components/ui/sheet";
 import { toast } from "@/components/api/toast";
 import { Pill, StatusPill } from "@/components/ops";
-import { isApiError } from "@/lib/api";
+import { apiErrorText } from "@/lib/api";
 import { useCreateAlertRule, usePreviewAlertRule, useUpdateAlertRule } from "@/hooks/api/useAlerts";
 import { useSemanticFields } from "@/hooks/api/useAnalytics";
 import { useDatasets } from "@/hooks/api/useDatasets";
@@ -250,7 +250,7 @@ export function AnalyticsAlertRuleSheet({
       setPreview(result);
       setActiveChannel(channelIndex);
     } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Preview failed");
+      toast.error(apiErrorText(err, "Preview failed"));
     }
   }
 
@@ -264,7 +264,7 @@ export function AnalyticsAlertRuleSheet({
       onSaved?.(saved);
       onOpenChange(false);
     } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Failed to save the alert rule");
+      toast.error(apiErrorText(err, "Failed to save the alert rule"));
     }
   }
 

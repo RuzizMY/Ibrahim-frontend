@@ -27,6 +27,7 @@ import {
 import {
   CheckCircle2,
   Bell,
+  Copy,
   BellOff,
   Pause,
   Pencil,
@@ -38,7 +39,8 @@ import { QueryState } from "@/components/api/QueryState";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
 import { toast } from "@/components/api/toast";
 import { isApiError, alertsStream } from "@/lib/api";
-import type { Alert, AlertCondition, AlertRule } from "@/lib/api/endpoints/alerts";
+import { OPERATOR_WORDS, type Alert, type AlertCondition, type AlertRule } from "@/lib/api/endpoints/alerts";
+import { CopyRuleDialog, metricRuleSubject } from "@/components/alerts/CopyRuleDialog";
 import {
   useAlerts,
   useAlertRules,
@@ -49,6 +51,8 @@ import {
   useUpdateAlertRule,
 } from "@/hooks/api/useAlerts";
 import { useServices } from "@/hooks/api/useObserve";
+import type { MonitoredService } from "@/lib/api/endpoints/observe";
+import { describeMetric, thresholdScale, toShown } from "@/components/observe/metric-guide";
 import {
   AlertRuleSheetHost,
   NewAlertRuleButton,
@@ -72,7 +76,46 @@ function relTime(iso: string | null): string {
   return `${days} day${days === 1 ? "" : "s"} ago`;
 }
 
-function conditionLabel(c: AlertCondition | undefined): string {
+/** How a threshold reads in the list — the same scale the editor types it in. */
+interface ListScale {
+  factor: number;
+  suffix: string;
+}
+const PLAIN: ListScale = { factor: 1, suffix: "" };
+
+/** `80 %`, `250 ms`, `0.5` — a stored threshold in the unit a person thinks in. */
+function fmtThreshold(v: number, scale: ListScale): string {
+  const shown = toShown(String(v), { ...scale, hint: "", shownRange: null });
+  if (!scale.suffix) return shown;
+  return scale.suffix === "%" ? `${shown}%` : `${shown} ${scale.suffix}`;
+}
+
+/**
+ * The unit a condition's threshold is in. Metric rules read the service's own
+ * metric definition — exactly what the editor uses — so a 0–1 error rate stored
+ * as 0.05 is listed as 5%, never as a bare 0.05.
+ */
+function conditionScale(c: AlertCondition, services: MonitoredService[]): ListScale {
+  const q = c.query;
+  if (q.kind === "metric") {
+    const service = services.find((s) => s.id === q.serviceId);
+    if (!service) return PLAIN;
+    const mapping = service.scrape?.mapping ?? {};
+    const guide = describeMetric(q.metric, mapping[q.metric], service);
+    const scale = thresholdScale(guide, q.agg ?? "avg");
+    return { factor: scale.factor, suffix: scale.suffix };
+  }
+  if (q.kind === "traces") {
+    if (q.check === "error-rate") return { factor: 1, suffix: "%" };
+    if (q.check.startsWith("latency")) return { factor: 1, suffix: "ms" };
+    if (q.check === "trace-count") return { factor: 1, suffix: "traces" };
+    return { factor: 1, suffix: "spans" };
+  }
+  if (q.kind === "logs") return { factor: 1, suffix: q.agg === "distinct" ? "values" : "lines" };
+  return PLAIN;
+}
+
+function conditionLabel(c: AlertCondition | undefined, services: MonitoredService[] = []): string {
   if (!c) return "—";
   // O4 — a composite counts rules; a warning is an earlier threshold on the same comparison
   if (c.query.kind === "composite") {
@@ -80,9 +123,9 @@ function conditionLabel(c: AlertCondition | undefined): string {
   }
   if (c.query.kind === "loadtest") {
     const q = c.query;
-    if (q.check === "run-failure") return `failed performance test runs in ${q.window ?? "24h"} ${c.operator} ${c.threshold}`;
+    if (q.check === "run-failure") return `failed performance test runs in ${q.window ?? "24h"} ${OPERATOR_WORDS[c.operator]} ${c.threshold}`;
     const what = q.check === "p95" ? "p95 (ms)" : q.check === "error-rate" ? "error rate (%)" : "p95 vs baseline (%)";
-    return `latest performance test run: ${what} ${c.operator} ${c.threshold}`;
+    return `latest performance test run: ${what} ${OPERATOR_WORDS[c.operator]} ${c.threshold}`;
   }
   if (c.query.kind === "ci") {
     const q = c.query;
@@ -93,16 +136,20 @@ function conditionLabel(c: AlertCondition | undefined): string {
       "p95-queue": "CI p95 queue (s)",
       "duration-regression": "CI median duration vs previous (%)",
     };
-    return `${what[q.check] ?? q.check} over ${q.window ?? "24h"} ${c.operator} ${c.threshold}`;
+    return `${what[q.check] ?? q.check} over ${q.window ?? "24h"} ${OPERATOR_WORDS[c.operator]} ${c.threshold}`;
   }
-  const base = baseConditionLabel(c);
-  return c.warning ? `${base} · warn ${c.operator} ${c.warning.threshold}` : base;
+  const scale = conditionScale(c, services);
+  const base = baseConditionLabel(c, scale);
+  return c.warning
+    ? `${base} · warn when it ${OPERATOR_WORDS[c.operator]} ${fmtThreshold(c.warning.threshold, scale)}`
+    : base;
 }
 
-function baseConditionLabel(c: AlertCondition): string {
+function baseConditionLabel(c: AlertCondition, scale: ListScale): string {
   const q = c.query;
+  const t = fmtThreshold(c.threshold, scale);
   if (q.kind === "metric") {
-    return `${q.agg ?? "avg"}(${q.metric}) over ${q.window ?? "5m"} ${c.operator} ${c.threshold}`;
+    return `${q.metric} ${OPERATOR_WORDS[c.operator]} ${t} (${q.agg ?? "avg"} over ${q.window ?? "5m"})`;
   }
   // PLAN_7 × alerts — say what was counted and over what search, not just "logs"
   if (q.kind === "logs") {
@@ -110,13 +157,13 @@ function baseConditionLabel(c: AlertCondition): string {
     const scope = [q.q, ...(q.filters ?? []).map((f) => `${f.field} ${f.op} ${f.value ?? ""}`.trim())]
       .filter(Boolean)
       .join(" · ");
-    return `${what}${scope ? ` matching ${scope}` : ""} over ${q.window ?? "5m"} ${c.operator} ${c.threshold}`;
+    return `${what}${scope ? ` matching ${scope}` : ""} over ${q.window ?? "5m"} ${OPERATOR_WORDS[c.operator]} ${t}`;
   }
   if (q.kind === "traces") {
     const scope = [q.service, q.operation, q.spanKind].filter(Boolean).join(" · ");
-    return `${q.check}${scope ? ` on ${scope}` : ""} over ${q.window ?? "15m"} ${c.operator} ${c.threshold}`;
+    return `${q.check}${scope ? ` on ${scope}` : ""} over ${q.window ?? "15m"} ${OPERATOR_WORDS[c.operator]} ${t}`;
   }
-  return `${q.kind} ${c.operator} ${c.threshold}`;
+  return `${q.kind} ${OPERATOR_WORDS[c.operator]} ${t}`;
 }
 
 /** The monitored service a rule is attached to, if any. */
@@ -161,7 +208,9 @@ type AlertFilter = "open" | "active" | "acknowledged" | "resolved" | "all";
 export default function AlertsPage() {
   const alertsQuery = useAlerts();
   const rulesQuery = useAlertRules();
-  const servicesQuery = useServices({ limit: 100 });
+  const servicesQuery = useServices({ limit: 200 });
+  /** every rule's threshold is listed in its metric's own unit, read off the service */
+  const services = useMemo(() => servicesQuery.data?.items ?? [], [servicesQuery.data]);
   const ack = useAcknowledgeAlert();
   const resolve = useResolveAlert();
   const silence = useSilenceAlert();
@@ -173,6 +222,7 @@ export default function AlertsPage() {
   /** rule being edited, with the target its editor needs */
   const [editing, setEditing] = useState<{ target: AlertTarget; rule: AlertRule } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<AlertRule | null>(null);
+  const [copying, setCopying] = useState<AlertRule | null>(null);
   const [alertFilter, setAlertFilter] = useState<AlertFilter>("open");
   /** the SSE stream is up — the header's live dot says so rather than implying it */
   const [streamLive, setStreamLive] = useState(false);
@@ -431,7 +481,7 @@ export default function AlertsPage() {
                       </p>
                       <Meta
                         className="block truncate"
-                        parts={[alert.severity, conditionLabel(rule?.condition)]}
+                        parts={[alert.severity, conditionLabel(rule?.condition, services)]}
                       />
                     </div>
                     <span className="shrink-0 text-[11px] tabular-nums text-fg-subtle">
@@ -563,7 +613,7 @@ export default function AlertsPage() {
                         </div>
                       </TableCell>
                       <TableCell className="max-w-[28rem] truncate tabular-nums text-[11px] text-fg-subtle">
-                        {conditionLabel(rule.condition)}
+                        {conditionLabel(rule.condition, services)}
                       </TableCell>
                       <TableCell>
                         <StatusPill status={SEVERITY[rule.severity] ?? "neutral"}>{rule.severity}</StatusPill>
@@ -596,6 +646,17 @@ export default function AlertsPage() {
                           >
                             <Pencil className="size-3.5" />
                           </Button>
+                          {metricRuleSubject(rule) && (
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              title="Copy to other services"
+                              disabled={busy}
+                              onClick={() => setCopying(rule)}
+                            >
+                              <Copy className="size-3.5" />
+                            </Button>
+                          )}
                           <Button
                             variant="ghost"
                             size="icon-sm"
@@ -625,6 +686,10 @@ export default function AlertsPage() {
           if (!o) setEditing(null);
         }}
       />
+
+      {copying && (
+        <CopyRuleDialog rule={copying} open={!!copying} onOpenChange={(o) => !o && setCopying(null)} />
+      )}
 
       <Dialog open={!!pendingDelete} onOpenChange={(o) => !o && setPendingDelete(null)}>
         <DialogContent className="sm:max-w-md">

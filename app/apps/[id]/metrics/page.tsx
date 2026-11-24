@@ -25,12 +25,13 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { EmptyState, Eyebrow, FilterChips, Frame, KpiRow, KpiTile, Meta, Panel, Pill } from "@/components/ops";
+import { EmptyState, Eyebrow, FilterChips, Frame, KpiRow, KpiTile, Meta, Notice, Panel, Pill } from "@/components/ops";
+import { CopyBlock } from "@/components/telemetry/CopyBlock";
 import { QueryState } from "@/components/api/QueryState";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { NewAlertRuleButton } from "@/components/alerts/AlertRuleLauncher";
 import { useAppMetrics, useApplication } from "@/hooks/api/useApplications";
-import type { AppMetricKey, AppMetrics, MetricPoint, MetricRange } from "@/lib/api/endpoints/applications";
+import type { AppMetricKey, AppMetrics, AppUsageGap, MetricPoint, MetricRange } from "@/lib/api/endpoints/applications";
 import { useAuthStore } from "@/lib/auth-store";
 import { areaStops, chartAxis, chartGrid, chartLine, chartTooltip } from "@/lib/chart-theme";
 
@@ -191,6 +192,8 @@ export default function ApplicationMetricsPage({ params }: { params: Promise<{ i
               </div>
             )}
 
+            {metrics.usageGap && metrics.usageGap.reason !== "not_cluster" && <UsageGapNotice gap={metrics.usageGap} />}
+
             <Frame
               crumbs={[workspace?.slug ?? "workspace", "apps", appQuery.data?.name ?? "application", "metrics"]}
               right={<Meta parts={[metrics.environment.name, `last ${range}`]} />}
@@ -212,6 +215,7 @@ export default function ApplicationMetricsPage({ params }: { params: Promise<{ i
                     source={metrics.sources[meta.key] ?? "none"}
                     markers={metrics.deployMarkers}
                     loadTests={metrics.loadTestMarkers ?? []}
+                    emptyReason={meta.key === "cpu" || meta.key === "memory" ? metrics.usageGap?.message : undefined}
                   />
                 ))}
               </div>
@@ -237,6 +241,7 @@ function MetricCard({
   source,
   markers,
   loadTests,
+  emptyReason,
 }: {
   meta: SeriesMeta;
   points: MetricPoint[];
@@ -244,6 +249,8 @@ function MetricCard({
   markers: { id: string; at: string; version: string; status: string }[];
   /** K6_TESTING L2 — load tests that watched this application */
   loadTests: NonNullable<AppMetrics["loadTestMarkers"]>;
+  /** CPU/memory only: why nothing is measured, from the server */
+  emptyReason?: string;
 }) {
   const data = points.map((p) => ({ time: p.time, value: p.value }));
   // The time axis is categorical, so a band is drawn between the SAMPLES nearest
@@ -319,9 +326,34 @@ function MetricCard({
           className="h-40 py-0"
           icon={<Activity />}
           title={source === "none" ? "Nothing is measuring this yet" : "No samples in this window"}
-          description={source === "none" ? undefined : "The first ones arrive within a minute."}
+          description={source === "none" ? emptyReason : "The first ones arrive within a minute."}
         />
       )}
     </Panel>
+  );
+}
+
+const METRICS_SERVER_INSTALL =
+  "kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml";
+
+/**
+ * CPU and memory come from metrics-server, an add-on the cluster may not have.
+ * Instances and restarts still work without it, so the page says which part is
+ * missing and how to add it, instead of two blank charts.
+ */
+function UsageGapNotice({ gap }: { gap: AppUsageGap }) {
+  return (
+    <Notice tone={gap.reason === "no_samples" ? "info" : "warn"} icon={<TriangleAlert />}>
+      <p>{gap.message}</p>
+      {gap.reason === "metrics_server_missing" && (
+        <div className="mt-2 space-y-1.5">
+          <CopyBlock text={METRICS_SERVER_INSTALL} label="Run once against the cluster" />
+          <p className="text-[11px] text-muted-foreground">
+            If its pod stays not-ready with a certificate error, the kubelets use self-signed certificates: add{" "}
+            <code className="font-mono">--kubelet-insecure-tls</code> to the metrics-server container&apos;s args.
+          </p>
+        </div>
+      )}
+    </Notice>
   );
 }

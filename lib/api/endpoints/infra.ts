@@ -73,6 +73,15 @@ export interface NodeHost {
   os?: string;
   kernel?: string;
   arch?: string;
+  /** agent ≥ 2.7.0 — free root disk, and whether Docker / Caddy are there and running */
+  diskFreeGb?: number;
+  docker?: { ok: boolean; version: string | null; error?: string | null };
+  caddy?: { installed: boolean; version: string | null; active: boolean };
+  /** agent ≥ 2.10.0 (docs/BARE_HOST.md B0) — absent = not reported, never "none" */
+  distro?: string;
+  distroVersion?: string;
+  distroFamily?: string;
+  packageManager?: string;
 }
 
 /** One container as the agent last saw it. */
@@ -180,6 +189,10 @@ export const COMMAND_ACTIONS = [
   "file-delete",
   "file-fetch",
   "file-push",
+  /** point hostnames at an app's upstream through Caddy — structured params, the agent writes the file */
+  "caddy-site",
+  /** read-only: what Caddy holds and last said for some hostnames */
+  "caddy-certs",
   "terminal-open",
   "reboot",
   "collect",

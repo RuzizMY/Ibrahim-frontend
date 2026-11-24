@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { applicationStream, openStream, type StreamHandle } from "@/lib/api/realtime";
 import type {
+  EnvSetupInput,
   AdoptApplicationInput,
   AppDeployEvent,
   AppLogLine,
@@ -697,6 +698,33 @@ export function useCreateAppEnvironment() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT });
       // the server re-syncs the project's branch rules from the environments
+      qc.invalidateQueries({ queryKey: ["projects"] });
+    },
+  });
+}
+
+/** The wizard's settings step — waits for a source; the name only changes the suggestions. */
+export function useAppEnvSetupPreview(
+  id: string,
+  fromEnvironmentId: string | undefined,
+  name: string,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.applicationEnvSetupPreview(id, fromEnvironmentId, name),
+    queryFn: () => api.applications.environments.setupPreview(id, { fromEnvironmentId, name }),
+    enabled: !!id && enabled,
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function useSetupAppEnvironment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: EnvSetupInput }) => api.applications.environments.setup(id, body),
+    onSuccess: () => {
+      // environments, vars, domains, deployments — every one lives under the app's key
+      qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT });
       qc.invalidateQueries({ queryKey: ["projects"] });
     },
   });

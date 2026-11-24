@@ -21,7 +21,7 @@ import { RunPlacement } from "@/components/apps/RunPlacement";
 import { TrafficRouterSettings, awsRouterReady } from "@/components/apps/TrafficRouterSettings";
 import { EnvVarEditor } from "@/components/apps/EnvVarEditor";
 import { PromoteVarsDialog } from "@/components/apps/PromoteVarsDialog";
-import { AddEnvironmentDialog } from "@/components/apps/AddEnvironmentDialog";
+import { NewEnvironmentWizard } from "@/components/apps/NewEnvironmentWizard";
 import { ConfirmEnvironmentDialog } from "@/components/apps/ConfirmEnvironmentDialog";
 import {
   useAppVars,
@@ -200,7 +200,7 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
           </div>
         )}
 
-        <AddEnvironmentDialog
+        <NewEnvironmentWizard
           appId={id}
           projectId={appQuery.data?.projectId}
           environments={environments}
