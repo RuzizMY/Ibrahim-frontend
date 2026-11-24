@@ -529,9 +529,9 @@ function Placement({
       )}
       {provisioned && (
         <p className="text-[11px] text-fg-subtle">
-          This application is already provisioned, so its deploys keep running on the target its deploy service
-          was created with. Changing where it runs moves environment-scoped operations (scaling, domains,
-          shell), not a live deployment.
+          Each environment deploys onto its own target and its own workload — production as the app itself,
+          every other environment under its own name. Changing where it runs takes effect on the next deploy;
+          what is running on the old target now is left there.
         </p>
       )}
     </div>
