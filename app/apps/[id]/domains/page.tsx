@@ -49,6 +49,7 @@ import {
   useCreateAppDomain,
   useDeleteAppDomain,
   useDetectAppDomain,
+  useMoveAppDomain,
   useVerifyAppDomain,
 } from "@/hooks/api/useApplications";
 import { isApiError } from "@/lib/api";
@@ -381,6 +382,7 @@ function DomainRow({
   const [copied, setCopied] = useState(false);
   const verify = useVerifyAppDomain();
   const remove = useDeleteAppDomain();
+  const move = useMoveAppDomain();
   const status = STATUS_META[domain.status];
   const ssl = SSL_META[domain.acmeState];
   const address = domainAddress(domain);
@@ -416,10 +418,40 @@ function DomainRow({
           >
             {address}
           </a>
-          {env && (
-            <Pill className="text-[11px]" title={`Serves the ${env.name} environment`}>
-              {env.name}
-            </Pill>
+          {env && environments.length > 1 ? (
+            // which environment answers on this hostname — moving it rewrites the Ingresses
+            <Select
+              value={env.id}
+              onValueChange={(v) => {
+                if (!v || v === env.id) return;
+                const to = environments.find((e) => e.id === v);
+                move.mutate(
+                  { id: appId, domainId: domain.id, environmentId: v },
+                  {
+                    onSuccess: () => toast.success(`${address} now serves ${to?.name ?? "that environment"}`),
+                    onError: (err) => toast.error(isApiError(err) ? err.message : "Could not move the domain"),
+                  },
+                );
+              }}
+            >
+              <SelectTrigger size="sm" className="h-6 w-auto gap-1 text-[11px]" disabled={move.isPending}>
+                {move.isPending && <Loader2 className="size-3 animate-spin" />}
+                <SelectValue>{env.name}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {environments.map((e) => (
+                  <SelectItem key={e.id} value={e.id}>
+                    {e.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            env && (
+              <Pill className="text-[11px]" title={`Serves the ${env.name} environment`}>
+                {env.name}
+              </Pill>
+            )
           )}
           <StatusPill status={status.status}>{status.label}</StatusPill>
           <StatusPill status={ssl.status} className="gap-1">

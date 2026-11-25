@@ -162,17 +162,22 @@ export function AppDomainsCard({
   appId,
   provisioned,
   environments = [],
+  defaultEnvironmentId,
 }: {
   appId: string;
   provisioned: boolean;
   environments?: EnvRef[];
+  /** the page's environment (context bar); a new domain serves it, and the form
+   *  offers no picker of its own — switching environment is the context bar's job */
+  defaultEnvironmentId?: string;
 }) {
   const query = useAppDomains(appId);
   const create = useCreateAppDomain();
   const [adding, setAdding] = useState<string | null>(null);
   const production = environments.find((e) => e.slot === "production") ?? environments[0];
   const [addEnvId, setAddEnvId] = useState<string>("");
-  const addEnv = environments.find((e) => e.id === addEnvId) ?? production;
+  const addEnv =
+    environments.find((e) => e.id === (defaultEnvironmentId ?? addEnvId)) ?? production;
   // group by environment so "which hostname is staging" is read, not inferred
   const items = [...(query.data?.items ?? [])].sort((a, b) => {
     const ea = environments.findIndex((e) => e.id === domainEnvironment(a, environments)?.id);
@@ -266,7 +271,10 @@ export function AppDomainsCard({
                   if (e.key === "Escape") setAdding(null);
                 }}
               />
-              {environments.length > 1 && addEnv && (
+              {environments.length > 1 && addEnv && defaultEnvironmentId && (
+                <span className="text-[11px] text-fg-subtle">for {addEnv.name}</span>
+              )}
+              {environments.length > 1 && addEnv && !defaultEnvironmentId && (
                 <Select value={addEnv.id} onValueChange={(v) => setAddEnvId(v ?? "")}>
                   <SelectTrigger size="sm" className="h-7 w-auto min-w-28 text-xs" aria-label="Environment this domain serves">
                     <SelectValue>{addEnv.name}</SelectValue>

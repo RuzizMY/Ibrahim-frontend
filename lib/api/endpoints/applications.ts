@@ -1629,6 +1629,9 @@ export const applications = {
     /** "Check now" — the same check the background sweep runs */
     verify: (id: string, domainId: string) =>
       post<AppDomain>(`/applications/${id}/domains/${domainId}/verify`, { body: {} }),
+    /** Move a domain to another environment — the hostname stays, its Ingress changes. */
+    move: (id: string, domainId: string, environmentId: string) =>
+      patch<AppDomain>(`/applications/${id}/domains/${domainId}`, { body: { environmentId } }),
     remove: (id: string, domainId: string) => del<void>(`/applications/${id}/domains/${domainId}`),
   },
   /** A6 §21 — the seven series for one environment, plus deploy annotations. */

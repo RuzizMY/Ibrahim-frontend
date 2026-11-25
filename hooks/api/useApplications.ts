@@ -461,6 +461,15 @@ export function useVerifyAppDomain() {
   });
 }
 
+export function useMoveAppDomain() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, domainId, environmentId }: { id: string; domainId: string; environmentId: string }) =>
+      api.applications.domains.move(id, domainId, environmentId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}
+
 export function useDeleteAppDomain() {
   const qc = useQueryClient();
   return useMutation({

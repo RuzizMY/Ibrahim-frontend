@@ -44,7 +44,6 @@ import { toast } from "@/components/api/toast";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { BranchPicker, DEFAULT_BRANCH, environmentForBranch, isGlob } from "@/components/apps/BranchPicker";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CommitLine } from "@/components/apps/CommitLine";
 import { ApprovalBanner } from "@/components/apps/ApprovalBanner";
 import { LatestChanges } from "@/components/apps/LatestChanges";
@@ -67,6 +66,7 @@ import type { AppConfig, AppStatus } from "@/lib/api/endpoints/applications";
 import { AppDomainsCard } from "@/components/apps/AppDomainsCard";
 import { StartCommandRow, imageStepMessage } from "@/components/apps/StartCommand";
 import { liveByEnvironment } from "@/lib/app-live";
+import { useAppContextStore, useAppScope } from "@/lib/app-context";
 import { cn } from "@/lib/utils";
 
 const STATUS_META: Record<AppStatus, { tone: Status; label: string }> = {
@@ -83,11 +83,11 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
   // which is what makes the server's own default (the project's default branch)
   // reachable from the picker instead of being shadowed by it.
   const [branch, setBranch] = useState<string>(DEFAULT_BRANCH);
-  // which environment the header's Deploy button ships to; production until picked,
-  // and moved by the branch picker when an environment names the chosen branch
-  const [deployEnvId, setDeployEnvId] = useState<string | undefined>(undefined);
-  // which environment "Latest changes" lists and deploys into; production until picked
-  const [changesEnvId, setChangesEnvId] = useState<string | undefined>(undefined);
+  // ONE environment for the whole page: the context bar's. Deploy, Latest changes,
+  // "Live in …" and a new domain all follow it — a second picker per panel was four
+  // answers to one question, and they disagreed.
+  const scope = useAppScope(id);
+  const setScopeEnvironment = useAppContextStore((s) => s.setEnvironment);
   const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
   const appQuery = useApplication(id);
   const deploymentsQuery = useApplicationDeployments(id, 25);
@@ -105,7 +105,6 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
   // what each environment is serving right now — not the newest attempt, which
   // may have failed and left the previous version running
   const live = liveByEnvironment(deployments);
-  const liveProduction = live.get("production") ?? null;
   const latest = deployments[0] ?? null;
   const timeline = timelineQuery.data;
   const phase = timeline?.phase ?? "pending";
@@ -128,7 +127,7 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
   // `target_required` toast on a button that looked ready.
   const environments = app?.environments ?? [];
   const deployEnvironment =
-    environments.find((e) => e.id === deployEnvId) ??
+    environments.find((e) => e.id === scope.environmentId) ??
     environments.find((e) => e.slot === "production") ??
     environments[0] ??
     null;
@@ -138,14 +137,19 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
     setBranch(next);
     if (next === DEFAULT_BRANCH) return;
     const match = environmentForBranch(environments, next);
-    if (match) setDeployEnvId(match.id);
+    if (match && match.id !== deployEnvironment?.id) {
+      setScopeEnvironment(id, match.id);
+      setSeenEnvId(match.id);
+    }
   };
-  // picking an environment builds ITS branch — a branch chosen for another
-  // environment would otherwise ride along into this one
-  const pickEnvironment = (next: string) => {
-    setDeployEnvId(next);
-    setBranch(DEFAULT_BRANCH);
-  };
+  // switching environment in the context bar builds ITS branch — a branch chosen
+  // for another environment would otherwise ride along into this one
+  const [seenEnvId, setSeenEnvId] = useState<string | undefined>(deployEnvironment?.id);
+  if (deployEnvironment?.id !== seenEnvId) {
+    setSeenEnvId(deployEnvironment?.id);
+    if (seenEnvId !== undefined) setBranch(DEFAULT_BRANCH);
+  }
+  const liveHere = deployEnvironment ? (live.get(deployEnvironment.slot) ?? null) : null;
   // what Deploy builds when no branch is picked: the environment's own branch,
   // or the repository default when that is a glob (the server's same fallback)
   const envBranch =
@@ -240,24 +244,6 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                     onChange={pickBranch}
                     disabled={busy}
                   />
-                )}
-                {environments.length > 1 && deployEnvironment && (
-                  <Select
-                    value={deployEnvironment.id}
-                    disabled={busy}
-                    onValueChange={(v) => v && pickEnvironment(v)}
-                  >
-                    <SelectTrigger size="sm" className="h-8 w-auto min-w-32 text-xs" aria-label="Environment to deploy to">
-                      <SelectValue>{deployEnvironment.name}</SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {environments.map((env) => (
-                        <SelectItem key={env.id} value={env.id}>
-                          {env.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
                 )}
                 {/* The one brand CTA on this screen. */}
                 <Button
@@ -387,34 +373,34 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
               </Widget>
 
               <Widget
-                title="Live in production"
+                title={`Live in ${deployEnvironment?.name ?? "production"}`}
                 icon={<Rocket />}
                 meta={
-                  liveProduction
-                    ? new Date(liveProduction.finishedAt ?? liveProduction.createdAt).toLocaleString()
+                  liveHere
+                    ? new Date(liveHere.finishedAt ?? liveHere.createdAt).toLocaleString()
                     : "nothing live yet"
                 }
               >
                 <div className="space-y-1.5">
-                  {liveProduction ? (
+                  {liveHere ? (
                     <div className="flex items-center gap-2">
                       <StatusDot status="ok" />
-                      {liveProduction.commitSha ? (
+                      {liveHere.commitSha ? (
                         <CommitLine
-                          branch={liveProduction.branch}
-                          sha={liveProduction.commitSha}
-                          message={liveProduction.commitMessage}
+                          branch={liveHere.branch}
+                          sha={liveHere.commitSha}
+                          message={liveHere.commitMessage}
                           className="text-xs"
                         />
                       ) : (
-                        <span className="truncate tabular-nums text-xs text-foreground">{liveProduction.version}</span>
+                        <span className="truncate tabular-nums text-xs text-foreground">{liveHere.version}</span>
                       )}
                     </div>
                   ) : (
-                    <p className="text-xs text-muted-foreground">No healthy production deployment in recent history.</p>
+                    <p className="text-xs text-muted-foreground">No healthy deployment here in recent history.</p>
                   )}
                   {/* the newest attempt is a different thing from what is serving */}
-                  {latest && latest.id !== liveProduction?.id && (
+                  {latest && latest.id !== liveHere?.id && (
                     <div className="text-[11px] text-fg-subtle">
                       Latest attempt: <span className="tabular-nums">{latest.version}</span> to {latest.environment} —{" "}
                       {latest.status.replace(/_/g, " ")}
@@ -435,7 +421,12 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
 
             {/* the address people reach it on — shown and changeable here, with
                 DNS records and SSL one hop away on the Domains tab */}
-            <AppDomainsCard appId={app.id} provisioned={!!app.serviceId} environments={environments} />
+            <AppDomainsCard
+              appId={app.id}
+              provisioned={!!app.serviceId}
+              environments={environments}
+              defaultEnvironmentId={deployEnvironment?.id}
+            />
 
             {/* Environments */}
             <Frame
@@ -454,13 +445,24 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                 {(app.environments ?? []).map((env) => (
                   <li
                     key={env.id}
-                    className="flex min-h-[52px] flex-wrap items-center justify-between gap-3 border-b border-border px-1 py-2 last:border-b-0"
+                    className={cn(
+                      "flex min-h-[52px] flex-wrap items-center justify-between gap-3 border-b border-border px-1 py-2 last:border-b-0",
+                      env.id === deployEnvironment?.id && "bg-muted/40",
+                    )}
                   >
-                    <div className="flex min-w-0 items-center gap-2.5">
+                    <button
+                      type="button"
+                      className="flex min-w-0 items-center gap-2.5 text-left"
+                      title="Show this environment on the page"
+                      onClick={() => setScopeEnvironment(id, env.id)}
+                    >
                       <StatusDot status={env.autoDeploy ? "ok" : "neutral"} />
                       <span className="truncate text-[13px] text-foreground">{env.name}</span>
                       <Pill className="px-2 py-0 text-[11px]">{env.slot}</Pill>
-                    </div>
+                      {env.id === deployEnvironment?.id && environments.length > 1 && (
+                        <span className="text-[11px] text-fg-subtle">shown</span>
+                      )}
+                    </button>
                     <div className="flex flex-wrap items-center gap-3 text-[11px] text-fg-subtle">
                       <span className="inline-flex items-center gap-1.5">
                         <GitBranch className="size-3" />
@@ -493,22 +495,15 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
             </Frame>
 
             {/* A7 §12 — what changed, and whether it is live */}
-            {(() => {
-              const changesEnv =
-                environments.find((e) => e.id === changesEnvId) ?? deployEnvironment ?? undefined;
-              return (
-                <LatestChanges
-                  appId={app.id}
-                  environmentId={changesEnv?.id}
-                  environments={environments}
-                  onEnvironmentChange={setChangesEnvId}
-                  branch={branch !== DEFAULT_BRANCH ? branch : undefined}
-                  liveSha={changesEnv ? live.get(changesEnv.slot)?.commitSha : undefined}
-                  onDeploy={(sha, shaBranch) => deploy(changesEnv?.id, sha, shaBranch)}
-                  deploying={busy}
-                />
-              );
-            })()}
+            <LatestChanges
+              appId={app.id}
+              environmentId={deployEnvironment?.id}
+              environments={environments}
+              branch={branch !== DEFAULT_BRANCH ? branch : undefined}
+              liveSha={liveHere?.commitSha}
+              onDeploy={(sha, shaBranch) => deploy(deployEnvironment?.id, sha, shaBranch)}
+              deploying={busy}
+            />
 
             {/* Recent deployments — read straight off the shipped deployments table */}
             <Frame
