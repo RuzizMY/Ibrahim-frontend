@@ -628,7 +628,7 @@ export function DiscoverView({
         }));
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-background md:flex-row">
+    <div className="flex h-full w-full min-w-0 flex-1 flex-col overflow-hidden bg-background md:flex-row">
       {/* Left Panel: Facets + Fields */}
       <div className="w-full max-h-40 border-b md:w-64 md:max-h-none md:border-b-0 md:border-r border-border bg-elev-2 flex flex-col shrink-0 min-h-0 overflow-hidden">
         {/* Value facets — only for drivers that expose them (platform telemetry).
