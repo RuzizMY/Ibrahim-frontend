@@ -4,14 +4,13 @@
 // session or a file transfer survives a stray click outside, and so an operator
 // can hand someone the link to the host they are talking about.
 
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Loader2, Trash2 } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
-import { NodeDetail } from "@/components/infra/NodeDetail";
+import { NODE_VIEWS, NodeDetail, type NodeView } from "@/components/infra/NodeDetail";
 import { ObjectAccess } from "@/components/teams/ObjectAccess";
 import { OwnerChip } from "@/components/teams/OwnerChip";
 import { Meta, Pill, StatusDot, StatusPill } from "@/components/ops";
@@ -19,14 +18,16 @@ import { Button } from "@/components/ui/button";
 import { useDeleteInfraNode, useInfraNode } from "@/hooks/api/useInfra";
 import { isApiError } from "@/lib/api";
 import { nodeStatus, relativeTime } from "@/lib/infra-format";
-import { useAuthStore } from "@/lib/auth-store";
 
 export default function NodeDetailPage() {
-  const params = useParams<{ id: string }>();
+  // `/infrastructure/nodes/<id>/<view>` — the sidebar links to each view; an
+  // unknown segment reads as the overview rather than a blank page.
+  const params = useParams<{ id: string; view?: string[] }>();
+  const segment = params.view?.[0];
+  const view: NodeView = NODE_VIEWS.includes(segment as NodeView) ? (segment as NodeView) : "overview";
   const router = useRouter();
   const nodeQuery = useInfraNode(params.id);
   const deleteNode = useDeleteInfraNode();
-  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
 
   const node = nodeQuery.data;
 
@@ -43,18 +44,7 @@ export default function NodeDetailPage() {
   }
 
   return (
-    <div className="@container w-full space-y-5 p-3 sm:p-4">
-      {/* breadcrumb — workspace / fleet / node, in the frame's mono voice */}
-      <nav className="flex items-center tabular-nums text-xs text-fg-subtle" aria-label="Breadcrumb">
-        <span>{workspace?.slug ?? "workspace"}</span>
-        <span className="px-1.5 text-fg-subtle/60">/</span>
-        <Link href="/infrastructure" className="transition-colors hover:text-foreground">
-          fleet
-        </Link>
-        <span className="px-1.5 text-fg-subtle/60">/</span>
-        <span className="min-w-0 truncate text-muted-foreground">{node?.name ?? "…"}</span>
-      </nav>
-
+    <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
       <QueryState
         isLoading={nodeQuery.isLoading}
         isError={nodeQuery.isError}
@@ -118,7 +108,7 @@ export default function NodeDetailPage() {
               </div>
             </div>
 
-            <NodeDetail node={node} />
+            <NodeDetail node={node} view={view} />
             {/* docs/TEAMS.md TM3 — renders only for admins and Fleet managers */}
             <ObjectAccess resourceType="infra_node" resourceId={node.id} className="mt-5" />
           </>

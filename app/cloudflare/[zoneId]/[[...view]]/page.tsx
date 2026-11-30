@@ -2,7 +2,7 @@
 
 // One Cloudflare zone (CLOUDFLARE.md C1–C3).
 //
-// Tabs appear as their phase ships — Overview, DNS, Cache & Settings, SSL,
+// Views (now sidebar entries, one path segment each) appear as their phase ships — Overview, DNS, Cache & Settings, SSL,
 // Analytics and Threats now; Firewall writes land with C4. A tab is never shown
 // disabled: an empty placeholder tab teaches the user the feature is broken
 // rather than absent.
@@ -18,7 +18,7 @@
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { EmptyState, Eyebrow, FilterChips, Frame, Panel, StatusPill } from "@/components/ops";
+import { EmptyState, Eyebrow, Frame, Panel, StatusPill } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
 import {
@@ -38,13 +38,12 @@ import {
   CAPABILITY_ORDER,
   CloudflareMark,
   DetailRow,
-  INLINE_CHIPS,
   Notice,
   PlanBadge,
   ZoneStatusBadge,
   useWorkspaceSlug,
 } from "@/components/cloudflare/shared";
-import { AlertTriangle, ArrowLeft, ExternalLink, Globe } from "lucide-react";
+import { AlertTriangle, ExternalLink, Globe } from "lucide-react";
 
 const TABS = [
   { id: "overview", label: "Overview" },
@@ -58,9 +57,11 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 
-export default function CloudflareZonePage({ params }: { params: Promise<{ zoneId: string }> }) {
-  const { zoneId } = use(params);
-  const [tab, setTab] = useState<TabId>("overview");
+export default function CloudflareZonePage({ params }: { params: Promise<{ zoneId: string; view?: string[] }> }) {
+  const { zoneId, view } = use(params);
+  // `/cloudflare/<zone>/<view>` — the sidebar (components/cloudflare/ZoneNav.tsx)
+  // is this page's navigation; an unknown segment reads as the overview.
+  const tab: TabId = TABS.find((t) => t.id === view?.[0])?.id ?? "overview";
   const workspaceSlug = useWorkspaceSlug();
 
   const accountsQuery = useCloudflareAccounts();
@@ -88,16 +89,8 @@ export default function CloudflareZonePage({ params }: { params: Promise<{ zoneI
   const crumbs = (section: string) => [workspaceSlug, "cloudflare", zone?.name ?? zoneId, section];
 
   return (
-    <div className="@container w-full space-y-5 p-3 sm:p-4">
+    <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
       {/* ── Header ── */}
-      <Link
-        href="/cloudflare"
-        className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        All zones
-      </Link>
-
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
           <Eyebrow>
@@ -151,14 +144,6 @@ export default function CloudflareZonePage({ params }: { params: Promise<{ zoneI
       >
         {zone && accountId && (
           <div className="space-y-3">
-            {/* ── Tabs ── */}
-            <FilterChips
-              options={TABS.map((t) => ({ value: t.id, label: t.label }))}
-              value={tab}
-              onChange={setTab}
-              className={INLINE_CHIPS}
-            />
-
             {tab === "overview" && (
               <Frame crumbs={crumbs("overview")}>
                 {caps.data?.probes.analytics.state !== "denied" && (

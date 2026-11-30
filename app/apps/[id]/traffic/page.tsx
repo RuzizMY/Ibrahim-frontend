@@ -15,8 +15,7 @@
 // never merged into one series.
 
 import { use, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, BarChart2 } from "lucide-react";
+import { BarChart2 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { EmptyState, Eyebrow, FilterChips, Frame, KpiRow, KpiTile, Meta, Panel } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
@@ -78,15 +77,7 @@ export default function ApplicationTrafficPage({ params }: { params: Promise<{ i
   const crumbs = [workspace?.slug ?? "workspace", "apps", appQuery.data?.name ?? "application", "traffic"];
 
   return (
-    <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <Link
-        href={`/apps/${id}`}
-        className="inline-flex items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="size-3.5" />
-        {appQuery.data?.name ?? "Application"}
-      </Link>
-
+    <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
       <AppTabs appId={id} />
 
       <div className="flex flex-wrap items-end justify-between gap-4">

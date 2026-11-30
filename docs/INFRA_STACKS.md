@@ -1,6 +1,6 @@
 # INFRA_STACKS.md — creating infrastructure from Ibrahim, with OpenTofu as the engine
 
-Status: **plan only, nothing built** (2026-11-25). Next free migration: `0105` (`0104_partition_append_only` is the
+Status: **plan only, nothing built** (2026-11-25). Decisions D1–D4 taken 2026-11-25 (§12). Next free migration: `0105` (`0104_partition_append_only` is the
 latest in `ibrahim-service/drizzle`).
 
 Goal: an operator picks a template ("Kubernetes cluster on AWS", "VM with the agent", "managed Postgres"), fills a
@@ -57,8 +57,8 @@ Missing everywhere: any HCL, any state storage, any `tofu` runner, any notion of
 2. **Plan is the preview, and apply applies that plan.** `tofu plan -out` is stored; apply runs **the saved plan
    file**, never a fresh plan. If the inputs or the template version changed since the plan, apply is refused
    (`plan_stale`) — the Cloudflare C4 / k8s apply "drift since preview" rule.
-3. **Approval before anything costs money.** Every apply and every destroy needs the `lib/approvals.ts` second admin.
-   A plan is free and editor-gated.
+3. **Approval before anything costs money.** Every apply and every destroy needs an **admin** approval through
+   `lib/approvals.ts` (D3). A plan is free and editor-gated.
 4. **One state per stack, ours, never shared.** Encrypted in our object storage, locked during a run. A customer's
    own Terraform state is never written to.
 5. **Ownership is by tag.** Every resource gets `ibrahim:managed=true`, `ibrahim:stack=<id>`,
@@ -69,7 +69,11 @@ Missing everywhere: any HCL, any state storage, any `tofu` runner, any notion of
 7. **Destroy unregisters first.** Destroy removes the node, cluster, data source and deploy target it created, then
    runs `tofu destroy`. It refuses while something depends on them (an application deploying to the target) unless
    the operator acknowledges it by name.
-8. **Unknown is not zero.** A cost the catalogue cannot price is shown as "not priced", never `$0`.
+8. **Unknown is not zero.** A cost the catalogue cannot price is shown as "not priced", never `$0` (D2).
+9. **Editors plan, admins approve (D3).** Planning costs nothing and is editor-gated; every apply and destroy needs an
+   admin approval through `lib/approvals.ts`.
+10. **Every workspace has a cap (D4).** A plan that would exceed the workspace's stack or resource cap is refused
+    before it runs (§8.1).
 
 ---
 
@@ -164,7 +168,8 @@ Rules:
 | Summary sentence: "Creates 14 resources in ap-southeast-1, changes 0, destroys 0" | plan JSON |
 | Resource list grouped by type, each with create · update · replace · delete | plan JSON `resource_changes` |
 | **Replaces** and **deletes** called out at the top in `error` tone | plan JSON |
-| Monthly cost estimate per resource + total, with "not priced" rows named | Vantage catalogue (`cloud/catalog.ts`); list price, labelled as such |
+| Monthly cost estimate per resource + total, with "not priced" rows named (D2: managed-k8s control-plane fees, load balancers, egress, and anything else Vantage does not list) | Vantage catalogue (`cloud/catalog.ts`); list price, labelled as such. The total says "+ N items not priced" whenever any row is unpriced, never a total that looks complete |
+| Workspace cap check: "2 of 5 stacks · 14 + 14 of 200 resources" | §8.1 |
 | What will be registered in Ibrahim (node, cluster, data source…) | template registration map |
 | Permissions check result | grant check |
 | Approve / reject (second admin) | `lib/approvals.ts` |
@@ -181,6 +186,25 @@ Rules:
 | `infra_stack_registrations` | `stack_id`, `output`, `object_type` (`infra_node · k8s_cluster · data_source · deploy_target · monitored_service · cloudflare_zone`), `object_id`, `status` (`registered · failed · removed`), `error` |
 
 State files and plan binaries live in object storage, not Postgres.
+
+### 8.1 Workspace caps (D4)
+
+Three nullable columns on the shipped `workspace_limits` table (MULTI_TENANT T1.6's table, already used by telemetry
+limits) — not a new table:
+
+| Column | Default when `null` (env) | Checked |
+|---|---|---|
+| `infra_max_active_stacks` | `INFRA_STACKS_DEFAULT_MAX_STACKS` = 5 | at plan, for a new stack. `destroyed` stacks do not count |
+| `infra_max_resources` | `INFRA_STACKS_DEFAULT_MAX_RESOURCES` = 200 | at plan: current resources across active stacks + this plan's creates − its deletes |
+| `infra_max_monthly_estimate` | `INFRA_STACKS_DEFAULT_MAX_MONTHLY_USD` = unset (no cap) | at plan, against the **priced** part of the estimate; the refusal says unpriced items are not counted |
+
+Rules:
+- Over a cap ⇒ the plan is refused with `409 stack_limit_reached`, naming the cap, the current usage and the number
+  the plan would reach. The cap is checked again at apply, since another stack may have been applied in between.
+- Destroy and refresh are never refused by a cap — a cap must never stop someone reducing their bill.
+- **Same rule as telemetry limits: no workspace write route.** A workspace admin raising their own cap would make it
+  decorative, so caps are set by the platform operator (a row in `workspace_limits`); the stacks page shows the cap
+  and current usage read-only.
 
 ---
 
@@ -204,9 +228,9 @@ Never: writing to the customer's state, running their apply from the platform ou
 
 | Phase | Scope | Done when |
 |---|---|---|
-| **S0 — runner** | `tofu` image with pre-baked providers, `infra-stacks` queue, state in object storage + Redis lock, plan/apply/destroy for a stack, log streaming, migration `0105`. One template: `vm-agent` on DigitalOcean. No registration yet. | A DO droplet is planned, approved, applied and destroyed from the API; state survives a worker restart; a second run on the same stack waits for the lock. |
+| **S0 — runner** | `tofu` image with pre-baked providers, `infra-stacks` queue, state in object storage + Redis lock, plan/apply/destroy for a stack, log streaming, migration `0105` (incl. the §8.1 cap columns), editor-plan / admin-approve. One template: `vm-agent` on **DigitalOcean** (D1). No registration yet. | A DO droplet is planned, approved, applied and destroyed from the API; state survives a worker restart; a second run on the same stack waits for the lock. |
 | **S1 — registration + UI** | `/infra-stacks` list + new-stack wizard (template → account → inputs → plan screen → approve), stack detail (resources, runs, registrations). Registration for `vm-agent` → node → deploy target. "Created by stack" chip. | A VM created from the UI enrols as a Fleet node and an application deploys to it with no other step. |
-| **S2 — more templates** | `vm-agent` on AWS/Linode/GCP/Azure, `k8s-cluster`, `postgres`, `bucket`, `dns-zone`; their registrations; permission pre-checks per template; cost estimate on the plan screen. | Each template plans/applies/destroys in a real account (manual check, recorded in this doc). |
+| **S2 — more templates** | Provider order (D1): finish every template on **DigitalOcean** (`k8s-cluster` = DOKS, `postgres`, `bucket` = Spaces) → **AWS** (EC2, EKS, RDS, S3) → **GCP** (Compute, GKE, Cloud SQL, GCS). `dns-zone` on Cloudflare alongside DO. Linode and Azure after GCP, not scheduled. Registrations, permission pre-checks and the cost estimate (with "not priced" rows) per template. | Each template plans/applies/destroys in a real account (manual check, recorded in this doc), provider by provider in that order. |
 | **S3 — changes + drift** | Edit inputs → plan → apply on an active stack; replace/delete callouts; scheduled `refresh` (`INFRA_STACKS_REFRESH_HOURS`, default 24) → `drifted` + a Cloud Overview finding; template version upgrade with a plan. | Changing a node pool size from the UI updates the cluster; a resource edited in the cloud console shows as drift within a refresh. |
 | **S4 — composite + assistant** | `app-env` composite template; assistant read tools (`listStacks`, `getStackRun`) and a **draft** tool that proposes a stack (inputs only) for human approval — never an apply. | "Give me a staging environment on DO" → a proposed stack the user reviews and approves. |
 | **S5 — bring-your-own module** | Admin uploads/links a module (git ref, pinned commit); provider allow-list enforced at `init`; same sandbox; registration map written by the admin. | A custom module runs only with allow-listed providers; an unknown provider is refused before any credential is injected. |
@@ -230,12 +254,11 @@ Never: writing to the customer's state, running their apply from the platform ou
 
 ---
 
-## 12. Open questions
+## 12. Decisions (2026-11-25)
 
-1. **Which provider first for S0?** DigitalOcean is simplest (one API, fast droplets) and already has a `cloud-servers`
-   driver to compare against. AWS is where most customers are. Proposed: DO for S0, AWS first in S2.
-2. **Cost estimate source:** Vantage covers compute and RDS; managed k8s control-plane fees, load balancers and
-   egress are not in it. Ship with "not priced" rows, or add a small static price table for those?
-3. **Who may create stacks:** admin only, or editors with an admin approval? Proposed: editors plan, admins approve.
-4. **Quotas:** a per-workspace cap on active stacks / resources (`workspace_limits`) to stop a runaway bill on a
-   shared SaaS.
+| # | Question | Decision |
+|---|---|---|
+| D1 | Provider order | **DigitalOcean first, AWS second, Google Cloud third.** Linode and Azure later, unscheduled. |
+| D2 | Costs the catalogue cannot price (managed-k8s control plane, load balancers, egress) | **Shown as "not priced".** No static price table; the total always says how many items it leaves out. |
+| D3 | Who may create stacks | **Editors plan, admins approve** every apply and destroy. |
+| D4 | Per-workspace cap | **Yes**: max active stacks, max resources, optional monthly estimate cap, on `workspace_limits`, operator-set (§8.1). |

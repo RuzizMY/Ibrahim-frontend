@@ -20,12 +20,13 @@ import { TopologyCanvas } from "@/components/cloud/TopologyCanvas";
 import { CloudSpend } from "@/components/cloud/CostViews";
 import { CloudOverview, type CloudTabTarget } from "@/components/cloud/CloudOverview";
 import { ComparePlan } from "@/components/cloud/ComparePlan";
+import { CostEstimate } from "@/components/cloud/CostEstimate";
 import { CloudViewBar } from "@/components/cloud/CloudViews";
 import type { CloudFilter, CloudSavedView } from "@/lib/api/endpoints/cloud";
 import { Eyebrow, Frame, StatusPill, statusTone } from "@/components/ops";
 import { useWorkspaceSlug } from "@/lib/auth-store";
 
-const TAB_IDS = ["overview", "architecture", "resources", "costs", "compare"] as const;
+const TAB_IDS = ["overview", "architecture", "resources", "costs", "compare", "estimate"] as const;
 type TabId = (typeof TAB_IDS)[number];
 
 /** Links written before the restructure still land somewhere sensible. */
@@ -135,7 +136,7 @@ export default function CloudPage() {
       </div>
 
       <CloudViewBar
-        tab={tab}
+        tab={tab === "estimate" ? "compare" : tab}
         filter={filter}
         onFilter={(f) => setFilter(f)}
         activeViewId={viewId}
@@ -152,6 +153,7 @@ export default function CloudPage() {
           <TabsTrigger value="resources">Resources</TabsTrigger>
           <TabsTrigger value="costs">Costs &amp; optimisation</TabsTrigger>
           <TabsTrigger value="compare">Compare &amp; plan</TabsTrigger>
+          <TabsTrigger value="estimate">Estimate IaC</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview">
@@ -188,6 +190,11 @@ export default function CloudPage() {
 
         <TabsContent value="compare">
           <ComparePlan initialAccountId={focusAccount} />
+        </TabsContent>
+
+        {/* docs/CCC.md — Terraform/OpenTofu estimate, cost diff, cross-cloud candidates */}
+        <TabsContent value="estimate">
+          <CostEstimate />
         </TabsContent>
       </Tabs>
 

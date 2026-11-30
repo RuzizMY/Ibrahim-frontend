@@ -12,7 +12,6 @@ import { use, useState } from "react";
 import { OwnerChip } from "@/components/teams/OwnerChip";
 import Link from "next/link";
 import {
-  ArrowLeft,
   Boxes,
   CircleSlash,
   GitBranch,
@@ -187,15 +186,7 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
   const crumbRoot = workspace?.slug ?? "workspace";
 
   return (
-    <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <Link
-        href="/apps"
-        className="inline-flex items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="size-3.5" />
-        Applications
-      </Link>
-
+    <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
       <AppTabs appId={id} />
 
       <QueryState

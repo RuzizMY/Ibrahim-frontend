@@ -203,10 +203,28 @@ function formatValue(value: number, unit: "percent" | "kbps"): string {
   return `${value.toFixed(1)} kbps`;
 }
 
-export function NodeDetail({ node }: { node: InfraNode }) {
+/** The node's views, in the order the sidebar lists them (components/infra/NodeNav.tsx). */
+export const NODE_VIEWS = [
+  "overview",
+  "commands",
+  "files",
+  "terminal",
+  "priority",
+  "policy",
+  "collectors",
+  "logs",
+  "agent",
+] as const;
+export type NodeView = (typeof NODE_VIEWS)[number];
+
+/**
+ * `view` set = the page drives it from the URL and the sidebar is the navigation,
+ * so the tab row is hidden. Unset = the old self-contained tabs.
+ */
+export function NodeDetail({ node, view }: { node: InfraNode; view?: NodeView }) {
   return (
-    <Tabs defaultValue="overview">
-      <TabsList>
+    <Tabs {...(view ? { value: view } : { defaultValue: "overview" })}>
+      <TabsList className={view ? "hidden" : undefined}>
         <TabsTrigger value="overview">Overview</TabsTrigger>
         <TabsTrigger value="commands">Commands</TabsTrigger>
         <TabsTrigger value="files">Files</TabsTrigger>

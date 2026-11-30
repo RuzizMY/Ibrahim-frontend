@@ -4,8 +4,6 @@
 // the grouped tabs (AppTabs renders both), then the view.
 
 import type { ReactNode } from "react";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { Eyebrow } from "@/components/ops";
 import { AppTabs } from "@/components/apps/AppTabs";
 
@@ -23,14 +21,7 @@ export function AppSection({
   children: ReactNode;
 }) {
   return (
-    <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <Link
-        href="/apps"
-        className="inline-flex items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="size-3.5" />
-        Applications
-      </Link>
+    <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
       <AppTabs appId={appId} />
       <div className="pb-1">
         <Eyebrow>{eyebrow}</Eyebrow>

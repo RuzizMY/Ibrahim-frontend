@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouteVisible } from "@/hooks/api/useTeams";
 import { moduleForPath } from "@/lib/module-routes";
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
 import {
   ArrowLeft,
@@ -71,7 +71,7 @@ import {
   ArrowLeftRight,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { useLayoutStore } from "@/lib/store";
 import { useDiscoverTabs, type DiscoverSurface } from "@/lib/discover-tabs";
@@ -138,6 +138,11 @@ import {
   menuButtonClass,
   type SearchEntry,
 } from "./sidebar-parts";
+import { APP_NAV } from "@/components/apps/AppNav";
+import { NODE_NAV } from "@/components/infra/NodeNav";
+import { CLUSTER_NAV } from "@/components/k8s/ClusterNav";
+import { ZONE_NAV } from "@/components/cloudflare/ZoneNav";
+import type { EntityNavDescriptor } from "@/components/layout/EntityNav";
 
 // ─── ES / SQL data sources ────────────────────────────────────────────────
 // Connections come from the store (managed in /settings); the tree contents
@@ -575,6 +580,37 @@ function NavIconMenu({ group, pathname }: { group: NavGroup; pathname: string })
   );
 }
 
+/** Objects whose detail pages are navigated from the sidebar; first match wins. */
+const ENTITY_NAVS: EntityNavDescriptor[] = [APP_NAV, NODE_NAV, CLUSTER_NAV, ZONE_NAV];
+
+function entityForPath(pathname: string): { nav: EntityNavDescriptor; id: string } | null {
+  for (const nav of ENTITY_NAVS) {
+    const id = nav.idFromPath(pathname);
+    if (id) return { nav, id };
+  }
+  return null;
+}
+
+/**
+ * The open object's groups on the collapsed rail, one flyout each, under a rule.
+ * Its own component so the search-param read (query-mode views) stays inside a
+ * Suspense boundary.
+ */
+function EntityRail({ nav, id, pathname }: { nav: EntityNavDescriptor; id: string; pathname: string }) {
+  const search = useSearchParams();
+  const groups = nav.railGroups(id, search);
+  return (
+    <>
+      <li aria-hidden className="mx-2 my-1 h-px bg-border" />
+      {groups.map((group) => (
+        <li key={`entity-${group.title}`} className="relative">
+          <NavIconMenu group={group} pathname={pathname} />
+        </li>
+      ))}
+    </>
+  );
+}
+
 // ─── Sidebar ──────────────────────────────────────────────────────────────
 
 export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile" }) {
@@ -619,6 +655,11 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
     setDrill(activeGroupTitle(navGroups, pathname));
   }
   const drillGroup = isCollapsed ? undefined : navGroups.find((g) => g.title === drill);
+  // Inside one object (an app, a node, a cluster, a zone) its section's drill
+  // shows that object's own pages instead of the section's list — the object's
+  // navigation lives here, not as a tab row on its page (components/layout/EntityNav).
+  const entity = entityForPath(pathname);
+  const showEntityPanel = !!entity && !isCollapsed && drill === entity.nav.section;
 
   // ES / SQL expand state — type headers start open so the connections are
   // visible; individual connections stay closed until opened, so nothing is
@@ -1132,7 +1173,11 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
           </div>
 
           <nav aria-label="Main" className="flex flex-col">
-            {drillGroup ? (
+            {showEntityPanel && entity ? (
+              <Suspense>
+                <entity.nav.Panel id={entity.id} pathname={pathname} onBack={() => setDrill(null)} />
+              </Suspense>
+            ) : drillGroup ? (
               <NavDrillPanel
                 group={{ ...drillGroup, items: drillGroup.items.filter((i) => routeVisible(i.href)) }}
                 pathname={pathname}
@@ -1184,6 +1229,11 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                 )}
                 {API_GROUP.items.some((i) => routeVisible(i.href) && moduleForPath(i.href)) && (
                   <NavGroupRow group={API_GROUP} pathname={pathname} collapsed={isCollapsed} onOpen={setDrill} />
+                )}
+                {isCollapsed && entity && (
+                  <Suspense>
+                    <EntityRail nav={entity.nav} id={entity.id} pathname={pathname} />
+                  </Suspense>
                 )}
               </ul>
             </div>

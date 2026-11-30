@@ -16,9 +16,8 @@
 import { Suspense, useEffect, useState } from "react";
 import { ObjectAccess } from "@/components/teams/ObjectAccess";
 import { OwnerChip } from "@/components/teams/OwnerChip";
-import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Boxes, ChevronDown, FileCode2, Loader2, Plus, RefreshCw, Wrench } from "lucide-react";
+import { Boxes, FileCode2, Loader2, Plus, RefreshCw } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
@@ -44,12 +43,11 @@ import { Eyebrow, Frame, Meta, Panel } from "@/components/ops";
 import { ClusterHealthStrip } from "@/components/k8s/ClusterHealthStrip";
 import { CapacityForecastList, CapacityForecastPanel, ClusterCostPanel } from "@/components/k8s/ClusterInsights";
 import { IssueList, UnreadNotice } from "@/components/k8s/Issues";
-import { ADVANCED_VIEWS } from "@/components/k8s/KubernetesNav";
+import { resolveClusterView } from "@/components/k8s/ClusterNav";
 import { OperationHistory } from "@/components/k8s/OperationHistory";
 import { PoolCapacity } from "@/components/k8s/PoolCapacity";
 import { WorkloadsView } from "@/components/k8s/Workloads";
 import { useObjectActions } from "@/components/k8s/object-actions";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -68,7 +66,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   useCluster,
   useClusterHealth,
@@ -103,19 +100,6 @@ const KINDS = {
   events: ["events"],
 };
 const ALL_KINDS = [...KINDS.workloads, ...KINDS.network, ...KINDS.config, "nodes", "namespaces", "events", "crds"];
-
-/** The task views, in the order a person diagnosing something walks them. */
-const TASK_VIEWS = [
-  { view: "summary", label: "Summary" },
-  { view: "workloads", label: "Workloads" },
-  { view: "infrastructure", label: "Infrastructure" },
-  { view: "traffic", label: "Traffic" },
-  { view: "changes", label: "Changes" },
-  { view: "issues", label: "Issues" },
-] as const;
-const VIEWS = new Set<string>([...TASK_VIEWS.map((v) => v.view), ...ADVANCED_VIEWS.map((v) => v.view)]);
-// the eleven-tab names still resolve, so a bookmark from before lands somewhere sensible
-const LEGACY: Record<string, string> = { overview: "summary", nodes: "infrastructure", network: "traffic", storage: "config", helm: "changes", operations: "audit" };
 
 const CLUSTER_SCOPED = new Set(["nodes", "namespaces", "persistentvolumes", "storageclasses", "crds"]);
 
@@ -227,8 +211,8 @@ function ClusterDetail() {
   const workspaceSlug = useWorkspaceSlug();
   const { namespace: scopeNs, setCluster } = useK8sScope();
 
-  const rawView = search.get("view") ?? "summary";
-  const view = VIEWS.has(LEGACY[rawView] ?? rawView) ? (LEGACY[rawView] ?? rawView) : "summary";
+  // the sidebar (components/k8s/ClusterNav.tsx) is this page's navigation
+  const view = resolveClusterView(search.get("view") ?? "summary");
   const setView = (next: string) => {
     const q = new URLSearchParams(search.toString());
     q.set("view", next);
@@ -281,7 +265,6 @@ function ClusterDetail() {
   const openDetail = (row: Pick<ResourceSummary, "kind" | "namespace" | "name">) =>
     actions.openObject({ kind: row.kind, namespace: row.namespace ?? "", name: row.name });
 
-  const advanced = ADVANCED_VIEWS.find((a) => a.view === view);
   const browser = (kinds: string[], key: string) => (
     <ResourceBrowser
       key={key}
@@ -295,16 +278,10 @@ function ClusterDetail() {
   );
 
   return (
-    <div className="@container w-full space-y-5 p-3 sm:p-4">
+    <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
-          <Eyebrow>
-            <Link href="/kubernetes/infrastructure" className="inline-flex items-center gap-1 hover:text-primary/80">
-              <ArrowLeft className="size-3" />
-              infrastructure
-            </Link>
-            <span className="text-fg-subtle">· cluster</span>
-          </Eyebrow>
+          <Eyebrow>kubernetes · cluster</Eyebrow>
           <div className="mt-1.5 flex items-center gap-2.5">
             <h1 className="min-w-0 truncate text-2xl font-semibold tracking-tight">{cluster.data?.name ?? "Cluster"}</h1>
             {cluster.data && <ClusterStatusBadge status={cluster.data.status} />}
@@ -351,42 +328,6 @@ function ClusterDetail() {
       </div>
 
       {cluster.data?.lastError && <Notice tone="error">{cluster.data.lastError}</Notice>}
-
-      <div className="flex flex-wrap items-center gap-2">
-        <Tabs value={advanced ? null : view} onValueChange={(v) => v && setView(v)}>
-          <TabsList>
-            {TASK_VIEWS.map((t) => (
-              <TabsTrigger key={t.view} value={t.view}>
-                {t.label}
-                {t.view === "issues" && live.issues.length > 0 && (
-                  <span className="ml-1 tabular-nums text-[11px] text-warn">{live.issues.length}</span>
-                )}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant={advanced ? "secondary" : "outline"} size="sm" className="ml-auto" />}>
-            <Wrench className="size-3.5" />
-            {advanced ? advanced.label : "Advanced"}
-            <ChevronDown className="size-3.5 text-fg-subtle" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-72">
-            {ADVANCED_VIEWS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <DropdownMenuItem key={item.view} onClick={() => setView(item.view)} className="items-start gap-2.5 py-2">
-                  <Icon className="mt-0.5 size-4 text-fg-subtle" />
-                  <span className="min-w-0">
-                    <span className="block text-[13px] text-foreground">{item.label}</span>
-                    <span className="block text-[11px] text-fg-subtle">{item.hint}</span>
-                  </span>
-                </DropdownMenuItem>
-              );
-            })}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
 
       {view === "summary" && (
         <div className="space-y-3">

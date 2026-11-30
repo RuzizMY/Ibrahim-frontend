@@ -13,7 +13,7 @@
 import { use } from "react";
 import { useAppContextStore, useAppScope } from "@/lib/app-context";
 import Link from "next/link";
-import { ArrowLeft, Activity, TriangleAlert } from "lucide-react";
+import { Activity, TriangleAlert } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -101,15 +101,7 @@ export default function ApplicationMetricsPage({ params }: { params: Promise<{ i
   const current = metrics?.current;
 
   return (
-    <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <Link
-        href={`/apps/${id}`}
-        className="inline-flex items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="size-3.5" />
-        {appQuery.data?.name ?? "Application"}
-      </Link>
-
+    <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
       <AppTabs appId={id} />
 
       <div className="flex flex-wrap items-end justify-between gap-4">

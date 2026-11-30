@@ -353,6 +353,8 @@ export const queryKeys = {
   cloudOverview: (args?: object) => wsKey("cloud-overview", args),
   cloudViews: () => wsKey("cloud-views"),
   cloudCatalog: (args?: object) => wsKey("cloud-catalog", args),
+  costIntelligenceStatus: () => wsKey("cost-intelligence", "status"),
+  costIntelligenceRegions: () => wsKey("cost-intelligence", "regions"),
 
   // Cloudflare (CLOUDFLARE.md C0). Keyed under the cloud account id so every
   // zone read for one account invalidates together after a write.

@@ -3,8 +3,7 @@
 // docs/CI.md — CI health for one application: the workspace CI page with this
 // application's pipeline pinned.
 import { use } from "react";
-import Link from "next/link";
-import { Activity, ArrowLeft } from "lucide-react";
+import { Activity } from "lucide-react";
 import { EmptyState, Eyebrow, Frame } from "@/components/ops";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { CiInsights } from "@/components/ci/CiInsights";
@@ -18,11 +17,7 @@ export default function ApplicationCiPage({ params }: { params: Promise<{ id: st
   const slug = useWorkspaceSlug();
 
   return (
-    <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <Link href={`/apps/${id}`} className="inline-flex items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground">
-        <ArrowLeft className="size-3.5" />
-        {app?.name ?? "Application"}
-      </Link>
+    <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
       <AppTabs appId={id} />
       <div>
         <Eyebrow>{app?.name ?? "application"} · CI health</Eyebrow>

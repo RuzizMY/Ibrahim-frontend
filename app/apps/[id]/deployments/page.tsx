@@ -9,7 +9,7 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, HelpCircle, Loader2, Rocket, Undo2 } from "lucide-react";
+import { HelpCircle, Loader2, Rocket, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Eyebrow, Frame, Meta, StatusPill, statusTone } from "@/components/ops";
 import {
@@ -72,15 +72,7 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
   const latestFailure = app?.status === "failed" || phase === "failed" ? (failures[0] ?? null) : null;
 
   return (
-    <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <Link
-        href={`/apps/${id}`}
-        className="inline-flex items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="size-3.5" />
-        {app?.name ?? "Application"}
-      </Link>
-
+    <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
       <AppTabs appId={id} />
 
       <div className="flex flex-wrap items-end justify-between gap-4">

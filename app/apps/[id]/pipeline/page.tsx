@@ -14,10 +14,8 @@
 // destructive, so the diff is shown and the apply is a second, deliberate click.
 
 import { use, useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import {
   ArrowDown,
-  ArrowLeft,
   ArrowUp,
   BookOpen,
   PackagePlus,
@@ -410,15 +408,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
   const stepTarget = selectedJobId && selectedStep && !selectedStage ? selectedJobId : stepJobs[0]?.id;
 
   return (
-    <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <Link
-        href={`/apps/${id}`}
-        className="inline-flex items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="size-3.5" />
-        {appQuery.data?.name ?? "Application"}
-      </Link>
-
+    <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
       <AppTabs appId={id} />
 
       <div className="flex flex-wrap items-end justify-between gap-4">

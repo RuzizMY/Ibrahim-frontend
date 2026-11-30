@@ -14,7 +14,6 @@ import { use, useEffect, useState } from "react";
 import { useAppContextStore, useAppScope } from "@/lib/app-context";
 import Link from "next/link";
 import {
-  ArrowLeft,
   Boxes,
   ChevronDown,
   ChevronUp,
@@ -128,15 +127,7 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
   const live = server?.live ?? null;
 
   return (
-    <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <Link
-        href={`/apps/${id}`}
-        className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        {appQuery.data?.name ?? "Application"}
-      </Link>
-
+    <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
       <AppTabs appId={id} />
 
       {environments.length > 0 && (

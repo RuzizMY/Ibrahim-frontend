@@ -41,6 +41,7 @@ import { shedding } from "./endpoints/shedding";
 import { cloudAccounts } from "./endpoints/cloud-accounts";
 import { cloudServers } from "./endpoints/cloud-servers";
 import { cloud } from "./endpoints/cloud";
+import { costIntelligence } from "./endpoints/cost-intelligence";
 import { cloudflare } from "./endpoints/cloudflare";
 import { health } from "./endpoints/health";
 import { telemetry } from "./endpoints/telemetry";
@@ -88,6 +89,7 @@ export const api = {
   cloudAccounts,
   cloudServers,
   cloud,
+  costIntelligence,
   cloudflare,
   pages,
   pageDatabases,
@@ -147,6 +149,7 @@ export * from "./endpoints/page-databases";
 export * from "./endpoints/page-templates";
 export * from "./endpoints/cloud-accounts";
 export * from "./endpoints/cloud";
+export * from "./endpoints/cost-intelligence";
 export * from "./endpoints/cloudflare";
 export * from "./endpoints/health";
 export * from "./endpoints/assistant";

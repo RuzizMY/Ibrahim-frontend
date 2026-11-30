@@ -16,7 +16,7 @@ import { Suspense, use, useEffect, useState } from "react";
 import { useAppScope } from "@/lib/app-context";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, ScrollText } from "lucide-react";
+import { ScrollText } from "lucide-react";
 import { Eyebrow, Frame, StatusPill, statusTone } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { AppTabs } from "@/components/apps/AppTabs";
@@ -83,15 +83,7 @@ function LogsContent({ id }: { id: string }) {
   useAppLogStream(id, logs?.channel ?? null, query, mode === "technical" && !!logs?.live);
 
   return (
-    <div className="p-3 sm:p-4 space-y-4">
-      <Link
-        href={`/apps/${id}`}
-        className="inline-flex items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="size-3.5" />
-        {appQuery.data?.name ?? "Application"}
-      </Link>
-
+    <div className="p-3 pt-2 sm:p-4 sm:pt-2 space-y-4">
       <AppTabs appId={id} />
 
       <div className="flex flex-wrap items-end justify-between gap-4">

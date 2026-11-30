@@ -7,8 +7,7 @@
 // before it. Everything destructive on production asks for its name first.
 
 import { use, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, ArrowRightLeft, Layers, Loader2, Plus, Save, ShieldCheck, Trash2 } from "lucide-react";
+import { ArrowRightLeft, Layers, Loader2, Plus, Save, ShieldCheck, Trash2 } from "lucide-react";
 import { EmptyState, FilterChips, Frame, StatusDot } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -87,15 +86,7 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
   };
 
   return (
-    <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <Link
-        href={`/apps/${id}`}
-        className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        {appQuery.data?.name ?? "Application"}
-      </Link>
-
+    <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
       <AppTabs appId={id} />
 
       <QueryState
