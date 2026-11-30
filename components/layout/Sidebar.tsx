@@ -1175,7 +1175,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
           <nav aria-label="Main" className="flex flex-col">
             {showEntityPanel && entity ? (
               <Suspense>
-                <entity.nav.Panel id={entity.id} pathname={pathname} onBack={() => setDrill(null)} />
+                <entity.nav.Panel id={entity.id} pathname={pathname} />
               </Suspense>
             ) : drillGroup ? (
               <NavDrillPanel

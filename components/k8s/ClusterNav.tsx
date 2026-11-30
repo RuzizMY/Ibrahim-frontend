@@ -79,7 +79,7 @@ function clusterIdFromPath(pathname: string): string | null {
 
 const clusterBase = (id: string) => `/kubernetes/clusters/${encodeURIComponent(id)}`;
 
-function ClusterSidebarPanel({ id, pathname, onBack }: { id: string; pathname: string; onBack: () => void }) {
+function ClusterSidebarPanel({ id, pathname }: { id: string; pathname: string }) {
   const cluster = useCluster(id).data;
   return (
     <EntitySidebarPanel
@@ -90,7 +90,6 @@ function ClusterSidebarPanel({ id, pathname, onBack }: { id: string; pathname: s
       pathname={pathname}
       listHref="/kubernetes/infrastructure"
       listLabel="All clusters"
-      onBack={onBack}
       query={QUERY}
     />
   );

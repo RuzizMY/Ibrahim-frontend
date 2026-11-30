@@ -69,11 +69,9 @@ const nodeBase = (nodeId: string) => `/infrastructure/nodes/${encodeURIComponent
 export function NodeSidebarPanel({
   nodeId,
   pathname,
-  onBack,
 }: {
   nodeId: string;
   pathname: string;
-  onBack: () => void;
 }) {
   const node = useInfraNode(nodeId).data;
   return (
@@ -85,7 +83,6 @@ export function NodeSidebarPanel({
       pathname={pathname}
       listHref="/infrastructure"
       listLabel="All nodes"
-      onBack={onBack}
     />
   );
 }
@@ -93,6 +90,6 @@ export function NodeSidebarPanel({
 export const NODE_NAV: EntityNavDescriptor = {
   section: "Infrastructure",
   idFromPath: nodeIdFromPath,
-  Panel: ({ id, pathname, onBack }) => <NodeSidebarPanel nodeId={id} pathname={pathname} onBack={onBack} />,
+  Panel: ({ id, pathname }) => <NodeSidebarPanel nodeId={id} pathname={pathname} />,
   railGroups: (id, search) => entityRailGroups(GROUPS, nodeBase(id), search),
 };

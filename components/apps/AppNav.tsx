@@ -109,11 +109,9 @@ const appBase = (appId: string) => `/apps/${encodeURIComponent(appId)}`;
 export function AppSidebarPanel({
   appId,
   pathname,
-  onBack,
 }: {
   appId: string;
   pathname: string;
-  onBack: () => void;
 }) {
   const app = useApplication(appId).data;
   return (
@@ -125,7 +123,6 @@ export function AppSidebarPanel({
       pathname={pathname}
       listHref="/apps"
       listLabel="All apps"
-      onBack={onBack}
     />
   );
 }
@@ -133,6 +130,6 @@ export function AppSidebarPanel({
 export const APP_NAV: EntityNavDescriptor = {
   section: "Applications",
   idFromPath: appIdFromPath,
-  Panel: ({ id, pathname, onBack }) => <AppSidebarPanel appId={id} pathname={pathname} onBack={onBack} />,
+  Panel: ({ id, pathname }) => <AppSidebarPanel appId={id} pathname={pathname} />,
   railGroups: (id, search) => entityRailGroups(GROUPS, appBase(id), search),
 };

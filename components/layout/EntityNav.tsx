@@ -90,7 +90,6 @@ export function EntitySidebarPanel({
   pathname,
   listHref,
   listLabel,
-  onBack,
   query,
 }: {
   title: string;
@@ -100,8 +99,8 @@ export function EntitySidebarPanel({
   groups: EntityNavGroup[];
   pathname: string;
   listHref: string;
+  /** where Back goes, and its accessible name ("All apps") */
   listLabel: string;
-  onBack: () => void;
   query?: EntityNavQuery;
 }) {
   const search = useSearchParams();
@@ -110,25 +109,22 @@ export function EntitySidebarPanel({
 
   return (
     <div className="relative flex w-full min-w-0 flex-col p-2">
-      <div className="mb-1 flex h-8 items-center gap-1.5">
-        <button
-          type="button"
-          onClick={onBack}
-          title="Back to menu"
-          aria-label="Back to menu"
+      {/* Back = up one level: the list this object came from (/apps, /infrastructure, …).
+          Navigating there drills the sidebar back to that section by itself. */}
+      <div className="mb-2 flex h-8 items-center gap-1.5">
+        <Link
+          href={listHref}
+          title={listLabel}
+          aria-label={listLabel}
           className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4"
         >
           <ArrowLeft aria-hidden />
-        </button>
+        </Link>
         <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         <span className="truncate text-sm font-medium text-foreground" title={title}>
           {title}
         </span>
       </div>
-
-      <Link href={listHref} className={cn(subButtonClass, "mb-2 text-muted-foreground")}>
-        <span>{listLabel}</span>
-      </Link>
 
       <div className="flex flex-col gap-2">
         {groups.map((group) =>
@@ -176,6 +172,6 @@ export function EntitySidebarPanel({
 export interface EntityNavDescriptor {
   section: string;
   idFromPath: (pathname: string) => string | null;
-  Panel: (props: { id: string; pathname: string; onBack: () => void }) => ReactNode;
+  Panel: (props: { id: string; pathname: string }) => ReactNode;
   railGroups: (id: string, search: URLSearchParams | null) => ReturnType<typeof entityRailGroups>;
 }

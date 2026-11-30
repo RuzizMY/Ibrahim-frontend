@@ -48,7 +48,7 @@ function zoneIdFromPath(pathname: string): string | null {
 
 const zoneBase = (id: string) => `/cloudflare/${encodeURIComponent(id)}`;
 
-function ZoneSidebarPanel({ id, pathname, onBack }: { id: string; pathname: string; onBack: () => void }) {
+function ZoneSidebarPanel({ id, pathname }: { id: string; pathname: string }) {
   // The page resolves the owning account itself; the first account is the one it
   // tries first, so this read shares its cache entry in the common case and the
   // title falls back to "Zone" in the rare multi-account one.
@@ -63,7 +63,6 @@ function ZoneSidebarPanel({ id, pathname, onBack }: { id: string; pathname: stri
       pathname={pathname}
       listHref="/cloudflare"
       listLabel="All zones"
-      onBack={onBack}
     />
   );
 }
