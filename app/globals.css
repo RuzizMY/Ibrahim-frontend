@@ -468,6 +468,13 @@
 [data-slot="dialog-content"] {
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
+  /* Centre with auto margins, not translate(-50%, -50%): a content-sized dialog
+     with an odd height lands on a half pixel, and because the scroller gets its
+     own compositing layer Chromium renders every line of text in it blurred. */
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  translate: none;
 }
 
 @keyframes pulse-dot {
