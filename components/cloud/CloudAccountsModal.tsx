@@ -11,6 +11,7 @@ import {
   EyeOff,
   KeyRound,
   Loader2,
+  Server,
   ShieldCheck,
   Trash2,
   X,
@@ -25,6 +26,28 @@ import type { CloudAccount } from "@/lib/api/endpoints/cloud-accounts";
 import { CLOUD_PROVIDERS } from "@/components/cloud/shared";
 import { EmptyState, Pill, StatusDot, StatusPill, statusTone } from "@/components/ops";
 import { CloudConnectForm } from "@/components/cloud/CloudConnectForm";
+import { CreateServerWizard } from "@/components/cloud/CreateServerWizard";
+import { useServerAccounts, useServerCapability } from "@/hooks/api/useCloudServers";
+
+/**
+ * docs/BARE_HOST.md C1 — "Create server" on an account connected for it, offered per
+ * capability: hidden when the account may not create (the wizard names what to grant).
+ */
+function CreateServerButton({ accountId }: { accountId: string }) {
+  const servers = useServerAccounts();
+  const ready = (servers.data?.items ?? []).some((a) => a.id === accountId && a.provisioningReady);
+  const cap = useServerCapability(ready ? accountId : null);
+  const [open, setOpen] = useState(false);
+  if (!ready || !cap.data || cap.data.capability.state === "denied") return null;
+  return (
+    <>
+      <Button variant="ghost" size="sm" className="h-6 gap-1 px-2 text-[11px]" onClick={() => setOpen(true)}>
+        <Server className="size-3" /> Create server
+      </Button>
+      <CreateServerWizard open={open} onOpenChange={setOpen} defaultAccountId={accountId} />
+    </>
+  );
+}
 
 export function CloudAccountRow({ account }: { account: CloudAccount }) {
   const spec = CLOUD_PROVIDERS.find((p) => p.key === account.provider);
@@ -49,6 +72,7 @@ export function CloudAccountRow({ account }: { account: CloudAccount }) {
           <StatusPill status={statusTone(account.status)} className="mr-1 hidden w-[74px] justify-center sm:inline-flex">
             {account.status}
           </StatusPill>
+          <CreateServerButton accountId={account.id} />
           <Button
             variant="ghost"
             size="sm"

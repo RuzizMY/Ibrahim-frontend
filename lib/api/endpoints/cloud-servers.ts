@@ -50,6 +50,8 @@ export interface ProvisioningAccount {
   statusMessage: string | null;
   lastCheckedAt: string | null;
   connect: AwsConnectInstructions | null;
+  /** docs/BARE_HOST.md C1 — regions the wizard offers for this cloud */
+  regions: string[];
 }
 
 export interface GrantCheck {
@@ -107,6 +109,42 @@ export interface CloudServerApproval {
   note?: string;
 }
 
+// ---- docs/BARE_HOST.md C1 — the create-server wizard ------------------------------------
+
+export type StackPreset = "none" | "nginx-php" | "nginx-node" | "caddy" | "traefik";
+
+export interface ServerSetupInput {
+  preset: StackPreset;
+  harden: boolean;
+  ssh: { mode: "off" | "restricted"; cidr?: string; publicKey?: string };
+}
+
+/** `ok` proven · `denied` Create hidden, `missing` says what to grant · `unknown` confirmed on the first create */
+export interface ServerCapability {
+  state: "ok" | "denied" | "unknown";
+  missing: string | null;
+  detail: string;
+}
+
+export interface ServerSizeOption {
+  name: string;
+  vcpu: number;
+  memoryGb: number;
+  monthlyUsd: number | null;
+  note: string;
+  available: boolean;
+}
+
+export type SetupStepStatus = "waiting" | "running" | "done" | "failed" | "not_run";
+
+export interface ServerSetupProgress {
+  preset: StackPreset;
+  harden: boolean;
+  approvedBy: string;
+  steps: Array<{ id: string; label: string; status: SetupStepStatus; commandId?: string | null; detail?: string | null }>;
+  finishedAt?: string | null;
+}
+
 export interface CloudServer {
   id: string;
   cloudAccountId: string;
@@ -124,6 +162,15 @@ export interface CloudServer {
   publicIp: string | null;
   nodeId: string | null;
   node: { id: string; name: string; status: string } | null;
+  /** what was asked for — never the key itself */
+  setup: {
+    preset: StackPreset;
+    presetLabel: string;
+    harden: boolean;
+    ssh: { mode: "off" | "restricted"; cidr: string | null; hasKey: boolean };
+  } | null;
+  /** the preset's steps as the node runs them; null until the server exists */
+  progress: ServerSetupProgress | null;
   preflight: PreflightResult | null;
   approval: CloudServerApproval | null;
   error: string | null;
@@ -166,15 +213,36 @@ export const cloudServers = {
   setRole: (accountId: string, roleArn: string) =>
     put<GrantTestResult>(`/cloud-servers/aws/accounts/${accountId}/role`, { body: { roleArn } }),
   testAws: (accountId: string) => post<GrantTestResult>(`/cloud-servers/aws/accounts/${accountId}/test`),
-  preflight: (cloudAccountId: string, instanceType: string) =>
-    get<{ preflight: PreflightResult; price: ServerPriceQuote }>("/cloud-servers/preflight", { query: { cloudAccountId, instanceType } }),
+  preflight: (cloudAccountId: string, instanceType: string, region?: string) =>
+    get<{ preflight: PreflightResult; price: ServerPriceQuote }>("/cloud-servers/preflight", {
+      query: { cloudAccountId, instanceType, ...(region ? { region } : {}) },
+    }),
+  sizes: (cloudAccountId: string, region?: string) =>
+    get<{ region: string; regions: string[]; sizes: ServerSizeOption[] }>("/cloud-servers/sizes", {
+      query: { cloudAccountId, ...(region ? { region } : {}) },
+    }),
+  capability: (accountId: string, refresh = false) =>
+    get<{ capability: ServerCapability; checkedAt: string }>(`/cloud-servers/accounts/${accountId}/capability`, {
+      query: refresh ? { refresh: "1" } : undefined,
+    }),
+  myIp: () => get<{ ip: string; cidr: string }>("/cloud-servers/my-ip"),
   list: (applicationId?: string) =>
     get<{ items: CloudServer[] }>("/cloud-servers", { query: applicationId ? { applicationId } : undefined }),
-  request: (body: { cloudAccountId: string; applicationId: string; environmentId: string; instanceType: string; reportId?: string }) =>
-    post<CloudServer>("/cloud-servers", { body }),
+  request: (body: {
+    cloudAccountId: string;
+    applicationId?: string;
+    environmentId?: string;
+    instanceType: string;
+    reportId?: string;
+    name?: string;
+    region?: string;
+    setup?: ServerSetupInput;
+  }) => post<CloudServer>("/cloud-servers", { body }),
   approve: (id: string) => post<CloudServer>(`/cloud-servers/${id}/approve`),
   reject: (id: string) => post<CloudServer>(`/cloud-servers/${id}/reject`),
-  terminate: (id: string) => post<CloudServer>(`/cloud-servers/${id}/terminate`),
+  /** `confirm` = the server's name typed back */
+  terminate: (id: string, confirm?: string) =>
+    post<CloudServer>(`/cloud-servers/${id}/terminate`, { body: confirm === undefined ? {} : { confirm } }),
   orphans: (cloudAccountId: string) => get<{ items: ManagedInstance[] }>("/cloud-servers/orphans", { query: { cloudAccountId } }),
   adopt: (cloudAccountId: string, instanceId: string) =>
     post<CloudServer>("/cloud-servers/orphans/adopt", { body: { cloudAccountId, instanceId } }),

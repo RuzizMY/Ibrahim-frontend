@@ -31,6 +31,8 @@ import {
 import { AgentUpdates } from "@/components/infra/AgentUpdates";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AddDataWizard } from "@/components/telemetry/AddDataWizard";
+import { CloudServersPanel } from "@/components/cloud/CloudServers";
+import { CreateServerWizard } from "@/components/cloud/CreateServerWizard";
 import { FleetTokens } from "@/components/telemetry/FleetTokens";
 import type { InfraNode } from "@/lib/api/endpoints/infra";
 import { useInfraNodes } from "@/hooks/api/useInfra";
@@ -78,6 +80,7 @@ function NodesTab() {
   const [ownerTeam, setOwnerTeam] = useState<string | undefined>(undefined);
   const nodesQuery = useInfraNodes(ownerTeam ? { team: ownerTeam } : undefined);
   const [addDataOpen, setAddDataOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [roleFilter, setRoleFilter] = useState("all");
@@ -257,7 +260,12 @@ function NodesTab() {
           node list rather than only from the wizard that created it. */}
       <FleetTokens />
 
-      <AddDataWizard open={addDataOpen} onOpenChange={setAddDataOpen} />
+      {/* docs/BARE_HOST.md C1 — servers Ibrahim created in the workspace's own cloud; renders
+          nothing until a cloud account is connected for it */}
+      <CloudServersPanel onCreate={() => setCreateOpen(true)} />
+
+      <AddDataWizard open={addDataOpen} onOpenChange={setAddDataOpen} onCreateServer={() => setCreateOpen(true)} />
+      <CreateServerWizard open={createOpen} onOpenChange={setCreateOpen} />
     </div>
   );
 }

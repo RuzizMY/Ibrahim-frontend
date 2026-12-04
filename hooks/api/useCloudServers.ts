@@ -10,6 +10,8 @@ import { queryKeys } from "./queryKeys";
 /** A row is moving when AWS (or the agent) still has something to do. */
 const moving = (s: CloudServer) =>
   s.status === "creating" ||
+  // docs/BARE_HOST.md C1 — the preset is still being applied on the host
+  (s.progress !== null && !s.progress.finishedAt) ||
   s.status === "terminating" ||
   (s.status === "running" && (!s.publicIp || s.node?.status !== "online"));
 
@@ -35,14 +37,39 @@ export function useCloudServers(applicationId?: string) {
   });
 }
 
-export function useServerPreflight(accountId: string | null, instanceType: string | null) {
+export function useServerPreflight(accountId: string | null, instanceType: string | null, region?: string) {
   return useQuery({
-    queryKey: queryKeys.cloudServerPreflight(accountId ?? "", instanceType ?? ""),
-    queryFn: () => api.cloudServers.preflight(accountId!, instanceType!),
+    queryKey: [...queryKeys.cloudServerPreflight(accountId ?? "", instanceType ?? ""), region ?? ""],
+    queryFn: () => api.cloudServers.preflight(accountId!, instanceType!, region),
     enabled: !!accountId && !!instanceType,
     retry: false,
     staleTime: 30_000,
   });
+}
+
+/** docs/BARE_HOST.md C1 — may this account create a server (ok · denied · unknown). */
+export function useServerCapability(accountId: string | null) {
+  return useQuery({
+    queryKey: ["cloud-servers", "capability", accountId ?? ""],
+    queryFn: () => api.cloudServers.capability(accountId!),
+    enabled: !!accountId,
+    retry: false,
+    staleTime: 60_000,
+  });
+}
+
+export function useServerSizes(accountId: string | null, region: string | null) {
+  return useQuery({
+    queryKey: ["cloud-servers", "sizes", accountId ?? "", region ?? ""],
+    queryFn: () => api.cloudServers.sizes(accountId!, region ?? undefined),
+    enabled: !!accountId,
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useMyIp(enabled: boolean) {
+  return useQuery({ queryKey: ["cloud-servers", "my-ip"], queryFn: () => api.cloudServers.myIp(), enabled, staleTime: Infinity });
 }
 
 export function useCloudServerOrphans(accountId: string | null) {
@@ -73,6 +100,7 @@ export const useSetDoToken = () =>
 export const useRequestCloudServer = () => useInvalidating(api.cloudServers.request);
 export const useApproveCloudServer = () => useInvalidating((id: string) => api.cloudServers.approve(id));
 export const useRejectCloudServer = () => useInvalidating((id: string) => api.cloudServers.reject(id));
-export const useTerminateCloudServer = () => useInvalidating((id: string) => api.cloudServers.terminate(id));
+export const useTerminateCloudServer = () =>
+  useInvalidating(({ id, confirm }: { id: string; confirm?: string }) => api.cloudServers.terminate(id, confirm));
 export const useAdoptOrphan = () =>
   useInvalidating(({ accountId, instanceId }: { accountId: string; instanceId: string }) => api.cloudServers.adopt(accountId, instanceId));

@@ -629,7 +629,7 @@ export function CreateServerDialog({
 
 // ---- list ---------------------------------------------------------------------------------
 
-export function CloudServersPanel({ appId }: { appId: string }) {
+export function CloudServersPanel({ appId, onCreate }: { appId?: string; /** C1 — a "Create a server" button in the header */ onCreate?: () => void }) {
   const servers = useCloudServers(appId);
   const accounts = useServerAccounts();
   const me = useMe();
@@ -639,6 +639,7 @@ export function CloudServersPanel({ appId }: { appId: string }) {
   const [connectOpen, setConnectOpen] = useState(false);
   const [doAccount, setDoAccount] = useState<ProvisioningAccount | null>(null);
   const [orphanAccount, setOrphanAccount] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<CloudServer | null>(null);
   const items = servers.data?.items ?? [];
   const ready = (accounts.data?.items ?? []).filter((a) => a.provisioningReady);
   const pending = (accounts.data?.items ?? []).find((a) => a.provider === "aws" && a.connect);
@@ -652,7 +653,16 @@ export function CloudServersPanel({ appId }: { appId: string }) {
     <Panel
       title="Servers in your cloud"
       icon={<Server className="size-4" />}
-      meta={servers.isFetching ? <Loader2 className="size-3.5 animate-spin" /> : `${ready.length} cloud account${ready.length === 1 ? "" : "s"}`}
+      meta={
+        <span className="flex items-center gap-2">
+          {servers.isFetching ? <Loader2 className="size-3.5 animate-spin" /> : `${ready.length} cloud account${ready.length === 1 ? "" : "s"}`}
+          {onCreate && (
+            <Button size="sm" variant="outline" onClick={onCreate}>
+              <Server className="mr-1 size-3.5" /> Create a server
+            </Button>
+          )}
+        </span>
+      }
     >
       {pending && (
         <Notice tone="info" className="mb-3">
@@ -665,7 +675,9 @@ export function CloudServersPanel({ appId }: { appId: string }) {
 
       {items.length === 0 ? (
         <p className="text-[13px] text-muted-foreground">
-          Nothing created yet. Pick an AWS or DigitalOcean size in a report&apos;s &ldquo;Where it could run&rdquo; table.
+          {appId
+            ? "Nothing created for this app yet."
+            : "Nothing created yet. Create a server in your AWS or DigitalOcean account and it joins this fleet on its own."}
         </p>
       ) : (
         <ul className="divide-y divide-border">
@@ -678,10 +690,7 @@ export function CloudServersPanel({ appId }: { appId: string }) {
               busy={approve.isPending || reject.isPending || terminate.isPending}
               onApprove={() => act(approve, s.id, s.status === "pending_create" ? "Approved — creating the server" : "Approved — deleting the server")}
               onReject={() => act(reject, s.id, "Rejected")}
-              onTerminate={() => {
-                if (!window.confirm(`Ask to delete ${s.name} (${s.instanceId}) in ${cloudLabel(s.provider)}? An admin approves before anything happens.`)) return;
-                act(terminate, s.id, "Teardown requested");
-              }}
+              onTerminate={() => (s.instanceId ? setDeleting(s) : terminate.mutate({ id: s.id }, { onError: (e) => toast.error(errorText(e), "Refused") }))}
             />
           ))}
         </ul>
@@ -709,6 +718,7 @@ export function CloudServersPanel({ appId }: { appId: string }) {
       )}
       <AwsConnectDialog open={connectOpen} onOpenChange={setConnectOpen} account={pending ?? null} />
       <DoConnectDialog open={doAccount !== null} onOpenChange={(o) => !o && setDoAccount(null)} account={doAccount} />
+      {deleting && <TerminateDialog server={deleting} onClose={() => setDeleting(null)} />}
     </Panel>
   );
 }
@@ -758,6 +768,14 @@ function ServerRow({
           {s.instanceId && <span className="ml-1 font-mono text-[11px] text-fg-subtle">{s.instanceId}</span>}
         </div>
         {s.error && <div className="text-xs text-error">{s.error}</div>}
+        {s.setup && (
+          <div className="text-xs text-fg-subtle">
+            {s.setup.presetLabel}
+            {s.setup.harden ? " · hardened" : ""} ·{" "}
+            {s.setup.ssh.mode === "off" ? "no SSH" : `SSH from ${s.setup.ssh.cidr}${s.setup.ssh.hasKey ? " with your key" : ""}`}
+          </div>
+        )}
+        {s.progress && s.progress.steps.length > 0 && <SetupProgress progress={s.progress} />}
         {waiting && isRequester && !canDecide && <div className="text-xs text-fg-subtle">An admin other than you approves this.</div>}
         {s.node && (
           <Link href={`/infrastructure/nodes/${s.node.id}`} className="text-xs text-primary hover:underline">
@@ -783,6 +801,78 @@ function ServerRow({
         )}
       </div>
     </li>
+  );
+}
+
+const STEP_TONE: Record<string, Status> = { waiting: "neutral", running: "deploy", done: "ok", failed: "error", not_run: "neutral" };
+const STEP_WORD: Record<string, string> = { waiting: "waiting", running: "running", done: "done", failed: "failed", not_run: "not run" };
+
+/** docs/BARE_HOST.md C1 — the preset, step by step, as the new host applies it. */
+function SetupProgress({ progress }: { progress: NonNullable<CloudServer["progress"]> }) {
+  return (
+    <ol className="mt-1 space-y-1">
+      {progress.steps.map((st) => (
+        <li key={st.id} className="flex items-start gap-2 text-xs">
+          <StatusPill status={STEP_TONE[st.status] ?? "neutral"} className="w-[74px] shrink-0 justify-center">
+            {st.status === "running" ? <Loader2 className="mr-1 size-3 animate-spin" /> : null}
+            {STEP_WORD[st.status] ?? st.status}
+          </StatusPill>
+          <span className="text-foreground">{st.label}</span>
+          {st.detail && <span className={st.status === "failed" ? "min-w-0 break-words text-error" : "text-muted-foreground"}>— {st.detail}</span>}
+        </li>
+      ))}
+      {!progress.finishedAt && progress.steps.every((st) => st.status === "waiting") && (
+        <li className="text-xs text-muted-foreground">Starts once the agent connects and reports what it can do.</li>
+      )}
+    </ol>
+  );
+}
+
+/** Teardown is asked for with the name typed back; an admin other than you still approves it. */
+function TerminateDialog({ server, onClose }: { server: CloudServer; onClose: () => void }) {
+  const terminate = useTerminateCloudServer();
+  const [typed, setTyped] = useState("");
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Delete {server.name}</DialogTitle>
+          <DialogDescription>
+            Asks to delete the server ({server.instanceId}) and the firewall Ibrahim made for it in {cloudLabel(server.provider)}. An admin approves
+            before anything happens, and Ibrahim deletes it only while it still carries this workspace&apos;s tags.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-1.5">
+          <Label className="text-[11px] font-normal text-fg-subtle">
+            Type <span className="text-foreground">{server.name}</span> to confirm
+          </Label>
+          <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            className="bg-error text-background hover:bg-error/90"
+            disabled={typed !== server.name || terminate.isPending}
+            onClick={() =>
+              terminate.mutate(
+                { id: server.id, confirm: typed },
+                {
+                  onSuccess: () => {
+                    toast.success("Teardown requested — an admin approves it");
+                    onClose();
+                  },
+                  onError: (e) => toast.error(errorText(e), "Refused"),
+                },
+              )
+            }
+          >
+            {terminate.isPending ? <Loader2 className="mr-1 size-3.5 animate-spin" /> : null} Ask to delete
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

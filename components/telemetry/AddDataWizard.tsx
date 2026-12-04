@@ -51,6 +51,7 @@ import {
   Laptop,
   Layers,
   Monitor,
+  Plus,
   Server,
   Share2,
 } from "lucide-react";
@@ -178,9 +179,12 @@ type Mode = "one" | "fleet";
 export function AddDataWizard({
   open,
   onOpenChange,
+  onCreateServer,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** docs/BARE_HOST.md C1 — the second way in: a new server in the person's own cloud */
+  onCreateServer?: () => void;
 }) {
   const [path, setPath] = useState<Path | null>(null);
   const [enrolled, setEnrolled] = useState<Enrollment | null>(null);
@@ -219,7 +223,19 @@ export function AddDataWizard({
           </DialogTitle>
         </DialogHeader>
 
-        {!path && <PathPicker onPick={setPath} />}
+        {!path && (
+          <PathPicker
+            onPick={setPath}
+            onCreateServer={
+              onCreateServer
+                ? () => {
+                    handleOpenChange(false);
+                    onCreateServer();
+                  }
+                : undefined
+            }
+          />
+        )}
 
         {path === "otlp" && <DirectOtlpSetup />}
 
@@ -243,7 +259,7 @@ export function AddDataWizard({
 // Step 1 — where is the data
 // ---------------------------------------------------------------------------
 
-function PathPicker({ onPick }: { onPick: (path: Path) => void }) {
+function PathPicker({ onPick, onCreateServer }: { onPick: (path: Path) => void; onCreateServer?: () => void }) {
   return (
     <div className="space-y-4">
       <p className="text-[13px] text-muted-foreground">
@@ -278,6 +294,23 @@ function PathPicker({ onPick }: { onPick: (path: Path) => void }) {
                 </button>
               </GlowCard>
             ))}
+            {group === "machine" && onCreateServer && (
+              <GlowCard className="p-0">
+                <button type="button" onClick={onCreateServer} className="group flex h-full w-full flex-col gap-1.5 p-4 text-left">
+                  <div className="flex items-center gap-2">
+                    <Plus className="size-4 text-fg-subtle transition-colors group-hover:text-primary" />
+                    <span className="text-[13px] font-medium text-foreground">Create a new server</span>
+                    <ChevronRight className="ml-auto size-4 text-fg-subtle opacity-0 transition-opacity group-hover:opacity-100" />
+                  </div>
+                  <p className="text-xs text-muted-foreground">In your own AWS or DigitalOcean account — Ibrahim creates it with the agent already on.</p>
+                  <p className="text-xs text-foreground/80">
+                    <span className="text-fg-subtle">You get: </span>
+                    a hardened Ubuntu server with nginx, PHP, Node or Caddy if you want them
+                  </p>
+                  <p className="mt-auto pt-1 text-[11px] text-fg-subtle">Created after an admin approves; you pay your cloud directly</p>
+                </button>
+              </GlowCard>
+            )}
           </div>
         </div>
       ))}
