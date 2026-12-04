@@ -18,6 +18,7 @@ import type {
   TerminalOpenInput,
   UpdateNodeInput,
 } from "@/lib/api/endpoints/infra";
+import type { CatalogId, HardenItem, ProcessInput, SiteInput } from "@/lib/api/endpoints/infra";
 import { nodeCommands, type StreamHandle } from "@/lib/api/realtime";
 import type { ListQuery } from "@/lib/api/types";
 import { queryKeys } from "./queryKeys";
@@ -436,4 +437,190 @@ export function useOpenNodeTerminal(nodeId: string) {
   return useMutation({
     mutationFn: (body?: TerminalOpenInput) => api.infra.nodes.terminal(nodeId, body),
   });
+}
+
+// --- Host security (docs/BARE_HOST.md H1) ------------------------------------
+
+/** What the Security page may offer on this node, read from the stored heartbeat. */
+export function useHostSupport(nodeId: string) {
+  return useQuery({
+    queryKey: queryKeys.hostSupport(nodeId),
+    queryFn: () => api.infra.host.support(nodeId),
+    enabled: !!nodeId,
+  });
+}
+
+/**
+ * Inspect the host. Issues a read-only command on the agent (cached 30s server-side),
+ * so it is not refetched on focus; Refresh calls `refresh()` which bypasses the cache.
+ */
+export function useHostInspect(nodeId: string, enabled: boolean) {
+  const qc = useQueryClient();
+  const query = useQuery({
+    queryKey: queryKeys.hostInspect(nodeId),
+    queryFn: () => api.infra.host.inspect(nodeId),
+    enabled: !!nodeId && enabled,
+    refetchOnWindowFocus: false,
+    retry: false,
+    staleTime: 30_000,
+  });
+  const refresh = async () => {
+    const fresh = await api.infra.host.inspect(nodeId, true);
+    qc.setQueryData(queryKeys.hostInspect(nodeId), fresh);
+    return fresh;
+  };
+  return { ...query, refresh };
+}
+
+export function useHardenHost(nodeId: string) {
+  return useMutation({
+    mutationFn: (body: { items: HardenItem[]; extraPorts?: number[] }) => api.infra.host.harden(nodeId, body),
+  });
+}
+
+/** Polls one hardening run every 2s until the agent has answered, then re-inspects. */
+export function useHardenRun(nodeId: string, commandId: string | null) {
+  const qc = useQueryClient();
+  return useQuery({
+    queryKey: queryKeys.hardenRun(nodeId, commandId ?? ""),
+    queryFn: async () => {
+      const run = await api.infra.host.hardenRun(nodeId, commandId!);
+      if (run.done) await qc.invalidateQueries({ queryKey: queryKeys.hostInspect(nodeId) });
+      return run;
+    },
+    enabled: !!nodeId && !!commandId,
+    refetchInterval: (q) => (q.state.data?.done ? false : 2000),
+    refetchOnWindowFocus: false,
+  });
+}
+
+// --- Web hosting (docs/BARE_HOST.md W1 + W2) ------------------------------------
+
+/** Support, stored sites and the catalog — DB only, cheap. */
+export function useHostWeb(nodeId: string) {
+  return useQuery({
+    queryKey: queryKeys.hostWeb(nodeId),
+    queryFn: () => api.infra.web.get(nodeId),
+    enabled: !!nodeId,
+  });
+}
+
+/** Live web server state from the agent (cached 20s server-side); Refresh bypasses it. */
+export function useWebStatus(nodeId: string, enabled: boolean) {
+  const qc = useQueryClient();
+  const query = useQuery({
+    queryKey: queryKeys.webStatus(nodeId),
+    queryFn: () => api.infra.web.status(nodeId),
+    enabled: !!nodeId && enabled,
+    refetchOnWindowFocus: false,
+    retry: false,
+    staleTime: 20_000,
+  });
+  const refresh = async () => {
+    const fresh = await api.infra.web.status(nodeId, true);
+    qc.setQueryData(queryKeys.webStatus(nodeId), fresh);
+    return fresh;
+  };
+  return { ...query, refresh };
+}
+
+function useWebInvalidate(nodeId: string) {
+  const qc = useQueryClient();
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: queryKeys.hostWeb(nodeId) }),
+      qc.invalidateQueries({ queryKey: queryKeys.webStatus(nodeId) }),
+    ]);
+}
+
+export function useSiteMutations(nodeId: string) {
+  const invalidate = useWebInvalidate(nodeId);
+  return {
+    create: useMutation({
+      mutationFn: (body: SiteInput) => api.infra.web.createSite(nodeId, body),
+      onSettled: invalidate,
+    }),
+    update: useMutation({
+      mutationFn: ({ siteId, body }: { siteId: string; body: SiteInput }) => api.infra.web.updateSite(nodeId, siteId, body),
+      onSettled: invalidate,
+    }),
+    apply: useMutation({
+      mutationFn: (siteId: string) => api.infra.web.applySite(nodeId, siteId),
+      onSettled: invalidate,
+    }),
+    remove: useMutation({
+      mutationFn: (siteId: string) => api.infra.web.deleteSite(nodeId, siteId),
+      onSettled: invalidate,
+    }),
+    server: useMutation({
+      mutationFn: (op: "reload" | "restart" | "renew") => api.infra.web.server(nodeId, op),
+      onSettled: invalidate,
+    }),
+    saveSnippet: useMutation({
+      mutationFn: ({ siteId, text }: { siteId: string; text: string }) => api.infra.web.saveSnippet(nodeId, siteId, text),
+      onSettled: invalidate,
+    }),
+    approveSnippet: useMutation({
+      mutationFn: ({ siteId, hash }: { siteId: string; hash: string }) => api.infra.web.approveSnippet(nodeId, siteId, hash),
+      onSettled: invalidate,
+    }),
+  };
+}
+
+export function useInstallPackage(nodeId: string) {
+  return useMutation({
+    mutationFn: (body: { id: CatalogId; remove?: boolean }) => api.infra.web.package(nodeId, body),
+  });
+}
+
+/** Polls one catalog install/remove every 2s until the agent answered, then refreshes status. */
+export function usePackageRun(nodeId: string, commandId: string | null) {
+  const invalidate = useWebInvalidate(nodeId);
+  return useQuery({
+    queryKey: queryKeys.packageRun(nodeId, commandId ?? ""),
+    queryFn: async () => {
+      const run = await api.infra.web.packageRun(nodeId, commandId!);
+      if (run.done) await invalidate();
+      return run;
+    },
+    enabled: !!nodeId && !!commandId,
+    refetchInterval: (q) => (q.state.data?.done ? false : 2000),
+    refetchOnWindowFocus: false,
+  });
+}
+
+// --- Processes (docs/BARE_HOST.md W4) --------------------------------------------
+
+export function useHostProcesses(nodeId: string) {
+  return useQuery({
+    queryKey: queryKeys.hostProcesses(nodeId),
+    queryFn: () => api.infra.web.processes(nodeId),
+    enabled: !!nodeId,
+  });
+}
+
+export function useProcessMutations(nodeId: string) {
+  const qc = useQueryClient();
+  const invalidate = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: queryKeys.hostProcesses(nodeId) }),
+      qc.invalidateQueries({ queryKey: queryKeys.webStatus(nodeId) }),
+    ]);
+  return {
+    create: useMutation({ mutationFn: (body: ProcessInput) => api.infra.web.createProcess(nodeId, body), onSettled: invalidate }),
+    update: useMutation({
+      mutationFn: ({ pid, body }: { pid: string; body: ProcessInput }) => api.infra.web.updateProcess(nodeId, pid, body),
+      onSettled: invalidate,
+    }),
+    approve: useMutation({
+      mutationFn: ({ pid, hash }: { pid: string; hash: string }) => api.infra.web.approveProcess(nodeId, pid, hash),
+      onSettled: invalidate,
+    }),
+    apply: useMutation({ mutationFn: (pid: string) => api.infra.web.applyProcess(nodeId, pid), onSettled: invalidate }),
+    control: useMutation({
+      mutationFn: ({ pid, op }: { pid: string; op: "start" | "stop" | "restart" }) => api.infra.web.controlProcess(nodeId, pid, op),
+      onSettled: invalidate,
+    }),
+    remove: useMutation({ mutationFn: (pid: string) => api.infra.web.deleteProcess(nodeId, pid), onSettled: invalidate }),
+  };
 }

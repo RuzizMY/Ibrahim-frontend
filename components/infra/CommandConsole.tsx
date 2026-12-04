@@ -97,7 +97,17 @@ const FIELDS: Partial<Record<CommandAction, Field[]>> = {
 };
 
 /** `logs` has its own streaming UI; `file-write` needs a binary-safe upload flow (P6). */
-const HIDDEN_ACTIONS: CommandAction[] = ["logs", "file-write"];
+// host-* and web-* have their own pages (Security · Web · Software), which validate their params
+const HIDDEN_ACTIONS: CommandAction[] = [
+  "logs",
+  "file-write",
+  "host-inspect",
+  "host-harden",
+  "host-package",
+  "web-site",
+  "web-server",
+  "web-status",
+];
 
 function buildParams(action: CommandAction, raw: Record<string, string>): Record<string, unknown> {
   const fields = FIELDS[action] ?? [];

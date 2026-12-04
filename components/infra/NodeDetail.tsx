@@ -24,6 +24,11 @@ import { toast } from "@/components/api/toast";
 import { CommandConsole } from "@/components/infra/CommandConsole";
 import { CommandHistory } from "@/components/infra/CommandHistory";
 import { FileBrowser } from "@/components/infra/FileBrowser";
+import { HostSecurity } from "@/components/infra/HostSecurity";
+import { NodeProcesses } from "@/components/infra/NodeProcesses";
+import { NodeBackups } from "@/components/infra/NodeBackups";
+import { NodeSoftware } from "@/components/infra/NodeSoftware";
+import { NodeWeb } from "@/components/infra/NodeWeb";
 import { NodePolicyEditor } from "@/components/infra/NodePolicyEditor";
 import { NodeTerminal } from "@/components/infra/NodeTerminal";
 import { NodeWorkload } from "@/components/infra/NodeWorkload";
@@ -211,6 +216,11 @@ export const NODE_VIEWS = [
   "terminal",
   "priority",
   "policy",
+  "security",
+  "web",
+  "software",
+  "processes",
+  "backups",
   "collectors",
   "logs",
   "agent",
@@ -231,6 +241,11 @@ export function NodeDetail({ node, view }: { node: InfraNode; view?: NodeView })
         <TabsTrigger value="terminal">Terminal</TabsTrigger>
         <TabsTrigger value="priority">Priority</TabsTrigger>
         <TabsTrigger value="policy">Policy</TabsTrigger>
+        <TabsTrigger value="security">Security</TabsTrigger>
+        <TabsTrigger value="web">Web</TabsTrigger>
+        <TabsTrigger value="software">Software</TabsTrigger>
+        <TabsTrigger value="processes">Processes</TabsTrigger>
+        <TabsTrigger value="backups">Backups</TabsTrigger>
         <TabsTrigger value="collectors">Collectors</TabsTrigger>
         <TabsTrigger value="logs">Logs</TabsTrigger>
         <TabsTrigger value="agent">Agent</TabsTrigger>
@@ -262,6 +277,26 @@ export function NodeDetail({ node, view }: { node: InfraNode; view?: NodeView })
 
       <TabsContent value="policy" className="pt-3">
         <NodePolicyEditor nodeId={node.id} />
+      </TabsContent>
+
+      <TabsContent value="security" className="pt-3">
+        <HostSecurity node={node} />
+      </TabsContent>
+
+      <TabsContent value="web" className="pt-3">
+        <NodeWeb node={node} />
+      </TabsContent>
+
+      <TabsContent value="software" className="pt-3">
+        <NodeSoftware node={node} />
+      </TabsContent>
+
+      <TabsContent value="processes" className="pt-3">
+        <NodeProcesses node={node} />
+      </TabsContent>
+
+      <TabsContent value="backups" className="pt-3">
+        <NodeBackups node={node} />
       </TabsContent>
 
       <TabsContent value="collectors" className="pt-3">

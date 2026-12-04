@@ -187,8 +187,25 @@ export interface CiAlertQuery {
   health?: CiAlertHealth[];
 }
 
+/**
+ * docs/BARE_HOST.md BK — a rule over host backups. `hours-since-success` is the age of
+ * the OLDEST last good backup among the matching enabled policies (one stale policy is
+ * enough); `failed-runs` counts failed runs in the window. No matching policy is an
+ * evaluation error, never 0.
+ */
+export type BackupAlertCheck = "hours-since-success" | "failed-runs";
+
+export interface BackupAlertQuery {
+  kind: "backup";
+  check: BackupAlertCheck;
+  policyId?: string;
+  nodeId?: string;
+  window?: string;
+}
+
 export type AlertQuery =
   | CompositeAlertQuery
+  | BackupAlertQuery
   | LoadTestAlertQuery
   | CiAlertQuery
   | AnalyticsAlertQuery

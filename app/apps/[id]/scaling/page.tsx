@@ -32,7 +32,8 @@ import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { ConfirmEnvironmentDialog, needsConfirmation } from "@/components/apps/ConfirmEnvironmentDialog";
-import { useAppScaling, useApplication, usePutAppScaling } from "@/hooks/api/useApplications";
+import { StorageCard, singleNodeDisk } from "@/components/apps/StorageCard";
+import { useAppScaling, useAppStorage, useApplication, usePutAppScaling } from "@/hooks/api/useApplications";
 import { isApiError } from "@/lib/api";
 import type { DrainConfig, InstanceResources, ScalingIntent } from "@/lib/api/endpoints/applications";
 import { cn } from "@/lib/utils";
@@ -57,6 +58,10 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
 
   const server = scalingQuery.data;
   const environment = server?.environment ?? null;
+  // docs/APP_STORAGE.md §4 — a single-node disk pins this environment to one copy;
+  // the backend refuses more either way, the controls just stop offering it
+  const storageQuery = useAppStorage(id, environment?.id);
+  const pinningDisk = singleNodeDisk(storageQuery.data);
 
   // seed the form from the server, and re-seed when the environment changes —
   // never merge, or a stale field from one environment leaks into another
@@ -175,7 +180,7 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
                     <Button
                       variant="outline"
                       size="icon"
-                      disabled={intent.autoscale || intent.instances >= 100}
+                      disabled={intent.autoscale || intent.instances >= (pinningDisk ? 1 : 100)}
                       onClick={() => setIntent({ ...intent, instances: Math.min(100, intent.instances + 1) })}
                     >
                       <Plus className="h-3.5 w-3.5" />
@@ -208,6 +213,8 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
                 <Button
                   variant="outline"
                   size="sm"
+                  // turning it OFF stays possible, so a pinned environment can be fixed from here
+                  disabled={!!pinningDisk && !intent.autoscale}
                   className={cn("w-16", intent.autoscale ? "text-ok" : "text-muted-foreground")}
                   onClick={() => setIntent({ ...intent, autoscale: !intent.autoscale })}
                 >
@@ -215,6 +222,14 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
                   {intent.autoscale ? "on" : "off"}
                 </Button>
               </div>
+
+              {pinningDisk && (
+                <p className="flex items-start gap-1.5 text-[11px] text-fg-subtle">
+                  <TriangleAlert className="mt-0.5 h-3 w-3 shrink-0 text-warn" />
+                  Instances are fixed at 1 with autoscaling off, because the disk {pinningDisk.name} can only be attached
+                  to one copy at a time. Make it a shared disk to run more.
+                </p>
+              )}
 
               {intent.autoscale && (
                 <div className="flex flex-wrap items-end gap-3">
@@ -326,6 +341,8 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
                 </p>
               )}
             </Frame>
+
+            <StorageCard appId={id} appName={appQuery.data?.name ?? "application"} environment={environment} />
 
             {/* §3 — the same row, the operator's rendering of it */}
             <Frame

@@ -1,6 +1,9 @@
 # BARE_HOST.md — web hosting on your own servers, and creating them
 
-Status: **B0 built 2026-11-20** (migration `0103` applied to the local test DB only, not Supabase); H1 onward not started. Not related to the Kubernetes module.
+Status: **B0 built 2026-11-20** (migration `0103` applied to the local test DB only, not Supabase); **H1 built
+2026-12-03** (agent `2.11.0-go`, no migration; see §7B); **W1 + W2 built 2026-12-03** (agent `2.12.0-go`, migration
+`0106` applied to the local test DB only; see §7C); **T1 + W3 + W4 built 2026-12-03** (agent `2.13.0-go`, migration
+`0107` applied to the local test DB only; see §7D); BK and C1 onward not started. Not related to the Kubernetes module.
 
 Goal: a Fleet Agent host becomes a managed web server. The operator picks a web server (nginx · Apache · Traefik ·
 Caddy) and runtimes (PHP · Node · Java), adds sites, and gets free TLS, hardening and backups to their own storage.
@@ -104,7 +107,10 @@ B0 brings them back into line.
 
 ---
 
-## 2. Agent (`agent-go`) — version 2.10.0-go
+## 2. Agent (`agent-go`) — from version 2.11.0-go
+
+B0 already shipped 2.10.0 (distro fields only), so each phase bumps the minor version and the plane gates on the
+capability flags below first, the version second. H1 is 2.11.0.
 
 | Action | Params (structured) | Gate |
 |---|---|---|
@@ -124,7 +130,7 @@ would refuse:
 - `web.nginx`, `web.apache`, `web.traefik`, `web.caddy`
 - `host.packages`, `host.harden`, `host.backup`, `tls.acme`
 
-The plane gates on these flags plus `versionAtLeast('2.10.0')`.
+The plane gates on these flags plus `versionAtLeast` of the phase that added the action (`host.*` → 2.11.0).
 
 ### Lockout guards (the hardening step must never cut the operator off)
 - **UFW.** Before `default deny incoming`:
@@ -385,12 +391,322 @@ Agent side of B0 (2.10.0-go, built):
 
 ---
 
+## 7B. H1 — inspect + harden (built 2026-12-03)
+
+**What shipped**
+- Agent `2.11.0-go`: `host-inspect` and `host-harden` (`agent-go/host_harden.go`), the `--allow-harden` flag
+  (`IBRAHIM_ALLOW_HARDEN=1`, baked into the service args like `--allow-script`), and the capabilities `host.inspect`
+  (any Linux agent) and `host.harden` (only with the flag).
+- Plane: `infra/host.ts` with four routes, no migration.
+
+  | Route | Role | Does |
+  |---|---|---|
+  | `GET /infra/nodes/:id/host/support` | viewer | What may be offered, and why not (`agent_too_old` · `offline` · `harden_not_enabled` · `unsupported_os` · `os_not_reported` · `policy`). Reads the stored heartbeat; sends nothing. |
+  | `GET /infra/nodes/:id/host/inspect` | viewer | Issues `host-inspect`, waits ≤ 45 s, returns the report plus one finding per item. Cached 30 s in Redis; `?refresh=1` bypasses it. |
+  | `POST /infra/nodes/:id/host/harden` | **admin** | Issues `host-harden` and answers 202 with the command id at once, because installs take minutes. |
+  | `GET /infra/nodes/:id/host/harden/:commandId` | viewer | The run's state and its per-item report, or the agent's own words when it refused. |
+
+- `host-harden` is issued **only** by that admin route. `issueCommand` refuses it from anywhere else
+  (`host_harden_via_security`), the same way `agent-upgrade` is reserved for rollouts. So a workflow or
+  remediation picker can never name it.
+- Frontend: node → **Security** (`components/infra/HostSecurity.tsx`), and a Linux-only "Host hardening" checkbox
+  in the install wizard.
+
+**Where the build differs from §2**
+- **No `.ibrahim.bak` files.** Every change goes into a drop-in of Ibrahim's own; no distro file is edited.
+  Rollback puts the previous content of *our* drop-in back, or deletes it. UFW, which has no file of ours, is
+  turned off again if it was off before the run.
+- The drop-ins:
+
+  | Item | File | Why that name |
+  |---|---|---|
+  | `ssh-no-root-password` | `/etc/ssh/sshd_config.d/01-ibrahim-root-login.conf` (`PermitRootLogin prohibit-password`) | sshd keeps the **first** value it reads, so it sorts before `50-cloud-init.conf` |
+  | `ssh-keys-only` | `/etc/ssh/sshd_config.d/01-ibrahim-keys-only.conf` (`PasswordAuthentication no`, `KbdInteractiveAuthentication no`) | same |
+  | `fail2ban` | `/etc/fail2ban/jail.d/zz-ibrahim-sshd.local` (`backend = systemd`; also installs `python3-systemd`, since a minimal Debian 12 has no `auth.log`) | later files override, so it sorts after `defaults-debian.conf` |
+  | `unattended` | `/etc/apt/apt.conf.d/52ibrahim-auto-upgrades` | apt keeps the **last** value, so it sorts after `20auto-upgrades` |
+
+- **sshd changes are proven, not assumed.**
+  - The agent runs `sshd -t`, then reads `sshd -T`. If an earlier line or a `Match` block still wins, the drop-in
+    is removed and the item reports `failed`, with that reason.
+  - The ssh items are `skipped` when `sshd_config` does not `Include /etc/ssh/sshd_config.d/*.conf`.
+  - The unattended item is likewise checked through `apt-config` and removed when a later file overrides it.
+- **Lockout guards, as built.**
+  - UFW allows the live sshd port(s), 80/443 when a web server listens or is installed, and any `extraPorts`
+    **before** `default deny incoming`.
+  - UFW is `skipped` when the sshd port cannot be read.
+  - `ssh-keys-only` is `skipped` while no login user (uid 0 or ≥ 1000 with a real shell) has a non-comment line in
+    the `AuthorizedKeysFile` paths sshd reports. root's key does not count when `PermitRootLogin no`.
+- The run report adds a note when Docker is present: ports a container publishes bypass UFW.
+- **UI.**
+  - "Apply recommended" never includes `ssh-keys-only`: it changes how people log in, so it is chosen on its own.
+  - `ssh-keys-only` and `ufw` need the node name typed back.
+  - The Security page is always in the node's sidebar. When the agent cannot do it, the page says why instead of
+    disappearing, so nobody has to guess where the feature is.
+- A `harden_not_enabled` node is told to re-run `sudo ibrahim-agent install --url … --allow-harden`. An enrolled
+  host keeps its state file, so no join token is needed. The command rewrites the service args, so the page says to
+  repeat any other `--allow-*` flags.
+
+**Tests**
+- Agent (`host_harden_test.go`):
+  - parsers for `ufw status`, `fail2ban-client status`, `sshd -T` and `/proc/net/tcp`;
+  - login users and keys;
+  - refusing a foreign file, and restore;
+  - keys-only refused without a key, restored when sshd still reads `yes`, restored when `sshd -t` fails;
+  - UFW allows every port before the deny, skips when the SSH port is unknown, and turns off again on failure;
+  - the agent refuses without `--allow-harden`.
+
+  `go test ./...` passes on macOS, and `vet` passes for linux/windows. The two Linux-only cases (`supportedOS`,
+  capabilities) skip on macOS: they were compiled for Linux but **not executed** (no Docker available).
+- Plane: `test/host-security.test.ts`, 13 passing.
+  - Pure: findings and support.
+  - Routes: the generic route refuses; opt-in is named; inspect round-trips and is cached; harden is admin-only and
+    policy-gated with per-item results; a refusal comes back as the error.
+- Existing infra suites: 67 passing.
+- **Not run against a real Ubuntu/Debian VM yet.** Per §10 it is not "live" until it has been.
+
+---
+
+## 7C. W1 + W2 — nginx, the catalog, PHP sites (built 2026-12-03)
+
+**What shipped**
+- **Agent `2.12.0-go`.**
+  - `host-package` (`agent-go/catalog.go`), `web-site`, `web-server` and `web-status` (`agent-go/web_nginx.go`).
+  - The `--allow-web` flag (`IBRAHIM_ALLOW_WEB=1`).
+  - Capabilities `web.status` (any Linux agent), plus `host.packages`, `web.nginx` and `web.php` (with the flag).
+- **Plane.** `infra/host-web.ts` and migration `0106_host_web` (`host_web` + `host_sites`).
+  - The basic-auth password is hashed on the plane as SHA-512-crypt `$6$` (`lib/sha512-crypt.ts`). glibc's
+    `crypt()` checks that format, so nginx needs no module. It is verified against the spec vector and against
+    `openssl passwd -6`.
+
+  | Route | Role | Does |
+  |---|---|---|
+  | `GET /infra/nodes/:id/web` | viewer | Support, the stored sites and the catalog. Database only. |
+  | `GET /infra/nodes/:id/web/status` | viewer | Issues `web-status`, cached 20 s; `?refresh=1` bypasses it. Returns nginx version, running state and config test; managed sites; server blocks Ibrahim did not write; PHP versions and pools; the catalog with installed versions. |
+  | `POST /infra/nodes/:id/web/packages` | editor (remove: **admin**) | One catalog id. Answers 202; the result is at `GET …/host/runs/:commandId`. |
+  | `POST / PATCH / DELETE …/web/sites[/:siteId]` and `POST …/sites/:siteId/apply` | editor | Apply on the host first, then write the row. |
+  | `POST …/web/server` | editor | `{op: reload \| restart}` |
+
+- **Frontend.** Node → **Host → Web** (`components/infra/NodeWeb.tsx`: server card, sites, add/edit sheet,
+  typed-name delete, the "not managed by Ibrahim" list) and **Host → Software** (`NodeSoftware.tsx`).
+  The install wizard has a Linux-only "Web hosting" checkbox.
+
+**The catalog**
+
+| Id | Source | Secure defaults |
+|---|---|---|
+| `nginx` | distro apt | `ibrahim-00-defaults.conf`: `server_tokens off` (left out when `nginx.conf` already sets it, since nginx refuses a duplicate) and the `$ibrahim_connection_upgrade` map. Refused while apache2, httpd, caddy, traefik or lighttpd runs, or while something else holds 80/443 (`port_owner_exists`). |
+| `php@8.1`–`php@8.4` | Ubuntu: `ppa:ondrej/php`, key `14AA40EC0831756756D7F66C4F4EA0AAE5267A6C`. Debian: `packages.sury.org/php`, key `15058500A0235D97F5D10063B188E2B695BD4743` | FPM plus 14 common extensions; `90-ibrahim.ini` sets `expose_php` and `allow_url_include` off |
+| `composer` | distro apt | — |
+
+- **Pinned key check.** The key file is downloaded, `gpg --show-keys --with-colons` must report exactly ONE
+  primary fingerprint (subkeys do not count), and it must equal the pin. The keyring is written to
+  `/etc/apt/keyrings/ibrahim-<repo>.gpg` and referenced with `signed-by=`, so it can vouch for that repository
+  only.
+- **Both fingerprints are from memory and must be checked on the first real install.** A wrong pin fails closed
+  and names both fingerprints; it never installs.
+- Remove uses `apt-get remove`, not purge. It is refused while an Ibrahim site still uses nginx or that PHP
+  version.
+
+**Sites**
+- `static` / `php` default to `/srv/www/<name>`. The root must sit under `/srv/www` or `/var/www`; the plane and
+  the agent both check.
+- `proxy` → `127.0.0.1:<port>`, with WebSocket upgrade.
+- `redirect` → 301 / 302 / 307 / 308, with optional `keepPath`.
+- **php.** One FPM pool per site (`/etc/php/<v>/fpm/pool.d/ibrahim-<name>.conf`, `pm = ondemand`) running as
+  its own system user `web-<name>`.
+  - `open_basedir` covers the site root, its own session directory and `/tmp`.
+  - The socket is owned by www-data, mode 0660.
+  - Presets: `laravel` serves `public/` with `try_files … /index.php?$query_string`; `wordpress` adds
+    `/index.php?$args` and denies `xmlrpc.php` and PHP under `uploads/`.
+  - A PHP site name is at most 28 characters, because useradd allows 32 for `web-<name>`.
+  - Changing the version moves the pool and reloads both FPMs.
+- **Every site** gets its own access and error logs, `client_max_body_size`, security headers (on by default),
+  optional basic auth, a deny on dotfiles, and an `/.well-known/acme-challenge/` location already pointing at
+  `/var/lib/ibrahim/acme`, ready for T1.
+- **Write order and rollback.** Pool → `php-fpm<v> -t` → reload FPM → site file → `nginx -t` → reload nginx.
+  Any failure restores every file the command wrote and reloads again.
+- **Hostnames.** A hostname that any other server block serves is refused (`host_in_use`): an Ibrahim site by
+  name, or a file Ibrahim did not write, read from `nginx -T`. Ibrahim never takes over somebody else's vhost.
+- **Removing a site** drops its nginx file, pool and htpasswd, and keeps its files and Linux user.
+- **The row follows the host.**
+  - A create the agent refused stores nothing.
+  - An edit it refused leaves the row as it was, with `last_error` set.
+  - No answer within 60 s stores the change as `unknown`: the command is still queued, and the UI offers
+    "Apply again".
+  - `inSync` compares the hash of what the row would send now against what was last applied.
+
+**Deferred on purpose**
+- **No HTTPS yet.** Sites listen on 80 only; T1 adds lego and `forceHttps`.
+- No `upstream: {app}` (W4, with the `ibrahim-agent upstream` helper).
+- No `host_processes` table (W4).
+- No per-site rate limit: it needs an http-level zone per site.
+- No curated global settings beyond the defaults file. Of `web-server`, only `reload`, `restart` and
+  `defaults` exist.
+- www ↔ apex is done with a `redirect` site.
+
+**Tests**
+- **Agent** (`web_nginx_test.go`, 19 tests), run against real files in a temp dir and a fake `nginx -T` built
+  from them:
+  - input refusals (root outside the web roots, traversal, `;` in a redirect, PHP name length, plaintext
+    instead of a hash);
+  - rendering of each kind and preset, and pool isolation;
+  - write → validate → reload; restore on an `nginx -t` failure; a refused pool is removed;
+  - PHP version move; hostname conflicts (managed and foreign);
+  - htpasswd on and off; remove keeps files and refuses foreign files;
+  - the duplicate `server_tokens` check; primary-fingerprint parsing; remove refused while in use.
+- **Plane:** `test/host-web.test.ts`, 11 passing. Earlier suites still pass: host-security 13, infra-commands,
+  infra, onboarding (48 together).
+- **Not opened in a browser and not run on a real VM.** Per §10, nothing here is "live" until it has run against
+  a real Ubuntu/Debian host — including the two pinned fingerprints.
+
+---
+
+## 7D. T1 + W3 + W4 — certificates, four servers, processes and snippets (built 2026-12-03)
+
+**What shipped**
+- **Agent `2.13.0-go`.**
+  - T1: `agent-go/tls.go` — certificates for nginx and Apache issued by the agent over HTTP-01, through the
+    `/.well-known/acme-challenge/` location every site already had. A renew loop runs every 12 h and renews 30 days
+    before expiry, then reloads the server.
+  - W3: `agent-go/web_backends.go` (one `webBackend` per server: site path, renderer, config test, reload,
+    vhost listing, version, own-ACME reader) and `web_site.go` (the one write path all four share). Traefik's
+    installer is `traefik.go`.
+  - W4: `agent-go/processes.go` — `host-process`, `host-process-control` (start · stop · restart · remove · log),
+    `web-snippet`, and the `ibrahim-agent upstream <app> <port>` subcommand.
+  - Catalog: + `apache`, `caddy`, `traefik`, `node@20/22/24`, `java@17/21`.
+  - Capabilities with `--allow-web`: `web.apache`, `web.caddy`, `web.traefik`, `tls.acme`, `host.process`,
+    `web.snippet` (beside W1's).
+- **Plane.** No new routes file for T1/W3: `infra/host-web.ts` grew; `infra/cert-verdict.ts` and
+  `infra/host-processes.ts` are new. Migration `0107_host_processes` (`host_processes` + four `snippet*` columns on
+  `host_sites`).
+
+  | Route | Role | Does |
+  |---|---|---|
+  | `POST …/web/server` `{op: renew}` | editor | Runs the agent's renew pass now (waits ≤ 300 s). |
+  | `PUT …/web/sites/:siteId/snippet` | editor | Saves the directive text. Nothing is sent. |
+  | `POST …/web/sites/:siteId/snippet/approve` `{hash}` | **admin, not the author** | Approving is what sends `web-snippet`, pinned to the hash the approver saw. |
+  | `GET / POST …/web/processes`, `PATCH / DELETE …/:pid` | viewer / editor | Saving a process sends nothing. Delete stops and removes the unit. |
+  | `POST …/web/processes/:pid/approve` `{hash}` | **admin, not the author** | Sends `host-process`. |
+  | `POST …/web/processes/:pid/apply` · `…/control` | editor | Re-send an approved process; start · stop · restart · log. Runs nothing new, so not dual control. |
+
+- **Frontend.** `NodeWeb.tsx` gained the HTTPS block in the site sheet, a certificate line per hostname, "Renew
+  now", and the custom-directives dialog (nginx/Apache only). `NodeProcesses.tsx` is node → **Processes**.
+  `NodeSoftware.tsx` lists the new catalog entries.
+
+**T1: where the build differs from §5**
+- **`golang.org/x/crypto/acme` instead of lego.** lego pulled 28 module upgrades into the binary, OpenTelemetry SDK
+  1.32 → 1.43 and grpc among them, under the collector pinned at v0.115.0. `x/crypto` is already in the build. The
+  cost is ~300 lines of client in `tls.go`. linux-amd64 is 65.6 MB, under the 80 MB gate.
+- **One certificate per site**, all its hostnames as SANs, in `/etc/ibrahim/certs/<site>/` beside a `meta.json`:
+  expiry, issuer, last attempt, the CA's problem type and its words. The plane reads that file.
+- **Self-check first.** Before asking the CA, the agent writes a token into the webroot and fetches it over
+  `http://<host>/…` itself. A failure here is `errorType: local` and never spends a Let's Encrypt attempt.
+- **A certificate failure does not undo the site.** The site keeps serving HTTP, and the result names why HTTPS is
+  not on yet. `forceHttps` without `enabled` is refused on both sides.
+- **The verdict** (`cert-verdict.ts`) is one per hostname and the same for all four servers. A valid certificate
+  wins over an old error. DNS is read on the plane next, because "the CA could not connect" is nearly always "the
+  name points elsewhere". Then the CA's problem type. States:
+  `ok · expiring · issuing · dns_missing · dns_elsewhere · cloudflare_proxied · port_80 · caa · rate_limited ·
+  challenge_failed · failed`. An unknown DNS answer is not "no record".
+- `HOST_ACME_CA` (`letsencrypt` | `letsencrypt-staging`) is read at send time, so a site written before T1 hashes
+  as it did. A TLS apply waits 150 s, not 60.
+
+**W3: four servers behind one shape**
+- **One server per host** (`detectBackend`). Caddy and Traefik count only when the catalog installed them, because
+  the catalog writes their main config.
+- **Apache**: `sites-available/ibrahim-<name>.conf` + the `sites-enabled` link (both rolled back together),
+  `apachectl configtest`, event MPM with `proxy_fcgi`, `rewrite`, `headers`, `ssl`, `ServerTokens Prod`. Uses the
+  agent's certificates.
+- **Caddy**: `/etc/caddy/sites/ibrahim-<name>.caddy`, `caddy validate`. Ibrahim writes the main `Caddyfile` only
+  when it is ours or still the catalog's placeholder; a Caddyfile somebody else wrote must `import` the sites
+  directory itself, and the refusal says how. Caddy's own ACME, read for status.
+- **Traefik**: the pinned release binary (`v3.8.0`, SHA-256 per arch) as its own user with only
+  `CAP_NET_BIND_SERVICE`. Ibrahim writes the static config: `:80`/`:443`, the file provider on
+  `/etc/traefik/dynamic`, Let's Encrypt over HTTP-01, and the API on `127.0.0.1:8080` only. With no config test,
+  the agent writes the file, then asks `/api/rawdata` whether our router loaded, and restores on no. Certificate
+  status is read from `/var/lib/traefik/acme.json`.
+- **Refused by name** (`unsupported_on_server`): PHP and static sites on Traefik; basic auth on Caddy and Traefik,
+  which do not read the `$6$` hash Ibrahim stores.
+- **Not built:**
+  - switching servers (W5);
+  - folding the older `caddy-site` / `caddy-certs` actions into `web-site`. The plan asked for it; they still exist
+    unchanged beside it.
+
+**W4: processes, snippets, the upstream helper**
+- **Processes** are a systemd unit `ibrahim-proc-<name>.service`:
+  - runs as `web-<name>` by default and **never as root**;
+  - `NoNewPrivileges` and `ProtectSystem=full`;
+  - its `cwd` sits under `/srv/www`, `/var/www` or `/srv/ibrahim`.
+
+  The agent waits 3 s after start. A unit that does not stay up comes back as a failure with its last journal
+  lines.
+- **The approval hash covers env VALUES, not just keys** (the plan said keys). A value like
+  `NODE_OPTIONS=--require /tmp/x.js` is code. Values are stored in the clear, and the UI says they are not for
+  secrets.
+- **Both free-text actions are in `ALWAYS_DUAL_ACTIONS`.** `issueCommand` refuses them from the generic command
+  route, so only the approve routes send them. Any edit leaves the old approval stored but not matching.
+- **Snippets**: `/etc/ibrahim/snippets/<server>/<site>/*.conf`, included at one fixed point inside the server block
+  (nginx `include`, Apache `IncludeOptional`). A failed config test restores the site and returns the server's own
+  error lines. nginx and Apache only.
+- **Upstream helper.** A `proxy` site with `spec.app` gets a placeholder include that answers 503 "not deployed
+  yet", so the config is valid before the first deploy:
+  - nginx · Apache · Caddy: `/srv/ibrahim/apps/<app>/upstream.<server>`;
+  - Traefik: `ibrahim-app-<app>.yml` in its dynamic directory.
+
+  `ibrahim-agent upstream <app> <port>` rewrites that include in the host server's dialect, then tests and reloads.
+  It keeps the previous port when the server refuses.
+- **The script recipes call it** (`applications/recipes.ts` → `upstreamTail`). It runs after the process starts,
+  and only when that placeholder exists. A host with no such site, no agent or no web server deploys exactly as
+  before.
+  - The app name is the environment's projected slug (`<slug>-<slot>` outside production), so a site names the
+    environment it fronts.
+  - Recipe scripts generated before this no longer match the generator byte for byte. `reconcileRuntimeConfig`
+    therefore leaves them alone, which is its rule for anything it cannot prove it wrote.
+- **Node and Java** come from NodeSource and Adoptium Temurin, each behind a pinned primary fingerprint. Node is
+  one major per host; several Java versions can sit side by side.
+
+**Pinned values to check on the first real install.** All were written from memory, and each fails closed with
+both values named:
+- Caddy: `65760C51…EA34`
+- NodeSource: `6F71F525…E0B4`
+- Adoptium: `3B04D753…F04B`
+- Traefik `v3.8.0`: the two SHA-256s
+- PHP: the two fingerprints from §7C
+
+**Tests**
+- **Agent** (`web_more_test.go`, 16 tests, beside W1's 19):
+  - certificate issued then served on 443;
+  - a failure keeps HTTP and names the problem, and the self-check fails before the CA is asked;
+  - ACME problem types; renewal of due certificates; `forceHttps` needs TLS;
+  - one backend per host; Apache enable + rollback, and an Apache redirect keeps the challenge;
+  - Caddy main + sites; Traefik verify and refusals;
+  - process unit files; snippet applied and restored; the upstream helper;
+  - Node one-per-host; pins are full fingerprints.
+
+  `go test ./...` passes on macOS. `vet` passes for linux and windows, and the linux test binary compiles. It was
+  **not executed** on Linux (no Docker available).
+- **Plane:**
+  - `test/host-web-t1w4.test.ts`, 13 passing: verdict ordering; TLS sent with the configured CA; forceHttps
+    refused; one verdict per hostname; snippets and processes refused from the generic route, sent only on another
+    admin's approval, and an edit stops the approval matching; a process that dies is reported with its log;
+    control without a second approver.
+  - `test/applications-runtime.test.ts` covers the upstream tail.
+  - `test/host-web.test.ts` was fixed to look up its site by node too. It had matched a `shop` row left by another
+    run or suite, which made two tests fail intermittently.
+  - Host + applications suites together: 408 passing. One failure in `deployments-agent` (the stale `{version}`
+    expectation) fails identically on the baseline.
+- **Not opened in a browser, not run on a VM, and no certificate issued from real Let's Encrypt.** Per §10, none of
+  it is "live" yet.
+
+---
+
 ## 8. Data model (ibrahim-service; numbers from 0103, `0100` is already doubled)
 
 | Migration | Tables / columns |
 |---|---|
 | B0 | `cloud_servers` (port), `infra_nodes.join_token_expires_at`, `cloud_account_provider` += `hetzner`, `vultr` |
-| W1 | `host_web` (node_id PK, server, status, settings jsonb) · `host_sites` (id, workspace_id, node_id, name, hosts text[], kind, spec jsonb, tls jsonb, app_id null, applied_hash, status) · `host_processes` (+ approval hash) |
+| W1 (`0106`, built) | `host_web` (node_id PK, workspace_id, server, settings jsonb) · `host_sites` (id, workspace_id, node_id, name, hosts text[], kind, spec jsonb, **options jsonb**, tls jsonb, app_id null, applied_hash, status, last_error, applied_at). `host_processes` (+ approval hash) moved to W4 |
+| W4 (`0107`, built) | `host_processes` (id, workspace_id, node_id, name, user, cwd, command, env jsonb, approval jsonb `{by, at, hash}`, applied_hash, status, last_error, applied_at; unique node + name) · `host_sites` += `snippet`, `snippet_by`, `snippet_approval`, `snippet_applied_hash` |
 | BK | `backup_destinations` · `backup_policies` · `backup_runs` |
 
 What is installed and hardening state are **not stored**. They are read from `host-inspect` and the heartbeat
@@ -436,12 +752,12 @@ Each phase is shippable on its own.
 | Phase | Scope | Depends |
 |---|---|---|
 | **B0 — Converge** | Port public `cloud-servers` + caddy plane wiring + `joinTokenExpiresAt` into ibrahim-service; align both `protocol.ts` action sets; fix caddy re-reload after restore; agent reports distro + package manager | — |
-| **H1 — Inspect + harden** | `host-inspect`, `host-harden` with lockout guards, `--allow-harden`, Security tab | B0 |
-| **W1 — nginx + static/proxy sites** | catalog skeleton, `host-package` (nginx), `web-site`, `web-server`, `web-status`, Web tab, `host_sites` | H1 |
-| **W2 — PHP** | php-fpm per-site pools + users, `php` kind with presets, composer | W1 |
-| **T1 — TLS** | lego HTTP-01 for nginx; unified `certificateVerdict` | W1 |
-| **W3 — Apache, Traefik, Caddy as panel servers** | three renderers + validators; Caddy's existing actions folded into `web-site` | W1, T1 |
-| **W4 — Node/Java + processes + snippets** | runtime catalog, `host-process`, `web-snippet` (dual control), `ibrahim-agent upstream` helper for app deploys | W2 |
+| **H1 — Inspect + harden** ✅ built 2026-12-03 (§7B) | `host-inspect`, `host-harden` with lockout guards, `--allow-harden`, Security tab | B0 |
+| **W1 — nginx + static/proxy sites** ✅ built 2026-12-03 (§7C) | catalog skeleton, `host-package` (nginx), `web-site`, `web-server`, `web-status`, Web tab, `host_sites` | H1 |
+| **W2 — PHP** ✅ built 2026-12-03 (§7C) | php-fpm per-site pools + users, `php` kind with presets, composer | W1 |
+| **T1 — TLS** ✅ built 2026-12-03 (§7D) | agent ACME HTTP-01 for nginx + Apache (x/crypto/acme, not lego); unified `certificateVerdict` | W1 |
+| **W3 — Apache, Traefik, Caddy as panel servers** ✅ built 2026-12-03 (§7D) | three renderers + validators; folding Caddy's old actions into `web-site` not done | W1, T1 |
+| **W4 — Node/Java + processes + snippets** ✅ built 2026-12-03 (§7D) | runtime catalog, `host-process`, `web-snippet` (dual control), `ibrahim-agent upstream` helper for app deploys | W2 |
 | **BK — Backups** | destinations, policies, runs, restore, `backup` alert condition | W1 |
 | **C1 — Create: DO + AWS** | ported drivers on the private line, wizard, onboarding job applying the preset | B0, H1, W1 |
 | **C2 — Create: Linode, Hetzner, Vultr** | + Hetzner/Vultr as cloud accounts (read drivers) | C1 |

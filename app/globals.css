@@ -477,6 +477,18 @@
   translate: none;
 }
 
+/* Every dialog and side sheet is at least half the window wide on a desktop.
+   Many call sites cap themselves at sm:max-w-sm/md, which left forms like
+   "Add environment" cramped. min-width beats max-width, so a dialog that asked
+   for more (max-w-4xl) keeps it; phones keep the full-width-minus-gutter rule. */
+@media (min-width: 768px) {
+  [data-slot="dialog-content"],
+  [data-slot="sheet-content"][data-side="left"],
+  [data-slot="sheet-content"][data-side="right"] {
+    min-width: min(50vw, calc(100vw - 2rem));
+  }
+}
+
 @keyframes pulse-dot {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.4; transform: scale(0.8); }

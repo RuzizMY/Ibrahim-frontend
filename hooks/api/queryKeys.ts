@@ -236,6 +236,7 @@ export const queryKeys = {
   applicationDomainDetect: (id: string, domain: string) => wsKey("applications", id, "domains", "detect", domain),
   applicationScaling: (id: string, envId?: string) => wsKey("applications", id, "scaling", envId),
   applicationPower: (id: string, envId?: string) => wsKey("applications", id, "power", envId),
+  applicationStorage: (id: string, envId?: string) => wsKey("applications", id, "storage", envId),
   applicationPreviews: (id: string) => wsKey("applications", id, "previews"),
   // PLAN_6 A6 — app metrics and the workspace infrastructure rollup
   applicationMetrics: (id: string, args?: object) => wsKey("applications", id, "metrics", args),
@@ -263,6 +264,13 @@ export const queryKeys = {
   nodeCommand: (commandId: string) => wsKey("node-command", commandId),
   nodeContainers: (nodeId: string) => wsKey("node-containers", nodeId),
   nodePolicy: (nodeId: string) => wsKey("node-policy", nodeId),
+  hostSupport: (nodeId: string) => wsKey("host-support", nodeId),
+  hostInspect: (nodeId: string) => wsKey("host-inspect", nodeId),
+  hardenRun: (nodeId: string, commandId: string) => wsKey("harden-run", nodeId, commandId),
+  hostWeb: (nodeId: string) => wsKey("host-web", nodeId),
+  webStatus: (nodeId: string) => wsKey("web-status", nodeId),
+  packageRun: (nodeId: string, commandId: string) => wsKey("package-run", nodeId, commandId),
+  hostProcesses: (nodeId: string) => wsKey("host-processes", nodeId),
   nodeCredential: (nodeId: string) => wsKey("node-credential", nodeId),
 
   // PLAN_2 P5 — shedding. Keyed per node: the graph, the plan, and the controller
@@ -342,6 +350,9 @@ export const queryKeys = {
 
   cloudAccounts: (args?: object) => wsKey("cloud-accounts", args),
   cloudAccount: (id: string) => wsKey("cloud-accounts", id),
+  // docs/BARE_HOST.md BK — backups to the workspace's own storage
+  backupDestinations: () => wsKey("backup-destinations"),
+  nodeBackups: (nodeId: string) => wsKey("node-backups", nodeId),
   // docs/BARE_HOST.md B0 — servers Ibrahim creates in a customer's cloud account
   provisioningAccounts: () => wsKey("cloud-servers", "accounts"),
   serverAccounts: () => wsKey("cloud-servers", "accounts", "all"),

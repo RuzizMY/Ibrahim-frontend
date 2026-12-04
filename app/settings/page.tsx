@@ -70,6 +70,7 @@ import { FirewallPanel } from "@/components/settings/FirewallPanel";
 import { SigningKeyPanel } from "@/components/settings/SigningKeyPanel";
 import { RegistryPanel } from "@/components/settings/RegistryPanel";
 import { EgressPanel } from "@/components/settings/EgressPanel";
+import { BackupDestinationsPanel } from "@/components/settings/BackupDestinationsPanel";
 import { TelemetryLimitsPanel } from "@/components/telemetry/TelemetryLimitsPanel";
 import { ApiTokensPanel } from "./ApiTokensPanel";
 import { MembersPanel } from "./MembersPanel";
@@ -2334,6 +2335,8 @@ const TABS = [
   { id: "egress", label: "Server Egress", title: "Server egress allow-list", blurb: "Private hosts the server may fetch on this workspace's behalf." },
   // DATADOG_IMPLT_2 O2 — telemetry usage against limits, metric cardinality, drop rules
   { id: "telemetry", label: "Telemetry", title: "Telemetry usage & limits", blurb: "Ingest against limits, retention, sampling, metric cardinality and drop rules." },
+  // docs/BARE_HOST.md BK — the customer's own buckets that host backups go to
+  { id: "backups", label: "Backups", title: "Backup destinations", blurb: "Buckets of yours that host database and file backups are written to." },
   { id: "tokens", label: "API Tokens", title: "API tokens", blurb: "Scoped tokens for scripts, CI and telemetry shippers." },
   { id: "members", label: "Members", title: "Members", blurb: "Who can open this workspace, and with which role." },
   // docs/TEAMS.md — teams group members; Access decides which modules a team may use
@@ -2416,6 +2419,11 @@ export default function SettingsPage() {
       {view === "firewall" && (
         <div className="flex-1 overflow-y-auto">
           <FirewallPanel />
+        </div>
+      )}
+      {view === "backups" && (
+        <div className="flex-1 overflow-y-auto">
+          <BackupDestinationsPanel />
         </div>
       )}
       {view === "tokens" && (

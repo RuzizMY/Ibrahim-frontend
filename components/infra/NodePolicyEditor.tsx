@@ -24,7 +24,7 @@ import {
 } from "@/lib/api/endpoints/infra";
 
 /** Always available regardless of the saved list — mirrors ALWAYS_ALLOWED_ACTIONS. */
-const READ_ONLY: CommandAction[] = ["logs", "service-status", "collect", "caddy-certs"];
+const READ_ONLY: CommandAction[] = ["logs", "service-status", "collect", "caddy-certs", "host-inspect", "web-status"];
 
 const parseList = (raw: string): string[] =>
   raw

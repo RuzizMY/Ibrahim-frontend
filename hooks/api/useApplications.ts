@@ -29,6 +29,8 @@ import type {
   PipelineDefinition,
   PutScalingInput,
   AppPowerInput,
+  PutVolumeInput,
+  VolumeEnvInput,
   AppPreviewSettings,
   PutVarsInput,
   TemplateSwitchInput,
@@ -524,6 +526,47 @@ export function useRemoveAppPreview(id: string) {
   return useMutation({
     mutationFn: (previewId: string) => api.applications.previews.remove(id, previewId),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.applicationPreviews(id) }),
+  });
+}
+
+// ── docs/APP_STORAGE.md: persistent disks ─────────────────────────────────
+
+export function useAppStorage(id: string | null | undefined, envId?: string) {
+  return useQuery({
+    queryKey: queryKeys.applicationStorage(id ?? "", envId),
+    queryFn: () => api.applications.storage.get(id!, envId),
+    enabled: !!id,
+  });
+}
+
+/**
+ * Every storage write invalidates the whole application: a single-node disk
+ * changes what the Scaling form may offer, so the two must re-read together.
+ */
+export function usePutAppVolume() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, name, body }: { id: string; name: string; body: PutVolumeInput }) =>
+      api.applications.storage.put(id, name, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}
+
+export function useDetachAppVolume() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, name, query }: { id: string; name: string; query: VolumeEnvInput }) =>
+      api.applications.storage.detach(id, name, query),
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}
+
+export function useDeleteAppVolumeData() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, name, body }: { id: string; name: string; body: VolumeEnvInput & { confirmName: string } }) =>
+      api.applications.storage.deleteData(id, name, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
   });
 }
 

@@ -88,7 +88,7 @@ const GROUPS: EntityNavGroup[] = [
     pages: [
       { segment: "domains", label: "Domains", icon: Globe },
       { segment: "environment", label: "Variables & environments", icon: Variable },
-      { segment: "scaling", label: "Scaling", icon: Scaling },
+      { segment: "scaling", label: "Scaling & storage", icon: Scaling },
       { segment: "relations", label: "Relationships", icon: ListTree },
       { segment: "settings", label: "Build & repo", icon: SlidersHorizontal },
     ],

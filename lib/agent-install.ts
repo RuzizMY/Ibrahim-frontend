@@ -33,6 +33,12 @@ export interface InstallOptions {
   allowScript?: boolean;
   /** --allow-terminal: the browser terminal */
   allowTerminal?: boolean;
+  /** --allow-harden: firewall, fail2ban, automatic updates, SSH lockdown (docs/BARE_HOST.md H1) */
+  allowHarden?: boolean;
+  /** --allow-web: the install catalog, nginx sites, PHP pools (docs/BARE_HOST.md W1) */
+  allowWeb?: boolean;
+  /** --allow-backup: database + file backups to your own storage (docs/BARE_HOST.md BK) */
+  allowBackup?: boolean;
   /** --allowed-paths: file browser prefixes, `:`/`;`/`,` separated */
   allowedPaths?: string;
   /** --reenroll: discard the host's old identity (after a credential rotation) */
@@ -63,6 +69,9 @@ export function installCommand(os: InstallOs, o: InstallOptions): Command {
     const extra: string[] = [];
     if (o.allowScript) extra.push("'--allow-script'");
     if (o.allowTerminal) extra.push("'--allow-terminal'");
+    if (o.allowHarden) extra.push("'--allow-harden'");
+    if (o.allowWeb) extra.push("'--allow-web'");
+    if (o.allowBackup) extra.push("'--allow-backup'");
     // always quoted: inside an array a bare `C:\srv;C:\www` would be split at the `;`
     if (paths) extra.push("'--allowed-paths'", `'${paths.replace(/'/g, "''")}'`);
     const lines = [
@@ -85,6 +94,9 @@ export function installCommand(os: InstallOs, o: InstallOptions): Command {
     ...(env ? [`--environment ${shq(env)}`] : []),
     ...(o.allowScript ? ["--allow-script"] : []),
     ...(o.allowTerminal ? ["--allow-terminal"] : []),
+    ...(o.allowHarden ? ["--allow-harden"] : []),
+    ...(o.allowWeb ? ["--allow-web"] : []),
+    ...(o.allowBackup ? ["--allow-backup"] : []),
     ...(paths ? [`--allowed-paths ${shq(paths)}`] : []),
     ...(o.reenroll ? ["--reenroll"] : []),
   ];

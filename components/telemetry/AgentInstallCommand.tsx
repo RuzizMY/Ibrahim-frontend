@@ -27,10 +27,18 @@ import {
 import { API_BASE } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
 
-const CAPABILITIES: { key: "allowScript" | "allowTerminal"; label: string }[] = [
+const CAPABILITIES: { key: "allowScript" | "allowTerminal" | "allowHarden" | "allowWeb" | "allowBackup"; label: string }[] = [
   { key: "allowTerminal", label: "Browser terminal" },
   { key: "allowScript", label: "Run scripts (remediation, deploys)" },
+  // docs/BARE_HOST.md H1 — Linux only; the agent reports host.harden when this is set
+  { key: "allowHarden", label: "Host hardening (firewall, fail2ban, SSH)" },
+  // docs/BARE_HOST.md W1 — Linux only; the agent reports web.nginx when this is set
+  { key: "allowWeb", label: "Web hosting (nginx, PHP sites)" },
+  { key: "allowBackup", label: "Backups (databases and files to your own storage)" },
 ];
+
+/** Host features the agent only offers on Linux; never put on a macOS/Windows command. */
+const LINUX_ONLY = new Set(["allowHarden", "allowWeb", "allowBackup"]);
 
 /** What happens after the paste, per OS — the part that genuinely differs. */
 const AFTER: Record<HostOs, { where: string; shell: string; service: string; logs: string }> = {
@@ -73,12 +81,22 @@ export function AgentInstallCommand({
   className?: string;
 }) {
   const [os, setOs] = useState<HostOs>(initialOs);
-  const [caps, setCaps] = useState({ allowScript: false, allowTerminal: false });
+  const [caps, setCaps] = useState({ allowScript: false, allowTerminal: false, allowHarden: false, allowWeb: false, allowBackup: false });
   const [manual, setManual] = useState(false);
   const installer = useAgentInstaller();
 
   const command = useMemo(
-    () => installCommand(scriptFor(os), { joinToken, environment, reenroll, ...caps }),
+    () =>
+      installCommand(scriptFor(os), {
+        joinToken,
+        environment,
+        reenroll,
+        ...caps,
+        // Linux-only; a box ticked before switching OS must not follow
+        allowHarden: caps.allowHarden && os === "linux",
+        allowWeb: caps.allowWeb && os === "linux",
+        allowBackup: caps.allowBackup && os === "linux",
+      }),
     [os, joinToken, environment, reenroll, caps],
   );
 
@@ -155,7 +173,7 @@ export function AgentInstallCommand({
       {showCapabilities && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
           <span className="text-[11px] text-fg-subtle">Also allow</span>
-          {CAPABILITIES.map((c) => (
+          {CAPABILITIES.filter((c) => !LINUX_ONLY.has(c.key) || os === "linux").map((c) => (
             <label key={c.key} className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
               <input
                 type="checkbox"

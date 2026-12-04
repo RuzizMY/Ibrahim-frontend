@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Activity, BarChart3, Layers, Boxes, FileText, Gauge, Loader2, Plus, Search, Waypoints, Workflow } from "lucide-react";
+import { Activity, Archive, BarChart3, Layers, Boxes, FileText, Gauge, Loader2, Plus, Search, Waypoints, Workflow } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Pill, StatusPill, statusTone } from "@/components/ops";
 import { AlertRuleSheet } from "@/components/observe/AlertRuleSheet";
@@ -38,6 +38,7 @@ import {
 import { CompositeAlertRuleSheet } from "@/components/alerts/CompositeAlertRuleSheet";
 import { LoadTestAlertRuleSheet } from "@/components/alerts/LoadTestAlertRuleSheet";
 import { CiAlertRuleSheet, type CiAlertPreset } from "@/components/alerts/CiAlertRuleSheet";
+import { BackupAlertRuleSheet, type BackupAlertPreset } from "@/components/alerts/BackupAlertRuleSheet";
 import type { AlertRule } from "@/lib/api/endpoints/alerts";
 
 /** A rule attached to a monitored service — its condition reads that service's metrics. */
@@ -79,14 +80,25 @@ export interface CiAlertTarget {
   preset?: CiAlertPreset;
 }
 
+/** docs/BARE_HOST.md BK — a rule over host backups; `preset` when opened from a node's Backups. */
+export interface BackupAlertTarget {
+  backup: true;
+  preset?: BackupAlertPreset;
+}
+
 /** What a rule is being attached to. */
 export type AlertTarget =
+  | BackupAlertTarget
   | ServiceAlertTarget
   | TelemetryAlertTarget
   | AnalyticsAlertTarget
   | CompositeAlertTarget
   | LoadTestAlertTarget
   | CiAlertTarget;
+
+export function isBackupTarget(t: AlertTarget): t is BackupAlertTarget {
+  return "backup" in t;
+}
 
 export function isCiTarget(t: AlertTarget): t is CiAlertTarget {
   return "ci" in t;
@@ -128,8 +140,9 @@ export function AlertRuleSheetHost({
   const composite = target && isCompositeTarget(target) ? target : null;
   const loadTest = target && isLoadTestTarget(target) ? target : null;
   const ciTarget = target && isCiTarget(target) ? target : null;
+  const backupTarget = target && isBackupTarget(target) ? target : null;
   const serviceQuery = useService(
-    open && target && !telemetry && !analytics && !composite && !loadTest && !ciTarget ? (target as ServiceAlertTarget).serviceId : "",
+    open && target && !telemetry && !analytics && !composite && !loadTest && !ciTarget && !backupTarget ? (target as ServiceAlertTarget).serviceId : "",
   );
   const service = serviceQuery.data;
 
@@ -147,6 +160,11 @@ export function AlertRuleSheetHost({
   // a CI health rule reads pipeline runs — nothing to resolve first either
   if (ciTarget) {
     return <CiAlertRuleSheet open onOpenChange={onOpenChange} rule={rule ?? null} preset={ciTarget.preset} onSaved={onSaved} />;
+  }
+
+  // a backup rule reads the backup rows — nothing to resolve first
+  if (backupTarget) {
+    return <BackupAlertRuleSheet open onOpenChange={onOpenChange} rule={rule ?? null} preset={backupTarget.preset} onSaved={onSaved} />;
   }
 
   // an analytics rule has nothing to resolve either — the condition is the model
@@ -258,7 +276,7 @@ function Row({
   );
 }
 
-type TargetKind = "services" | "apps" | "logs" | "traces" | "analytics" | "composite" | "loadtest" | "ci";
+type TargetKind = "services" | "apps" | "logs" | "traces" | "analytics" | "composite" | "loadtest" | "ci" | "backup";
 
 const TARGET_KINDS: { value: TargetKind; label: string; description: string; icon: typeof Activity }[] = [
   { value: "services", label: "Services", description: "Metrics a monitored service collects", icon: Activity },
@@ -269,6 +287,7 @@ const TARGET_KINDS: { value: TargetKind; label: string; description: string; ico
   { value: "composite", label: "Other rules", description: "Combine rules that already exist", icon: Layers },
   { value: "loadtest", label: "Performance test", description: "A load test failed or got slower", icon: Gauge },
   { value: "ci", label: "CI health", description: "Builds failing, flaky jobs, slow queues", icon: Workflow },
+  { value: "backup", label: "Backups", description: "A host backup is overdue or failing", icon: Archive },
 ];
 
 /** Pick what the rule watches: a monitored service, or an application's. */
@@ -338,7 +357,7 @@ function TargetPicker({
           ? logFacets.isLoading
           : tab === "analytics"
             ? datasetsQuery.isLoading
-            : tab === "composite" || tab === "loadtest" || tab === "ci"
+            : tab === "composite" || tab === "loadtest" || tab === "ci" || tab === "backup"
               ? false
               : traceOps.isLoading;
   // logs and traces always offer the unscoped row, so those tabs are never empty
@@ -354,6 +373,7 @@ function TargetPicker({
     composite: "",
     loadtest: "",
     ci: "",
+    backup: "",
   };
 
   return (
@@ -391,7 +411,7 @@ function TargetPicker({
           })}
         </div>
 
-        <div className={tab === "composite" || tab === "loadtest" || tab === "ci" ? "hidden" : "relative"}>
+        <div className={tab === "composite" || tab === "loadtest" || tab === "ci" || tab === "backup" ? "hidden" : "relative"}>
           <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
           <Input
             value={q}
@@ -548,6 +568,15 @@ function TargetPicker({
               title="Watch performance test runs"
               subtitle="A run failed, or the latest run was too slow or slower than its baseline"
               onClick={() => onPick({ loadTest: true })}
+            />
+          )}
+
+          {tab === "backup" && (
+            <Row
+              icon={Archive}
+              title="Watch host backups"
+              subtitle="The last good backup got too old, or runs keep failing"
+              onClick={() => onPick({ backup: true })}
             />
           )}
 

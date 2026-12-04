@@ -203,6 +203,24 @@ export const COMMAND_ACTIONS = [
    * (Fleet Agents → Updates) issues it; allowing it here is what makes a node eligible.
    */
   "agent-upgrade",
+  /** docs/BARE_HOST.md H1 — read-only security inspection; always allowed */
+  "host-inspect",
+  /** docs/BARE_HOST.md H1 — apply hardening items; only the Security page issues it */
+  "host-harden",
+  /** docs/BARE_HOST.md W1 — install/remove one closed-catalog item; the Software page issues it */
+  "host-package",
+  /** docs/BARE_HOST.md W1 + W2 — one nginx site from typed params; the Web page issues it */
+  "web-site",
+  /** docs/BARE_HOST.md W1 — reload/restart nginx after `nginx -t` */
+  "web-server",
+  /** docs/BARE_HOST.md W1 — read-only web server status; always allowed */
+  "web-status",
+  /** docs/BARE_HOST.md W4 — approved custom directives (dual control; the Web page issues it) */
+  "web-snippet",
+  /** docs/BARE_HOST.md W4 — a command as a systemd unit (dual control; the Processes page issues it) */
+  "host-process",
+  /** docs/BARE_HOST.md W4 — start/stop/restart/remove a process Ibrahim wrote */
+  "host-process-control",
 ] as const;
 export type CommandAction = (typeof COMMAND_ACTIONS)[number];
 
@@ -469,6 +487,270 @@ export interface AgentInstallerStatus {
   installers: ("install.sh" | "install.ps1")[];
 }
 
+// --- Host security (docs/BARE_HOST.md H1) ------------------------------------
+
+export const HARDEN_ITEMS = ["unattended", "fail2ban", "ssh-no-root-password", "ssh-keys-only", "ufw"] as const;
+export type HardenItem = (typeof HARDEN_ITEMS)[number];
+
+export interface HostSupport {
+  inspect: boolean;
+  harden: boolean;
+  inspectReason: string | null;
+  /** agent_too_old · not_linux · harden_not_enabled · unsupported_os · os_not_reported · policy · offline */
+  hardenBlock: { code: string; message: string } | null;
+  items: HardenItem[];
+  minVersion: string;
+}
+
+export interface HostInspection {
+  distro: string;
+  distroVersion: string;
+  packageManager: string;
+  supported: boolean;
+  unsupportedReason?: string;
+  root: boolean;
+  listening: number[];
+  webServer: boolean;
+  docker: boolean;
+  ufw: { installed: boolean; active: boolean; defaultIncoming?: string; rules: string[]; error?: string };
+  fail2ban: { installed: boolean; active: boolean; jails: string[]; error?: string };
+  unattended: { installed: boolean; enabled: boolean };
+  sshd: {
+    installed: boolean;
+    ports: number[];
+    passwordAuthentication?: string;
+    kbdInteractiveAuthentication?: string;
+    permitRootLogin?: string;
+    pubkeyAuthentication?: string;
+    includesDropIns: boolean;
+    error?: string;
+  };
+  loginUsers: string[];
+  keyUsers: string[];
+  managed: string[];
+  allowHarden: boolean;
+}
+
+export type FindingState = "ok" | "attention" | "blocked" | "unknown" | "not_applicable";
+
+export interface HostFinding {
+  item: HardenItem;
+  title: string;
+  state: FindingState;
+  detail: string;
+  effect: string;
+  recommended: boolean;
+}
+
+export interface HostInspectAnswer {
+  observedAt: string;
+  report: HostInspection;
+  findings: HostFinding[];
+}
+
+export type HardenItemStatus = "applied" | "already" | "skipped" | "failed";
+
+export interface HardenRun {
+  commandId: string;
+  status: NodeCommand["status"];
+  done: boolean;
+  issuedAt: string;
+  report: { items: { item: HardenItem; status: HardenItemStatus; detail: string }[]; notes: string[] } | null;
+  error: string | null;
+}
+
+// --- Web hosting (docs/BARE_HOST.md W1 + W2) ---------------------------------
+
+export const CATALOG_IDS = [
+  "nginx",
+  "apache",
+  "caddy",
+  "traefik",
+  "php@8.1",
+  "php@8.2",
+  "php@8.3",
+  "php@8.4",
+  "node@20",
+  "node@22",
+  "node@24",
+  "java@17",
+  "java@21",
+  "composer",
+] as const;
+export const WEB_SERVERS = ["nginx", "apache", "caddy", "traefik"] as const;
+export type WebServer = (typeof WEB_SERVERS)[number];
+export type CatalogId = (typeof CATALOG_IDS)[number];
+export const SITE_KINDS = ["static", "proxy", "redirect", "php"] as const;
+export type SiteKind = (typeof SITE_KINDS)[number];
+export const PHP_VERSIONS = ["8.1", "8.2", "8.3", "8.4"] as const;
+export type PhpVersion = (typeof PHP_VERSIONS)[number];
+export const PHP_PRESETS = ["plain", "laravel", "wordpress"] as const;
+export type PhpPreset = (typeof PHP_PRESETS)[number];
+/** the actions a node's policy must allow before the Web/Software pages can act */
+export const WEB_ACTIONS: CommandAction[] = [
+  "host-package",
+  "web-site",
+  "web-server",
+  "host-process",
+  "host-process-control",
+  "web-snippet",
+];
+
+export interface SiteSpec {
+  root?: string;
+  port?: number;
+  /** proxy to the port `ibrahim-agent upstream <app>` last set (deploys) */
+  app?: string;
+  to?: string;
+  code?: 301 | 302 | 307 | 308;
+  keepPath?: boolean;
+  phpVersion?: PhpVersion;
+  preset?: PhpPreset;
+}
+
+export interface HostSite {
+  id: string;
+  nodeId: string;
+  name: string;
+  hosts: string[];
+  kind: SiteKind;
+  spec: SiteSpec;
+  options: { maxUploadMb?: number; securityHeaders?: boolean; basicAuth: { user: string } | null };
+  tls: { enabled: boolean; forceHttps?: boolean; email?: string } | null;
+  snippet: { text: string; hash: string; editedBy: string | null; approved: boolean; approvedBy: string | null; applied: boolean };
+  /** applied · failed · unknown (sent, the agent has not answered) · pending */
+  status: "applied" | "failed" | "unknown" | "pending";
+  lastError: string | null;
+  appliedAt: string | null;
+  inSync: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SiteInput {
+  name?: string;
+  hosts?: string[];
+  kind?: SiteKind;
+  spec?: SiteSpec;
+  options?: {
+    maxUploadMb?: number;
+    securityHeaders?: boolean;
+    /** null turns basic auth off; omitting password keeps the stored one */
+    basicAuth?: { user: string; password?: string } | null;
+  };
+  tls?: { enabled: boolean; forceHttps?: boolean; email?: string } | null;
+}
+
+export type CertState =
+  | "off"
+  | "ok"
+  | "expiring"
+  | "issuing"
+  | "dns_missing"
+  | "dns_elsewhere"
+  | "cloudflare_proxied"
+  | "port_80"
+  | "caa"
+  | "rate_limited"
+  | "challenge_failed"
+  | "failed";
+
+export interface CertVerdict {
+  host: string;
+  state: CertState;
+  tone: "ok" | "warn" | "error" | "info" | "neutral";
+  message: string;
+  notAfter: string | null;
+  issuer: string | null;
+}
+
+export interface HostProcess {
+  id: string;
+  nodeId: string;
+  name: string;
+  user: string;
+  userSet: boolean;
+  cwd: string;
+  command: string;
+  env: Record<string, string>;
+  hash: string;
+  approved: boolean;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  editedBy: string | null;
+  inSync: boolean;
+  /** draft · applied · failed · unknown */
+  status: "draft" | "applied" | "failed" | "unknown";
+  lastError: string | null;
+  appliedAt: string | null;
+  updatedAt: string;
+}
+
+export interface ProcessInput {
+  name?: string;
+  user?: string;
+  cwd?: string;
+  command?: string;
+  env?: Record<string, string>;
+}
+
+export interface WebSupport {
+  status: boolean;
+  manage: boolean;
+  statusReason: string | null;
+  manageBlock: { code: string; message: string; missingActions?: CommandAction[] } | null;
+}
+
+export interface CatalogEntry {
+  id: CatalogId;
+  label: string;
+  group: "Web servers" | "Runtimes" | "Tools";
+  effects: string[];
+}
+
+export interface HostWebView {
+  support: WebSupport;
+  minVersion: string;
+  server: string | null;
+  sites: HostSite[];
+  catalog: CatalogEntry[];
+}
+
+export interface WebStatusReport {
+  /** "" when no web server is installed */
+  server: WebServer | "";
+  installed: boolean;
+  version?: string;
+  active: boolean;
+  configOk?: boolean;
+  configTest?: string;
+  managed: { name: string; hosts: string[]; php?: string }[];
+  unmanaged: { file: string; serverNames: string[] }[];
+  php: { version: string; installed: boolean; active: boolean; pools: number }[];
+  packages: { id: CatalogId; label: string; installed: boolean; version?: string; active?: boolean }[];
+  otherServers: string[];
+  certs?: { site: string; host: string; source: string; notAfter?: string; lastError?: string; log?: string[] }[];
+  processes?: { name: string; active: string; sub: string; since?: string; pid?: number }[];
+  allowWeb: boolean;
+}
+
+export interface SiteWriteResult {
+  site: HostSite;
+  detail: string[];
+  /** set when the agent has not answered yet; the change is queued */
+  pending: string | null;
+  tls?: { state: string; notAfter?: string; error?: string; errorType?: string } | null;
+}
+
+export interface PackageRun {
+  commandId: string;
+  status: NodeCommand["status"];
+  done: boolean;
+  params: { id: CatalogId; remove?: boolean };
+  result: { id: string; status: "installed" | "already" | "removed" | "absent"; version?: string; detail: string[] } | null;
+  error: string | null;
+}
+
 export const infra = {
   agentReleases: () => get<AgentReleasesResponse>("/infra/agent-releases"),
   agentRollouts: {
@@ -553,6 +835,51 @@ export const infra = {
     /** Revokes the client credential AND the agent token — the node must re-enrol. */
     rotateCert: (id: string) =>
       post<{ revoked: number; joinToken: string }>(`/infra/nodes/${id}/rotate-cert`),
+  },
+  web: {
+    get: (nodeId: string) => get<HostWebView>(`/infra/nodes/${nodeId}/web`),
+    status: (nodeId: string, refresh?: boolean) =>
+      get<{ observedAt: string; report: WebStatusReport; verdicts?: Record<string, CertVerdict[]> }>(`/infra/nodes/${nodeId}/web/status`, {
+        query: refresh ? { refresh: "1" } : undefined,
+      }),
+    package: (nodeId: string, body: { id: CatalogId; remove?: boolean }) =>
+      post<{ commandId: string }>(`/infra/nodes/${nodeId}/web/packages`, { body }),
+    packageRun: (nodeId: string, commandId: string) => get<PackageRun>(`/infra/nodes/${nodeId}/host/runs/${commandId}`),
+    createSite: (nodeId: string, body: SiteInput) =>
+      post<SiteWriteResult>(`/infra/nodes/${nodeId}/web/sites`, { body }),
+    updateSite: (nodeId: string, siteId: string, body: SiteInput) =>
+      patch<SiteWriteResult>(`/infra/nodes/${nodeId}/web/sites/${siteId}`, { body }),
+    applySite: (nodeId: string, siteId: string) =>
+      post<SiteWriteResult>(`/infra/nodes/${nodeId}/web/sites/${siteId}/apply`),
+    deleteSite: (nodeId: string, siteId: string) => del<void>(`/infra/nodes/${nodeId}/web/sites/${siteId}`),
+    server: (nodeId: string, op: "reload" | "restart" | "renew") =>
+      post<{ ok: boolean; message: string }>(`/infra/nodes/${nodeId}/web/server`, { body: { op } }),
+    saveSnippet: (nodeId: string, siteId: string, text: string) =>
+      put<{ site: HostSite }>(`/infra/nodes/${nodeId}/web/sites/${siteId}/snippet`, { body: { text } }),
+    approveSnippet: (nodeId: string, siteId: string, hash: string) =>
+      post<{ site: HostSite }>(`/infra/nodes/${nodeId}/web/sites/${siteId}/snippet/approve`, { body: { hash } }),
+    processes: (nodeId: string) => get<{ items: HostProcess[] }>(`/infra/nodes/${nodeId}/web/processes`),
+    createProcess: (nodeId: string, body: ProcessInput) =>
+      post<HostProcess>(`/infra/nodes/${nodeId}/web/processes`, { body }),
+    updateProcess: (nodeId: string, pid: string, body: ProcessInput) =>
+      patch<HostProcess>(`/infra/nodes/${nodeId}/web/processes/${pid}`, { body }),
+    approveProcess: (nodeId: string, pid: string, hash: string) =>
+      post<HostProcess>(`/infra/nodes/${nodeId}/web/processes/${pid}/approve`, { body: { hash } }),
+    applyProcess: (nodeId: string, pid: string) => post<HostProcess>(`/infra/nodes/${nodeId}/web/processes/${pid}/apply`),
+    controlProcess: (nodeId: string, pid: string, op: "start" | "stop" | "restart") =>
+      post<{ ok: boolean; state: { active?: string } | null; log: string[] }>(`/infra/nodes/${nodeId}/web/processes/${pid}/control`, {
+        body: { op },
+      }),
+    deleteProcess: (nodeId: string, pid: string) => del<void>(`/infra/nodes/${nodeId}/web/processes/${pid}`),
+  },
+  host: {
+    support: (nodeId: string) => get<HostSupport>(`/infra/nodes/${nodeId}/host/support`),
+    inspect: (nodeId: string, refresh?: boolean) =>
+      get<HostInspectAnswer>(`/infra/nodes/${nodeId}/host/inspect`, { query: refresh ? { refresh: "1" } : undefined }),
+    harden: (nodeId: string, body: { items: HardenItem[]; extraPorts?: number[] }) =>
+      post<{ commandId: string }>(`/infra/nodes/${nodeId}/host/harden`, { body }),
+    hardenRun: (nodeId: string, commandId: string) =>
+      get<HardenRun>(`/infra/nodes/${nodeId}/host/harden/${commandId}`),
   },
   commands: {
     get: (commandId: string) => get<NodeCommand>(`/infra/commands/${commandId}`),

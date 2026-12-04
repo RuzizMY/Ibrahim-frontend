@@ -127,6 +127,12 @@ function conditionLabel(c: AlertCondition | undefined, services: MonitoredServic
     const what = q.check === "p95" ? "p95 (ms)" : q.check === "error-rate" ? "error rate (%)" : "p95 vs baseline (%)";
     return `latest performance test run: ${what} ${OPERATOR_WORDS[c.operator]} ${c.threshold}`;
   }
+  if (c.query.kind === "backup") {
+    const q = c.query;
+    return q.check === "hours-since-success"
+      ? `hours since last good backup ${OPERATOR_WORDS[c.operator]} ${c.threshold}`
+      : `failed backup runs over ${q.window ?? "24h"} ${OPERATOR_WORDS[c.operator]} ${c.threshold}`;
+  }
   if (c.query.kind === "ci") {
     const q = c.query;
     const what: Record<string, string> = {
@@ -334,6 +340,10 @@ export default function AlertsPage() {
     }
     if (ruleIsLoadTest(rule)) {
       setEditing({ target: { loadTest: true }, rule });
+      return;
+    }
+    if (rule.condition?.query?.kind === "backup") {
+      setEditing({ target: { backup: true }, rule });
       return;
     }
     if (ruleIsCi(rule)) {

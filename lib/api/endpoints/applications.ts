@@ -914,6 +914,105 @@ export interface AppPreviewsState {
   previews?: AppPreview[];
 }
 
+// ── docs/APP_STORAGE.md: persistent disks ─────────────────────────────────
+
+export type VolumeAccessMode = "ReadWriteOnce" | "ReadWriteMany";
+
+/** The claim as the cluster has it — read live, never stored. */
+export interface LiveClaim {
+  claimName: string;
+  volume: string;
+  /** Pending · Bound · Lost · Unknown */
+  phase: string;
+  requestedGb: number | null;
+  /** null until bound */
+  capacityGb: number | null;
+  storageClass: string | null;
+  accessModes: string[];
+}
+
+export interface AppVolume {
+  id: string;
+  environmentId: string;
+  name: string;
+  mountPath: string;
+  sizeGb: number;
+  /** null = the cluster's default class */
+  storageClass: string | null;
+  accessMode: VolumeAccessMode;
+  fsGroup: number | null;
+  /** stamped by the deploy that mounted it */
+  appliedAt: string | null;
+  lastError: string | null;
+  createdAt: string;
+  updatedAt: string;
+  live: LiveClaim | null;
+  /** why the disk is not ready, in one sentence; null = nothing wrong (or the cluster was not read) */
+  problem: VolumeProblem | null;
+  /** from the kubelet; null = not reported — never read as 0 */
+  usage: VolumeUsage | null;
+}
+
+export interface VolumeProblem {
+  code: string;
+  severity: "error" | "warn" | "info";
+  title: string;
+  fix: string;
+  /** the cluster's own words */
+  detail: string | null;
+}
+
+export interface VolumeUsage {
+  usedBytes: number;
+  capacityBytes: number;
+}
+
+export interface StorageClassInfo {
+  name: string;
+  isDefault: boolean;
+  allowVolumeExpansion: boolean;
+  provisioner: string;
+}
+
+export interface AppStorage {
+  environment: AppEnvironment;
+  /** false = not a Kubernetes target; `reason` says why */
+  supported: boolean;
+  reason: string | null;
+  volumes: AppVolume[];
+  /** claims kept in the cluster for disks that were detached */
+  detached: LiveClaim[];
+  /** null = the cluster could not be read */
+  classes: StorageClassInfo[] | null;
+  /** `<namespace>/<deployment>-` — the claim is this plus the disk name */
+  claimPrefix: string | null;
+  clusterError: string | null;
+  /** why usage is missing, when it is */
+  usageNote: string | null;
+}
+
+export interface PutVolumeInput {
+  environmentId?: string;
+  confirmEnvironment?: string;
+  mountPath: string;
+  sizeGb: number;
+  storageClass?: string | null;
+  accessMode?: VolumeAccessMode;
+  fsGroup?: number | null;
+}
+
+export interface PutVolumeResult {
+  volume: Omit<AppVolume, "live">;
+  created: boolean;
+  warnings: string[];
+  applies: "next_deploy";
+}
+
+export interface VolumeEnvInput {
+  environmentId?: string;
+  confirmEnvironment?: string;
+}
+
 // ── power: stop / start an environment ────────────────────────────────────
 
 /** Read from the target each time — there is no stored "stopped" flag to drift. */
@@ -1366,7 +1465,9 @@ export type EvidenceLink =
   | { to: "cloud_account"; accountId: string }
   | { to: "cloudflare_zone"; zoneId: string; hostname?: string }
   | { to: "domains" }
-  | { to: "ci" };
+  | { to: "ci" }
+  /** docs/APP_STORAGE.md — the environment's disks */
+  | { to: "storage" };
 
 export type StoryTone = "ok" | "info" | "warn" | "error" | "deploy" | "neutral";
 
@@ -1443,7 +1544,8 @@ export type StoryKind =
   | "security"
   | "k8s_operation"
   | "k8s_event"
-  | "edge_change";
+  | "edge_change"
+  | "storage_change";
 
 export interface StoryEntry {
   id: string;
@@ -1699,6 +1801,23 @@ export const applications = {
     get: (id: string) => get<AppPreviewsState>(`/applications/${id}/previews`),
     saveSettings: (id: string, body: AppPreviewSettings) => put<AppPreviewsState>(`/applications/${id}/previews/settings`, { body }),
     remove: (id: string, previewId: string) => del<{ status: string }>(`/applications/${id}/previews/${previewId}`),
+  },
+  /** docs/APP_STORAGE.md — disks per environment; saves apply on the next deploy. */
+  storage: {
+    get: (id: string, environmentId?: string) =>
+      get<AppStorage>(`/applications/${id}/storage`, { query: { environmentId } }),
+    put: (id: string, name: string, body: PutVolumeInput) =>
+      put<PutVolumeResult>(`/applications/${id}/storage/${encodeURIComponent(name)}`, { body }),
+    /** detach — the data stays in the cluster */
+    detach: (id: string, name: string, query: VolumeEnvInput) =>
+      del<{ applies: "next_deploy"; dataKept: true }>(`/applications/${id}/storage/${encodeURIComponent(name)}`, {
+        query: { environmentId: query.environmentId, confirmEnvironment: query.confirmEnvironment },
+      }),
+    deleteData: (id: string, name: string, body: VolumeEnvInput & { confirmName: string }) =>
+      post<{ deleted: true; claimName: string }>(
+        `/applications/${id}/storage/${encodeURIComponent(name)}/delete-data`,
+        { body },
+      ),
   },
   power: {
     get: (id: string, environmentId?: string) =>

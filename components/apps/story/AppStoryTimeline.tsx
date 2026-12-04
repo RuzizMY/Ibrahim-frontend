@@ -11,6 +11,7 @@ import {
   Bell,
   Boxes,
   CloudCog,
+  HardDrive,
   FlaskConical,
   Gauge,
   Hammer,
@@ -45,13 +46,14 @@ const ICON: Record<StoryKind, typeof Rocket> = {
   k8s_operation: Boxes,
   k8s_event: Siren,
   edge_change: CloudCog,
+  storage_change: HardDrive,
 };
 
 type Filter = "all" | "delivery" | "runtime" | "protect";
 
 const FILTER_KINDS: Record<Exclude<Filter, "all">, StoryKind[]> = {
   delivery: ["build", "tests", "release", "deploy", "canary", "approval"],
-  runtime: ["failure", "alert", "canary", "k8s_operation", "k8s_event", "edge_change"],
+  runtime: ["failure", "alert", "canary", "k8s_operation", "k8s_event", "edge_change", "storage_change"],
   protect: ["scan", "security", "load_test"],
 };
 

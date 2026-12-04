@@ -5,8 +5,13 @@
 // do: act on the host, read what it says, or change how it is set up.
 
 import {
+  Archive,
   FolderTree,
+  Cpu,
+  Globe,
+  Package,
   KeyRound,
+  LockKeyhole,
   LayoutDashboard,
   ListOrdered,
   Radio,
@@ -39,6 +44,16 @@ const GROUPS: EntityNavGroup[] = [
     ],
   },
   {
+    label: "Host",
+    icon: Globe,
+    pages: [
+      { segment: "web", label: "Web", icon: Globe },
+      { segment: "software", label: "Software", icon: Package },
+      { segment: "processes", label: "Processes", icon: Cpu },
+      { segment: "backups", label: "Backups", icon: Archive },
+    ],
+  },
+  {
     label: "Observe",
     icon: Telescope,
     pages: [
@@ -51,6 +66,7 @@ const GROUPS: EntityNavGroup[] = [
     icon: Settings,
     pages: [
       { segment: "policy", label: "Policy", icon: ShieldCheck },
+      { segment: "security", label: "Security", icon: LockKeyhole },
       { segment: "priority", label: "Priority", icon: ListOrdered },
       { segment: "agent", label: "Agent", icon: KeyRound },
     ],
