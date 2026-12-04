@@ -192,6 +192,8 @@ export const deployments = {
     get<Page<Deployment>>("/deployments", { query }),
   get: (id: string) => get<Deployment>(`/deployments/${id}`),
   rollback: (id: string) => post<Deployment>(`/deployments/${id}/rollback`),
+  /** stops a pending / in-progress deployment; also finishes one whose worker died */
+  cancel: (id: string) => post<{ deploymentId: string; canceling: true }>(`/deployments/${id}/cancel`),
   events: (query?: { from?: string; to?: string; serviceId?: string }) =>
     get<{ items: unknown[]; from: string; to: string }>("/events/deployments", { query }),
   secretGroups: {

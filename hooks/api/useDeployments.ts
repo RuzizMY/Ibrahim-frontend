@@ -134,6 +134,17 @@ export function useRollbackDeployment() {
   });
 }
 
+export function useCancelDeployment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.deployments.cancel(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["deployments"] });
+      qc.invalidateQueries({ queryKey: ["applications"] });
+    },
+  });
+}
+
 export function useSecretGroups(args?: ListQuery) {
   return useQuery({
     queryKey: queryKeys.secretGroups(args),

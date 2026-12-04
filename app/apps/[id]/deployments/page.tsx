@@ -9,7 +9,7 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
-import { HelpCircle, Loader2, Rocket, Undo2 } from "lucide-react";
+import { CircleStop, HelpCircle, Loader2, Rocket, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Eyebrow, Frame, Meta, StatusPill, statusTone } from "@/components/ops";
 import {
@@ -33,7 +33,7 @@ import {
   useApplicationDeployments,
   useDeployApplication,
 } from "@/hooks/api/useApplications";
-import { useRollbackDeployment } from "@/hooks/api/useDeployments";
+import { useCancelDeployment, useRollbackDeployment } from "@/hooks/api/useDeployments";
 import type { Deployment } from "@/lib/api/endpoints/deployments";
 import type { AppEventPhase } from "@/lib/api/endpoints/applications";
 import { useAuthStore } from "@/lib/auth-store";
@@ -51,6 +51,7 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
   const deploymentsQuery = useApplicationDeployments(id, 50);
   const deployM = useDeployApplication();
   const rollbackM = useRollbackDeployment();
+  const cancelM = useCancelDeployment();
   const failuresQuery = useAppFailures(id, 50);
   useAppTimelineStream(id);
 
@@ -176,6 +177,26 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
                           <HelpCircle className="size-3" />
                           {failureByDeployment.get(d.id)!.what}
                         </Link>
+                      )}
+                      {(d.status === "pending" || d.status === "in_progress") && (
+                        <Button
+                          variant="outline"
+                          size="xs"
+                          disabled={cancelM.isPending && cancelM.variables === d.id}
+                          onClick={() =>
+                            cancelM.mutate(d.id, {
+                              onSuccess: () => toast.success(`Canceled ${d.version} → ${d.environment}`),
+                              onError: (err) => toast.error((err as Error).message),
+                            })
+                          }
+                        >
+                          {cancelM.isPending && cancelM.variables === d.id ? (
+                            <Loader2 className="size-3 animate-spin" />
+                          ) : (
+                            <CircleStop className="size-3" />
+                          )}
+                          Cancel
+                        </Button>
                       )}
                       {!isCurrent && d.status !== "pending" && d.status !== "in_progress" && (
                         <Button variant="outline" size="xs" onClick={() => setPendingRollback(d)}>
