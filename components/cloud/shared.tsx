@@ -82,6 +82,21 @@ export const CLOUD_PROVIDERS: CloudProviderSpec[] = [
     config: [],
     secrets: [{ key: "token", label: "API Token" }],
   },
+  // docs/BARE_HOST.md C2 — inventory only here (ping + servers + firewalls; no cost API)
+  {
+    key: "hetzner",
+    label: "Hetzner",
+    badge: PROVIDER_TAG,
+    config: [],
+    secrets: [{ key: "token", label: "API Token (one project)" }],
+  },
+  {
+    key: "vultr",
+    label: "Vultr",
+    badge: PROVIDER_TAG,
+    config: [],
+    secrets: [{ key: "token", label: "API Key" }],
+  },
   {
     key: "cloudflare",
     label: "Cloudflare",

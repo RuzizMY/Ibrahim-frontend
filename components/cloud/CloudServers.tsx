@@ -51,8 +51,17 @@ import { api } from "@/lib/api";
 import { useAuthStore } from "@/lib/auth-store";
 import type { AppEnvironment } from "@/lib/api/endpoints/applications";
 import type { CloudServer, CloudServerStatus, GrantCheck, ProvisioningAccount, ServerCloud } from "@/lib/api/endpoints/cloud-servers";
+import { CONNECTABLE_CLOUDS, ConnectCloudDialog, type ConnectableCloud } from "@/components/cloud/ConnectCloudDialog";
 
-export const CLOUD_LABEL: Record<ServerCloud, string> = { aws: "AWS", digitalocean: "DigitalOcean" };
+export const CLOUD_LABEL: Record<ServerCloud, string> = {
+  aws: "AWS",
+  digitalocean: "DigitalOcean",
+  linode: "Linode",
+  hetzner: "Hetzner",
+  vultr: "Vultr",
+  gcp: "Google Cloud",
+  azure: "Azure",
+};
 const cloudLabel = (p: string) => CLOUD_LABEL[p as ServerCloud] ?? p;
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -87,7 +96,7 @@ export function useMe() {
 
 export const isAdmin = (role: string | null) => role === "admin" || role === "owner";
 
-function Checks({ checks }: { checks: Array<{ label: string; ok: boolean; detail: string; fix?: string }> }) {
+export function Checks({ checks }: { checks: Array<{ label: string; ok: boolean; detail: string; fix?: string }> }) {
   return (
     <ul className="space-y-2">
       {checks.map((c) => (
@@ -468,7 +477,8 @@ export function DoConnectDialog({
 // ---- create -------------------------------------------------------------------------------
 
 export interface ServerOption {
-  cloud: ServerCloud;
+  /** the app picker offers AWS and DigitalOcean; other clouds go through the Create a server wizard */
+  cloud: "aws" | "digitalocean";
   instanceType: string;
   shape: string;
   monthlyUsd: number | null;
@@ -638,6 +648,7 @@ export function CloudServersPanel({ appId, onCreate }: { appId?: string; /** C1 
   const terminate = useTerminateCloudServer();
   const [connectOpen, setConnectOpen] = useState(false);
   const [doAccount, setDoAccount] = useState<ProvisioningAccount | null>(null);
+  const [keyAccount, setKeyAccount] = useState<ProvisioningAccount | null>(null);
   const [orphanAccount, setOrphanAccount] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<CloudServer | null>(null);
   const items = servers.data?.items ?? [];
@@ -677,7 +688,7 @@ export function CloudServersPanel({ appId, onCreate }: { appId?: string; /** C1 
         <p className="text-[13px] text-muted-foreground">
           {appId
             ? "Nothing created for this app yet."
-            : "Nothing created yet. Create a server in your AWS or DigitalOcean account and it joins this fleet on its own."}
+            : "Nothing created yet. Create a server in your own cloud account (AWS, DigitalOcean, Linode, Hetzner, Vultr, Google Cloud or Azure) and it joins this fleet on its own."}
         </p>
       ) : (
         <ul className="divide-y divide-border">
@@ -706,10 +717,10 @@ export function CloudServersPanel({ appId, onCreate }: { appId?: string; /** C1 
               </Button>
             ))}
             {ready
-              .filter((a) => a.provider === "digitalocean")
+              .filter((a) => a.provider === "digitalocean" || (CONNECTABLE_CLOUDS as string[]).includes(a.provider))
               .map((a) => (
-                <Button key={`token-${a.id}`} variant="ghost" size="sm" onClick={() => setDoAccount(a)}>
-                  {a.name} token
+                <Button key={`token-${a.id}`} variant="ghost" size="sm" onClick={() => (a.provider === "digitalocean" ? setDoAccount(a) : setKeyAccount(a))}>
+                  {a.name} {a.provider === "gcp" ? "key" : a.provider === "azure" ? "credential" : "token"}
                 </Button>
               ))}
           </div>
@@ -718,6 +729,9 @@ export function CloudServersPanel({ appId, onCreate }: { appId?: string; /** C1 
       )}
       <AwsConnectDialog open={connectOpen} onOpenChange={setConnectOpen} account={pending ?? null} />
       <DoConnectDialog open={doAccount !== null} onOpenChange={(o) => !o && setDoAccount(null)} account={doAccount} />
+      {keyAccount && (
+        <ConnectCloudDialog key={keyAccount.id} cloud={keyAccount.provider as ConnectableCloud} open onOpenChange={(o) => !o && setKeyAccount(null)} account={keyAccount} />
+      )}
       {deleting && <TerminateDialog server={deleting} onClose={() => setDeleting(null)} />}
     </Panel>
   );

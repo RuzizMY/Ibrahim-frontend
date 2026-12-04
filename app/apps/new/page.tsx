@@ -1075,13 +1075,27 @@ export default function NewApplicationPage() {
                 />
               )}
               <Field label="Health check path" value={healthPath} onChange={setHealthPath} placeholder="/health" />
-              <Field
-                label="Root directory"
-                value={rootDir}
-                onChange={setRootDir}
-                placeholder="repository root"
-                className="sm:col-span-2"
-              />
+              <div className="flex items-end gap-2 sm:col-span-2">
+                <Field
+                  label="Root directory"
+                  value={rootDir}
+                  onChange={setRootDir}
+                  placeholder="repository root"
+                  className="flex-1"
+                />
+                {/* typing a folder here used to only store it: the stack stayed
+                    whatever the repository root looked like */}
+                {!skippedSource && !fromImage && repo && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={detectM.isPending || rootDir.trim() === (detection?.rootDir ?? "")}
+                    onClick={() => runDetect(rootDir.trim())}
+                  >
+                    {detectM.isPending ? "Detecting…" : "Detect again"}
+                  </Button>
+                )}
+              </div>
               {buildMethod !== "host" && (
                 <>
                   <Field label="Dockerfile" value={dockerfilePath} onChange={setDockerfilePath} placeholder="none — we write one" />

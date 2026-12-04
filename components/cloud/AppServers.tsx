@@ -14,10 +14,10 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CLOUD_LABEL, CloudServersPanel, CreateServerDialog, type ServerOption } from "@/components/cloud/CloudServers";
 import { useApplication } from "@/hooks/api/useApplications";
-import type { ServerCloud } from "@/lib/api/endpoints/cloud-servers";
+type ServerCloud = "aws" | "digitalocean";
 
 /** mirrors the backend catalogue (`capacity/prices.ts`) and the AWS role's instance-type allow-list */
-const SIZES: Record<ServerCloud, Array<{ instanceType: string; shape: string }>> = {
+const SIZES: Record<"aws" | "digitalocean", Array<{ instanceType: string; shape: string }>> = {
   aws: [
     { instanceType: "t3.small", shape: "2 vCPU · 2 GB (burstable)" },
     { instanceType: "t3.medium", shape: "2 vCPU · 4 GB (burstable)" },

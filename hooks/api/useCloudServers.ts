@@ -4,7 +4,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { CloudServer } from "@/lib/api/endpoints/cloud-servers";
+import type { CloudServer, TokenCloud } from "@/lib/api/endpoints/cloud-servers";
 import { queryKeys } from "./queryKeys";
 
 /** A row is moving when AWS (or the agent) still has something to do. */
@@ -26,6 +26,16 @@ export function useServerAccounts() {
 
 export function useDoScopes(enabled: boolean) {
   return useQuery({ queryKey: queryKeys.doScopes(), queryFn: () => api.cloudServers.doScopes(), enabled, staleTime: Infinity });
+}
+
+/** docs/BARE_HOST.md C2 — what the Linode / Hetzner / Vultr connect forms show */
+export function useTokenClouds(enabled: boolean) {
+  return useQuery({ queryKey: queryKeys.tokenClouds(), queryFn: () => api.cloudServers.tokenClouds(), enabled, staleTime: Infinity });
+}
+
+/** docs/BARE_HOST.md C3 — zones/locations and the permissions to grant on GCP and Azure */
+export function useKeyClouds(enabled: boolean) {
+  return useQuery({ queryKey: queryKeys.keyClouds(), queryFn: () => api.cloudServers.keyClouds(), enabled, staleTime: Infinity });
 }
 
 export function useCloudServers(applicationId?: string) {
@@ -97,6 +107,20 @@ export const useConnectDo = () =>
   useInvalidating((body: { name: string; region: string; token: string; acknowledgeTokenReach: true }) => api.cloudServers.connectDo(body));
 export const useSetDoToken = () =>
   useInvalidating(({ accountId, token }: { accountId: string; token: string }) => api.cloudServers.setDoToken(accountId, token));
+export const useConnectTokenCloud = () =>
+  useInvalidating(({ cloud, ...body }: { cloud: TokenCloud; name: string; region: string; token: string; acknowledgeTokenReach: true }) =>
+    api.cloudServers.connectToken(cloud, body),
+  );
+export const useSetCloudToken = () =>
+  useInvalidating(({ cloud, accountId, token }: { cloud: TokenCloud; accountId: string; token: string }) => api.cloudServers.setCloudToken(cloud, accountId, token));
+export const useConnectGcp = () => useInvalidating(api.cloudServers.connectGcp);
+export const useSetGcpKey = () =>
+  useInvalidating(({ accountId, serviceAccountJson }: { accountId: string; serviceAccountJson: string }) => api.cloudServers.setGcpKey(accountId, serviceAccountJson));
+export const useConnectAzure = () => useInvalidating(api.cloudServers.connectAzure);
+export const useSetAzureCredential = () =>
+  useInvalidating(({ accountId, ...body }: { accountId: string; tenantId: string; clientId: string; clientSecret: string }) =>
+    api.cloudServers.setAzureCredential(accountId, body),
+  );
 export const useRequestCloudServer = () => useInvalidating(api.cloudServers.request);
 export const useApproveCloudServer = () => useInvalidating((id: string) => api.cloudServers.approve(id));
 export const useRejectCloudServer = () => useInvalidating((id: string) => api.cloudServers.reject(id));

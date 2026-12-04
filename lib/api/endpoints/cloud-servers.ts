@@ -6,7 +6,7 @@ import { get, post, put } from "../client";
 
 // The private edition has no Capacity module; these mirror the public edition's
 // `endpoints/capacity.ts` types for the one route that returns them.
-export type EquivalenceCloud = "aws" | "digitalocean" | "azure" | "gcp" | "linode" | "ibrahim";
+export type EquivalenceCloud = "aws" | "digitalocean" | "azure" | "gcp" | "linode" | "hetzner" | "vultr" | "ibrahim";
 export type EquivalenceRuntime = "vm" | "serverless_container" | "function" | "kubernetes";
 
 export interface Equivalent {
@@ -26,8 +26,29 @@ export interface EquivalenceEntry {
   equivalents: Equivalent[];
 }
 
-/** Clouds Ibrahim can create a server in. */
-export type ServerCloud = "aws" | "digitalocean";
+/** Clouds Ibrahim can create a server in (docs/BARE_HOST.md C1–C3). */
+export type ServerCloud = "aws" | "digitalocean" | "linode" | "hetzner" | "vultr" | "gcp" | "azure";
+/** C2 — connected with one pasted token, like DigitalOcean */
+export type TokenCloud = "linode" | "hetzner" | "vultr";
+/** C3 — a service-account key (GCP) or a service principal (Azure) */
+export type KeyCloud = "gcp" | "azure";
+
+export interface TokenCloudInfo {
+  cloud: TokenCloud;
+  label: string;
+  regions: string[];
+  /** where to create the token */
+  createUrl: string;
+  /** the scopes / kind of token to create */
+  scopes: string[];
+  /** what the token can reach, said before connecting */
+  reach: string;
+}
+
+export interface KeyCloudsInfo {
+  gcp: { regions: string[]; permissions: string[] };
+  azure: { regions: string[]; actions: string[] };
+}
 
 export interface AwsConnectInstructions {
   stackName: string;
@@ -207,6 +228,20 @@ export const cloudServers = {
     post<GrantTestResult>("/cloud-servers/digitalocean/accounts", { body }),
   setDoToken: (accountId: string, token: string) =>
     put<GrantTestResult>(`/cloud-servers/digitalocean/accounts/${accountId}/token`, { body: { token } }),
+  tokenClouds: () => get<{ items: TokenCloudInfo[] }>("/cloud-servers/token-clouds"),
+  connectToken: (cloud: TokenCloud, body: { name: string; region: string; token: string; acknowledgeTokenReach: true }) =>
+    post<GrantTestResult>(`/cloud-servers/token/${cloud}/accounts`, { body }),
+  setCloudToken: (cloud: TokenCloud, accountId: string, token: string) =>
+    put<GrantTestResult>(`/cloud-servers/token/${cloud}/accounts/${accountId}/token`, { body: { token } }),
+  keyClouds: () => get<KeyCloudsInfo>("/cloud-servers/key-clouds"),
+  connectGcp: (body: { name: string; projectId: string; region: string; serviceAccountJson: string }) =>
+    post<GrantTestResult>("/cloud-servers/gcp/accounts", { body }),
+  setGcpKey: (accountId: string, serviceAccountJson: string) =>
+    put<GrantTestResult>(`/cloud-servers/gcp/accounts/${accountId}/key`, { body: { serviceAccountJson } }),
+  connectAzure: (body: { name: string; subscriptionId: string; region: string; tenantId: string; clientId: string; clientSecret: string }) =>
+    post<GrantTestResult>("/cloud-servers/azure/accounts", { body }),
+  setAzureCredential: (accountId: string, body: { tenantId: string; clientId: string; clientSecret: string }) =>
+    put<GrantTestResult>(`/cloud-servers/azure/accounts/${accountId}/credential`, { body }),
   awsAccounts: () => get<{ configured: boolean; items: ProvisioningAccount[] }>("/cloud-servers/aws/accounts"),
   awsTemplate: () => get<Record<string, unknown>>("/cloud-servers/aws/template"),
   connectAws: (body: { name: string; region: string }) => post<ProvisioningAccount>("/cloud-servers/aws/accounts", { body }),

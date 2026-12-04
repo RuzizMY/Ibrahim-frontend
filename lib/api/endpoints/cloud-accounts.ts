@@ -11,6 +11,8 @@ export type CloudAccountProvider =
   | "azure"
   | "digitalocean"
   | "linode"
+  | "hetzner"
+  | "vultr"
   | "cloudflare";
 
 export type CloudAccountStatus = "connected" | "error" | "unknown";

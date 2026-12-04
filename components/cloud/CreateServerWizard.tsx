@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AwsConnectDialog, CLOUD_LABEL, DoConnectDialog } from "@/components/cloud/CloudServers";
+import { CONNECTABLE_CLOUDS, ConnectCloudDialog, type ConnectableCloud } from "@/components/cloud/ConnectCloudDialog";
 import {
   useMyIp,
   useRequestCloudServer,
@@ -243,6 +244,11 @@ export function CreateServerWizard({
                   <Button size="sm" variant="ghost" onClick={() => setConnect("digitalocean")}>
                     <Cloud className="mr-1 size-3.5" /> DigitalOcean
                   </Button>
+                  {CONNECTABLE_CLOUDS.map((c) => (
+                    <Button key={c} size="sm" variant="ghost" onClick={() => setConnect(c)}>
+                      <Cloud className="mr-1 size-3.5" /> {CLOUD_LABEL[c]}
+                    </Button>
+                  ))}
                 </div>
               </>
             )}
@@ -458,6 +464,9 @@ export function CreateServerWizard({
       </Dialog>
       <AwsConnectDialog open={connect === "aws"} onOpenChange={(o) => !o && setConnect(null)} account={items.find((a) => a.provider === "aws" && a.connect) ?? null} />
       <DoConnectDialog open={connect === "digitalocean"} onOpenChange={(o) => !o && setConnect(null)} />
+      {connect && (CONNECTABLE_CLOUDS as string[]).includes(connect) && (
+        <ConnectCloudDialog key={connect} cloud={connect as ConnectableCloud} open onOpenChange={(o) => !o && setConnect(null)} />
+      )}
     </>
   );
 }

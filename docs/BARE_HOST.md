@@ -3,7 +3,10 @@
 Status: **B0 built 2026-11-20** (migration `0103` applied to the local test DB only, not Supabase); **H1 built
 2026-12-03** (agent `2.11.0-go`, no migration; see §7B); **W1 + W2 built 2026-12-03** (agent `2.12.0-go`, migration
 `0106` applied to the local test DB only; see §7C); **T1 + W3 + W4 built 2026-12-03** (agent `2.13.0-go`, migration
-`0107` applied to the local test DB only; see §7D); BK and C1 onward not started. Not related to the Kubernetes module.
+`0107` applied to the local test DB only; see §7D); **BK built 2026-12-04** (agent `2.14.0-go`, migration `0108`;
+see §7E); **C1 + C2 + C3 built 2026-12-04** (migration `0109`; see §7F). Migrations `0103`–`0109` are applied to
+the local test DB only, not Supabase. Nothing in BK or C1–C3 has run against a real VM, bucket or cloud account.
+Not related to the Kubernetes module.
 
 Goal: a Fleet Agent host becomes a managed web server. The operator picks a web server (nginx · Apache · Traefik ·
 Caddy) and runtimes (PHP · Node · Java), adds sites, and gets free TLS, hardening and backups to their own storage.
@@ -293,11 +296,11 @@ prefix that this policy wrote, matched against its own run rows.
 |---|---|---|---|---|
 | DigitalOcean | exists | scoped-token checks (public `do-grant.ts`); writes proven by the first approved create — DO has no dry run | cloud firewall, tag | droplet + firewall |
 | AWS | exists | `RunInstances` with `DryRun` (public `aws-grant.ts`) | security group in the default VPC | instance + SG |
-| Linode | exists | token scopes: `linodes:read_write`, `firewall:read_write` — **verify the introspection endpoint** in the implementation; else `unknown` | cloud firewall | linode + firewall |
+| Linode | exists | token scopes: `linodes:read_write`, `firewall:read_write`. **There is no introspection endpoint** for the calling token (`/profile/tokens` lists every token without saying which one is calling), so writes stay `unknown` until the first create | cloud firewall | linode + firewall |
 | Hetzner | **new provider** (read driver too: ping + list) | tokens are read or read-write with no introspection → `unknown` until first create; a 403 then becomes `denied` with "create a Read & Write token" | firewall | server + firewall |
 | Vultr | **new provider** (read driver too) | API keys are all-or-nothing; check is the key works + the API IP allow-list includes the plane's egress (named when not) | firewall group | instance + firewall group |
-| Azure | exists | `GET …/providers/Microsoft.Authorization/permissions` on the resource group → match `Microsoft.Compute/virtualMachines/write`, `Network/*/write` | resource group (ours) + VNet + subnet + public IP + NIC + NSG | **delete the resource group we created**, only if tagged ours |
-| GCP | exists | `projects.testIamPermissions` for `compute.instances.create`, `compute.firewalls.create` | firewall rule on a network tag | instance + rule |
+| Azure | exists | `GET …/providers/Microsoft.Authorization/permissions` on the **subscription** (a resource group per server needs subscription scope) → the 16 actions in `azure-api.ts`, matched with Azure's wildcard + `notActions` rules | resource group (ours) + VNet + subnet + public IP + NIC + NSG, as one ARM template deployment | **delete the resource group we created**, only if tagged ours |
+| GCP | exists | `projects.testIamPermissions` for the 17 permissions in `gcp-api.ts` (create, delete, firewalls, subnetworks, image use) | firewall rules on a network tag only this server carries (one for 80/443, one for 22) | instance + rules |
 
 The capability result is cached like Cloudflare's probes (`ok · denied · unknown` + the permission to grant).
 - **denied**: Create is hidden and the missing permission is named.
@@ -700,6 +703,123 @@ both values named:
 
 ---
 
+## 7E. BK — backups (built 2026-12-04)
+
+**Agent `2.14.0-go`** (`agent-go/backup.go`): `host-backup` and `host-restore`, behind `--allow-backup` /
+`IBRAHIM_ALLOW_BACKUP=1` (capability `host.backup`). Linux only.
+- A dump (`mysqldump --single-transaction`, `pg_dump -Fc`, or `tar` of paths under a site root) is piped through
+  gzip, and through **age** when the policy names a public key, then uploaded in parts to presigned URLs. When the
+  first URLs run out, the agent asks the plane for more (`POST /infra/agent/backups/:runId/parts`, agent-authenticated).
+  The size is never known up front.
+- A restore downloads the run with a sha256 check. A database restore goes into the named database. A file restore
+  goes into `<root>.restore-<runId8>`. Swapping it in is a separate command.
+
+**Plane** (`src/modules/backups/`, migration `0108`: `backup_destinations` · `backup_policies` · `backup_runs` ·
+`backup_restores`):
+- **Destinations** are S3-compatible (S3 · R2 · Wasabi · MinIO). The key lives in the vault under owner type
+  `backup_destination`. Test writes, reads and deletes a probe object and reports each step. Admin only.
+- **Policies**: node · kind · target · cron · keep N / keep D days · optional age recipient. The backup tick opens
+  the multipart upload with the **customer's** key, issues `host-backup` (actor `schedule`, so the kill switch
+  applies), and later completes the upload from the command's result row. A run survives an API restart.
+- **A run nobody answered** is `failed` once its deadline passes. It is never left `running`.
+- **Retention** deletes only objects this policy wrote, matched against its own run rows. The newest successful
+  run is always kept.
+- **Restore**: a database restore is a request that a **second admin** approves by typing the database name back.
+  A file restore lands beside the live files, and "Swap in" is its own typed confirmation. Downloads are a
+  presigned GET.
+- **Alerting**: a `backup` alert condition (`last_success_age` · `failed_runs`, per node or per policy). A policy
+  that never succeeded counts its age from when it was made, so "never started" alerts too.
+
+**UI**: `/infrastructure/nodes/[id]/backups` (policies · runs · restores · "Alert on this policy") and
+`/settings` → Backups (destinations).
+
+**Not done**: the calendar entry for runs (§6 "and in the calendar") was skipped. Google Drive destinations stay in W5.
+Tests: `test/host-backups.test.ts` · `agent-go/backup_test.go`.
+
+---
+
+## 7F. C1 – C3 — creating servers (built 2026-12-04)
+
+**One seam.** `cloud-servers/driver.ts` has one `ServerDriver` per cloud: AWS, DigitalOcean, Linode, Hetzner,
+Vultr, Google Cloud and Azure. The equivalence table marks all seven `vm` entries provisionable, and `driverFor`
+still refuses anything it does not mark. Everything shared stays in `service.ts`: the request, approval,
+onboarding node, audit, teardown, refresh and orphan check.
+
+**C1 — the wizard and the preset** (migration `0109`: `cloud_servers.setup` jsonb):
+- `CreateServerWizard` asks four questions:
+  - **Where**: the account, with its capability (`ok · denied · unknown`) and the permission to grant.
+  - **Size**: the region, plus sizes with prices and live availability.
+  - **Setup**: SSH off, or from one block (prefilled from "my IP"; at least /24 for IPv4, /48 for IPv6), an
+    optional public key, the stack preset and hardening.
+  - **Review**.
+- The wizard opens from `/infrastructure` (the panel and Add data) and from an account on `/cloud`.
+- **Capability**: `GET /cloud-servers/accounts/:id/capability` is cached in Redis for 600 s. A new Test clears it.
+- **User-data** always runs `passwd -l root` and installs the agent with:
+  - a join token that lasts 1 hour;
+  - `--allow-backup`, plus `--allow-web` when a preset is chosen and `--allow-harden` when hardening is checked.
+- **Setup steps** live on `infra_nodes.onboarding.setup` and are advanced by `tickServerSetup` (queue
+  `server-setup-ticks`, every 20 s). The order is enroll → capabilities → harden → packages. It issues `host-harden`
+  through its host route and `host-package` as the approving admin. A failed step marks the steps after it `not_run`.
+- **Standalone servers**: a server need not belong to an app. With no application or environment, it needs a name.
+- **Teardown**: type the server's name back.
+
+**C2 — token clouds** (`token-cloud.ts` is the shared seam; each cloud is one `*-api.ts`):
+- **Connecting**: `POST /cloud-servers/token/:cloud/accounts` takes a token, a region and an acknowledgement of
+  what the token can reach. It writes `config.provisioning = 'true'`. `GET /cloud-servers/token-clouds` returns what
+  each connect form shows.
+- **Write access**: none of the three can prove write access without making something, so a passing Test is
+  `unknown` until the first create. A failed read is `denied`, with what to fix.
+  - **Linode**: shared-CPU Linodes from the catalog.
+    - User-data runs through the **Metadata service**, which not every region has. Preflight refuses a region
+      without Metadata or Cloud Firewall.
+    - The firewall's default is DROP, and the Linode is created into it.
+    - Tags are capped at 50 characters, so the value marks are short: `ibr:ws:<id>`, `ibr:srv:<id>`, and so on.
+      Only `ibrahim:managed` keeps its long form.
+    - Regions with regional pricing (Jakarta, São Paulo) are not offered, because the catalog's single price would
+      be wrong there.
+  - **Hetzner**: key/value labels `ibrahim/managed` and `ibrahim/workspace`.
+    - The firewall is applied at create.
+    - A 403 is reported as "the token is read-only: create a Read & Write token".
+    - **Prices are EUR per location**. The size list shows Hetzner's own gross price and never converts it, so
+      `monthlyUsd` is null.
+  - **Vultr**: a firewall group has no tags, so its description carries the marks, and a delete reads them first.
+    A group still attached to an instance is retried on the next refresh.
+    - A 401 with "Unauthorized IP address" is reported as the API key's Access Control missing the plane's
+      outbound address.
+- **Read drivers**: Hetzner and Vultr are new `cloud_accounts` providers on `/cloud`. They answer ping and list
+  servers + firewalls. `getCost` refuses by name (`billing_scope_missing`).
+- **Prices**: Linode and Vultr were added to the dated catalog (`2025-06-01`, five sizes each).
+
+**C3 — Google Cloud and Azure.** Both clouds are **asked**, so their capability is `ok` or `denied`, never `unknown`.
+Neither is in the dated price catalog, so sizes say to compare in Compare & plan.
+- **GCP**: a service-account key (`POST /cloud-servers/gcp/accounts`), with a cloud-platform token minted
+  server-side.
+  - `region` is a zone. The server needs the project's `default` network; Ibrahim does not create networks.
+  - Two firewall rules target a tag only this server carries: one for 80/443 and one for 22 from the named block.
+    Both carry the managed mark in their description.
+  - Next, the instance `ibr-<server id>` is created with labels and cloud-init `user-data`. It is not
+    `startup-script`, which would re-run the install on every boot.
+  - Operations are polled. An errored operation removes the rules again.
+  - GCP's `TERMINATED` means stopped, not deleted.
+  - Workload Identity Federation is not supported. Some organisations block keys by policy.
+- **Azure**: a service principal (`POST /cloud-servers/azure/accounts`).
+  - Each server is its own resource group, `ibrahim-<server id>`, tagged, with everything inside it built by one
+    ARM template deployment. Port 22 is opened only from the named block.
+  - The VM gets a throwaway RSA key, because Azure refuses a Linux VM with no credential. Password login is off.
+  - The deployment runs on Azure's side. A failure there is read by refresh and written on the row
+    (`ManagedInstance.failure`); it is not mistaken for "deleted outside Ibrahim".
+  - Teardown deletes the group only if its name matches `ibrahim-<uuid>` and a fresh read shows both tags.
+
+**Tests**:
+- `test/cloud-servers-setup.test.ts` (C1, including the real-plane step runner)
+- `test/cloud-servers-token-clouds.test.ts` (C2)
+- `test/cloud-servers-key-clouds.test.ts` (C3)
+- `test/cloud-servers-do.test.ts`
+
+Every provider call is tested against a stubbed fetch only.
+
+---
+
 ## 8. Data model (ibrahim-service; numbers from 0103, `0100` is already doubled)
 
 | Migration | Tables / columns |
@@ -707,7 +827,8 @@ both values named:
 | B0 | `cloud_servers` (port), `infra_nodes.join_token_expires_at`, `cloud_account_provider` += `hetzner`, `vultr` |
 | W1 (`0106`, built) | `host_web` (node_id PK, workspace_id, server, settings jsonb) · `host_sites` (id, workspace_id, node_id, name, hosts text[], kind, spec jsonb, **options jsonb**, tls jsonb, app_id null, applied_hash, status, last_error, applied_at). `host_processes` (+ approval hash) moved to W4 |
 | W4 (`0107`, built) | `host_processes` (id, workspace_id, node_id, name, user, cwd, command, env jsonb, approval jsonb `{by, at, hash}`, applied_hash, status, last_error, applied_at; unique node + name) · `host_sites` += `snippet`, `snippet_by`, `snippet_approval`, `snippet_applied_hash` |
-| BK | `backup_destinations` · `backup_policies` · `backup_runs` |
+| BK (`0108`, built) | `backup_destinations` · `backup_policies` · `backup_runs` · `backup_restores` |
+| C1 (`0109`, built) | `cloud_servers.setup` jsonb (preset · harden · ssh). `hetzner` / `vultr` needed no enum change — `cloud_accounts.provider` is text |
 
 What is installed and hardening state are **not stored**. They are read from `host-inspect` and the heartbeat
 (the node-capacity rule: absent means "not reported", never "none").
@@ -758,10 +879,10 @@ Each phase is shippable on its own.
 | **T1 — TLS** ✅ built 2026-12-03 (§7D) | agent ACME HTTP-01 for nginx + Apache (x/crypto/acme, not lego); unified `certificateVerdict` | W1 |
 | **W3 — Apache, Traefik, Caddy as panel servers** ✅ built 2026-12-03 (§7D) | three renderers + validators; folding Caddy's old actions into `web-site` not done | W1, T1 |
 | **W4 — Node/Java + processes + snippets** ✅ built 2026-12-03 (§7D) | runtime catalog, `host-process`, `web-snippet` (dual control), `ibrahim-agent upstream` helper for app deploys | W2 |
-| **BK — Backups** | destinations, policies, runs, restore, `backup` alert condition | W1 |
-| **C1 — Create: DO + AWS** | ported drivers on the private line, wizard, onboarding job applying the preset | B0, H1, W1 |
-| **C2 — Create: Linode, Hetzner, Vultr** | + Hetzner/Vultr as cloud accounts (read drivers) | C1 |
-| **C3 — Create: GCP, Azure** | multi-resource create/teardown | C1 |
+| **BK — Backups** ✅ built 2026-12-04 (§7E) | destinations, policies, runs, restore, `backup` alert condition; calendar entry not done | W1 |
+| **C1 — Create: DO + AWS** ✅ built 2026-12-04 (§7F) | ported drivers on the private line, wizard, onboarding job applying the preset | B0, H1, W1 |
+| **C2 — Create: Linode, Hetzner, Vultr** ✅ built 2026-12-04 (§7F) | + Hetzner/Vultr as cloud accounts (read drivers) | C1 |
+| **C3 — Create: GCP, Azure** ✅ built 2026-12-04 (§7F) | multi-resource create/teardown | C1 |
 | **W5 — Later** | switch web server, WordPress installer + staging, Google Drive backups, DNS-01, RHEL family, assistant/MCP tools over sites | — |
 
 Tests per phase:
