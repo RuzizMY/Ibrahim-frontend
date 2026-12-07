@@ -270,6 +270,24 @@
       });
   }
 
+  // ── real-user session (docs/ANALYTICS.md R3) ─────────────────────────────
+
+  /**
+   * When rum.js runs on the same page, the report names its session so the case links
+   * to that session's timeline. Flushed first, so what the user just did is in it.
+   * null when rum.js is absent or this session is not recorded.
+   */
+  function rumSessionId() {
+    try {
+      var R = window.Rum;
+      if (!R || typeof R.getSessionId !== "function") return null;
+      if (typeof R.flush === "function") R.flush();
+      return R.getSessionId() || null;
+    } catch (e) {
+      return null;
+    }
+  }
+
   // ── submit ───────────────────────────────────────────────────────────────
 
   function submitReport(description, screenshot) {
@@ -286,6 +304,7 @@
       network: withinWindow(networkBuf),
       screenshot: screenshot || null,
       metadata: config.metadata || {},
+      rumSessionId: rumSessionId(),
     };
     return fetch(config.apiUrl.replace(/\/$/, "") + "/api/v1/support/diagnostics/browser", {
       method: "POST",

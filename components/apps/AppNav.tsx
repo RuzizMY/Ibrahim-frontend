@@ -2,7 +2,7 @@
 
 // An application's own navigation, rendered in the SIDEBAR rather than as a tab
 // row on the page: open an app and the sidebar drills into it — the app's name on
-// top, then every group (Overview · Monitoring · Deploys · Security & testing ·
+// top, then every group (Overview · Monitoring · Real users · Deploys · Security & testing ·
 // Hosting · Settings) with all of its pages listed under it.
 //
 // The groups are the ones PLAN_13 S4 / docs/APPS.md settled on for the old
@@ -12,6 +12,7 @@
 
 import {
   Activity,
+  Bug,
   Boxes,
   Cloud,
   Gauge,
@@ -19,10 +20,13 @@ import {
   Globe,
   HeartPulse,
   History,
+  KeyRound,
   LayoutDashboard,
   ListTree,
+  MonitorSmartphone,
   Network,
   Package,
+  PanelsTopLeft,
   Rocket,
   ScrollText,
   Settings,
@@ -31,6 +35,7 @@ import {
   Server,
   SlidersHorizontal,
   Scaling,
+  UsersRound,
   Variable,
   Waypoints,
   Zap,
@@ -52,6 +57,19 @@ const GROUPS: EntityNavGroup[] = [
       { segment: "metrics", label: "Health", icon: HeartPulse },
       { segment: "logs", label: "Logs & traces", icon: ScrollText },
       { segment: "traffic", label: "Traffic", icon: Waypoints },
+    ],
+  },
+  // docs/ANALYTICS.md R2 — real-user monitoring. The overview has a segment of its own
+  // because a segment matches every path below it (`rum` would light up on all five).
+  {
+    label: "Real users",
+    icon: MonitorSmartphone,
+    pages: [
+      { segment: "rum/overview", label: "Overview", icon: MonitorSmartphone },
+      { segment: "rum/sessions", label: "Sessions", icon: UsersRound },
+      { segment: "rum/pages", label: "Pages", icon: PanelsTopLeft },
+      { segment: "rum/errors", label: "Errors", icon: Bug },
+      { segment: "rum/install", label: "Install", icon: KeyRound },
     ],
   },
   {

@@ -32,6 +32,14 @@ interface CanaryStep {
     checks: Check[];
     samples: number;
     source: string;
+    /** docs/ANALYTICS.md R5 — real users of this release vs the other versions in the same hold */
+    rum: {
+      outcome: "pass" | "fail" | "inconclusive";
+      reason: string;
+      checks: Check[];
+      sessions: number;
+      stableSessions: number;
+    } | null;
   } | null;
 }
 
@@ -58,11 +66,21 @@ export function canarySteps(events: AppDeployEvent[]): CanaryStep[] {
     }
     if (event.type === "CanaryAnalysis" && steps.length > 0) {
       const outcome = data.outcome;
+      const rum = (data.rum ?? null) as Record<string, unknown> | null;
       steps[steps.length - 1]!.analysis = {
         outcome: outcome === "pass" || outcome === "fail" ? outcome : "inconclusive",
         checks: Array.isArray(data.checks) ? (data.checks as Check[]) : [],
         samples: num(data.samples) ?? 0,
         source: typeof data.source === "string" ? data.source : "none",
+        rum: rum
+          ? {
+              outcome: rum.outcome === "pass" || rum.outcome === "fail" ? rum.outcome : "inconclusive",
+              reason: typeof rum.reason === "string" ? rum.reason : "",
+              checks: Array.isArray(rum.checks) ? (rum.checks as Check[]) : [],
+              sessions: num(rum.sessions) ?? 0,
+              stableSessions: num(rum.stableSessions) ?? 0,
+            }
+          : null,
       };
     }
   }
@@ -156,6 +174,23 @@ export function CanaryStrip({ events, className }: { events: AppDeployEvent[]; c
             {step.analysis && step.analysis.checks.length > 0 && (
               <div className="flex flex-wrap gap-x-4 gap-y-0.5 pl-1 text-[11px] text-fg-subtle">
                 {step.analysis.checks.map((check) => (
+                  <span key={check.name} className={cn(!check.ok && "text-error")}>
+                    {check.name} <span className="tabular-nums">{check.value ?? "—"}</span>
+                    <span className="tabular-nums text-fg-subtle/60"> / {check.limit ?? "—"}</span>
+                  </span>
+                ))}
+              </div>
+            )}
+            {step.analysis?.rum && (
+              // real users can only fail a step; inconclusive is said, never held on
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 pl-1 text-[11px] text-fg-subtle">
+                <span className={cn(step.analysis.rum.outcome === "fail" && "text-error")}>
+                  real users:{" "}
+                  {step.analysis.rum.outcome === "inconclusive"
+                    ? `not judged — ${step.analysis.rum.reason}`
+                    : `${step.analysis.rum.sessions} sessions on this release, ${step.analysis.rum.stableSessions} on others`}
+                </span>
+                {step.analysis.rum.checks.map((check) => (
                   <span key={check.name} className={cn(!check.ok && "text-error")}>
                     {check.name} <span className="tabular-nums">{check.value ?? "—"}</span>
                     <span className="tabular-nums text-fg-subtle/60"> / {check.limit ?? "—"}</span>

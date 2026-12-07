@@ -93,6 +93,12 @@ export const queryKeys = {
   alertRules: (args?: object) => wsKey("alert-rules", args),
   alerts: (args?: object) => wsKey("alerts", args),
   calendar: (args: object) => wsKey("calendar", args),
+
+  // docs/ANALYTICS.md — real-user monitoring per application
+  rumSetup: (appId: string) => wsKey("rum", appId, "setup"),
+  rumReads: (appId: string) => wsKey("rum", appId, "read"),
+  rumRead: (appId: string, view: string, args?: object) => wsKey("rum", appId, "read", view, args),
+  rumReplay: (appId: string, sessionId: string) => wsKey("rum", appId, "replay", sessionId),
   // docs/CI.md — CI health
   ci: (part: string, args?: object) => wsKey("ci", part, args),
   ciRunSummary: (runId: string) => wsKey("ci", "run-summary", runId),

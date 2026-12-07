@@ -1,12 +1,14 @@
 "use client";
 
-// Audience analytics for one application — visitors, pageviews, bounce, top
-// pages, referrers, devices, geography.
+// Audience traffic for one application — sessions, page views, bounce, top pages,
+// referrers, devices, countries.
 //
 // This is the edge/traffic view, not the infra view: /apps/[id]/metrics answers
-// "how is the process doing", this answers "who is hitting it". The series come
-// off the CI project the application wraps, so an application with no repository
-// has nothing to show here.
+// "how is the process doing", this answers "who is hitting it". Since
+// docs/ANALYTICS.md R5 the origin numbers are read from real-user monitoring
+// (`GET /applications/:id/rum/traffic`); the Postgres page-view counter is retired
+// and the old beacon feeds RUM. RUM keeps no cross-visit id, so the unit is a
+// SESSION, never a "unique visitor".
 //
 // CLOUDFLARE C5 — when a domain of this app is bound to a Cloudflare zone, the
 // same question has a second answer: Cloudflare counts requests our origin never
@@ -22,16 +24,9 @@ import { QueryState } from "@/components/api/QueryState";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { AnalyticsCharts } from "@/components/cloudflare/AnalyticsCharts";
 import { CloudflareMark } from "@/components/cloudflare/shared";
+import Link from "next/link";
 import { useAppDomains, useApplication } from "@/hooks/api/useApplications";
-import {
-  useAnalyticsDevices,
-  useAnalyticsGeo,
-  useAnalyticsPages,
-  useAnalyticsReferrers,
-  useAnalyticsSummary,
-  useAnalyticsTimeseries,
-} from "@/hooks/api/usePipelines";
-import type { AnalyticsRange } from "@/lib/api/endpoints/pipelines";
+import { useRumTraffic } from "@/hooks/api/useRumTraffic";
 import { useAuthStore } from "@/lib/auth-store";
 import { barFill, chartAxis, chartGrid, chartLine, chartTooltip } from "@/lib/chart-theme";
 
@@ -42,10 +37,9 @@ export default function ApplicationTrafficPage({ params }: { params: Promise<{ i
   const { id } = use(params);
   const appQuery = useApplication(id);
   const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
-  const projectId = appQuery.data?.projectId ?? "";
 
-  const [range, setRange] = useState<AnalyticsRange>("7d");
-  const [metric, setMetric] = useState<"visitors" | "pageviews">("visitors");
+  const [range, setRange] = useState<"7d" | "30d">("7d");
+  const [metric, setMetric] = useState<"sessions" | "pageViews">("sessions");
   const [source, setSource] = useState<"origin" | "edge">("origin");
 
   // The first Cloudflare-published domain is the edge view's subject. A domain
@@ -55,23 +49,13 @@ export default function ApplicationTrafficPage({ params }: { params: Promise<{ i
     (d) => d.provider === "cloudflare" && d.cloudAccountId && d.zoneId,
   );
 
-  const summaryQ = useAnalyticsSummary(projectId, range);
-  const seriesQ = useAnalyticsTimeseries(projectId, range);
-  const pagesQ = useAnalyticsPages(projectId, range);
-  const referrersQ = useAnalyticsReferrers(projectId, range);
-  const devicesQ = useAnalyticsDevices(projectId, range);
-  const geoQ = useAnalyticsGeo(projectId, range);
-
-  const summary = summaryQ.data;
-  const series = (seriesQ.data?.items ?? []) as { day: string; visitors: number; pageviews: number }[];
-  const pages = (pagesQ.data?.items ?? []) as { path: string; visitors: number; bounce?: string | number }[];
-  const referrers = (referrersQ.data?.items ?? []) as {
-    source: string;
-    visitors: number;
-    share?: string | number;
-  }[];
-  const devices = (devicesQ.data?.items ?? []) as { name: string; value: number }[];
-  const geo = (geoQ.data?.items ?? []) as { country: string; visitors: number }[];
+  const trafficQ = useRumTraffic(id, { from: `now-${range}` });
+  const t = trafficQ.data;
+  const series = t?.series ?? [];
+  const share = (n: number) => (t && t.sessions > 0 ? Math.round((n / t.sessions) * 100) : 0);
+  const devices = (t?.devices ?? []).map((d) => ({ name: d.type, value: share(d.sessions) }));
+  const geo = (t?.countries ?? []).slice(0, 8).map((c) => ({ country: c.country, sessions: c.sessions }));
+  const noData = !trafficQ.isLoading && !trafficQ.isError && (t?.pageViews ?? 0) === 0;
 
   const devicesTotal = devices.reduce((n, d) => n + d.value, 0);
   const crumbs = [workspace?.slug ?? "workspace", "apps", appQuery.data?.name ?? "application", "traffic"];
@@ -120,18 +104,23 @@ export default function ApplicationTrafficPage({ params }: { params: Promise<{ i
           host={edgeDomain.domain}
           crumbs={crumbs}
         />
-      ) : !projectId ? (
+      ) : noData ? (
         <Frame crumbs={crumbs}>
           <EmptyState
             icon={<BarChart2 />}
-            title="No traffic data"
-            description="This application is not connected to a repository, so no edge traffic is attributed to it."
+            title="No page views yet"
+            description="Traffic is counted by real-user monitoring. Add the rum.js snippet to this application's pages (the old page-view beacon also lands here)."
+            action={
+              <Link href={`/apps/${id}/rum/install`} className="text-xs text-foreground underline underline-offset-4">
+                Real users → Install
+              </Link>
+            }
           />
         </Frame>
       ) : (
-        <Frame crumbs={crumbs} right={<Meta parts={["origin", `last ${range}`]} />} bodyClassName="space-y-0 p-0 sm:p-0">
+        <Frame crumbs={crumbs} right={<Meta parts={["real users", `last ${range}`]} />} bodyClassName="space-y-0 p-0 sm:p-0">
           <FilterChips
-            options={(["7d", "30d", "90d"] as const).map((r) => ({ value: r, label: r }))}
+            options={(["7d", "30d"] as const).map((r) => ({ value: r, label: r }))}
             value={range}
             onChange={setRange}
           />
@@ -139,36 +128,28 @@ export default function ApplicationTrafficPage({ params }: { params: Promise<{ i
           <div className="space-y-3 p-3 sm:p-4">
             <KpiRow className="md:grid-cols-3">
               {[
-                { label: "Unique Visitors", value: summary?.visitors },
-                { label: "Total Pageviews", value: summary?.pageviews },
-                { label: "Bounce Rate", value: summary != null ? summary.bounce : undefined, unit: "%" },
+                { label: "Sessions", value: t?.sessions, unit: undefined },
+                { label: "Page views", value: t?.pageViews, unit: undefined },
+                { label: "Bounce rate", value: t?.bounce != null ? Math.round(t.bounce * 100) : undefined, unit: "%" },
               ].map((stat) => (
                 <KpiTile
                   key={stat.label}
                   status="neutral"
                   label={stat.label}
-                  value={
-                    summaryQ.isLoading
-                      ? "…"
-                      : stat.value != null
-                        ? typeof stat.value === "number"
-                          ? stat.value.toLocaleString()
-                          : stat.value
-                        : "—"
-                  }
-                  unit={!summaryQ.isLoading && stat.value != null ? stat.unit : undefined}
+                  value={trafficQ.isLoading ? "…" : stat.value != null ? stat.value.toLocaleString() : "—"}
+                  unit={!trafficQ.isLoading && stat.value != null ? stat.unit : undefined}
                 />
               ))}
             </KpiRow>
 
             <Panel
-              title={metric === "visitors" ? "Unique Visitors" : "Pageviews"}
+              title={metric === "sessions" ? "Sessions" : "Page views"}
               meta={
                 <FilterChips
                   className="border-b-0 p-0 sm:p-0"
                   options={[
-                    { value: "visitors" as const, label: "Visitors" },
-                    { value: "pageviews" as const, label: "Pageviews" },
+                    { value: "sessions" as const, label: "Sessions" },
+                    { value: "pageViews" as const, label: "Page views" },
                   ]}
                   value={metric}
                   onChange={setMetric}
@@ -176,13 +157,13 @@ export default function ApplicationTrafficPage({ params }: { params: Promise<{ i
               }
             >
               <QueryState
-                isLoading={seriesQ.isLoading}
-                isError={seriesQ.isError}
-                error={seriesQ.error}
+                isLoading={trafficQ.isLoading}
+                isError={trafficQ.isError}
+                error={trafficQ.error}
                 isEmpty={series.length === 0}
                 emptyIcon={BarChart2}
-                emptyTitle="No analytics yet"
-                onRetry={() => seriesQ.refetch()}
+                emptyTitle="No page views yet"
+                onRetry={() => trafficQ.refetch()}
               >
                 <div className="h-52">
                   <ResponsiveContainer width="100%" height="100%">
@@ -199,24 +180,24 @@ export default function ApplicationTrafficPage({ params }: { params: Promise<{ i
             </Panel>
 
             <div className="grid gap-3 lg:grid-cols-3">
-              <Panel title="Top Pages" meta="visitors · bounce">
+              <Panel title="Top pages" meta="page views · sessions">
                 <RankList
-                  rows={pages.map((p) => ({
+                  rows={(t?.pages ?? []).map((p) => ({
                     key: p.path,
                     name: p.path,
-                    value: p.visitors.toLocaleString(),
-                    extra: p.bounce != null ? (typeof p.bounce === "number" ? `${p.bounce}%` : p.bounce) : null,
+                    value: p.pageViews.toLocaleString(),
+                    extra: p.sessions.toLocaleString(),
                   }))}
                 />
               </Panel>
 
-              <Panel title="Referrers" meta="visitors · share">
+              <Panel title="Referrers" meta="sessions · share">
                 <RankList
-                  rows={referrers.map((r) => ({
-                    key: r.source,
-                    name: r.source,
-                    value: r.visitors.toLocaleString(),
-                    extra: r.share != null ? (typeof r.share === "number" ? `${r.share}%` : r.share) : null,
+                  rows={(t?.referrers ?? []).map((r) => ({
+                    key: r.host,
+                    name: r.host,
+                    value: r.sessions.toLocaleString(),
+                    extra: `${share(r.sessions)}%`,
                   }))}
                 />
               </Panel>
@@ -261,7 +242,7 @@ export default function ApplicationTrafficPage({ params }: { params: Promise<{ i
                   )}
                 </Panel>
 
-                <Panel title="By Country">
+                <Panel title="By country" meta="sessions">
                   {geo.length === 0 ? (
                     <NoData />
                   ) : (
@@ -271,7 +252,7 @@ export default function ApplicationTrafficPage({ params }: { params: Promise<{ i
                           <XAxis type="number" {...chartAxis} />
                           <YAxis type="category" dataKey="country" {...chartAxis} width={64} />
                           <Tooltip {...chartTooltip} />
-                          <Bar dataKey="visitors" radius={[0, 2, 2, 0]}>
+                          <Bar dataKey="sessions" radius={[0, 2, 2, 0]}>
                             {geo.map((g, idx) => (
                               <Cell key={g.country} fill={barFill(idx === 0)} />
                             ))}

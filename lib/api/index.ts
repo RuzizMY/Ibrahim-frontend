@@ -21,6 +21,7 @@ import { dashboards, dashboardTemplates } from "./endpoints/dashboards";
 import { observe } from "./endpoints/observe";
 import { alerts } from "./endpoints/alerts";
 import { calendar } from "./endpoints/calendar";
+import { rum, rumTraffic } from "./endpoints/rum";
 import { ci } from "./endpoints/ci";
 import { workflows } from "./endpoints/workflows";
 import { pipelines } from "./endpoints/pipelines";
@@ -73,6 +74,9 @@ export const api = {
   observe,
   alerts,
   calendar,
+  rum,
+  // docs/ANALYTICS.md R5 — the Traffic tab, read from RUM
+  rumTraffic,
   ci,
   workflows,
   pipelines,

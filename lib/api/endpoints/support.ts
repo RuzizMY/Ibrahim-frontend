@@ -428,7 +428,9 @@ export type LinkTargetType =
   | "pod"
   | "dashboard"
   /** a git commit — `targetId` is `<projectId>:<sha>`, matching the token in the text */
-  | "commit";
+  | "commit"
+  /** docs/ANALYTICS.md R3 — the real-user session a browser report was filed from; written by ingest only */
+  | "rum_session";
 
 export interface SupportCaseLink {
   id: string;
@@ -549,7 +551,7 @@ export interface CaseCorrelationReport {
 
 export interface TechnicalTimelineEntry {
   at: string;
-  kind: "case" | "evidence" | "log" | "trace" | "deployment" | "alert" | "commit" | "link" | "message";
+  kind: "case" | "evidence" | "log" | "trace" | "deployment" | "alert" | "commit" | "rum_session" | "link" | "message";
   title: string;
   detail: string;
   href: string | null;

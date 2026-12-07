@@ -203,8 +203,46 @@ export interface BackupAlertQuery {
   window?: string;
 }
 
+/**
+ * A rule over application deployments, counted from the deploy runner's own rows:
+ * `failed` (failed or unhealthy) and `rolled-back` inside `window`, `stuck` =
+ * still pending/in progress after `stuckMinutes`. No `appId` = every deployment.
+ */
+export type DeployAlertCheck = "failed" | "rolled-back" | "stuck";
+
+export interface DeployAlertQuery {
+  kind: "deploy";
+  check: DeployAlertCheck;
+  appId?: string;
+  environment?: "dev" | "staging" | "production";
+  window?: string;
+  stuckMinutes?: number;
+}
+
+/**
+ * docs/ANALYTICS.md R5 — a rule over one application's real users (`ibrahim-rum*`):
+ * `error-rate` = % of sessions that saw an error (needs `minSessions`), `errors` = error
+ * events, `vital-p75` = p75 of `vital` (ms; CLS unitless), `sessions-drop` = % fewer
+ * sessions than the window before. `window` ≤ 24h. A thin or empty window is "no answer".
+ */
+export type RumAlertCheck = "error-rate" | "errors" | "vital-p75" | "sessions-drop";
+export type RumAlertVital = "LCP" | "INP" | "CLS" | "FCP" | "TTFB";
+
+export interface RumAlertQuery {
+  kind: "rum";
+  check: RumAlertCheck;
+  appId: string;
+  env?: string;
+  version?: string;
+  vital?: RumAlertVital;
+  window?: string;
+  minSessions?: number;
+}
+
 export type AlertQuery =
   | CompositeAlertQuery
+  | DeployAlertQuery
+  | RumAlertQuery
   | BackupAlertQuery
   | LoadTestAlertQuery
   | CiAlertQuery

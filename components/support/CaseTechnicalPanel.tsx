@@ -19,6 +19,7 @@ import {
   Link2,
   ListTree,
   Loader2,
+  MonitorSmartphone,
   Radar,
   RefreshCw,
   Trash2,
@@ -52,6 +53,7 @@ const KIND_ICON: Record<string, typeof FileText> = {
   deployment: GitBranch,
   alert: BellRing,
   commit: GitCommitHorizontal,
+  rum_session: MonitorSmartphone,
   evidence: Radar,
   case: Activity,
 };
@@ -62,6 +64,7 @@ const KIND_LABEL: Record<string, string> = {
   deployment: "Deployment",
   alert: "Alert",
   commit: "Commit",
+  rum_session: "Real-user session",
   application: "Application",
   service: "Service",
   pod: "Pod",

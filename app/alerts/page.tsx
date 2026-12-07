@@ -133,6 +133,29 @@ function conditionLabel(c: AlertCondition | undefined, services: MonitoredServic
       ? `hours since last good backup ${OPERATOR_WORDS[c.operator]} ${c.threshold}`
       : `failed backup runs over ${q.window ?? "24h"} ${OPERATOR_WORDS[c.operator]} ${c.threshold}`;
   }
+  if (c.query.kind === "deploy") {
+    const q = c.query;
+    const scope = [q.environment, c.query.appId ? "one app" : null].filter(Boolean).join(" · ");
+    const what =
+      q.check === "stuck"
+        ? `deployments running > ${q.stuckMinutes ?? 30} min`
+        : `${q.check === "failed" ? "failed" : "rolled-back"} deployments over ${q.window ?? "1h"}`;
+    return `${what}${scope ? ` (${scope})` : ""} ${OPERATOR_WORDS[c.operator]} ${c.threshold}`;
+  }
+  if (c.query.kind === "rum") {
+    const q = c.query;
+    const what: Record<string, string> = {
+      "error-rate": "% of real-user sessions with an error",
+      errors: "real-user errors",
+      "vital-p75": `real-user ${q.vital ?? "LCP"} p75`,
+      "sessions-drop": "% drop in real-user sessions",
+    };
+    return `${what[q.check] ?? q.check} over ${q.window ?? "15m"}${q.env ? ` (${q.env})` : ""} ${OPERATOR_WORDS[c.operator]} ${c.threshold}`;
+  }
+  if (c.query.kind === "k8s") {
+    const q = c.query;
+    return `k8s ${q.check}${q.namespace ? ` in ${q.namespace}` : ""} ${OPERATOR_WORDS[c.operator]} ${c.threshold}`;
+  }
   if (c.query.kind === "ci") {
     const q = c.query;
     const what: Record<string, string> = {
@@ -348,6 +371,18 @@ export default function AlertsPage() {
     }
     if (ruleIsCi(rule)) {
       setEditing({ target: { ci: true }, rule });
+      return;
+    }
+    if (rule.condition?.query?.kind === "deploy") {
+      setEditing({ target: { deploy: true }, rule });
+      return;
+    }
+    if (rule.condition?.query?.kind === "rum") {
+      setEditing({ target: { rum: true }, rule });
+      return;
+    }
+    if (rule.condition?.query?.kind === "k8s") {
+      setEditing({ target: { k8s: true }, rule });
       return;
     }
     const telemetry = ruleTelemetryKind(rule);
