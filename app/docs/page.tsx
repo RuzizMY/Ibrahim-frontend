@@ -72,7 +72,10 @@ const TOC: TocGroup[] = [
     items: [
       { id: "logs-traces", title: "Logs, traces & events" },
       { id: "services", title: "Service monitoring" },
+      { id: "real-users", title: "Real users (RUM)" },
+      { id: "session-replay", title: "Session replay" },
       { id: "alerts", title: "Alerts & incidents" },
+      { id: "alerts-delivery", title: "Alerts for CI/CD & apps" },
       { id: "auto-fix", title: "Auto-Fix" },
     ],
   },
@@ -1468,6 +1471,120 @@ Interval        60s`,
               <Callout kind="tip">Every service metric can drive an alert rule — open the service and press <strong>New alert rule</strong>.</Callout>
             </DocSection>
 
+            <DocSection id="real-users" eyebrow="Observe" title="Real users — what visitors of your app experienced">
+              <p>
+                Real-user monitoring (RUM) answers an ops question: <em>is the app slow or broken for the people using it,
+                since which deploy, and which backend request caused it?</em> A small script (<code className="font-mono text-xs">rum.js</code>,
+                under 5 KB) in your pages sends page views, errors, Web Vitals and slow requests to Ibrahim. Open it from{" "}
+                <strong>App → Operate → Real users</strong>.
+              </p>
+              <Steps>
+                <Step title="Create a key">
+                  <strong>Real users → Install → Create key</strong>. List the origins your site is served from (for example{" "}
+                  <code className="font-mono text-xs">https://shop.example.com</code>). The key starts with{" "}
+                  <code className="font-mono text-xs">rum_</code>; it is public by design — it can only send data, only for this
+                  app, and only from those origins.
+                </Step>
+                <Step title="Paste the snippet">
+                  <p>Into every page&apos;s <code className="font-mono text-xs">&lt;head&gt;</code> — the Install page fills in your key and endpoint:</p>
+                  <CodeBlock
+                    lang="html"
+                    code={`<script src="https://<ibrahim>/rum/rum.js" defer
+  data-key="rum_…"
+  data-endpoint="https://<ingest host>"
+  data-env="production"
+  data-version="$IBRAHIM_SHA"></script>`}
+                  />
+                </Step>
+                <Step title="Stamp the version">
+                  Set <code className="font-mono text-xs">data-version</code> to the commit sha or release version you deploy.
+                  That is what draws deploy markers on the charts and tells you “users first ran it 4 min after the deploy”.
+                </Step>
+                <Step title="Open Overview">Sessions, error rate and Web Vitals p75 appear within a minute of the first visit.</Step>
+              </Steps>
+              <DefList
+                rows={[
+                  ["Overview", "Sessions, page views, share of sessions with an error, Web Vitals p75, deploy markers, slowest page loads."],
+                  ["Sessions", "Filter by has error, slow LCP, signed-in user, page or recorded. One session opens as a timeline of views, clicks, errors and slow requests."],
+                  ["Pages", "Views, time on page, errors and LCP / INP / CLS per page."],
+                  ["Errors", "Grouped by message, newest stack, and the session each one happened in."],
+                  ["Traffic", "The app’s Traffic tab — sessions, page views, bounce, referrers, devices, countries — now reads from RUM."],
+                ]}
+              />
+              <DocSubheading>Configure in code</DocSubheading>
+              <CodeBlock
+                lang="html"
+                code={`<script src="https://<ibrahim>/rum/rum.js"></script>
+<script>
+  Rum.init({
+    key: "rum_…",
+    endpoint: "https://<ingest host>",
+    env: "production",
+    version: "1.4.2",
+    sampleRate: 1,                          // share of sessions kept (whole sessions only)
+    traceOrigins: ["https://api.example.com"], // traceparent added to these requests only
+  });
+  Rum.identify(user.id);                    // after sign-in — support can find this person's sessions
+  Rum.track("checkout_submit", { plan: "pro" });
+</script>`}
+              />
+              <ul className="list-disc space-y-1 pl-5">
+                <li><strong>Clicks</strong> — add <code className="font-mono text-xs">data-rum-name=&quot;checkout&quot;</code> to an element to record clicks on it. Nothing else is recorded; button text never is.</li>
+                <li><strong>Backend trace</strong> — requests to <code className="font-mono text-xs">traceOrigins</code> carry a <code className="font-mono text-xs">traceparent</code> header, so a slow request links to its trace. Your API&apos;s CORS must allow that header.</li>
+                <li><strong>Page load → trace</strong> — have the server that renders the HTML send <code className="font-mono text-xs">Server-Timing: traceparent;desc=&quot;00-&lt;trace&gt;-&lt;span&gt;-01&quot;</code>. Overview → Slowest page loads then opens the backend trace in one click.</li>
+                <li><strong>Support</strong> — a report filed through the support widget carries the RUM session, so the case links to what the user did.</li>
+              </ul>
+              <DocSubheading>Privacy</DocSubheading>
+              <ul className="list-disc space-y-1 pl-5">
+                <li>No cookie, no <code className="font-mono text-xs">localStorage</code>, no cross-visit id. The session lives in <code className="font-mono text-xs">sessionStorage</code> and ends with the tab, after 30 minutes idle or 4 hours.</li>
+                <li>Query strings are dropped except <code className="font-mono text-xs">utm_*</code>; ids, emails and tokens in paths become <code className="font-mono text-xs">:id</code>; emails, JWTs and card numbers in text are replaced — in the browser and again on the server.</li>
+                <li>IP addresses are only used, truncated, for rate limiting and are never stored. Country comes from your CDN header when there is one.</li>
+                <li>Bots are counted, not stored. Data is kept 30 days.</li>
+              </ul>
+              <Callout kind="warning" title="Consent">
+                If your visitors must consent before analytics run (for example EU visitors), load <code className="font-mono text-xs">rum.js</code> only after they agree.
+              </Callout>
+              <Callout kind="note">
+                RUM is for ops and engineering. Funnels, retention, revenue and A/B tests are product analytics — use a dedicated tool for those.{" "}
+                <code className="font-mono text-xs">Rum.getSessionId()</code> lets that tool store our session id beside its own events.
+              </Callout>
+              <DocImage alt="Real users overview — sessions, errors, Web Vitals and deploy markers" file="rum-overview.png" />
+              <DocImage alt="One real-user session — timeline beside the replay" file="rum-session.png" />
+            </DocSection>
+
+            <DocSection id="session-replay" eyebrow="Observe" title="Session replay">
+              <p>
+                Replay shows what a user saw when something broke — the page, the clicks, the scroll — beside the session&apos;s
+                timeline, the two moving together. It is <strong>off by default</strong>, per application.
+              </p>
+              <Steps>
+                <Step title="Turn it on">
+                  <strong>Real users → Install → Session replay</strong> (admin). Needs object storage configured on the platform.
+                </Step>
+                <Step title="Choose how much to record">
+                  <strong>Full sessions</strong> — a share of all sessions (default 0%). <strong>On error</strong> — the rest keep the
+                  last 30–60 s in memory and upload it only if an error happens (default 10%). On-error gets you the minute before the failure without recording everyone.
+                </Step>
+                <Step title="Choose who may watch">Admins only by default, or editors too. Every viewing is audited.</Step>
+              </Steps>
+              <DefList
+                rows={[
+                  ["Masked by default", "All text and every input value is masked in the browser — it never leaves the device. Images, video, canvas and iframes show as empty boxes."],
+                  ["Unmask on purpose", <>Allow unmasking in settings, then mark regions with <code className="font-mono text-xs">data-rum-unmask</code>. Passwords, card fields and one-time codes are never unmasked.</>],
+                  ["Block a region", <>Add <code className="font-mono text-xs">data-rum-block</code> to show it as an empty box.</>],
+                  ["Opt a page out", <><code className="font-mono text-xs">data-replay=&quot;off&quot;</code> on the script tag. A page can only turn replay off, never on.</>],
+                  ["Limits", "A recording stops at 30 minutes or 20 MB; per app 2,000 recorded sessions and 5 GB a day. Recordings are kept 30 days."],
+                  ["Safe to watch", "The player runs the recording with scripts blocked and no network — a recorded page can never run code in Ibrahim."],
+                ]}
+              />
+              <CodeBlock
+                lang="html"
+                code={`<h1 data-rum-unmask>Order history</h1>   <!-- shown as written -->
+<div data-rum-block>…</div>                <!-- an empty box -->`}
+              />
+              <Callout kind="tip">In <strong>Sessions</strong>, filter <strong>Recorded</strong> to see only sessions with a replay. A missing piece of a recording shows as a gap on the scrubber, never filled in.</Callout>
+            </DocSection>
+
             <DocSection id="alerts" eyebrow="Observe" title="Alerts & incidents">
               <p><strong>Alerts → New alert rule</strong>, then pick what to watch:</p>
               <DefList
@@ -1478,6 +1595,11 @@ Interval        60s`,
                   ["Business metric", "A number from a dataset, e.g. orders per hour."],
                   ["Composite", "Fire when several other rules fire together."],
                   ["Performance test", "A test’s runs failing, or its latest p95, error rate or regression against the baseline."],
+                  ["CI health", "Builds failing, jobs turning broken or flaky, runners queueing, jobs getting slower."],
+                  ["Deployments", "A deploy failed, was rolled back, or is stuck."],
+                  ["Real users", "Visitors hitting errors, a Web Vital getting slow, traffic dropping."],
+                  ["Kubernetes", "Clusters unreachable, nodes not ready, crashlooping pods, unavailable replicas, expiring certificates."],
+                  ["Backups", "A host backup is overdue or failing."],
                 ]}
               />
               <ul className="list-disc space-y-1 pl-5">
@@ -1489,6 +1611,65 @@ Interval        60s`,
               </ul>
               <Callout kind="tip">In Logs or Traces, press <strong>Alert on this search</strong> to turn the current query into a rule.</Callout>
               <DocImage alt="New alert rule sheet" file="alert-rule.png" />
+            </DocSection>
+
+            <DocSection id="alerts-delivery" eyebrow="Observe" title="Alerts for CI/CD & applications">
+              <p>
+                Three rule kinds watch the path from commit to user: <strong>CI health</strong> (did it build),{" "}
+                <strong>Deployments</strong> (did it ship) and <strong>Real users</strong> (do people see it working). Each reads
+                the same rows its page draws from, so a rule never disagrees with the screen. Start from{" "}
+                <strong>Alerts → New alert rule</strong> and pick the kind.
+              </p>
+
+              <DocSubheading>CI health</DocSubheading>
+              <p>Scope to one pipeline or one job, or leave it open for every build; window from 1 hour to 14 days.</p>
+              <DefList
+                rows={[
+                  ["Success rate below", "Share of finished job executions that passed (canceled ones don’t count). Default < 90%."],
+                  ["Failed executions", "Jobs that ended in an error. A quiet window is a real 0. Default > 0."],
+                  ["Broken or flaky jobs", "Jobs whose health is broken, flaky, degraded or a possible flake — pick which. Default > 0."],
+                  ["p95 queue time", "How long builds waited for a runner. Default > 120 s."],
+                  ["Slower than before", "Median job duration against the window just before it. Default > 20%."],
+                ]}
+              />
+              <Callout kind="tip">On <strong>CI</strong>, open a job and press <strong>Alert on this job</strong> to start a broken-or-flaky rule for it.</Callout>
+
+              <DocSubheading>Deployments</DocSubheading>
+              <p>Scope to one application and/or one environment, or leave both open to watch every deploy.</p>
+              <DefList
+                rows={[
+                  ["A deployment failed", "Deploys that ended failed or unhealthy in the window (15 min – 24 h). Fires on the first one."],
+                  ["A deployment was rolled back", "Rollbacks in the window — by hand or automatic (canary, health check)."],
+                  ["A deployment is stuck", "Deploys still pending or in progress after N minutes (5 – 1440, default 30)."],
+                ]}
+              />
+              <p>Deploy rules are critical and checked every minute by default — a failed deploy is news at once.</p>
+
+              <DocSubheading>Real users</DocSubheading>
+              <p>
+                One rule watches one application. Optionally narrow by RUM environment or version (the values your snippet sends).
+                Windows are up to 24 hours.
+              </p>
+              <DefList
+                rows={[
+                  ["Sessions hitting an error", "Share of sessions that saw a JavaScript error, 0–100. Below the minimum sessions (default 20) the rule has no answer instead of reading 0%."],
+                  ["Errors", "JavaScript errors in the window. 0 is a real answer."],
+                  ["A Web Vital got slow", "p75 of LCP, INP, CLS, FCP or TTFB — the number Google’s thresholds use. Default LCP > 4000 ms."],
+                  ["Traffic dropped", "% fewer sessions than the window before (60 = 60% fewer). Write it as “> 50”, not “< -50”."],
+                ]}
+              />
+              <Callout kind="note">
+                “No answer” is not “fine”: a window too thin to judge, or a store that timed out, is reported as an evaluation
+                error on the rule rather than a quiet 0.
+              </Callout>
+
+              <DocSubheading>Real users in canary deploys</DocSubheading>
+              <p>
+                With canary analysis on, the real-user error rate and INP / LCP p75 of the new version are compared with the other versions
+                live in the same hold. Real users can only <strong>fail</strong> a canary step — a quiet site with too few
+                browsers on the canary is logged and the rollout continues.
+              </p>
+              <DocImage alt="New alert rule — CI health, Deployments and Real users" file="alert-rule-delivery.png" />
             </DocSection>
 
             <DocSection id="auto-fix" eyebrow="Observe" title="Auto-Fix">
@@ -2730,11 +2911,14 @@ tasks:
                   ["Incident", "A case opened when an alert fires, tracking the response."],
                   ["Load generator", "The machine or cluster namespace a performance test sends its load from."],
                   ["OTLP", "OpenTelemetry protocol — the standard way apps send logs, traces and metrics."],
+                  ["RUM", "Real-user monitoring — what visitors of your app experienced: page views, errors, Web Vitals, slow requests."],
                   ["Runtime", "How an app runs: container, script, static or managed."],
                   ["Semantic field", "A named, typed dataset column (dimension or metric) that charts use."],
+                  ["Session replay", "A masked recording of one real-user session, played beside its timeline."],
                   ["SLO", "Service level objective — a reliability target such as 99.9% success."],
                   ["Tracker", "An external work tool — Jira, Notion or ClickUp — a case can be linked to."],
                   ["Vault", "Encrypted server-side storage for secrets."],
+                  ["Web Vitals", "Google’s page-experience numbers: LCP (load), INP (responsiveness), CLS (layout shift), plus FCP and TTFB."],
                 ]}
               />
               <p className="pt-4 text-xs">
