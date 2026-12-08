@@ -787,7 +787,7 @@ export default function DocsPage() {
                 search tool and an on-call pager, you get all of them in one UI that shares the same workspace,
                 members, credentials and data.
               </p>
-              <DocImage alt="Ibrahim overview dashboard" src="/docs/overview.png" file="overview.png" caption="The overview dashboard you land on after signing in." />
+              <DocImage alt="Ibrahim overview dashboard" src="/docs/overview.webp" file="overview.webp" caption="The overview dashboard you land on after signing in." />
               <DefList
                 rows={[
                   ["CI / CD", "Pipelines, builds, test results, security scans — instead of GitHub Actions."],
@@ -871,7 +871,7 @@ ALLOW_REGISTRATION=1                   # 0 = invite-only`}
                     Open <Kbd>http://localhost:3003/register</Kbd>, create an account and a workspace. The first person
                     in a workspace is its owner.
                   </p>
-                  <DocImage alt="Register page" file="register.png" />
+                  <DocImage alt="Register page" src="/docs/register.webp" file="register.webp" />
                 </Step>
               </Steps>
             </DocSection>
@@ -898,7 +898,7 @@ ALLOW_REGISTRATION=1                   # 0 = invite-only`}
                   <p>Open the app’s <strong>Observability</strong> tab for logs and metrics, then add an alert rule.</p>
                 </Step>
               </Steps>
-              <DocImage alt="Checklist of first steps completed" file="first-steps.png" />
+              <DocImage alt="Checklist of first steps completed" file="first-steps.webp" />
             </DocSection>
 
             <DocSection id="core-concepts" eyebrow="Start here" title="Core concepts">
@@ -915,7 +915,7 @@ ALLOW_REGISTRATION=1                   # 0 = invite-only`}
                   ["Monitored service", "Anything Ibrahim watches for uptime, errors and latency — with an SLO and alert rules."],
                 ]}
               />
-              <DocImage alt="Diagram: workspace → applications → environments → releases" file="concepts-diagram.png" />
+              <DocImage alt="Diagram: workspace → applications → environments → releases" file="concepts-diagram.webp" />
             </DocSection>
 
             <DocSection id="navigating" eyebrow="Start here" title="Finding your way around">
@@ -925,7 +925,7 @@ ALLOW_REGISTRATION=1                   # 0 = invite-only`}
                 <li><strong>Top bar</strong> — workspace switcher, search and your account.</li>
                 <li><strong>Detail drawer (right)</strong> — opens when you click a row for more detail. Press <Kbd>Esc</Kbd> to close.</li>
               </ul>
-              <DocImage alt="Annotated app layout: sidebar, top bar, detail drawer" file="layout-annotated.png" />
+              <DocImage alt="Annotated app layout: sidebar, top bar, detail drawer" file="layout-annotated.webp" />
               <Callout kind="tip">Look for <strong>Explain this</strong> buttons on apps, alerts, traces and clusters — they open the AI assistant already focused on what you are looking at.</Callout>
             </DocSection>
 
@@ -949,7 +949,7 @@ ALLOW_REGISTRATION=1                   # 0 = invite-only`}
                 <strong>Settings → API Tokens</strong> creates scoped tokens for scripts and CI. A token is shown once —
                 copy it immediately. Give each token only the scopes it needs.
               </p>
-              <DocImage alt="Settings → Members tab" file="settings-members.png" />
+              <DocImage alt="Settings → Members tab" src="/docs/settings-members.webp" file="settings-members.webp" />
             </DocSection>
 
             <DocSection id="install-agent" eyebrow="Set up" title="Install a Fleet Agent">
@@ -964,7 +964,7 @@ ALLOW_REGISTRATION=1                   # 0 = invite-only`}
                   <Callout kind="note" title="Which token?">
                     <Kbd>ibrjoin_…</Kbd> enrolls <strong>one</strong> host. <Kbd>ibrfleet_…</Kbd> enrolls many — always use a fleet token for Kubernetes.
                   </Callout>
-                  <DocImage alt="Add data wizard — choose platform" file="add-data-wizard.png" />
+                  <DocImage alt="Add data wizard — choose platform" src="/docs/add-data-wizard.webp" file="add-data-wizard.webp" />
                 </Step>
                 <Step title="Run the install on your host">
                   <p className="font-medium text-foreground">Linux or macOS — one command</p>
@@ -1017,7 +1017,7 @@ ALLOW_REGISTRATION=1                   # 0 = invite-only`}
                 </Step>
                 <Step title="Confirm it is online">
                   <p>The host appears in <strong>Fleet Agents</strong> as <StatusPill status="ok">online</StatusPill> and the wizard moves on to “telemetry arriving”.</p>
-                  <DocImage alt="Fleet Agents list with a new online node" src="/docs/fleet-online.png" file="fleet-online.png" />
+                  <DocImage alt="Fleet Agents list with a new online node" src="/docs/fleet-online.webp" file="fleet-online.webp" />
                 </Step>
               </Steps>
               <Callout kind="tip" title="No agent possible?">
@@ -1051,8 +1051,8 @@ ALLOW_REGISTRATION=1                   # 0 = invite-only`}
                   channels, workflow tasks and support channels — you never enter the credentials twice.
                 </Step>
               </Steps>
-              <DocImage alt="Data Sources list with connection status" src="/docs/data-sources-list.png" file="data-sources-list.png" />
-              <DocImage alt="New connection form with Test button" file="connection-form.png" />
+              <DocImage alt="Data Sources list with connection status" src="/docs/data-sources-list.webp" file="data-sources-list.webp" />
+              <DocImage alt="New connection form with Test button" src="/docs/connection-form.webp" file="connection-form.webp" />
               <Callout kind="note" title="Deleting a connection that is in use">
                 Ibrahim refuses to delete a connection that a dataset, alert channel or support channel still depends on,
                 and names what is using it.
@@ -1083,8 +1083,8 @@ ORDER BY 1;`}
                 Console queries run in a <strong>read-only</strong> transaction with a row limit and a statement timeout,
                 so exploring a production database cannot change or lock it.
               </Callout>
-              <DocImage alt="SQL Console with saved scripts rail" src="/docs/sql-console.png" file="sql-console.png" />
-              <DocImage alt="Elasticsearch Discover" file="es-discover.png" />
+              <DocImage alt="SQL Console with saved scripts rail" src="/docs/sql-console.webp" file="sql-console.webp" />
+              <DocImage alt="Elasticsearch Discover" src="/docs/es-discover.webp" file="es-discover.webp" />
             </DocSection>
 
             {/* ─── Ship ───────────────────────────────────────────────── */}
@@ -1108,14 +1108,14 @@ ORDER BY 1;`}
               <Callout kind="warning" title="Fleet agent targets need an approval">
                 Deploys on an agent host run as an approved script. An admin who did not create the service approves it once in <strong>the app’s Settings → Environment tab</strong>. Editing the script revokes the approval.
               </Callout>
-              <DocImage alt="New deploy target dialog" file="deploy-target-new.png" />
+              <DocImage alt="New deploy target dialog" src="/docs/deploy-target-new.webp" file="deploy-target-new.webp" />
             </DocSection>
 
             <DocSection id="deploy-app" eyebrow="Ship" title="Deploy an application">
               <Steps>
                 <Step title="Start the wizard">
                   <p><strong>My Apps → New application</strong>, then choose a repository from your git connection.</p>
-                  <DocImage alt="New application — pick a repository" file="app-new-repo.png" />
+                  <DocImage alt="New application — pick a repository" src="/docs/app-new-repo.webp" file="app-new-repo.webp" />
                 </Step>
                 <Step title="Review what was detected">
                   <p>
@@ -1129,7 +1129,7 @@ ORDER BY 1;`}
                       ["Static", "Built files served as a static site."],
                     ]}
                   />
-                  <DocImage alt="New application — detected settings as sentences" file="app-new-review.png" />
+                  <DocImage alt="New application — detected settings as sentences" src="/docs/app-new-review.webp" file="app-new-review.webp" />
                   <p>
                     <strong>Monorepo?</strong> The folder line lists the real packages of a pnpm, npm / yarn, turbo, nx
                     or lerna workspace — or the top-level folders of a repository that simply keeps{" "}
@@ -1139,7 +1139,7 @@ ORDER BY 1;`}
                 </Step>
                 <Step title="Create & deploy">
                   <p>The first build starts immediately. The app page shows a live timeline: build → release → deploy → healthy.</p>
-                  <DocImage alt="Application overview with live deploy timeline" file="app-deploy-timeline.png" />
+                  <DocImage alt="Application overview with live deploy timeline" src="/docs/app-deploy-timeline.webp" file="app-deploy-timeline.webp" />
                 </Step>
               </Steps>
               <Callout title="When a deploy fails">
@@ -1173,8 +1173,8 @@ ORDER BY 1;`}
                 <strong>Pipeline → Builds</strong> lists every run with logs, artifacts, test results and security findings.
                 You can dispatch, cancel or retry a build there.
               </p>
-              <DocImage alt="Pipeline canvas with jobs and steps" file="pipeline-canvas.png" />
-              <DocImage alt="Build detail with test results and security card" file="build-detail.png" />
+              <DocImage alt="Pipeline canvas with jobs and steps" src="/docs/pipeline-canvas.webp" file="pipeline-canvas.webp" />
+              <DocImage alt="Build detail with test results and security card" src="/docs/build-detail.webp" file="build-detail.webp" />
             </DocSection>
 
             <DocSection id="releases" eyebrow="Ship" title="Releases, promotion & rollback">
@@ -1188,7 +1188,7 @@ ORDER BY 1;`}
                 <li><strong>Revoke</strong> — block a bad release from being deployed again. Anything already running is untouched.</li>
                 <li><strong>Canary</strong> — on Kubernetes, shift a percentage of traffic and roll back automatically if error rate or latency get worse.</li>
               </ul>
-              <DocImage alt="Deployments tab — releases list with Promote and Rollback" file="releases.png" />
+              <DocImage alt="Deployments tab — releases list with Promote and Rollback" src="/docs/releases.webp" file="releases.webp" />
             </DocSection>
 
             <DocSection id="domains-scaling" eyebrow="Ship" title="Domains, env vars & scaling">
@@ -1198,7 +1198,7 @@ ORDER BY 1;`}
               <p><strong>App → Domains</strong>. Add a domain, point DNS as shown, and Ibrahim checks it and issues SSL. With Cloudflare connected you also see edge traffic and can purge cache for that host.</p>
               <DocSubheading>Scaling</DocSubheading>
               <p><strong>App → Settings → Scaling</strong>. Set a fixed instance count or autoscaling limits.</p>
-              <DocImage alt="Domains tab with DNS check and certificate status" file="app-domains.png" />
+              <DocImage alt="Domains tab with DNS check and certificate status" src="/docs/app-domains.webp" file="app-domains.webp" />
             </DocSection>
 
             {/* ─── Observe ────────────────────────────────────────────── */}
@@ -1243,7 +1243,7 @@ ORDER BY 1;`}
                   When it ends you get a verdict per pass rule and the failed checks by name.
                 </Step>
               </Steps>
-              <DocImage alt="Performance run — live charts and verdict" file="performance-run.png" />
+              <DocImage alt="Performance run — live charts and verdict" src="/docs/performance-run.webp" file="performance-run.webp" />
               <DocSubheading>See what the load did to the system</DocSubheading>
               <p>
                 <strong>What to watch</strong> on a test names an application, a host or a monitored service. The run page
@@ -1290,8 +1290,8 @@ ORDER BY 1;`}
                 then pick your stack.
               </p>
               <OtelExamples />
-              <DocImage alt="Logs explorer with histogram and facets" src="/docs/logs-explorer.png" file="logs-explorer.png" />
-              <DocImage alt="Trace waterfall" file="trace-waterfall.png" />
+              <DocImage alt="Logs explorer with histogram and facets" src="/docs/logs-explorer.webp" file="logs-explorer.webp" />
+              <DocImage alt="Trace waterfall" src="/docs/trace-waterfall.webp" file="trace-waterfall.webp" />
             </DocSection>
 
             <DocSection id="services" eyebrow="Observe" title="Service monitoring — Prometheus, PromQL & probes">
@@ -1466,8 +1466,8 @@ Interval        60s`,
                   },
                 ]}
               />
-              <DocImage alt="New service — template and collection type" file="service-new.png" />
-              <DocImage alt="Service detail with SLO, uptime and panels" file="service-slo.png" />
+              <DocImage alt="New service — template and collection type" src="/docs/service-new.webp" file="service-new.webp" />
+              <DocImage alt="Service detail with SLO, uptime and panels" src="/docs/service-slo.webp" file="service-slo.webp" />
               <Callout kind="tip">Every service metric can drive an alert rule — open the service and press <strong>New alert rule</strong>.</Callout>
             </DocSection>
 
@@ -1548,8 +1548,8 @@ Interval        60s`,
                 RUM is for ops and engineering. Funnels, retention, revenue and A/B tests are product analytics — use a dedicated tool for those.{" "}
                 <code className="font-mono text-xs">Rum.getSessionId()</code> lets that tool store our session id beside its own events.
               </Callout>
-              <DocImage alt="Real users overview — sessions, errors, Web Vitals and deploy markers" file="rum-overview.png" />
-              <DocImage alt="One real-user session — timeline beside the replay" file="rum-session.png" />
+              <DocImage alt="Real users overview — sessions, errors, Web Vitals and deploy markers" file="rum-overview.webp" />
+              <DocImage alt="One real-user session — timeline beside the replay" file="rum-session.webp" />
             </DocSection>
 
             <DocSection id="session-replay" eyebrow="Observe" title="Session replay">
@@ -1610,7 +1610,7 @@ Interval        60s`,
                 <li>From the alert table you can <strong>acknowledge</strong> or <strong>silence</strong> a firing alert.</li>
               </ul>
               <Callout kind="tip">In Logs or Traces, press <strong>Alert on this search</strong> to turn the current query into a rule.</Callout>
-              <DocImage alt="New alert rule sheet" file="alert-rule.png" />
+              <DocImage alt="New alert rule sheet" src="/docs/alert-rule.webp" file="alert-rule.webp" />
             </DocSection>
 
             <DocSection id="alerts-delivery" eyebrow="Observe" title="Alerts for CI/CD & applications">
@@ -1669,7 +1669,7 @@ Interval        60s`,
                 live in the same hold. Real users can only <strong>fail</strong> a canary step — a quiet site with too few
                 browsers on the canary is logged and the rollout continues.
               </p>
-              <DocImage alt="New alert rule — CI health, Deployments and Real users" file="alert-rule-delivery.png" />
+              <DocImage alt="New alert rule — CI health, Deployments and Real users" src="/docs/alert-rule-delivery.webp" file="alert-rule-delivery.webp" />
             </DocSection>
 
             <DocSection id="auto-fix" eyebrow="Observe" title="Auto-Fix">
@@ -1682,7 +1682,7 @@ Interval        60s`,
                 <li><strong>Maintenance windows</strong> — pause automation during planned work.</li>
                 <li><strong>Kill switch</strong> — stops all automation in the workspace immediately.</li>
               </ul>
-              <DocImage alt="Auto-Fix policies and execution log" file="auto-fix.png" />
+              <DocImage alt="Auto-Fix policies and execution log" src="/docs/auto-fix.webp" file="auto-fix.webp" />
             </DocSection>
 
             {/* ─── Automate ───────────────────────────────────────────── */}
@@ -1711,8 +1711,8 @@ Interval        60s`,
                   ["Ops automation", "React to an alert or a support case: gather context, notify, open a ticket."],
                 ]}
               />
-              <DocImage alt="Workflow builder canvas" file="workflow-builder.png" />
-              <DocImage alt="Workflow run detail with Gantt" file="workflow-run.png" />
+              <DocImage alt="Workflow builder canvas" src="/docs/workflow-builder.webp" file="workflow-builder.webp" />
+              <DocImage alt="Workflow run detail with Gantt" file="workflow-run.webp" />
             </DocSection>
 
             <DocSection id="state-machines" eyebrow="Automate" title="State machines">
@@ -1720,7 +1720,7 @@ Interval        60s`,
                 Model long-lived processes — an order, an approval, an onboarding — as states and transitions. Define the
                 machine visually, then create instances and move them through it via the API or workflows.
               </p>
-              <DocImage alt="State machine editor" file="state-machine.png" />
+              <DocImage alt="State machine editor" src="/docs/state-machine.webp" file="state-machine.webp" />
             </DocSection>
 
             {/* ─── Analyze ────────────────────────────────────────────── */}
@@ -1735,7 +1735,7 @@ Interval        60s`,
                 Press <strong>Preview</strong> and the columns are detected for you. In <strong>Fields</strong>, rename
                 them, mark metrics, add calculated fields and join other datasets — even from a different source.
               </p>
-              <DocImage alt="Dataset editor — fields and preview" file="dataset-fields.png" />
+              <DocImage alt="Dataset editor — fields and preview" src="/docs/dataset-fields.webp" file="dataset-fields.webp" />
             </DocSection>
 
             <DocSection id="visualizations" eyebrow="Analyze" title="Visualizations">
@@ -1760,8 +1760,8 @@ Interval        60s`,
                   ["Layout", "Text · Image · Divider · Embed (another https page)"],
                 ]}
               />
-              <DocImage alt="Visualization builder — data, form and fields" file="viz-builder.png" />
-              <DocImage alt="Visualization gallery" src="/docs/viz-gallery.png" file="viz-gallery.png" />
+              <DocImage alt="Visualization builder — data, form and fields" src="/docs/viz-builder.webp" file="viz-builder.webp" />
+              <DocImage alt="Visualization gallery" src="/docs/viz-gallery.webp" file="viz-gallery.webp" />
             </DocSection>
 
             <DocSection id="dashboards" eyebrow="Analyze" title="Dashboards">
@@ -1776,7 +1776,7 @@ Interval        60s`,
                 <Step title="Add filters and pages">A filter bar, click-to-filter between charts, drill-down and multiple pages.</Step>
               </Steps>
               <Callout kind="tip">Want a dashboard as your home screen? On the dashboard card choose <strong>Set as first page</strong>.</Callout>
-              <DocImage alt="Dashboard studio in edit mode" file="dashboard-studio.png" />
+              <DocImage alt="Dashboard studio in edit mode" src="/docs/dashboard-studio.webp" file="dashboard-studio.webp" />
             </DocSection>
 
             <DocSection id="sharing" eyebrow="Analyze" title="Sharing, embedding & access">
@@ -1792,7 +1792,7 @@ Interval        60s`,
                 <strong>Dataset → Access</strong> adds row filters and hides sensitive columns per role, user or embed —
                 e.g. each customer sees only their own rows.
               </p>
-              <DocImage alt="Share dialog — People, Public link, Embed" file="dashboard-share.png" />
+              <DocImage alt="Share dialog — People, Public link, Embed" src="/docs/dashboard-share.webp" file="dashboard-share.webp" />
             </DocSection>
 
             {/* ─── Machine learning ───────────────────────────────────── */}
@@ -1819,8 +1819,8 @@ Interval        60s`,
                 Press <strong>Monitor this model</strong> to create a monitored service with its request count, error rate and
                 latency — then add SLOs and alerts.
               </Callout>
-              <DocImage alt="Model Registry list with stages" src="/docs/models-list.png" file="models-list.png" />
-              <DocImage alt="New model — choose a source" file="models-new.png" />
+              <DocImage alt="Model Registry list with stages" src="/docs/models-list.webp" file="models-list.webp" />
+              <DocImage alt="New model — choose a source" src="/docs/models-new.webp" file="models-new.webp" />
             </DocSection>
 
             <DocSection id="feature-store" eyebrow="Machine learning" title="Feature extraction & Feature Store">
@@ -1847,7 +1847,7 @@ WHERE created_at > now() - interval '90 days'
 GROUP BY customer_id;`}
               />
               <Callout kind="note">The Feature Store is a catalog of feature sets and their lineage. Online feature serving is not part of it yet.</Callout>
-              <DocImage alt="Feature Store — candidate feature sets" file="feature-store.png" />
+              <DocImage alt="Feature Store — candidate feature sets" src="/docs/feature-store.webp" file="feature-store.webp" />
             </DocSection>
 
             <DocSection id="experiments-training" eyebrow="Machine learning" title="Experiments & Training Jobs">
@@ -1865,8 +1865,8 @@ GROUP BY customer_id;`}
                 A typical pipeline: <strong>extract features</strong> → <strong>train</strong> (container task) →{" "}
                 <strong>evaluate</strong> → <strong>register a new model version</strong> with its metrics and the run id.
               </p>
-              <DocImage alt="Training Jobs — workflow-backed jobs and lineage" file="training-jobs.png" />
-              <DocImage alt="Experiments — runs and linked models" file="experiments.png" />
+              <DocImage alt="Training Jobs — workflow-backed jobs and lineage" src="/docs/training-jobs.webp" file="training-jobs.webp" />
+              <DocImage alt="Experiments — runs and linked models" src="/docs/experiments.webp" file="experiments.webp" />
             </DocSection>
 
             {/* ─── Infrastructure ─────────────────────────────────────── */}
@@ -1881,7 +1881,7 @@ GROUP BY customer_id;`}
                 ]}
               />
               <p><strong>Fleet Agents → Updates</strong> upgrades agents in stages with automatic rollback if a new version misbehaves.</p>
-              <DocImage alt="Node drawer — Overview workload" file="node-workload.png" />
+              <DocImage alt="Node drawer — Overview workload" src="/docs/node-workload.webp" file="node-workload.webp" />
             </DocSection>
 
             <DocSection id="kubernetes" eyebrow="Infrastructure" title="Kubernetes">
@@ -1889,7 +1889,7 @@ GROUP BY customer_id;`}
                 <strong>Kubernetes → Connect</strong> with a kubeconfig. Browse workloads across clusters, compare them,
                 search every cluster at once, run operations (scale, restart), manage access and open a pod shell.
               </p>
-              <DocImage alt="Cluster detail — resources" file="k8s-cluster.png" />
+              <DocImage alt="Cluster detail — resources" src="/docs/k8s-cluster.webp" file="k8s-cluster.webp" />
               <DocSubheading>Get a cluster ready</DocSubheading>
               <p>
                 <strong>Overview → Setup</strong> is a checklist — namespace, ingress controller (Traefik), HTTPS, image pull
@@ -1933,7 +1933,7 @@ GROUP BY customer_id;`}
                 previous period, and see credits, commitments and anomalies.
               </p>
               <p><strong>Analyze this bill</strong> asks the AI for a written explanation — it only cites services and resources that really exist on your bill.</p>
-              <DocImage alt="Cloud cost breakdown" file="cloud-cost.png" />
+              <DocImage alt="Cloud cost breakdown" src="/docs/cloud-cost.webp" file="cloud-cost.webp" />
             </DocSection>
 
             <DocSection id="cloudflare" eyebrow="Infrastructure" title="Cloudflare">
@@ -1942,7 +1942,7 @@ GROUP BY customer_id;`}
                 cache and settings, analytics, threats and firewall rules. Risky changes (a catch-all block, purge
                 everything) always ask for confirmation.
               </p>
-              <DocImage alt="Cloudflare zone — Analytics tab" file="cloudflare-zone.png" />
+              <DocImage alt="Cloudflare zone — Analytics tab" src="/docs/cloudflare-zone.webp" file="cloudflare-zone.webp" />
             </DocSection>
 
             {/* ─── APIs ───────────────────────────────────────────────── */}
@@ -1960,8 +1960,8 @@ GROUP BY customer_id;`}
                   ["Add to collection", "Save one operation, or the whole API, into the API Client."],
                 ]}
               />
-              <DocImage alt="API Catalog list" src="/docs/api-catalog.png" file="api-catalog.png" />
-              <DocImage alt="API detail — endpoints and Try it" file="api-catalog-try-it.png" />
+              <DocImage alt="API Catalog list" src="/docs/api-catalog.webp" file="api-catalog.webp" />
+              <DocImage alt="API detail — endpoints and Try it" src="/docs/api-catalog-try-it.webp" file="api-catalog-try-it.webp" />
             </DocSection>
 
             <DocSection id="api-client" eyebrow="APIs" title="API Client">
@@ -1973,7 +1973,7 @@ GROUP BY customer_id;`}
                 <li><strong>Send from browser or server</strong> — use the server when the target blocks browsers with CORS.</li>
                 <li><strong>Import Postman</strong> — from the <strong>+</strong> menu beside API in the sidebar.</li>
               </ul>
-              <DocImage alt="API Client with request and response" src="/docs/api-client.png" file="api-client.png" />
+              <DocImage alt="API Client with request and response" src="/docs/api-client.webp" file="api-client.webp" />
               <Callout>
                 Sending from the server to a private or local host? Allow it first in <strong>Settings → Server Egress</strong>.
               </Callout>
@@ -1991,7 +1991,7 @@ GROUP BY customer_id;`}
                 data variables. Run one after another or with a concurrency pool for a quick load test, add a delay, and
                 stop on the first failure.
               </p>
-              <DocImage alt="Endpoint Runner results per iteration" file="api-runner.png" />
+              <DocImage alt="Endpoint Runner results per iteration" src="/docs/api-runner.webp" file="api-runner.webp" />
             </DocSection>
 
             <DocSection id="mock-servers" eyebrow="APIs" title="Mock servers & SQL endpoints">
@@ -2028,8 +2028,8 @@ WHERE country = {{country}}
 ORDER BY created_at DESC
 LIMIT 50;`}
               />
-              <DocImage alt="Mock server route editor" file="mock-route.png" />
-              <DocImage alt="SQL endpoint editor — connection, query, auth, cache" file="sql-endpoint.png" />
+              <DocImage alt="Mock server route editor" src="/docs/mock-route.webp" file="mock-route.webp" />
+              <DocImage alt="SQL endpoint editor — connection, query, auth, cache" src="/docs/sql-endpoint.webp" file="sql-endpoint.webp" />
             </DocSection>
 
             {/* ─── More tools ─────────────────────────────────────────── */}
@@ -2060,7 +2060,7 @@ LIMIT 50;`}
                 person approves — acknowledge or silence an alert, retry a build or a workflow task, create a tracker record.
                 Rolling back a deployment or running an Auto-Fix policy needs an admin’s approval.
               </Callout>
-              <DocImage alt="Assistant conversation with tool calls" file="assistant.png" />
+              <DocImage alt="Assistant conversation with tool calls" src="/docs/assistant.webp" file="assistant.webp" />
             </DocSection>
 
             <DocSection id="mcp-connections" eyebrow="More tools" title="Connect agents with MCP">
@@ -2275,7 +2275,7 @@ gemini mcp list`,
                 apps and become <strong>cases</strong>. Agents answer them, AI helps triage and investigate, workflows automate
                 the routine, and every case can be tied to the deploy, alert, trace or commit behind it.
               </p>
-              <DocImage alt="Support overview — open cases, SLA and channels" src="/docs/support-overview.png" file="support-overview.png" />
+              <DocImage alt="Support overview — open cases, SLA and channels" src="/docs/support-overview.webp" file="support-overview.webp" />
               <DefList
                 rows={[
                   ["Case", "One customer problem, numbered SUP-1, SUP-2… with a conversation, internal notes, tasks, links and a timeline that cannot be edited."],
@@ -2292,7 +2292,7 @@ gemini mcp list`,
                 default. Each case gets due times when it opens, the first reply stops the first-response clock, and a breach
                 is recorded once — which can trigger a workflow.
               </p>
-              <DocImage alt="SLA policy editor with targets per priority" file="support-sla.png" />
+              <DocImage alt="SLA policy editor with targets per priority" src="/docs/support-sla.webp" file="support-sla.webp" />
             </DocSection>
 
             <DocSection id="support-widget" eyebrow="Support desk" title="Embed the widget on your website">
@@ -2450,8 +2450,8 @@ export function SupportWidget({ user }: { user?: { id: string; email: string; na
                 Authorization headers, cookies, bearer and JWT-like tokens, credential query parameters and card-number-shaped
                 digits are removed in the browser before anything is sent — and removed again on the server.
               </Callout>
-              <DocImage alt="Widget open on a website — description and screenshot checkbox" file="support-widget.png" />
-              <DocImage alt="Case detail — Technical evidence with console and network" file="support-evidence.png" />
+              <DocImage alt="Widget open on a website — description and screenshot checkbox" src="/docs/support-widget.webp" file="support-widget.webp" />
+              <DocImage alt="Case detail — Technical evidence with console and network" src="/docs/support-evidence.webp" file="support-evidence.webp" />
             </DocSection>
 
             <DocSection id="support-channels" eyebrow="Support desk" title="Channels — email, Telegram, Slack, WhatsApp, Teams">
@@ -2481,11 +2481,11 @@ export function SupportWidget({ user }: { user?: { id: string; email: string; na
                 signatures</em> in <strong>Support → Settings</strong> so forged messages are refused.
               </Callout>
               <p>A message on a closed case opens a fresh case instead of reopening an old conversation.</p>
-              <DocImage alt="Support channels — webhook URL, signed badge, test" file="support-channels.png" />
+              <DocImage alt="Support channels — webhook URL, signed badge, test" src="/docs/support-channels.webp" file="support-channels.webp" />
             </DocSection>
 
             <DocSection id="support-cases" eyebrow="Support desk" title="Working a case — replies, internal notes & commits">
-              <DocImage alt="Case detail — conversation, composer and side panels" file="support-case.png" />
+              <DocImage alt="Case detail — conversation, composer and side panels" src="/docs/support-case.webp" file="support-case.webp" />
               <DocSubheading>Reply or internal note</DocSubheading>
               <p>
                 The composer has two modes. <strong>Reply</strong> sends to the customer through the case’s channel.{" "}
@@ -2507,7 +2507,7 @@ export function SupportWidget({ user }: { user?: { id: string; email: string; na
                   <CodeBlock lang="text" code={`Root cause is the rounding change in  ⎇ a1b2c3d fix: round totals to 2dp\nRolled back in v1.8.2 — customer confirmed checkout works.`} />
                 </Step>
               </Steps>
-              <DocImage alt="Commit picker opened with / in an internal note" file="support-commit-picker.png" />
+              <DocImage alt="Commit picker opened with / in an internal note" src="/docs/support-commit-picker.webp" file="support-commit-picker.webp" />
               <Callout kind="note" title="Commits stay internal">
                 A reply to the customer that contains a commit reference is refused, and commit references are stripped from
                 anything the portal or an AI knowledge draft can show a customer.
@@ -2566,7 +2566,7 @@ export function SupportWidget({ user }: { user?: { id: string; email: string; na
                 root cause is left for a person to write. Publishing again updates the same page and keeps anything people
                 added to it.
               </p>
-              <DocImage alt="Case Trackers card with linked Jira issue" file="support-trackers.png" />
+              <DocImage alt="Case Trackers card with linked Jira issue" src="/docs/support-trackers.webp" file="support-trackers.webp" />
             </DocSection>
 
             <DocSection id="support-ai" eyebrow="Support desk" title="AI triage, summary & investigation">
@@ -2584,7 +2584,7 @@ export function SupportWidget({ user }: { user?: { id: string; email: string; na
                   ["Draft knowledge", "Turns a resolved case into a knowledge-base article you can edit and publish."],
                 ]}
               />
-              <DocImage alt="AI analysis panel — triage with Apply" file="support-ai-triage.png" />
+              <DocImage alt="AI analysis panel — triage with Apply" src="/docs/support-ai-triage.webp" file="support-ai-triage.webp" />
 
               <DocSubheading id="support-correlation">Technical correlation</DocSubheading>
               <p>
@@ -2600,7 +2600,7 @@ export function SupportWidget({ user }: { user?: { id: string; email: string; na
                 Each candidate shows its signals and a confidence — it is a lead, not a verdict. <strong>Link</strong> saves a
                 snapshot, and the merged technical timeline puts customer messages and system events on one line.
               </p>
-              <DocImage alt="Technical correlation — deploy, alert and trace candidates" file="support-correlation.png" />
+              <DocImage alt="Technical correlation — deploy, alert and trace candidates" src="/docs/support-correlation.webp" file="support-correlation.webp" />
             </DocSection>
 
             <DocSection id="support-answers" eyebrow="Support desk" title="Answering customer questions">
@@ -2801,8 +2801,8 @@ tasks:
                 Prefer a ready-made graph? <strong>Workflows → New → “Classify with a model, then route”</strong> classifies each
                 inbound message and pages on-call for security or urgent ones.
               </p>
-              <DocImage alt="Workflow builder — support trigger and support actions" file="support-workflow.png" />
-              <DocImage alt="Case Automation card — runs and Run workflow" file="support-automation-card.png" />
+              <DocImage alt="Workflow builder — support trigger and support actions" src="/docs/support-workflow.webp" file="support-workflow.webp" />
+              <DocImage alt="Case Automation card — runs and Run workflow" src="/docs/support-automation-card.webp" file="support-automation-card.webp" />
             </DocSection>
 
             <DocSection id="support-portal" eyebrow="Support desk" title="Customer portal & settings">
@@ -2818,7 +2818,7 @@ tasks:
                 <li>search published knowledge articles.</li>
               </ul>
               <p>Internal notes, commit references and anything not marked customer-safe are never shown.</p>
-              <DocImage alt="Customer portal — case list and knowledge search" file="support-portal.png" />
+              <DocImage alt="Customer portal — case list and knowledge search" file="support-portal.webp" />
               <DocSubheading>Support settings</DocSubheading>
               <DefList
                 rows={[

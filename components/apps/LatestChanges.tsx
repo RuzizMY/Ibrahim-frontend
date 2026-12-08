@@ -24,8 +24,8 @@ const STAGE_TONE: Record<string, string> = {
   success: "bg-ok",
   error: "bg-error",
   failed: "bg-error",
-  running: "bg-deploy animate-pulse-dot",
-  building: "bg-deploy animate-pulse-dot",
+  running: "bg-deploy",
+  building: "bg-deploy",
   queued: "bg-fg-subtle/40",
   skipped: "bg-fg-subtle/30",
 };

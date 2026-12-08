@@ -100,7 +100,7 @@ export function LogsExplorer({
               title="Stream new lines as they arrive (sampled)"
             >
               {tailing && tail.connected ? (
-                <StatusDot status="ok" pulse />
+                <StatusDot status="ok" />
               ) : (
                 <Radio className="size-3.5" />
               )}

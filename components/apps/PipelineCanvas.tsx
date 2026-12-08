@@ -97,7 +97,7 @@ function StepNode({ data }: NodeProps<StepNodeData>) {
       <Handle type="target" position={Position.Top} className={HANDLE} />
       <div className="flex items-center justify-between gap-2">
         <p className="flex min-w-0 items-center gap-2 text-xs font-medium text-foreground">
-          <StatusDot status={style?.tone ?? "neutral"} pulse={style?.tone === "deploy"} />
+          <StatusDot status={style?.tone ?? "neutral"} />
           <span className="truncate">{data.step.name}</span>
         </p>
         {style && (

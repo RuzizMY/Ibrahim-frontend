@@ -710,7 +710,7 @@ function DefaultOverview() {
             cluster {clusterHealth}
           </Pill>
           <Pill className="gap-2 tabular-nums text-[11px]">
-            <StatusDot status={runningNow > 0 ? "deploy" : "neutral"} pulse={runningNow > 0} />
+            <StatusDot status={runningNow > 0 ? "deploy" : "neutral"} />
             {runningNow} runs in flight
           </Pill>
         </div>

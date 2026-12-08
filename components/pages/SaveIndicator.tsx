@@ -26,7 +26,7 @@ export function SaveIndicator({ state, lastSavedAt }: { state: SaveState; lastSa
   return (
     <span className={cn("flex items-center gap-1.5 text-[11px] tabular-nums", copy.className)} aria-live="polite">
       {copy.tone ? (
-        <StatusDot status={copy.tone} pulse={state === "offline"} />
+        <StatusDot status={copy.tone} />
       ) : (
         <Loader2 className="size-3 animate-spin" />
       )}

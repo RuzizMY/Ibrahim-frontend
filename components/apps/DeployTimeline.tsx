@@ -9,7 +9,6 @@
 
 import {
   Check,
-  CircleDot,
   Clock,
   Loader2,
   Package,
@@ -21,7 +20,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { CanaryStrip } from "@/components/apps/CanaryStrip";
-import { StatusDot, StatusPill, type Status } from "@/components/ops";
+import { StatusPill, type Status } from "@/components/ops";
 import { cn } from "@/lib/utils";
 import { CommitLine } from "./CommitLine";
 import type {
@@ -68,8 +67,7 @@ function labelFor(event: AppDeployEvent): string {
 export function PhaseBadge({ phase, className }: { phase: AppEventPhase; className?: string }) {
   const meta = PHASE_META[phase] ?? PHASE_META.pending;
   return (
-    <StatusPill status={meta.tone} className={cn("gap-1.5", className)}>
-      {isInFlight(phase) && <StatusDot status={meta.tone} pulse />}
+    <StatusPill status={meta.tone} className={className}>
       {meta.label}
     </StatusPill>
   );
@@ -96,7 +94,6 @@ function EventRow({ event, last }: { event: AppDeployEvent; last: boolean }) {
                 : "border-ok"
         )}
       >
-        {running && <CircleDot className="size-1.5 animate-pulse-dot text-deploy" />}
       </span>
 
       <div className="min-w-0 flex-1">

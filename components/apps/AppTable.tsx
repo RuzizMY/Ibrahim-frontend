@@ -25,7 +25,6 @@ import {
   EnvChip,
   IconTile,
   SortHead,
-  StatusDot,
   StatusPill,
   TwoLine,
   ledgerRow,
@@ -149,7 +148,6 @@ function AppRow({ app, onDelete }: { app: Application; onDelete?: (app: Applicat
       </td>
       <td>
         <StatusPill status={status.tone} className="w-[92px] justify-center">
-          {app.status === "deploying" && <StatusDot status="deploy" pulse />}
           {status.label}
         </StatusPill>
       </td>

@@ -755,7 +755,7 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                   <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
                     <div className="min-w-0 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2.5">
-                        <StatusDot status={statusCfg.tone} pulse={status !== "healthy"} className="size-2" />
+                        <StatusDot status={statusCfg.tone} className="size-2" />
                         <h1 className="truncate text-2xl font-semibold tracking-tight">{service.name}</h1>
                         <StatusPill status={statusCfg.tone}>{statusCfg.label}</StatusPill>
                         <Pill className="px-2 py-0 text-[11px]">{service.env}</Pill>

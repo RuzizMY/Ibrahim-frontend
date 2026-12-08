@@ -323,8 +323,7 @@ function StateNode({ data, selected }: NodeProps<StateData>) {
       <div className="mt-1 flex items-center gap-2 text-[11px] text-fg-subtle">
         {meta.label} state
         {data.active && (
-          <span className="inline-flex items-center gap-1 text-primary">
-            <span aria-hidden className="size-1.5 animate-pulse-dot rounded-full bg-primary" />
+          <span className="inline-flex items-center text-primary">
             current
           </span>
         )}
@@ -775,8 +774,7 @@ export default function StateMachinesPage() {
             className="h-8 w-40 font-medium sm:w-56"
           />
           {simulating && (
-            <StatusPill status="deploy" className="gap-1.5">
-              <StatusDot status="deploy" pulse />
+            <StatusPill status="deploy">
               simulating
             </StatusPill>
           )}

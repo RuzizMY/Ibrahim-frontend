@@ -85,8 +85,7 @@ export function MappedGrid({
             </span>
           )}
           {summary.running > 0 && (
-            <span className="inline-flex items-center gap-1.5 text-deploy">
-              <StatusDot status="deploy" pulse />
+            <span className="inline-flex items-center text-deploy">
               {summary.running} running
             </span>
           )}

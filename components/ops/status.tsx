@@ -32,17 +32,16 @@ const textTone: Record<Status, string> = {
   neutral: "text-fg-subtle",
 };
 
-/** 8px state dot. `pulse` for a live indicator. */
+/** 8px state dot. Static — no blinking. */
 export function StatusDot({
   status,
-  pulse,
   className,
   ...props
-}: ComponentProps<"span"> & { status: Status; pulse?: boolean }) {
+}: ComponentProps<"span"> & { status: Status }) {
   return (
     <span
       aria-hidden
-      className={cn("size-2 shrink-0 rounded-full", dotTone[status], pulse && "animate-pulse-dot", className)}
+      className={cn("size-2 shrink-0 rounded-full", dotTone[status], className)}
       {...props}
     />
   );
@@ -79,7 +78,7 @@ export function Pill({ className, ...props }: ComponentProps<"span">) {
   );
 }
 
-/** Pulsing dot + "live" in the status colour. */
+/** "live" (or another short state word) in the status colour. */
 export function LiveIndicator({
   status = "ok",
   label = "live",
@@ -90,8 +89,7 @@ export function LiveIndicator({
   className?: string;
 }) {
   return (
-    <span className={cn("inline-flex items-center gap-1.5 tabular-nums text-xs", textTone[status], className)}>
-      <StatusDot status={status} pulse />
+    <span className={cn("inline-flex items-center tabular-nums text-xs", textTone[status], className)}>
       {label}
     </span>
   );

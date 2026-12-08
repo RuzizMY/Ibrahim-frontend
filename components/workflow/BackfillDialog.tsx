@@ -317,8 +317,7 @@ function BackfillRow({ workflowId, backfill }: { workflowId: string; backfill: W
           </span>
         )}
         {(p?.running ?? 0) > 0 && (
-          <span className="inline-flex items-center gap-1.5 tabular-nums text-deploy">
-            <StatusDot status="deploy" pulse />
+          <span className="inline-flex items-center tabular-nums text-deploy">
             {p!.running} running
           </span>
         )}

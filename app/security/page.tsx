@@ -164,7 +164,7 @@ export default function SecurityHealthPage() {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0 space-y-1.5">
               <div className="flex items-center gap-2">
-                <StatusDot status={status.tone} pulse={status.tone === "error"} />
+                <StatusDot status={status.tone} />
                 <span className="text-base font-semibold text-foreground">{status.label}</span>
               </div>
               <p className="text-[13px] text-muted-foreground">

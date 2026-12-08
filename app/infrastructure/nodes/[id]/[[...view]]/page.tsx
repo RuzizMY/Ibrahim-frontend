@@ -56,11 +56,7 @@ export default function NodeDetailPage() {
             <div className="flex flex-wrap items-start justify-between gap-4 pb-3">
               <div className="min-w-0 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <StatusDot
-                    status={nodeStatus(node.status)}
-                    pulse={nodeStatus(node.status) === "ok"}
-                    className="size-2"
-                  />
+                  <StatusDot status={nodeStatus(node.status)} className="size-2" />
                   <h1 className="truncate tabular-nums text-2xl font-semibold tracking-tight">{node.name}</h1>
                   <StatusPill status={nodeStatus(node.status)}>{node.status}</StatusPill>
                   {node.roleTags.map((tag) => (

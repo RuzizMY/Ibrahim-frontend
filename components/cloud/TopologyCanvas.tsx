@@ -261,7 +261,7 @@ function ServerDetail({ index, cpu, mem }: { index: number; cpu: number; mem: nu
           {RUNNING_SERVICES.map((svc) => (
             <div key={svc.name} className="flex h-8 items-center justify-between border-b border-border text-xs last:border-0">
               <div className="flex items-center gap-2">
-                <StatusDot status={statusTone(svc.status)} pulse={svc.status === "degraded"} />
+                <StatusDot status={statusTone(svc.status)} />
                 <span className="text-foreground">{svc.name}</span>
               </div>
               <div className="tabular-nums text-[11px] text-fg-subtle">{svc.port ? `:${svc.port}` : `PID ${svc.pid}`}</div>
@@ -610,8 +610,8 @@ const NODE_ICONS: Record<string, React.ElementType> = {
 
 const STATUS_DOT: Record<NodeStatus, string> = {
   healthy: "bg-ok",
-  degraded: "bg-warn animate-pulse-dot",
-  critical: "bg-error animate-pulse-dot",
+  degraded: "bg-warn",
+  critical: "bg-error",
 };
 
 /** Node chrome shared by all three node kinds: hairline card, teal only when selected. */
@@ -799,8 +799,8 @@ type ShowFn = (key: string) => boolean;
 
 const HEALTH_DOT: Record<string, string> = {
   healthy: "bg-ok",
-  degraded: "bg-warn animate-pulse-dot",
-  unhealthy: "bg-error animate-pulse-dot",
+  degraded: "bg-warn",
+  unhealthy: "bg-error",
 };
 
 function CloudInfraNodeComponent({ data, selected }: NodeProps<CloudNodeData>) {
@@ -2672,7 +2672,6 @@ export function TopologyCanvas({
           <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => setShowCloudAccounts(true)}>
             <StatusDot
               status={cloudAccountsQuery.isLoading ? "neutral" : connectedCount > 0 ? "ok" : hasAccounts ? "warn" : "neutral"}
-              pulse={cloudAccountsQuery.isLoading}
             />
             <Cloud className="size-3.5" />
             <span className="tabular-nums">

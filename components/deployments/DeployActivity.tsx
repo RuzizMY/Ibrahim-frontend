@@ -722,7 +722,7 @@ function EnvironmentLane({
             <ul className="pb-1.5">
               {current.map((d) => (
                 <li key={d.id} className="flex min-w-0 items-center gap-2 px-4 py-1.5 hover:bg-muted/40">
-                  <StatusDot status={STATUS_TONE[d.status]} pulse={isRunning(d)} />
+                  <StatusDot status={STATUS_TONE[d.status]} />
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-baseline gap-1.5 text-[13px]">
                       <SubjectName subject={subjectOf(d)} bare />

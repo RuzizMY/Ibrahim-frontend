@@ -36,7 +36,7 @@ import { ServicePriorityEditor } from "@/components/infra/ServicePriorityEditor"
 import { CollectorStatus } from "@/components/telemetry/CollectorStatus";
 import { LogScopeBar, logScopeFor, logsHref } from "@/components/telemetry/LogScopeBar";
 import { LogsExplorer } from "@/components/telemetry/LogsExplorer";
-import { CHART_CARD_MARGIN, ChartCard, Frame, StatusDot, StatusPill, type Status } from "@/components/ops";
+import { CHART_CARD_MARGIN, ChartCard, Frame, StatusPill, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -576,7 +576,6 @@ function AgentCredentialPanel({ node }: { node: InfraNode }) {
       <div className="surface-highlight grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border bg-card p-3.5 sm:grid-cols-3">
         <Detail label="Channel">
           <span className="inline-flex items-center gap-2">
-            <StatusDot status={connected ? "ok" : "warn"} pulse={connected} />
             <StatusPill status={connected ? "ok" : "warn"}>{connected ? "wss connected" : "poll fallback"}</StatusPill>
           </span>
         </Detail>

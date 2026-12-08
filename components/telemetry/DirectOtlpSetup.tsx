@@ -184,7 +184,7 @@ export function DirectOtlpSetup() {
 
       {/* ── did it work ── */}
       <div className="flex items-center gap-3 rounded-lg border border-border bg-elev-2 p-3.5">
-        <StatusDot status={receiving ? "ok" : token ? "warn" : "neutral"} pulse={!receiving && !!token} />
+        <StatusDot status={receiving ? "ok" : token ? "warn" : "neutral"} />
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium text-foreground">
             {receiving

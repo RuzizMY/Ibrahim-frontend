@@ -861,7 +861,7 @@ function Stage({
       {done ? (
         <CheckCircle2 className="mt-px size-4 shrink-0 text-ok" />
       ) : active ? (
-        <Radio className="mt-px size-4 shrink-0 animate-pulse-dot text-warn" />
+        <Radio className="mt-px size-4 shrink-0 text-warn" />
       ) : (
         <Circle className="mt-px size-4 shrink-0 text-fg-subtle" />
       )}

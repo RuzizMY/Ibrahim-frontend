@@ -754,7 +754,7 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
           {isDeployed && (
             <div className="space-y-3">
               <div className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2">
-                <StatusDot status="ok" pulse />
+                <StatusDot status="ok" />
                 <span className="flex-1 truncate text-xs text-foreground">{fullUrl}</span>
                 <button onClick={handleCopyUrl} className="shrink-0 text-fg-subtle transition-colors hover:text-foreground">
                   {copied ? <Check className="size-3.5 text-ok" /> : <Copy className="size-3.5" />}

@@ -1107,7 +1107,7 @@ export default function SqlConsolePage() {
                       : "border-border text-muted-foreground hover:bg-elev-2 hover:text-foreground",
                   )}
                 >
-                  <StatusDot status={RUN_TONE[r.status]} pulse={r.status === "running"} />
+                  <StatusDot status={RUN_TONE[r.status]} />
                   <span className="tabular-nums">{i + 1}</span>
                   <span className="max-w-[140px] truncate text-fg-subtle">{statementLabel(r.text)}</span>
                   {r.status === "skipped" ? (

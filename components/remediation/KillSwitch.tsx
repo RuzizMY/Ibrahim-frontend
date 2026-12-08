@@ -27,7 +27,7 @@ import {
   useRemediationSettings,
   useSetKillSwitch,
 } from "@/hooks/api/useRemediation";
-import { StatusDot, StatusPill, statusTone, type Status } from "@/components/ops";
+import { StatusPill, statusTone, type Status } from "@/components/ops";
 import { isApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -115,8 +115,7 @@ export function KillSwitchPanel({ className }: { className?: string }) {
                   ? "Automated actuation is halted"
                   : "Automated actuation is live"}
               </p>
-              <StatusPill status={halted ? "error" : "ok"} className="gap-1.5">
-                <StatusDot status={halted ? "error" : "ok"} pulse={halted} />
+              <StatusPill status={halted ? "error" : "ok"}>
                 {halted ? "halted" : "live"}
               </StatusPill>
             </div>
