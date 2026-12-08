@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment } from "react";
-import { ChevronRight, Menu } from "lucide-react";
+import { ChevronRight, Menu, RotateCw } from "lucide-react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { KillSwitchIndicator } from "@/components/remediation/KillSwitch";
@@ -52,6 +52,18 @@ export function Topbar() {
         <KillSwitchIndicator />
 
         <NetworkStatus />
+
+        {/* Full page reload — re-runs every query and resets client state. */}
+        <Button
+          variant="ghost"
+          size="icon"
+          title="Refresh page"
+          aria-label="Refresh page"
+          onClick={() => window.location.reload()}
+          className="h-8 w-8 text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <RotateCw className="size-4" />
+        </Button>
 
         {/* Needs attention — firing alerts, open incidents, open cases. */}
         <AttentionMenu />

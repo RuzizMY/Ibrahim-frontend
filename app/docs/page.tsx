@@ -787,7 +787,7 @@ export default function DocsPage() {
                 search tool and an on-call pager, you get all of them in one UI that shares the same workspace,
                 members, credentials and data.
               </p>
-              <DocImage alt="Ibrahim overview dashboard" file="overview.png" caption="The overview dashboard you land on after signing in." />
+              <DocImage alt="Ibrahim overview dashboard" src="/docs/overview.png" file="overview.png" caption="The overview dashboard you land on after signing in." />
               <DefList
                 rows={[
                   ["CI / CD", "Pipelines, builds, test results, security scans — instead of GitHub Actions."],
@@ -1017,7 +1017,7 @@ ALLOW_REGISTRATION=1                   # 0 = invite-only`}
                 </Step>
                 <Step title="Confirm it is online">
                   <p>The host appears in <strong>Fleet Agents</strong> as <StatusPill status="ok">online</StatusPill> and the wizard moves on to “telemetry arriving”.</p>
-                  <DocImage alt="Fleet Agents list with a new online node" file="fleet-online.png" />
+                  <DocImage alt="Fleet Agents list with a new online node" src="/docs/fleet-online.png" file="fleet-online.png" />
                 </Step>
               </Steps>
               <Callout kind="tip" title="No agent possible?">
@@ -1051,7 +1051,7 @@ ALLOW_REGISTRATION=1                   # 0 = invite-only`}
                   channels, workflow tasks and support channels — you never enter the credentials twice.
                 </Step>
               </Steps>
-              <DocImage alt="Data Sources list with connection status" file="data-sources-list.png" />
+              <DocImage alt="Data Sources list with connection status" src="/docs/data-sources-list.png" file="data-sources-list.png" />
               <DocImage alt="New connection form with Test button" file="connection-form.png" />
               <Callout kind="note" title="Deleting a connection that is in use">
                 Ibrahim refuses to delete a connection that a dataset, alert channel or support channel still depends on,
@@ -1083,7 +1083,7 @@ ORDER BY 1;`}
                 Console queries run in a <strong>read-only</strong> transaction with a row limit and a statement timeout,
                 so exploring a production database cannot change or lock it.
               </Callout>
-              <DocImage alt="SQL Console with saved scripts rail" file="sql-console.png" />
+              <DocImage alt="SQL Console with saved scripts rail" src="/docs/sql-console.png" file="sql-console.png" />
               <DocImage alt="Elasticsearch Discover" file="es-discover.png" />
             </DocSection>
 
@@ -1290,7 +1290,7 @@ ORDER BY 1;`}
                 then pick your stack.
               </p>
               <OtelExamples />
-              <DocImage alt="Logs explorer with histogram and facets" file="logs-explorer.png" />
+              <DocImage alt="Logs explorer with histogram and facets" src="/docs/logs-explorer.png" file="logs-explorer.png" />
               <DocImage alt="Trace waterfall" file="trace-waterfall.png" />
             </DocSection>
 
@@ -1761,7 +1761,7 @@ Interval        60s`,
                 ]}
               />
               <DocImage alt="Visualization builder — data, form and fields" file="viz-builder.png" />
-              <DocImage alt="Visualization gallery" file="viz-gallery.png" />
+              <DocImage alt="Visualization gallery" src="/docs/viz-gallery.png" file="viz-gallery.png" />
             </DocSection>
 
             <DocSection id="dashboards" eyebrow="Analyze" title="Dashboards">
@@ -1819,7 +1819,7 @@ Interval        60s`,
                 Press <strong>Monitor this model</strong> to create a monitored service with its request count, error rate and
                 latency — then add SLOs and alerts.
               </Callout>
-              <DocImage alt="Model Registry list with stages" file="models-list.png" />
+              <DocImage alt="Model Registry list with stages" src="/docs/models-list.png" file="models-list.png" />
               <DocImage alt="New model — choose a source" file="models-new.png" />
             </DocSection>
 
@@ -1960,7 +1960,7 @@ GROUP BY customer_id;`}
                   ["Add to collection", "Save one operation, or the whole API, into the API Client."],
                 ]}
               />
-              <DocImage alt="API Catalog list" file="api-catalog.png" />
+              <DocImage alt="API Catalog list" src="/docs/api-catalog.png" file="api-catalog.png" />
               <DocImage alt="API detail — endpoints and Try it" file="api-catalog-try-it.png" />
             </DocSection>
 
@@ -1973,7 +1973,7 @@ GROUP BY customer_id;`}
                 <li><strong>Send from browser or server</strong> — use the server when the target blocks browsers with CORS.</li>
                 <li><strong>Import Postman</strong> — from the <strong>+</strong> menu beside API in the sidebar.</li>
               </ul>
-              <DocImage alt="API Client with request and response" file="api-client.png" />
+              <DocImage alt="API Client with request and response" src="/docs/api-client.png" file="api-client.png" />
               <Callout>
                 Sending from the server to a private or local host? Allow it first in <strong>Settings → Server Egress</strong>.
               </Callout>
@@ -2275,7 +2275,7 @@ gemini mcp list`,
                 apps and become <strong>cases</strong>. Agents answer them, AI helps triage and investigate, workflows automate
                 the routine, and every case can be tied to the deploy, alert, trace or commit behind it.
               </p>
-              <DocImage alt="Support overview — open cases, SLA and channels" file="support-overview.png" />
+              <DocImage alt="Support overview — open cases, SLA and channels" src="/docs/support-overview.png" file="support-overview.png" />
               <DefList
                 rows={[
                   ["Case", "One customer problem, numbered SUP-1, SUP-2… with a conversation, internal notes, tasks, links and a timeline that cannot be edited."],
