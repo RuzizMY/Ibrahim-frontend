@@ -1,7 +1,8 @@
 "use client";
 
 // Calendar — deployments, support tickets (opened + SLA due) and alerts on one time
-// axis, from `GET /calendar`. Week (the default, hour by hour), Month and Agenda views
+// axis, from `GET /calendar`, plus — when an application with a repository is picked —
+// that branch's commits from `GET /applications/:id/changes`; a commit opens its diff. Week (the default, hour by hour), Month and Agenda views
 // over the same window math. Colour is the entry's state; its kind is the icon. Read
 // only: an entry opens a detail panel that links to where it lives.
 import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -15,13 +16,18 @@ import {
   startOfMonth,
   startOfWeek,
 } from "date-fns";
-import { CalendarDays, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, GitBranch, Loader2 } from "lucide-react";
 import { useCalendar } from "@/hooks/api";
+import { useAppChanges, useApplications } from "@/hooks/api/useApplications";
+import { useProjectBranches } from "@/hooks/api/usePipelines";
+import type { AppChange } from "@/lib/api/endpoints/applications";
 import type { CalendarEntry, CalendarKind } from "@/lib/api/endpoints/calendar";
 import { useAuthStore } from "@/lib/auth-store";
 import { useLayoutStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CommitDiffSheet } from "@/components/apps/CommitDiffSheet";
 import { EmptyState, Frame, Notice, PageHeader } from "@/components/ops";
 import { AgendaView } from "@/components/calendar/AgendaView";
 import { EntryDetail } from "@/components/calendar/EntryDetail";
@@ -37,6 +43,32 @@ const VIEWS: { value: View; label: string }[] = [
   { value: "month", label: "Month" },
   { value: "agenda", label: "Agenda" },
 ];
+
+/** `/applications/:id/changes` answers at most this many, newest first, with no date window. */
+const COMMIT_LIMIT = 50;
+const NO_APP = "__none";
+
+function commitEntry(c: AppChange, appId: string, appName: string, branch: string): CalendarEntry {
+  return {
+    id: `commit:${appId}:${c.sha}`,
+    kind: "commit",
+    refId: c.sha,
+    title: c.message.split("\n")[0] || c.shortSha,
+    start: c.at!,
+    end: null,
+    status: c.run?.status ?? "none",
+    ownerId: null,
+    meta: {
+      applicationId: appId,
+      applicationName: appName,
+      branch,
+      sha: c.sha,
+      shortSha: c.shortSha,
+      author: c.author,
+      deployed: c.deployed,
+    },
+  };
+}
 
 const weekOf = (d: Date) => startOfWeek(d, { weekStartsOn: 1 });
 
@@ -149,6 +181,11 @@ function CalendarScreen() {
   const [hidden, setHidden] = useState<Set<CalendarKind>>(new Set());
   const [ownership, setOwnership] = useState<Ownership>("everyone");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // `?app=<id>&branch=<name>` — the commit layer, so a shared link shows the same commits
+  const [commitAppId, setCommitAppId] = useState(() => params.get("app") ?? "");
+  const [commitBranch, setCommitBranch] = useState(() => params.get("branch") ?? "");
+  const [diffOf, setDiffOf] = useState<{ appId: string; change: AppChange } | null>(null);
+  const [diffOpen, setDiffOpen] = useState(false);
   const userId = useAuthStore((s) => s.user?.id ?? null);
   const { setRightPanel, closeRightPanel, isRightPanelOpen } = useLayoutStore();
   // the highlight follows the panel: closing it clears the selection
@@ -158,22 +195,62 @@ function CalendarScreen() {
     const p = new URLSearchParams(window.location.search);
     p.set("view", view);
     p.set("date", format(anchor, "yyyy-MM-dd"));
+    if (commitAppId) p.set("app", commitAppId);
+    else p.delete("app");
+    if (commitAppId && commitBranch) p.set("branch", commitBranch);
+    else p.delete("branch");
     window.history.replaceState(null, "", `${window.location.pathname}?${p}`);
-  }, [view, anchor]);
+  }, [view, anchor, commitAppId, commitBranch]);
+
+  // ---- commit layer ----
+  const apps = useApplications({ limit: 200 });
+  const gitApps = useMemo(() => (apps.data?.items ?? []).filter((a) => !!a.projectId), [apps.data]);
+  const commitApp = gitApps.find((a) => a.id === commitAppId) ?? null;
+  const branches = useProjectBranches(commitApp?.projectId ?? "");
+  const branchNames = useMemo(() => {
+    const names = (branches.data?.items ?? []).map((b) => b.name);
+    const def = commitApp?.repo?.defaultBranch;
+    // the repository default first — the branch somebody almost always means
+    return def && names.includes(def) ? [def, ...names.filter((n) => n !== def)] : names;
+  }, [branches.data, commitApp]);
+  const branch = commitBranch || commitApp?.repo?.defaultBranch || "";
+  const changes = useAppChanges(commitApp ? commitApp.id : null, {
+    limit: COMMIT_LIMIT,
+    branch: branch || undefined,
+  });
 
   const win = useMemo(() => windowFor(view, anchor), [view, anchor]);
   const from = win.start.toISOString();
   const to = addDays(win.start, win.days).toISOString();
   const { data, isLoading, isFetching, error } = useCalendar({ from, to });
 
+  const commitItems = useMemo(() => changes.data?.items ?? [], [changes.data]);
+  const commitEntries = useMemo(() => {
+    if (!commitApp) return [];
+    const lo = Date.parse(from);
+    const hi = Date.parse(to);
+    const listed = changes.data?.branch ?? branch;
+    return commitItems
+      .filter((c) => c.at && Date.parse(c.at) >= lo && Date.parse(c.at) < hi)
+      .map((c) => commitEntry(c, commitApp.id, commitApp.name, listed));
+  }, [commitApp, commitItems, changes.data, branch, from, to]);
+  // a full page whose oldest commit is still inside the range means older ones were never loaded
+  const commitsCut = useMemo(() => {
+    if (commitItems.length < COMMIT_LIMIT) return false;
+    const oldest = commitItems.reduce<number>((m, c) => (c.at ? Math.min(m, Date.parse(c.at)) : m), Infinity);
+    return oldest > Date.parse(from);
+  }, [commitItems, from]);
+
   const owned = useMemo(() => {
-    const all = data?.entries ?? [];
+    // commits have no owner: "Mine" is about deploys, tickets and alerts
+    const all = [...(data?.entries ?? []), ...commitEntries];
     return ownership === "mine" ? all.filter((e) => e.ownerId != null && e.ownerId === userId) : all;
-  }, [data, ownership, userId]);
+  }, [data, commitEntries, ownership, userId]);
   const visible = useMemo(() => owned.filter((e) => !hidden.has(e.kind)), [owned, hidden]);
   const counts = useMemo(() => {
     const c = {} as Record<CalendarKind, number>;
     for (const k of KIND_ORDER) c[k] = 0;
+    c.commit = 0;
     for (const e of owned) c[e.kind]++;
     return c;
   }, [owned]);
@@ -183,10 +260,19 @@ function CalendarScreen() {
 
   const select = useCallback(
     (e: CalendarEntry) => {
+      if (e.kind === "commit") {
+        // a commit opens the same diff sheet as Latest changes on the app page
+        const change = commitItems.find((c) => c.sha === e.refId);
+        if (!change) return;
+        closeRightPanel();
+        setDiffOf({ appId: String(e.meta.applicationId), change });
+        setDiffOpen(true);
+        return;
+      }
       setSelectedId(e.id);
       setRightPanel(KIND_META[e.kind].noun, <EntryDetail entry={e} onClose={closeRightPanel} />);
     },
-    [setRightPanel, closeRightPanel],
+    [setRightPanel, closeRightPanel, commitItems],
   );
 
   const toggleKind = (k: CalendarKind) =>
@@ -227,12 +313,18 @@ function CalendarScreen() {
         }
       />
 
-      {(denied.length > 0 || truncated.length > 0) && (
+      {(denied.length > 0 || truncated.length > 0 || commitsCut) && (
         <div className="flex flex-col gap-2">
           {denied.length > 0 && (
             <Notice tone="warn">
               Your token cannot read {denied.map((k) => KIND_META[k].label.toLowerCase()).join(", ")} — those are left
               out, not empty.
+            </Notice>
+          )}
+          {commitsCut && (
+            <Notice tone="info">
+              Only the latest {COMMIT_LIMIT} commits on {branch || "this branch"} are loaded — older commits in this
+              range are not shown.
             </Notice>
           )}
           {truncated.length > 0 && (
@@ -264,13 +356,73 @@ function CalendarScreen() {
               );
             })}
           </div>
+          <div className="space-y-1.5">
+            <p className="px-2 text-xs text-muted-foreground">Commits</p>
+            <div className="space-y-1.5 px-2">
+              <Select
+                value={commitAppId || NO_APP}
+                onValueChange={(v) => {
+                  setCommitAppId(!v || v === NO_APP ? "" : v);
+                  setCommitBranch("");
+                }}
+              >
+                <SelectTrigger size="sm" className="w-full">
+                  <SelectValue placeholder="Application" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_APP}>No application</SelectItem>
+                  {gitApps.map((a) => (
+                    <SelectItem key={a.id} value={a.id}>
+                      {a.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {commitApp && (
+                <Select value={branch} onValueChange={(v) => setCommitBranch(v ?? "")}>
+                  <SelectTrigger size="sm" className="w-full">
+                    <GitBranch className="size-3.5 text-muted-foreground" />
+                    <SelectValue placeholder={branches.isLoading ? "Loading branches…" : "Branch"} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(branchNames.length ? branchNames : branch ? [branch] : []).map((n) => (
+                      <SelectItem key={n} value={n}>
+                        {n}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+            {commitApp ? (
+              <FilterRow
+                active={!hidden.has("commit")}
+                onToggle={() => toggleKind("commit")}
+                icon={<GitBranch className="size-3.5 shrink-0 text-muted-foreground" />}
+                label={changes.isLoading ? "Loading commits…" : "Show commits"}
+                count={changes.error ? "—" : counts.commit}
+                muted={!!changes.error}
+              />
+            ) : (
+              <p className="px-2 text-xs text-muted-foreground">
+                {apps.isLoading
+                  ? "Loading applications…"
+                  : gitApps.length
+                    ? "Pick an application to see a branch's commits. Click one to read its changes."
+                    : "No application has a repository connected."}
+              </p>
+            )}
+            {changes.error && commitApp && (
+              <p className="px-2 text-xs text-error">Could not read commits: {changes.error.message}</p>
+            )}
+          </div>
           <div className="space-y-0.5">
             <p className="px-2 pb-1 text-xs text-muted-foreground">Ownership</p>
             <FilterRow
               active={ownership === "everyone"}
               onToggle={() => setOwnership("everyone")}
               label="Everyone"
-              count={data?.entries.length}
+              count={data ? data.entries.length + commitEntries.length : undefined}
             />
             <FilterRow
               active={ownership === "mine"}
@@ -328,6 +480,17 @@ function CalendarScreen() {
           )}
         </Frame>
       </div>
+
+      {diffOf && (
+        <CommitDiffSheet
+          key={`${diffOf.appId}:${diffOf.change.sha}`}
+          appId={diffOf.appId}
+          change={diffOf.change}
+          relation={null}
+          open={diffOpen}
+          onOpenChange={setDiffOpen}
+        />
+      )}
     </div>
   );
 }

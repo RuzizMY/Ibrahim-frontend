@@ -2,7 +2,14 @@
 // time axis. A read over rows those modules own; nothing is stored for it.
 import { get } from "../client";
 
-export type CalendarKind = "deployment" | "case" | "case_due" | "alert";
+/** What `GET /calendar` serves. */
+export type ServerCalendarKind = "deployment" | "case" | "case_due" | "alert";
+/**
+ * Every kind the calendar draws. `commit` is client-side only: the page reads an
+ * application's branch through `GET /applications/:id/changes` and places those
+ * commits on the same axis — the calendar endpoint never returns one.
+ */
+export type CalendarKind = ServerCalendarKind | "commit";
 
 export interface CalendarEntry {
   /** `<kind>:<row id>` — one case yields both a `case` and a `case_due` entry */
@@ -33,13 +40,13 @@ export interface CalendarResponse {
   from: string;
   to: string;
   entries: CalendarEntry[];
-  kinds: Record<CalendarKind, CalendarKindSummary>;
+  kinds: Record<ServerCalendarKind, CalendarKindSummary>;
 }
 
 export interface CalendarQuery {
   from: string;
   to: string;
-  kinds?: CalendarKind[];
+  kinds?: ServerCalendarKind[];
 }
 
 export const calendar = {

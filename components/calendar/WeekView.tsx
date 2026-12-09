@@ -8,13 +8,14 @@ import { addDays, format, isSameDay, isToday, startOfDay } from "date-fns";
 import type { CalendarEntry } from "@/lib/api/endpoints/calendar";
 import { cn } from "@/lib/utils";
 import {
-  ENTRY_SURFACE,
+  ENTRY_BAR,
+  ENTRY_CARD,
+  ENTRY_CARD_SELECTED,
   KIND_META,
   drawnSpan,
   entrySubtitle,
   entryTone,
   formatDuration,
-  formatTime,
   isAllDay,
   useNow,
 } from "./shared";
@@ -294,33 +295,29 @@ export function EntryChip({
   const tone = entryTone(entry, now);
   const duration = formatDuration(entry, now);
   const sub = entrySubtitle(entry);
+  const meta = [duration, sub].filter(Boolean).join(" · ");
   return (
     <button
       type="button"
       onClick={() => onSelect(entry)}
       title={`${KIND_META[entry.kind].noun}: ${entry.title}`}
       className={cn(
-        "flex min-w-0 overflow-hidden rounded-md border-l-2 px-1.5 text-left text-xs transition-colors",
-        stacked ? "flex-col gap-0.5 py-1" : "items-center gap-1.5",
-        ENTRY_SURFACE[tone],
-        selected && "ring-1 ring-foreground/40",
+        "flex min-w-0 gap-1.5 overflow-hidden rounded-md pr-1.5 pl-1 text-left text-xs",
+        stacked ? "py-1" : "items-center",
+        ENTRY_CARD,
+        selected && ENTRY_CARD_SELECTED,
         className,
       )}
       style={style}
     >
-      <span className="flex min-w-0 items-center gap-1.5">
-        <Icon className="size-3 shrink-0 text-muted-foreground" />
-        <span className="truncate font-medium text-foreground">{entry.title}</span>
-      </span>
-      {stacked ? (
-        <span className="truncate text-muted-foreground tabular-nums">
-          {formatTime(entry.start)}
-          {duration && ` · ${duration}`}
-          {sub && ` · ${sub}`}
+      <span className={cn("w-[3px] shrink-0 self-stretch rounded-full", stacked ? "" : "my-1", ENTRY_BAR[tone])} />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <Icon className="size-3 shrink-0 text-muted-foreground" />
+          <span className="truncate font-medium">{entry.title}</span>
         </span>
-      ) : (
-        <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">{formatTime(entry.start)}</span>
-      )}
+        {stacked && meta && <span className="truncate text-muted-foreground tabular-nums">{meta}</span>}
+      </span>
     </button>
   );
 }

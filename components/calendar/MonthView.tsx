@@ -6,9 +6,8 @@
 import { addDays, format, isSameMonth, isToday } from "date-fns";
 import { useMemo } from "react";
 import type { CalendarEntry } from "@/lib/api/endpoints/calendar";
-import { StatusDot } from "@/components/ops";
 import { cn } from "@/lib/utils";
-import { KIND_META, entryTone, formatTime, overlapsDay, useNow } from "./shared";
+import { ENTRY_BAR, ENTRY_CARD, ENTRY_CARD_SELECTED, KIND_META, entryTone, overlapsDay, useNow } from "./shared";
 
 const PER_CELL = 3;
 
@@ -52,7 +51,7 @@ export function MonthView({
               <div
                 key={d.toISOString()}
                 className={cn(
-                  "flex min-h-24 min-w-0 flex-col gap-0.5 border-border p-1",
+                  "flex min-h-24 min-w-0 flex-col gap-1 border-border p-1.5",
                   i % 7 !== 0 && "border-l",
                   i >= 7 && "border-t",
                   !inMonth && "bg-muted/30",
@@ -79,16 +78,14 @@ export function MonthView({
                       onClick={() => onSelect(e)}
                       title={`${KIND_META[e.kind].noun}: ${e.title}`}
                       className={cn(
-                        "flex h-6 min-w-0 items-center gap-1.5 rounded-md px-1.5 text-left text-xs hover:bg-muted/60",
-                        selectedId === e.id && "bg-muted",
+                        "flex h-6 min-w-0 items-center gap-1.5 rounded-md pr-1.5 pl-1 text-left text-xs",
+                        ENTRY_CARD,
+                        selectedId === e.id && ENTRY_CARD_SELECTED,
                       )}
                     >
-                      <StatusDot status={entryTone(e, now)} />
+                      <span className={cn("my-1 w-[3px] shrink-0 self-stretch rounded-full", ENTRY_BAR[entryTone(e, now)])} />
                       <Icon className="size-3 shrink-0 text-muted-foreground" />
-                      <span className="truncate text-foreground">{e.title}</span>
-                      <span className="ml-auto hidden shrink-0 text-muted-foreground tabular-nums xl:inline">
-                        {formatTime(e.start)}
-                      </span>
+                      <span className="truncate font-medium">{e.title}</span>
                     </button>
                   );
                 })}

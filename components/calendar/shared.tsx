@@ -4,9 +4,9 @@
 // the time math the week and month grids share. Colour is the entry's STATE (a failed
 // deploy, a breached SLA, a firing alert), never its kind: kind is the icon.
 import { useEffect, useState } from "react";
-import { Bell, Rocket, Ticket, Timer, type LucideIcon } from "lucide-react";
+import { Bell, GitCommitHorizontal, Rocket, Ticket, Timer, type LucideIcon } from "lucide-react";
 import { addDays, differenceInMinutes, format, startOfDay } from "date-fns";
-import type { CalendarEntry, CalendarKind } from "@/lib/api/endpoints/calendar";
+import type { CalendarEntry, CalendarKind, ServerCalendarKind } from "@/lib/api/endpoints/calendar";
 import type { Status } from "@/components/ops";
 import { statusTone } from "@/components/ops";
 
@@ -20,13 +20,15 @@ export function useNow(): number {
   return now;
 }
 
-export const KIND_ORDER: CalendarKind[] = ["deployment", "case", "case_due", "alert"];
+/** The kinds `GET /calendar` serves, in filter order. Commits have their own filter. */
+export const KIND_ORDER: ServerCalendarKind[] = ["deployment", "case", "case_due", "alert"];
 
 export const KIND_META: Record<CalendarKind, { label: string; noun: string; icon: LucideIcon }> = {
   deployment: { label: "Deployments", noun: "Deployment", icon: Rocket },
   case: { label: "Tickets opened", noun: "Ticket", icon: Ticket },
   case_due: { label: "SLA due", noun: "SLA deadline", icon: Timer },
   alert: { label: "Alerts", noun: "Alert", icon: Bell },
+  commit: { label: "Commits", noun: "Commit", icon: GitCommitHorizontal },
 };
 
 const OPEN_CASE = /^(new|triaged|assigned|investigating|waiting_customer|waiting_engineering|waiting_approval)$/;
@@ -40,7 +42,7 @@ export function isOngoing(e: CalendarEntry): boolean {
 }
 
 /** Point entries are moments, not spans — a case being opened, a deadline. */
-export const isPoint = (e: CalendarEntry) => e.kind === "case" || e.kind === "case_due";
+export const isPoint = (e: CalendarEntry) => e.kind === "case" || e.kind === "case_due" || e.kind === "commit";
 
 export function entryTone(e: CalendarEntry, now = Date.now()): Status {
   switch (e.kind) {
@@ -62,6 +64,11 @@ export function entryTone(e: CalendarEntry, now = Date.now()): Status {
       if (e.status === "acknowledged") return "warn";
       if (e.meta.silencedUntil && new Date(String(e.meta.silencedUntil)).getTime() > now) return "neutral";
       return e.meta.severity === "critical" ? "error" : e.meta.severity === "warning" ? "warn" : "info";
+    case "commit":
+      // the commit's build: no build yet is neutral, a running one is a deploy in motion
+      if (e.status === "none") return "neutral";
+      if (e.status === "running" || e.status === "queued" || e.status === "pending") return "deploy";
+      return statusTone(e.status);
   }
 }
 
@@ -72,6 +79,7 @@ export function entryStateWord(e: CalendarEntry, now = Date.now()): string {
     return e.meta.breached || due < now ? "breached" : "due";
   }
   if (e.kind === "alert" && e.status === "active") return "firing";
+  if (e.kind === "commit") return e.meta.deployed ? "deployed" : e.status === "none" ? "no build" : e.status;
   return e.status.replace(/_/g, " ");
 }
 
@@ -90,6 +98,8 @@ export function entrySubtitle(e: CalendarEntry): string {
       return [e.meta.severity, e.meta.value != null ? `${e.meta.value} vs ${e.meta.threshold}` : null]
         .filter(Boolean)
         .join(" · ");
+    case "commit":
+      return [e.meta.shortSha, e.meta.author].filter(Boolean).join(" · ");
   }
 }
 
@@ -103,6 +113,8 @@ export function entryHref(e: CalendarEntry): string {
       return `/support/cases/${e.refId}`;
     case "alert":
       return "/alerts";
+    case "commit":
+      return `/apps/${e.meta.applicationId}`;
   }
 }
 
@@ -147,12 +159,30 @@ export function formatDuration(e: CalendarEntry, now = Date.now()): string | nul
 
 export const formatTime = (iso: string) => format(new Date(iso), "h:mm a");
 
-/** A tone's left bar + tinted surface, for an entry card on the grid. */
-export const ENTRY_SURFACE: Record<Status, string> = {
-  ok: "border-l-ok bg-ok/10 hover:bg-ok/15",
-  info: "border-l-info bg-info/10 hover:bg-info/15",
-  warn: "border-l-warn bg-warn/10 hover:bg-warn/15",
-  error: "border-l-error bg-error/10 hover:bg-error/15",
-  deploy: "border-l-deploy bg-deploy/10 hover:bg-deploy/15",
-  neutral: "border-l-border-strong bg-elev-2 hover:bg-elev-3",
+/** The tone's colour, for the small bar inside an entry card. */
+export const ENTRY_BAR: Record<Status, string> = {
+  ok: "bg-ok",
+  info: "bg-info",
+  warn: "bg-warn",
+  error: "bg-error",
+  deploy: "bg-deploy",
+  neutral: "bg-border-strong",
 };
+
+/**
+ * An entry card: neutral surface with a layered ("double") shadow — a 1px hairline
+ * ring plus a soft drop in light mode, the ring plus a top highlight in dark mode
+ * where a drop would not read. State lives in the small bar, not the surface.
+ */
+export const ENTRY_CARD =
+  "bg-card text-foreground transition-[background-color,box-shadow] " +
+  "shadow-[0_0_0_1px_var(--border),0_1px_2px_0_rgb(0_0_0/0.06)] " +
+  "hover:shadow-[0_0_0_1px_var(--border-strong),0_2px_6px_-1px_rgb(0_0_0/0.10)] " +
+  "dark:bg-elev-2 dark:shadow-[0_0_0_1px_var(--border),inset_0_1px_0_rgb(255_255_255/0.05)] " +
+  "dark:hover:bg-elev-3 dark:hover:shadow-[0_0_0_1px_var(--border-strong),inset_0_1px_0_rgb(255_255_255/0.06)]";
+
+/** Selected card: ring goes to the foreground colour. */
+export const ENTRY_CARD_SELECTED =
+  "shadow-[0_0_0_1.5px_var(--foreground),0_1px_2px_0_rgb(0_0_0/0.06)] " +
+  "hover:shadow-[0_0_0_1.5px_var(--foreground),0_2px_6px_-1px_rgb(0_0_0/0.10)] " +
+  "dark:shadow-[0_0_0_1.5px_var(--foreground)] dark:hover:shadow-[0_0_0_1.5px_var(--foreground)]";
