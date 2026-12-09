@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState, Frame, Meta, StatusPill, type Status } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { AppSection } from "@/components/apps/story/AppSection";
+import { SafetySetupAction } from "@/components/apps/story/SafetySetupSheet";
 import { Evidence, useLinkContext } from "@/components/apps/story/Evidence";
 import { useScopedRelations } from "@/components/apps/story/useScopedRelations";
 import { useAppOverview } from "@/hooks/api/useApplications";
@@ -54,6 +55,13 @@ export default function AppSecurityPage({ params }: { params: Promise<{ id: stri
         )}
         {build.length > 0 && (
           <Meta className="mt-3 block text-[11px]" parts={build.map((c) => `${c.label}: ${c.detail}`)} />
+        )}
+        {build.some((c) => c.setup) && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {build.map((c) => (
+              <SafetySetupAction key={c.id} appId={id} item={c} />
+            ))}
+          </div>
         )}
       </Frame>
 

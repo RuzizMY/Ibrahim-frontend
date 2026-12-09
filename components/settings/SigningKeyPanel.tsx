@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
-import { useRemoveSigningKey, useSetSigningKey, useSigningKeyStatus } from "@/hooks/api/usePipelines";
+import { useGenerateSigningKey, useRemoveSigningKey, useSetSigningKey, useSigningKeyStatus } from "@/hooks/api/usePipelines";
 import { isApiError } from "@/lib/api";
 
 const lbl = "text-[11px] font-normal text-fg-subtle";
@@ -26,6 +26,7 @@ export function SigningKeyPanel() {
   const statusQ = useSigningKeyStatus();
   const setM = useSetSigningKey();
   const removeM = useRemoveSigningKey();
+  const genM = useGenerateSigningKey();
   const [privateKey, setPrivateKey] = useState("");
   const [password, setPassword] = useState("");
 
@@ -77,8 +78,43 @@ export function SigningKeyPanel() {
             </p>
           </div>
 
+          {!configured ? (
+            <div className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-elev-2 px-3 py-2.5">
+              <div className="min-w-0 flex-1 text-[13px]">
+                <span className="block font-medium text-foreground">Let Ibrahim create one</span>
+                <span className="block text-[11px] text-muted-foreground">
+                  cosign makes the pair on the server; the private key goes straight to the vault. You get the public key.
+                </span>
+              </div>
+              <Button
+                size="sm"
+                className="cta"
+                disabled={genM.isPending}
+                onClick={() =>
+                  genM.mutate(
+                    {},
+                    {
+                      onSuccess: () => toast.success("Signing key created"),
+                      onError: (err) => toast.error(isApiError(err) ? err.message : "Could not create the key"),
+                    },
+                  )
+                }
+              >
+                {genM.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                Create a signing key
+              </Button>
+            </div>
+          ) : statusQ.data?.publicKey ? (
+            <div className="space-y-1.5">
+              <Label className={lbl}>Public key — what signatures are checked with</Label>
+              <pre className="max-h-40 overflow-auto rounded-md border border-border bg-elev-2 p-3 font-mono text-[11px]">
+                {statusQ.data.publicKey}
+              </pre>
+            </div>
+          ) : null}
+
           <div className="space-y-1.5">
-            <Label className={lbl}>Private key</Label>
+            <Label className={lbl}>{configured ? "Private key" : "Or paste a key you made yourself"}</Label>
             <Textarea
               rows={6}
               value={privateKey}

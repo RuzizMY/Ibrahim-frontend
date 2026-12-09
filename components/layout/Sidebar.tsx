@@ -496,7 +496,7 @@ function NavDrillPanel({
   onBack: () => void;
   children?: ReactNode;
 }) {
-  const Icon = group.icon;
+  // icons belong to the main menu only; a drilled panel is text
   return (
     <>
       <div className="relative flex w-full min-w-0 flex-col p-2">
@@ -510,14 +510,12 @@ function NavDrillPanel({
           >
             <ArrowLeft aria-hidden />
           </button>
-          <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
           <span className="truncate text-sm font-medium text-foreground">{group.title}</span>
         </div>
         <ul className="flex w-full min-w-0 flex-col gap-px">
           {group.items.map((item) => (
             <li key={item.href} className="relative">
               <Link href={item.href} data-active={isNavActive(pathname, item)} className={menuButtonClass}>
-                <item.icon aria-hidden />
                 <span>{item.label}</span>
               </Link>
             </li>
@@ -555,12 +553,10 @@ function NavIconMenu({ group, pathname }: { group: NavGroup; pathname: string })
       </DropdownMenuTrigger>
       <DropdownMenuContent side="right" align="start" sideOffset={12} className="app-type w-56 p-1.5">
         <DropdownMenuLabel className="flex items-center gap-2 px-2 pb-1.5 text-xs font-medium text-muted-foreground">
-          <Icon className="h-3.5 w-3.5" />
           {group.title}
         </DropdownMenuLabel>
         <div className="mx-2 mb-1 h-px bg-border" />
         {group.items.map((item) => {
-          const ItemIcon = item.icon;
           const itemActive = isNavActive(pathname, item);
           return (
             <DropdownMenuItem
@@ -571,7 +567,6 @@ function NavIconMenu({ group, pathname }: { group: NavGroup; pathname: string })
               )}
               render={<Link href={item.href} />}
             >
-              <ItemIcon className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">{item.label}</span>
               {itemActive ? <Check aria-hidden className="ml-auto size-3.5" /> : null}
             </DropdownMenuItem>

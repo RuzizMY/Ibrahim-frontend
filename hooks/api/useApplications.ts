@@ -33,6 +33,8 @@ import type {
   VolumeEnvInput,
   AppPreviewSettings,
   PutVarsInput,
+  SafetyCheck,
+  ScanLevel,
   TemplateSwitchInput,
   Timeline,
   UpdateApplicationInput,
@@ -811,6 +813,43 @@ export function useDeleteAppEnvironment() {
 // ---- docs/APPS.md — the application as a service home -----------------------------------------
 
 /** The decision overview. Polls once a minute: it is the page somebody leaves open. */
+/** Release readiness setup — the proposed pipeline change for one check. */
+export function useSafetySetupPlan(id: string, check: SafetyCheck, level: ScanLevel | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.applicationSafetySetup(id, check, level),
+    queryFn: () => api.applications.safetySetup(id, check, level),
+    enabled: enabled && !!id,
+    staleTime: 0,
+  });
+}
+
+export function useApplySafetySetup(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ check, hash, level }: { check: SafetyCheck; hash: string; level?: ScanLevel }) =>
+      api.applications.applySafetySetup(id, check, { hash, ...(level ? { level } : {}) }),
+    // the overview row, the pipeline canvas and its YAML all read what this changed
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}
+
+export function useLoadTestSetup(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.applicationLoadTestSetup(id),
+    queryFn: () => api.applications.loadTestSetup(id),
+    enabled: enabled && !!id,
+    staleTime: 0,
+  });
+}
+
+export function useLoadTestGate(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { testId: string; environmentId: string; hash: string }) => api.applications.loadTestGate(id, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}
+
 export function useAppOverview(id: string | null | undefined, query?: { environmentId?: string; range?: MetricRange }) {
   return useQuery({
     queryKey: queryKeys.applicationOverview(id ?? "", query),

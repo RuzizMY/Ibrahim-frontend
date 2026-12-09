@@ -19,6 +19,7 @@ import { toast } from "@/components/api/toast";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
 import { Evidence, useLinkContext } from "@/components/apps/story/Evidence";
 import { ServiceMap } from "@/components/apps/story/ServiceMap";
+import { SafetySetupAction } from "@/components/apps/story/SafetySetupSheet";
 import { useAppOverview } from "@/hooks/api/useApplications";
 import { useRollbackDeployment } from "@/hooks/api/useDeployments";
 import { queryKeys } from "@/hooks/api/queryKeys";
@@ -107,12 +108,13 @@ export function AppDecision({ appId, appName }: { appId: string; appName: string
                 {o.confidence.map((c) => (
                   <li key={c.id} className="flex items-start gap-2 text-xs">
                     <StatusDot status={CONFIDENCE_TONE[c.state]} className="mt-1.5" />
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <span className="text-fg-subtle">{c.label} · </span>
                       <Evidence link={c.link} ctx={ctx} className="text-foreground">
                         {c.detail}
                       </Evidence>
                     </div>
+                    <SafetySetupAction appId={appId} item={c} />
                   </li>
                 ))}
               </ul>

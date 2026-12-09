@@ -544,7 +544,11 @@ export const pipelines = {
   },
   /** PLAN_11 R2 §42 — workspace cosign key. Write-only; reads only say whether one is set. */
   signingKey: {
-    status: () => get<{ configured: boolean }>("/pipelines/signing-key"),
+    /** `publicKey` only for a key generated here — an uploaded key brings none */
+    status: () => get<{ configured: boolean; publicKey: string | null }>("/pipelines/signing-key"),
+    /** cosign makes the pair on the server; only the public half comes back. 409 `signing_key_exists` unless `replace` */
+    generate: (body: { replace?: boolean } = {}) =>
+      post<{ configured: true; publicKey: string }>("/pipelines/signing-key/generate", { body }),
     set: (body: { privateKey: string; password?: string }) =>
       put<void>("/pipelines/signing-key", { body }),
     remove: () => del<void>("/pipelines/signing-key"),

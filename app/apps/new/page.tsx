@@ -13,7 +13,7 @@
 // template, because nobody should accept a graph they have not read. With the
 // assistant off, the step still completes on the template and says so.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -192,6 +192,9 @@ export default function NewApplicationPage() {
   // picker would vanish the moment a folder was picked.
   const [repoPackages, setRepoPackages] = useState<{ repo: string; items: RepoPackage[] } | null>(null);
   const [targetId, setTargetId] = useState<string | null>(null);
+  // set once somebody answers the target question themselves — "Decide later"
+  // included — so the workspace default never overrides a deliberate choice
+  const [targetTouched, setTargetTouched] = useState(false);
   // PLAN_13 S1 — the HOW half of the placement question. `container` is the
   // default and what every application created before PLAN_13 reads as.
   const [placement, setPlacement] = useState<AppConfig>({ runtime: "container" });
@@ -211,6 +214,16 @@ export default function NewApplicationPage() {
   const reposQuery = useGitRepos(connectionId, repoSearch || undefined);
   const branchesQuery = useGitBranches(connectionId, repo);
   const targets = useDeployTargets({ limit: 100 }).data?.items ?? [];
+  // The workspace default (else the only target) is preselected HERE, not by the
+  // picker: the picker sits inside a collapsed "Change" row and is not mounted
+  // until opened, so the summary used to say "Nowhere to deploy yet" while a
+  // default existed. Same rule as DeployTargetPicker / resolveDefaultTargetId.
+  const defaultTargetId =
+    (targets.find((t) => t.isDefault) ?? (targets.length === 1 ? targets[0] : null))?.id ?? null;
+  useEffect(() => {
+    if (targetTouched || targetId || !defaultTargetId) return;
+    setTargetId(defaultTargetId);
+  }, [targetTouched, targetId, defaultTargetId]);
   const runtimeCatalog = useRuntimeCatalog();
   const detectM = useDetectRepo();
   const createM = useCreateApplication();
@@ -1137,6 +1150,7 @@ export default function NewApplicationPage() {
                   }}
                   value={{ targetId, config: placement }}
                   onChange={(next) => {
+                    if (next.targetId !== targetId) setTargetTouched(true);
                     setTargetId(next.targetId);
                     setPlacement(next.config);
                     // a pipeline proposed for a different runtime is not a
@@ -1145,7 +1159,6 @@ export default function NewApplicationPage() {
                     setUseProposal(false);
                   }}
                   allowNone
-                  autoSelectDefault
                 />
                 {!targetId && (
                   <p className="mt-2 text-[11px] text-warn">

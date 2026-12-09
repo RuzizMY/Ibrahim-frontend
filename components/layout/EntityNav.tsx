@@ -18,7 +18,6 @@ import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { ArrowLeft } from "lucide-react";
 import { groupLabelClass, menuButtonClass, subButtonClass } from "@/components/layout/sidebar-parts";
-import { cn } from "@/lib/utils";
 
 export interface EntityNavPage {
   /** path mode: "" = the object's root page. query mode: the parameter's value. */
@@ -84,7 +83,6 @@ export function entityRailGroups(
 /** Render inside a <Suspense> — it reads the search params. */
 export function EntitySidebarPanel({
   title,
-  icon: Icon,
   base,
   groups,
   pathname,
@@ -93,7 +91,8 @@ export function EntitySidebarPanel({
   query,
 }: {
   title: string;
-  icon: LucideIcon;
+  /** kept for callers; the drilled panel draws no icons (main menu only) */
+  icon?: LucideIcon;
   /** the object's root route, e.g. `/apps/<id>` */
   base: string;
   groups: EntityNavGroup[];
@@ -120,7 +119,6 @@ export function EntitySidebarPanel({
         >
           <ArrowLeft aria-hidden />
         </Link>
-        <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         <span className="truncate text-sm font-medium text-foreground" title={title}>
           {title}
         </span>
@@ -136,15 +134,13 @@ export function EntitySidebarPanel({
                   data-active={active(group.pages[0]!.segment)}
                   className={menuButtonClass}
                 >
-                  <group.icon aria-hidden />
                   <span>{group.label}</span>
                 </Link>
               </li>
             </ul>
           ) : (
             <div key={group.label} className="flex flex-col">
-              <div className={cn(groupLabelClass, "gap-2")}>
-                <group.icon aria-hidden />
+              <div className={groupLabelClass}>
                 <span>{group.label}</span>
               </div>
               <ul className="ml-4 flex flex-col gap-px border-l border-border pl-2">

@@ -1585,6 +1585,73 @@ export interface ConfidenceItem {
   state: "pass" | "fail" | "warn" | "running" | "unknown";
   detail: string;
   link: EvidenceLink | null;
+  /**
+   * Release readiness setup — on the Tests and Security gate rows while the live release
+   * lacks the evidence. `configured`: the pipeline already produces it (a new release is
+   * what is missing); null = the pipeline could not be read (e.g. it is a repository file).
+   */
+  setup?: {
+    check: ReadinessCheck;
+    configured: boolean | null;
+    /** scan only — the pipeline's strictest scan; `none` = it reports and never blocks */
+    gate?: ScanGate | null;
+    /** scan only — recent builds would all have passed this stricter level */
+    suggest?: { level: "high" | "critical"; reason: string } | null;
+  } | null;
+}
+
+/** none = reports only · critical = stops on critical · high = stops on high or critical */
+export type ScanGate = "none" | "critical" | "high";
+
+/** How strict the pipeline's scan is and what recent builds say about going stricter. */
+export interface ScanReadiness {
+  current: ScanGate | null;
+  builds: number;
+  withCritical: number;
+  withHigh: number;
+  suggest: "high" | "critical" | null;
+  sentence: string | null;
+}
+
+/** pipeline-step checks set up by the safety-setup sheet */
+export type SafetyCheck = "tests" | "scan";
+/** every readiness row that has a Set up action */
+export type ReadinessCheck = SafetyCheck | "signature" | "load_test";
+
+/** `GET /applications/:id/load-test-setup` — a proposed first load test; creating it stays on /performance */
+export interface LoadTestSetup {
+  environments: {
+    id: string;
+    name: string;
+    slot: "dev" | "staging" | "production";
+    url: string | null;
+    testEnvironment: "development" | "staging" | "production";
+    canGate: boolean;
+  }[];
+  suggestedEnvironmentId: string | null;
+  paths: { path: string; label: string; source: "rum" | "health" | "home"; views: number | null }[];
+  rumUsed: boolean;
+  defaults: { users: number; rampSeconds: number; holdSeconds: number; p95Ms: number; errorRatePct: number };
+  existing: { id: string; name: string; environment: string | null; lastRunAt: string | null }[];
+  suggestedName: string;
+  pipelineHash: string;
+}
+export type ScanLevel = "warn" | "high" | "critical";
+
+/** `GET /applications/:id/safety-setup/:check` — the proposed pipeline change, in words and YAML */
+export interface SafetyPlan {
+  check: SafetyCheck;
+  status: "ready" | "already" | "no_tests" | "no_repository" | "repository_file";
+  sentences: string[];
+  notes: string[];
+  repoChange: { summary: string; command: string | null } | null;
+  snippet: string | null;
+  before: string | null;
+  after: string | null;
+  hash: string;
+  level?: ScanLevel;
+  /** scan only */
+  readiness?: ScanReadiness | null;
 }
 
 export interface RuntimeFacet {
@@ -1667,6 +1734,16 @@ export const applications = {
    */
   deploy: (id: string, body?: DeployInput) =>
     post<DeployResult | AwaitingApprovalResult>(`/applications/${id}/deploy`, { body: body ?? {} }),
+  /** Release readiness setup: preview adding tests / a security scan to the pipeline. */
+  safetySetup: (id: string, check: SafetyCheck, level?: ScanLevel) =>
+    get<SafetyPlan>(`/applications/${id}/safety-setup/${check}`, { query: level ? { level } : undefined }),
+  /** Apply the previewed change — 409 `pipeline_changed` when the pipeline moved since. */
+  applySafetySetup: (id: string, check: SafetyCheck, body: { hash: string; level?: ScanLevel }) =>
+    post<{ plan: SafetyPlan; applied: boolean; hash: string }>(`/applications/${id}/safety-setup/${check}`, { body }),
+  loadTestSetup: (id: string) => get<LoadTestSetup>(`/applications/${id}/load-test-setup`),
+  /** run a load test after every deploy to a (non-production) environment */
+  loadTestGate: (id: string, body: { testId: string; environmentId: string; hash: string }) =>
+    post<{ status: "updated" | "already"; hash: string }>(`/applications/${id}/load-test-setup/gate`, { body }),
   /** Provision without deploying — shows what Magic Deploy would create. */
   provision: (id: string, body?: DeployInput) =>
     post<ProvisionResult>(`/applications/${id}/provision`, { body: body ?? {} }),

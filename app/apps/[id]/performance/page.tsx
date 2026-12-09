@@ -5,13 +5,14 @@
 // run exercised (from the timeline's time correlation). Running one stays on the
 // test page, where the target approval and production guard live.
 
-import { use } from "react";
+import { use, useState } from "react";
 import Link from "next/link";
 import { Gauge, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState, Frame, Meta, StatusPill, statusTone } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { AppSection } from "@/components/apps/story/AppSection";
+import { LoadTestSetupSheet } from "@/components/apps/story/LoadTestSetupSheet";
 import { Evidence, useLinkContext } from "@/components/apps/story/Evidence";
 import { useScopedRelations } from "@/components/apps/story/useScopedRelations";
 import { useAppOverview } from "@/hooks/api/useApplications";
@@ -57,18 +58,29 @@ export default function AppPerformancePage({ params }: { params: Promise<{ id: s
           <EmptyState
             icon={<Gauge />}
             title="No load test watches this application"
-            description="Pick this application under “What it puts load on” when you create a test, and its runs appear here."
-            action={
-              <Button variant="outline" size="sm" render={<Link href="/performance/new" />}>
-                New load test
-              </Button>
-            }
+            description="Set one up in a minute — the web address and the pages your users open most are filled in for you."
+            action={<SetUpLoadTest appId={id} />}
           />
         ) : (
           items.map((t) => <TestRuns key={t.key} test={t} />)
         )}
       </QueryState>
     </AppSection>
+  );
+}
+
+function SetUpLoadTest({ appId }: { appId: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex flex-wrap justify-center gap-2">
+      <Button size="sm" className="cta" onClick={() => setOpen(true)}>
+        Set up a load test
+      </Button>
+      <Button variant="outline" size="sm" render={<Link href="/performance/new" />}>
+        Start from scratch
+      </Button>
+      <LoadTestSetupSheet appId={appId} open={open} onOpenChange={setOpen} />
+    </div>
   );
 }
 
