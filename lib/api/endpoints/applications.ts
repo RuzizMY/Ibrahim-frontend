@@ -199,6 +199,11 @@ export interface AppEnvironment {
   autoDeploy: boolean;
   targetId: string | null;
   /**
+   * Kubernetes: the namespace this environment deploys into, under the app's bare
+   * name. Null = the target's namespace, as `<slug>-<slot>`.
+   */
+  namespace: string | null;
+  /**
    * How user traffic is moved between releases for this environment. This is
    * deliberately separate from `targetId`: the target says where the app runs,
    * the router says how production traffic reaches the old/new versions.
@@ -683,6 +688,8 @@ export interface EnvSetupPreview {
   from: { environmentId: string; name: string } | null;
   vars: EnvSetupPreviewVar[];
   domain: { basedOn: string | null; suggestion: string | null };
+  /** namespaces other apps' environments already deploy into — join one to reach them by short name */
+  namespaces: Array<{ targetId: string | null; slot: string; namespace: string; apps: string[] }>;
 }
 
 export interface EnvSetupVar {
@@ -697,6 +704,8 @@ export interface EnvSetupInput {
   branchPattern: string;
   autoDeploy: boolean;
   targetId?: string | null;
+  /** Kubernetes only; null/absent = the target's namespace */
+  namespace?: string | null;
   requiresApproval: boolean;
   settings?: { fromEnvironmentId: string; keys?: string[]; overrides?: EnvSetupVar[] } | null;
   vars?: EnvSetupVar[];

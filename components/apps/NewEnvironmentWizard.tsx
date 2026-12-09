@@ -147,6 +147,11 @@ export function NewEnvironmentWizard({
   const [deployNow, setDeployNow] = useState(true);
   const [requiresApproval, setRequiresApproval] = useState(false);
   const [result, setResult] = useState<EnvSetupResult | null>(null);
+  // Kubernetes: its own namespace (the default — apps in one environment then
+  // reach each other by the same short name everywhere) or the target's
+  const [ownNamespace, setOwnNamespace] = useState(true);
+  const [namespace, setNamespace] = useState("");
+  const [namespaceTouched, setNamespaceTouched] = useState(false);
 
   // a reopened wizard starts from the top
   useEffect(() => {
@@ -166,6 +171,9 @@ export function NewEnvironmentWizard({
     setDeployNow(true);
     setRequiresApproval(false);
     setResult(null);
+    setOwnNamespace(true);
+    setNamespace("");
+    setNamespaceTouched(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -212,6 +220,25 @@ export function NewEnvironmentWizard({
   const effectiveBranch = branch.trim() || word(trimmed) || "staging";
   const target = (targetsQuery.data?.items ?? []).find((t) => t.id === targetId) ?? null;
 
+  // ── namespace (Kubernetes only) ───────────────────────────────────────────
+  const allTargets = targetsQuery.data?.items ?? [];
+  const runsOn = target ?? allTargets.find((t) => t.isDefault) ?? (allTargets.length === 1 ? allTargets[0]! : null);
+  const targetNamespace =
+    typeof runsOn?.config.namespace === "string" && runsOn.config.namespace ? runsOn.config.namespace : "default";
+  const asksNamespace = runsOn?.type === "kubernetes" && !shared && !!slot && slot !== "production";
+  // join the namespace other apps' environments of this kind already use on this
+  // target, else derive one — the same rule as the backend's `suggestedNamespace`
+  const joinable = (preview?.namespaces ?? []).find((n) => n.slot === slot && n.targetId === (runsOn?.id ?? null)) ?? null;
+  const suggestedNs = joinable?.namespace ?? (slot ? suggestNamespace(targetNamespace, slot) : "");
+  useEffect(() => {
+    if (!namespaceTouched) setNamespace(suggestedNs);
+  }, [suggestedNs, namespaceTouched]);
+  const namespaceValue = namespace.trim();
+  const namespaceValid = NAMESPACE_RE.test(namespaceValue);
+  const sendsNamespace = asksNamespace && ownNamespace && namespaceValue !== targetNamespace;
+  const appsInNamespace =
+    (preview?.namespaces ?? []).find((n) => n.namespace === namespaceValue && n.targetId === (runsOn?.id ?? null))?.apps ?? [];
+
   const domainValue = domain.trim();
   const detectQuery = useDetectAppDomain(appId, step === 3 && looksLikeHost(domainValue) ? domainValue.split("/")[0]! : "");
 
@@ -228,7 +255,7 @@ export function NewEnvironmentWizard({
   // ── step gates ─────────────────────────────────────────────────────────────
   const canNext = [
     !!preset && trimmed.length > 0 && !duplicate && !!slot,
-    true,
+    !asksNamespace || !ownNamespace || namespaceValid,
     true,
     domainValue === "" || looksLikeHost(domainValue),
     true,
@@ -251,6 +278,7 @@ export function NewEnvironmentWizard({
           branchPattern: effectiveBranch,
           autoDeploy,
           targetId,
+          namespace: sendsNamespace ? namespaceValue : null,
           requiresApproval,
           settings:
             !shared && source && vars.length > 0
@@ -394,6 +422,60 @@ export function NewEnvironmentWizard({
                   }
                 />
                 <DeployTargetPicker value={targetId} onChange={setTargetId} autoSelectDefault />
+                {asksNamespace && (
+                  <div className="space-y-2 rounded-lg border bg-card p-3">
+                    <p className="text-[13px] font-medium text-foreground">Which namespace?</p>
+                    <label className="flex cursor-pointer items-start gap-2 text-[13px]">
+                      <input
+                        type="radio"
+                        className="mt-1"
+                        checked={ownNamespace}
+                        onChange={() => setOwnNamespace(true)}
+                      />
+                      <span className="min-w-0 flex-1 space-y-1.5">
+                        <span className="block text-foreground">Its own namespace (recommended)</span>
+                        <Input
+                          value={namespace}
+                          disabled={!ownNamespace}
+                          onChange={(e) => {
+                            setNamespace(e.target.value.toLowerCase());
+                            setNamespaceTouched(true);
+                          }}
+                          className="h-8 max-w-xs font-mono text-xs"
+                          aria-label="Namespace"
+                        />
+                        <span className="block text-[11px] text-muted-foreground">
+                          {appsInNamespace.length > 0
+                            ? `${appsInNamespace.join(", ")} already run${appsInNamespace.length === 1 ? "s" : ""} here. `
+                            : "Created on the first deploy if it does not exist. "}
+                          Apps in the same namespace reach each other by short name, so a setting like{" "}
+                          <code className="font-mono">http://billing-api:3000</code> stays the same in every environment.
+                        </span>
+                        {ownNamespace && namespaceValue && !namespaceValid && (
+                          <span className="block text-[11px] text-error">
+                            Lowercase letters, digits and dashes only, starting and ending with a letter or digit.
+                          </span>
+                        )}
+                      </span>
+                    </label>
+                    <label className="flex cursor-pointer items-start gap-2 text-[13px]">
+                      <input
+                        type="radio"
+                        className="mt-1"
+                        checked={!ownNamespace}
+                        onChange={() => setOwnNamespace(false)}
+                      />
+                      <span>
+                        <span className="block text-foreground">
+                          Same namespace as production (<code className="font-mono text-xs">{targetNamespace}</code>)
+                        </span>
+                        <span className="block text-[11px] text-muted-foreground">
+                          Runs beside production with <code className="font-mono">-{slot}</code> added to its name.
+                        </span>
+                      </span>
+                    </label>
+                  </div>
+                )}
               </div>
             )}
 
@@ -520,7 +602,15 @@ export function NewEnvironmentWizard({
                     <b>{trimmed}</b> gets the code on <code className="font-mono text-xs">{effectiveBranch}</code>.
                   </Sentence>
                   <Sentence icon={<Server />} onChange={() => setStep(1)}>
-                    It runs on <b>{target ? target.name : "the workspace's default server"}</b>.
+                    It runs on <b>{target ? target.name : "the workspace's default server"}</b>
+                    {asksNamespace && (
+                      <>
+                        , in namespace{" "}
+                        <b className="font-mono text-xs">{sendsNamespace ? namespaceValue : targetNamespace}</b>
+                        {sendsNamespace && appsInNamespace.length === 0 ? " (created on the first deploy)" : ""}
+                      </>
+                    )}
+                    .
                   </Sentence>
                   <Sentence icon={<KeyRound />} onChange={() => setStep(2)}>
                     {shared ? (
@@ -601,6 +691,15 @@ export function NewEnvironmentWizard({
 }
 
 // ── pieces ─────────────────────────────────────────────────────────────────
+
+/** RFC 1123 label — what Kubernetes accepts as a namespace name. */
+const NAMESPACE_RE = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/;
+
+/** Mirrors the backend's `suggestedNamespace` (applications/env-workload.ts). */
+function suggestNamespace(targetNamespace: string, slot: string): string {
+  const name = !targetNamespace || targetNamespace === "default" ? slot : `${targetNamespace}-${slot}`;
+  return name.slice(0, 63).replace(/-+$/, "");
+}
 
 function StepRail({ step, onJump }: { step: number; onJump: (i: number) => void }) {
   return (

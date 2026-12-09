@@ -16,6 +16,7 @@ import { QueryState } from "@/components/api/QueryState";
 import { IssueDiagnosis, UnreadNotice } from "@/components/k8s/Issues";
 import { trafficLine, WorkloadInsightPanel } from "@/components/k8s/WorkloadInsightPanel";
 import type { ObjectActions } from "@/components/k8s/object-actions";
+import { ServiceAddresses, serviceAddresses } from "@/components/k8s/ServiceAddresses";
 import { formatBytes, relTime } from "@/components/k8s/shared";
 import { FilterChips, Frame, Meta, Panel, StatusDot, StatusPill, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
@@ -124,6 +125,12 @@ export function WorkloadDetail({
         {w.environment && <Row label="Environment">{w.environment}</Row>}
         {w.helmRelease && <Row label="Installed by">Helm package {w.helmRelease}</Row>}
       </Panel>
+
+      {serviceAddresses(w.services).length > 0 && (
+        <Panel title="Address inside the cluster">
+          <ServiceAddresses services={w.services} />
+        </Panel>
+      )}
 
       <div className="flex flex-wrap gap-1.5">
         {scalable && (

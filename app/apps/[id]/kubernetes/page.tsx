@@ -9,9 +9,12 @@ import { use } from "react";
 import Link from "next/link";
 import { Boxes } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { EmptyState, Frame, Meta } from "@/components/ops";
+import { EmptyState, Frame, Meta, Panel } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { WorkloadInsightPanel } from "@/components/k8s/WorkloadInsightPanel";
+import { ServiceAddresses, serviceAddresses } from "@/components/k8s/ServiceAddresses";
+import { useClusterWorkloads } from "@/hooks/api/useK8s";
+import { useApplication } from "@/hooks/api/useApplications";
 import { AppSection } from "@/components/apps/story/AppSection";
 import { Evidence, useLinkContext } from "@/components/apps/story/Evidence";
 import { useScopedRelations } from "@/components/apps/story/useScopedRelations";
@@ -76,6 +79,12 @@ export default function AppKubernetesPage({ params }: { params: Promise<{ id: st
                   >
                     Open {w.entity.ref.namespace}/{w.entity.name} in Kubernetes →
                   </Evidence>
+                  <WorkloadAddresses
+                    appId={id}
+                    clusterId={w.entity.ref.clusterId}
+                    namespace={w.entity.ref.namespace ?? ""}
+                    name={w.entity.name}
+                  />
                   <WorkloadInsightPanel
                     clusterId={w.entity.ref.clusterId}
                     namespace={w.entity.ref.namespace}
@@ -101,5 +110,70 @@ export default function AppKubernetesPage({ params }: { params: Promise<{ id: st
         )}
       </QueryState>
     </AppSection>
+  );
+}
+
+/** The workload's Service addresses, read from the same live lists the cluster's workload view uses. */
+function WorkloadAddresses({
+  appId,
+  clusterId,
+  namespace,
+  name,
+}: {
+  appId: string;
+  clusterId: string;
+  namespace: string;
+  name: string;
+}) {
+  const work = useClusterWorkloads(clusterId, namespace || undefined);
+  const app = useApplication(appId).data;
+  const w = work.workloads.find((x) => x.kind === "deployments" && x.namespace === namespace && x.name === name);
+  // a failed or unfinished read is not "not deployed" — say nothing rather than the wrong thing
+  if (work.isLoading || work.error) return null;
+  if (!w) {
+    // The port the first deploy gives the Service: the app's setting, else what
+    // detection read, else the deploy's own default for an image it builds
+    // (provision.ts `deployConfigFor`). A prebuilt image's port is its author's.
+    const port = app?.config.port ?? app?.detected.port ?? (app?.config.image ? null : 3000);
+    const suffix = port ? `:${port}` : "";
+    return (
+      <Panel title="Address inside the cluster">
+        <p className="text-xs text-muted-foreground">
+          Not deployed to namespace <code className="font-mono">{namespace || "default"}</code> yet. After the first
+          deploy, other apps reach it at:
+        </p>
+        <div className="mt-2 space-y-1 font-mono text-[11px] text-foreground">
+          <p>
+            http://{name}.{namespace || "default"}.svc.cluster.local{suffix}{" "}
+            <span className="font-sans text-fg-subtle">any namespace</span>
+          </p>
+          <p>
+            http://{name}
+            {suffix} <span className="font-sans text-fg-subtle">same namespace</span>
+          </p>
+        </div>
+        {!port && (
+          <p className="mt-2 text-[11px] text-fg-subtle">
+            The port is whatever the image listens on — set it in Settings → Run to have it shown here.
+          </p>
+        )}
+      </Panel>
+    );
+  }
+  return (
+    <Panel title="Address inside the cluster">
+      {serviceAddresses(w.services).length > 0 ? (
+        <div className="space-y-2">
+          <p className="text-xs text-muted-foreground">
+            Other apps in namespace <code className="font-mono">{namespace}</code> reach it by the short name. When each
+            environment has its own namespace, that short name is the same in every environment, so a setting that
+            points at it never changes on promotion.
+          </p>
+          <ServiceAddresses services={w.services} />
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">No Service selects this Deployment, so other pods cannot reach it by name.</p>
+      )}
+    </Panel>
   );
 }
