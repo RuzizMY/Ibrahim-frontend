@@ -2,8 +2,8 @@
 
 // An application's own navigation, rendered in the SIDEBAR rather than as a tab
 // row on the page: open an app and the sidebar drills into it — the app's name on
-// top, then every group (Overview · Monitoring · Real users · Deploys · Security & testing ·
-// Hosting · Settings) with all of its pages listed under it.
+// top, then every group (Overview · Monitoring · Deploys · Security & testing · Hosting ·
+// Settings · Real users) with all of its pages listed under it.
 //
 // The groups are the ones PLAN_13 S4 / docs/APPS.md settled on for the old
 // AppTabs; nothing was removed and no route changed, so every deep link still
@@ -56,20 +56,6 @@ const GROUPS: EntityNavGroup[] = [
     pages: [
       { segment: "metrics", label: "Health", icon: HeartPulse },
       { segment: "logs", label: "Logs & traces", icon: ScrollText },
-      { segment: "traffic", label: "Traffic", icon: Waypoints },
-    ],
-  },
-  // docs/ANALYTICS.md R2 — real-user monitoring. The overview has a segment of its own
-  // because a segment matches every path below it (`rum` would light up on all five).
-  {
-    label: "Real users",
-    icon: MonitorSmartphone,
-    pages: [
-      { segment: "rum/overview", label: "Overview", icon: MonitorSmartphone },
-      { segment: "rum/sessions", label: "Sessions", icon: UsersRound },
-      { segment: "rum/pages", label: "Pages", icon: PanelsTopLeft },
-      { segment: "rum/errors", label: "Errors", icon: Bug },
-      { segment: "rum/install", label: "Install", icon: KeyRound },
     ],
   },
   {
@@ -108,7 +94,23 @@ const GROUPS: EntityNavGroup[] = [
       { segment: "environment", label: "Variables & environments", icon: Variable },
       { segment: "scaling", label: "Scaling & storage", icon: Scaling },
       { segment: "relations", label: "Relationships", icon: ListTree },
+      { segment: "rum/install", label: "Real-user monitoring", icon: KeyRound },
       { segment: "settings", label: "Build & repo", icon: SlidersHorizontal },
+    ],
+  },
+  // docs/ANALYTICS.md R2 — real-user monitoring. The overview has a segment of its own
+  // because a segment matches every path below it (`rum` would light up on all of them).
+  // Traffic lives here, not under Monitoring: since R5 it reads RUM sessions
+  // (`/applications/:id/rum/traffic`). Install is setup, so it sits under Settings.
+  {
+    label: "Real users",
+    icon: MonitorSmartphone,
+    pages: [
+      { segment: "rum/overview", label: "Overview", icon: MonitorSmartphone },
+      { segment: "rum/sessions", label: "Sessions", icon: UsersRound },
+      { segment: "rum/pages", label: "Pages", icon: PanelsTopLeft },
+      { segment: "rum/errors", label: "Errors", icon: Bug },
+      { segment: "traffic", label: "Traffic", icon: Waypoints },
     ],
   },
 ];

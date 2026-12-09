@@ -9,6 +9,7 @@ const SEGMENT_MODULE: Record<string, ModuleKey> = {
   ci: "apps",
   pipelines: "apps",
   deployments: "apps",
+  rum: "apps",
   observe: "observe",
   logs: "observe",
   "logs-2": "observe",

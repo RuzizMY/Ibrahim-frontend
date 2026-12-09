@@ -15,6 +15,15 @@ const clean = <T extends RumScopeQuery>(q: T & { rangeLabel?: string }): T => {
 
 const readOpts = { placeholderData: keepPreviousData, refetchInterval: 60_000 } as const;
 
+/** The workspace-wide Real users page: one row per application. */
+export function useRumWorkspaceApps(q: { from: string; env?: string }) {
+  return useQuery({
+    queryKey: queryKeys.rumWorkspaceApps(q),
+    queryFn: () => api.rum.workspaceApps(q),
+    ...readOpts,
+  });
+}
+
 export function useRumSetup(appId: string) {
   return useQuery({ queryKey: queryKeys.rumSetup(appId), queryFn: () => api.rum.setup(appId), enabled: !!appId });
 }

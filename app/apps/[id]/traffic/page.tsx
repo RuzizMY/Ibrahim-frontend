@@ -170,7 +170,7 @@ export default function ApplicationTrafficPage({ params }: { params: Promise<{ i
                     <LineChart data={series} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
                       <CartesianGrid {...chartGrid} />
                       <XAxis dataKey="day" {...chartAxis} />
-                      <YAxis {...chartAxis} />
+                      <YAxis {...chartAxis} allowDecimals={false} />
                       <Tooltip {...chartTooltip} />
                       <Line type="monotone" dataKey={metric} {...chartLine} stroke="var(--primary)" />
                     </LineChart>

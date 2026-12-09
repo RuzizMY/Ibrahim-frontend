@@ -8,7 +8,9 @@
 // operation audit are all still here, one click away behind "Advanced", the
 // same way /security keeps its troubleshooting tools out of the main flow.
 //
-// Below the tabs sits the persistent scope bar: one cluster and one namespace
+// The pages themselves are listed in the sidebar (Kubernetes section), so there is
+// no tab row here — only the sub-pages the sidebar does not list, Advanced, and
+// below them the persistent scope bar: one cluster and one namespace
 // every screen and the command bar inherit (`lib/k8s-scope.ts`).
 
 import { useEffect, useMemo, useState } from "react";
@@ -49,7 +51,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   useClusters,
   useClusterWorkloads,
@@ -206,23 +207,26 @@ export function KubernetesNav() {
 
   return (
     <div className="space-y-2">
+      {/* the section's pages are in the sidebar; only what it does not list stays here */}
       <div className="flex flex-wrap items-center gap-2">
-        <Tabs value={current?.href ?? null}>
-          <TabsList>
-            {TABS.map((tab) => {
-              return (
-                <TabsTrigger
-                  key={tab.href}
-                  value={tab.href}
-                  nativeButton={false}
-                  render={<Link href={tab.href} />}
-                >
-                  {tab.label}
-                </TabsTrigger>
-              );
-            })}
-          </TabsList>
-        </Tabs>
+        {current?.children && (
+          <div className="flex items-center gap-1">
+            {current.children.map((child) => (
+              <Link
+                key={child.href}
+                href={child.href}
+                className={cn(
+                  "rounded-md px-2.5 py-1 text-xs transition-colors",
+                  child.match(pathname)
+                    ? "bg-elev-3 text-foreground"
+                    : "text-fg-subtle hover:text-foreground",
+                )}
+              >
+                {child.label}
+              </Link>
+            ))}
+          </div>
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger
             render={<Button variant="outline" size="sm" className="ml-auto" />}
@@ -266,24 +270,6 @@ export function KubernetesNav() {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      {current?.children && (
-        <div className="flex items-center gap-1">
-          {current.children.map((child) => (
-            <Link
-              key={child.href}
-              href={child.href}
-              className={cn(
-                "rounded-md px-2.5 py-1 text-xs transition-colors",
-                child.match(pathname)
-                  ? "bg-elev-3 text-foreground"
-                  : "text-fg-subtle hover:text-foreground",
-              )}
-            >
-              {child.label}
-            </Link>
-          ))}
-        </div>
-      )}
       <ScopeBar onOpenPalette={() => setPaletteOpen(true)} />
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
     </div>

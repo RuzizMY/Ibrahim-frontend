@@ -69,6 +69,7 @@ import {
   ListChecks,
   History,
   ArrowLeftRight,
+  MonitorSmartphone,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -286,6 +287,9 @@ const NAV_SECTIONS: NavGroup[] = [
       },
       // DATADOG_IMPLT_2 O7 — ibrahim-events: alerts, deploys, audit and the agent lifecycle
       { href: "/events", label: "Events", icon: CalendarClock },
+      // docs/ANALYTICS.md — every application's real-user numbers side by side; each row
+      // opens that app's own Real users pages, which stay in its sidebar
+      { href: "/rum", label: "Real users", icon: MonitorSmartphone },
       { href: "/alerts", label: "Alerts", icon: Bell },
       // K6_TESTING L0 — load tests run from a Docker host the workspace chooses
       {
@@ -303,18 +307,16 @@ const NAV_SECTIONS: NavGroup[] = [
     title: "Security",
     icon: Shield,
     items: [
-      {
-        href: "/security",
-        label: "Targets",
-        icon: Crosshair,
-        match: (p) => p === "/security" || p.startsWith("/security/targets"),
-      },
+      // the section's only nav — app/security has no tab row of its own
+      { href: "/security", label: "Overview", icon: HeartPulse, match: (p) => p === "/security" },
+      { href: "/security/targets", label: "Targets", icon: Crosshair },
       { href: "/security/plans", label: "Plans", icon: ListChecks },
       { href: "/security/runs", label: "Runs", icon: History },
       { href: "/security/traffic", label: "Traffic", icon: ArrowLeftRight },
       { href: "/security/findings", label: "Findings", icon: ShieldAlert },
       { href: "/security/schedules", label: "Schedules", icon: CalendarClock },
       { href: "/security/gates", label: "Gates", icon: ShieldCheck },
+      { href: "/security/settings", label: "Settings", icon: Settings },
     ],
   },
   {

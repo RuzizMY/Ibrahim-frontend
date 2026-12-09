@@ -291,7 +291,27 @@ const base = (appId: string) => `/applications/${encodeURIComponent(appId)}/rum`
 
 const scopeQ = (q: RumScopeQuery) => ({ from: q.from, to: q.to, env: q.env, version: q.version });
 
+/** One application on the workspace-wide Real users page (`GET /rum/apps`). */
+export interface RumAppSummary {
+  id: string;
+  name: string;
+  slug: string;
+  /** has a live (unrevoked) rum_ key */
+  installed: boolean;
+  sessions: number;
+  pageViews: number;
+  errors: number;
+  sessionsWithError: number;
+  /** null with no sessions — never 0% */
+  errorRate: number | null;
+  vitals: { name: "LCP" | "INP" | "CLS"; p75: number | null; samples: number }[];
+  lastSeen: string | null;
+}
+
 export const rum = {
+  /** every application this caller can see, with its RUM numbers over the window */
+  workspaceApps: (q: { from: string; to?: string; env?: string }) =>
+    get<RumRead & { truncated: boolean; items: RumAppSummary[] }>("/rum/apps", { query: q }),
   setup: (appId: string) => get<RumSetup>(base(appId)),
   createKey: (appId: string, body: { name?: string; origins: string[] }) =>
     post<RumKey>(`${base(appId)}/keys`, { body }),

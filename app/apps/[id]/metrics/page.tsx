@@ -34,6 +34,7 @@ import { useAppMetrics, useApplication } from "@/hooks/api/useApplications";
 import type { AppMetricKey, AppMetrics, AppUsageGap, MetricPoint, MetricRange } from "@/lib/api/endpoints/applications";
 import { useAuthStore } from "@/lib/auth-store";
 import { areaStops, chartAxis, chartGrid, chartLine, chartTooltip } from "@/lib/chart-theme";
+import { yAxisScale } from "@/lib/axis-ticks";
 
 const RANGES: MetricRange[] = ["15m", "1h", "6h", "24h", "7d"];
 
@@ -258,6 +259,8 @@ function MetricCard({
     return inside.length > 0 ? [{ id: run.id, x1: inside[0].time, x2: inside[inside.length - 1].time }] : [];
   });
   const measured = points.some((p) => p.value !== null);
+  // ticks chosen in the display unit, so two labels never read the same
+  const yScale = yAxisScale(points.map((p) => p.value), meta.unit);
   const last = [...points].reverse().find((p) => p.value !== null)?.value ?? null;
 
   return (
@@ -287,7 +290,14 @@ function MetricCard({
                 tickFormatter={(t: string) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                 minTickGap={40}
               />
-              <YAxis {...chartAxis} tickFormatter={(v: number) => formatValue(v, meta.unit)} width={64} />
+              <YAxis
+                {...chartAxis}
+                domain={yScale.domain}
+                ticks={yScale.ticks}
+                interval={0}
+                tickFormatter={yScale.format}
+                width={64}
+              />
               <Tooltip
                 {...chartTooltip}
                 labelFormatter={(t) => new Date(t as string).toLocaleString()}

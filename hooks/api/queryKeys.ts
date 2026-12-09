@@ -95,6 +95,7 @@ export const queryKeys = {
   calendar: (args: object) => wsKey("calendar", args),
 
   // docs/ANALYTICS.md — real-user monitoring per application
+  rumWorkspaceApps: (args?: object) => wsKey("rum", "workspace-apps", args),
   rumSetup: (appId: string) => wsKey("rum", appId, "setup"),
   rumReads: (appId: string) => wsKey("rum", appId, "read"),
   rumRead: (appId: string, view: string, args?: object) => wsKey("rum", appId, "read", view, args),
