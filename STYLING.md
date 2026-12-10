@@ -169,19 +169,19 @@ Raised surfaces in the chrome are the navy mixed toward white, never a neutral g
 | | Chrome | Page (`main`) |
 |---|---|---|
 | Light | `#080D2A` | white |
-| Dark | `#080D2A` | `oklch(0.205 0.055 271)` — the same navy, one step lighter |
+| Dark | `#080D2A` | `oklch(0.135 0.048 271)` — the same navy, darker |
 
-**Dark mode is navy all the way down** (since 2026-12-10; this supersedes the neutral values in §1.2). `#080D2A` is `oklch(0.175 0.059 271)`, and every dark surface is that hue stepped lighter:
+**Dark mode is navy all the way down** (since 2026-12-10; this supersedes the neutral values in §1.2). `#080D2A` is `oklch(0.175 0.059 271)`. The page is that navy **darker**, so the chrome frames a deeper well; a card comes back up to the chrome's own value, and nested and hover surfaces step up from there. Nothing is lighter than a muted navy.
 
-| Token | Value |
-|---|---|
-| chrome (`--sidebar`) | `oklch(0.175 0.059 271)` = `#080D2A` |
-| `--background` | `oklch(0.205 0.055 271)` |
-| `--card` · `--popover` | `oklch(0.245 0.05 271)` |
-| `--elev-2` | `oklch(0.27 0.048 271)` |
-| `--muted` · `--accent` · `--secondary` · `--elev-3` | `oklch(0.3 0.045 271)` |
-| `--muted-foreground` | `oklch(0.74 0.025 271)` |
-| `--fg-subtle` | `oklch(0.64 0.03 271)` |
+| Token | Value | ≈ hex |
+|---|---|---|
+| chrome (`--sidebar`) | `oklch(0.175 0.059 271)` | `#080d2a` |
+| `--background` | `oklch(0.135 0.048 271)` | `#03061b` |
+| `--card` · `--popover` | `oklch(0.175 0.059 271)` | `#080d2a` |
+| `--elev-2` | `oklch(0.2 0.055 271)` | `#0d132f` |
+| `--muted` · `--accent` · `--secondary` · `--elev-3` | `oklch(0.235 0.05 271)` | `#151c36` |
+| `--muted-foreground` | `oklch(0.72 0.025 271)` | |
+| `--fg-subtle` | `oklch(0.62 0.03 271)` | |
 
 Borders stay white at 10% / 16%, status inks and chart colours are unchanged. Light mode is untouched: white page, neutral greys, navy chrome.
 
