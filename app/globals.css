@@ -153,29 +153,32 @@
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
+    /* Dark surfaces are the chrome's navy (#080D2A = oklch(0.175 0.059 271)) stepped
+       lighter: page → card → nested → hover. One hue throughout, so the page reads
+       as a lighter panel of the same material as the chrome around it. */
+    --background: oklch(0.205 0.055 271);
     --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
+    --card: oklch(0.245 0.05 271);
     --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
+    --popover: oklch(0.245 0.05 271);
     --popover-foreground: oklch(0.985 0 0);
     /* White primary — the dark-mode default button. */
     --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
+    --primary-foreground: oklch(0.205 0.055 271);
+    --secondary: oklch(0.3 0.045 271);
     --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
+    --muted: oklch(0.3 0.045 271);
+    --muted-foreground: oklch(0.74 0.025 271);
+    --accent: oklch(0.3 0.045 271);
     --accent-foreground: oklch(0.985 0 0);
     --destructive: oklch(0.704 0.191 22.216);
     --border: oklch(1 0 0 / 0.1);
     --input: oklch(1 0 0 / 0.15);
-    --ring: oklch(0.556 0 0);
-    --elev-2: oklch(0.235 0 0);
-    --elev-3: oklch(0.269 0 0);
+    --ring: oklch(0.6 0.05 271);
+    --elev-2: oklch(0.27 0.048 271);
+    --elev-3: oklch(0.3 0.045 271);
     --border-strong: oklch(1 0 0 / 0.16);
-    --fg-subtle: oklch(0.6 0 0);
+    --fg-subtle: oklch(0.64 0.03 271);
     --grid-line: rgb(255 255 255 / 0.04);
     --brand: oklch(0.623 0.214 259.815);
     --brand-foreground: oklch(0.985 0 0);
@@ -193,7 +196,7 @@
     --chart-6: #e66767;
     --chart-7: #d55181;
     --chart-8: #d95926;
-    --chrome: oklch(0.145 0 0);
+    --chrome: oklch(0.205 0.055 271);
     --method-get: #4ADE80;
     --method-post: #FBBF24;
     --method-put: #60A5FA;

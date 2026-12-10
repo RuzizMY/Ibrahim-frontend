@@ -169,7 +169,21 @@ Raised surfaces in the chrome are the navy mixed toward white, never a neutral g
 | | Chrome | Page (`main`) |
 |---|---|---|
 | Light | `#080D2A` | white |
-| Dark | `#080D2A` | `oklch(0.145 0 0)` (neutral near-black) |
+| Dark | `#080D2A` | `oklch(0.205 0.055 271)` — the same navy, one step lighter |
+
+**Dark mode is navy all the way down** (since 2026-12-10; this supersedes the neutral values in §1.2). `#080D2A` is `oklch(0.175 0.059 271)`, and every dark surface is that hue stepped lighter:
+
+| Token | Value |
+|---|---|
+| chrome (`--sidebar`) | `oklch(0.175 0.059 271)` = `#080D2A` |
+| `--background` | `oklch(0.205 0.055 271)` |
+| `--card` · `--popover` | `oklch(0.245 0.05 271)` |
+| `--elev-2` | `oklch(0.27 0.048 271)` |
+| `--muted` · `--accent` · `--secondary` · `--elev-3` | `oklch(0.3 0.045 271)` |
+| `--muted-foreground` | `oklch(0.74 0.025 271)` |
+| `--fg-subtle` | `oklch(0.64 0.03 271)` |
+
+Borders stay white at 10% / 16%, status inks and chart colours are unchanged. Light mode is untouched: white page, neutral greys, navy chrome.
 
 ### 1.4 Delete when migrating
 
