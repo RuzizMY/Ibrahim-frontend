@@ -155,6 +155,14 @@ import type { EntityNavDescriptor } from "@/components/layout/EntityNav";
 // Connections come from the store (managed in /settings); the tree contents
 // (indices, databases, tables) come from mock introspection in lib/data-sources.
 
+/**
+ * A nested level of a sidebar tree (indices under a connection, tables under a
+ * database, requests under a folder). 12px indent and a faint neutral well, no
+ * hairline: the wells stack, so each level reads one shade deeper. Neutral on
+ * purpose — colour in this UI means state (STYLING.md §5.3), never depth.
+ */
+const TREE_NEST = "ml-3 mt-0.5 space-y-0.5 rounded-md bg-muted/40 p-0.5";
+
 const SQL_DB_LABEL: Record<string, string> = {
   postgresql: "pg",
   mysql: "mysql",
@@ -947,17 +955,17 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                       {/* Elasticsearch */}
                       <div className="space-y-1">
                         <div
-                          className="rail-section flex h-8 cursor-pointer items-center justify-between rounded-md px-2 text-muted-foreground hover:text-foreground"
+                          className="rail-label flex h-8 cursor-pointer items-center justify-between rounded-md px-2 font-medium text-foreground hover:bg-accent"
                           onClick={() => toggleType("Elasticsearch")}
                         >
                           <div className="flex items-center gap-2">
-                            <Database className="h-3.5 w-3.5" />
+                            <Database className="size-4 shrink-0 text-muted-foreground" />
                             Elasticsearch
                           </div>
                           {expandedTypes["Elasticsearch"] ? (
-                            <ChevronDown className="h-3.5 w-3.5" />
+                            <ChevronDown className="size-4 shrink-0 opacity-60" />
                           ) : (
-                            <ChevronRight className="h-3.5 w-3.5" />
+                            <ChevronRight className="size-4 shrink-0 opacity-60" />
                           )}
                         </div>
 
@@ -984,17 +992,17 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                       {/* SQL — per-connection tree: connection → database → tables */}
                       <div className="space-y-1">
                         <div
-                          className="rail-section flex h-8 cursor-pointer items-center justify-between rounded-md px-2 text-muted-foreground hover:text-foreground"
+                          className="rail-label flex h-8 cursor-pointer items-center justify-between rounded-md px-2 font-medium text-foreground hover:bg-accent"
                           onClick={() => toggleType("SQL")}
                         >
                           <div className="flex items-center gap-2">
-                            <Database className="h-3.5 w-3.5" />
+                            <Database className="size-4 shrink-0 text-muted-foreground" />
                             SQL
                           </div>
                           {expandedTypes["SQL"] ? (
-                            <ChevronDown className="h-3.5 w-3.5" />
+                            <ChevronDown className="size-4 shrink-0 opacity-60" />
                           ) : (
-                            <ChevronRight className="h-3.5 w-3.5" />
+                            <ChevronRight className="size-4 shrink-0 opacity-60" />
                           )}
                         </div>
 
@@ -1021,17 +1029,17 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                       {/* MongoDB — per-connection tree: connection → collections */}
                       <div className="space-y-1">
                         <div
-                          className="rail-section flex h-8 cursor-pointer items-center justify-between rounded-md px-2 text-muted-foreground hover:text-foreground"
+                          className="rail-label flex h-8 cursor-pointer items-center justify-between rounded-md px-2 font-medium text-foreground hover:bg-accent"
                           onClick={() => toggleType("MongoDB")}
                         >
                           <div className="flex items-center gap-2">
-                            <Database className="h-3.5 w-3.5" />
+                            <Database className="size-4 shrink-0 text-muted-foreground" />
                             MongoDB
                           </div>
                           {expandedTypes["MongoDB"] ? (
-                            <ChevronDown className="h-3.5 w-3.5" />
+                            <ChevronDown className="size-4 shrink-0 opacity-60" />
                           ) : (
-                            <ChevronRight className="h-3.5 w-3.5" />
+                            <ChevronRight className="size-4 shrink-0 opacity-60" />
                           )}
                         </div>
 
@@ -1180,7 +1188,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                               </div>
 
                               {expandedCollections[collection.id] && (
-                                <div className="ml-4 pl-2 space-y-0.5 mt-0.5">
+                                <div className={TREE_NEST}>
                                   {collection.items.map((item) => {
                                     if (item.type === "folder") {
                                       const folder = item as ApiFolder;
@@ -1205,7 +1213,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                                             )}
                                           </div>
                                           {isOpen && (
-                                            <div className="ml-4 pl-2 space-y-0.5 mt-0.5">
+                                            <div className={TREE_NEST}>
                                               {folder.requests.map((req) => (
                                                 <RequestRow
                                                   key={req.id}
@@ -1831,7 +1839,7 @@ function EsSourceNode({
       </div>
 
       {expanded && (
-        <div className="ml-6 mt-0.5 space-y-0.5 pl-2">
+        <div className={TREE_NEST}>
           {isLoading && (
             <div className="px-2 py-1.5 rail-mono text-muted-foreground">Loading indices…</div>
           )}
@@ -1865,7 +1873,7 @@ function EsSourceNode({
                 )}
               </div>
               {expandedIndices[child] && (
-                <div className="ml-4 mt-0.5 space-y-0.5 pl-2">
+                <div className={TREE_NEST}>
                   <div
                     className="px-2 py-1.5 rounded-md cursor-pointer rail-mono flex items-center gap-2.5 hover:bg-accent text-muted-foreground hover:text-accent-foreground"
                     onClick={() => {
@@ -1985,7 +1993,7 @@ function SqlSourceNode({
       </div>
 
       {expanded && (
-        <div className="ml-6 mt-0.5 space-y-0.5 pl-2">
+        <div className={TREE_NEST}>
           {isLoading && (
             <div className="px-2 py-1.5 rail-mono text-muted-foreground">Loading schemas…</div>
           )}
@@ -2030,7 +2038,7 @@ function SqlSourceNode({
                 </div>
 
                 {hasTables && isDbOpen && (
-                  <div className="ml-4 mt-0.5 space-y-0.5 pl-2">
+                  <div className={TREE_NEST}>
                     {db.tables.map((table) => {
                       const qualified = `${db.name}.${table}`;
                       return (
@@ -2125,7 +2133,7 @@ function MongoSourceNode({
       </div>
 
       {expanded && (
-        <div className="ml-6 mt-0.5 space-y-0.5 pl-2">
+        <div className={TREE_NEST}>
           {isLoading && (
             <div className="px-2 py-1.5 rail-mono text-muted-foreground">Loading collections…</div>
           )}
