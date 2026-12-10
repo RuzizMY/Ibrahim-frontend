@@ -24,7 +24,7 @@ import {
 } from "@/hooks/api/useCloudAccounts";
 import type { CloudAccount } from "@/lib/api/endpoints/cloud-accounts";
 import { CLOUD_PROVIDERS } from "@/components/cloud/shared";
-import { EmptyState, Pill, StatusDot, StatusPill, statusTone } from "@/components/ops";
+import { EmptyState, Pill, StatusDot, StatusPill, confirmAction, statusTone } from "@/components/ops";
 import { CloudConnectForm } from "@/components/cloud/CloudConnectForm";
 import { CreateServerWizard } from "@/components/cloud/CreateServerWizard";
 import { useServerAccounts, useServerCapability } from "@/hooks/api/useCloudServers";
@@ -97,8 +97,16 @@ export function CloudAccountRow({ account }: { account: CloudAccount }) {
             size="icon"
             className="size-6 text-fg-subtle hover:bg-error/12 hover:text-error"
             aria-label="Delete account"
-            onClick={() => {
-              if (window.confirm(`Delete cloud account "${account.name}"? Stored credentials are removed from the vault.`)) {
+            onClick={async () => {
+              if (
+                await confirmAction({
+                  title: `Delete cloud account ${account.name}?`,
+                  description: "Its stored credentials are removed from the vault. This cannot be undone.",
+                  confirmLabel: "Delete account",
+                  tone: "danger",
+                  typed: account.name,
+                })
+              ) {
                 deleteM.mutate(account.id);
               }
             }}

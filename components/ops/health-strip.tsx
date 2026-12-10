@@ -207,7 +207,7 @@ export function HealthStrip({
   return (
     <div
       className={cn(
-        "rounded-xl border border-border bg-muted/50 p-1",
+        "rounded-xl border border-border bg-muted/50 p-1 dark:bg-background",
         className,
       )}
     >

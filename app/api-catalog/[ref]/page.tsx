@@ -8,7 +8,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { EmptyState, Frame, KpiRow, KpiTile, Panel, Pill, StatusDot, StatusPill } from "@/components/ops";
+import { EmptyState, Frame, KpiRow, KpiTile, Panel, Pill, StatusDot, StatusPill, confirmAction } from "@/components/ops";
 import { MethodChip, MethodLabel } from "@/components/api/method";
 import { useWorkspaceSlug } from "@/lib/auth-store";
 import { Input } from "@/components/ui/input";
@@ -176,7 +176,14 @@ export default function ApiCatalogExplorerPage() {
 
   const handleDeleteVersion = async () => {
     if (!activeVersion) return;
-    if (!window.confirm(`Delete revision ${activeVersion.version} (${activeVersion.sha256.slice(0, 7)})?`)) {
+    if (
+      !(await confirmAction({
+        title: `Delete revision ${activeVersion.version} (${activeVersion.sha256.slice(0, 7)})?`,
+        description: "This stored revision of the specification is removed.",
+        confirmLabel: "Delete revision",
+        tone: "danger",
+      }))
+    ) {
       return;
     }
     try {

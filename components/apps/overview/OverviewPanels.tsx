@@ -14,7 +14,7 @@ import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { Cpu, ExternalLink, Gauge, Loader2, Server, TriangleAlert, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Frame, HealthStrip, Meta, StatusDot, thinSpark, type HealthTone, type Status } from "@/components/ops";
+import { Frame, HealthStrip, Meta, StatusDot, thinSpark, type HealthTone, type Status, confirmEnvironmentAction } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { Evidence, useLinkContext } from "@/components/apps/story/Evidence";
 import { SafetySetupAction } from "@/components/apps/story/SafetySetupSheet";
@@ -213,6 +213,11 @@ export function OverviewAttention({ appId }: { appId: string }) {
 function RollbackButton({ appId, rec }: { appId: string; rec: Recommendation }) {
   const rollback = useRollbackDeployment();
   const qc = useQueryClient();
+  // the overview's recommendations are about the context bar's environment
+  const scope = useAppScope(appId);
+  const envs = useApplication(appId).data?.environments ?? [];
+  const environment =
+    envs.find((e) => e.id === scope.environmentId) ?? envs.find((e) => e.slot === "production") ?? envs[0] ?? null;
   if (rec.action?.kind !== "rollback") return null;
   const { fromDeploymentId, toVersion } = rec.action;
   return (
@@ -220,9 +225,14 @@ function RollbackButton({ appId, rec }: { appId: string; rec: Recommendation }) 
       variant="outline"
       size="xs"
       disabled={rollback.isPending}
-      onClick={() => {
-        if (!window.confirm(`Roll back to ${toVersion}? The current version stops serving.`)) return;
-        rollback.mutate(fromDeploymentId, {
+      onClick={async () => {
+        const confirmEnvironment = await confirmEnvironmentAction(environment, {
+          title: `Roll back ${environment?.name ?? ""} to ${toVersion}?`.replace("  ", " "),
+          description: `Starts a new deployment of ${toVersion}. The current version stops serving; it stays in the history.`,
+          confirmLabel: "Roll back",
+        });
+        if (confirmEnvironment === null) return;
+        rollback.mutate({ id: fromDeploymentId, confirmEnvironment }, {
           onSuccess: () => {
             toast.success(`Rolling back to ${toVersion}`);
             void qc.invalidateQueries({ queryKey: queryKeys.application(appId) });

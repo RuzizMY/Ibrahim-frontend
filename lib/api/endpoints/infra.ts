@@ -235,6 +235,8 @@ export const DESTRUCTIVE_ACTIONS: CommandAction[] = [
   "stop-service",
   "docker-stop",
   "pm2-stop",
+  // deletes images and build cache — they cannot be brought back, only rebuilt or re-pulled
+  "docker-prune",
   "file-delete",
   "file-write",
   // overwrites a path on the host with whatever landed in object storage

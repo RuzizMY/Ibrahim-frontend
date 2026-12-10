@@ -36,7 +36,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { EmptyState, FilterChips, Frame, Meta, Pill, StatusPill, type Status } from "@/components/ops";
+import { confirmAction, EmptyState, FilterChips, Frame, Meta, Pill, StatusPill, type Status } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import {
@@ -597,7 +597,26 @@ function ManagedRulesets({
                   type="checkbox"
                   checked={rule.enabled}
                   disabled={patchM.isPending}
-                  onChange={(e) => apply(rule.id, { enabled: e.target.checked })}
+                  onChange={(e) => {
+                    const enabled = e.target.checked;
+                    const name = rule.managed?.rulesetName ?? rule.description ?? "Managed ruleset";
+                    void (async () => {
+                      const ok = enabled
+                        ? await confirmAction({
+                            title: `Deploy ${name} on this zone?`,
+                            description: "Cloudflare starts evaluating this managed ruleset against traffic to the zone, with the override action shown here.",
+                            confirmLabel: "Deploy",
+                          })
+                        : await confirmAction({
+                            title: `Turn off ${name}?`,
+                            description: "Cloudflare stops evaluating this managed ruleset, so the attacks it blocks or challenges reach your origin until it is deployed again.",
+                            confirmLabel: "Turn off",
+                            tone: "danger",
+                            typed: name,
+                          });
+                      if (ok) apply(rule.id, { enabled });
+                    })();
+                  }}
                 />
                 {rule.enabled ? "Deployed" : "Off"}
               </label>
@@ -615,14 +634,27 @@ function ManagedRulesets({
                 <span className="text-[11px] text-fg-subtle">Override action</span>
                 <Select
                   value={rule.managed?.overrides?.action ?? "default"}
-                  onValueChange={(v) =>
-                    apply(rule.id, {
-                      overrides: {
-                        ...(rule.managed?.overrides ?? {}),
-                        action: v && v !== "default" ? v : undefined,
-                      },
-                    })
-                  }
+                  onValueChange={(v) => {
+                    const next = v && v !== "default" ? v : undefined;
+                    const prev = rule.managed?.overrides?.action;
+                    if (next === prev) return;
+                    const word = (a: string | undefined) => (a ? a.replace(/_/g, " ") : "Cloudflare's default");
+                    const name = rule.managed?.rulesetName ?? rule.description ?? "Managed ruleset";
+                    void (async () => {
+                      const ok = await confirmAction({
+                        title: `Change what ${name} does?`,
+                        description: `Every rule in this ruleset will act as "${word(next)}" instead of "${word(prev)}" on matching traffic to this zone.`,
+                        confirmLabel: "Change action",
+                      });
+                      if (!ok) return;
+                      apply(rule.id, {
+                        overrides: {
+                          ...(rule.managed?.overrides ?? {}),
+                          action: next,
+                        },
+                      });
+                    })();
+                  }}
                 >
                   <SelectTrigger className="h-8 w-44">
                     <SelectValue />
@@ -825,13 +857,21 @@ function AccessRulesCard({
                   size="icon"
                   className="ml-auto h-8 w-8 text-fg-subtle hover:text-error"
                   disabled={!rule.editable || deleteM.isPending}
-                  onClick={() =>
+                  onClick={async () => {
+                    const mode = rule.mode === "whitelist" ? "allow" : rule.mode.replace(/_/g, " ");
+                    const ok = await confirmAction({
+                      title: `Remove the ${mode} rule for ${rule.value}?`,
+                      description: `Requests from this ${rule.target.replace(/_/g, " ")} stop getting "${mode}" on this zone and are handled by the zone's other rules.`,
+                      confirmLabel: "Remove rule",
+                      tone: "danger",
+                    });
+                    if (!ok) return;
                     deleteM.mutate(rule.id, {
                       onSuccess: () => toast.success("Access rule removed"),
                       onError: (err) =>
                         toast.error(isApiError(err) ? err.message : "Could not remove the rule"),
-                    })
-                  }
+                    });
+                  }}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>

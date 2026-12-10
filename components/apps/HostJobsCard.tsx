@@ -8,7 +8,7 @@
 // next build fails closed until somebody reads it again.
 
 import { Check, Cloud, Cpu, Loader2, Undo2 } from "lucide-react";
-import { Frame, Notice, StatusPill } from "@/components/ops";
+import { confirmAction, Frame, Notice, StatusPill } from "@/components/ops";
 import { CopyBlock } from "@/components/telemetry/CopyBlock";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/api/toast";
@@ -60,12 +60,20 @@ export function HostJobsCard({ projectId, appName }: { projectId: string; appNam
                       variant="outline"
                       size="sm"
                       disabled={revoke.isPending}
-                      onClick={() =>
+                      onClick={async () => {
+                        if (
+                          !(await confirmAction({
+                            title: `Withdraw the approval for ${job.name}?`,
+                            description: `Builds that reach ${job.name} fail until an admin approves it again.`,
+                            confirmLabel: "Withdraw",
+                          }))
+                        )
+                          return;
                         revoke.mutate(job.jobId, {
                           onSuccess: () => toast.success(`Approval for ${job.name} withdrawn`),
                           onError: (err) => toast.error(isApiError(err) ? err.message : "Could not withdraw"),
-                        })
-                      }
+                        });
+                      }}
                     >
                       <Undo2 className="size-3.5" /> Withdraw
                     </Button>
@@ -74,12 +82,22 @@ export function HostJobsCard({ projectId, appName }: { projectId: string; appNam
                     <Button
                       size="sm"
                       disabled={approve.isPending}
-                      onClick={() =>
+                      onClick={async () => {
+                        if (
+                          !(await confirmAction({
+                            title: `Approve ${job.name} to run on your hosts?`,
+                            description: `Lets its ${job.steps.length} step${job.steps.length === 1 ? "" : "s"} run as written on ${where(job)}, on every build until the job changes.`,
+                            confirmLabel: "Approve as written",
+                            tone: "danger",
+                            typed: job.name,
+                          }))
+                        )
+                          return;
                         approve.mutate(job.jobId, {
                           onSuccess: () => toast.success(`${job.name} may run on your hosts`),
                           onError: (err) => toast.error(isApiError(err) ? err.message : "Could not approve"),
-                        })
-                      }
+                        });
+                      }}
                     >
                       {approve.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
                       Approve as written

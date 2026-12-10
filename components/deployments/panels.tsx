@@ -48,6 +48,7 @@ import {
   Pill,
   StatusPill,
   type Status,
+  confirmAction,
 } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -545,6 +546,17 @@ export function AgentScriptApproval({
 
   const run = async () => {
     if (!target) return;
+    if (
+      !(await confirmAction({
+        title: `Approve the deploy script of ${service.name} on ${target.name}?`,
+        description:
+          "Deploys of this service will run this script on the host as an approved run-script, with no second approver asked. Editing the script revokes the approval.",
+        confirmLabel: "Approve script",
+        tone: "danger",
+        typed: service.name,
+      }))
+    )
+      return;
     try {
       await approve.mutateAsync({ id: target.id, serviceId: service.id });
       toast.success("Deploy script approved");
@@ -713,7 +725,16 @@ export function TargetsTab() {
   }
 
   async function handleDelete(t: DeployTarget) {
-    if (!window.confirm(`Delete deploy target "${t.name}"? Its stored credential is removed too.`)) return;
+    if (
+      !(await confirmAction({
+        title: `Delete deploy target "${t.name}"?`,
+        description: "Its stored credential is removed too. Nothing already running there is touched.",
+        confirmLabel: "Delete target",
+        tone: "danger",
+        typed: t.name,
+      }))
+    )
+      return;
     try {
       await deleteTarget.mutateAsync(t.id);
       toast.success(`Deleted ${t.name}`);
@@ -1092,7 +1113,16 @@ export function SecretsTab() {
   }
 
   async function handleRemoveGroup(g: SecretGroup) {
-    if (!window.confirm(`Delete secret group "${g.name}" and all its keys?`)) return;
+    if (
+      !(await confirmAction({
+        title: `Delete secret group "${g.name}"?`,
+        description: "All of its keys are deleted with it. This cannot be undone.",
+        confirmLabel: "Delete group",
+        tone: "danger",
+        typed: g.name,
+      }))
+    )
+      return;
     try {
       await remove.mutateAsync(g.id);
       toast.success("Group deleted");
@@ -1223,6 +1253,15 @@ function SecretGroupCard({ group, onDelete }: { group: SecretGroup; onDelete: ()
   }
 
   async function handleDeleteKey(key: string) {
+    if (
+      !(await confirmAction({
+        title: `Delete secret ${key} from "${group.name}"?`,
+        description: "The stored value is removed; deploys using this group no longer receive it.",
+        confirmLabel: "Delete secret",
+        tone: "danger",
+      }))
+    )
+      return;
     try {
       await deleteKey.mutateAsync({ id: group.id, key });
       toast.success(`Removed ${key}`);

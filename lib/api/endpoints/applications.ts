@@ -450,6 +450,8 @@ export interface DeployInput {
   sha?: string;
   /** a prebuilt-image application only: run this tag instead of the configured one */
   tag?: string;
+  /** production: the environment's name typed back (required from a browser session) */
+  confirmEnvironment?: string;
 }
 
 export interface DeployResult {

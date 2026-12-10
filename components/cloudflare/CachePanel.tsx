@@ -33,7 +33,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { FilterChips, Frame, Panel, StatusPill } from "@/components/ops";
+import { FilterChips, Frame, Panel, StatusPill, confirmAction } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
@@ -420,7 +420,20 @@ function PurgeCard({ accountId, zoneId }: { accountId: string; zoneId: string })
             size="sm"
             className="gap-1.5"
             disabled={values.length === 0 || purgeM.isPending}
-            onClick={() => run({ scope, values })}
+            onClick={async () => {
+              const noun = { files: "URL", hosts: "hostname", prefixes: "path prefix", tags: "cache tag" }[scope];
+              const n = `${values.length} ${noun}${values.length === 1 ? "" : noun.endsWith("x") ? "es" : "s"}`;
+              if (
+                !(await confirmAction({
+                  title: values.length === 1 ? `Purge ${values[0]} from the cache?` : `Purge ${n} from the cache?`,
+                  description:
+                    "The next requests for what matches go to your origin until the cache refills, which adds load there.",
+                  confirmLabel: "Purge",
+                }))
+              )
+                return;
+              run({ scope, values });
+            }}
           >
             {purgeM.isPending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

@@ -16,7 +16,7 @@
 import { use, useState } from "react";
 import { KeyRound, Plus, ShieldCheck, Video } from "lucide-react";
 import { toast } from "@/components/api/toast";
-import { EmptyState, KpiRow, KpiTile, LedgerCard, ledgerRow, Meta, Notice, Panel, Pill, StatusPill } from "@/components/ops";
+import { EmptyState, KpiRow, KpiTile, LedgerCard, ledgerRow, Meta, Notice, Panel, Pill, StatusPill, confirmAction } from "@/components/ops";
 import { CopyBlock } from "@/components/telemetry/CopyBlock";
 import { Button } from "@/components/ui/button";
 import {
@@ -302,9 +302,12 @@ function ReplaySettingsPanel({ appId, setup, replay }: { appId: string; setup: R
 
   async function toggle() {
     if (!replay.enabled) {
-      const ok = window.confirm(
-        "Turn on session replay? Sampled visitors' sessions will be recorded — masked in their browser, but recorded. Whether you need their consent is your decision as the site owner.",
-      );
+      const ok = await confirmAction({
+        title: "Turn on session replay?",
+        description:
+          "Sampled visitors' sessions will be recorded — masked in their browser, but recorded. Whether you need their consent is your decision as the site owner.",
+        confirmLabel: "Turn on replay",
+      });
       if (!ok) return;
     }
     await submit({ enabled: !replay.enabled }, replay.enabled ? "Session replay turned off" : "Session replay turned on");
@@ -495,7 +498,15 @@ export default function RumInstallPage({ params }: { params: Promise<{ id: strin
   const active = keys.filter((k) => !k.revokedAt);
 
   async function onRevoke(k: RumKey) {
-    if (!window.confirm(`Revoke "${k.name}"? Pages still carrying ${k.key.slice(0, 10)}… stop reporting within 30 seconds.`)) return;
+    if (
+      !(await confirmAction({
+        title: `Revoke key "${k.name}"?`,
+        description: `Pages still carrying ${k.key.slice(0, 10)}… stop reporting within 30 seconds.`,
+        confirmLabel: "Revoke key",
+        tone: "danger",
+      }))
+    )
+      return;
     try {
       await revoke.mutateAsync(k.id);
       toast.success("Key revoked");

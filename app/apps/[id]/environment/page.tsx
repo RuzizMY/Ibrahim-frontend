@@ -8,7 +8,7 @@
 
 import { use, useEffect, useMemo, useState } from "react";
 import { ArrowRightLeft, Layers, Loader2, Plus, Save, ShieldCheck, Trash2 } from "lucide-react";
-import { EmptyState, FilterChips, Frame, StatusDot } from "@/components/ops";
+import { EmptyState, FilterChips, Frame, StatusDot, confirmEnvironmentAction } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -71,10 +71,16 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
   const secretsQuery = useProjectSecrets(projectId);
   const buildKeys = useMemo(() => (secretsQuery.data?.items ?? []).map((s) => s.key), [secretsQuery.data]);
 
-  const deploy = (onStarted?: () => void) => {
+  const deploy = async (onStarted?: () => void) => {
     if (!environment) return;
+    const confirmEnvironment = await confirmEnvironmentAction(environment, {
+      title: `Deploy to ${environment.name}?`,
+      description: `Builds the latest commit with the settings you just changed and replaces what ${environment.name} is running now.`,
+      confirmLabel: "Deploy",
+    });
+    if (confirmEnvironment === null) return;
     deployM.mutate(
-      { id, body: { environmentId: environment.id } },
+      { id, body: { environmentId: environment.id, ...(confirmEnvironment ? { confirmEnvironment } : {}) } },
       {
         onSuccess: () => {
           onStarted?.();

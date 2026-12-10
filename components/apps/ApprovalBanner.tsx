@@ -10,7 +10,7 @@
 import { useState } from "react";
 import { Check, Loader2, ShieldCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Pill } from "@/components/ops";
+import { Pill, confirmAction, confirmEnvironmentAction } from "@/components/ops";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/api/toast";
 import { useDecideApproval } from "@/hooks/api/useApplications";
@@ -34,7 +34,24 @@ export function ApprovalBanner({
   const nameOf = (environmentId: string) =>
     environments?.find((e) => e.id === environmentId)?.name ?? "this environment";
 
-  const act = (approval: DeployApproval, decision: "approve" | "reject") =>
+  const act = async (approval: DeployApproval, decision: "approve" | "reject") => {
+    const env = environments?.find((e) => e.id === approval.environmentId) ?? null;
+    const name = nameOf(approval.environmentId);
+    const commit = approval.commitSha ? approval.commitSha.slice(0, 7) : "the latest commit";
+    // approving releases to the environment — production asks for its name typed back
+    const ok =
+      decision === "approve"
+        ? (await confirmEnvironmentAction(env, {
+            title: `Approve the release to ${name}?`,
+            description: `Deploys ${commit}${approval.branch ? ` on ${approval.branch}` : ""} to ${name} now.`,
+            confirmLabel: "Approve and deploy",
+          })) !== null
+        : await confirmAction({
+            title: `Reject the release to ${name}?`,
+            description: `Nothing is deployed. Whoever asked will see it was rejected${reason.trim() ? " and your note" : ""}.`,
+            confirmLabel: "Reject",
+          });
+    if (!ok) return;
     decide.mutate(
       { id: appId, approvalId: approval.id, decision, reason: reason.trim() || undefined },
       {
@@ -45,6 +62,7 @@ export function ApprovalBanner({
         onError: (err) => toast.error(isApiError(err) ? err.message : "Could not record the decision"),
       },
     );
+  };
 
   return (
     <div className="space-y-3 rounded-lg border border-border bg-elev-2 px-3.5 py-3">
@@ -75,7 +93,7 @@ export function ApprovalBanner({
                 className="h-8 w-44 text-xs"
                 onChange={(e) => setReason(e.target.value)}
               />
-              <Button size="sm" disabled={decide.isPending} onClick={() => act(approval, "approve")}>
+              <Button size="sm" disabled={decide.isPending} onClick={() => void act(approval, "approve")}>
                 {decide.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
                 Approve and deploy
               </Button>
@@ -83,7 +101,7 @@ export function ApprovalBanner({
                 variant="outline"
                 size="sm"
                 disabled={decide.isPending}
-                onClick={() => act(approval, "reject")}
+                onClick={() => void act(approval, "reject")}
               >
                 <X className="size-3.5" />
                 Reject

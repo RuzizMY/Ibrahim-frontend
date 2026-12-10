@@ -39,8 +39,7 @@ import {
   StatusPill,
   ledgerRow,
   useSort,
-  type Status,
-} from "@/components/ops";
+  type Status, confirmAction, confirmEnvironmentAction } from "@/components/ops";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -319,11 +318,17 @@ export function DeployActivity() {
   const pageRows = sorted.slice(safePage * pageSize, safePage * pageSize + pageSize);
 
   async function handleRollback(d: Deployment) {
-    if (!window.confirm(`Roll back ${subjectOf(d).name} ${d.version} in ${d.environment}? This reverts to the previous version.`)) {
-      return;
-    }
+    const confirmEnvironment = await confirmEnvironmentAction(
+      { name: d.environment, slot: d.environment },
+      {
+        title: `Roll back ${subjectOf(d).name} in ${d.environment}?`,
+        description: `Starts a new deployment of the last version that was healthy before ${d.version}. Nothing is deleted.`,
+        confirmLabel: "Roll back",
+      },
+    );
+    if (confirmEnvironment === null) return;
     try {
-      await rollback.mutateAsync(d.id);
+      await rollback.mutateAsync({ id: d.id, confirmEnvironment });
       toast.success("Rollback triggered");
     } catch (err) {
       toast.error(isApiError(err) ? err.message : "Rollback failed");
@@ -333,7 +338,13 @@ export function DeployActivity() {
   /** Ship to `to` exactly what is healthy in `from` — the release, never a rebuild. */
   async function handlePromote(from: Environment, to: Environment, ahead: Deployment[]) {
     const names = ahead.map((d) => `${subjectOf(d).name} ${d.version}`).join(", ");
-    if (!window.confirm(`Promote ${ENV_LABEL[from]} to ${ENV_LABEL[to]}?\n\n${names}`)) return;
+    const ok = await confirmAction({
+      title: `Promote ${ENV_LABEL[from]} to ${ENV_LABEL[to]}?`,
+      description: `Ships to ${ENV_LABEL[to]} exactly what is healthy in ${ENV_LABEL[from]} now: ${names}.`,
+      confirmLabel: "Promote",
+      ...(to === "production" ? { typed: ENV_LABEL[to], tone: "danger" as const } : {}),
+    });
+    if (!ok) return;
     const results = await Promise.allSettled(
       ahead.map((d) =>
         trigger.mutateAsync({

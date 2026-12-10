@@ -7,7 +7,7 @@ import Link from "next/link";
 import { Loader2, ShieldCheck, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { EmptyState, Notice, Panel } from "@/components/ops";
+import { EmptyState, Notice, Panel, confirmAction } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { useCanGovernEgress } from "@/hooks/api/useEgress";
 import { useApproveLoadTestTarget, useLoadTestTargetCheck, useLoadTestTargets, useRevokeLoadTestTarget } from "@/hooks/api/useLoadTests";
@@ -91,8 +91,16 @@ export function TargetsPanel() {
                     className="size-7"
                     title="Remove"
                     disabled={revoke.isPending}
-                    onClick={() => {
-                      if (!window.confirm(`Remove ${t.host}? Tests aimed at it will be refused until it is approved again.`)) return;
+                    onClick={async () => {
+                      if (
+                        !(await confirmAction({
+                          title: `Remove ${t.host}?`,
+                          description: "Tests aimed at it will be refused until it is approved again.",
+                          confirmLabel: "Remove host",
+                          tone: "danger",
+                        }))
+                      )
+                        return;
                       revoke.mutate(t.id, { onError: (err) => toast.error(message(err, "Could not remove the host")) });
                     }}
                   >
@@ -138,8 +146,16 @@ export function TargetApproval({ baseUrl }: { baseUrl: string }) {
             size="sm"
             className="h-7 text-xs"
             disabled={approve.isPending}
-            onClick={() => {
-              if (!window.confirm(`Approve ${status.host}? This says the workspace may send test traffic to that host.`)) return;
+            onClick={async () => {
+              if (
+                !(await confirmAction({
+                  title: `Approve ${status.host} as a test target?`,
+                  description: "This says the workspace may send test traffic to that host.",
+                  confirmLabel: "Approve host",
+                  typed: status.host ?? undefined,
+                }))
+              )
+                return;
               approve.mutate({ host: status.host! }, { onError: (err) => toast.error(message(err, "Could not approve the host")) });
             }}
           >

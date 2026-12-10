@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { EmptyState, GlowCard, Meta, Pill, StatusPill } from "@/components/ops";
+import { EmptyState, GlowCard, Meta, Pill, StatusPill, confirmAction } from "@/components/ops";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -187,7 +187,15 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
 
   async function handleDelete() {
     if (!dashboard) return;
-    if (!window.confirm(`Delete dashboard "${dashboard.name}"?`)) return;
+    if (
+      !(await confirmAction({
+        title: `Delete dashboard "${dashboard.name}"?`,
+        description: "The dashboard and its panels are removed, and any share link stops working.",
+        confirmLabel: "Delete dashboard",
+        tone: "danger",
+      }))
+    )
+      return;
     try {
       await deleteDash.mutateAsync(dashboard.id);
       toast.success("Dashboard deleted");

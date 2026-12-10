@@ -155,13 +155,14 @@
 
 .dark {
     /* Dark surfaces are one navy (hue 271). The page is the chrome's own colour,
-       oklch(0.135 0.048 271); a card steps up to #080D2A (0.175), then nested and
-       hover step up from there. Nothing is lighter than a muted navy. */
+       oklch(0.135 0.048 271), and so is a card (and a popover): one flat navy,
+       separated only by hairlines + the inset top highlight. Nested and hover
+       step up from there. Nothing is lighter than a muted navy. */
     --background: oklch(0.135 0.048 271);
     --foreground: oklch(0.985 0 0);
-    --card: oklch(0.175 0.059 271);
+    --card: oklch(0.135 0.048 271);
     --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.175 0.059 271);
+    --popover: oklch(0.135 0.048 271);
     --popover-foreground: oklch(0.985 0 0);
     /* White primary — the dark-mode default button. */
     --primary: oklch(0.922 0 0);
@@ -405,6 +406,10 @@
   padding-block: 0;
   background-color: color-mix(in oklab, var(--muted) 50%, transparent);
   --tw-shadow: 0 0 #0000;
+}
+/* Dark: the tray is the page navy too — no second shade behind the panel. */
+.dark [data-slot="card"]:has(> [data-slot="card-header"] + [data-slot="card-content"]) {
+  background-color: var(--background);
 }
 [data-slot="card"]:has(> [data-slot="card-header"] + [data-slot="card-content"]) [data-slot="card-title"] {
   font-weight: 600;

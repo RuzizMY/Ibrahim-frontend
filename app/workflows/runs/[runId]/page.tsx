@@ -34,6 +34,7 @@ import {
   Meta,
   Pill,
   StatusPill,
+  confirmAction,
 } from "@/components/ops";
 import {
   useCancelWorkflowRun,
@@ -133,6 +134,15 @@ export default function WorkflowRunPage({ params }: { params: Promise<{ runId: s
 
   async function handleCancel() {
     if (!run) return;
+    if (
+      !(await confirmAction({
+        title: `Cancel this run of ${run.workflowName ?? "the workflow"}?`,
+        description: "Tasks still running are stopped and the ones not started yet never run.",
+        confirmLabel: "Cancel run",
+        tone: "danger",
+      }))
+    )
+      return;
     try {
       await cancelM.mutateAsync({ id: run.workflowId, runId });
       toast.success("Cancel requested");
@@ -143,6 +153,14 @@ export default function WorkflowRunPage({ params }: { params: Promise<{ runId: s
 
   async function handleRetryFailed() {
     if (!run) return;
+    if (
+      !(await confirmAction({
+        title: `Retry the failed tasks of ${run.workflowName ?? "this run"}?`,
+        description: "A new run starts that re-runs the failed tasks and everything downstream of them.",
+        confirmLabel: "Retry failed tasks",
+      }))
+    )
+      return;
     try {
       const res = await retryM.mutateAsync({ id: run.workflowId, runId });
       toast.success("Re-running failed tasks");

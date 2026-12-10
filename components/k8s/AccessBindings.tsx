@@ -13,7 +13,7 @@ import { Loader2, Plus, Trash2 } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
-import { Panel, Pill } from "@/components/ops";
+import { confirmAction, Panel, Pill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -207,6 +207,15 @@ export function AccessBindings({ clusterId }: { clusterId: string }) {
                       size="icon-sm"
                       className="hover:bg-error/12 hover:text-error"
                       onClick={async () => {
+                        const subject = memberName(b.subjectId, b.subjectType);
+                        const ok = await confirmAction({
+                          title: `Revoke ${subject}'s Kubernetes access?`,
+                          description: `${subject} can no longer run ${b.verbs.includes("*") ? "any operation" : b.verbs.join(", ")} in namespaces matching ${b.namespacePattern} on ${b.clusterId ? "this cluster" : "every cluster"} through this binding.`,
+                          confirmLabel: "Revoke",
+                          tone: "danger",
+                          typed: subject,
+                        });
+                        if (!ok) return;
                         try {
                           await remove.mutateAsync(b.id);
                         } catch (err) {

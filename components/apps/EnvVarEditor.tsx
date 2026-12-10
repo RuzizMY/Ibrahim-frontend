@@ -23,7 +23,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Check, Eye, EyeOff, FileUp, KeyRound, Loader2, Plus, Rocket, Save, Trash2 } from "lucide-react";
-import { EmptyState } from "@/components/ops";
+import { EmptyState, confirmAction } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/api/toast";
@@ -391,7 +391,21 @@ export function EnvVarEditor({
       return;
     }
     if (draft.inRuntime && needsConfirmation(environment)) setDeleting(draft);
-    else void deleteRow(draft);
+    else
+      void (async () => {
+        if (
+          !(await confirmAction({
+            title: `Remove ${draft.originalKey} from ${environment.name}?`,
+            description: draft.inBuild
+              ? "The application loses this value on its next deploy, and the build loses it for every environment. There is no copy of a secret to restore."
+              : "The application loses this value on its next deploy, and there is no copy of a secret to restore.",
+            confirmLabel: "Remove variable",
+            tone: "danger",
+          }))
+        )
+          return;
+        await deleteRow(draft);
+      })();
   };
 
   const busy = saving || remove.isPending || removeSecret.isPending;

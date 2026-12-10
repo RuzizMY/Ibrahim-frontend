@@ -12,20 +12,21 @@
 import { use, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ChevronRight, CircleStop, Hammer, Loader2, Rocket, Undo2 } from "lucide-react";
+import { ChevronDown, ChevronRight, CircleStop, FlaskConical, Hammer, Loader2, Rocket, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Frame, Meta, StatusPill, statusTone } from "@/components/ops";
+import { Frame, Meta, StatusPill, confirmEnvironmentAction, statusTone } from "@/components/ops";
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { environmentFor } from "@/components/apps/ConfirmEnvironmentDialog";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { PhaseBadge, isInFlight } from "@/components/apps/DeployTimeline";
-import { BuildBranchControl, RunStatusBadge, timeAgo } from "@/components/apps/BuildRuns";
+import { BuildBranchDialog, RunStatusBadge, timeAgo } from "@/components/apps/BuildRuns";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { AdvancedSection } from "@/components/apps/AdvancedSection";
 import { FailureCard } from "@/components/apps/FailureCard";
@@ -51,7 +52,7 @@ import { CommitLine, runCommit } from "@/components/apps/CommitLine";
 export default function ApplicationDeploymentsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
-  const [pendingRollback, setPendingRollback] = useState<Deployment | null>(null);
+  const [buildOpen, setBuildOpen] = useState(false);
 
   const appQuery = useApplication(id);
   const timelineQuery = useAppTimeline(id, { limit: 300 });
@@ -73,6 +74,7 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
   const envs = app?.environments ?? [];
   const scopeEnv =
     envs.find((e) => e.id === scope.environmentId) ?? envs.find((e) => e.slot === "production") ?? envs[0] ?? null;
+  const scopeLive = scopeEnv ? (live.get(scopeEnv.slot) ?? live.get(scopeEnv.name) ?? null) : null;
   const current = live.get("production") ?? [...live.values()][0] ?? deployments[0];
 
   // A3 §14 — one classified explanation per failed attempt, so a version row can
@@ -99,6 +101,69 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
   }, [deploymentItems, runItems]);
   const buildCount = rows.filter((r) => r.kind === "build").length;
 
+  // Every action on this page that changes what an environment runs asks first.
+  // Production asks for its name typed back; the server checks the same thing.
+  async function deploy(pick: { sha?: string; branch?: string | null } = {}) {
+    if (!scopeEnv) return;
+    const now = scopeLive ? ` (${scopeLive.version})` : "";
+    const what = pick.sha
+      ? `commit ${pick.sha.slice(0, 7)}${pick.branch ? ` on ${pick.branch}` : ""}`
+      : `the latest commit on ${scopeEnv.branchPattern || "the environment's branch"}`;
+    const confirmEnvironment = await confirmEnvironmentAction(scopeEnv, {
+      title: `Deploy to ${scopeEnv.name}?`,
+      description: `Builds ${what} and replaces what ${scopeEnv.name} is running now${now}.`,
+      confirmLabel: "Deploy",
+    });
+    if (confirmEnvironment === null) return;
+    deployM.mutate(
+      {
+        id,
+        body: {
+          environmentId: scopeEnv.id,
+          ...(pick.sha ? { sha: pick.sha } : {}),
+          ...(pick.branch ? { branch: pick.branch } : {}),
+          ...(confirmEnvironment ? { confirmEnvironment } : {}),
+        },
+      },
+      {
+        onSuccess: (result) =>
+          result.phase === "awaiting_approval" ? toast.info("Sent for approval") : toast.success("Deploy started"),
+        onError: (err) => toast.error(err instanceof Error ? err.message : "Deploy failed to start"),
+      },
+    );
+  }
+
+  async function rollback(d: Deployment) {
+    const env = environmentFor(app?.environments, d.environment) ?? { name: d.environment, slot: d.environment };
+    const confirmEnvironment = await confirmEnvironmentAction(env, {
+      title: `Roll back ${env.name}?`,
+      description: `Starts a new deployment of the last version that was healthy before ${d.version}. Nothing is deleted — the current version stays in the history.`,
+      confirmLabel: "Roll back",
+    });
+    if (confirmEnvironment === null) return;
+    rollbackM.mutate(
+      { id: d.id, confirmEnvironment },
+      {
+        onSuccess: () => toast.success("Rollback started"),
+        onError: (err) => toast.error(err instanceof Error ? err.message : "Rollback failed"),
+      },
+    );
+  }
+
+  async function cancel(d: Deployment) {
+    const env = environmentFor(app?.environments, d.environment);
+    const ok = await confirmEnvironmentAction(env ?? { name: d.environment, slot: "" }, {
+      title: `Cancel the deploy of ${d.version}?`,
+      description: `Stops the rollout to ${d.environment}. Check the environment afterwards — roll back if it was left half-updated.`,
+      confirmLabel: "Cancel deploy",
+    });
+    if (ok === null) return;
+    cancelM.mutate(d.id, {
+      onSuccess: () => toast.success(`Canceled ${d.version} → ${d.environment}`),
+      onError: (err) => toast.error((err as Error).message),
+    });
+  }
+
   return (
     <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
       <AppTabs appId={id} />
@@ -112,30 +177,48 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <PhaseBadge phase={phase} />
-          {app?.projectId && (
-            <BuildBranchControl
-              projectId={app.projectId}
-              defaultBranch={app.repo?.defaultBranch}
-              onStarted={(run) => router.push(`/apps/${id}/deployments/${run.id}`)}
-            />
-          )}
-          <Button
-            size="sm"
-            className="cta"
-            disabled={deployM.isPending || isInFlight(phase)}
-            onClick={() =>
-              deployM.mutate(
-                { id },
-                {
-                  onSuccess: () => toast.success("Deploy started"),
-                  onError: (err) => toast.error(err instanceof Error ? err.message : "Deploy failed to start"),
-                },
-              )
-            }
-          >
-            {deployM.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Rocket className="size-3.5" />}
-            Deploy
-          </Button>
+          <div className="flex items-center">
+            <Button
+              size="sm"
+              className="cta rounded-r-none"
+              disabled={deployM.isPending || isInFlight(phase) || !scopeEnv}
+              onClick={() => void deploy()}
+            >
+              {deployM.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Rocket className="size-3.5" />}
+              Deploy{scopeEnv ? ` to ${scopeEnv.name}` : ""}
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label="More deploy actions"
+                className="inline-flex h-7 items-center justify-center rounded-r-md border-l border-brand-foreground/25 bg-brand px-2 text-brand-foreground outline-none transition-colors hover:bg-brand/90 focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ChevronDown className="size-3.5" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-64">
+                <DropdownMenuItem
+                  disabled={deployM.isPending || isInFlight(phase) || !scopeEnv}
+                  onClick={() => void deploy()}
+                >
+                  <Rocket className="mr-2 size-4" />
+                  Deploy latest to {scopeEnv?.name ?? "…"}
+                </DropdownMenuItem>
+                {app?.projectId && (
+                  <DropdownMenuItem onClick={() => setBuildOpen(true)}>
+                    <FlaskConical className="mr-2 size-4" />
+                    Test a branch…
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  disabled={!scopeLive || isInFlight(phase)}
+                  onClick={() => scopeLive && void rollback(scopeLive)}
+                >
+                  <Undo2 className="mr-2 size-4" />
+                  {scopeLive ? `Roll back ${scopeEnv?.name ?? scopeLive.environment}…` : "Nothing live to roll back"}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
       </div>
 
@@ -178,13 +261,8 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
                   isCurrent={live.get(row.d.environment)?.id === row.d.id}
                   why={failureByDeployment.get(row.d.id)?.what ?? null}
                   canceling={cancelM.isPending && cancelM.variables === row.d.id}
-                  onCancel={() =>
-                    cancelM.mutate(row.d.id, {
-                      onSuccess: () => toast.success(`Canceled ${row.d.version} → ${row.d.environment}`),
-                      onError: (err) => toast.error((err as Error).message),
-                    })
-                  }
-                  onRollback={() => setPendingRollback(row.d)}
+                  onCancel={() => void cancel(row.d)}
+                  onRollback={() => void rollback(row.d)}
                 />
               ) : (
                 <BuildRow key={row.run.id} appId={id} run={row.run} />
@@ -202,18 +280,7 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
           environmentId={scopeEnv?.id}
           environments={app.environments}
           liveSha={scopeEnv ? (live.get(scopeEnv.slot)?.commitSha ?? null) : null}
-          onDeploy={(sha, shaBranch) =>
-            deployM.mutate(
-              { id, body: { ...(scopeEnv ? { environmentId: scopeEnv.id } : {}), sha, ...(shaBranch ? { branch: shaBranch } : {}) } },
-              {
-                onSuccess: (result) =>
-                  result.phase === "awaiting_approval"
-                    ? toast.info("Sent for approval")
-                    : toast.success("Deploy started"),
-                onError: (err) => toast.error(err instanceof Error ? err.message : "Deploy failed to start"),
-              },
-            )
-          }
+          onDeploy={(sha, shaBranch) => void deploy({ sha, branch: shaBranch })}
           deploying={deployM.isPending || isInFlight(phase)}
         />
       )}
@@ -244,41 +311,17 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
         </AdvancedSection>
       )}
 
-      {pendingRollback && (
-        <Dialog open onOpenChange={(open) => !open && setPendingRollback(null)}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Roll back {pendingRollback.environment}?</DialogTitle>
-            </DialogHeader>
-            <p className="text-sm text-muted-foreground">
-              This starts a new deployment of the last version that was healthy before{" "}
-              <span className="tabular-nums text-foreground">{pendingRollback.version}</span>. Nothing is deleted — the current
-              version stays in the history.
-            </p>
-            <DialogFooter>
-              <Button variant="outline" size="sm" onClick={() => setPendingRollback(null)}>
-                Cancel
-              </Button>
-              <Button
-                size="sm"
-                disabled={rollbackM.isPending}
-                onClick={() =>
-                  rollbackM.mutate(pendingRollback.id, {
-                    onSuccess: () => {
-                      setPendingRollback(null);
-                      toast.success("Rollback started");
-                    },
-                    onError: (err) => toast.error(err instanceof Error ? err.message : "Rollback failed"),
-                  })
-                }
-              >
-                {rollbackM.isPending && <Loader2 className="size-3.5 animate-spin" />}
-                Roll back
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+      {app?.projectId && (
+        <BuildBranchDialog
+          projectId={app.projectId}
+          defaultBranch={app.repo?.defaultBranch}
+          environments={app.environments}
+          open={buildOpen}
+          onOpenChange={setBuildOpen}
+          onStarted={(run) => router.push(`/apps/${id}/deployments/${run.id}`)}
+        />
       )}
+
     </div>
   );
 }

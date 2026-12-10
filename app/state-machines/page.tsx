@@ -32,7 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { EmptyState, Meta, StatusDot, StatusPill, statusTone } from "@/components/ops";
+import { EmptyState, Meta, StatusDot, StatusPill, statusTone, confirmAction } from "@/components/ops";
 import { DiscoverFrame } from "@/components/query/DiscoverFrame";
 import {
   CircleDot,
@@ -438,7 +438,16 @@ export default function StateMachinesPage() {
 
   const removeMachine = async () => {
     if (!selectedMachineId) return;
-    if (!window.confirm("Delete this state machine? This cannot be undone.")) return;
+    const storedName = machines.find((m) => m.id === selectedMachineId)?.name;
+    if (
+      !(await confirmAction({
+        title: storedName ? `Delete state machine "${storedName}"?` : "Delete this state machine?",
+        description: "This cannot be undone.",
+        confirmLabel: "Delete machine",
+        tone: "danger",
+      }))
+    )
+      return;
     try {
       await deleteMachine.mutateAsync(selectedMachineId);
       toast.success("Machine deleted");

@@ -46,15 +46,15 @@ export default function InfrastructurePage() {
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="pb-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Fleet Agents</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Servers</h1>
         <p className="mt-1 text-[13px] text-muted-foreground">
-          Hosts running the Ibrahim agent. Kubernetes workloads live under Clusters; spend lives under Cost.
+          Machines running the Ibrahim agent. Kubernetes workloads live under Clusters; spend lives under Cost.
         </p>
       </div>
 
       <Tabs defaultValue="nodes">
         <TabsList>
-          <TabsTrigger value="nodes">Nodes</TabsTrigger>
+          <TabsTrigger value="nodes">Servers</TabsTrigger>
           {/* DATADOG_IMPLT_2 O5 — versions across the fleet and staged agent rollouts */}
           <TabsTrigger value="updates">Updates</TabsTrigger>
         </TabsList>

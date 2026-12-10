@@ -23,7 +23,7 @@ import {
   Trash2,
   History,
 } from "lucide-react";
-import { Frame, KpiRow, KpiTile, Meta, Pill, StatusPill, statusTone, type Status } from "@/components/ops";
+import { Frame, KpiRow, KpiTile, Meta, Pill, StatusPill, statusTone, type Status, confirmAction } from "@/components/ops";
 import { PoolsPanel } from "@/components/workflow/PoolsPanel";
 import {
   useWorkflows,
@@ -177,6 +177,17 @@ export default function WorkflowsPage() {
   const runM = useRunWorkflow();
 
   async function handleToggle(wf: WorkflowType) {
+    const pausing = wf.status === "active";
+    if (
+      !(await confirmAction({
+        title: pausing ? `Pause workflow "${wf.name}"?` : `Resume workflow "${wf.name}"?`,
+        description: pausing
+          ? "Its schedule and triggers stop starting runs until it is resumed."
+          : "Its schedule and triggers start runs again.",
+        confirmLabel: pausing ? "Pause" : "Resume",
+      }))
+    )
+      return;
     try {
       await setEnabledM.mutateAsync({ id: wf.id, enabled: wf.status !== "active" });
       toast.success(wf.status === "active" ? "Workflow paused" : "Workflow resumed");
@@ -227,7 +238,15 @@ export default function WorkflowsPage() {
   }
 
   async function handleDelete(wf: WorkflowType) {
-    if (!window.confirm(`Delete workflow "${wf.name}"?`)) return;
+    if (
+      !(await confirmAction({
+        title: `Delete workflow "${wf.name}"?`,
+        description: "The workflow and its schedule are removed; it will not run again.",
+        confirmLabel: "Delete workflow",
+        tone: "danger",
+      }))
+    )
+      return;
     try {
       await deleteM.mutateAsync(wf.id);
       toast.success("Workflow deleted");

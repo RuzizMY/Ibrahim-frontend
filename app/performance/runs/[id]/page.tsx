@@ -13,7 +13,7 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Frame, KpiRow, KpiTile, LiveIndicator, Notice, PageHeader, Panel, StatusPill } from "@/components/ops";
+import { Frame, KpiRow, KpiTile, LiveIndicator, Notice, PageHeader, Panel, StatusPill, confirmAction } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api/errors";
 import { loadTestRunStream } from "@/lib/api/realtime";
@@ -274,7 +274,15 @@ export default function PerformanceRunPage() {
   };
 
   const onCancel = async () => {
-    if (!window.confirm("Stop this run? Load stops immediately; a stopped run has no final report.")) return;
+    if (
+      !(await confirmAction({
+        title: "Stop this run?",
+        description: "Load stops immediately; a stopped run has no final report.",
+        confirmLabel: "Stop run",
+        tone: "danger",
+      }))
+    )
+      return;
     try {
       await cancel.mutateAsync(id);
       setLiveStatus("stopping");

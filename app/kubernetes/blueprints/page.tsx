@@ -17,7 +17,7 @@ import { toast } from "@/components/api/toast";
 import { BlueprintDialog } from "@/components/k8s/BlueprintDialog";
 import { BlueprintClusterTable, clusterTone } from "@/components/k8s/BlueprintStatus";
 import { Notice, relTime, useWorkspaceSlug } from "@/components/k8s/shared";
-import { EmptyState, Frame, Meta, Pill, StatusDot } from "@/components/ops";
+import { EmptyState, Frame, Meta, Pill, StatusDot, confirmAction } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { useBlueprintStatus, useBlueprints, useDeleteBlueprint } from "@/hooks/api/useK8s";
 import { isApiError } from "@/lib/api";
@@ -38,9 +38,13 @@ export default function BlueprintsPage() {
   const runDelete = async (bp: Blueprint) => {
     // the declaration goes; what it installed does not — say so, because the two look like one thing
     if (
-      !window.confirm(
-        `Delete the blueprint "${bp.name}"?\n\nThe releases it installed stay on their clusters. Uninstall them from each cluster's Helm tab.`,
-      )
+      !(await confirmAction({
+        title: `Delete the blueprint ${bp.name}?`,
+        description:
+          "The releases it installed stay on their clusters. Uninstall them from each cluster's Helm tab.",
+        confirmLabel: "Delete blueprint",
+        tone: "danger",
+      }))
     )
       return;
     try {

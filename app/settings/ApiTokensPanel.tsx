@@ -17,7 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Frame, StatusPill, type Status } from "@/components/ops";
+import { Frame, StatusPill, confirmAction, type Status } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import {
@@ -252,7 +252,15 @@ function TokenRow({ token }: { token: ApiToken }) {
   const isRevoked = !!token.revokedAt;
 
   const handleRevoke = async () => {
-    if (!window.confirm(`Revoke token "${token.name}"? Clients using it will stop working.`)) return;
+    if (
+      !(await confirmAction({
+        title: `Revoke the token "${token.name}"?`,
+        description: "Clients using it will stop working on their next request.",
+        confirmLabel: "Revoke token",
+        tone: "danger",
+      }))
+    )
+      return;
     try {
       await revoke.mutateAsync(token.id);
       toast.success(`Revoked "${token.name}".`);

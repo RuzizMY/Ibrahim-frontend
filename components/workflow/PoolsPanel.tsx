@@ -12,7 +12,7 @@ import { Gauge, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Meta, Widget } from "@/components/ops";
+import { Meta, Widget, confirmAction } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { QueryState } from "@/components/api/QueryState";
 import { useCreatePool, useDeletePool, useUpdatePool, useWorkflowPools } from "@/hooks/api/useWorkflows";
@@ -156,7 +156,16 @@ export function PoolsPanel() {
                           size="icon"
                           className="size-7 text-fg-subtle hover:text-error"
                           aria-label={`Delete pool ${pool.name}`}
-                          onClick={() => {
+                          onClick={async () => {
+                            if (
+                              !(await confirmAction({
+                                title: `Delete pool ${pool.name}?`,
+                                description: `Its ${pool.slots} slot${pool.slots === 1 ? "" : "s"} stop limiting the tasks that name this pool.`,
+                                confirmLabel: "Delete pool",
+                                tone: "danger",
+                              }))
+                            )
+                              return;
                             void remove
                               .mutateAsync(pool.id)
                               .catch((err) =>

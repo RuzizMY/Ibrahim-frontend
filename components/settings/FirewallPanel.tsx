@@ -5,7 +5,7 @@
 
 import { useState } from "react";
 import { Loader2, Plus, Shield, Trash2 } from "lucide-react";
-import { Frame, KpiTile, Pill, StatusPill, type Status } from "@/components/ops";
+import { confirmAction, Frame, KpiTile, Pill, StatusPill, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -174,15 +174,29 @@ export function FirewallPanel() {
                           "relative inline-flex h-5 w-9 items-center rounded-full transition-colors duration-200",
                           rule.active ? "bg-ok" : "bg-elev-3",
                         )}
-                        onClick={() =>
+                        onClick={async () => {
+                          const what = `${rule.action} ${MATCH_LABELS[rule.matchType]} ${rule.matchValue}`;
+                          const ok = rule.active
+                            ? await confirmAction({
+                                title: `Disable ${rule.name}?`,
+                                description: `The rule (${what}) stops applying, so matching requests reach every application until it is enabled again.`,
+                                confirmLabel: "Disable",
+                                tone: "danger",
+                              })
+                            : await confirmAction({
+                                title: `Enable ${rule.name}?`,
+                                description: `The rule (${what}) starts applying to requests to every application in this workspace.`,
+                                confirmLabel: "Enable",
+                              });
+                          if (!ok) return;
                           updateM.mutate(
                             { id: rule.id, body: { active: !rule.active } },
                             {
                               onError: (err) =>
                                 toast.error(isApiError(err) ? err.message : "Update failed"),
                             },
-                          )
-                        }
+                          );
+                        }}
                       >
                         <span
                           className={cn(
@@ -198,12 +212,20 @@ export function FirewallPanel() {
                         size="icon"
                         className="size-7 text-fg-subtle hover:text-error"
                         disabled={deleteM.isPending}
-                        onClick={() =>
+                        onClick={async () => {
+                          const ok = await confirmAction({
+                            title: `Delete ${rule.name || "this firewall rule"}?`,
+                            description: `The rule (${rule.action} ${MATCH_LABELS[rule.matchType]} ${rule.matchValue}) and its hit count are removed for good; matching requests are no longer ${rule.action === "allow" ? "allowed by it" : rule.action === "block" ? "blocked by it" : "challenged by it"}.`,
+                            confirmLabel: "Delete rule",
+                            tone: "danger",
+                            typed: rule.name || undefined,
+                          });
+                          if (!ok) return;
                           deleteM.mutate(rule.id, {
                             onSuccess: () => toast.success("Rule deleted"),
                             onError: (err) => toast.error(isApiError(err) ? err.message : "Delete failed"),
-                          })
-                        }
+                          });
+                        }}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>

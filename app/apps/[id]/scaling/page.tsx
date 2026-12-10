@@ -24,7 +24,7 @@ import {
   Scale,
   TriangleAlert,
 } from "lucide-react";
-import { FilterChips, Frame, KpiTile, StatusDot } from "@/components/ops";
+import { FilterChips, Frame, KpiTile, StatusDot, confirmAction } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -123,10 +123,17 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
     );
   };
 
-  const submit = () => {
-    if (!environment) return;
-    if (needsConfirmation(environment)) setConfirming(true);
-    else apply();
+  const submit = async () => {
+    if (!environment || !intent) return;
+    if (needsConfirmation(environment)) return setConfirming(true);
+    const ok = await confirmAction({
+      title: `Change scaling of ${environment.name}?`,
+      description: intent.autoscale
+        ? `${environment.name} will scale between ${intent.minInstances} and ${intent.maxInstances} instances.`
+        : `${environment.name} will run ${intent.instances} instance${intent.instances === 1 ? "" : "s"}.`,
+      confirmLabel: "Apply",
+    });
+    if (ok) apply();
   };
 
   const live = server?.live ?? null;
@@ -323,7 +330,7 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
-                <Button disabled={!dirty || resourcesInvalid || save.isPending} onClick={submit}>
+                <Button disabled={!dirty || resourcesInvalid || save.isPending} onClick={() => void submit()}>
                   {save.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
                   Apply
                 </Button>

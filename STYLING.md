@@ -171,13 +171,13 @@ Raised surfaces in the chrome are the same hue stepped lighter, never a neutral 
 | Light | `#03061B` | white |
 | Dark | `#03061B` | `#03061B` — the same colour; the hairline and the rounded corner are what separate them |
 
-**Dark mode is navy all the way down** (since 2026-12-10; this supersedes the neutral values in §1.2). Chrome and page share one deep navy. A card steps up to `#080D2A`, and nested and hover surfaces step up from there. Nothing is lighter than a muted navy.
+**Dark mode is navy all the way down** (since 2026-12-10; this supersedes the neutral values in §1.2). Chrome, page, cards, popovers and Frame trays share one deep navy — only hairlines and the inset top highlight separate them; nested and hover surfaces step up from there. Nothing is lighter than a muted navy.
 
 | Token | Value | ≈ hex |
 |---|---|---|
 | chrome (`--sidebar`) | `oklch(0.135 0.048 271)` | `#03061b` |
 | `--background` | `oklch(0.135 0.048 271)` | `#03061b` |
-| `--card` · `--popover` | `oklch(0.175 0.059 271)` | `#080d2a` |
+| `--card` · `--popover` | `oklch(0.135 0.048 271)` | `#03061b` |
 | `--elev-2` | `oklch(0.2 0.055 271)` | `#0d132f` |
 | `--muted` · `--accent` · `--secondary` · `--elev-3` | `oklch(0.235 0.05 271)` | `#151c36` |
 | `--muted-foreground` | `oklch(0.72 0.025 271)` | |

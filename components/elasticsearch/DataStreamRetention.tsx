@@ -9,7 +9,7 @@ import { useState } from "react";
 import { AlertTriangle, Clock, Infinity as InfinityIcon, Loader2, Save } from "lucide-react";
 
 import { toast } from "@/components/api/toast";
-import { Notice, Pill } from "@/components/ops";
+import { confirmAction, Notice, Pill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -20,6 +20,13 @@ import { isApiError } from "@/lib/api";
 
 const PRESETS = ["7d", "30d", "90d", "365d"];
 const DURATION = /^\d+(ms|s|m|h|d)$/;
+const UNIT_MS: Record<string, number> = { ms: 1, s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 };
+
+/** an ES duration in ms, or null when it is not one we can read */
+function durationMs(v: string | null | undefined): number | null {
+  const m = v?.trim().match(/^(\d+)(ms|s|m|h|d)$/);
+  return m ? Number(m[1]) * UNIT_MS[m[2]] : null;
+}
 
 export function DataStreamRetention({ sourceId, index }: { sourceId: string; index: string }) {
   const query = useEsDataStreamRetention(sourceId, index);
@@ -36,6 +43,35 @@ export function DataStreamRetention({ sourceId, index }: { sourceId: string; ind
   const dirty = (info?.retention ?? "") !== trimmed;
 
   const apply = async (retention: string | null) => {
+    const stream = info?.dataStream ?? index;
+    if (retention === null) {
+      const ok = await confirmAction({
+        title: `Keep ${stream} forever?`,
+        description: "Backing indices of this stream stop being deleted, so it keeps growing until data is removed by hand.",
+        confirmLabel: "Keep forever",
+      });
+      if (!ok) return;
+    } else {
+      // Shorter (or from "kept forever" to any limit) deletes data that exists now;
+      // when either side cannot be read, assume it does.
+      const next = durationMs(retention);
+      const prev = info?.retention ? durationMs(info.retention) : Infinity;
+      const shortens = next === null || prev === null || next < prev;
+      const ok = shortens
+        ? await confirmAction({
+            title: `Shorten retention on ${stream} to ${retention}?`,
+            description: `Backing indices that rolled over more than ${retention} ago are deleted, including ones that exist now. Deleted indices cannot be recovered.`,
+            confirmLabel: "Apply retention",
+            tone: "danger",
+            typed: stream,
+          })
+        : await confirmAction({
+            title: `Set retention on ${stream} to ${retention}?`,
+            description: `Backing indices are deleted ${retention} after they roll over, instead of ${info?.retention}.`,
+            confirmLabel: "Apply retention",
+          });
+      if (!ok) return;
+    }
     try {
       const res = await save.mutateAsync(retention);
       setDraft(null);
@@ -119,7 +155,7 @@ export function DataStreamRetention({ sourceId, index }: { sourceId: string; ind
                 size="sm"
                 variant="outline"
                 disabled={save.isPending || (info.mechanism !== "none" && !info.retention)}
-                onClick={() => apply(null)}
+                onClick={() => void apply(null)}
               >
                 <InfinityIcon className="size-3.5" /> Keep forever
               </Button>
@@ -127,7 +163,7 @@ export function DataStreamRetention({ sourceId, index }: { sourceId: string; ind
                 type="button"
                 size="sm"
                 disabled={!trimmed || invalid || !dirty || save.isPending}
-                onClick={() => apply(trimmed)}
+                onClick={() => void apply(trimmed)}
               >
                 {save.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
                 Apply to stream

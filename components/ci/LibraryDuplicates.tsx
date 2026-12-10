@@ -11,7 +11,7 @@
 
 import { useState } from "react";
 import { Copy, Loader2 } from "lucide-react";
-import { Pill, StatusPill } from "@/components/ops";
+import { Pill, StatusPill, confirmAction } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/api/toast";
@@ -71,6 +71,15 @@ function DuplicateCard({
   const [replace, setReplace] = useState<Set<string>>(() => new Set(projects.map(([id]) => id)));
 
   const submit = async () => {
+    if (
+      replace.size > 0 &&
+      !(await confirmAction({
+        title: `Make ws/${name}@1 and use it in ${replace.size} pipeline${replace.size === 1 ? "" : "s"}?`,
+        description: `${replace.size === 1 ? "That pipeline is" : `Those ${replace.size} pipelines are`} saved straight away with the reference in place of their own copy of these steps.`,
+        confirmLabel: "Make and use",
+      }))
+    )
+      return;
     try {
       const res = await apply.mutateAsync({ id: dup.id, name, replace: [...replace] });
       const moved = res.results.filter((r) => r.status === "updated");

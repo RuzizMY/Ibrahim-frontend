@@ -13,7 +13,7 @@ import { useState } from "react";
 import { Cpu, Loader2, Plus, Trash2 } from "lucide-react";
 
 import { toast } from "@/components/api/toast";
-import { EmptyState, Notice, Panel, Pill, StatusPill, type Status } from "@/components/ops";
+import { confirmAction, EmptyState, Notice, Panel, Pill, StatusPill, type Status } from "@/components/ops";
 import { WebBlockNotice } from "@/components/infra/NodeWeb";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -60,6 +60,29 @@ export function NodeProcesses({ node }: { node: InfraNode }) {
   const canManage = Boolean(support?.manage);
 
   async function control(p: HostProcess, op: "start" | "stop" | "restart") {
+    const host = node.name;
+    const ok =
+      op === "stop"
+        ? await confirmAction({
+            title: `Stop ${p.name} on ${host}?`,
+            description: "The process stops and stays stopped until someone starts it again. Anything it serves is unavailable until then.",
+            confirmLabel: "Stop",
+            tone: "danger",
+            typed: p.name,
+          })
+        : op === "restart"
+          ? await confirmAction({
+              title: `Restart ${p.name} on ${host}?`,
+              description: "The process is stopped and started again, so it is briefly unavailable and in-flight work is interrupted.",
+              confirmLabel: "Restart",
+              tone: "danger",
+            })
+          : await confirmAction({
+              title: `Start ${p.name} on ${host}?`,
+              description: "Runs the approved command as a systemd unit on this host.",
+              confirmLabel: "Start",
+            });
+    if (!ok) return;
     try {
       const res = await m.control.mutateAsync({ pid: p.id, op });
       if (op !== "stop" && res.state?.active !== "active") toast.error(`${p.name} did not stay running${res.log.length ? `: ${res.log.at(-1)}` : ""}`);
@@ -70,6 +93,14 @@ export function NodeProcesses({ node }: { node: InfraNode }) {
   }
 
   async function apply(p: HostProcess) {
+    if (
+      !(await confirmAction({
+        title: `Apply ${p.name} on ${node.name}?`,
+        description: "Sends the approved definition to the host as its systemd unit, replacing the one the host has now.",
+        confirmLabel: "Apply",
+      }))
+    )
+      return;
     try {
       const res = await m.apply.mutateAsync(p.id);
       if (res.status === "applied") toast.success(`${p.name} applied`);

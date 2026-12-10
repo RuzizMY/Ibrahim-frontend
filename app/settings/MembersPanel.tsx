@@ -9,7 +9,7 @@ import { Check, Copy, KeyRound, Loader2, Plus, Trash2, Users, Wand2 } from "luci
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { EmptyState, Frame, Pill } from "@/components/ops";
+import { EmptyState, Frame, Pill, confirmAction } from "@/components/ops";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Dialog,
@@ -314,6 +314,24 @@ function MemberRow({
 
   const handleRole = async (role: Role) => {
     if (role === member.role) return;
+    const who = member.name || member.email;
+    const promoting = ROLE_RANK[role] > ROLE_RANK[member.role];
+    // granting admin/owner, or taking it away, changes who controls the workspace
+    const sensitive = ROLE_RANK[role] >= ROLE_RANK.admin || ROLE_RANK[member.role] >= ROLE_RANK.admin;
+    const ok = await confirmAction({
+      title: isSelf ? `Change your own role from ${member.role} to ${role}?` : `Change ${who}'s role from ${member.role} to ${role}?`,
+      description:
+        role === "owner"
+          ? `${isSelf ? "You" : who} will be able to change any member's role, including other owners', and remove them.`
+          : role === "admin"
+            ? `${isSelf ? "You" : who} will be able to add and remove members and change their roles.`
+            : ROLE_RANK[member.role] >= ROLE_RANK.admin
+              ? `${isSelf ? "You" : who} will no longer be able to manage members${isSelf ? ", and cannot undo this yourself" : ""}.`
+              : `${isSelf ? "You" : who} will have ${role} access across the workspace.`,
+      confirmLabel: promoting ? "Promote" : "Change role",
+      tone: sensitive ? "danger" : "default",
+    });
+    if (!ok) return;
     try {
       await updateRole.mutateAsync({ workspaceId, userId: member.userId, role });
       toast.success(`${member.email} is now ${role}.`);
@@ -323,8 +341,23 @@ function MemberRow({
   };
 
   const handleRemove = async () => {
-    const prompt = isSelf ? "Leave this workspace?" : `Remove ${member.email} from this workspace?`;
-    if (!window.confirm(prompt)) return;
+    const ok = await confirmAction(
+      isSelf
+        ? {
+            title: "Leave this workspace?",
+            description: "You lose access to everything in it until somebody adds you again.",
+            confirmLabel: "Leave workspace",
+            tone: "danger",
+          }
+        : {
+            title: `Remove ${member.name || member.email} from this workspace?`,
+            description: `${member.email} loses access to everything in it until somebody adds them again. Their account itself is not deleted.`,
+            confirmLabel: "Remove member",
+            tone: "danger",
+            typed: member.email,
+          },
+    );
+    if (!ok) return;
     try {
       await remove.mutateAsync({ workspaceId, userId: member.userId });
       toast.success(isSelf ? "You left the workspace." : `Removed ${member.email}.`);

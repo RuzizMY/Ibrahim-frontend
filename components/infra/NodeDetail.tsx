@@ -32,11 +32,12 @@ import { NodeWeb } from "@/components/infra/NodeWeb";
 import { NodePolicyEditor } from "@/components/infra/NodePolicyEditor";
 import { NodeTerminal } from "@/components/infra/NodeTerminal";
 import { NodeWorkload } from "@/components/infra/NodeWorkload";
+import { ServerConnectionPanel, ServerOverviewPanel } from "@/components/infra/NodeServerPanels";
 import { ServicePriorityEditor } from "@/components/infra/ServicePriorityEditor";
 import { CollectorStatus } from "@/components/telemetry/CollectorStatus";
 import { LogScopeBar, logScopeFor, logsHref } from "@/components/telemetry/LogScopeBar";
 import { LogsExplorer } from "@/components/telemetry/LogsExplorer";
-import { CHART_CARD_MARGIN, ChartCard, Frame, StatusPill, type Status } from "@/components/ops";
+import { CHART_CARD_MARGIN, ChartCard, Frame, StatusPill, confirmAction, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -360,37 +361,9 @@ function NodeOverview({ node }: { node: InfraNode }) {
 
   return (
     <>
-      <div className="surface-highlight grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border bg-card p-3.5 sm:grid-cols-4 lg:grid-cols-7">
-        <Detail label="Status">
-          <StatusPill status={nodeStatus(node.status)}>{node.status}</StatusPill>
-        </Detail>
-        <Detail label="Agent">{node.agentVersion ?? "—"}</Detail>
-        <Detail label="Machine">
-          {node.host?.cpuCores || node.host?.memTotalMb
-            ? [
-                node.host.cpuCores ? `${node.host.cpuCores} vCPU` : null,
-                node.host.memTotalMb ? `${Math.round(node.host.memTotalMb / 1024)} GB` : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")
-            : "—"}
-        </Detail>
-        <Detail label="Containers">
-          {/* the agent reports stopped containers too, and "12" on a host running two
-              of them is the wrong headline */}
-          {node.runningContainerCount}
-          {node.containerCount > node.runningContainerCount && (
-            <span className="text-fg-subtle"> of {node.containerCount}</span>
-          )}
-        </Detail>
-        <Detail label="Cloud">
-          {node.cloud
-            ? `${node.cloud.provider}${node.cloud.region ? ` · ${node.cloud.region}` : ""}`
-            : "—"}
-        </Detail>
-        <Detail label="SSH">{node.ssh ? `${node.ssh.user}@${node.ssh.host}` : "—"}</Detail>
-        <Detail label="Last seen">{relativeTime(node.lastSeenAt)}</Detail>
-      </div>
+      {/* what the machine is, then how it is reached — before how busy it is */}
+      <ServerOverviewPanel node={node} />
+      <ServerConnectionPanel node={node} />
 
       {/* consumption against capacity, from the latest sample — above the charts so
           "can it take more" is answered before the four shapes over time */}
@@ -556,9 +529,13 @@ function AgentCredentialPanel({ node }: { node: InfraNode }) {
 
   async function handleRotate() {
     if (
-      !window.confirm(
-        `Revoke the agent credential for "${node.name}"?\n\nThe agent is disconnected immediately and cannot reconnect until it re-enrols with the new join token.`,
-      )
+      !(await confirmAction({
+        title: `Revoke the agent credential for ${node.name}?`,
+        description:
+          "The agent is disconnected immediately and cannot reconnect until it re-enrols with the new join token.",
+        confirmLabel: "Revoke credential",
+        tone: "danger",
+      }))
     ) {
       return;
     }

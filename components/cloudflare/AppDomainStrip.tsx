@@ -29,7 +29,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Pill } from "@/components/ops";
+import { confirmAction, Pill } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import {
   useCloudflareDns,
@@ -93,14 +93,32 @@ export function AppDomainStrip({ domain }: { domain: AppDomain }) {
   const proxiedWanted = proxiedDraft ?? record?.proxied ?? false;
   const proxyDirty = !!record && proxiedWanted !== record.proxied;
 
-  const setProxied = (proxied: boolean, acknowledgeProxyBreaksAcme = false) => {
+  const setProxied = async (proxied: boolean, acknowledgeProxyBreaksAcme = false) => {
     if (!record) return;
     // Proxying terminates TLS at Cloudflare, so cert-manager's HTTP-01 renewal
     // stops reaching the origin — weeks later, silently. Warn before the click;
-    // the backend 409 is the backstop (§8.4).
+    // the backend 409 is the backstop (§8.4). That dialog IS the confirmation for
+    // this path, so it is not asked twice.
     if (proxied && !acknowledgeProxyBreaksAcme && domain.acmeState !== "none") {
       setConfirmProxy(true);
       return;
+    }
+    if (!acknowledgeProxyBreaksAcme) {
+      const ok = proxied
+        ? await confirmAction({
+            title: `Proxy ${domain.domain} through Cloudflare?`,
+            description:
+              "Traffic to this hostname is routed through Cloudflare's edge, and its DNS answers return Cloudflare's addresses instead of your origin's.",
+            confirmLabel: "Proxy",
+          })
+        : await confirmAction({
+            title: `Switch ${domain.domain} to DNS only?`,
+            description:
+              "Cloudflare stops sitting in front of this hostname: its DNS answers expose your origin's IP address, and the edge's caching and firewall no longer apply to it.",
+            confirmLabel: "Switch to DNS only",
+            tone: "danger",
+          });
+      if (!ok) return;
     }
     updateM.mutate(
       {
@@ -160,7 +178,7 @@ export function AppDomainStrip({ domain }: { domain: AppDomain }) {
               size="xs"
               variant="outline"
               disabled={!proxyDirty || updateM.isPending}
-              onClick={() => setProxied(proxiedWanted)}
+              onClick={() => void setProxied(proxiedWanted)}
             >
               {updateM.isPending && <Loader2 className="h-3 w-3 animate-spin" />}
               Apply
@@ -238,7 +256,16 @@ export function AppDomainStrip({ domain }: { domain: AppDomain }) {
               variant="outline"
               className="gap-1.5"
               disabled={purgeM.isPending}
-              onClick={() =>
+              onClick={async () => {
+                if (
+                  !(await confirmAction({
+                    title: `Purge the cache for ${domain.domain}?`,
+                    description:
+                      "Its cached responses are dropped, so the next requests go to the origin until the cache refills.",
+                    confirmLabel: "Purge cache",
+                  }))
+                )
+                  return;
                 purgeM.mutate(
                   { scope: "hosts", values: [domain.domain] },
                   {
@@ -246,8 +273,8 @@ export function AppDomainStrip({ domain }: { domain: AppDomain }) {
                     onError: (err) =>
                       toast.error(isApiError(err) ? err.message : "Could not purge the cache"),
                   },
-                )
-              }
+                );
+              }}
             >
               {purgeM.isPending ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -280,7 +307,7 @@ export function AppDomainStrip({ domain }: { domain: AppDomain }) {
             <Button variant="ghost" onClick={() => setConfirmProxy(false)}>
               Cancel
             </Button>
-            <Button variant="outline" onClick={() => setProxied(true, true)} disabled={updateM.isPending}>
+            <Button variant="outline" onClick={() => void setProxied(true, true)} disabled={updateM.isPending}>
               Proxy it anyway
             </Button>
           </DialogFooter>

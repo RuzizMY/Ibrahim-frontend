@@ -22,7 +22,7 @@ import { toast } from "@/components/api/toast";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Frame, Panel, ProgressBar, StatusPill, statusTone } from "@/components/ops";
+import { Frame, Panel, ProgressBar, StatusPill, confirmAction, statusTone } from "@/components/ops";
 import {
   useDeleteNodeFile,
   useDownloadNodeFile,
@@ -221,7 +221,15 @@ export function FileBrowser({ nodeId }: { nodeId: string }) {
                         onClick={async () => {
                           const target = joinPath(path, entry.name);
                           // deleting a file on a production host is not an undo-able action
-                          if (!window.confirm(`Delete ${target} on this host? This cannot be undone.`)) return;
+                          if (
+                            !(await confirmAction({
+                              title: `Delete ${entry.name} on this host?`,
+                              description: `${target} is removed from the host. This cannot be undone.`,
+                              confirmLabel: "Delete",
+                              tone: "danger",
+                            }))
+                          )
+                            return;
                           try {
                             await removeFile.mutateAsync(target);
                             toast.success("Deleted");

@@ -43,7 +43,7 @@ import {
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { Pill, StatusPill } from "@/components/ops";
+import { confirmAction, Pill, StatusPill } from "@/components/ops";
 import { useAlertRules } from "@/hooks/api/useAlerts";
 import {
   useApproveExecutors,
@@ -356,7 +356,19 @@ export function VisualWorkflowEditor({
             size="sm"
             className="h-7 shrink-0"
             disabled={approveExecutors.isPending || !savedId}
-            onClick={() => {
+            onClick={async () => {
+              const wfName = workflow?.name ?? name;
+              const tasks = workflow?.executorApproval?.taskIds ?? [];
+              if (
+                !(await confirmAction({
+                  title: `Approve ${wfName} to run on hosts?`,
+                  description: `Allows this exact saved definition to run commands on Fleet Agents hosts through ${tasks.length === 1 ? "task" : "tasks"} ${tasks.join(", ")}. Any later edit to ${tasks.length === 1 ? "that task" : "those tasks"} revokes the approval.`,
+                  confirmLabel: "Approve",
+                  tone: "danger",
+                  typed: wfName,
+                }))
+              )
+                return;
               void approveExecutors
                 .mutateAsync(savedId!)
                 .then(() => toast.success("Workflow approved to run on hosts"))

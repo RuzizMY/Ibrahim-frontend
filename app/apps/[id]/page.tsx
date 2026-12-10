@@ -11,7 +11,7 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { Loader2, Rocket, ScrollText, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { StatusPill } from "@/components/ops";
+import { StatusPill, confirmEnvironmentAction } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
@@ -121,10 +121,19 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
   const deployBranch = envBranch ?? app?.repo?.defaultBranch ?? null;
   const needsTarget = !!app && !app.serviceId && !!deployEnvironment && !deployEnvironment.targetId;
 
-  const deploy = (envId?: string) => {
+  const deploy = async (envId?: string) => {
     const ref = branch !== DEFAULT_BRANCH ? { branch } : {};
+    // ask first — production asks for its name typed back (the server checks it too)
+    const env = environments.find((e) => e.id === envId) ?? deployEnvironment ?? null;
+    const building = branch !== DEFAULT_BRANCH ? branch : deployBranch;
+    const confirmEnvironment = await confirmEnvironmentAction(env, {
+      title: env ? `Deploy to ${env.name}?` : "Deploy?",
+      description: `Builds the latest commit${building ? ` on ${building}` : ""} and replaces what ${env?.name ?? "the environment"} is running now.`,
+      confirmLabel: "Deploy",
+    });
+    if (confirmEnvironment === null) return;
     deployM.mutate(
-      { id, body: { ...(envId ? { environmentId: envId } : {}), ...ref } },
+      { id, body: { ...(envId ? { environmentId: envId } : {}), ...ref, ...(confirmEnvironment ? { confirmEnvironment } : {}) } },
       {
         onSuccess: (result) =>
           // A7 — a gated environment turns this into a request; saying "Deploy
@@ -200,7 +209,7 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                   />
                 )}
                 {/* the one brand CTA on this screen */}
-                <Button size="sm" className="cta" disabled={busy || needsTarget} onClick={() => deploy(deployEnvironment?.id)}>
+                <Button size="sm" className="cta" disabled={busy || needsTarget} onClick={() => void deploy(deployEnvironment?.id)}>
                   {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Rocket className="size-3.5" />}
                   {live.has(deployEnvironment?.slot ?? "") ? "Redeploy" : "Deploy"}
                   {environments.length > 1 && deployEnvironment ? ` to ${deployEnvironment.name}` : ""}

@@ -102,7 +102,7 @@ const PAGE_TITLES: Array<[RegExp, string]> = [
   [/^\/visualize$/, "Visualization gallery"],
   [/^\/deployments/, "Deploy targets"],
   [/^\/infrastructure\/nodes\/([^/]+)/, "Fleet Agent node $1"],
-  [/^\/infrastructure/, "Fleet Agents"],
+  [/^\/infrastructure/, "Servers"],
   [/^\/cloudflare\/([^/]+)/, "Cloudflare zone $1"],
   [/^\/cloudflare$/, "Cloudflare zones"],
   [/^\/cloud/, "Cloud accounts"],

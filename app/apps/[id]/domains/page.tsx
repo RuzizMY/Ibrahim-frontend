@@ -32,7 +32,7 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import { Frame, Meta, Pill, StatusPill, type Status } from "@/components/ops";
+import { Frame, Meta, Pill, StatusPill, type Status, confirmAction } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -485,15 +485,25 @@ function DomainRow({
             size="icon"
             className="text-fg-subtle hover:text-error"
             disabled={remove.isPending}
-            onClick={() =>
+            onClick={async () => {
+              if (
+                !(await confirmAction({
+                  title: `Remove ${address}?`,
+                  description: "The application stops answering on this address.",
+                  confirmLabel: "Remove domain",
+                  tone: "danger",
+                  typed: domain.domain,
+                }))
+              )
+                return;
               remove.mutate(
                 { id: appId, domainId: domain.id },
                 {
                   onSuccess: () => toast.success(`${address} removed`),
                   onError: (err) => toast.error(isApiError(err) ? err.message : "Could not remove the domain"),
                 },
-              )
-            }
+              );
+            }}
           >
             <Trash2 className="h-3.5 w-3.5" />
           </Button>

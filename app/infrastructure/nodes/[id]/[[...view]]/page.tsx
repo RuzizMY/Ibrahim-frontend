@@ -13,7 +13,7 @@ import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistan
 import { NODE_VIEWS, NodeDetail, type NodeView } from "@/components/infra/NodeDetail";
 import { ObjectAccess } from "@/components/teams/ObjectAccess";
 import { OwnerChip } from "@/components/teams/OwnerChip";
-import { Meta, Pill, StatusDot, StatusPill } from "@/components/ops";
+import { Meta, Pill, StatusDot, StatusPill, confirmAction } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { useDeleteInfraNode, useInfraNode } from "@/hooks/api/useInfra";
 import { isApiError } from "@/lib/api";
@@ -33,10 +33,19 @@ export default function NodeDetailPage() {
 
   async function handleDelete() {
     if (!node) return;
-    if (!window.confirm(`Delete node "${node.name}"? This cannot be undone.`)) return;
+    if (
+      !(await confirmAction({
+        title: `Delete server ${node.name}?`,
+        description: "The node is removed from the registry. This cannot be undone.",
+        confirmLabel: "Delete server",
+        tone: "danger",
+        typed: node.name,
+      }))
+    )
+      return;
     try {
       await deleteNode.mutateAsync(node.id);
-      toast.success("Node deleted");
+      toast.success("Server deleted");
       router.push("/infrastructure");
     } catch (err) {
       toast.error(isApiError(err) ? err.message : "Failed to delete node");
@@ -99,7 +108,7 @@ export default function NodeDetailPage() {
                   ) : (
                     <Trash2 className="size-3.5" />
                   )}
-                  Delete node
+                  Delete server
                 </Button>
               </div>
             </div>

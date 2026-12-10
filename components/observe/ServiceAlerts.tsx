@@ -5,7 +5,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Frame, Meta, Pill, StatusPill, statusTone, type Status } from "@/components/ops";
+import { Frame, Meta, Pill, StatusPill, confirmAction, statusTone, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -176,6 +176,22 @@ export function ServiceAlerts({ service }: { service: MonitoredService }) {
   }
 
   async function toggleEnabled(rule: AlertRule) {
+    if (
+      !(await confirmAction(
+        rule.enabled
+          ? {
+              title: `Pause the rule ${rule.name}?`,
+              description: `It stops evaluating, so it cannot fire or notify anyone about ${service.name} until it is resumed.`,
+              confirmLabel: "Pause rule",
+            }
+          : {
+              title: `Resume the rule ${rule.name}?`,
+              description: "It starts evaluating again and can fire and notify on its next check.",
+              confirmLabel: "Resume rule",
+            },
+      ))
+    )
+      return;
     try {
       await update.mutateAsync({ id: rule.id, body: { enabled: !rule.enabled } });
       toast.success(rule.enabled ? "Rule paused" : "Rule resumed");
@@ -242,6 +258,14 @@ export function ServiceAlerts({ service }: { service: MonitoredService }) {
                   size="xs"
                   disabled={resolve.isPending}
                   onClick={async () => {
+                    if (
+                      !(await confirmAction({
+                        title: `Resolve ${ruleName(alert.ruleId)}?`,
+                        description: "The alert is closed and moves to Resolved; its notifications and escalation stop.",
+                        confirmLabel: "Resolve",
+                      }))
+                    )
+                      return;
                     try {
                       await resolve.mutateAsync({ id: alert.id });
                       toast.success("Alert resolved");

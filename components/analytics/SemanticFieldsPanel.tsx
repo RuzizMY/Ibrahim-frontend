@@ -46,6 +46,7 @@ import type {
   SemanticField,
   SemanticType,
 } from "@/lib/api/endpoints/analytics";
+import { confirmAction } from "@/components/ops";
 
 const AGGS: SemanticAgg[] = [
   "sum",
@@ -483,7 +484,15 @@ export function SemanticFieldsPanel({ datasetId }: { datasetId: string }) {
                             className="h-7 w-7 text-destructive"
                             title="Remove definition"
                             onClick={async () => {
-                              if (!window.confirm(`Remove the definition of "${field.key}"?`)) return;
+                              if (
+                                !(await confirmAction({
+                                  title: `Remove the definition of "${field.key}"?`,
+                                  description: "Its curated label and settings are removed.",
+                                  confirmLabel: "Remove definition",
+                                  tone: "danger",
+                                }))
+                              )
+                                return;
                               try {
                                 await deleteField.mutateAsync({ datasetId, fieldId: field.id! });
                               } catch (err) {

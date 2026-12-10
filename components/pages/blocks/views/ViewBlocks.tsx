@@ -14,6 +14,7 @@ import type { ViewBodyProps } from "./shared";
 import { TableView } from "./TableView";
 import { TimelineView } from "./TimelineView";
 import { useViewRows } from "./useViewRows";
+import { confirmAction } from "@/components/ops";
 
 /**
  * The four M1 view blocks share one prop schema (see the contract's "M1 view
@@ -113,9 +114,17 @@ function ViewFrame({
             disabled={convert.isPending}
             title="Turn these pages into a database with typed properties (assignee, due date, …), quick actions and automations"
             onClick={() => {
-              if (window.confirm("Convert these pages into a database? Every view reading them becomes a database view.")) {
-                convert.mutate(sourceId);
-              }
+              void (async () => {
+                if (
+                  await confirmAction({
+                    title: "Convert these pages into a database?",
+                    description: "Every view reading them becomes a database view.",
+                    confirmLabel: "Convert",
+                  })
+                ) {
+                  convert.mutate(sourceId);
+                }
+              })();
             }}
             className="flex shrink-0 items-center gap-1 rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground hover:bg-elev-3 hover:text-foreground disabled:opacity-50"
           >

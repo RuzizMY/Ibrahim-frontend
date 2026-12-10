@@ -17,7 +17,7 @@
 
 import { useState } from "react";
 import { Globe, Loader2, Plus, ShieldAlert, ShieldCheck, Trash2 } from "lucide-react";
-import { EmptyState, Frame, StatusDot } from "@/components/ops";
+import { EmptyState, Frame, StatusDot, confirmAction } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { QueryState } from "@/components/api/QueryState";
@@ -145,13 +145,21 @@ export function EgressPanel() {
                       size="icon"
                       className="size-7 text-fg-subtle hover:text-error"
                       aria-label={`Remove ${entry.host}`}
-                      onClick={() =>
+                      onClick={async () => {
+                        if (
+                          !(await confirmAction({
+                            title: `Remove ${entry.host} from the egress allow-list?`,
+                            description: `The server refuses requests to ${entry.host} again, so anything sending to it through the platform starts failing.`,
+                            confirmLabel: "Remove host",
+                          }))
+                        )
+                          return;
                         revoke.mutate(entry.id, {
                           onSuccess: () => toast.success(`${entry.host} is refused again.`),
                           onError: (err) =>
                             toast.error(isApiError(err) ? err.message : "Could not remove that host"),
-                        })
-                      }
+                        });
+                      }}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>

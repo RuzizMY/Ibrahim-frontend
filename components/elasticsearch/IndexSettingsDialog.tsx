@@ -23,7 +23,7 @@ import {
 
 import { toast } from "@/components/api/toast";
 import { DataStreamRetention } from "@/components/elasticsearch/DataStreamRetention";
-import { Pill } from "@/components/ops";
+import { confirmAction, Pill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -700,7 +700,16 @@ function IndexActions({
             variant="outline"
             size="sm"
             disabled={pending}
-            onClick={() => run({ action: "forcemerge", index, maxNumSegments: Number(segments) || 1 })}
+            onClick={async () => {
+              const n = Number(segments) || 1;
+              const ok = await confirmAction({
+                title: `Force merge ${index} down to ${n} segment${n === 1 ? "" : "s"}?`,
+                description:
+                  "Expensive and I/O-heavy while it runs, and it cannot be stopped once started. Only merge an index that is done being written.",
+                confirmLabel: "Force merge",
+              });
+              if (ok) run({ action: "forcemerge", index, maxNumSegments: n });
+            }}
           >
             <Layers className="size-3.5" /> Force merge
           </Button>
@@ -722,7 +731,17 @@ function IndexActions({
             variant="outline"
             size="sm"
             disabled={pending}
-            onClick={() => run({ action: "close", index })}
+            onClick={async () => {
+              const ok = await confirmAction({
+                title: `Close the index ${index}?`,
+                description:
+                  "A closed index cannot be searched or written to — searches skip it and writes to it fail — until it is opened again.",
+                confirmLabel: "Close index",
+                tone: "danger",
+                typed: index,
+              });
+              if (ok) run({ action: "close", index });
+            }}
           >
             <Ban className="size-3.5" /> Close
           </Button>
@@ -739,7 +758,14 @@ function IndexActions({
             variant="outline"
             size="sm"
             disabled={pending || !alias}
-            onClick={() => run({ action: "rollover", index, alias })}
+            onClick={async () => {
+              const ok = await confirmAction({
+                title: `Roll over the alias ${alias}?`,
+                description: `A new index is created and ${alias} starts writing to it; ${index} stops receiving new writes through the alias.`,
+                confirmLabel: "Roll over",
+              });
+              if (ok) run({ action: "rollover", index, alias });
+            }}
           >
             Roll over
           </Button>
@@ -786,9 +812,15 @@ function IndexActions({
             variant="outline"
             size="sm"
             disabled={pending || !resizeTarget}
-            onClick={() =>
-              run({ action: "split", index, target: resizeTarget, shards: Number(resizeShards) || shards })
-            }
+            onClick={async () => {
+              const n = Number(resizeShards) || shards;
+              const ok = await confirmAction({
+                title: `Split ${index} into ${resizeTarget} with ${n} shards?`,
+                description: `Builds a new index ${resizeTarget} and recovers its shards; the source is untouched.`,
+                confirmLabel: "Split",
+              });
+              if (ok) run({ action: "split", index, target: resizeTarget, shards: n });
+            }}
           >
             Split up
           </Button>
@@ -796,9 +828,15 @@ function IndexActions({
             variant="outline"
             size="sm"
             disabled={pending || !resizeTarget}
-            onClick={() =>
-              run({ action: "shrink", index, target: resizeTarget, shards: Number(resizeShards) || 1 })
-            }
+            onClick={async () => {
+              const n = Number(resizeShards) || 1;
+              const ok = await confirmAction({
+                title: `Shrink ${index} into ${resizeTarget} with ${n} shard${n === 1 ? "" : "s"}?`,
+                description: `Builds a new index ${resizeTarget} and recovers its shards; the source is untouched.`,
+                confirmLabel: "Shrink",
+              });
+              if (ok) run({ action: "shrink", index, target: resizeTarget, shards: n });
+            }}
           >
             Shrink down
           </Button>

@@ -12,6 +12,7 @@ import {
   Pill,
   StatusDot,
   StatusPill,
+  confirmAction,
   type Status,
 } from "@/components/ops";
 import { Button } from "@/components/ui/button";
@@ -317,6 +318,15 @@ export default function AlertsPage() {
   };
 
   const handleResolve = async (a: Alert) => {
+    const name = ruleMap.get(a.ruleId)?.name ?? "this alert";
+    if (
+      !(await confirmAction({
+        title: `Resolve ${name}?`,
+        description: "The alert is closed and moves to Resolved; its notifications and escalation stop.",
+        confirmLabel: "Resolve",
+      }))
+    )
+      return;
     try {
       await resolve.mutateAsync({ id: a.id });
       toast.success("Alert resolved.");
@@ -326,7 +336,16 @@ export default function AlertsPage() {
   };
 
   const handleSilence = async (a: Alert) => {
-    const until = new Date(Date.now() + 60 * 60 * 1000).toISOString(); // 1h
+    const name = ruleMap.get(a.ruleId)?.name ?? "this alert";
+    if (
+      !(await confirmAction({
+        title: `Silence ${name} for 1 hour?`,
+        description: "No notifications for this alert for the next hour. It still shows as open.",
+        confirmLabel: "Silence",
+      }))
+    )
+      return;
+    const until = new Date(Date.now() + 60 * 60 * 1000).toISOString(); // 1h from confirming
     try {
       await silence.mutateAsync({ id: a.id, until });
       toast.success("Alert silenced for 1 hour.");
@@ -336,6 +355,22 @@ export default function AlertsPage() {
   };
 
   const handleToggle = async (rule: AlertRule) => {
+    if (
+      !(await confirmAction(
+        rule.enabled
+          ? {
+              title: `Pause the rule ${rule.name}?`,
+              description: "It stops evaluating, so it cannot fire or notify anyone until it is resumed.",
+              confirmLabel: "Pause rule",
+            }
+          : {
+              title: `Resume the rule ${rule.name}?`,
+              description: "It starts evaluating again and can fire and notify on its next check.",
+              confirmLabel: "Resume rule",
+            },
+      ))
+    )
+      return;
     try {
       await updateRule.mutateAsync({ id: rule.id, body: { enabled: !rule.enabled } });
       toast.success(rule.enabled ? `Paused "${rule.name}"` : `Resumed "${rule.name}"`);

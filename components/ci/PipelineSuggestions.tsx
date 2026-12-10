@@ -9,7 +9,7 @@
 import { useState } from "react";
 import { Loader2, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Meta, Notice, Panel, Pill } from "@/components/ops";
+import { Meta, Notice, Panel, Pill, confirmAction } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
 import { useApplyCiSuggestion, useCiSuggestions } from "@/hooks/api/useCi";
@@ -42,8 +42,16 @@ export function PipelineSuggestions({ projectId, canvasDirty }: { projectId: str
   const report = q.data;
   if (q.isError || !report || report.items.length === 0) return null;
 
-  const onApply = (s: CiSuggestion) => {
+  const onApply = async (s: CiSuggestion) => {
     if (!report.hash) return;
+    if (
+      !(await confirmAction({
+        title: `Apply "${s.title}" to the pipeline?`,
+        description: "The stored pipeline is changed; the next build runs with it.",
+        confirmLabel: "Apply",
+      }))
+    )
+      return;
     apply.mutate(
       { projectId, suggestionId: s.id, hash: report.hash },
       {
@@ -82,7 +90,7 @@ export function PipelineSuggestions({ projectId, canvasDirty }: { projectId: str
                   </Button>
                 )}
                 {s.patch && report.applicable && (
-                  <Button size="xs" disabled={canvasDirty || apply.isPending} onClick={() => onApply(s)}>
+                  <Button size="xs" disabled={canvasDirty || apply.isPending} onClick={() => void onApply(s)}>
                     {apply.isPending && apply.variables?.suggestionId === s.id && <Loader2 className="size-3 animate-spin" />}
                     Apply
                   </Button>

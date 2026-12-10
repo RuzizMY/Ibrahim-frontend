@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AlertTriangle, Check, GitPullRequest, Loader2, ShieldAlert, X } from "lucide-react";
-import { EmptyState, FilterChips, StatusPill, type Status } from "@/components/ops";
+import { confirmAction, EmptyState, FilterChips, StatusPill, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -42,6 +42,18 @@ export function ActionRequestCard({
     (reject.error && isApiError(reject.error) ? reject.error.message : null);
 
   const pending = request.status === "pending";
+
+  async function approveAndRun() {
+    const dangerous = request.risk === "dangerous";
+    const ok = await confirmAction({
+      title: `Run ${request.tool}: ${request.title}?`,
+      description: `${request.description} It runs now${dangerous ? " with your admin permissions" : " with your permissions"}, through the same checks the normal screen uses.`,
+      confirmLabel: "Approve and run",
+      ...(dangerous ? { tone: "danger" as const, typed: request.tool } : {}),
+    });
+    if (!ok) return;
+    approve.mutate(request);
+  }
 
   return (
     <div
@@ -91,7 +103,7 @@ export function ActionRequestCard({
             </div>
           ) : (
             <div className="flex gap-2">
-              <Button size="sm" disabled={busy} onClick={() => approve.mutate(request)}>
+              <Button size="sm" disabled={busy} onClick={() => void approveAndRun()}>
                 {approve.isPending ? (
                   <Loader2 className="mr-1 size-3 animate-spin" />
                 ) : (

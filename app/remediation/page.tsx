@@ -28,8 +28,10 @@ import {
   Meta,
   Panel,
   StatusPill,
+  confirmAction,
 } from "@/components/ops";
 import { ExecutionDetail } from "@/components/remediation/ExecutionDetail";
+import { confirmRunPolicy } from "@/components/remediation/confirm-run";
 import {
   KillSwitchPanel,
   StatusBadge,
@@ -137,6 +139,7 @@ export default function RemediationPage() {
     policies.data?.items.find((p) => p.id === id)?.name ?? `${id.slice(0, 8)}…`;
 
   async function run(policy: RemediationPolicy) {
+    if (!(await confirmRunPolicy(policy))) return;
     try {
       const res = await runPolicy.mutateAsync({ id: policy.id });
       toast.success(
@@ -151,7 +154,12 @@ export default function RemediationPage() {
 
   async function remove(policy: RemediationPolicy) {
     if (
-      !confirm(`Delete policy "${policy.name}"? Its execution history is kept.`)
+      !(await confirmAction({
+        title: `Delete policy ${policy.name}?`,
+        description: "It stops running automatically. Its execution history is kept.",
+        confirmLabel: "Delete policy",
+        tone: "danger",
+      }))
     )
       return;
     try {
@@ -544,7 +552,20 @@ function MaintenanceWindows({ workspaceSlug }: { workspaceSlug: string }) {
                       variant="ghost"
                       size="icon-sm"
                       className="hover:bg-error/12 hover:text-error"
-                      onClick={() => remove.mutate(w.id)}
+                      onClick={async () => {
+                        if (
+                          !(await confirmAction({
+                            title: `Delete maintenance window ${w.name}?`,
+                            description: w.open
+                              ? `The window is open now: Auto-Fix resumes on ${targetLabel(w.scope)} immediately.`
+                              : `Auto-Fix will no longer pause on ${targetLabel(w.scope)} during this window.`,
+                            confirmLabel: "Delete window",
+                            tone: "danger",
+                          }))
+                        )
+                          return;
+                        remove.mutate(w.id);
+                      }}
                       aria-label="Delete window"
                     >
                       <Trash2 className="size-3.5" />

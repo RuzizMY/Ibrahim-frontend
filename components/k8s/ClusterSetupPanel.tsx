@@ -18,7 +18,7 @@ import { Loader2, RefreshCw, Wrench } from "lucide-react";
 
 import { toast } from "@/components/api/toast";
 import { CopyBlock } from "@/components/telemetry/CopyBlock";
-import { Frame, Meta, StatusDot, type Status } from "@/components/ops";
+import { Frame, Meta, StatusDot, confirmAction, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useClusterSetup, useClusterSetupFix, useClusterSetupRouting } from "@/hooks/api/useK8s";
@@ -165,12 +165,26 @@ export function ClusterSetupPanel({
                 <span className="text-fg-subtle">Ingress class for {data.target.name}</span>
                 <Select
                   value={data.routing.source.ingressClass === "target" ? data.routing.ingressClass : ""}
-                  onValueChange={(v) =>
-                    routing.mutate(
-                      { ingressClass: v ?? "" },
-                      { onError: (err) => toast.error(errorText(err), "Could not change the ingress class") },
+                  onValueChange={async (v) => {
+                    const next = v ?? "";
+                    const current = data.routing.source.ingressClass === "target" ? data.routing.ingressClass : "";
+                    if (next === current) return;
+                    // the Select shows the server's value, so cancelling leaves the old class on screen
+                    if (
+                      !(await confirmAction({
+                        title: `Change the ingress class for ${data.target!.name}?`,
+                        description: `Ingresses for applications on this target will use ${
+                          next ? `the ${next} class` : "the default class"
+                        }. If that controller does not serve their domains, they stop being reachable.`,
+                        confirmLabel: "Change class",
+                      }))
                     )
-                  }
+                      return;
+                    routing.mutate(
+                      { ingressClass: next },
+                      { onError: (err) => toast.error(errorText(err), "Could not change the ingress class") },
+                    );
+                  }}
                 >
                   <SelectTrigger size="sm" className="w-56" disabled={routing.isPending}>
                     <SelectValue />

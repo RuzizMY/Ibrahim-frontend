@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { EmptyState, StatusDot, StatusPill, type Status } from "@/components/ops";
+import { EmptyState, StatusDot, StatusPill, type Status, confirmAction } from "@/components/ops";
 import { DiscoverFrame } from "@/components/query/DiscoverFrame";
 import { SplitHandle, useVerticalSplit } from "@/components/query/VerticalSplit";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -713,7 +713,15 @@ export default function SqlConsolePage() {
 
   const removeScript = useCallback(
     async (script: SqlScript) => {
-      if (!window.confirm(`Delete "${script.name}"? This cannot be undone.`)) return;
+      if (
+        !(await confirmAction({
+          title: `Delete script "${script.name}"?`,
+          description: "This cannot be undone. The text in the editor stays.",
+          confirmLabel: "Delete script",
+          tone: "danger",
+        }))
+      )
+        return;
       try {
         await deleteScript.mutateAsync(script.id);
         // The editor keeps the text — deleting the library entry must not also

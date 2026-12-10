@@ -17,7 +17,7 @@ import { Loader2, PackageCheck, Trash2 } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
-import { Frame, Notice, StatusPill } from "@/components/ops";
+import { confirmAction, Frame, Notice, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -198,15 +198,24 @@ function RegistryForm({ current }: { current: RegistryView }) {
                 variant="outline"
                 className="text-error hover:bg-error/12 hover:text-error"
                 disabled={remove.isPending}
-                onClick={() =>
+                onClick={async () => {
+                  const ok = await confirmAction({
+                    title: `Remove the registry ${current.server}?`,
+                    description:
+                      "Its stored credential is deleted and builds stop pushing here. The workspace falls back to the platform's registry if one is configured — otherwise container applications cannot deploy — and pull secrets on Kubernetes targets are rewritten.",
+                    confirmLabel: "Remove registry",
+                    tone: "danger",
+                    typed: current.server,
+                  });
+                  if (!ok) return;
                   remove.mutate(undefined, {
                     onSuccess: (res) => {
                       setRefreshed(res.pullSecrets);
                       toast.success(res.registry.source === "env" ? "Back on the platform's registry" : "Registry removed");
                     },
                     onError: fail("Could not remove the registry"),
-                  })
-                }
+                  });
+                }}
               >
                 <Trash2 className="size-3.5" />
                 Remove

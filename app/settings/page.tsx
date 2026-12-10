@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { FilterChips, FocusRow, Frame, GlowCard, Panel, StatusPill, statusTone, type Status } from "@/components/ops";
+import { FilterChips, FocusRow, Frame, GlowCard, Panel, StatusPill, confirmAction, statusTone, type Status } from "@/components/ops";
 import { AdvancedSection } from "@/components/apps/AdvancedSection";
 import {
   Select,
@@ -2018,7 +2018,16 @@ function IntegrationsPanel({ initialGroup }: { initialGroup?: IntegrationGroup }
 
   const handleDelete = async () => {
     if (effectiveMode.kind !== "edit" || !activeSource) return;
-    if (!window.confirm(`Delete "${activeSource.name}"? This cannot be undone.`)) return;
+    if (
+      !(await confirmAction({
+        title: `Delete the connection "${activeSource.name}"?`,
+        description: "Its stored credentials are removed and anything reading through it stops working. This cannot be undone.",
+        confirmLabel: "Delete connection",
+        tone: "danger",
+        typed: activeSource.name,
+      }))
+    )
+      return;
     const id = activeSource.id;
     const remaining = dataSources.filter((ds) => ds.id !== id);
     try {

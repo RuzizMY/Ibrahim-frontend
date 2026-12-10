@@ -15,7 +15,7 @@ import Link from "next/link";
 import { Code2, Globe, Loader2, Lock, Plus, RefreshCw, RotateCw, Trash2 } from "lucide-react";
 
 import { toast } from "@/components/api/toast";
-import { EmptyState, Meta, Notice, Panel, Pill, StatusPill, type Status } from "@/components/ops";
+import { confirmAction, EmptyState, Meta, Notice, Panel, Pill, StatusPill, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -142,6 +142,24 @@ export function NodeWeb({ node }: { node: InfraNode }) {
   }
 
   async function serverOp(op: "reload" | "restart" | "renew") {
+    const label = server ? SERVER_LABEL[server] : "the web server";
+    if (op === "restart") {
+      const ok = await confirmAction({
+        title: `Restart ${label} on ${node.name}?`,
+        description: "Every site on this host stops answering for a few seconds and open connections are dropped while it restarts.",
+        confirmLabel: "Restart",
+        tone: "danger",
+        typed: node.name,
+      });
+      if (!ok) return;
+    } else if (op === "reload") {
+      const ok = await confirmAction({
+        title: `Reload ${label} on ${node.name}?`,
+        description: "The web server re-reads its configuration and applies it to every site on this host. Open connections are kept.",
+        confirmLabel: "Reload",
+      });
+      if (!ok) return;
+    }
     try {
       const res = await m.server.mutateAsync(op);
       toast.success(op === "renew" ? res.message || "Renewal checked" : `${server ? SERVER_LABEL[server] : "server"} ${op}ed`);
@@ -151,6 +169,14 @@ export function NodeWeb({ node }: { node: InfraNode }) {
   }
 
   async function reapply(site: HostSite) {
+    if (
+      !(await confirmAction({
+        title: `Apply ${site.name} on ${node.name}?`,
+        description: `Writes this site's configuration to the host and reloads the web server, so ${site.hosts.join(", ")} starts serving what is saved here.`,
+        confirmLabel: "Apply",
+      }))
+    )
+      return;
     try {
       const res = await m.apply.mutateAsync(site.id);
       if (res.pending) toast.info(res.pending);
@@ -825,8 +851,18 @@ export function WebBlockNotice({ node, support }: { node: InfraNode; support: We
   if (!block) return null;
 
   async function allow() {
+    const current = policy.data?.allowedActions ?? [];
+    const adding = WEB_ACTIONS.filter((a) => !current.includes(a));
+    if (
+      !(await confirmAction({
+        title: `Allow web actions on ${node.name}?`,
+        description: `Adds ${(adding.length ? adding : WEB_ACTIONS).join(", ")} to this node's command policy, so members who manage web hosting can install software and change sites on this host.`,
+        confirmLabel: "Allow",
+        tone: "danger",
+      }))
+    )
+      return;
     try {
-      const current = policy.data?.allowedActions ?? [];
       await update.mutateAsync({ allowedActions: [...new Set([...current, ...WEB_ACTIONS])] });
       toast.success("Web actions allowed on this node");
     } catch (err) {

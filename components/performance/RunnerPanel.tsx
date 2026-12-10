@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Notice, Panel, StatusPill } from "@/components/ops";
+import { Notice, Panel, StatusPill, confirmAction } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api/errors";
 import type { LoadTestRunner, LoadTestRunnerInfo, SaveLoadTestRunnerInput } from "@/lib/api/endpoints/loadtests";
@@ -271,7 +271,15 @@ function RunnerRow({ runner }: { runner: LoadTestRunner }) {
   };
 
   const onDelete = async () => {
-    if (!window.confirm(`Remove ${runner.name}? Runs that used it keep their results.`)) return;
+    if (
+      !(await confirmAction({
+        title: `Remove runner ${runner.name}?`,
+        description: "Runs that used it keep their results.",
+        confirmLabel: "Remove runner",
+        tone: "danger",
+      }))
+    )
+      return;
     try {
       await remove.mutateAsync(runner.id);
     } catch (err) {

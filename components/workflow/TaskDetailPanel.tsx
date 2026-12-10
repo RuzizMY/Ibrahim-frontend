@@ -11,7 +11,7 @@ import { useState } from "react";
 import { CheckCheck, Grid3x3, MinusCircle, RotateCcw, Terminal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { JsonViewer } from "@/components/ui/json-viewer";
-import { FilterChips, Meta, PanelHeader, Pill, StatusPill } from "@/components/ops";
+import { FilterChips, Meta, PanelHeader, Pill, StatusPill, confirmAction } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { useRetryTask, useSetTaskState, useTaskHistory, useTaskLogs } from "@/hooks/api/useWorkflows";
 import { isApiError } from "@/lib/api";
@@ -112,6 +112,14 @@ export function TaskDetailPanel({
   const busy = retryTask.isPending || setState.isPending;
 
   async function handleRetry() {
+    if (
+      !(await confirmAction({
+        title: `Retry from "${task.name}"?`,
+        description: "A new run starts from this task and runs everything downstream of it again.",
+        confirmLabel: "Retry from here",
+      }))
+    )
+      return;
     try {
       const res = await retryTask.mutateAsync({ id: workflowId, runId, taskId: task.id });
       toast.success(`Re-running from "${task.id}"`);
@@ -122,6 +130,17 @@ export function TaskDetailPanel({
   }
 
   async function handleState(state: "skip" | "mark-success") {
+    const skip = state === "skip";
+    if (
+      !(await confirmAction({
+        title: skip ? `Skip "${task.name}"?` : `Mark "${task.name}" as succeeded?`,
+        description: skip
+          ? "The task is recorded as skipped and the tasks downstream of it carry on as if it was skipped."
+          : "The task is recorded as a success and the tasks downstream of it run as if it succeeded.",
+        confirmLabel: skip ? "Skip task" : "Mark success",
+      }))
+    )
+      return;
     try {
       const res = await setState.mutateAsync({ id: workflowId, runId, taskId: task.id, state });
       toast.success(

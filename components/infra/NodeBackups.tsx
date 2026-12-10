@@ -15,7 +15,7 @@ import { Archive, Bell, Download, Loader2, Play, Plus, Trash2 } from "lucide-rea
 import { AlertRuleSheetHost } from "@/components/alerts/AlertRuleLauncher";
 
 import { toast } from "@/components/api/toast";
-import { EmptyState, Notice, Panel, Pill, StatusPill, type Status } from "@/components/ops";
+import { EmptyState, Notice, Panel, Pill, StatusPill, confirmAction, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -345,8 +345,18 @@ function BackupBlockNotice({ node, support }: { node: InfraNode; support: Backup
   const update = useUpdateNodePolicy(node.id);
   const block = support.block!;
   async function allow() {
+    const current: string[] = policy.data?.allowedActions ?? [];
+    const adding = BACKUP_ACTIONS.filter((a) => !current.includes(a));
+    if (
+      !(await confirmAction({
+        title: `Allow backup actions on ${node.name}?`,
+        description: `Adds ${(adding.length ? adding : BACKUP_ACTIONS).join(", ")} to this node's command policy, so backups can read data on this host and restores can write it back.`,
+        confirmLabel: "Allow",
+        tone: "danger",
+      }))
+    )
+      return;
     try {
-      const current = policy.data?.allowedActions ?? [];
       await update.mutateAsync({ allowedActions: [...new Set([...current, ...BACKUP_ACTIONS])] as never });
       toast.success("Backup actions allowed on this node");
     } catch (err) {

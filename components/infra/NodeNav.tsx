@@ -94,13 +94,13 @@ export function NodeSidebarPanel({
   const node = useInfraNode(nodeId).data;
   return (
     <EntitySidebarPanel
-      title={node?.name ?? "Node"}
+      title={node?.name ?? "Server"}
       icon={Server}
       base={nodeBase(nodeId)}
       groups={GROUPS}
       pathname={pathname}
       listHref="/infrastructure"
-      listLabel="All nodes"
+      listLabel="All servers"
     />
   );
 }
@@ -112,7 +112,7 @@ function NodeCrumb({ id }: { id: string }) {
   const list = useInfraNodes({ limit: 100 }, { enabled: open });
   return (
     <EntityCrumb
-      title={node?.name ?? "Node"}
+      title={node?.name ?? "Server"}
       currentId={id}
       items={(list.data?.items ?? []).map((n) => ({ id: n.id, name: n.name, hint: n.status }))}
       isLoading={list.isLoading}
@@ -120,8 +120,8 @@ function NodeCrumb({ id }: { id: string }) {
       onOpenChange={setOpen}
       hrefFor={nodeBase}
       listHref="/infrastructure"
-      listLabel="All nodes"
-      noun="nodes"
+      listLabel="All servers"
+      noun="servers"
     />
   );
 }

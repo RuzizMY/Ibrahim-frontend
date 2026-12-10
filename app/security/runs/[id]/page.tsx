@@ -7,7 +7,7 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, OctagonX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Frame, KpiRow, KpiTile, LiveIndicator, Notice, PageHeader, Panel, Pill, StatusDot, StatusMix, type Status } from "@/components/ops";
+import { Frame, KpiRow, KpiTile, LiveIndicator, Notice, PageHeader, Panel, Pill, StatusDot, StatusMix, confirmAction, type Status } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { isActiveSecurityRun, useCancelSecurityRun, useSecurityFindings, useSecurityRole, useSecurityRun } from "@/hooks/api/useSecurity";
 import { isApiError } from "@/lib/api/errors";
@@ -94,8 +94,16 @@ export default function SecurityRunPage() {
   const isActiveMode = run.mode !== "passive";
   const resultOf = new Map(run.results.map((r) => [r.checkId, r]));
 
-  const stop = () => {
-    if (!window.confirm("Stop this run? What it has not checked yet stays unchecked.")) return;
+  const stop = async () => {
+    if (
+      !(await confirmAction({
+        title: "Stop this run?",
+        description: "What it has not checked yet stays unchecked. Findings already filed are kept.",
+        confirmLabel: "Stop run",
+        tone: "danger",
+      }))
+    )
+      return;
     cancel.mutate(run.id, { onError: (err) => toast.error(message(err, "Could not stop the run")) });
   };
 

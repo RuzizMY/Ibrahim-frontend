@@ -8,7 +8,7 @@
 import { useMemo, useState } from "react";
 import Editor from "@monaco-editor/react";
 import { BookCopy, Loader2, Plus, Trash2, Upload } from "lucide-react";
-import { EmptyState, Notice, Panel, StatusPill } from "@/components/ops";
+import { EmptyState, Notice, Panel, StatusPill, confirmAction } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { Button } from "@/components/ui/button";
@@ -287,6 +287,19 @@ function ItemDialog({
 
   // a pin moves only when a person says so — this is that, for several pipelines at once
   async function upgradePins(projectIds: string[]) {
+    const ref = detailQ.data?.ref ?? item?.ref ?? "this item";
+    const one = projectIds.length === 1;
+    const projectName = one ? usageQ.data?.data.find((u) => u.projectId === projectIds[0])?.projectName : undefined;
+    if (
+      !(await confirmAction({
+        title: one
+          ? `Upgrade ${projectName ?? "this pipeline"} to ${ref}@${latest}?`
+          : `Upgrade ${projectIds.length} pipelines to ${ref}@${latest}?`,
+        description: `${one ? "The pipeline is" : `Each of the ${projectIds.length} pipelines is`} saved with the new version straight away; its next build runs it. One that no longer fits is left as it is.`,
+        confirmLabel: one ? "Upgrade" : `Upgrade ${projectIds.length}`,
+      }))
+    )
+      return;
     try {
       const res = await upgrade.mutateAsync({ projectIds });
       const moved = res.results.filter((r) => r.status === "updated");

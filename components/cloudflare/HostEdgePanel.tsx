@@ -20,7 +20,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { FilterChips, Frame, Panel, Pill } from "@/components/ops";
+import { FilterChips, Frame, Panel, Pill, confirmAction } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import {
   useCloudflareDns,
@@ -220,7 +220,16 @@ export function HostEdgePanel({
               variant="outline"
               className="gap-1.5"
               disabled={purgeM.isPending}
-              onClick={() =>
+              onClick={async () => {
+                if (
+                  !(await confirmAction({
+                    title: `Purge the cache for ${host}?`,
+                    description:
+                      "Its cached responses are dropped, so the next requests go to the origin until the cache refills.",
+                    confirmLabel: "Purge cache",
+                  }))
+                )
+                  return;
                 purgeM.mutate(
                   { scope: "hosts", values: [host] },
                   {
@@ -228,8 +237,8 @@ export function HostEdgePanel({
                     onError: (err) =>
                       toast.error(isApiError(err) ? err.message : "Could not purge the cache"),
                   },
-                )
-              }
+                );
+              }}
             >
               {purgeM.isPending ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

@@ -21,7 +21,7 @@ import { isApiError } from "@/lib/api";
 import { useGitSync, useSaveWorkflowSource, useWorkflowSource } from "@/hooks/api/useWorkflows";
 import type { Workflow } from "@/lib/api/endpoints/workflows";
 import { IBRAHIM_MONACO_THEME, defineIbrahimTheme } from "@/lib/monaco-theme";
-import { StatusPill } from "@/components/ops";
+import { StatusPill, confirmAction } from "@/components/ops";
 
 export function DslEditor({
   workflow,
@@ -69,6 +69,15 @@ export function DslEditor({
   };
 
   const handleGitSync = async () => {
+    const where = `${workflow.gitSource?.repo ?? "the repository"}@${workflow.gitSource?.ref ?? "main"}`;
+    if (
+      !(await confirmAction({
+        title: `Pull ${workflow.name} from ${where}?`,
+        description: "The workflow's definition is replaced by the file in the repository.",
+        confirmLabel: "Pull from repo",
+      }))
+    )
+      return;
     try {
       const res = await gitSync.mutateAsync({ id: workflow.id });
       setWarnings(res.warnings ?? []);

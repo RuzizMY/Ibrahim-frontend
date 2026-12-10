@@ -10,7 +10,7 @@
 
 import { useState } from "react";
 import { KeyRound, Loader2, ShieldCheck, Trash2 } from "lucide-react";
-import { Frame, StatusPill } from "@/components/ops";
+import { confirmAction, Frame, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -154,12 +154,21 @@ export function SigningKeyPanel() {
                 variant="outline"
                 className="text-error hover:bg-error/12 hover:text-error"
                 disabled={removeM.isPending}
-                onClick={() =>
+                onClick={async () => {
+                  const ok = await confirmAction({
+                    title: "Remove the workspace signing key?",
+                    description:
+                      "The private key is deleted from the vault and cannot be read back. New builds stop being signed, so anything that verifies image signatures will reject releases built from now on.",
+                    confirmLabel: "Remove key",
+                    tone: "danger",
+                    typed: "remove",
+                  });
+                  if (!ok) return;
                   removeM.mutate(undefined, {
                     onSuccess: () => toast.success("Signing key removed — new builds will not be signed"),
                     onError: (err) => toast.error(isApiError(err) ? err.message : "Could not remove the key"),
-                  })
-                }
+                  });
+                }}
               >
                 <Trash2 className="mr-1.5 h-3.5 w-3.5" />
                 Remove

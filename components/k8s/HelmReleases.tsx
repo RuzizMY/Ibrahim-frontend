@@ -13,7 +13,7 @@ import { Download, Loader2, Package, Plus, RotateCcw, Trash2 } from "lucide-reac
 
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
-import { Frame, Meta, StatusPill, type Status } from "@/components/ops";
+import { Frame, Meta, StatusPill, confirmAction, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -472,6 +472,16 @@ function ReposDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
                     className="hover:bg-error/12 hover:text-error"
                     title="Remove"
                     onClick={async () => {
+                      if (
+                        !(await confirmAction({
+                          title: `Remove the Helm repository ${r.name}?`,
+                          description:
+                            "Its charts are no longer offered for new installs. Releases already installed from it stay on their clusters.",
+                          confirmLabel: "Remove repository",
+                          tone: "danger",
+                        }))
+                      )
+                        return;
                       try {
                         await remove.mutateAsync(r.id);
                       } catch (err) {

@@ -191,7 +191,9 @@ export const deployments = {
   list: (query?: ListQuery & { serviceId?: string; environment?: Environment; status?: DeploymentStatus }) =>
     get<Page<Deployment>>("/deployments", { query }),
   get: (id: string) => get<Deployment>(`/deployments/${id}`),
-  rollback: (id: string) => post<Deployment>(`/deployments/${id}/rollback`),
+  /** production: `confirmEnvironment` is the environment's name typed back (required from a browser session) */
+  rollback: (id: string, confirmEnvironment?: string) =>
+    post<Deployment>(`/deployments/${id}/rollback`, { body: confirmEnvironment ? { confirmEnvironment } : {} }),
   /** stops a pending / in-progress deployment; also finishes one whose worker died */
   cancel: (id: string) => post<{ deploymentId: string; canceling: true }>(`/deployments/${id}/cancel`),
   events: (query?: { from?: string; to?: string; serviceId?: string }) =>

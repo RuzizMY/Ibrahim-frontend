@@ -1,5 +1,6 @@
 "use client";
 
+import { ConfirmHost } from "@/components/ops/confirm";
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Loader2, X } from "lucide-react";
@@ -141,6 +142,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           question can be asked while the page underneath stays readable, which is
           the point of asking about the page. */}
       <AssistantDock />
+
+      {/* the one confirmation prompt — confirmAction() from @/components/ops */}
+      <ConfirmHost />
 
       {/* Pinned dashboard panels — below the modal layers, so a drawer or a
           dialog still covers them. */}

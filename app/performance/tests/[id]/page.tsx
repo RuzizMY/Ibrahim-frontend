@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Frame, Notice, PageHeader, Panel } from "@/components/ops";
+import { Frame, Notice, PageHeader, Panel, confirmAction } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api/errors";
 import { useWorkspaceSlug } from "@/lib/auth-store";
@@ -157,7 +157,16 @@ function TestScreen({ test }: { test: LoadTest }) {
   };
 
   const onDelete = async () => {
-    if (!window.confirm(`Delete "${test.name}" and all of its results?`)) return;
+    if (
+      !(await confirmAction({
+        title: `Delete load test "${test.name}"?`,
+        description: "All of its results are deleted with it.",
+        confirmLabel: "Delete test",
+        tone: "danger",
+        typed: test.name,
+      }))
+    )
+      return;
     try {
       await remove.mutateAsync(id);
       router.push("/performance/tests");

@@ -26,7 +26,7 @@ import {
   relTime,
   useWorkspaceSlug,
 } from "@/components/k8s/shared";
-import { Frame, KpiRow, KpiTile, Meta, Panel, Pill } from "@/components/ops";
+import { Frame, KpiRow, KpiTile, Meta, Panel, Pill, confirmAction } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -163,10 +163,17 @@ export default function KubernetesInfrastructurePage() {
   const runDelete = async (cluster: Cluster) => {
     // deleting the cluster never touches an adopted deploy target's credential —
     // say so, because the two look like the same thing from here
-    const extra = cluster.deployTargetId
-      ? "\n\nThe linked deploy target and its kubeconfig are left untouched."
-      : "";
-    if (!window.confirm(`Remove ${cluster.name} from the registry?${extra}`)) return;
+    const extra = cluster.deployTargetId ? " The linked deploy target and its kubeconfig are left untouched." : "";
+    if (
+      !(await confirmAction({
+        title: `Remove ${cluster.name} from the registry?`,
+        description: `Ibrahim stops tracking this cluster; nothing running on it is changed.${extra}`,
+        confirmLabel: "Remove cluster",
+        tone: "danger",
+        typed: cluster.name,
+      }))
+    )
+      return;
     try {
       await remove.mutateAsync(cluster.id);
       setSelected((prev) => prev.filter((id) => id !== cluster.id));

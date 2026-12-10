@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ExternalLink, Play, Workflow as WorkflowIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Panel, StatusPill, statusTone, type Status } from "@/components/ops";
+import { Panel, StatusPill, statusTone, type Status, confirmAction } from "@/components/ops";
 import {
   Select,
   SelectContent,
@@ -44,6 +44,15 @@ export function CaseAutomationPanel({ caseId }: { caseId: string }) {
 
   const start = async () => {
     if (!workflowId) return;
+    const wfName = workflows.find((w) => w.id === workflowId)?.name ?? "this workflow";
+    if (
+      !(await confirmAction({
+        title: `Run ${wfName} on this case?`,
+        description: "The workflow starts now with this case as its input.",
+        confirmLabel: "Run workflow",
+      }))
+    )
+      return;
     try {
       const res = await runWorkflow.mutateAsync({ id: caseId, workflowId });
       if (res.status === "skipped") {

@@ -8,7 +8,7 @@ import { useState } from "react";
 import { Loader2, Lock, LockOpen, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Frame, Notice, StatusPill } from "@/components/ops";
+import { Frame, Notice, StatusPill, confirmAction } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { useGrantObject, useObjectAccess, useRevokeObjectGrant } from "@/hooks/api/useTeams";
 import { isApiError } from "@/lib/api";
@@ -45,7 +45,16 @@ export function ObjectAccess({
 
   const add = async () => {
     if (!subject) return;
-    if (!data.restricted && !window.confirm(`The first grant restricts this ${noun}: only its grantees (and admins) will see it. Continue?`)) return;
+    if (
+      !data.restricted &&
+      !(await confirmAction({
+        title: `Restrict this ${noun} to the people you grant?`,
+        description: `The first grant restricts this ${noun}: only its grantees (and admins) will see it.`,
+        confirmLabel: "Grant and restrict",
+        tone: "danger",
+      }))
+    )
+      return;
     try {
       await grant.mutateAsync({ type: resourceType, id: resourceId, subjectKind: subject.kind, subjectId: subject.id, level });
       setSubject(null);
@@ -88,7 +97,20 @@ export function ObjectAccess({
                 size="icon"
                 className="size-7 text-fg-subtle hover:text-error"
                 title={data.grants.length === 1 ? `Removing the last grant opens this ${noun} again` : "Remove"}
-                onClick={() => revoke.mutate(g.id, { onError: (err) => toast.error(isApiError(err) ? err.message : "Could not remove.") })}
+                onClick={async () => {
+                  const who = g.subjectName ?? g.subjectId;
+                  const last = data.grants.length === 1;
+                  const ok = await confirmAction({
+                    title: `Remove ${who}'s access to this ${noun}?`,
+                    description: last
+                      ? `This is the last grant, so the ${noun} becomes unrestricted: open to every member whose workspace role and module access allow it.`
+                      : `${who} can no longer open this ${noun} through this grant. Admins always keep access.`,
+                    confirmLabel: last ? "Remove and open" : "Remove",
+                    tone: last ? "danger" : "default",
+                  });
+                  if (!ok) return;
+                  revoke.mutate(g.id, { onError: (err) => toast.error(isApiError(err) ? err.message : "Could not remove.") });
+                }}
               >
                 <Trash2 className="size-3.5" />
               </Button>

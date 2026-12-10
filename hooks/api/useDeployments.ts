@@ -129,7 +129,11 @@ export function useDeployments(
 export function useRollbackDeployment() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => api.deployments.rollback(id),
+    // a bare id still works; production needs `{ id, confirmEnvironment }`
+    mutationFn: (arg: string | { id: string; confirmEnvironment?: string }) =>
+      typeof arg === "string"
+        ? api.deployments.rollback(arg)
+        : api.deployments.rollback(arg.id, arg.confirmEnvironment),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["deployments"] }),
   });
 }

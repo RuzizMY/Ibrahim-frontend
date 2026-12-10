@@ -16,7 +16,7 @@ import { Bell, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
-import { Frame, Meta, StatusPill, statusTone } from "@/components/ops";
+import { Frame, Meta, StatusPill, confirmAction, statusTone } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -46,7 +46,15 @@ export function K8sAlertRules({ clusters }: { clusters: Cluster[] }) {
   const k8sRules = useMemo(() => (rules.data?.items ?? []).filter(isK8sRule), [rules.data]);
 
   const runDelete = async (rule: AlertRule) => {
-    if (!window.confirm(`Delete the rule "${rule.name}"?`)) return;
+    if (
+      !(await confirmAction({
+        title: `Delete the rule ${rule.name}?`,
+        description: "The rule stops being evaluated and will no longer alert on this cluster.",
+        confirmLabel: "Delete rule",
+        tone: "danger",
+      }))
+    )
+      return;
     try {
       await remove.mutateAsync(rule.id);
       toast.success(`Deleted ${rule.name}`);

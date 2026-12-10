@@ -24,7 +24,7 @@ export function Frame({
   return (
     <div
       data-slot="frame"
-      className={cn("flex flex-col rounded-xl border border-border bg-muted/50 bg-clip-padding", className)}
+      className={cn("flex flex-col rounded-xl border border-border bg-muted/50 bg-clip-padding dark:bg-background", className)}
       {...props}
     >
       {hasHeader && (
@@ -136,7 +136,7 @@ function TitledCard({
   }
   return (
     <div
-      className={cn("flex flex-col rounded-xl border border-border bg-muted/50 bg-clip-padding", className)}
+      className={cn("flex flex-col rounded-xl border border-border bg-muted/50 bg-clip-padding dark:bg-background", className)}
       {...props}
     >
       <PanelHeader title={title} description={description} meta={meta} icon={icon} className="px-4 py-2.5" />

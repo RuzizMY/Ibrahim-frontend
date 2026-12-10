@@ -9,8 +9,9 @@ import { ChevronLeft, Loader2, Play, Trash2 } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
-import { StatusPill } from "@/components/ops";
+import { StatusPill, confirmAction } from "@/components/ops";
 import { PolicyForm } from "@/components/remediation/PolicyForm";
+import { confirmRunPolicy } from "@/components/remediation/confirm-run";
 import { Button } from "@/components/ui/button";
 import {
   useDeletePolicy,
@@ -30,6 +31,7 @@ export default function PolicyDetailPage() {
 
   async function run() {
     if (!policy) return;
+    if (!(await confirmRunPolicy(policy))) return;
     try {
       const res = await runPolicy.mutateAsync({ id: policy.id });
       toast.success(
@@ -44,7 +46,15 @@ export default function PolicyDetailPage() {
 
   async function remove() {
     if (!policy) return;
-    if (!confirm(`Delete policy "${policy.name}"? Its execution history is kept.`)) return;
+    if (
+      !(await confirmAction({
+        title: `Delete policy ${policy.name}?`,
+        description: "It stops running automatically. Its execution history is kept.",
+        confirmLabel: "Delete policy",
+        tone: "danger",
+      }))
+    )
+      return;
     try {
       await deletePolicy.mutateAsync(policy.id);
       toast.success("Policy deleted");

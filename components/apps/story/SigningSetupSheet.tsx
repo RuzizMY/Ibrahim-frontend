@@ -16,7 +16,7 @@ import { Notice } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { useDeployApplication } from "@/hooks/api/useApplications";
+import { useConfirmedDeploy } from "@/components/apps/useConfirmedDeploy";
 import { useGenerateSigningKey, useSigningKeyStatus } from "@/hooks/api/usePipelines";
 import { isApiError } from "@/lib/api/errors";
 import { useAppScope } from "@/lib/app-context";
@@ -140,25 +140,21 @@ function PublicKey({ value }: { value: string }) {
 }
 
 function DeployNow({ appId, onDone }: { appId: string; onDone: () => void }) {
-  const scope = useAppScope(appId);
-  const deploy = useDeployApplication();
+  const deploy = useConfirmedDeploy(appId);
   return (
     <div className="flex flex-wrap gap-2">
       <Button
         className="cta"
         disabled={deploy.isPending}
         onClick={() =>
-          deploy.mutate(
-            { id: appId, body: scope.environmentId ? { environmentId: scope.environmentId } : {} },
-            {
-              onSuccess: (r) => {
-                if ("phase" in r && r.phase === "awaiting_approval") toast.info("Sent for approval — approve it on the overview to release");
-                else toast.success("Build started");
-                onDone();
-              },
-              onError: (err) => toast.error(isApiError(err) ? err.message : "Could not start the deploy"),
+          void deploy.deploy({
+            onSuccess: (r) => {
+              if ("phase" in r && r.phase === "awaiting_approval") toast.info("Sent for approval — approve it on the overview to release");
+              else toast.success("Build started");
+              onDone();
             },
-          )
+            onError: (err) => toast.error(isApiError(err) ? err.message : "Could not start the deploy"),
+          })
         }
       >
         {deploy.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Rocket className="size-3.5" />}

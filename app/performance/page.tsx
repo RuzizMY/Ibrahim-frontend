@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, FlaskConical, Mountain, Play, Rocket, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { EmptyState, Frame, PageHeader } from "@/components/ops";
+import { EmptyState, Frame, PageHeader, confirmAction } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api/errors";
 import { useWorkspaceSlug } from "@/lib/auth-store";
@@ -71,6 +71,14 @@ export default function LoadTestingPage() {
       router.push(`/performance/tests/${run.testId}`);
       return;
     }
+    if (
+      !(await confirmAction({
+        title: `Run ${run.testName} again on ${run.environment}?`,
+        description: "Simulated visitors start sending traffic to the app straight away.",
+        confirmLabel: "Run test",
+      }))
+    )
+      return;
     try {
       const started = await rerun.mutateAsync({ id: run.testId });
       router.push(`/performance/runs/${started.id}`);

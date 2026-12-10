@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { EmptyState, Frame, Notice, PageHeader, Pill } from "@/components/ops";
+import { confirmAction, EmptyState, Frame, Notice, PageHeader, Pill } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import {
   useCreateSecuritySchedule,
@@ -192,7 +192,23 @@ function Schedules() {
   const toggle = (s: SecuritySchedule) =>
     update.mutate({ id: s.id, body: { enabled: !s.enabled } }, { onError: (err) => toast.error(message(err, "Could not change the schedule")) });
 
-  const start = (s: SecuritySchedule) =>
+  const start = async (s: SecuritySchedule) => {
+    const target = targetName.get(s.targetId) ?? "this target";
+    const ok =
+      s.mode === "passive"
+        ? await confirmAction({
+            title: `Run ${s.name} now?`,
+            description: `Starts a safe review of ${target} now, outside its schedule. It reads what the target already exposes and sends no active probes.`,
+            confirmLabel: "Run now",
+          })
+        : await confirmAction({
+            title: `Run a live check of ${target} now?`,
+            description: `Starts ${s.name} now, outside its schedule. It sends active probes at ${target}, which can show up in its logs and alerts.`,
+            confirmLabel: "Run live check",
+            tone: "danger",
+            typed: target,
+          });
+    if (!ok) return;
     runNow.mutate(s.id, {
       onSuccess: (run) => {
         toast.success(run.status === "completed" ? "Scan completed" : "Scan started");
@@ -200,9 +216,18 @@ function Schedules() {
       },
       onError: (err) => toast.error(message(err, "Could not start the scan")),
     });
+  };
 
-  const drop = (s: SecuritySchedule) => {
-    if (!window.confirm(`Delete the schedule "${s.name}"?`)) return;
+  const drop = async (s: SecuritySchedule) => {
+    if (
+      !(await confirmAction({
+        title: `Delete the schedule ${s.name}?`,
+        description: "Its checks stop starting by themselves.",
+        confirmLabel: "Delete schedule",
+        tone: "danger",
+      }))
+    )
+      return;
     remove.mutate(s.id, { onError: (err) => toast.error(message(err, "Could not delete the schedule")) });
   };
 
@@ -289,7 +314,7 @@ function Schedules() {
                         <Button variant="ghost" size="sm" className="h-7 text-xs" role="switch" aria-checked={s.enabled} onClick={() => toggle(s)} disabled={update.isPending}>
                           {s.enabled ? "Turn off" : "Turn on"}
                         </Button>
-                        <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" aria-label="Run now" onClick={() => start(s)} disabled={runNow.isPending}>
+                        <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" aria-label="Run now" onClick={() => void start(s)} disabled={runNow.isPending}>
                           {runNow.isPending && runNow.variables === s.id ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
                         </Button>
                         <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" aria-label="Delete schedule" onClick={() => drop(s)} disabled={remove.isPending}>

@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ExternalLink, Link2, Plus, RefreshCw, Ticket, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Notice, Panel } from "@/components/ops";
+import { Notice, Panel, confirmAction } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
 import type { TrackerLink } from "@/lib/api/endpoints/trackers";
@@ -36,7 +36,14 @@ function LinkRow({ caseId, link }: { caseId: string; link: TrackerLink }) {
   };
   const onUnlink = async () => {
     const name = link.key ?? link.title;
-    if (!window.confirm(`Unlink ${name} from this case? The ${RECORD_NOUN[link.provider] ?? "record"} in ${link.connectorName || "the tracker"} is not changed.`)) return;
+    if (
+      !(await confirmAction({
+        title: `Unlink ${name} from this case?`,
+        description: `The ${RECORD_NOUN[link.provider] ?? "record"} in ${link.connectorName || "the tracker"} is not changed.`,
+        confirmLabel: "Unlink",
+      }))
+    )
+      return;
     try {
       await unlink.mutateAsync({ caseId, linkId: link.id });
     } catch (err) {

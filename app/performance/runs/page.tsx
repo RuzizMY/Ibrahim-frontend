@@ -7,7 +7,7 @@ import Link from "next/link";
 import { History, OctagonX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { EmptyState, FilterChips, Frame, PageHeader } from "@/components/ops";
+import { EmptyState, FilterChips, Frame, PageHeader, confirmAction } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api/errors";
 import { useWorkspaceSlug } from "@/lib/auth-store";
@@ -27,7 +27,15 @@ export default function ResultsPage() {
   const items = data?.items ?? [];
 
   const stopAll = async () => {
-    if (!window.confirm(`Stop ${running} running test${running === 1 ? "" : "s"}? Traffic stops immediately; a stopped test has no final result.`)) return;
+    if (
+      !(await confirmAction({
+        title: `Stop ${running} running test${running === 1 ? "" : "s"}?`,
+        description: "Traffic stops immediately; a stopped test has no final result.",
+        confirmLabel: "Stop all",
+        tone: "danger",
+      }))
+    )
+      return;
     try {
       const result = await cancelAll.mutateAsync();
       toast.info(`${result.cancelled} test${result.cancelled === 1 ? "" : "s"} stopping`);

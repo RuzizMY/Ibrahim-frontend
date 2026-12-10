@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { EmptyState, FocusRow, Frame, Notice, Pill, StatusPill } from "@/components/ops";
+import { EmptyState, FocusRow, Frame, Notice, Pill, StatusPill, confirmAction } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import {
@@ -177,8 +177,23 @@ function MembersSection({ team }: { team: TeamDetail }) {
                     size="icon"
                     className="size-7 text-fg-subtle hover:text-error"
                     title={self ? "Leave team" : "Remove from team"}
-                    onClick={() => {
-                      if (!window.confirm(self ? `Leave ${team.name}?` : `Remove ${m.name || m.email} from ${team.name}?`)) return;
+                    onClick={async () => {
+                      const ok = await confirmAction(
+                        self
+                          ? {
+                              title: `Leave ${team.name}?`,
+                              description: "You lose whatever access this team's grants give you.",
+                              confirmLabel: "Leave team",
+                              tone: "danger",
+                            }
+                          : {
+                              title: `Remove ${m.name || m.email} from ${team.name}?`,
+                              description: "They lose whatever access this team's grants give them.",
+                              confirmLabel: "Remove",
+                              tone: "danger",
+                            },
+                      );
+                      if (!ok) return;
                       remove.mutate(
                         { teamId: team.id, userId: m.userId },
                         { onError: (err) => toast.error(errMsg(err, "Could not remove the member.")) },
@@ -494,8 +509,16 @@ function OncallSection({ team }: { team: TeamDetail }) {
                   variant="ghost"
                   size="sm"
                   className="text-error"
-                  onClick={() => {
-                    if (!window.confirm("Remove this team's on-call rotation?")) return;
+                  onClick={async () => {
+                    if (
+                      !(await confirmAction({
+                        title: `Remove ${team.name}'s on-call rotation?`,
+                        description: "The schedule and its overrides are deleted.",
+                        confirmLabel: "Remove rotation",
+                        tone: "danger",
+                      }))
+                    )
+                      return;
                     remove.mutate(team.id, { onSuccess: () => setDraft(null) });
                   }}
                 >
@@ -587,8 +610,16 @@ function TokensSection({ team }: { team: TeamDetail }) {
                   size="icon"
                   className="size-7 text-fg-subtle hover:text-error"
                   title="Revoke"
-                  onClick={() => {
-                    if (!window.confirm(`Revoke "${t.name}"? Anything using it stops working.`)) return;
+                  onClick={async () => {
+                    if (
+                      !(await confirmAction({
+                        title: `Revoke the team token "${t.name}"?`,
+                        description: "Anything using it stops working.",
+                        confirmLabel: "Revoke token",
+                        tone: "danger",
+                      }))
+                    )
+                      return;
                     revoke.mutate({ teamId: team.id, tokenId: t.id });
                   }}
                 >
@@ -639,8 +670,17 @@ function TeamDetailView({ teamId, onDeleted }: { teamId: string; onDeleted: () =
                 variant="ghost"
                 size="sm"
                 className="text-error"
-                onClick={() => {
-                  if (!window.confirm(`Delete ${team.name}? Its grants go with it and what it owns becomes unowned.`)) return;
+                onClick={async () => {
+                  if (
+                    !(await confirmAction({
+                      title: `Delete the team ${team.name}?`,
+                      description: "Its grants go with it, so its members lose the access they had through it, and what it owns becomes unowned.",
+                      confirmLabel: "Delete team",
+                      tone: "danger",
+                      typed: team.name,
+                    }))
+                  )
+                    return;
                   del.mutate(team.id, {
                     onSuccess: () => {
                       toast.success(`Deleted ${team.name}.`);

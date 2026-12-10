@@ -10,7 +10,7 @@
 
 import { useState } from "react";
 import { Loader2, Play, Power, Square } from "lucide-react";
-import { Frame, StatusPill } from "@/components/ops";
+import { Frame, StatusPill, confirmAction } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/api/toast";
 import { ConfirmEnvironmentDialog, needsConfirmation } from "@/components/apps/ConfirmEnvironmentDialog";
@@ -71,8 +71,19 @@ function PowerRow({ appId, environment }: { appId: string; environment: AppEnvir
       },
     );
 
-  const request = (action: "stop" | "start") =>
-    needsConfirmation(environment) ? setConfirming(action) : run(action);
+  const request = async (action: "stop" | "start") => {
+    if (needsConfirmation(environment)) return setConfirming(action);
+    const ok = await confirmAction({
+      title: action === "start" ? `Start ${environment.name}?` : `Stop ${environment.name}?`,
+      description:
+        action === "start"
+          ? `${environment.name} comes back with its stored scaling.`
+          : `${environment.name} stops serving traffic until it is started again. Nothing is deleted.`,
+      confirmLabel: action === "start" ? "Start" : "Stop",
+      tone: action === "stop" ? "danger" : "default",
+    });
+    if (ok) run(action);
+  };
 
   const state = power?.state ?? "unknown";
   const action: "stop" | "start" = state === "stopped" ? "start" : "stop";
@@ -103,7 +114,7 @@ function PowerRow({ appId, environment }: { appId: string; environment: AppEnvir
           size="sm"
           disabled={setPowerM.isPending}
           className={action === "stop" ? "text-error hover:bg-error/12 hover:text-error" : undefined}
-          onClick={() => request(action)}
+          onClick={() => void request(action)}
         >
           {setPowerM.isPending ? (
             <Loader2 className="size-3.5 animate-spin" />

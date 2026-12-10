@@ -14,12 +14,13 @@
 // build-log API, the CI verdict, and the application's story over the hour either
 // side. So this page cannot disagree with them.
 
+import { environmentFor } from "@/components/apps/ConfirmEnvironmentDialog";
 import { use, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CircleStop, FileDiff, Loader2, RefreshCw, Rocket, ScrollText, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { EmptyState, FilterChips, Frame, Meta, StatusDot, StatusPill, statusTone } from "@/components/ops";
+import { EmptyState, FilterChips, Frame, Meta, StatusDot, StatusPill, statusTone, confirmEnvironmentAction, confirmAction } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { AppTabs } from "@/components/apps/AppTabs";
@@ -67,9 +68,29 @@ export default function DeploymentDetailPage({ params }: { params: Promise<{ id:
   const { id, ref } = use(params);
   const [logMode, setLogMode] = useState<BuildLogMode>("simple");
   const [diffOpen, setDiffOpen] = useState(false);
-  const [confirmRollback, setConfirmRollback] = useState(false);
 
   const app = useApplication(id).data;
+
+  async function rollbackThis() {
+    if (!deployment) return;
+    const env = environmentFor(app?.environments, deployment.environment) ?? {
+      name: deployment.environment,
+      slot: deployment.environment,
+    };
+    const confirmEnvironment = await confirmEnvironmentAction(env, {
+      title: `Roll back ${env.name}?`,
+      description: `Starts a new deployment of the last version that was healthy before ${deployment.version}. Nothing is deleted — this attempt stays in the history.`,
+      confirmLabel: "Roll back",
+    });
+    if (confirmEnvironment === null) return;
+    rollback.mutate(
+      { id: deployment.id, confirmEnvironment },
+      {
+        onSuccess: () => toast.success("Rollback started"),
+        onError: (err) => toast.error(err instanceof Error ? err.message : "Rollback failed"),
+      },
+    );
+  }
   // The server resolves the ref — a deployment id or a build's run id — against
   // this application's rows, so an old link opens as well as a new one and a build
   // that deployed is never mistaken for one that did not.
@@ -165,12 +186,20 @@ export default function DeploymentDetailPage({ params }: { params: Promise<{ id:
               variant="outline"
               size="sm"
               disabled={cancelDeploy.isPending}
-              onClick={() =>
+              onClick={async () => {
+                if (
+                  !(await confirmAction({
+                    title: `Cancel the deploy of ${deployment.version}?`,
+                    description: `The deploy to ${deployment.environment} stops before it finishes.`,
+                    confirmLabel: "Cancel deploy",
+                  }))
+                )
+                  return;
                 cancelDeploy.mutate(deployment.id, {
                   onSuccess: () => toast.success("Deployment canceled"),
                   onError: (err) => toast.error((err as Error).message),
-                })
-              }
+                });
+              }}
             >
               {cancelDeploy.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <CircleStop className="size-3.5" />}
               Cancel
@@ -209,7 +238,7 @@ export default function DeploymentDetailPage({ params }: { params: Promise<{ id:
             </Button>
           )}
           {deployment && !isLive && !deployInFlight && (
-            <Button variant="outline" size="sm" onClick={() => setConfirmRollback(true)}>
+            <Button variant="outline" size="sm" onClick={() => void rollbackThis()}>
               <Undo2 className="size-3.5" />
               Roll back to before this
             </Button>
@@ -439,41 +468,6 @@ export default function DeploymentDetailPage({ params }: { params: Promise<{ id:
         onOpenChange={setDiffOpen}
       />
 
-      {confirmRollback && deployment && (
-        <Dialog open onOpenChange={(open) => !open && setConfirmRollback(false)}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Roll back {deployment.environment}?</DialogTitle>
-            </DialogHeader>
-            <p className="text-sm text-muted-foreground">
-              This starts a new deployment of the last version that was healthy before{" "}
-              <span className="tabular-nums text-foreground">{deployment.version}</span>. Nothing is deleted — this
-              attempt stays in the history.
-            </p>
-            <DialogFooter>
-              <Button variant="outline" size="sm" onClick={() => setConfirmRollback(false)}>
-                Cancel
-              </Button>
-              <Button
-                size="sm"
-                disabled={rollback.isPending}
-                onClick={() =>
-                  rollback.mutate(deployment.id, {
-                    onSuccess: () => {
-                      setConfirmRollback(false);
-                      toast.success("Rollback started");
-                    },
-                    onError: (err) => toast.error(err instanceof Error ? err.message : "Rollback failed"),
-                  })
-                }
-              >
-                {rollback.isPending && <Loader2 className="size-3.5 animate-spin" />}
-                Roll back
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      )}
     </div>
   );
 }

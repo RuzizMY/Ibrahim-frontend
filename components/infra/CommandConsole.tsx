@@ -12,7 +12,7 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, Loader2, ShieldAlert, Terminal } from "lucide-react";
 import { toast } from "@/components/api/toast";
 
-import { Frame, StatusPill } from "@/components/ops";
+import { confirmAction, Frame, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -98,6 +98,14 @@ const FIELDS: Partial<Record<CommandAction, Field[]>> = {
 
 /** `logs` has its own streaming UI; `file-write` needs a binary-safe upload flow (P6). */
 // host-* and web-* have their own pages (Security · Web · Software), which validate their params
+/** Not destructive, but they interrupt something running — a plain confirm before they go. */
+const RESTART_PROMPTS: Partial<Record<CommandAction, string>> = {
+  "restart-service": "The service is stopped and started again, so it is briefly unavailable.",
+  "docker-restart": "The container is stopped and started again, so it is briefly unavailable.",
+  "pm2-restart": "The pm2 process is restarted, so it is briefly unavailable.",
+  "agent-upgrade": "The agent on this host replaces its binary and restarts, so the node is briefly offline.",
+};
+
 const HIDDEN_ACTIONS: CommandAction[] = [
   "logs",
   "file-write",
@@ -175,7 +183,7 @@ export function CommandConsole({ nodeId, nodeName }: { nodeId: string; nodeName:
     }
   }
 
-  function handleRun() {
+  async function handleRun() {
     if (!action) return;
     if (needsApproval && !approvedBy) {
       toast.error("Pick a second approver — this action requires dual control");
@@ -185,6 +193,15 @@ export function CommandConsole({ nodeId, nodeName }: { nodeId: string; nodeName:
       setTyped("");
       setConfirmOpen(true);
       return;
+    }
+    const restart = RESTART_PROMPTS[action];
+    if (restart) {
+      const ok = await confirmAction({
+        title: `Run ${action} on ${nodeName}?`,
+        description: restart,
+        confirmLabel: action === "agent-upgrade" ? "Upgrade" : "Restart",
+      });
+      if (!ok) return;
     }
     void submit();
   }
@@ -326,7 +343,7 @@ export function CommandConsole({ nodeId, nodeName }: { nodeId: string; nodeName:
           {isDestructive && action && <StatusPill status="error">destructive</StatusPill>}
           {needsApproval && <StatusPill status="warn">dual control</StatusPill>}
         </div>
-        <Button size="sm" onClick={handleRun} disabled={!action || issue.isPending}>
+        <Button size="sm" onClick={() => void handleRun()} disabled={!action || issue.isPending}>
           {issue.isPending ? (
             <Loader2 className="size-3.5 animate-spin" />
           ) : (

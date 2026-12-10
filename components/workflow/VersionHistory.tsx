@@ -11,7 +11,7 @@
 import { useState } from "react";
 import { History, Loader2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Meta, StatusPill } from "@/components/ops";
+import { Meta, StatusPill, confirmAction } from "@/components/ops";
 import {
   Dialog,
   DialogContent,
@@ -121,7 +121,15 @@ export function VersionHistory({
                     size="sm"
                     className="h-7"
                     disabled={rollback.isPending || selected === workflow.version}
-                    onClick={() =>
+                    onClick={async () => {
+                      if (
+                        !(await confirmAction({
+                          title: `Roll ${workflow.name} back to v${selected}?`,
+                          description: `The v${selected} definition is saved as a new version and becomes the one that runs. Later versions stay in the history.`,
+                          confirmLabel: `Roll back to v${selected}`,
+                        }))
+                      )
+                        return;
                       void rollback
                         .mutateAsync({ id: workflow.id, version: selected })
                         .then((next) => {
@@ -131,8 +139,8 @@ export function VersionHistory({
                         })
                         .catch((e) =>
                           toast.error(isApiError(e) ? e.message : "Could not roll back"),
-                        )
-                    }
+                        );
+                    }}
                   >
                     {rollback.isPending ? (
                       <Loader2 className="size-3.5 animate-spin" />

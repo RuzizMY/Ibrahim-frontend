@@ -16,6 +16,7 @@
 
 import { useMemo, useState } from "react";
 import { Eye, EyeOff, Loader2, Plus, Shield, Trash2, UserCheck } from "lucide-react";
+import { confirmAction } from "@/components/ops";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -318,6 +319,15 @@ export function DatasetPoliciesPanel({ datasetId }: { datasetId: string }) {
                         variant="ghost"
                         size="icon"
                         onClick={async () => {
+                          const label = policy.name || policy.subjectId;
+                          const ok = await confirmAction({
+                            title: `Delete the policy ${label}?`,
+                            description: `This widens what the ${policy.subjectType} ${policy.subjectId} can see in this dataset: its row filter and hidden columns stop applying, so they see everything other policies still allow.`,
+                            confirmLabel: "Delete policy",
+                            tone: "danger",
+                            typed: label,
+                          });
+                          if (!ok) return;
                           try {
                             await remove.mutateAsync({ datasetId, policyId: policy.id });
                             toast.success("Policy removed");

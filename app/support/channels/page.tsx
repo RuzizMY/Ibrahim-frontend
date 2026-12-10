@@ -40,7 +40,7 @@ import {
 } from "@/components/ui/select";
 import { QueryState } from "@/components/api/QueryState";
 import { CopyBlock } from "@/components/telemetry/CopyBlock";
-import { EmptyState, Frame, Meta, Panel, StatusPill } from "@/components/ops";
+import { EmptyState, Frame, Meta, Panel, StatusPill, confirmAction } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { API_ORIGIN, isApiError } from "@/lib/api";
 import type { SupportChannel, SupportChannelKind } from "@/lib/api/endpoints/support";
@@ -205,11 +205,20 @@ function ChannelCard({
             size="sm"
             variant="outline"
             disabled={update.isPending}
-            onClick={() =>
+            onClick={async () => {
+              if (
+                channel.enabled &&
+                !(await confirmAction({
+                  title: `Disable channel ${channel.name}?`,
+                  description: "Messages arriving on it are ignored, and replies cannot be sent through it, until it is enabled again.",
+                  confirmLabel: "Disable",
+                }))
+              )
+                return;
               void update
                 .mutateAsync({ id: channel.id, body: { enabled: !channel.enabled } })
-                .catch((err) => toast.error(isApiError(err) ? err.message : "Update failed"))
-            }
+                .catch((err) => toast.error(isApiError(err) ? err.message : "Update failed"));
+            }}
           >
             {channel.enabled ? "Disable" : "Enable"}
           </Button>
@@ -218,11 +227,20 @@ function ChannelCard({
             variant="ghost"
             className="ml-auto text-fg-subtle hover:text-error"
             disabled={remove.isPending}
-            onClick={() =>
+            onClick={async () => {
+              if (
+                !(await confirmAction({
+                  title: `Delete channel ${channel.name}?`,
+                  description: "Its webhook URL stops working and new messages on it no longer reach support. Existing cases are kept.",
+                  confirmLabel: "Delete channel",
+                  tone: "danger",
+                }))
+              )
+                return;
               void remove
                 .mutateAsync(channel.id)
-                .catch((err) => toast.error(isApiError(err) ? err.message : "Delete failed"))
-            }
+                .catch((err) => toast.error(isApiError(err) ? err.message : "Delete failed"));
+            }}
           >
             <Trash2 className="size-3.5" />
           </Button>

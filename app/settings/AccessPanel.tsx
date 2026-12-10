@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { EmptyState, Frame, Notice, StatusPill } from "@/components/ops";
+import { EmptyState, Frame, Notice, StatusPill, confirmAction } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import {
@@ -65,7 +65,17 @@ function ModuleRow({ row }: { row: ModuleAccessRow }) {
 
   const toggle = async () => {
     const next = !row.restricted;
-    if (next && row.grants.length === 0 && !window.confirm(`Restrict ${row.name}? Nobody but admins can use it until you grant it to a team or person.`)) return;
+    if (
+      next &&
+      row.grants.length === 0 &&
+      !(await confirmAction({
+        title: `Restrict ${row.name}?`,
+        description: "Nobody but admins can use it until you grant it to a team or person.",
+        confirmLabel: "Restrict",
+        tone: "danger",
+      }))
+    )
+      return;
     try {
       await setRestricted.mutateAsync({ module: row.key, restricted: next });
     } catch (err) {
@@ -149,7 +159,22 @@ function ModuleRow({ row }: { row: ModuleAccessRow }) {
                     variant="ghost"
                     size="icon"
                     className="size-7 text-fg-subtle hover:text-error"
-                    onClick={() => revoke.mutate(g.id, { onError: (err) => toast.error(errMsg(err, "Could not revoke.")) })}
+                    onClick={async () => {
+                      const who = g.subjectName ?? g.subjectId;
+                      const last = row.grants.filter((x) => !x.expired).length <= 1 && !g.expired;
+                      const ok = await confirmAction({
+                        title: `Revoke ${who}'s access to ${row.name}?`,
+                        description: !row.restricted
+                          ? `${row.name} is open, so this grant has no effect yet; it would apply once the module is restricted.`
+                          : last
+                            ? `This is the last grant: nobody but admins can use ${row.name} until you grant it again.`
+                            : `${who} can no longer use ${row.name} through this grant (their workspace role or another grant may still allow it).`,
+                        confirmLabel: "Revoke",
+                        tone: row.restricted ? "danger" : "default",
+                      });
+                      if (!ok) return;
+                      revoke.mutate(g.id, { onError: (err) => toast.error(errMsg(err, "Could not revoke.")) });
+                    }}
                   >
                     <Trash2 className="size-3.5" />
                   </Button>

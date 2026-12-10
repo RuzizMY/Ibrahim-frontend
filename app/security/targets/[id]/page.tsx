@@ -8,7 +8,7 @@ import { useParams, useRouter } from "next/navigation";
 import { Archive, ArchiveRestore, ArrowLeft, Pencil, ShieldCheck, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Frame, Notice, PageHeader, Panel } from "@/components/ops";
+import { Frame, Notice, PageHeader, Panel, confirmAction } from "@/components/ops";
 import { AdvancedSection } from "@/components/apps/AdvancedSection";
 import { toast } from "@/components/api/toast";
 import {
@@ -63,9 +63,22 @@ export default function SecurityTargetPage() {
     );
   }
 
-  const onApprove = () => {
-    const production = target.environment === "production" ? "\n\nThis is PRODUCTION — the live app your customers use." : "";
-    if (!window.confirm(`Mark ${target.name} as safe to check?\n\n${target.baseUrl}\nRequest types: ${target.scope.allowedMethods.join(", ")}${production}\n\nThis confirms the workspace may check this app within these limits.`)) return;
+  const onApprove = async () => {
+    if (
+      !(await confirmAction({
+        title: `Mark ${target.name} as safe to check?`,
+        description: (
+          <>
+            This confirms the workspace may check <span className="font-medium text-foreground">{target.baseUrl}</span>{" "}
+            within these limits — request types: {target.scope.allowedMethods.join(", ")}.
+            {target.environment === "production" && " This is PRODUCTION — the live app your customers use."}
+          </>
+        ),
+        confirmLabel: "Mark safe to check",
+        typed: target.environment === "production" ? target.name : undefined,
+      }))
+    )
+      return;
     approve.mutate(target.id, {
       onSuccess: () => toast.success(`${target.name} is ready to check`),
       onError: (err) => toast.error(message(err, "Could not approve the target")),
@@ -81,8 +94,18 @@ export default function SecurityTargetPage() {
       },
     );
 
-  const onDelete = () => {
-    if (!window.confirm(`Delete ${target.name}?\n\nThis also deletes every check and issue of this app, and cannot be undone. Archive it instead to keep them.`)) return;
+  const onDelete = async () => {
+    if (
+      !(await confirmAction({
+        title: `Delete ${target.name}?`,
+        description:
+          "This also deletes every check and issue of this app, and cannot be undone. Archive it instead to keep them.",
+        confirmLabel: "Delete app",
+        tone: "danger",
+        typed: target.name,
+      }))
+    )
+      return;
     remove.mutate(target.id, {
       onSuccess: () => {
         toast.info(`${target.name} deleted`);

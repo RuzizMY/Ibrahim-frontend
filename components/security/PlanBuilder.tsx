@@ -8,7 +8,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronRight, ListChecks, Loader2, Play, RefreshCw, Send, ShieldCheck, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { EmptyState, FilterChips, Meta, Notice, Pill, StatusMix } from "@/components/ops";
+import { EmptyState, FilterChips, Meta, Notice, Pill, StatusMix, confirmAction } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { useAnalyzeSecurityPlan, useApproveSecurityTarget, useSecurityPlan, useSecurityRole, useSecuritySettings, useStartSecurityRun } from "@/hooks/api/useSecurity";
 import { isApiError } from "@/lib/api/errors";
@@ -180,8 +180,22 @@ export function PlanBuilder({ target }: { target: SecurityTarget }) {
     }
   };
 
-  const onApprove = () => {
-    if (!window.confirm(`Mark ${target.name} as safe to check?\n\n${target.baseUrl}\nRequest types: ${target.scope.allowedMethods.join(", ")}\n\nThis confirms the workspace may check this app within these limits.`)) return;
+  const onApprove = async () => {
+    if (
+      !(await confirmAction({
+        title: `Mark ${target.name} as safe to check?`,
+        description: (
+          <>
+            This confirms the workspace may check <span className="font-medium text-foreground">{target.baseUrl}</span>{" "}
+            within these limits — request types: {target.scope.allowedMethods.join(", ")}.
+            {target.environment === "production" && " This is PRODUCTION — the live app your customers use."}
+          </>
+        ),
+        confirmLabel: "Mark safe to check",
+        typed: target.environment === "production" ? target.name : undefined,
+      }))
+    )
+      return;
     approve.mutate(target.id, {
       onSuccess: () => toast.success(`${target.name} is ready to check`),
       onError: (err) => toast.error(message(err, "Could not approve this app")),

@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/select";
 import { QueryState } from "@/components/api/QueryState";
 import { CopyBlock } from "@/components/telemetry/CopyBlock";
-import { EmptyState, Frame, Meta, Notice, Panel, StatusPill } from "@/components/ops";
+import { EmptyState, Frame, Meta, Notice, Panel, StatusPill, confirmAction } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { API_ORIGIN, isApiError } from "@/lib/api";
 import type {
@@ -518,11 +518,21 @@ function WidgetCard({
               size="sm"
               variant="outline"
               disabled={update.isPending}
-              onClick={() =>
+              onClick={async () => {
+                if (
+                  !(await confirmAction({
+                    title: widget.enabled ? `Disable widget ${widget.name}?` : `Enable widget ${widget.name}?`,
+                    description: widget.enabled
+                      ? "Pages embedding it stop showing the case list and its suggestions until it is enabled again."
+                      : "Pages embedding it show the case list and its suggestions again.",
+                    confirmLabel: widget.enabled ? "Disable" : "Enable",
+                  }))
+                )
+                  return;
                 void update
                   .mutateAsync({ id: widget.id, body: { enabled: !widget.enabled } })
-                  .catch(fail("Update failed"))
-              }
+                  .catch(fail("Update failed"));
+              }}
             >
               {widget.enabled ? "Disable" : "Enable"}
             </Button>

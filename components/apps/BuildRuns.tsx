@@ -12,7 +12,15 @@ import { useEffect, useMemo, useState } from "react";
 import { Ban, Loader2, Package, RefreshCw, Terminal, Zap } from "lucide-react";
 import { TestSummaryBadge } from "@/components/apps/TestSummary";
 import { ScanResultsPanel, ScanSummaryBadge } from "@/components/apps/ScanSummary";
-import { LiveIndicator, StatusPill, type Status } from "@/components/ops";
+import { LiveIndicator, Notice, StatusPill, type Status } from "@/components/ops";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -35,6 +43,7 @@ import {
   useRunTests,
 } from "@/hooks/api/usePipelines";
 import type { PipelineRun, PipelineRunStatus } from "@/lib/api/endpoints/pipelines";
+import type { AppEnvironment } from "@/lib/api/endpoints/applications";
 import { useAuthStore } from "@/lib/auth-store";
 import { cn } from "@/lib/utils";
 import { CommitLine, runCommit } from "./CommitLine";
@@ -363,18 +372,33 @@ export function RunDetailPanel({ run, embedded = false }: { run: PipelineRun; em
 
 // ─── Build a branch ───────────────────────────────────────────────────────────
 
+/** `main`, `release/*`, `feature-*` — the environment branch patterns are globs. */
+function branchMatches(pattern: string, branch: string): boolean {
+  const re = new RegExp(
+    "^" + pattern.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*") + "$",
+  );
+  return re.test(branch);
+}
+
 /**
- * Start a build of any branch. The Deploy button builds the branch its
- * environment follows; this is for the other ones — a feature branch, a hotfix.
+ * Start a build of any branch, behind a dialog that says what will happen. A
+ * build of a branch an auto-deploying environment follows WILL ship, so the
+ * dialog names that environment instead of letting "build" read as harmless.
  * The build shows up in the application's deployments list like any other attempt.
  */
-export function BuildBranchControl({
+export function BuildBranchDialog({
   projectId,
   defaultBranch,
+  environments,
+  open,
+  onOpenChange,
   onStarted,
 }: {
   projectId: string;
   defaultBranch?: string | null;
+  environments?: AppEnvironment[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onStarted?: (run: PipelineRun) => void;
 }) {
   const [branch, setBranch] = useState("");
@@ -385,11 +409,22 @@ export function BuildBranchControl({
     return items.map((b) => b.name ?? "").filter(Boolean);
   }, [branchesQ.data]);
   const activeBranch = branch || defaultBranch || branches[0] || "";
+  const deploysTo = (environments ?? []).filter(
+    (e) => e.autoDeploy && e.branchPattern && activeBranch && branchMatches(e.branchPattern, activeBranch),
+  );
+  const toProduction = deploysTo.some((e) => e.slot === "production");
+
+  // closing forgets the pick, so reopening starts from the default branch again
+  function close() {
+    setBranch("");
+    onOpenChange(false);
+  }
 
   async function dispatch() {
     try {
       const run = await dispatchM.mutateAsync({ id: projectId, branch: activeBranch || undefined });
       toast.success(`Build #${run.number} started`);
+      close();
       onStarted?.(run);
     } catch (err) {
       toast.error(isApiError(err) ? err.message : "Could not start a build");
@@ -397,23 +432,48 @@ export function BuildBranchControl({
   }
 
   return (
-    <div className="flex items-center gap-2">
-      <Select value={activeBranch} onValueChange={(v) => setBranch(v ?? "")}>
-        <SelectTrigger className="h-7 w-40 text-xs" aria-label="Branch to build">
-          <SelectValue placeholder="Branch" />
-        </SelectTrigger>
-        <SelectContent>
-          {branches.map((b) => (
-            <SelectItem key={b} value={b}>
-              {b}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Button variant="outline" size="sm" disabled={dispatchM.isPending || !activeBranch} onClick={dispatch}>
-        {dispatchM.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Zap className="size-3.5" />}
-        Build branch
-      </Button>
-    </div>
+    <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Test a branch</DialogTitle>
+          <DialogDescription>
+            Runs the pipeline on the branch you pick — build, tests and scans. It deploys only where an environment
+            follows that branch.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <Select value={activeBranch} onValueChange={(v) => setBranch(v ?? "")}>
+            <SelectTrigger className="w-full" aria-label="Branch to build">
+              <SelectValue placeholder="Branch" />
+            </SelectTrigger>
+            <SelectContent>
+              {branches.map((b) => (
+                <SelectItem key={b} value={b}>
+                  {b}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {activeBranch &&
+            (deploysTo.length > 0 ? (
+              <Notice tone={toProduction ? "error" : "warn"}>
+                <span className="font-medium">{activeBranch}</span> deploys automatically to{" "}
+                {deploysTo.map((e) => e.name).join(", ")}. This build will ship if it passes.
+              </Notice>
+            ) : (
+              <Notice tone="neutral">Build only — no environment follows {activeBranch}, so nothing is deployed.</Notice>
+            ))}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={close}>
+            Cancel
+          </Button>
+          <Button disabled={dispatchM.isPending || !activeBranch} onClick={dispatch}>
+            {dispatchM.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Zap className="size-3.5" />}
+            {deploysTo.length > 0 ? "Build and deploy" : "Start build"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

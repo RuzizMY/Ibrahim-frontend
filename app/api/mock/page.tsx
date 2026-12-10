@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { EmptyState, Panel, StatusPill } from "@/components/ops";
+import { EmptyState, Panel, StatusPill, confirmAction } from "@/components/ops";
 import { DiscoverFrame } from "@/components/query/DiscoverFrame";
 import { MethodLabel, httpStatusTone, methodTextClass } from "@/components/api/method";
 import {
@@ -197,7 +197,21 @@ export default function MockServerPage() {
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   className="cursor-pointer text-xs text-error"
-                  onClick={() => { if (server && window.confirm(`Delete "${server.name}"?`)) deleteServer(server.id); }}
+                  onClick={() => {
+                    if (!server) return;
+                    void (async () => {
+                      if (
+                        await confirmAction({
+                          title: `Delete mock server "${server.name}"?`,
+                          description: "The server and all of its routes are removed.",
+                          confirmLabel: "Delete server",
+                          tone: "danger",
+                        })
+                      ) {
+                        deleteServer(server.id);
+                      }
+                    })();
+                  }}
                 >
                   <Trash2 className="size-3.5" /> Delete server
                 </DropdownMenuItem>

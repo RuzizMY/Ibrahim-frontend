@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Meta, Notice } from "@/components/ops";
+import { Meta, Notice, confirmAction } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { queryKeys } from "@/hooks/api/queryKeys";
 import {
@@ -301,8 +301,16 @@ function Editor({ target, exchange, onSelect }: { target: SecurityTarget; exchan
                   className="h-7 px-2 text-xs"
                   aria-label="Delete this exchange"
                   disabled={remove.isPending}
-                  onClick={() => {
-                    if (!window.confirm("Delete this exchange from the history?")) return;
+                  onClick={async () => {
+                    if (
+                      !(await confirmAction({
+                        title: "Delete this exchange from the history?",
+                        description: "The captured request and its response are removed from the history.",
+                        confirmLabel: "Delete exchange",
+                        tone: "danger",
+                      }))
+                    )
+                      return;
                     remove.mutate(exchange.id, { onSuccess: () => onSelect(null), onError: (err) => toast.error(message(err, "Could not delete the exchange")) });
                   }}
                 >

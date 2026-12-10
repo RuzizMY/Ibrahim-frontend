@@ -14,7 +14,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ChevronDown, Loader2, Play, Plus, X } from "lucide-react";
-import { Notice, StatusPill } from "@/components/ops";
+import { confirmAction, Notice, StatusPill } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -143,9 +143,12 @@ function Wizard({ appId, setup, onClose }: { appId: string; setup: LoadTestSetup
     };
   };
 
-  const startRun = (testId: string, environmentName: string) =>
+  // `production` is the TEST's own environment, never the form's selection: an
+  // existing staging test must not inherit a production pick in the create form.
+  // Only callers that already had the environment name typed back pass true.
+  const startRun = (testId: string, environmentName: string, production: boolean) =>
     run.mutate(
-      { id: testId, body: isProd ? { confirmProduction: true } : {} },
+      { id: testId, body: production ? { confirmProduction: true } : {} },
       {
         onSuccess: (r) => {
           toast.success(`Load test started on ${environmentName}`);
@@ -157,6 +160,29 @@ function Wizard({ appId, setup, onClose }: { appId: string; setup: LoadTestSetup
       },
     );
 
+  // the same question the create path asks: production needs its name typed back
+  const runExisting = async (t: { id: string; name: string; environment: string | null }) => {
+    const envName = t.environment ?? "its environment";
+    const production = t.environment === "production";
+    const ok = await confirmAction(
+      production
+        ? {
+            title: `Run ${t.name} against production?`,
+            description: "This sends extra traffic to the site your real users are on, starting now.",
+            confirmLabel: "Run against production",
+            tone: "danger",
+            typed: "production",
+          }
+        : {
+            title: `Run ${t.name} against ${envName}?`,
+            description: `Starts the load test now and sends its load at ${envName}.`,
+            confirmLabel: "Run now",
+          },
+    );
+    if (!ok) return;
+    startRun(t.id, envName, production);
+  };
+
   const onCreate = (andRun: boolean) => {
     const def = definition();
     if (!def || !env) return;
@@ -164,7 +190,7 @@ function Wizard({ appId, setup, onClose }: { appId: string; setup: LoadTestSetup
       { name: name.trim() || setup.suggestedName, mode: "builder", definition: def },
       {
         onSuccess: (test) => {
-          const finish = () => (andRun ? startRun(test.id, env.name) : (toast.success("Load test created"), onClose()));
+          const finish = () => (andRun ? startRun(test.id, env.name, isProd) : (toast.success("Load test created"), onClose()));
           if (gateOn && env.canGate) {
             gate.mutate(
               { testId: test.id, environmentId: env.id, hash: setup.pipelineHash },
@@ -227,15 +253,9 @@ function Wizard({ appId, setup, onClose }: { appId: string; setup: LoadTestSetup
                     {t.environment ?? "—"} · {t.lastRunAt ? `last run ${relativeTime(t.lastRunAt)}` : "never run"}
                   </div>
                 </div>
-                {t.environment === "production" ? (
-                  <Button size="xs" variant="outline" render={<Link href={`/performance/tests/${t.id}`} />}>
-                    Open to run
-                  </Button>
-                ) : (
-                  <Button size="xs" variant="outline" disabled={run.isPending} onClick={() => startRun(t.id, t.environment ?? "its environment")}>
-                    <Play className="size-3" /> Run now
-                  </Button>
-                )}
+                <Button size="xs" variant="outline" disabled={run.isPending} onClick={() => void runExisting(t)}>
+                  <Play className="size-3" /> Run now
+                </Button>
               </li>
             ))}
           </ul>

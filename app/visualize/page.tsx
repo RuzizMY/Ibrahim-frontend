@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { GlowCard, Pill, StatusPill } from "@/components/ops";
+import { GlowCard, Pill, StatusPill, confirmAction } from "@/components/ops";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -354,7 +354,15 @@ export default function VisualizePage() {
   const items = query.data?.items ?? [];
 
   const handleDelete = async (viz: Visualization) => {
-    if (!window.confirm(`Delete visualization "${viz.name}"?`)) return;
+    if (
+      !(await confirmAction({
+        title: `Delete visualization "${viz.name}"?`,
+        description: "The saved visualization is removed.",
+        confirmLabel: "Delete visualization",
+        tone: "danger",
+      }))
+    )
+      return;
     try {
       await deleteViz.mutateAsync(viz.id);
       toast.success("Visualization deleted");

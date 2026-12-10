@@ -18,7 +18,8 @@ import { Notice } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { useApplySafetySetup, useDeployApplication, useSafetySetupPlan } from "@/hooks/api/useApplications";
+import { useApplySafetySetup, useSafetySetupPlan } from "@/hooks/api/useApplications";
+import { useConfirmedDeploy } from "@/components/apps/useConfirmedDeploy";
 import { isApiError } from "@/lib/api/errors";
 import type { ConfidenceItem, SafetyCheck, ScanGate, ScanLevel } from "@/lib/api/endpoints/applications";
 import { useAppScope } from "@/lib/app-context";
@@ -299,20 +300,16 @@ function Body({
 
 /** After saving: the row only clears on a new release, so offer one. */
 function Applied({ appId, check, onClose }: { appId: string; check: SafetyCheck; onClose: () => void }) {
-  const scope = useAppScope(appId);
-  const deploy = useDeployApplication();
+  const deploy = useConfirmedDeploy(appId);
   const onDeploy = () =>
-    deploy.mutate(
-      { id: appId, body: scope.environmentId ? { environmentId: scope.environmentId } : {} },
-      {
-        onSuccess: (r) => {
-          if ("phase" in r && r.phase === "awaiting_approval") toast.info("Sent for approval — approve it on the overview to release");
-          else toast.success("Build started");
-          onClose();
-        },
-        onError: (err) => toast.error(isApiError(err) ? err.message : "Could not start the deploy"),
+    void deploy.deploy({
+      onSuccess: (r) => {
+        if ("phase" in r && r.phase === "awaiting_approval") toast.info("Sent for approval — approve it on the overview to release");
+        else toast.success("Build started");
+        onClose();
       },
-    );
+      onError: (err) => toast.error(isApiError(err) ? err.message : "Could not start the deploy"),
+    });
   return (
     <div className="space-y-3">
       <Notice tone="ok">

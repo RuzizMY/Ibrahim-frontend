@@ -52,6 +52,7 @@ import {
   statusTone,
   useSort,
   type Status,
+  confirmAction,
 } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
@@ -188,7 +189,16 @@ function useSourceActions(source: Source) {
   };
 
   const remove = async () => {
-    if (!window.confirm(`Delete data source "${source.name}"? This cannot be undone.`)) return false;
+    if (
+      !(await confirmAction({
+        title: `Delete data source "${source.name}"?`,
+        description: "The connection and its stored credentials are removed. This cannot be undone.",
+        confirmLabel: "Delete data source",
+        tone: "danger",
+        typed: source.name,
+      }))
+    )
+      return false;
     try {
       await del.mutateAsync(source.id);
       toast.success(`Deleted ${source.name}.`);

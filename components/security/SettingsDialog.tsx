@@ -5,7 +5,7 @@
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Notice } from "@/components/ops";
+import { Notice, confirmAction } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { useSecurityRole, useSecuritySettings, useUpdateSecuritySettings } from "@/hooks/api/useSecurity";
 import { isApiError } from "@/lib/api/errors";
@@ -16,10 +16,20 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const { data, isLoading, error } = useSecuritySettings();
   const update = useUpdateSecuritySettings();
 
-  const toggle = () => {
+  const toggle = async () => {
     if (!data) return;
     const next = !data.allowProductionActive;
-    if (next && !window.confirm("Allow active checks against production targets?\n\nEvery such run will still need an approved target and an explicit confirmation, but requests will reach live systems.")) return;
+    if (
+      next &&
+      !(await confirmAction({
+        title: "Allow active checks against production targets?",
+        description:
+          "Every such run will still need an approved target and an explicit confirmation, but requests will reach live systems.",
+        confirmLabel: "Allow on production",
+        tone: "danger",
+      }))
+    )
+      return;
     update.mutate(
       { allowProductionActive: next },
       {

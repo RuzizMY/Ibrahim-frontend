@@ -14,7 +14,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Link2, RefreshCw, Trash2 } from "lucide-react";
-import { StatusPill } from "@/components/ops";
+import { StatusPill, confirmAction } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -373,13 +373,19 @@ export function ShareDialog({
                               size="sm"
                               className="text-error"
                               onClick={() => {
-                                if (
-                                  window.confirm(
-                                    `Revoke "${embed.name}"? Every token it signed stops working immediately, including ones already in a page.`,
-                                  )
-                                ) {
-                                  revokeEmbed.mutate(embed.id);
-                                }
+                                void (async () => {
+                                  if (
+                                    await confirmAction({
+                                      title: `Revoke embed "${embed.name}"?`,
+                                      description:
+                                        "Every token it signed stops working immediately, including ones already in a page.",
+                                      confirmLabel: "Revoke embed",
+                                      tone: "danger",
+                                    })
+                                  ) {
+                                    revokeEmbed.mutate(embed.id);
+                                  }
+                                })();
                               }}
                             >
                               <Trash2 className="size-3.5" />

@@ -22,7 +22,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { CircleCheck, CircleX, Cloud, Download, ExternalLink, Loader2, Server, Trash2 } from "lucide-react";
-import { Notice, Panel, StatusPill, type Status } from "@/components/ops";
+import { confirmAction, Notice, Panel, StatusPill, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -699,7 +699,24 @@ export function CloudServersPanel({ appId, onCreate }: { appId?: string; /** C1 
               canDecide={isAdmin(me.role)}
               isRequester={s.approval?.requestedBy === me.userId}
               busy={approve.isPending || reject.isPending || terminate.isPending}
-              onApprove={() => act(approve, s.id, s.status === "pending_create" ? "Approved — creating the server" : "Approved — deleting the server")}
+              onApprove={async () => {
+                const creating = s.status === "pending_create";
+                const ok = creating
+                  ? await confirmAction({
+                      title: `Create ${s.name} in ${cloudLabel(s.provider)}?`,
+                      description: `Starts a ${s.instanceType} server in ${s.region} on the connected ${cloudLabel(s.provider)} account, billed by ${cloudLabel(s.provider)} at about ${usd(s.monthlyUsd)} a month until it is deleted.`,
+                      confirmLabel: `Approve ${usd(s.monthlyUsd)}`,
+                    })
+                  : await confirmAction({
+                      title: `Delete ${s.name} in ${cloudLabel(s.provider)}?`,
+                      description: `Destroys the server${s.instanceId ? ` (${s.instanceId})` : ""}, everything on its disk, and the firewall Ibrahim made for it. This cannot be undone.`,
+                      confirmLabel: "Approve delete",
+                      tone: "danger",
+                      typed: s.name,
+                    });
+                if (!ok) return;
+                act(approve, s.id, creating ? "Approved — creating the server" : "Approved — deleting the server");
+              }}
               onReject={() => act(reject, s.id, "Rejected")}
               onTerminate={() => (s.instanceId ? setDeleting(s) : terminate.mutate({ id: s.id }, { onError: (e) => toast.error(errorText(e), "Refused") }))}
             />

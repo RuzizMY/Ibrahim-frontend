@@ -217,6 +217,7 @@ export default function () {
 `,
   },
 ];
+import { confirmAction } from "@/components/ops";
 
 export function ScriptEditor({
   value,
@@ -230,10 +231,19 @@ export function ScriptEditor({
   footer?: React.ReactNode;
 }) {
   const current = K6_EXAMPLES.find((e) => e.code === value)?.id;
-  const pick = (example: ScriptExample) => {
+  const pick = async (example: ScriptExample) => {
     // only ask when replacing something the reader wrote
     const edited = value.trim() !== "" && !K6_EXAMPLES.some((e) => e.code === value);
-    if (edited && !window.confirm(`Replace your script with the "${example.title}" example?`)) return;
+    if (
+      edited &&
+      !(await confirmAction({
+        title: `Replace your script with the "${example.title}" example?`,
+        description: "What you wrote in the editor is replaced.",
+        confirmLabel: "Replace script",
+        tone: "danger",
+      }))
+    )
+      return;
     onChange(example.code);
   };
 

@@ -120,7 +120,7 @@ export function LedgerCard({
   className?: string;
 }) {
   return (
-    <div className={cn("rounded-xl border border-border bg-muted/50 p-1", className)}>
+    <div className={cn("rounded-xl border border-border bg-muted/50 p-1 dark:bg-background", className)}>
       <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 pb-3 pt-2.5">
         <div className="min-w-0">
           <h2 className="text-sm font-semibold text-foreground">{title}</h2>

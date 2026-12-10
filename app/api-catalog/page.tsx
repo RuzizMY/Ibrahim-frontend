@@ -6,7 +6,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Frame, GlowCard, KpiRow, KpiTile, Meta, Pill, StatusDot, StatusPill } from "@/components/ops";
+import { Frame, GlowCard, KpiRow, KpiTile, Meta, Pill, StatusDot, StatusPill, confirmAction } from "@/components/ops";
 import { useAuthStore } from "@/lib/auth-store";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
@@ -32,7 +32,14 @@ export default function ApiCatalogPage() {
   const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
 
   const handleDelete = async (api: CatalogApi) => {
-    if (!window.confirm(`Delete "${api.name}" and every stored revision? This cannot be undone.`)) {
+    if (
+      !(await confirmAction({
+        title: `Delete "${api.name}" from the catalog?`,
+        description: "Every stored revision is deleted too. This cannot be undone.",
+        confirmLabel: "Delete API",
+        tone: "danger",
+      }))
+    ) {
       return;
     }
     try {

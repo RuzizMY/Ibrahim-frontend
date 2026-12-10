@@ -14,6 +14,7 @@ import {
   StatusPill,
   statusTone,
   type Status,
+  confirmAction,
 } from "@/components/ops";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
@@ -104,6 +105,21 @@ export default function ModelsPage() {
   };
 
   const handleToggle = async (model: Model) => {
+    const ok = await confirmAction(
+      model.apiEnabled
+        ? {
+            title: `Disable the API for "${model.name}"?`,
+            description: "Callers of its prediction endpoint get errors until the API is enabled again.",
+            confirmLabel: "Disable API",
+            tone: "danger",
+          }
+        : {
+            title: `Enable the API for "${model.name}"?`,
+            description: "Its prediction endpoint starts serving requests from callers with access to it.",
+            confirmLabel: "Enable API",
+          },
+    );
+    if (!ok) return;
     try {
       await toggle.mutateAsync({ id: model.id, enabled: !model.apiEnabled });
       toast.success(model.apiEnabled ? "API disabled." : "API enabled.");
@@ -113,7 +129,15 @@ export default function ModelsPage() {
   };
 
   const handleDelete = async (model: Model) => {
-    if (!window.confirm(`Delete model "${model.name}"? This cannot be undone.`)) return;
+    if (
+      !(await confirmAction({
+        title: `Delete model "${model.name}"?`,
+        description: "The model is removed from the registry. This cannot be undone.",
+        confirmLabel: "Delete model",
+        tone: "danger",
+      }))
+    )
+      return;
     try {
       await del.mutateAsync(model.id);
       toast.success("Model deleted.");

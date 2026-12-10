@@ -125,12 +125,13 @@ import {
   useShareCollection,
 } from "@/hooks/api/useApiBuilder";
 import { toast } from "@/components/api/toast";
+import { confirmAction } from "@/components/ops";
 import { methodTextClass } from "@/components/api/method";
 import type { Source } from "@/lib/api/endpoints/data-sources";
 import type { ApiCollection as ApiCollectionDto } from "@/lib/api/endpoints/api-builder";
 import { isSqlSourceType } from "@/lib/sql-introspect";
 import {
-  IngestUsageCard,
+  // IngestUsageCard, — card commented out below
   SidebarEdgeHandle,
   SidebarGroupSection,
   SidebarSearch,
@@ -234,7 +235,7 @@ const NAV_SECTIONS: NavGroup[] = [
     title: "Infrastructure",
     icon: Server,
     items: [
-      { href: "/infrastructure", label: "Fleet Agents", icon: Server },
+      { href: "/infrastructure", label: "Servers", icon: Server },
       // Acts on the nodes above — policies, run log, kill-switch, maintenance
       { href: "/remediation", label: "Auto-Fix Agents", icon: ShieldCheck },
       // Accounts · Resources · Topology · Cost all live behind this one route.
@@ -1015,12 +1016,17 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                                       <DropdownMenuSeparator />
                                       <DropdownMenuItem
                                         className="rail-label cursor-pointer text-destructive"
-                                        onClick={() => {
-                                          if (window.confirm(`Delete collection "${collection.name}"? This cannot be undone.`)) {
-                                            deleteColM.mutate(collection.id, {
-                                              onError: (err) => toast.error(err instanceof Error ? err.message : "Failed to delete"),
-                                            });
-                                          }
+                                        onClick={async () => {
+                                          const ok = await confirmAction({
+                                            title: `Delete the collection "${collection.name}"?`,
+                                            description: "Every request saved in it is deleted with it. This cannot be undone.",
+                                            confirmLabel: "Delete collection",
+                                            tone: "danger",
+                                          });
+                                          if (!ok) return;
+                                          deleteColM.mutate(collection.id, {
+                                            onError: (err) => toast.error(err instanceof Error ? err.message : "Failed to delete"),
+                                          });
                                         }}
                                       >
                                         <Trash2 className="h-3.5 w-3.5" />
@@ -1215,9 +1221,10 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
             )}
           </nav>
 
+          {/* Ingest quota card — hidden for now; uncomment (and its import) to bring it back.
           <div className="mt-auto">
             <IngestUsageCard />
-          </div>
+          </div> */}
         </div>
 
         {/* Footer — settings · theme · sign out, one click each. */}

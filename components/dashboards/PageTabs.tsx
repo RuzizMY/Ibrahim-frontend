@@ -12,6 +12,7 @@ import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { DashboardPage } from "@/lib/api/endpoints/dashboards";
+import { confirmAction } from "@/components/ops";
 
 export interface PageTabsProps {
   pages: DashboardPage[];
@@ -110,9 +111,18 @@ export function PageTabs({
                     type="button"
                     title="Delete this page and its panels"
                     onClick={() => {
-                      if (window.confirm(`Delete "${page.name}" and its ${page.panels.length} panel(s)?`)) {
-                        onRemove(page.id);
-                      }
+                      void (async () => {
+                        if (
+                          await confirmAction({
+                            title: `Delete page "${page.name}"?`,
+                            description: `Its ${page.panels.length} panel(s) are removed with it.`,
+                            confirmLabel: "Delete page",
+                            tone: "danger",
+                          })
+                        ) {
+                          onRemove(page.id);
+                        }
+                      })();
                     }}
                     className="cursor-pointer text-fg-subtle hover:text-error"
                   >

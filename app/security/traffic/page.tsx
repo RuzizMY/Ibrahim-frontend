@@ -9,7 +9,7 @@ import { ArrowLeftRight, Loader2, Plus, RotateCw, Trash2, Upload } from "lucide-
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { EmptyState, FilterChips, Frame, PageHeader } from "@/components/ops";
+import { EmptyState, FilterChips, Frame, PageHeader, confirmAction } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { useClearSecurityExchanges, useSecurityExchanges, useSecurityRole, useSecurityTarget, useSecurityTargets } from "@/hooks/api/useSecurity";
 import { isApiError } from "@/lib/api/errors";
@@ -69,9 +69,17 @@ function Traffic() {
     router.replace(`${pathname}?${sp.toString()}`);
   };
 
-  const onClear = () => {
+  const onClear = async () => {
     if (!target.data) return;
-    if (!window.confirm(`Delete every captured and sent request of ${target.data.name}?\n\nFindings already filed keep their evidence.`)) return;
+    if (
+      !(await confirmAction({
+        title: `Delete every captured and sent request of ${target.data.name}?`,
+        description: "The whole traffic history of this app is removed. Findings already filed keep their evidence.",
+        confirmLabel: "Delete history",
+        tone: "danger",
+      }))
+    )
+      return;
     clear.mutate(target.data.id, {
       onSuccess: (res) => {
         toast.info(`${res.removed} exchange${res.removed === 1 ? "" : "s"} deleted`);

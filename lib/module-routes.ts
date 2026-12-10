@@ -55,7 +55,7 @@ export const MODULE_NAMES: Record<ModuleKey, string> = {
   observe: "Observe",
   alerts: "Alerts",
   remediation: "Auto-Fix",
-  fleet: "Fleet Agents",
+  fleet: "Servers",
   kubernetes: "Kubernetes",
   cloud: "Cloud",
   cloudflare: "Cloudflare",

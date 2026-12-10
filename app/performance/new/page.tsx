@@ -27,7 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Frame, Notice, PageHeader, Panel } from "@/components/ops";
+import { Frame, Notice, PageHeader, Panel, confirmAction } from "@/components/ops";
 import { AdvancedSection } from "@/components/apps/AdvancedSection";
 import { toast } from "@/components/api/toast";
 import { cn } from "@/lib/utils";
@@ -461,6 +461,16 @@ function TestAnAppWizard() {
   };
 
   const save = async (start: boolean) => {
+    if (
+      start &&
+      !production &&
+      !(await confirmAction({
+        title: `Create ${name.trim() || "this test"} and run it now?`,
+        description: `Simulated visitors start sending traffic to ${host || "the app"} (${environment}) as soon as it is saved.`,
+        confirmLabel: "Create & run",
+      }))
+    )
+      return;
     const mode = source === "script" ? "script" : "builder";
     const def = blankDefinition(target);
     def.environment = environment;

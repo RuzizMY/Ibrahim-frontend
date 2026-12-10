@@ -14,7 +14,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { HardDrive, Loader2, Pencil, Plus, RotateCcw, Trash2, TriangleAlert, Unplug } from "lucide-react";
-import { EmptyState, Frame, Notice, StatusDot, StatusPill, type Status } from "@/components/ops";
+import { EmptyState, Frame, Notice, StatusDot, StatusPill, type Status, confirmAction } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -163,7 +163,19 @@ export function StorageCard({
                   claimPrefix={storage.claimPrefix}
                   supported={storage.supported}
                   onEdit={() => setEditing({ volume })}
-                  onDetach={() => (needsConfirmation(environment) ? setDetaching(volume) : detach(volume))}
+                  onDetach={() => {
+                    if (needsConfirmation(environment)) return setDetaching(volume);
+                    void (async () => {
+                      if (
+                        await confirmAction({
+                          title: `Detach ${volume.name} from ${environment.name}?`,
+                          description: `The next deploy unmounts ${volume.mountPath}. The data stays in the cluster and can be re-attached.`,
+                          confirmLabel: "Detach",
+                        })
+                      )
+                        detach(volume);
+                    })();
+                  }}
                   detachPending={detachM.isPending && detachM.variables?.name === volume.name}
                 />
               ))}

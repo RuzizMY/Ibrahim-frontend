@@ -16,6 +16,7 @@ import {
   Panel,
   StatusDot,
   StatusPill,
+  confirmAction,
   type Status,
 } from "@/components/ops";
 import { useAuthStore } from "@/lib/auth-store";
@@ -355,6 +356,14 @@ function InstalledCard({
   const uninstall = useUninstallApp();
 
   const handleUpgrade = async () => {
+    if (
+      !(await confirmAction({
+        title: `Upgrade ${appName} to the latest version?`,
+        description: `Applies the newer version's schema additions to "${install.schemaName}" on ${install.dataSourceName}.`,
+        confirmLabel: "Upgrade",
+      }))
+    )
+      return;
     try {
       const res = await upgrade.mutateAsync(install.id);
       toast.success(
@@ -366,10 +375,23 @@ function InstalledCard({
   };
 
   const handleUninstall = async () => {
-    if (!window.confirm(`Uninstall ${appName}?`)) return;
-    const dropSchema = window.confirm(
-      `Also DROP the schema "${install.schemaName}"?\n\nOK = drop it and destroy all its data.\nCancel = keep the tables in place.`,
-    );
+    if (
+      !(await confirmAction({
+        title: `Uninstall ${appName}?`,
+        description: `The install is removed. You choose next whether to keep the schema "${install.schemaName}" on ${install.dataSourceName}.`,
+        confirmLabel: "Uninstall",
+        tone: "danger",
+      }))
+    )
+      return;
+    // dismissing this one still uninstalls, keeping the tables in place
+    const dropSchema = await confirmAction({
+      title: `Also drop the schema "${install.schemaName}"?`,
+      description: "Dropping destroys every table and row in it. Cancel keeps the tables in place and still uninstalls.",
+      confirmLabel: "Drop schema",
+      tone: "danger",
+      typed: install.schemaName,
+    });
     try {
       await uninstall.mutateAsync({ id: install.id, dropSchema });
       toast.success("Uninstalled.");

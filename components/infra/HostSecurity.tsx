@@ -12,7 +12,7 @@ import { useMemo, useState } from "react";
 import { Loader2, RefreshCw, ShieldCheck, ShieldOff } from "lucide-react";
 
 import { toast } from "@/components/api/toast";
-import { EmptyState, Meta, Notice, Panel, Pill, StatusPill, type Status } from "@/components/ops";
+import { EmptyState, Meta, Notice, Panel, Pill, StatusPill, confirmAction, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -454,6 +454,16 @@ function HardenBlockNotice({
 
   async function allow() {
     const current = policy.data?.allowedActions ?? [];
+    if (
+      !(await confirmAction({
+        title: `Allow host-harden on ${node.name}?`,
+        description:
+          "Adds host-harden to this node's command policy, so admins can change this host's firewall, SSH and update settings from here.",
+        confirmLabel: "Allow",
+        tone: "danger",
+      }))
+    )
+      return;
     try {
       await update.mutateAsync({ allowedActions: [...new Set([...current, "host-harden" as const])] });
       toast.success("host-harden allowed on this node");

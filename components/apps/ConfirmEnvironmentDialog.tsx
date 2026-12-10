@@ -91,3 +91,12 @@ export function ConfirmEnvironmentDialog({
     </Dialog>
   );
 }
+
+/** Find the app environment a deployment row names (rows carry the slot or the name). */
+export function environmentFor(
+  environments: AppEnvironment[] | undefined,
+  key: string | null | undefined,
+): AppEnvironment | null {
+  if (!environments || !key) return null;
+  return environments.find((e) => e.slot === key) ?? environments.find((e) => e.name === key) ?? null;
+}

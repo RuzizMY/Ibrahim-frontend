@@ -19,7 +19,7 @@ import "reactflow/dist/style.css";
 import { AlertTriangle, Loader2, Lock, Play, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "@/components/api/toast";
 
-import { EmptyState, Meta, Panel, StatusDot, StatusPill, type Status } from "@/components/ops";
+import { EmptyState, Meta, Panel, StatusDot, StatusPill, confirmAction, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -168,6 +168,27 @@ export function ServicePriorityEditor({ nodeId }: { nodeId: string }) {
   }
 
   async function runTick() {
+    const liveNow = settings?.enabled && !settings.dryRun;
+    if (
+      !(await confirmAction(
+        liveNow
+          ? {
+              title: "Evaluate load shedding on this host now?",
+              description:
+                "The controller is live: if the host is under pressure, this evaluation can stop services right away.",
+              confirmLabel: "Evaluate now",
+              tone: "danger",
+            }
+          : {
+              title: "Evaluate load shedding on this host now?",
+              description: settings?.enabled
+                ? "The controller is in shadow mode, so it only records what it would shed — no service is stopped."
+                : "The controller is disabled, so this only reports what it would do — no service is stopped.",
+              confirmLabel: "Evaluate now",
+            },
+      ))
+    )
+      return;
     try {
       const outcome = await evaluate.mutateAsync();
       toast.success(`${outcome.action}: ${outcome.reason}`);
@@ -424,7 +445,30 @@ export function ServicePriorityEditor({ nodeId }: { nodeId: string }) {
             <Button
               size="sm"
               variant="outline"
-              onClick={() => saveSettings({ enabled: !settings?.enabled })}
+              onClick={async () => {
+                const enabling = !settings?.enabled;
+                if (
+                  !(await confirmAction(
+                    enabling
+                      ? {
+                          title: "Enable the load-shedding controller on this host?",
+                          description: settings?.dryRun
+                            ? "It starts evaluating host pressure in shadow mode — it records what it would shed but stops nothing."
+                            : "It starts evaluating host pressure and is live: it will stop services on this host when it is under pressure.",
+                          confirmLabel: "Enable controller",
+                          tone: settings?.dryRun ? "default" : "danger",
+                        }
+                      : {
+                          title: "Disable the load-shedding controller on this host?",
+                          description:
+                            "It stops evaluating host pressure, so nothing is shed or restored automatically until it is enabled again.",
+                          confirmLabel: "Disable controller",
+                        },
+                  ))
+                )
+                  return;
+                void saveSettings({ enabled: enabling });
+              }}
               disabled={updateSettings.isPending}
             >
               {settings?.enabled ? "Disable controller" : "Enable controller"}
@@ -435,12 +479,16 @@ export function ServicePriorityEditor({ nodeId }: { nodeId: string }) {
               size="sm"
               variant={settings?.dryRun ? "outline" : "ghost"}
               disabled={updateSettings.isPending}
-              onClick={() => {
+              onClick={async () => {
                 if (
                   settings?.dryRun &&
-                  !window.confirm(
-                    "Leave shadow mode? The controller will start stopping services on this host when it is under pressure.",
-                  )
+                  !(await confirmAction({
+                    title: "Leave shadow mode on this host?",
+                    description:
+                      "The controller will start stopping services on this host when it is under pressure.",
+                    confirmLabel: "Go live",
+                    tone: "danger",
+                  }))
                 ) {
                   return;
                 }
