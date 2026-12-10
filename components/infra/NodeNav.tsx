@@ -24,8 +24,10 @@ import {
   Terminal,
   Wrench,
 } from "lucide-react";
-import { useInfraNode } from "@/hooks/api/useInfra";
+import { useState } from "react";
+import { useInfraNode, useInfraNodes } from "@/hooks/api/useInfra";
 import {
+  EntityCrumb,
   EntitySidebarPanel,
   entityRailGroups,
   type EntityNavDescriptor,
@@ -103,9 +105,31 @@ export function NodeSidebarPanel({
   );
 }
 
+/** Topbar: this node's name, and a menu to switch to another one. */
+function NodeCrumb({ id }: { id: string }) {
+  const [open, setOpen] = useState(false);
+  const node = useInfraNode(id).data;
+  const list = useInfraNodes({ limit: 100 }, { enabled: open });
+  return (
+    <EntityCrumb
+      title={node?.name ?? "Node"}
+      currentId={id}
+      items={(list.data?.items ?? []).map((n) => ({ id: n.id, name: n.name, hint: n.status }))}
+      isLoading={list.isLoading}
+      open={open}
+      onOpenChange={setOpen}
+      hrefFor={nodeBase}
+      listHref="/infrastructure"
+      listLabel="All nodes"
+      noun="nodes"
+    />
+  );
+}
+
 export const NODE_NAV: EntityNavDescriptor = {
   section: "Infrastructure",
   idFromPath: nodeIdFromPath,
   Panel: ({ id, pathname }) => <NodeSidebarPanel nodeId={id} pathname={pathname} />,
+  Crumb: NodeCrumb,
   railGroups: (id, search) => entityRailGroups(GROUPS, nodeBase(id), search),
 };

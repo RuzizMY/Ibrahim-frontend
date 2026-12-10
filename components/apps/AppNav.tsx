@@ -40,8 +40,10 @@ import {
   Waypoints,
   Zap,
 } from "lucide-react";
-import { useApplication } from "@/hooks/api/useApplications";
+import { useState } from "react";
+import { useApplication, useApplications } from "@/hooks/api/useApplications";
 import {
+  EntityCrumb,
   EntitySidebarPanel,
   entityRailGroups,
   type EntityNavDescriptor,
@@ -147,9 +149,31 @@ export function AppSidebarPanel({
   );
 }
 
+/** Topbar: this application's name, and a menu to switch to another one. */
+function AppCrumb({ id }: { id: string }) {
+  const [open, setOpen] = useState(false);
+  const app = useApplication(id).data;
+  const list = useApplications({ limit: 100 }, { enabled: open });
+  return (
+    <EntityCrumb
+      title={app?.name ?? "Application"}
+      currentId={id}
+      items={(list.data?.items ?? []).map((a) => ({ id: a.id, name: a.name }))}
+      isLoading={list.isLoading}
+      open={open}
+      onOpenChange={setOpen}
+      hrefFor={appBase}
+      listHref="/apps"
+      listLabel="All apps"
+      noun="apps"
+    />
+  );
+}
+
 export const APP_NAV: EntityNavDescriptor = {
   section: "Applications",
   idFromPath: appIdFromPath,
   Panel: ({ id, pathname }) => <AppSidebarPanel appId={id} pathname={pathname} />,
+  Crumb: AppCrumb,
   railGroups: (id, search) => entityRailGroups(GROUPS, appBase(id), search),
 };

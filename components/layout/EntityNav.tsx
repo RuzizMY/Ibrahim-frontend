@@ -16,7 +16,15 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Check, ChevronsUpDown, List, Loader2 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { groupLabelClass, menuButtonClass, subButtonClass } from "@/components/layout/sidebar-parts";
 
 export interface EntityNavPage {
@@ -169,5 +177,85 @@ export interface EntityNavDescriptor {
   section: string;
   idFromPath: (pathname: string) => string | null;
   Panel: (props: { id: string; pathname: string }) => ReactNode;
+  /** The topbar crumb: the open object's name, and a menu to switch to a sibling. */
+  Crumb: (props: { id: string }) => ReactNode;
   railGroups: (id: string, search: URLSearchParams | null) => ReturnType<typeof entityRailGroups>;
+}
+
+/**
+ * The topbar crumb for an open object — `workspace / billing-api ⌄`. The name
+ * names where you are; the menu lists its siblings so switching to another app,
+ * node, cluster or zone is one click from any of its pages. A switch lands on
+ * the sibling's root page: a deeper path may not exist there (a session id, a
+ * view the other object lacks).
+ *
+ * The list is the caller's query, and it should only run while the menu is open
+ * (`onOpenChange` → `enabled`), so no page pays for it up front.
+ */
+export function EntityCrumb({
+  title,
+  currentId,
+  items,
+  isLoading,
+  open,
+  onOpenChange,
+  hrefFor,
+  listHref,
+  listLabel,
+  noun,
+}: {
+  title: string;
+  currentId: string;
+  items: { id: string; name: string; hint?: string }[];
+  isLoading?: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  hrefFor: (id: string) => string;
+  listHref: string;
+  listLabel: string;
+  /** plural, lowercase: "apps", "nodes" */
+  noun: string;
+}) {
+  return (
+    <DropdownMenu open={open} onOpenChange={onOpenChange}>
+      <DropdownMenuTrigger
+        render={
+          <button
+            type="button"
+            aria-label={`Switch ${noun}`}
+            className="flex h-8 min-w-0 max-w-[40vw] items-center gap-1.5 rounded-md px-2 text-sm font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-accent sm:max-w-64"
+          />
+        }
+      >
+        <span className="truncate">{title}</span>
+        <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 opacity-50" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" sideOffset={6} className="max-h-[min(24rem,70vh)] w-64 overflow-y-auto">
+        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground capitalize">{noun}</DropdownMenuLabel>
+        {isLoading && (
+          <div className="flex items-center gap-2 px-2 py-1.5 text-xs text-muted-foreground">
+            <Loader2 aria-hidden className="size-3.5 animate-spin" />
+            Loading…
+          </div>
+        )}
+        {items.map((item) => (
+          <DropdownMenuItem key={item.id} render={<Link href={hrefFor(item.id)} />}>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm">{item.name}</span>
+              {item.hint && <span className="block truncate text-xs text-muted-foreground">{item.hint}</span>}
+            </span>
+            {item.id === currentId && <Check aria-hidden className="size-4 shrink-0" />}
+          </DropdownMenuItem>
+        ))}
+        {!isLoading && items.length === 0 && (
+          <p className="px-2 py-1.5 text-xs text-muted-foreground">Nothing else here yet.</p>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem render={<Link href={listHref} />}>
+          <List aria-hidden />
+          {listLabel}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }

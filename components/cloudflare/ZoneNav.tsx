@@ -5,8 +5,10 @@
 // what traffic it saw, what it blocks, and how it is configured.
 
 import { BarChart3, Globe, LayoutDashboard, Lock, Network, Shield, ShieldAlert, Settings, Gauge } from "lucide-react";
-import { useCloudflareAccounts, useCloudflareZone } from "@/hooks/api/useCloudflare";
+import { useState } from "react";
+import { useCloudflareAccounts, useCloudflareZone, useCloudflareZones } from "@/hooks/api/useCloudflare";
 import {
+  EntityCrumb,
   EntitySidebarPanel,
   entityRailGroups,
   type EntityNavDescriptor,
@@ -67,9 +69,32 @@ function ZoneSidebarPanel({ id, pathname }: { id: string; pathname: string }) {
   );
 }
 
+/** Topbar: this zone's name, and a menu to switch to another zone on the same account. */
+function ZoneCrumb({ id }: { id: string }) {
+  const [open, setOpen] = useState(false);
+  const accountId = useCloudflareAccounts().data?.items[0]?.id ?? "";
+  const zone = useCloudflareZone(accountId, id, !!accountId).data;
+  const list = useCloudflareZones(accountId, undefined, open);
+  return (
+    <EntityCrumb
+      title={zone?.name ?? "Zone"}
+      currentId={id}
+      items={(list.data?.items ?? []).map((z) => ({ id: z.id, name: z.name }))}
+      isLoading={list.isLoading}
+      open={open}
+      onOpenChange={setOpen}
+      hrefFor={zoneBase}
+      listHref="/cloudflare"
+      listLabel="All zones"
+      noun="zones"
+    />
+  );
+}
+
 export const ZONE_NAV: EntityNavDescriptor = {
   section: "Infrastructure",
   idFromPath: zoneIdFromPath,
   Panel: (props) => <ZoneSidebarPanel {...props} />,
+  Crumb: ZoneCrumb,
   railGroups: (id, search) => entityRailGroups(GROUPS, zoneBase(id), search),
 };

@@ -2,8 +2,8 @@
 
 /**
  * The pieces of the Tempo sidebar (STYLING.md §3.1) that are not the nav tree:
- * the ⌘K search, the ingest-quota card, the
- * workspace/account switcher in the footer and the collapse handle on the edge.
+ * the ⌘K search, the ingest-quota card, the account icons in the footer, the
+ * collapse handle on the edge, and the workspace switcher the topbar mounts.
  * Every one of them reads real data — nothing here is a sample.
  */
 
@@ -18,10 +18,7 @@ import {
   CornerDownLeft,
   Loader2,
   LogOut,
-  Monitor,
   Moon,
-  Palette,
-  Plus,
   Search,
   Settings,
   Sun,
@@ -41,6 +38,11 @@ import {
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useLogout } from "@/hooks/api/useAuth";
 import { useTelemetryUsage } from "@/hooks/api/useTelemetry";
+
+/** The open sidebar and the collapsed icon rail, in px. One place — the rail, the
+ *  edge handle and the layout all read these. */
+export const SIDEBAR_WIDTH = 180;
+export const SIDEBAR_RAIL_WIDTH = 48;
 
 // ─── Shared row classes ──────────────────────────────────────────────────────
 // shadcn's sidebar-menu-button / sub-button, as Tempo ships them. The rail
@@ -320,7 +322,7 @@ export function IngestUsageCard() {
 
   return (
     <div className="overflow-hidden p-2 group-data-[state=collapsed]/sb:hidden">
-      <div className="mx-auto flex w-full flex-col overflow-hidden rounded-xl border border-border-strong bg-background/90 md:w-[230px]">
+      <div className="mx-auto flex w-full flex-col overflow-hidden rounded-xl border border-border-strong bg-background/90">
         <div className="flex items-center justify-between gap-2 px-3 py-1.5">
           <span className="text-xs text-warn">Ingest quota</span>
           {!data.enforced && <span className="text-[11px] text-muted-foreground">not enforced</span>}
@@ -385,70 +387,32 @@ function WorkspaceMark({ name, className }: { name: string | undefined; classNam
   );
 }
 
-/** Light · dark · system as one segmented control inside the menu row. */
-function ThemeSegment() {
-  const { theme, setTheme } = useTheme();
-  // The stored theme is only known in the browser: render unselected on the server.
-  const mounted = useSyncExternalStore(
-    () => () => {},
-    () => true,
-    () => false,
-  );
-  const opts = [
-    { v: "light", icon: Sun, label: "Light" },
-    { v: "dark", icon: Moon, label: "Dark" },
-    { v: "system", icon: Monitor, label: "System" },
-  ] as const;
-  return (
-    <div className="flex items-center rounded-md bg-muted p-0.5" role="radiogroup" aria-label="Theme">
-      {opts.map(({ v, icon: Icon, label }) => (
-        <button
-          key={v}
-          type="button"
-          role="radio"
-          aria-checked={mounted && theme === v}
-          aria-label={label}
-          title={label}
-          onClick={(e) => {
-            e.stopPropagation();
-            setTheme(v);
-          }}
-          className={cn(
-            "inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground [&_svg]:size-3.5",
-            mounted && theme === v && "bg-background text-foreground shadow-xs",
-          )}
-        >
-          <Icon aria-hidden />
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** The footer switcher: workspace on the trigger, workspaces + account in the menu. */
-export function WorkspaceSwitcher({ isMobile }: { isMobile: boolean }) {
+/**
+ * The workspace switcher, top-left of the topbar: the active workspace on the
+ * trigger, every workspace and "Manage workspace" in the menu. Account actions
+ * are not in here — they are the icon row at the foot of the sidebar.
+ */
+export function WorkspaceSwitcher() {
   const router = useRouter();
-  const { user, workspaces, activeWorkspaceId, switchWorkspace } = useAuth();
-  const logout = useLogout();
+  const { workspaces, activeWorkspaceId, switchWorkspace } = useAuth();
   const active = workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0];
-
-  const handleLogout = async () => {
-    const { redirectUrl } = await logout.mutateAsync();
-    // An SSO session also has to end at the provider, or "Sign in" signs straight
-    // back in. `signedOut` keeps an auto-login page from doing exactly that.
-    window.location.assign(redirectUrl ?? "/login?signedOut=1");
-  };
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<button type="button" aria-label="Open workspace menu" className={cn(menuButtonClass, "-ml-1 pr-0")} />}
+        render={
+          <button
+            type="button"
+            aria-label="Switch workspace"
+            className="flex h-8 min-w-0 max-w-[45vw] items-center gap-2 rounded-md px-1.5 text-sm font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-accent sm:max-w-56"
+          />
+        }
       >
         <WorkspaceMark name={active?.name} />
-        <span className="truncate text-sm font-medium group-data-[state=collapsed]/sb:hidden">{active?.name ?? "Workspace"}</span>
-        <ChevronsUpDown aria-hidden className="mr-1 ml-auto size-4 shrink-0 opacity-50 group-data-[state=collapsed]/sb:hidden" />
+        <span className="truncate">{active?.name ?? "Workspace"}</span>
+        <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 opacity-50" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent side={isMobile ? "top" : "right"} align="end" sideOffset={8} className="w-60">
+      <DropdownMenuContent side="bottom" align="start" sideOffset={6} className="w-60">
         <DropdownMenuGroup>
           <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Workspaces</DropdownMenuLabel>
           {workspaces.map((ws) => (
@@ -458,36 +422,69 @@ export function WorkspaceSwitcher({ isMobile }: { isMobile: boolean }) {
               {ws.id === active?.id && <Check aria-hidden className="size-4" />}
             </DropdownMenuItem>
           ))}
-          <DropdownMenuItem onClick={() => router.push("/settings")}>
-            <Plus aria-hidden className="mx-0.5" />
-            Manage workspace
-          </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-            <span className="block truncate">{user?.name ?? "Account"}</span>
-            {user?.email && <span className="block truncate font-normal">{user.email}</span>}
-          </DropdownMenuLabel>
-          <DropdownMenuItem onClick={() => router.push("/settings")}>
-            <Settings aria-hidden />
-            Settings
-          </DropdownMenuItem>
-          <DropdownMenuItem closeOnClick={false} className="cursor-default focus:bg-transparent">
-            <Palette aria-hidden />
-            Theme
-            <div className="ml-auto">
-              <ThemeSegment />
-            </div>
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={handleLogout} disabled={logout.isPending}>
-          {logout.isPending ? <Loader2 aria-hidden className="animate-spin" /> : <LogOut aria-hidden />}
-          Sign out
+        <DropdownMenuItem onClick={() => router.push("/settings")}>
+          <Settings aria-hidden />
+          Manage workspace
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+const footIconClass =
+  "inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 [&_svg]:size-4";
+
+/**
+ * The foot of the sidebar: settings, light/dark and sign out as three plain
+ * icons — one click each, no menu to open first. A row when the sidebar is
+ * open, a stack on the collapsed rail.
+ */
+export function SidebarAccountBar() {
+  const { user } = useAuth();
+  const logout = useLogout();
+  const { resolvedTheme, setTheme } = useTheme();
+  // The stored theme is only known in the browser: render the dark icon on the server.
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
+  const isDark = !mounted || resolvedTheme !== "light";
+
+  const handleLogout = async () => {
+    const { redirectUrl } = await logout.mutateAsync();
+    // An SSO session also has to end at the provider, or "Sign in" signs straight
+    // back in. `signedOut` keeps an auto-login page from doing exactly that.
+    window.location.assign(redirectUrl ?? "/login?signedOut=1");
+  };
+
+  return (
+    <div className="flex items-center justify-between gap-1 group-data-[state=collapsed]/sb:flex-col">
+      <Link href="/settings" title="Settings" aria-label="Settings" className={footIconClass}>
+        <Settings aria-hidden />
+      </Link>
+      <button
+        type="button"
+        title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+        aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+        onClick={() => setTheme(isDark ? "light" : "dark")}
+        className={footIconClass}
+      >
+        {isDark ? <Sun aria-hidden /> : <Moon aria-hidden />}
+      </button>
+      <button
+        type="button"
+        title={user?.email ? `Sign out ${user.email}` : "Sign out"}
+        aria-label="Sign out"
+        onClick={handleLogout}
+        disabled={logout.isPending}
+        className={footIconClass}
+      >
+        {logout.isPending ? <Loader2 aria-hidden className="animate-spin" /> : <LogOut aria-hidden />}
+      </button>
+    </div>
   );
 }
 
@@ -500,7 +497,7 @@ export function SidebarEdgeHandle({ expanded, onToggle }: { expanded: boolean; o
       type="button"
       aria-label={expanded ? "Collapse sidebar" : "Expand sidebar"}
       onClick={onToggle}
-      style={{ left: expanded ? 250 : 48 }}
+      style={{ left: expanded ? SIDEBAR_WIDTH : SIDEBAR_RAIL_WIDTH }}
       className="group/rail fixed top-1/2 z-30 hidden h-12 w-7 -translate-y-1/2 cursor-pointer items-center pl-2 outline-none transition-[left] duration-200 ease-linear md:flex"
     >
       <span className="flex flex-col items-center">

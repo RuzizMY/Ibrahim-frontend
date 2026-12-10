@@ -134,7 +134,9 @@ import {
   SidebarEdgeHandle,
   SidebarGroupSection,
   SidebarSearch,
-  WorkspaceSwitcher,
+  SIDEBAR_RAIL_WIDTH,
+  SIDEBAR_WIDTH,
+  SidebarAccountBar,
   groupLabelClass,
   menuButtonClass,
   type SearchEntry,
@@ -555,7 +557,7 @@ function NavIconMenu({ group, pathname }: { group: NavGroup; pathname: string })
 /** Objects whose detail pages are navigated from the sidebar; first match wins. */
 const ENTITY_NAVS: EntityNavDescriptor[] = [APP_NAV, NODE_NAV, CLUSTER_NAV, ZONE_NAV];
 
-function entityForPath(pathname: string): { nav: EntityNavDescriptor; id: string } | null {
+export function entityForPath(pathname: string): { nav: EntityNavDescriptor; id: string } | null {
   for (const nav of ENTITY_NAVS) {
     const id = nav.idFromPath(pathname);
     if (id) return { nav, id };
@@ -791,7 +793,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
 
   // ─── The Tempo sidebar (STYLING.md §3.1) ──────────────────────────────
   // One tree for both widths: `data-state` on the root drives every collapsed
-  // style through `group-data-[state=collapsed]/sb:`, so the 250px → 48px
+  // style through `group-data-[state=collapsed]/sb:`, so the 180px → 48px
   // change animates instead of swapping layouts.
 
   // Connection browsers — pick an index, a table or a collection. Shown inside the
@@ -1096,8 +1098,9 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
         data-state={state}
         className={cn(
           "group/sb app-rail app-type flex h-full shrink-0 flex-col overflow-hidden transition-[width] duration-200 ease-linear",
-          isMobile ? "w-full" : isCollapsed ? "w-12" : "w-[250px]",
+          isMobile && "w-full",
         )}
+        style={isMobile ? undefined : { width: isCollapsed ? SIDEBAR_RAIL_WIDTH : SIDEBAR_WIDTH }}
       >
         {/* Header — logo + name, the alerts bell (and close, in the drawer). */}
         <div className="flex flex-row items-center justify-between gap-2 p-2 group-data-[state=collapsed]/sb:flex-col group-data-[state=collapsed]/sb:items-start">
@@ -1217,9 +1220,9 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
           </div>
         </div>
 
-        {/* Footer — workspace + account. */}
-        <div className="flex flex-col gap-2 p-2 pb-2">
-          <WorkspaceSwitcher isMobile={isMobile} />
+        {/* Footer — settings · theme · sign out, one click each. */}
+        <div className="border-t border-border p-2">
+          <SidebarAccountBar />
         </div>
 
       {/* Add collection / folder / request dialog */}

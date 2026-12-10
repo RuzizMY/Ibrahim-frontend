@@ -222,7 +222,7 @@ Drop `.rail-label` (13px), `.rail-section` (11.5px) and `.rail-tag`. The sidebar
 
 ```
 ┌──────────────┬──────────────────────────────────────────────────────────┐
-│ ▣ Ibrahim    │                                   ⟳  🔔  ◉  ▦            │ ← 50px, chrome, no breadcrumb
+│ ▣ Ibrahim    │ [AB] acme ⌄ / billing-api ⌄        ⟳  🔔  ◉  ▦            │ ← 50px, chrome: scope switchers
 │              ╭──────────────────────────────────────────────────────────┤
 │ Workspace    │  Page title                                 [actions]    │
 │ ▸ Overview   │  One muted sentence.                                     │
@@ -232,9 +232,9 @@ Drop `.rail-label` (13px), `.rail-section` (11.5px) and `.rail-tag`. The sidebar
 │ Services     │  │ ┌panel──────────┐ │ │ ┌panel─────┐ │                 │
 │ ● api   ok   │  │ └───────────────┘ │ │ └──────────┘ │                 │
 │              │  └───────────────────┘ └──────────────┘                 │
-│ (TO) user  ⌄ │                                                          │
+│  ⚙   ☀   ⎋  │                                                          │
 └──────────────┴──────────────────────────────────────────────────────────┘
- 250px chrome     main: bg-background, hairline top + left, rounded top-left
+ 180px chrome     main: bg-background, hairline top + left, rounded top-left
 ```
 
 The sidebar and the topbar are one L-shaped chrome. The page sits in its corner as a panel.
@@ -243,7 +243,7 @@ The sidebar and the topbar are one L-shaped chrome. The page sits in its corner 
 
 | Part | Classes / value |
 |---|---|
-| Width | `--sidebar-width: 250px`; collapsed `--sidebar-width-icon: 3rem` (48px) |
+| Width | `SIDEBAR_WIDTH` 180px; collapsed `SIDEBAR_RAIL_WIDTH` 48px (both in `sidebar-parts.tsx` — the rail, the edge handle and nothing else hardcode them) |
 | Container | `fixed inset-y-0 h-svh w-(--sidebar-width) border-r border-sidebar-border bg-sidebar text-sidebar-foreground` |
 | Header / footer | `flex flex-col gap-2 p-2` (footer `pb-3`) |
 | Group label | `flex h-8 items-center rounded-md px-2 text-xs font-medium text-sidebar-foreground/70` |
@@ -252,7 +252,7 @@ The sidebar and the topbar are one L-shaped chrome. The page sits in its corner 
 | Sub-item | `h-7 text-xs` |
 | Collapsed item | `size-8! p-2!`, label hidden, tooltip on hover |
 | Service status rows | `StatusDot` + name + `text-xs text-sidebar-foreground/70` state, as in Lucent's "Services" list |
-| User block | `Avatar size-8` + name/email `text-xs`, dropdown chevron |
+| Footer | `SidebarAccountBar`: Settings · light/dark · Sign out as three plain icons, one click each, no menu. A row when open, a stack on the rail. The workspace switcher is NOT here — it is top-left of the topbar (§3.2) |
 
 **Ibrahim-specific:** the two-level nav (60px rail plus a 240px tree of ES indices, SQL tables and API routes) folds into **one** 250px sidebar with collapsible groups. The connection trees become `SidebarGroup`s with `Collapsible`. Collapsing to icon mode replaces the old 60px rail, and the flyouts (`.rail-flyout`) become tooltips plus a `DropdownMenu` on the group icon.
 
@@ -261,6 +261,8 @@ The sidebar and the topbar are one L-shaped chrome. The page sits in its corner 
 ```tsx
 <header className="app-chrome app-type z-20 flex h-[50px] shrink-0 items-center justify-between gap-2 px-3 sm:px-4.5">
   <MobileMenuButton />                   {/* md:hidden */}
+  <WorkspaceSwitcher />                  {/* [AB] acme ⌄ — workspaces + Manage workspace */}
+  {entity && <> / <entity.nav.Crumb id={entity.id} /> </>}   {/* billing-api ⌄ — switch to a sibling */}
   <div className="flex flex-1 items-center justify-end gap-2">
     <KillSwitchIndicator /> <NetworkStatus /> <Refresh /> <AttentionMenu /> <Assistant /> <AppLauncher />
   </div>
@@ -268,7 +270,8 @@ The sidebar and the topbar are one L-shaped chrome. The page sits in its corner 
 ```
 
 - Same surface and tokens as the sidebar (`.app-chrome`), no border of its own. The page's top hairline is the divider.
-- **No breadcrumb.** The sidebar marks where you are and the page `h1` names it. Saying it a third time in the header, a fourth in an eyebrow and a fifth on each tray was the noise this removed. See CLAUDE.md → "Say where you are once".
+- **The left is scope, not a path.** `workspace ⌄` always; on an object's pages `/ name ⌄` beside it, where the menu lists that object's siblings (other apps, nodes, clusters, zones) and a link to the full list. A switch lands on the sibling's overview. The crumb comes from the object's `EntityNavDescriptor.Crumb` (shared `EntityCrumb` in `EntityNav.tsx`), and its list query runs only while the menu is open.
+- **No page breadcrumb.** The sidebar marks where you are and the page `h1` names it. See CLAUDE.md → "Say where you are once".
 - It is not `sticky`: it sits outside the scrolling `main`, so it never moves.
 
 ### 3.3 Main area

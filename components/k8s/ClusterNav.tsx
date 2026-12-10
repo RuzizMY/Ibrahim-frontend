@@ -15,9 +15,11 @@ import {
   ShieldAlert,
   Wrench,
 } from "lucide-react";
-import { useCluster } from "@/hooks/api/useK8s";
+import { useState } from "react";
+import { useCluster, useClusters } from "@/hooks/api/useK8s";
 import { ADVANCED_VIEWS } from "@/components/k8s/KubernetesNav";
 import {
+  EntityCrumb,
   EntitySidebarPanel,
   entityRailGroups,
   type EntityNavDescriptor,
@@ -95,9 +97,31 @@ function ClusterSidebarPanel({ id, pathname }: { id: string; pathname: string })
   );
 }
 
+/** Topbar: this cluster's name, and a menu to switch to another one. */
+function ClusterCrumb({ id }: { id: string }) {
+  const [open, setOpen] = useState(false);
+  const cluster = useCluster(id).data;
+  const list = useClusters(undefined, { enabled: open });
+  return (
+    <EntityCrumb
+      title={cluster?.name ?? "Cluster"}
+      currentId={id}
+      items={(list.data?.items ?? []).map((c) => ({ id: c.id, name: c.name, hint: c.region || undefined }))}
+      isLoading={list.isLoading}
+      open={open}
+      onOpenChange={setOpen}
+      hrefFor={clusterBase}
+      listHref="/kubernetes/infrastructure"
+      listLabel="All clusters"
+      noun="clusters"
+    />
+  );
+}
+
 export const CLUSTER_NAV: EntityNavDescriptor = {
   section: "Kubernetes",
   idFromPath: clusterIdFromPath,
   Panel: (props) => <ClusterSidebarPanel {...props} />,
+  Crumb: ClusterCrumb,
   railGroups: (id, search) => entityRailGroups(GROUPS, clusterBase(id), search, QUERY),
 };
