@@ -30,7 +30,7 @@ import {
   Trash2,
   Undo2,
 } from "lucide-react";
-import { Eyebrow, FilterChips, Frame, GlowCard, Meta, Notice, Panel, Pill, StatusPill, statusTone } from "@/components/ops";
+import { FilterChips, Frame, GlowCard, Meta, Notice, Panel, Pill, StatusPill, statusTone } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -413,8 +413,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Eyebrow>{appQuery.data?.name ?? "application"} · pipeline</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Pipeline</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Pipeline</h1>
         </div>
         {environments.length > 0 && (
           <FilterChips
@@ -531,7 +530,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
 
             {draft && mode === "visual" && (
               <Frame
-                crumbs={[workspace?.slug ?? "workspace", "apps", appQuery.data?.name ?? "application", "pipeline"]}
+                crumbs={[workspace?.slug ?? "workspace", "apps", appQuery.data?.name ?? "application", "Pipeline"]}
                 right={
                   <>
                     {view.approval?.required && <StatusPill status="warn">approval required</StatusPill>}
@@ -717,7 +716,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                   appQuery.data?.name ?? "application",
                   "pipeline",
                   selectedJobId,
-                  selectedStep.name ?? selectedStep.uses ?? "step",
+                  selectedStep.name ?? selectedStep.uses ?? "Step",
                 ]}
                 right={
                   <>

@@ -192,7 +192,7 @@ export default function RumSessionPage({ params }: { params: Promise<{ id: strin
   return (
     <RumPage appId={id} title="Session" description={<span className="font-mono text-xs">{sessionId}</span>} filters={false}>
       {notFound ? (
-        <Frame crumbs={["real users", "session"]}>
+        <Frame crumbs={["real users", "Session"]}>
           <EmptyState
             icon={<ScrollText />}
             title="No events for this session in this range"

@@ -39,7 +39,6 @@ export default function ResultsPage() {
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <PageHeader
-        eyebrow="load testing"
         title="Results"
         description="Did the app cope? Every test that ran, with its answer first."
         actions={
@@ -51,7 +50,7 @@ export default function ResultsPage() {
           ) : undefined
         }
       />
-      <Frame crumbs={[slug, "load testing", "results"]} bodyClassName="p-0 space-y-0 sm:p-0">
+      <Frame crumbs={[slug, "load testing", "Results"]} bodyClassName="p-0 space-y-0 sm:p-0">
         <FilterChips
           value={filter}
           onChange={setFilter}

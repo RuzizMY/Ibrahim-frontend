@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, FlaskConical, GitBranch, Workflow } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Eyebrow, Frame, KpiRow, KpiTile, Meta, StatusPill, statusTone } from "@/components/ops";
+import { Frame, KpiRow, KpiTile, Meta, StatusPill, statusTone } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { useModels } from "@/hooks/api/useModels";
 import { useAllWorkflowRuns, useWorkflows } from "@/hooks/api/useWorkflows";
@@ -25,8 +25,7 @@ export default function ExperimentsPage() {
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Eyebrow>ml · experiments</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Experiments</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Experiments</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Compare evaluation workflows and model registry lineage before promoting a model version.
           </p>
@@ -47,7 +46,7 @@ export default function ExperimentsPage() {
       </KpiRow>
 
       <Frame
-        crumbs={[workspace?.slug ?? "workspace", "ml", "experiment runs"]}
+        crumbs={[workspace?.slug ?? "workspace", "ml", "Experiment runs"]}
         right={<Meta parts={[`${workflows.length} ${workflows.length === 1 ? "workflow" : "workflows"}`]} />}
       >
         <p className="text-[13px] text-muted-foreground">

@@ -61,7 +61,7 @@ import { AgentInstallCommand } from "@/components/telemetry/AgentInstallCommand"
 import { HOST_OS, type HostOs } from "@/lib/agent-install";
 import { CopyBlock } from "@/components/telemetry/CopyBlock";
 import { DirectOtlpSetup } from "@/components/telemetry/DirectOtlpSetup";
-import { CatalogCard, CatalogGrid, Eyebrow, LiveIndicator, Pill, StatusPill } from "@/components/ops";
+import { CatalogCard, CatalogGrid, LiveIndicator, Pill, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -205,9 +205,6 @@ export function AddDataWizard({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <Eyebrow>
-            {path ? (PATHS.find((p) => p.id === path)?.label ?? path) : "Servers · containers · clusters · apps"}
-          </Eyebrow>
           <DialogTitle className="flex items-center text-base font-semibold tracking-tight">
             {path && (
               <button
@@ -220,6 +217,11 @@ export function AddDataWizard({
               </button>
             )}
             Connect
+            {path && (
+              <span className="ml-2 text-sm font-normal text-muted-foreground">
+                {PATHS.find((p) => p.id === path)?.label ?? path}
+              </span>
+            )}
           </DialogTitle>
         </DialogHeader>
 
@@ -882,7 +884,6 @@ export function AddDataEmptyState() {
       <div className="relative flex flex-col items-center gap-4">
         <Radio className="size-6 text-fg-subtle" />
         <div className="flex flex-col items-center gap-2">
-          <Eyebrow>Telemetry</Eyebrow>
           <h2 className="text-2xl font-semibold tracking-tight text-foreground">No telemetry yet</h2>
           <p className="max-w-lg text-[13px] text-muted-foreground">
             This workspace has no collectors. Install one on a Linux host, a Docker host or a

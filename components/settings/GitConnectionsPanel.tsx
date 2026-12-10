@@ -298,7 +298,7 @@ export function GitConnectPane({
 
   return (
     <div className="@container w-full space-y-3 p-3 sm:p-4">
-      <Frame crumbs={["workspace", "settings", "git", "new connection"]}>
+      <Frame crumbs={["workspace", "settings", "git", "New connection"]}>
         <div>
           <p className="text-xs font-medium text-foreground">Add a connection</p>
           <p className="mt-0.5 text-[13px] text-muted-foreground">

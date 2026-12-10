@@ -22,7 +22,6 @@ export default function SavedTestsPage() {
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <PageHeader
-        eyebrow="load testing"
         title="Saved tests"
         description="Visitor journeys you can run again — before every launch, or after a change."
         actions={
@@ -32,7 +31,7 @@ export default function SavedTestsPage() {
           </Button>
         }
       />
-      <Frame crumbs={[slug, "load testing", "saved tests"]} bodyClassName="p-0 space-y-0 sm:p-0">
+      <Frame crumbs={[slug, "load testing", "Saved tests"]} bodyClassName="p-0 space-y-0 sm:p-0">
         {isLoading && <p className="p-4 text-xs text-fg-subtle">Loading…</p>}
         {error && <p className="p-4 text-xs text-error">{isApiError(error) ? error.message : "Could not load tests"}</p>}
         {!isLoading && !error && items.length === 0 && (

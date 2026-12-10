@@ -148,7 +148,7 @@ export function AnalyticsCharts({
 
   return (
     <Frame
-      crumbs={crumbs ?? ["cloudflare", host ?? "zone", "edge analytics"]}
+      crumbs={crumbs ?? ["cloudflare", host ?? "zone", "Edge analytics"]}
       right={
         data ? (
           <Meta

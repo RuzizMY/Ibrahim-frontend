@@ -11,7 +11,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { WebhookUrlField } from "@/components/workflow/WebhookUrlField";
-import { Eyebrow, Frame } from "@/components/ops";
+import { Frame } from "@/components/ops";
 import { RuleSectionHeader, helpCls, lblCls, sectionCls } from "@/components/alerts/rule-shared";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
@@ -373,8 +373,7 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
     <div className="flex h-full flex-1 flex-col overflow-hidden bg-background">
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-4 border-b border-border p-3 sm:p-4">
         <div className="min-w-0">
-          <Eyebrow>Workflows</Eyebrow>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             {workflow ? "Edit workflow" : "Create workflow"}
           </h1>
           <p className="mt-1 text-[13px] text-muted-foreground">Scheduler + optional script + action.</p>
@@ -390,7 +389,7 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
 
       <ScrollArea className="min-h-0 flex-1 p-3 sm:p-4">
         <div className="mx-auto max-w-4xl pb-12">
-          <Frame crumbs={["workflows", workflow ? workflow.name || "workflow" : "new", "editor"]}>
+          <Frame crumbs={["workflows", workflow ? workflow.name || "workflow" : "new", "Editor"]}>
           {/* Basic */}
           <section className={sectionCls}>
             <RuleSectionHeader title="Basic information" />

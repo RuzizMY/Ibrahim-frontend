@@ -402,7 +402,7 @@ export default function ApiRequestPage() {
   return (
     <div className="flex h-full flex-col overflow-hidden">
       <DiscoverFrame
-        crumbs={showPicker ? ["api", "request"] : ["api", "request", active?.name ?? ""]}
+        crumbs={showPicker ? ["api", "Request"] : ["api", "request", active?.name ?? ""]}
         right={
           showPicker ? undefined : (
             <>

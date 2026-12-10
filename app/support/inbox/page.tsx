@@ -100,7 +100,6 @@ export default function SupportInboxPage() {
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <SupportHeader
-        eyebrow="support · inbox"
         title="Inbox"
         description="Open cases across every channel."
         actions={
@@ -120,7 +119,7 @@ export default function SupportInboxPage() {
       <CaseSearchBar query={query} />
 
       <Frame
-        crumbs={[slug, "support", "inbox"]}
+        crumbs={[slug, "support", "Inbox"]}
         right={
           <div className="flex items-center gap-3">
             {view !== "calendar" && (

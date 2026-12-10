@@ -26,7 +26,6 @@ import {
 } from "@/components/ui/table";
 import {
   EmptyState,
-  Eyebrow,
   FilterChips,
   Frame,
   KpiRow,
@@ -97,10 +96,9 @@ export default function CloudflarePage() {
     return (
       <div className="space-y-3 p-3 sm:p-4">
         <div className="pb-3">
-          <Eyebrow>edge · cloudflare</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Cloudflare</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Cloudflare</h1>
         </div>
-        <Frame crumbs={[workspaceSlug, "cloudflare"]}>
+        <Frame crumbs={[workspaceSlug, "Cloudflare"]}>
           <EmptyState
             icon={<CloudflareMark className="size-8" />}
             title="No Cloudflare account connected"
@@ -132,11 +130,7 @@ export default function CloudflarePage() {
       {/* ── Header ── */}
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
-          <Eyebrow>
-            <CloudflareMark className="size-3.5" />
-            edge · cloudflare
-          </Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Cloudflare</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Cloudflare</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             {active?.name ?? "—"}
             {caps.data?.accountName ? ` · ${caps.data.accountName}` : ""}
@@ -208,7 +202,7 @@ export default function CloudflarePage() {
 
       {/* ── Zones ── */}
       <Frame
-        crumbs={[workspaceSlug, "cloudflare", "zones"]}
+        crumbs={[workspaceSlug, "cloudflare", "Zones"]}
         description="Domains on this account. Open one for DNS, cache, firewall and traffic."
         right={
           zones.data ? (
@@ -325,7 +319,7 @@ export default function CloudflarePage() {
            empty Workers table on an account that runs none teaches nothing. ── */}
       {workerItems.length > 0 && (
         <Frame
-          crumbs={[workspaceSlug, "cloudflare", "workers"]}
+          crumbs={[workspaceSlug, "cloudflare", "Workers"]}
           description="Scripts running at the edge on this account."
           right={<Meta parts={["invocations", "24h"]} />}
         >
@@ -355,7 +349,7 @@ export default function CloudflarePage() {
 
       {/* ── Permissions ── */}
       <Frame
-        crumbs={[workspaceSlug, "cloudflare", "token permissions"]}
+        crumbs={[workspaceSlug, "cloudflare", "Token permissions"]}
         description="What the connected token can and cannot do."
         right={
           <Button

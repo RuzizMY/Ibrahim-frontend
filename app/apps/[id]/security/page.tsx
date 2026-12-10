@@ -34,11 +34,10 @@ export default function AppSecurityPage({ params }: { params: Promise<{ id: stri
   return (
     <AppSection
       appId={id}
-      eyebrow="protect & test · security"
       title="Security"
       description="Build findings in the live release, plus open findings from testing this environment — and which of them affect what is serving."
     >
-      <Frame crumbs={["security", "what affects this release"]}>
+      <Frame crumbs={["security", "What affects this release"]}>
         {affecting.length === 0 ? (
           <p className="text-xs text-muted-foreground">Nothing high or critical affects what is live in this environment.</p>
         ) : (

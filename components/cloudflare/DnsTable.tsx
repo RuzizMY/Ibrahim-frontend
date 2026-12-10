@@ -119,7 +119,7 @@ export function DnsTable({
   return (
     <>
       <Frame
-        crumbs={crumbs ?? ["cloudflare", "dns"]}
+        crumbs={crumbs ?? ["cloudflare", "DNS"]}
         right={
           <>
             {query.data && (

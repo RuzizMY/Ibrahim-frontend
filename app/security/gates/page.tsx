@@ -261,7 +261,6 @@ function Gates() {
   return (
     <div className="p-3 sm:p-4 space-y-4">
       <PageHeader
-        eyebrow="security · automation · release checks"
         title="Release checks"
         description="One yes-or-no answer before you ship: check the app, then compare everything unresolved against your rules. Marking an issue as accepted risk stops it blocking."
         actions={
@@ -278,7 +277,7 @@ function Gates() {
         <CiPanel />
       </AdvancedSection>
 
-      <Frame crumbs={[slug, "security", "release checks"]} bodyClassName="p-0 space-y-0 sm:p-0">
+      <Frame crumbs={[slug, "security", "Release checks"]} bodyClassName="p-0 space-y-0 sm:p-0">
         <FilterChips
           value={filter}
           onChange={setFilter}

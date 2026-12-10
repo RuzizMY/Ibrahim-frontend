@@ -112,7 +112,6 @@ export default function SupportSlaPage() {
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <SupportHeader
-        eyebrow="support · sla"
         title="SLA"
         description="Response and resolution targets stamped onto new cases by priority."
         actions={
@@ -124,7 +123,7 @@ export default function SupportSlaPage() {
       />
 
       <Frame
-        crumbs={[slug, "support", "sla policies"]}
+        crumbs={[slug, "support", "SLA policies"]}
         right={<Meta parts={[policies.isLoading ? null : `${items.length} policies`, "resp / resolve"]} />}
       >
         <p className="text-[13px] text-muted-foreground">

@@ -557,7 +557,7 @@ export function WidgetsPanel() {
 
   return (
     <Frame
-      crumbs={[slug, "support", "widgets"]}
+      crumbs={[slug, "support", "Widgets"]}
       right={
         <Button size="sm" variant="outline" onClick={() => setEditing("new")}>
           <Plus className="size-4" />

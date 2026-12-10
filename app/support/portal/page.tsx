@@ -99,7 +99,6 @@ export default function SupportPortalSettingsPage() {
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <SupportHeader
-        eyebrow="support · portal"
         title="Customer portal"
         description="Where customers track their own cases. They see the conversation, the status and the resolution — never internal notes, evidence, telemetry or AI analysis."
         actions={
@@ -121,7 +120,7 @@ export default function SupportPortalSettingsPage() {
           <div className="grid gap-3 lg:grid-cols-3">
             <Frame
               className="lg:col-span-2"
-              crumbs={[slug, "support", "portal"]}
+              crumbs={[slug, "support", "Portal"]}
               right={dirty ? <StatusPill status="warn">unsaved</StatusPill> : undefined}
             >
               <Panel title="Availability" meta="single-use emailed link">

@@ -103,7 +103,7 @@ export function RelationsEditor({ appId }: { appId: string }) {
 
   return (
     <div className="space-y-3">
-      <Frame crumbs={[app?.slug ?? "application", "relationships"]} right={<Meta parts={["by stable id, never by name"]} />}>
+      <Frame crumbs={[app?.slug ?? "application", "Relationships"]} right={<Meta parts={["by stable id, never by name"]} />}>
         <QueryState
           isLoading={query.isLoading}
           isError={query.isError}
@@ -165,7 +165,7 @@ function AddRelation({ appId, environments }: { appId: string; environments: { i
     );
 
   return (
-    <Frame crumbs={["add a relationship"]} right={<Meta parts={["for what no row says — a database, a third-party API"]} />}>
+    <Frame crumbs={["Add a relationship"]} right={<Meta parts={["for what no row says — a database, a third-party API"]} />}>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         <Select value={kind} onValueChange={(v) => v && setKind(v as RelationKind)}>
           <SelectTrigger className="w-full" aria-label="Relationship">

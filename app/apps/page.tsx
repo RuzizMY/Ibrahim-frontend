@@ -20,7 +20,6 @@ import {
 } from "@/components/ui/dialog";
 import { QueryState } from "@/components/api/QueryState";
 import {
-  Eyebrow,
   LedgerCard,
   LedgerClear,
   LedgerFilters,
@@ -99,8 +98,7 @@ export default function ApplicationsPage() {
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Eyebrow>delivery · applications</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">My Apps</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">My Apps</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Everything you run — source, builds, environments and deployments in one place.
           </p>

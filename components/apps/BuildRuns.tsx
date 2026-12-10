@@ -405,7 +405,7 @@ export function BuildRuns({
 
   return (
     <Frame
-      crumbs={[workspace?.slug ?? "workspace", "pipeline", "builds"]}
+      crumbs={[workspace?.slug ?? "workspace", "pipeline", "Builds"]}
       right={runs.length > 0 ? <Meta parts={[`${runs.length} runs`, status === "all" ? "all statuses" : status]} /> : undefined}
       bodyClassName="space-y-0 p-0 sm:p-0"
     >

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Eyebrow, Frame, Panel, StatusPill } from "@/components/ops";
+import { Frame, Panel, StatusPill } from "@/components/ops";
 import {
   Select,
   SelectContent,
@@ -128,8 +128,7 @@ export default function ApiEnvironmentsPage() {
 
         {/* Header */}
         <div>
-          <Eyebrow>api · variables</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Environments & Variables</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Environments & Variables</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Reference any variable as <code className="rounded bg-elev-3 px-1 font-mono text-[11px] text-foreground">{"{{key}}"}</code> in a request.
             Precedence: <span className="text-foreground">environment</span> › <span className="text-foreground">collection</span> › <span className="text-foreground">global</span>.
@@ -138,7 +137,7 @@ export default function ApiEnvironmentsPage() {
 
         {/* Active environment */}
         <Frame
-          crumbs={[ws, "api", "environments"]}
+          crumbs={[ws, "api", "Environments"]}
           right={<span className="text-[11px] text-fg-subtle">One is active at a time</span>}
         >
           <p className="text-[13px] text-muted-foreground">Named sets of variables (e.g. Local, Staging, Production).</p>
@@ -204,7 +203,7 @@ export default function ApiEnvironmentsPage() {
 
         {/* Collection variables */}
         <Frame
-          crumbs={[ws, "api", "collection variables"]}
+          crumbs={[ws, "api", "Collection variables"]}
           right={<span className="hidden text-[11px] text-fg-subtle sm:inline">Override globals · lose to the active environment</span>}
         >
           <p className="text-[13px] text-muted-foreground">Scoped to one collection.</p>
@@ -224,7 +223,7 @@ export default function ApiEnvironmentsPage() {
         </Frame>
 
         {/* Globals */}
-        <Frame crumbs={[ws, "api", "global variables"]}>
+        <Frame crumbs={[ws, "api", "Global variables"]}>
           <p className="text-[13px] text-muted-foreground">Available in every request across all collections.</p>
           <VarTable vars={globals} onChange={setGlobals} />
         </Frame>

@@ -25,7 +25,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { EmptyState, Eyebrow, FilterChips, Frame, KpiRow, KpiTile, Meta, Notice, Panel, Pill } from "@/components/ops";
+import { EmptyState, FilterChips, Frame, KpiRow, KpiTile, Meta, Notice, Panel, Pill } from "@/components/ops";
 import { CopyBlock } from "@/components/telemetry/CopyBlock";
 import { QueryState } from "@/components/api/QueryState";
 import { AppTabs } from "@/components/apps/AppTabs";
@@ -107,8 +107,7 @@ export default function ApplicationMetricsPage({ params }: { params: Promise<{ i
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Eyebrow>{appQuery.data?.name ?? "application"} · metrics</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Metrics</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Metrics</h1>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {environments.length > 0 && (
@@ -188,7 +187,7 @@ export default function ApplicationMetricsPage({ params }: { params: Promise<{ i
             {metrics.usageGap && metrics.usageGap.reason !== "not_cluster" && <UsageGapNotice gap={metrics.usageGap} />}
 
             <Frame
-              crumbs={[workspace?.slug ?? "workspace", "apps", appQuery.data?.name ?? "application", "metrics"]}
+              crumbs={[workspace?.slug ?? "workspace", "apps", appQuery.data?.name ?? "application", "Metrics"]}
               right={<Meta parts={[metrics.environment.name, `last ${range}`]} />}
               bodyClassName="space-y-0 p-0 sm:p-0"
             >

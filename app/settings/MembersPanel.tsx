@@ -136,7 +136,7 @@ function InviteForm({ workspaceId, actorRole }: { workspaceId: string; actorRole
   };
 
   return (
-    <Frame crumbs={["workspace", "settings", "members", "add"]} bodyClassName="space-y-4">
+    <Frame crumbs={["workspace", "settings", "members", "Add a member"]} bodyClassName="space-y-4">
       <div>
         <p className="flex items-center gap-2 text-xs font-medium text-foreground">
           <Plus className="size-4 text-fg-subtle" />
@@ -431,7 +431,7 @@ export function MembersPanel() {
       )}
 
       <Frame
-        crumbs={["workspace", "settings", "members"]}
+        crumbs={["workspace", "settings", "Members"]}
         right={
           members.length > 0 ? (
             <span className="tabular-nums text-[11px] text-fg-subtle">

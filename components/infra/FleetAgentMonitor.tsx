@@ -94,7 +94,7 @@ export function FleetAgentMonitor() {
     <div className="grid gap-3 lg:grid-cols-3">
       <Frame
         className="lg:col-span-2"
-        crumbs={[workspace?.slug ?? "workspace", "fleet", focus?.name ?? "fleet agent monitor"]}
+        crumbs={[workspace?.slug ?? "workspace", "fleet", focus?.name ?? "Fleet agent monitor"]}
         right={
           <>
             <Select

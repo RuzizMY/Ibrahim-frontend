@@ -13,7 +13,7 @@ import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { Boxes, Cloud, Globe, History, Loader2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Eyebrow, Frame, Meta, Notice, StatusDot, StatusPill, Widget, type Status } from "@/components/ops";
+import { Frame, Meta, Notice, StatusDot, StatusPill, Widget, type Status } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
@@ -57,7 +57,7 @@ export function AppDecision({ appId, appName }: { appId: string; appName: string
       {o && (
         <div className="space-y-3">
           <Frame
-            crumbs={[appName, o.environmentName ?? "environment", "now"]}
+            crumbs={[appName, `${o.environmentName ?? "Environment"} now`]}
             right={<Meta parts={[`refreshed ${relativeTime(o.generatedAt)}`]} />}
           >
             <div className="space-y-3 rounded-lg border border-border bg-card p-4 surface-highlight">

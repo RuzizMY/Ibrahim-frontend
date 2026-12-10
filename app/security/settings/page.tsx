@@ -216,19 +216,18 @@ export default function SecuritySettingsPage() {
   return (
     <div className="p-3 sm:p-4 space-y-4">
       <PageHeader
-        eyebrow="security · advanced · settings"
         title="Settings"
         description="How this workspace runs security checks: which external engines are enabled, and whether a live check may reach production."
       />
 
       {!canApprove && <Notice tone="info">These settings are read-only for your role. An admin enables engines and changes the production switch.</Notice>}
 
-      <Frame crumbs={[slug, "security", "settings", "production safety"]}>
+      <Frame crumbs={[slug, "security", "settings", "Production safety"]}>
         <ProductionSwitch />
       </Frame>
 
       <Frame
-        crumbs={[slug, "security", "settings", "security engines"]}
+        crumbs={[slug, "security", "settings", "Security engines"]}
         bodyClassName="space-y-3"
         right={<FlaskConical className="size-4 text-fg-subtle" />}
       >

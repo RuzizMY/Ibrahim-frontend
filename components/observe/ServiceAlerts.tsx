@@ -204,7 +204,7 @@ export function ServiceAlerts({ service }: { service: MonitoredService }) {
       {/* ── Open alerts ── */}
       {openAlerts.length > 0 && (
         <Frame
-          crumbs={[service.name, "alerts", "open"]}
+          crumbs={[service.name, "alerts", "Open alerts"]}
           right={<StatusPill status="error">{openAlerts.length} open</StatusPill>}
         >
           <ul className="-mx-1">
@@ -260,7 +260,7 @@ export function ServiceAlerts({ service }: { service: MonitoredService }) {
 
       {/* ── Rules ── */}
       <Frame
-        crumbs={[service.name, "alert rules"]}
+        crumbs={[service.name, "Alert rules"]}
         right={
           <>
             <Meta parts={[`${rules.length} rule${rules.length === 1 ? "" : "s"}`]} />
@@ -426,7 +426,7 @@ export function ServiceAlerts({ service }: { service: MonitoredService }) {
       {/* ── History ── */}
       {serviceAlerts.length > 0 && (
         <Frame
-          crumbs={[service.name, "alert history"]}
+          crumbs={[service.name, "Alert history"]}
           right={
             <Link href="/alerts" className="text-[11px] text-primary hover:underline">
               All alerts

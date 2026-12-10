@@ -82,7 +82,6 @@ export default function LoadTestingPage() {
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <PageHeader
-        eyebrow="monitoring · load testing"
         title="Can your app handle busy traffic?"
         description="Simulate visitors before a launch, promotion or release — without affecting real customers."
         actions={
@@ -160,7 +159,7 @@ export default function LoadTestingPage() {
 
       {items.length > 0 && (
         <Frame
-          crumbs={[slug, "load testing", "recent results"]}
+          crumbs={[slug, "load testing", "Recent results"]}
           right={
             <Link href="/performance/runs" className="text-fg-subtle hover:text-foreground">
               All results

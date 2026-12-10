@@ -119,7 +119,7 @@ export function NodePools({
   return (
     <>
       <Frame
-        crumbs={[...crumbs, "node pools"]}
+        crumbs={[...crumbs, "Node pools"]}
         right={
           <span className="flex items-center gap-2">
             <Meta
@@ -464,7 +464,7 @@ function UpgradeReadiness({ view, crumbs }: { view: NonNullable<ReturnType<typeo
 
   return (
     <Frame
-      crumbs={[...crumbs, "upgrade readiness"]}
+      crumbs={[...crumbs, "Upgrade readiness"]}
       right={
         <span className="flex items-center gap-2 text-xs text-muted-foreground">
           <StatusDot status={verdict.tone} />

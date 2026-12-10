@@ -28,7 +28,7 @@ export function AppPowerCard({
   environments: AppEnvironment[];
 }) {
   return (
-    <Frame crumbs={[appName, "settings", "power"]} bodyClassName="space-y-3">
+    <Frame crumbs={[appName, "settings", "Power"]} bodyClassName="space-y-3">
       <div>
         <p className="flex items-center gap-2 text-xs font-medium text-foreground">
           <Power className="size-4 shrink-0 text-fg-subtle" />

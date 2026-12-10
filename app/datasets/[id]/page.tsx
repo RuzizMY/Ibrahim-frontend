@@ -25,7 +25,6 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   EmptyState,
-  Eyebrow,
   FilterChips,
   Frame,
   KpiRow,
@@ -281,12 +280,7 @@ export default function DatasetDetailPage() {
           <>
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="min-w-0">
-                <Eyebrow>
-                  <Link href="/datasets" className="hover:underline">
-                    analytics · datasets
-                  </Link>
-                </Eyebrow>
-                <div className="mt-1.5 flex items-center gap-2">
+                <div className="flex items-center gap-2">
                   <h1 className="min-w-0 truncate text-2xl font-semibold tracking-tight">{dataset.label}</h1>
                   <Pill className="px-2 text-[11px]">v1</Pill>
                 </div>
@@ -358,7 +352,7 @@ export default function DatasetDetailPage() {
             </KpiRow>
 
             <Frame
-              crumbs={[workspace?.slug ?? "workspace", "datasets", dataset.label, tab]}
+              crumbs={[workspace?.slug ?? "workspace", "datasets", dataset.label, tab.charAt(0).toUpperCase() + tab.slice(1)]}
               right={<Meta parts={[`${dataset.fields.length} fields`, dataset.cache ? `${dataset.cache.ttlSeconds}s cache` : "live"]} />}
               bodyClassName="space-y-0 p-0 sm:p-0"
             >

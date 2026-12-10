@@ -11,7 +11,7 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { CircleStop, HelpCircle, Loader2, Rocket, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Eyebrow, Frame, Meta, StatusPill, statusTone } from "@/components/ops";
+import { Frame, Meta, StatusPill, statusTone } from "@/components/ops";
 import {
   Dialog,
   DialogContent,
@@ -78,8 +78,7 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Eyebrow>{app?.name ?? "application"} · deployments</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Deployments</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Deployments</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">Every attempt, and what to roll back to.</p>
         </div>
         <div className="flex items-center gap-2">
@@ -109,7 +108,7 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
       )}
 
       <Frame
-        crumbs={[workspace?.slug ?? "workspace", "apps", app?.name ?? "application", "timeline"]}
+        crumbs={[workspace?.slug ?? "workspace", "apps", app?.name ?? "application", "Timeline"]}
         right={<Meta parts={["recent attempts", "newest first"]} />}
       >
         <QueryState
@@ -123,7 +122,7 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
       </Frame>
 
       <Frame
-        crumbs={[workspace?.slug ?? "workspace", "apps", app?.name ?? "application", "versions"]}
+        crumbs={[workspace?.slug ?? "workspace", "apps", app?.name ?? "application", "Versions"]}
         right={deployments.length > 0 ? <Meta parts={[`${deployments.length} deployments`]} /> : undefined}
         bodyClassName="space-y-0 p-0 sm:p-0"
       >

@@ -136,7 +136,7 @@ export function CachePanel({
   };
 
   return (
-    <Frame crumbs={crumbs ?? ["cloudflare", "cache & settings"]}>
+    <Frame crumbs={crumbs ?? ["cloudflare", "Cache & settings"]}>
       <PurgeCard accountId={accountId} zoneId={zoneId} />
 
       <QueryState

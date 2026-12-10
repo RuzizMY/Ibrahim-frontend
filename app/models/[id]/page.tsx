@@ -21,7 +21,6 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   EmptyState,
-  Eyebrow,
   FilterChips,
   Frame,
   KpiRow,
@@ -146,7 +145,6 @@ export default function ModelDetailPage() {
           <div className="space-y-6">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <Eyebrow>ml · model</Eyebrow>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2">
                   <h1 className="text-2xl font-semibold tracking-tight">{model.name}</h1>
                   <StatusPill status={model.registry?.stage ? stageTone(model.registry.stage) : "neutral"}>
@@ -199,7 +197,7 @@ export default function ModelDetailPage() {
             </KpiRow>
 
             <Frame
-              crumbs={[workspace?.slug ?? "workspace", "models", model.name, tab]}
+              crumbs={[workspace?.slug ?? "workspace", "models", model.name, tab.charAt(0).toUpperCase() + tab.slice(1)]}
               bodyClassName="p-0 sm:p-0 space-y-0"
             >
               <FilterChips options={TABS} value={tab} onChange={setTab} className="flex-wrap" />

@@ -576,7 +576,7 @@ export function TrafficPaths({
 
   return (
     <Frame
-      crumbs={[...crumbs, "traffic"]}
+      crumbs={[...crumbs, "Traffic"]}
       right={
         <Meta
           parts={[

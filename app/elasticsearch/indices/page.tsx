@@ -10,7 +10,6 @@ import { QueryState } from "@/components/api/QueryState";
 import { useLayoutStore } from "@/lib/store";
 import { useWorkspaceSlug } from "@/lib/auth-store";
 import {
-  Eyebrow,
   Frame,
   KpiRow,
   KpiTile,
@@ -84,8 +83,7 @@ export default function IndicesPage() {
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="pb-3">
-        <Eyebrow>data · elasticsearch</Eyebrow>
-        <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Indices</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Indices</h1>
         <p className="mt-1 text-[13px] text-muted-foreground">Manage and monitor Elasticsearch indices.</p>
       </div>
 
@@ -99,7 +97,7 @@ export default function IndicesPage() {
       )}
 
       <Frame
-        crumbs={[workspaceSlug, "elasticsearch", sourceName || "no source", "indices"]}
+        crumbs={[workspaceSlug, "elasticsearch", sourceName || "no source", "Indices"]}
         right={
           selectedSource && indices.length > 0 ? (
             <Meta parts={[`${filteredIndices.length} of ${indices.length}`]} />

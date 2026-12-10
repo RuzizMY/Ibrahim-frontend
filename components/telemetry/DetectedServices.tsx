@@ -127,7 +127,7 @@ export function DetectedServices() {
 
   return (
     <Frame
-      crumbs={["observability", "detected services"]}
+      crumbs={["observability", "Detected services"]}
       right={
         <>
           <Meta parts={[`${items.length} unmonitored`]} />

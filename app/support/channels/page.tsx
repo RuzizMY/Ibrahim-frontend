@@ -354,7 +354,6 @@ export default function SupportChannelsPage() {
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <SupportHeader
-        eyebrow="support · channels"
         title="Channels"
         description="Doors a support case can come through. Every channel lands in the same inbox."
         actions={
@@ -366,7 +365,7 @@ export default function SupportChannelsPage() {
       />
 
       <Frame
-        crumbs={[slug, "support", "channels"]}
+        crumbs={[slug, "support", "Channels"]}
         right={<Meta parts={[channelsQuery.data ? `${channelItems.length} connected` : null]} />}
       >
         <QueryState
@@ -393,7 +392,7 @@ export default function SupportChannelsPage() {
       </Frame>
 
       <Frame
-        crumbs={[slug, "support", "browser sdk"]}
+        crumbs={[slug, "support", "Browser SDK"]}
         right={<StatusPill status="ok">available</StatusPill>}
       >
         <p className="flex items-center gap-2 text-[13px] font-medium text-foreground">
@@ -458,7 +457,7 @@ export default function SupportChannelsPage() {
       <WidgetsPanel />
 
       <Frame
-        crumbs={[slug, "support", "rest api"]}
+        crumbs={[slug, "support", "REST API"]}
         right={<StatusPill status="ok">available</StatusPill>}
       >
         <p className="flex items-center gap-2 text-[13px] font-medium text-foreground">

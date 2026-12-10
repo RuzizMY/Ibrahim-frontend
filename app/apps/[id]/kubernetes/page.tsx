@@ -28,7 +28,6 @@ export default function AppKubernetesPage({ params }: { params: Promise<{ id: st
   return (
     <AppSection
       appId={id}
-      eyebrow="runtime · kubernetes"
       title="Kubernetes"
       description="The cluster, namespace and Deployment this environment runs as — pods, restarts, traffic and owner, without searching the cluster for it."
     >

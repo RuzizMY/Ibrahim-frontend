@@ -24,7 +24,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   EmptyState,
-  Eyebrow,
   FilterChips,
   Frame,
   KpiRow,
@@ -304,8 +303,7 @@ export default function ObjectStoragePage() {
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Eyebrow>analytics · object storage</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Object Storage</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Object Storage</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Browse S3-compatible buckets, inspect files, and turn tabular objects into datasets.
           </p>

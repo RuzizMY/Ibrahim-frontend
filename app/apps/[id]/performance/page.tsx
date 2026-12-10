@@ -32,12 +32,11 @@ export default function AppPerformancePage({ params }: { params: Promise<{ id: s
   return (
     <AppSection
       appId={id}
-      eyebrow="protect & test · performance"
       title="Performance"
       description="Load tests that put load on this application, their latest results against the baseline, and the release each one exercised."
     >
       {(latest || nudge) && (
-        <Frame crumbs={["performance", "latest"]}>
+        <Frame crumbs={["performance", "Latest"]}>
           {latest && (
             <Evidence link={latest.link} ctx={ctx} className="block text-xs text-foreground">
               {latest.detail}

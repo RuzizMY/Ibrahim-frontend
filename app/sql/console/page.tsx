@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { EmptyState, Eyebrow, StatusDot, StatusPill, type Status } from "@/components/ops";
+import { EmptyState, StatusDot, StatusPill, type Status } from "@/components/ops";
 import { DiscoverFrame } from "@/components/query/DiscoverFrame";
 import { SplitHandle, useVerticalSplit } from "@/components/query/VerticalSplit";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -872,8 +872,7 @@ export default function SqlConsolePage() {
       {/* Header: title + data source picker */}
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-3 px-4 pt-4">
         <div className="min-w-0">
-          <Eyebrow>data · {engine}</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Query Labs</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Query Labs</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Query any connection — SQL, Elasticsearch, MongoDB or a Google Sheet — and keep the SQL worth keeping.
           </p>
@@ -918,7 +917,7 @@ export default function SqlConsolePage() {
       </div>
 
       <DiscoverFrame
-        crumbs={[engine, activeSource?.name ?? "no connection", "console"]}
+        crumbs={[engine, activeSource?.name ?? "no connection", "Console"]}
         right={
           <span className="hidden text-[11px] text-fg-subtle md:inline">
             <kbd className="rounded border border-border bg-elev-2 px-1 py-px text-[11px]">

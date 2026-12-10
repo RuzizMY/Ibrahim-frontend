@@ -24,7 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { QueryState } from "@/components/api/QueryState";
-import { Eyebrow, Frame, Meta, Panel, Pill, StatusDot, StatusPill, type Status } from "@/components/ops";
+import { Frame, Meta, Panel, Pill, StatusDot, StatusPill, type Status } from "@/components/ops";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
@@ -262,11 +262,9 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
               </Link>
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div className="min-w-0">
-                  <Eyebrow>
-                    support · <span className="tabular-nums">{c.key}</span>
-                  </Eyebrow>
-                  <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">{c.title}</h1>
+                  <h1 className="text-2xl font-semibold tracking-tight">{c.title}</h1>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                    <Pill className="h-5 px-2 py-0 text-[11px] tabular-nums">{c.key}</Pill>
                     <CaseStatusBadge status={c.status} />
                     <Pill className="h-5 px-2 py-0 text-[11px]">{TYPE_LABEL[c.type]}</Pill>
                     <SeverityBadge severity={c.severity} />
@@ -343,7 +341,7 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
               {/* left column — conversation + timeline */}
               <div className="min-w-0 space-y-3 lg:col-span-2">
                 <Frame
-                  crumbs={[slug, "support", c.key, "conversation"]}
+                  crumbs={[slug, "support", c.key, "Conversation"]}
                   right={
                     <Meta
                       parts={[
@@ -502,7 +500,7 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
                 <CaseTechnicalPanel caseId={id} />
 
                 <Frame
-                  crumbs={[slug, "support", c.key, "timeline"]}
+                  crumbs={[slug, "support", c.key, "Timeline"]}
                   right={<Clock className="size-3.5 text-fg-subtle" />}
                 >
                     <QueryState

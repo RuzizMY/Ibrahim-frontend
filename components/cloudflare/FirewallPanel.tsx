@@ -139,11 +139,11 @@ export function FirewallPanel({
 
   const phases = query.data?.phases ?? [];
   const phase = phases.find((p) => p.phase === phaseId);
-  const base = crumbs ?? ["cloudflare", "firewall"];
+  const base = crumbs ?? ["cloudflare", "Firewall"];
 
   return (
     <div className="space-y-3">
-      <Frame crumbs={[...base, phase?.label.toLowerCase() ?? "rules"]}>
+      <Frame crumbs={[...base, phase?.label.toLowerCase() ?? "Rules"]}>
         <QueryState
           isLoading={query.isLoading}
           isError={query.isError}
@@ -184,7 +184,7 @@ export function FirewallPanel({
         </QueryState>
       </Frame>
 
-      <AccessRulesCard accountId={accountId} zoneId={zoneId} crumbs={[...base, "ip access rules"]} />
+      <AccessRulesCard accountId={accountId} zoneId={zoneId} crumbs={[...base, "IP access rules"]} />
     </div>
   );
 }

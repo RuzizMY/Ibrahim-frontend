@@ -54,7 +54,7 @@ export function FleetTokens() {
   return (
     <>
       <Frame
-        crumbs={["fleet", "enrollment tokens"]}
+        crumbs={["fleet", "Enrollment tokens"]}
         right={<Meta parts={[`${items.length} token${items.length === 1 ? "" : "s"}`]} />}
       >
         <p className="text-[13px] text-muted-foreground">

@@ -143,7 +143,6 @@ export default function SupportSettingsPage() {
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <SupportHeader
-        eyebrow="support · settings"
         title="Support settings"
         description="Retention windows and inbound webhook policy for this workspace."
         actions={
@@ -162,7 +161,7 @@ export default function SupportSettingsPage() {
         onRetry={() => settingsQuery.refetch()}
       >
         {settings && (
-          <Frame crumbs={[slug, "support", "settings"]} right={dirty ? <StatusPill status="warn">unsaved</StatusPill> : undefined}>
+          <Frame crumbs={[slug, "support", "Settings"]} right={dirty ? <StatusPill status="warn">unsaved</StatusPill> : undefined}>
             <div className="grid gap-3 lg:grid-cols-2">
               <Panel title="Data retention" icon={<Trash2 />}>
                 <div className="space-y-5">

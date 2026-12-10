@@ -18,7 +18,6 @@ import { useDataSource } from "@/hooks/api/useDataSources";
 import { useLayoutStore } from "@/lib/store";
 import { useWorkspaceSlug } from "@/lib/auth-store";
 import {
-  Eyebrow,
   Frame,
   KpiRow,
   KpiTile,
@@ -167,7 +166,6 @@ export default function EsConnectionOverviewPage() {
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
-          <Eyebrow>data · elasticsearch</Eyebrow>
           <div className="mt-1.5 flex items-center gap-2.5">
             <h1 className="truncate text-2xl font-semibold tracking-tight">{source?.name ?? "Connection"}</h1>
             <StatusPill status={connectionTone}>{source?.status ?? "unknown"}</StatusPill>
@@ -244,7 +242,7 @@ export default function EsConnectionOverviewPage() {
 
       {/* Index inventory */}
       <Frame
-        crumbs={[workspaceSlug, "elasticsearch", source?.name ?? sourceId, "indices"]}
+        crumbs={[workspaceSlug, "elasticsearch", source?.name ?? sourceId, "Indices"]}
         right={indices.length > 0 ? <Meta parts={[`${filtered.length} of ${indices.length}`]} /> : undefined}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">

@@ -92,7 +92,7 @@ export default function RumOverviewPage({ params }: { params: Promise<{ id: stri
       {q.isError ? (
         <RumReadError error={q.error} onRetry={() => q.refetch()} />
       ) : empty ? (
-        <Frame crumbs={["real users", "overview"]}>
+        <Frame crumbs={["real users", "Overview"]}>
           <RumEmpty appId={id} />
         </Frame>
       ) : (

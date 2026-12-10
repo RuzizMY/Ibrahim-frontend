@@ -4,7 +4,6 @@ import Link from "next/link";
 import { Container, Cpu, Workflow } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
-  Eyebrow,
   Frame,
   GlowCard,
   KpiRow,
@@ -39,8 +38,7 @@ export default function TrainingJobsPage() {
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Eyebrow>ml · training</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Training Jobs</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Training Jobs</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Training uses the workflow engine, dataset refs and model registry metadata from the existing control plane.
           </p>
@@ -61,7 +59,7 @@ export default function TrainingJobsPage() {
       </KpiRow>
 
       <Frame
-        crumbs={[slug, "ml", "workflow-backed jobs"]}
+        crumbs={[slug, "ml", "Workflow-backed jobs"]}
         right={<Meta parts={[`${workflows.length} ${workflows.length === 1 ? "job" : "jobs"}`]} />}
       >
         <p className="text-[13px] text-muted-foreground">
@@ -120,7 +118,7 @@ export default function TrainingJobsPage() {
       </Frame>
 
       {models.length > 0 && (
-        <Frame crumbs={[slug, "ml", "model lineage readiness"]}>
+        <Frame crumbs={[slug, "ml", "Model lineage readiness"]}>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {models.slice(0, 6).map((model) => {
               const lineage = modelLineageScore(model);

@@ -40,7 +40,6 @@ export default function SupportOverviewPage() {
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <SupportHeader
-        eyebrow="support · overview"
         title="Support"
         description="Cases, customers and SLA health for this workspace."
         actions={
@@ -84,7 +83,7 @@ export default function SupportOverviewPage() {
       <div className="grid gap-3 lg:grid-cols-3">
         <Frame
           className="lg:col-span-2"
-          crumbs={[slug, "support", "open cases"]}
+          crumbs={[slug, "support", "Open cases"]}
           right={<Meta parts={["newest first", <Link key="inbox" href="/support/inbox" className="hover:text-primary">inbox</Link>]} />}
         >
           <QueryState

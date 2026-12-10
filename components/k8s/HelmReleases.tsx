@@ -82,7 +82,7 @@ export function HelmReleases({
   return (
     <>
       <Frame
-        crumbs={[...crumbs, "helm"]}
+        crumbs={[...crumbs, "Helm"]}
         right={
           <span className="flex items-center gap-2">
             <Meta parts={[`${items.length} release${items.length === 1 ? "" : "s"}`, "read from the cluster"]} />

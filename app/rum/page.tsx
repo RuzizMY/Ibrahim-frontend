@@ -75,7 +75,6 @@ export default function RumWorkspacePage() {
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <PageHeader
-        eyebrow="Monitoring"
         title="Real users"
         description="What people experienced in their browsers, per application — measured by rum.js. Open an application for its sessions, pages, errors and replays."
         actions={

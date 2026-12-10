@@ -89,7 +89,7 @@ export default function ApplicationDomainsPage({ params }: { params: Promise<{ i
       />
 
       <Frame
-        crumbs={[appQuery.data?.name ?? "application", "routes"]}
+        crumbs={[appQuery.data?.name ?? "application", "Routes"]}
         right={
           items.length > 0 ? (
             <span className="tabular-nums text-[11px] text-fg-subtle">
@@ -192,7 +192,7 @@ function AddRouteCard({
   };
 
   return (
-    <Frame crumbs={[appName, "routes", "add"]}>
+    <Frame crumbs={[appName, "routes", "Add a route"]}>
       <div>
         <p className="text-xs font-medium text-foreground">Add a route</p>
         <p className="mt-0.5 text-[13px] text-muted-foreground">

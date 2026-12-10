@@ -16,7 +16,7 @@ export function PickCluster({ crumbs, purpose }: { crumbs: string[]; purpose: st
   const setCluster = useK8sScope((s) => s.setCluster);
   const items = clusters.data?.items ?? [];
   return (
-    <Frame crumbs={[...crumbs, "pick a cluster"]}>
+    <Frame crumbs={[...crumbs, "Pick a cluster"]}>
       <p className="text-[13px] text-muted-foreground">
         {purpose} Pick the cluster to look at — it stays picked on every Kubernetes screen until you change it in the scope
         bar.

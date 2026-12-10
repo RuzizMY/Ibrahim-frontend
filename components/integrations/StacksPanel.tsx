@@ -1143,7 +1143,7 @@ export function StacksPanel({ crumbs, search }: { crumbs: string[]; search: stri
 
       {installs.length > 0 && (
         <Frame
-          crumbs={[...crumbs, "installed"]}
+          crumbs={[...crumbs, "Installed"]}
           description="Stacks running now, and where."
           right={<Meta parts={[`${installs.length} installed`]} />}
         >

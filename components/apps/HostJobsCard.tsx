@@ -35,7 +35,7 @@ export function HostJobsCard({ projectId, appName }: { projectId: string; appNam
   if (jobs.length === 0) return null;
 
   return (
-    <Frame crumbs={[appName, "settings", "your hosts"]} bodyClassName="space-y-3">
+    <Frame crumbs={[appName, "settings", "Your hosts"]} bodyClassName="space-y-3">
       <div>
         <p className="flex items-center gap-2 text-xs font-medium text-foreground">
           <Cpu className="size-4 text-fg-subtle" /> Jobs on your hosts

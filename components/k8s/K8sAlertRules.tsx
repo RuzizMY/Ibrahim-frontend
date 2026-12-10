@@ -57,7 +57,7 @@ export function K8sAlertRules({ clusters }: { clusters: Cluster[] }) {
 
   return (
     <Frame
-      crumbs={[workspaceSlug, "kubernetes", "alert rules"]}
+      crumbs={[workspaceSlug, "kubernetes", "Alert rules"]}
       right={
         <>
           <Meta parts={[`${k8sRules.length} rule${k8sRules.length === 1 ? "" : "s"}`]} />

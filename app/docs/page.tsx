@@ -9,9 +9,9 @@ import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Button } from "@/components/ui/button";
-import { BookMarked, ChevronDown, Search } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Eyebrow, Pill, StatusPill } from "@/components/ops";
+import { Pill, StatusPill } from "@/components/ops";
 import { cn } from "@/lib/utils";
 import { API_BASE } from "@/lib/api/config";
 import {
@@ -738,10 +738,7 @@ export default function DocsPage() {
     )}
     <div className="p-3 sm:p-4">
       <div className="mx-auto mb-8 max-w-6xl">
-        <Eyebrow>
-          <BookMarked className="size-3.5" /> Docs
-        </Eyebrow>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">Documentation</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Documentation</h1>
         <p className="mt-1 text-[13px] text-muted-foreground">
           Every topic a new user needs — set up, ship, observe and automate — on one page.
         </p>

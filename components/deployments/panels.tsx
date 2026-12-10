@@ -777,7 +777,7 @@ export function TargetsTab() {
   return (
     <div className="space-y-4">
       <Frame
-        crumbs={[workspace, "settings", "deploy targets"]}
+        crumbs={[workspace, "settings", "Deploy targets"]}
         right={
           <>
             {targets.length > 0 && (

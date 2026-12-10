@@ -113,7 +113,7 @@ export function ClusterSetupPanel({
   return (
     <>
       <Frame
-        crumbs={crumbs ?? ["cluster", "setup"]}
+        crumbs={crumbs ?? ["cluster", "Setup"]}
         right={
           <div className="flex items-center gap-2">
             {data && <Meta parts={[`${data.summary.ok} of ${data.summary.total} ready`]} />}

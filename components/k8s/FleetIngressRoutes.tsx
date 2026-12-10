@@ -111,7 +111,7 @@ export function FleetIngressRoutes() {
 
   return (
     <Frame
-      crumbs={[workspaceSlug, "kubernetes", "ingress routes"]}
+      crumbs={[workspaceSlug, "kubernetes", "Ingress routes"]}
       right={
         <Meta
           parts={[

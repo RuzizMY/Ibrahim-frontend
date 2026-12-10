@@ -51,7 +51,7 @@ export default function RumErrorsPage({
       {q.isError ? (
         <RumReadError error={q.error} onRetry={() => q.refetch()} />
       ) : !q.isLoading && items.length === 0 ? (
-        <Frame crumbs={["real users", "errors"]}>
+        <Frame crumbs={["real users", "Errors"]}>
           {q.data?.total === 0 ? (
             <EmptyState icon={<Bug />} title="No errors in this range" description={`Nothing thrown in the last ${scope.rangeLabel}.`} />
           ) : (

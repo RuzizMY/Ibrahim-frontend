@@ -14,7 +14,7 @@ import { Boxes, Layers, Search as SearchIcon, X } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { FrameTable, StatusBadge, relTime, useWorkspaceSlug } from "@/components/k8s/shared";
-import { Eyebrow, FilterChips, Frame, Meta } from "@/components/ops";
+import { FilterChips, Frame, Meta } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -97,8 +97,7 @@ function SearchInner() {
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
-          <Eyebrow>platform · kubernetes</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Search</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Search</h1>
           <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
             Every indexed object across every connected cluster. Served from the platform&apos;s resource cache — so
             it is fast and works while a cluster is down, and each row states when it was last seen.
@@ -111,7 +110,7 @@ function SearchInner() {
       </div>
 
       <Frame
-        crumbs={[workspaceSlug, "kubernetes", "search"]}
+        crumbs={[workspaceSlug, "kubernetes", "Search"]}
         right={
           <Button variant="ghost" size="xs" onClick={reset}>
             <X className="size-3" />
@@ -216,7 +215,7 @@ function SearchInner() {
       </Frame>
 
       <Frame
-        crumbs={[workspaceSlug, "kubernetes", "results"]}
+        crumbs={[workspaceSlug, "kubernetes", "Results"]}
         right={<Meta parts={[`${total} match${total === 1 ? "" : "es"}`, "from the index"]} />}
         bodyClassName="p-0 sm:p-0 space-y-0"
       >

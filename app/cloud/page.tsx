@@ -23,7 +23,7 @@ import { ComparePlan } from "@/components/cloud/ComparePlan";
 import { CostEstimate } from "@/components/cloud/CostEstimate";
 import { CloudViewBar } from "@/components/cloud/CloudViews";
 import type { CloudFilter, CloudSavedView } from "@/lib/api/endpoints/cloud";
-import { Eyebrow, Frame, StatusPill, statusTone } from "@/components/ops";
+import { Frame, StatusPill, statusTone } from "@/components/ops";
 import { useWorkspaceSlug } from "@/lib/auth-store";
 
 const TAB_IDS = ["overview", "architecture", "resources", "costs", "compare", "estimate"] as const;
@@ -100,8 +100,7 @@ export default function CloudPage() {
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
-          <Eyebrow>platform · cloud</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Cloud</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Cloud</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Is the platform healthy, what needs attention, what it costs — and what to do next.
           </p>
@@ -163,7 +162,7 @@ export default function CloudPage() {
         {/* The canvas fills a flex parent, so it needs an explicit height here. */}
         <TabsContent value="architecture">
           <Frame
-            crumbs={[workspaceSlug, "cloud", "architecture"]}
+            crumbs={[workspaceSlug, "cloud", "Architecture"]}
             className="flex h-[calc(100dvh-5rem)] min-h-[36rem] flex-col"
             bodyClassName="flex min-h-0 flex-1 flex-col space-y-0 p-0 sm:p-0"
           >

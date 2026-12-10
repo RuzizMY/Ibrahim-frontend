@@ -18,7 +18,7 @@ export default function EventsPage() {
   return (
     <div className="flex h-full flex-col overflow-hidden">
       {/* the explorer in window chrome — workspace / telemetry / events */}
-      <DiscoverFrame crumbs={["telemetry", "events"]}>
+      <DiscoverFrame crumbs={["telemetry", "Events"]}>
         <DiscoverView driver={driver} visible />
       </DiscoverFrame>
     </div>

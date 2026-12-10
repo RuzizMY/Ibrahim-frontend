@@ -161,7 +161,7 @@ function UsageCard() {
     <QueryState isLoading={q.isLoading} isError={q.isError} error={q.error} onRetry={() => q.refetch()}>
       {data && today && (
         <Frame
-          crumbs={["telemetry", "ingest today"]}
+          crumbs={["telemetry", "Ingest today"]}
           right={
             data.enforced ? (
               <StatusPill status="ok">limits enforced</StatusPill>
@@ -331,7 +331,7 @@ function RetentionCard() {
     <QueryState isLoading={q.isLoading} isError={q.isError} error={q.error} onRetry={() => q.refetch()}>
       {data && (
         <Frame
-          crumbs={["telemetry", "retention"]}
+          crumbs={["telemetry", "Retention"]}
           right={data.esVersion ? <Meta parts={[`elasticsearch ${data.esVersion}`]} /> : undefined}
         >
           <p className="text-[13px] text-muted-foreground">
@@ -452,7 +452,7 @@ function StoreCard() {
   if (!data) return null;
   const anyClickHouse = data.signals.some((s) => s.store !== "elasticsearch");
   return (
-    <Frame crumbs={["telemetry", "store"]}>
+    <Frame crumbs={["telemetry", "Store"]}>
       <p className="text-[13px] text-muted-foreground">
         Where each signal is stored and read from. Set by whoever operates this deployment.
       </p>
@@ -604,7 +604,7 @@ function SamplingCard() {
     <QueryState isLoading={q.isLoading} isError={q.isError} error={q.error} onRetry={() => q.refetch()}>
       {q.data && (
         <Frame
-          crumbs={["telemetry", "trace sampling", "apps without an agent"]}
+          crumbs={["telemetry", "trace sampling", "Apps without an agent"]}
           right={
             current === null || current >= 100 ? (
               <StatusPill status="neutral">every trace kept</StatusPill>
@@ -688,7 +688,7 @@ function CardinalityCard() {
     <QueryState isLoading={q.isLoading} isError={q.isError} error={q.error} onRetry={() => q.refetch()}>
       {data && (
         <Frame
-          crumbs={["telemetry", "metric cardinality"]}
+          crumbs={["telemetry", "Metric cardinality"]}
           right={<Meta parts={[`utc ${data.day}`, `${formatCount(data.trackedMetrics)} metrics`]} />}
         >
           <p className="text-[13px] text-muted-foreground">
@@ -869,7 +869,7 @@ function DropRulesCard() {
   return (
     <QueryState isLoading={q.isLoading} isError={q.isError} error={q.error} onRetry={() => q.refetch()}>
       <Frame
-        crumbs={["telemetry", "label drop rules"]}
+        crumbs={["telemetry", "Label drop rules"]}
         right={<Meta parts={[`${rules.length} rule${rules.length === 1 ? "" : "s"}`]} />}
       >
         <p className="text-[13px] text-muted-foreground">

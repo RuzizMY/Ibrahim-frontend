@@ -15,7 +15,7 @@ import { Boxes, Columns3, Loader2 } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { FrameTable, StatusBadge, formatBytes, relTime, useWorkspaceSlug } from "@/components/k8s/shared";
-import { Eyebrow, Frame, Meta, StatusPill } from "@/components/ops";
+import { Frame, Meta, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -101,8 +101,7 @@ function CompareView() {
     <div className="space-y-3 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
-          <Eyebrow>platform · kubernetes</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Compare clusters</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Compare clusters</h1>
           <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
             Side-by-side facts from the health snapshots and resource cache. Rows that differ are marked — that is
             the part worth your attention.
@@ -115,7 +114,7 @@ function CompareView() {
       </div>
 
       <Frame
-        crumbs={[workspaceSlug, "kubernetes", "compare"]}
+        crumbs={[workspaceSlug, "kubernetes", "Compare"]}
         right={<Meta parts={[`${selected.length} selected`, "pick 2 to 8"]} />}
         bodyClassName="p-0 sm:p-0 space-y-0"
       >

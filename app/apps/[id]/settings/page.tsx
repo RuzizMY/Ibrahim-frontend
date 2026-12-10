@@ -194,7 +194,7 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
         onRetry={() => appQuery.refetch()}
       >
         <div className="space-y-6">
-          <Frame crumbs={[app?.name ?? "application", "settings", "identity"]}>
+          <Frame crumbs={[app?.name ?? "application", "settings", "Identity"]}>
             <SectionTitle title="Application">What this thing is called, and what it is for.</SectionTitle>
             <div className="space-y-1.5">
               <Label className={lbl}>Name</Label>
@@ -224,7 +224,7 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
           {app && <AppPowerCard appId={id} appName={app.name} environments={app.environments ?? []} />}
 
           {!projectId ? (
-            <Frame crumbs={[app?.name ?? "application", "settings", "build"]}>
+            <Frame crumbs={[app?.name ?? "application", "settings", "Build"]}>
               <EmptyState
                 icon={<KeyRound />}
                 title="No repository connected"
@@ -235,7 +235,7 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
           ) : (
             <>
               <Frame
-                crumbs={[app?.name ?? "application", "settings", "build"]}
+                crumbs={[app?.name ?? "application", "settings", "Build"]}
                 right={
                   project?.repo ? (
                     <span className="truncate tabular-nums text-[11px] text-fg-subtle">{project.repo}</span>
@@ -424,7 +424,7 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
               </Frame>
 
               {app && (
-                <Frame crumbs={[app.name, "settings", "run"]} bodyClassName="space-y-4">
+                <Frame crumbs={[app.name, "settings", "Run"]} bodyClassName="space-y-4">
                   <SectionTitle title="Run">
                     What starts the application inside its image, and the port it listens on.
                   </SectionTitle>
@@ -434,7 +434,7 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
 
               {/* build secrets live beside the runtime variables now — one list, a
                   Runtime · Build · Both choice per row */}
-              <Frame crumbs={[app?.name ?? "application", "settings", "build secrets"]}>
+              <Frame crumbs={[app?.name ?? "application", "settings", "Build secrets"]}>
                 <SectionTitle title="Build secrets" icon={<KeyRound />}>
                   Edited with the rest of the application&apos;s variables: pick <b>Build</b> or <b>Both</b> on a row.
                 </SectionTitle>
@@ -481,7 +481,7 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
             </AdvancedSection>
           )}
 
-          <Frame crumbs={[app?.name ?? "application", "settings", "danger zone"]} bodyClassName="space-y-5">
+          <Frame crumbs={[app?.name ?? "application", "settings", "Danger zone"]} bodyClassName="space-y-5">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <SectionTitle title="Delete the application" icon={<TriangleAlert className="text-error" />}>
                 Removes this application, its environments and their settings from Ibrahim. What is already

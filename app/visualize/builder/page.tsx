@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { EmptyState, Eyebrow, FilterChips, Frame, Panel, Pill, StatusDot } from "@/components/ops";
+import { EmptyState, FilterChips, Frame, Panel, Pill, StatusDot } from "@/components/ops";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -514,7 +514,6 @@ LIMIT 100;`);
             <ArrowLeft className="size-4" />
           </Button>
           <div className="min-w-0">
-            <Eyebrow>visualize · {editId ? "edit" : "new"}</Eyebrow>
             <Input
               value={name}
               aria-label="Visualization name"
@@ -537,7 +536,7 @@ LIMIT 100;`);
         {/* ── Config ── */}
         <Frame
           className="h-fit lg:col-span-1"
-          crumbs={["visualize", "builder", "configuration"]}
+          crumbs={["visualize", "builder", "Configuration"]}
           bodyClassName="space-y-3"
         >
             <Panel

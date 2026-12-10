@@ -290,7 +290,6 @@ function CalendarScreen() {
   return (
     <div className="flex h-full w-full flex-col gap-4 overflow-hidden p-3 sm:p-4">
       <PageHeader
-        eyebrow="delivery · calendar"
         title="Calendar"
         description="Deployments, tickets and alerts on one timeline."
         actions={

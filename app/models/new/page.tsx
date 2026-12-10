@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Eyebrow } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
 import { useCreateModel } from "@/hooks/api/useModels";
@@ -65,8 +64,7 @@ export default function NewModelPage() {
             <ArrowLeft className="size-3.5" />
             Back to models
           </Link>
-          <Eyebrow className="mt-3">ml · models · new</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Register Model Version</h1>
+          <h1 className="mt-3 text-2xl font-semibold tracking-tight">Register Model Version</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Bring your own weights or connect a hosted provider, capture registry metadata, define the I/O
             contract, and prepare a prediction API.

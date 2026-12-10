@@ -36,7 +36,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ChoiceGrid, ChoiceTile, Eyebrow, Frame, Panel, PanelHeader, Pill, StatusPill, Widget } from "@/components/ops";
+import { ChoiceGrid, ChoiceTile, Frame, Panel, PanelHeader, Pill, StatusPill, Widget } from "@/components/ops";
 import { useAuthStore } from "@/lib/auth-store";
 import { Input } from "@/components/ui/input";
 import {
@@ -537,8 +537,7 @@ export default function NewApplicationPage() {
       </Link>
 
       <div>
-        <Eyebrow>delivery · applications</Eyebrow>
-        <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">New Application</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">New Application</h1>
         <p className="mt-1 text-[13px] text-muted-foreground">
           Connect a repository and we work out how to build and run it — or run an image that already exists.
         </p>
@@ -575,7 +574,7 @@ export default function NewApplicationPage() {
 
       {/* ── Step 1: connect the repository ── */}
       {step === 0 && (
-        <Frame crumbs={[workspace?.slug ?? "workspace", "apps", "new application"]} bodyClassName="space-y-5">
+        <Frame crumbs={[workspace?.slug ?? "workspace", "apps", "New application"]} bodyClassName="space-y-5">
           <ChoiceGrid label="What are you deploying?">
             {(
               [
@@ -893,7 +892,7 @@ export default function NewApplicationPage() {
             </div>
           )}
 
-          <Frame crumbs={[workspace?.slug ?? "workspace", "apps", "new application", "review"]}>
+          <Frame crumbs={[workspace?.slug ?? "workspace", "apps", "new application", "Review"]}>
             <div>
               <PanelHeader title="Ready to create" className="text-[13px]" />
               <p className="mt-1 text-xs text-muted-foreground">Check each line. Change anything that looks wrong.</p>

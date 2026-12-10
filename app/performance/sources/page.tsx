@@ -9,11 +9,10 @@ export default function TrafficSourcesPage() {
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <PageHeader
-        eyebrow="load testing · advanced"
         title="Where traffic comes from"
         description="The machines that simulate visitors. Every test can use the platform's own machine with no setup; add your own to test from closer to your app, or to send more traffic."
       />
-      <Frame crumbs={[slug, "load testing", "traffic sources"]}>
+      <Frame crumbs={[slug, "load testing", "Traffic sources"]}>
         <RunnerPanel />
       </Frame>
     </div>

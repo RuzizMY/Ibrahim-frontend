@@ -11,7 +11,6 @@ import { PickCluster } from "@/components/k8s/PickCluster";
 import { useObjectActions } from "@/components/k8s/object-actions";
 import { useWorkspaceSlug } from "@/components/k8s/shared";
 import { WorkloadsView, type WorkloadFilter } from "@/components/k8s/Workloads";
-import { Eyebrow } from "@/components/ops";
 import { useCluster } from "@/hooks/api/useK8s";
 import { useK8sScope } from "@/lib/k8s-scope";
 
@@ -37,8 +36,7 @@ function ApplicationsInner() {
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="pb-1">
-        <Eyebrow>kubernetes · applications</Eyebrow>
-        <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Applications</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Applications</h1>
         <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
           What is running, how many copies are healthy, which version, who owns it and how traffic reaches it. Open one
           for its issue, safe actions and the exact Kubernetes objects behind it.
@@ -57,7 +55,7 @@ function ApplicationsInner() {
         />
       ) : (
         <PickCluster
-          crumbs={[workspaceSlug, "kubernetes", "applications"]}
+          crumbs={[workspaceSlug, "kubernetes", "Applications"]}
           purpose="Applications are read live from a cluster's API server."
         />
       )}

@@ -100,7 +100,7 @@ export function StorageCard({
 
   return (
     <Frame
-      crumbs={[appName, environment.name, "storage"]}
+      crumbs={[appName, environment.name, "Storage"]}
       bodyClassName="space-y-4"
       right={
         storage?.supported ? (

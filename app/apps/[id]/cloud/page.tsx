@@ -25,7 +25,6 @@ export default function AppCloudPage({ params }: { params: Promise<{ id: string 
   return (
     <AppSection
       appId={id}
-      eyebrow="runtime · cloud"
       title="Cloud"
       description="The cloud accounts and resources this environment runs through — linked by id from its configuration, not by a name or tag match."
     >
@@ -44,7 +43,7 @@ export default function AppCloudPage({ params }: { params: Promise<{ id: string 
         ) : (
           <>
             {resources.length > 0 && (
-              <Frame crumbs={["cloud", "linked resources"]}>
+              <Frame crumbs={["cloud", "Linked resources"]}>
                 <ul className="space-y-1.5 text-xs">
                   {resources.map((r) => (
                     <li key={r.key}>

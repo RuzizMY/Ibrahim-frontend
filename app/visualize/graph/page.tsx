@@ -9,7 +9,7 @@ import { useVisualizations } from "@/hooks/api";
 import { toVizDataset } from "@/lib/viz-adapt";
 import { ChartRenderer } from "@/components/viz/ChartRenderer";
 import { QueryState } from "@/components/api/QueryState";
-import { Eyebrow, Frame } from "@/components/ops";
+import { Frame } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -63,8 +63,7 @@ function VizGraphView() {
     <div className="space-y-4 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Eyebrow>analytics · visualize</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Relationship graph</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Relationship graph</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Map how sources, indices, tables, services, and alerts connect — each dataset
             row becomes an edge.

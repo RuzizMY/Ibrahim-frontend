@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Eyebrow, GlowCard, Pill, StatusPill } from "@/components/ops";
+import { GlowCard, Pill, StatusPill } from "@/components/ops";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -367,8 +367,7 @@ export default function VisualizePage() {
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Eyebrow>analytics · visualize</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Visualize</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Visualize</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Build charts from any connected source, compare metrics, and map relationships.
           </p>

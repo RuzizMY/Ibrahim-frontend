@@ -121,7 +121,7 @@ export function CaseTechnicalPanel({ caseId }: { caseId: string }) {
 
   return (
     <Frame
-      crumbs={[slug, "support", "technical correlation"]}
+      crumbs={[slug, "support", "Technical correlation"]}
       right={<Radar className="size-3.5 text-fg-subtle" />}
       bodyClassName="p-0 sm:p-0 space-y-0"
     >

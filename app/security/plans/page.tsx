@@ -25,7 +25,6 @@ function Plans() {
   return (
     <div className="p-3 sm:p-4 space-y-4">
       <PageHeader
-        eyebrow="security · advanced · check plans"
         title="Check plans"
         description="Exactly what a check would test, and why, before anything runs. A plan is read from the API description — building one sends nothing to the app."
         actions={
@@ -49,7 +48,7 @@ function Plans() {
       />
 
       <Frame
-        crumbs={[slug, "security", "plans", target.data?.name ?? "choose a target"]}
+        crumbs={[slug, "security", "plans", target.data?.name ?? "Choose a target"]}
         bodyClassName="p-0 space-y-0 sm:p-0"
         right={
           target.data ? (

@@ -9,7 +9,7 @@ import { ChevronLeft, Loader2, Play, Trash2 } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
-import { Eyebrow, StatusPill } from "@/components/ops";
+import { StatusPill } from "@/components/ops";
 import { PolicyForm } from "@/components/remediation/PolicyForm";
 import { Button } from "@/components/ui/button";
 import {
@@ -74,8 +74,7 @@ export default function PolicyDetailPage() {
           <>
             <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
               <div className="min-w-0">
-                <Eyebrow>automation · auto-fix · policy</Eyebrow>
-                <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <h1 className="text-2xl font-semibold tracking-tight">{policy.name}</h1>
                   {!policy.enabled ? (
                     <StatusPill status="neutral">disabled</StatusPill>

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, Database, FileSearch, FlaskConical, Table2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Eyebrow, Frame, GlowCard, KpiRow, KpiTile, Meta, Pill } from "@/components/ops";
+import { Frame, GlowCard, KpiRow, KpiTile, Meta, Pill } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { NewDatasetButton } from "@/components/datasets/DatasetEditorDialog";
 import { useDatasets } from "@/hooks/api/useDatasets";
@@ -95,8 +95,7 @@ export default function DatasetsPage() {
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Eyebrow>analytics · datasets</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Datasets</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Datasets</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Registry for data assets, source queries, immutable versions, quality and lineage.
           </p>
@@ -127,7 +126,7 @@ export default function DatasetsPage() {
       </KpiRow>
 
       <Frame
-        crumbs={[workspace?.slug ?? "workspace", "analytics", "datasets"]}
+        crumbs={[workspace?.slug ?? "workspace", "analytics", "Datasets"]}
         description="Data you can chart, with the source each one reads from."
         right={<Meta parts={[`${datasets.length} ${datasets.length === 1 ? "dataset" : "datasets"}`]} />}
       >

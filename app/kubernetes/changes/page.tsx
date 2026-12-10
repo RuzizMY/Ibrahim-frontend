@@ -14,7 +14,6 @@ import { HelmReleases } from "@/components/k8s/HelmReleases";
 import { OperationHistory } from "@/components/k8s/OperationHistory";
 import { useObjectActions } from "@/components/k8s/object-actions";
 import { useWorkspaceSlug } from "@/components/k8s/shared";
-import { Eyebrow } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { useClusters, useK8sResources } from "@/hooks/api/useK8s";
 import { useK8sScope } from "@/lib/k8s-scope";
@@ -34,8 +33,7 @@ export default function KubernetesChangesPage() {
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-3 pb-1">
         <div className="min-w-0">
-          <Eyebrow>kubernetes · changes</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Changes</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Changes</h1>
           <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
             Every change made {clusterName ? `to ${clusterName}` : "across your clusters"}, the packages installed on it,
             and the baseline every cluster should match.
@@ -57,7 +55,7 @@ export default function KubernetesChangesPage() {
 
       <OperationHistory
         clusterId={clusterId}
-        crumbs={[workspaceSlug, "kubernetes", clusterName ?? "fleet", "change history"]}
+        crumbs={[workspaceSlug, "kubernetes", clusterName ?? "fleet", "Change history"]}
         clusterNames={names}
       />
 
@@ -66,7 +64,7 @@ export default function KubernetesChangesPage() {
           key={clusterId}
           clusterId={clusterId}
           namespaces={nsNames}
-          crumbs={[workspaceSlug, "kubernetes", clusterName ?? "cluster"]}
+          crumbs={[workspaceSlug, "kubernetes", clusterName ?? "Cluster"]}
           onOpenObject={(t) => actions.openObject(t)}
         />
       )}

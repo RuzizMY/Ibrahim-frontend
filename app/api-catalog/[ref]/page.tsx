@@ -8,7 +8,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { EmptyState, Eyebrow, Frame, KpiRow, KpiTile, Panel, Pill, StatusDot, StatusPill } from "@/components/ops";
+import { EmptyState, Frame, KpiRow, KpiTile, Panel, Pill, StatusDot, StatusPill } from "@/components/ops";
 import { MethodChip, MethodLabel } from "@/components/api/method";
 import { useWorkspaceSlug } from "@/lib/auth-store";
 import { Input } from "@/components/ui/input";
@@ -211,7 +211,6 @@ export default function ApiCatalogExplorerPage() {
 
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div className="min-w-0">
-                  <Eyebrow>api · catalog</Eyebrow>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2">
                     <h1 className="text-2xl font-semibold tracking-tight">{api.name}</h1>
                     {activeVersion && (

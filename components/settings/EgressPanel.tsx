@@ -60,7 +60,7 @@ export function EgressPanel() {
         onRetry={() => listQ.refetch()}
       >
         <Frame
-          crumbs={["workspace", "settings", "server egress"]}
+          crumbs={["workspace", "settings", "Server egress"]}
           right={
             entries.length > 0 ? (
               <span className="tabular-nums text-[11px] text-fg-subtle">

@@ -180,7 +180,7 @@ function SimulateAccess() {
   const [userId, setUserId] = useState<string | null>(null);
   const q = useSimulateAccess(userId);
   return (
-    <Frame crumbs={["access", "check access as…"]} bodyClassName="space-y-3">
+    <Frame crumbs={["access", "Check access as…"]} bodyClassName="space-y-3">
       <div className="flex items-center gap-2">
         <UserSearch className="size-4 text-fg-subtle" />
         <Select value={userId ?? ""} onValueChange={(v) => setUserId(v || null)}>
@@ -244,7 +244,7 @@ function SimulateAccess() {
 function ScimSetup() {
   const base = `${API_ORIGIN}/api/v1/scim/v2`;
   return (
-    <Frame crumbs={["access", "identity provider (SCIM)"]} bodyClassName="space-y-2 text-[13px] text-muted-foreground">
+    <Frame crumbs={["access", "Identity provider (SCIM)"]} bodyClassName="space-y-2 text-[13px] text-muted-foreground">
       <p>
         Okta, Entra ID, Google and other identity providers can provision members and sync groups into teams. Synced teams
         are read-only here; provisioned members start as viewers.
@@ -284,7 +284,7 @@ export function AccessPanel() {
         <p>An open module follows the workspace role, exactly as before teams. Restrict one to limit it to the teams and people you grant.</p>
         <p className="mt-0.5">The role is the ceiling: a viewer stays a viewer whatever their team holds. Admins and owners always have access.</p>
       </Notice>
-      <Frame crumbs={["workspace", "settings", "access", "modules"]}>
+      <Frame crumbs={["workspace", "settings", "access", "Modules"]}>
         <QueryState isLoading={q.isLoading} isError={q.isError} error={q.error} onRetry={() => q.refetch()}>
           <ul className="-mx-1 divide-y divide-border">
             {rows.map((r) => (

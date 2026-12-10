@@ -44,7 +44,6 @@ export default function ProtectedAppsPage() {
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <PageHeader
-        eyebrow="security · protected apps"
         title="Protected apps"
         description="The apps you own and want kept safe. We only check an app after an admin approves it, and only in the way you chose."
         actions={newButton}
@@ -59,7 +58,7 @@ export default function ProtectedAppsPage() {
         </KpiRow>
       )}
 
-      <Frame crumbs={[slug, "security", "protected apps"]} bodyClassName="p-0 space-y-0 sm:p-0">
+      <Frame crumbs={[slug, "security", "Protected apps"]} bodyClassName="p-0 space-y-0 sm:p-0">
         <FilterChips
           value={filter}
           onChange={setFilter}

@@ -13,7 +13,7 @@ import { AlertTriangle, ArrowLeft, Inbox, RefreshCw } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
-import { Eyebrow, Frame, Meta, Pill, StatusPill } from "@/components/ops";
+import { Frame, Meta, Pill, StatusPill } from "@/components/ops";
 import { TraceHealthStrip } from "@/components/telemetry/TraceHealthStrip";
 import { SpanDetail, severityTone } from "@/components/telemetry/SpanDetail";
 import { TraceWaterfall, formatDuration, serviceColour } from "@/components/telemetry/TraceWaterfall";
@@ -53,7 +53,6 @@ export default function TraceDetailPage() {
             All traces
           </Link>
           <div>
-            <Eyebrow>telemetry · traces</Eyebrow>
           </div>
           <h1 className="mt-1.5 truncate text-2xl font-semibold tracking-tight tabular-nums">{traceId}</h1>
           {root && (
@@ -111,7 +110,7 @@ export default function TraceDetailPage() {
             <div className="grid gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
               <Frame
                 className="min-w-0"
-                crumbs={[ws, "traces", shortId, "waterfall"]}
+                crumbs={[ws, "traces", shortId, "Waterfall"]}
                 right={<Meta parts={[`${trace.data.spanCount} spans`, formatDuration(trace.data.durationMs)]} />}
                 bodyClassName="overflow-x-auto"
               >
@@ -136,7 +135,7 @@ export default function TraceDetailPage() {
             </div>
 
             <Frame
-              crumbs={[ws, "traces", shortId, "logs"]}
+              crumbs={[ws, "traces", shortId, "Logs"]}
               right={traceLogs.data ? <Meta parts={[`${logItems.length} lines`]} /> : undefined}
             >
               <QueryState

@@ -18,7 +18,7 @@
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { EmptyState, Eyebrow, Frame, Panel, StatusPill } from "@/components/ops";
+import { EmptyState, Frame, Panel, StatusPill } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
 import {
@@ -36,7 +36,6 @@ import {
   CapabilityGate,
   CapabilityRow,
   CAPABILITY_ORDER,
-  CloudflareMark,
   DetailRow,
   Notice,
   PlanBadge,
@@ -93,11 +92,7 @@ export default function CloudflareZonePage({ params }: { params: Promise<{ zoneI
       {/* ── Header ── */}
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
-          <Eyebrow>
-            <CloudflareMark className="size-3.5" />
-            cloudflare · zone
-          </Eyebrow>
-          <h1 className="mt-1.5 break-all text-2xl font-semibold tracking-tight">{zone?.name ?? zoneId}</h1>
+          <h1 className="break-all text-2xl font-semibold tracking-tight">{zone?.name ?? zoneId}</h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             {zone && <ZoneStatusBadge zone={zone} />}
             {zone && <PlanBadge plan={zone.plan} />}
@@ -145,7 +140,7 @@ export default function CloudflareZonePage({ params }: { params: Promise<{ zoneI
         {zone && accountId && (
           <div className="space-y-3">
             {tab === "overview" && (
-              <Frame crumbs={crumbs("overview")}>
+              <Frame crumbs={crumbs("Overview")}>
                 {caps.data?.probes.analytics.state !== "denied" && (
                   <ZoneTrafficTiles accountId={accountId} zoneId={zoneId} />
                 )}
@@ -210,29 +205,29 @@ export default function CloudflareZonePage({ params }: { params: Promise<{ zoneI
 
             {tab === "analytics" && (
               <CapabilityGate accountId={accountId} zoneId={zoneId} capability="analytics">
-                <AnalyticsCharts accountId={accountId} zoneId={zoneId} crumbs={crumbs("analytics")} />
+                <AnalyticsCharts accountId={accountId} zoneId={zoneId} crumbs={crumbs("Analytics")} />
               </CapabilityGate>
             )}
             {tab === "threats" && (
               <CapabilityGate accountId={accountId} zoneId={zoneId} capability="analytics">
-                <ThreatsTable accountId={accountId} zoneId={zoneId} crumbs={crumbs("threats")} />
+                <ThreatsTable accountId={accountId} zoneId={zoneId} crumbs={crumbs("Threats")} />
               </CapabilityGate>
             )}
             {tab === "firewall" && (
               <CapabilityGate accountId={accountId} zoneId={zoneId} capability="firewall">
-                <FirewallPanel accountId={accountId} zoneId={zoneId} crumbs={crumbs("firewall")} />
+                <FirewallPanel accountId={accountId} zoneId={zoneId} crumbs={crumbs("Firewall")} />
               </CapabilityGate>
             )}
-            {tab === "dns" && <DnsTable accountId={accountId} zoneId={zoneId} crumbs={crumbs("dns")} />}
+            {tab === "dns" && <DnsTable accountId={accountId} zoneId={zoneId} crumbs={crumbs("DNS")} />}
             {tab === "cache" && (
-              <CachePanel accountId={accountId} zoneId={zoneId} crumbs={crumbs("cache & settings")} />
+              <CachePanel accountId={accountId} zoneId={zoneId} crumbs={crumbs("Cache & settings")} />
             )}
-            {tab === "ssl" && <SslPanel accountId={accountId} zoneId={zoneId} crumbs={crumbs("ssl")} />}
+            {tab === "ssl" && <SslPanel accountId={accountId} zoneId={zoneId} crumbs={crumbs("SSL")} />}
           </div>
         )}
 
         {!accountsQuery.isLoading && accounts.length === 0 && (
-          <Frame crumbs={[workspaceSlug, "cloudflare"]}>
+          <Frame crumbs={[workspaceSlug, "Cloudflare"]}>
             <EmptyState
               icon={<Globe />}
               title="No Cloudflare account connected"

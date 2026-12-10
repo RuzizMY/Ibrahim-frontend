@@ -84,7 +84,6 @@ function Traffic() {
   return (
     <div className="p-3 sm:p-4 space-y-4">
       <PageHeader
-        eyebrow="security · advanced · request history"
         title="Request history"
         description="Requests captured from a browser session and requests sent by hand, kept per app. Open one to change it, send it again, and compare the answers."
         actions={
@@ -108,7 +107,7 @@ function Traffic() {
       />
 
       <Frame
-        crumbs={[slug, "security", "traffic", target.data?.name ?? "choose a target"]}
+        crumbs={[slug, "security", "traffic", target.data?.name ?? "Choose a target"]}
         bodyClassName="p-0 space-y-0 sm:p-0"
         right={
           target.data ? (

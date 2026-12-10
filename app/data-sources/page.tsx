@@ -35,7 +35,6 @@ import {
 import { cn } from "@/lib/utils";
 import {
   EmptyState,
-  Eyebrow,
   HealthStrip,
   IconTile,
   LedgerCard,
@@ -558,8 +557,7 @@ export default function DataSourcesPage() {
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Eyebrow>platform · connectors</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Sources</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Sources</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Every connection the platform reads from or delivers to — its health, and what is built on it.
           </p>

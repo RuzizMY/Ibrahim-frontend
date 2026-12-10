@@ -94,7 +94,7 @@ export function CapacityForecastList({ clusterId, compact }: { clusterId: string
 
 export function CapacityForecastPanel({ clusterId, crumbs }: { clusterId: string; crumbs: string[] }) {
   return (
-    <Frame crumbs={[...crumbs, "capacity forecast"]} right={<Meta parts={["requests vs allocatable", "daily peaks, 30 days"]} />}>
+    <Frame crumbs={[...crumbs, "Capacity forecast"]} right={<Meta parts={["requests vs allocatable", "daily peaks, 30 days"]} />}>
       <CapacityForecastList clusterId={clusterId} />
     </Frame>
   );
@@ -128,7 +128,7 @@ export function ClusterCostPanel({ clusterId, crumbs }: { clusterId: string; cru
 
   return (
     <Frame
-      crumbs={[...crumbs, "cost"]}
+      crumbs={[...crumbs, "Cost"]}
       right={
         <div className="flex items-center gap-2">
           <Meta parts={[c ? (c.basis.prices === "rate" ? "your rate" : c.basis.prices === "none" ? "unpriced" : "list price") : null, "per month"]} />

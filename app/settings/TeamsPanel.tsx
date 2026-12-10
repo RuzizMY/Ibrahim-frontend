@@ -135,7 +135,7 @@ function MembersSection({ team }: { team: TeamDetail }) {
   };
 
   return (
-    <Frame crumbs={["team", "members"]} right={<span className="tabular-nums text-[11px] text-fg-subtle">{team.members.length}</span>}>
+    <Frame crumbs={["team", "Members"]} right={<span className="tabular-nums text-[11px] text-fg-subtle">{team.members.length}</span>}>
       {team.synced && (
         <Notice tone="info" className="mb-3">
           This team is synced from your identity provider. Change its members there — edits here would be undone on the next sync.
@@ -232,7 +232,7 @@ function MembersSection({ team }: { team: TeamDetail }) {
 function SummarySection({ team }: { team: TeamDetail }) {
   const owned = Object.entries(team.owned);
   return (
-    <Frame crumbs={["team", "owns & uses"]} bodyClassName="space-y-3">
+    <Frame crumbs={["team", "Owns & uses"]} bodyClassName="space-y-3">
       <div>
         <p className={lbl}>Owns</p>
         {owned.length === 0 ? (
@@ -307,7 +307,7 @@ function OncallSection({ team }: { team: TeamDetail }) {
 
   return (
     <Frame
-      crumbs={["team", "on-call"]}
+      crumbs={["team", "On-call"]}
       right={
         team.canManage && !editing ? (
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={begin} disabled={team.members.length === 0}>
@@ -543,7 +543,7 @@ function TokensSection({ team }: { team: TeamDetail }) {
   };
 
   return (
-    <Frame crumbs={["team", "service-account tokens"]} bodyClassName="space-y-3">
+    <Frame crumbs={["team", "Service-account tokens"]} bodyClassName="space-y-3">
       <p className="text-[13px] text-muted-foreground">
         Tokens owned by the team, not a person — they keep working when someone leaves. A team token acts as an editor
         limited to what the team may use.
@@ -676,7 +676,7 @@ export function TeamsPanel() {
     <div className="space-y-3 p-3 sm:p-4">
       {isAdmin && (
         <Frame
-          crumbs={["workspace", "settings", "teams", "new"]}
+          crumbs={["workspace", "settings", "teams", "New team"]}
           right={
             <Button
               variant="outline"
@@ -706,7 +706,7 @@ export function TeamsPanel() {
         </Frame>
       )}
       <div className="grid gap-3 lg:grid-cols-[280px_1fr]">
-        <Frame crumbs={["workspace", "teams"]} right={<span className="tabular-nums text-[11px] text-fg-subtle">{items.length}</span>}>
+        <Frame crumbs={["workspace", "Teams"]} right={<span className="tabular-nums text-[11px] text-fg-subtle">{items.length}</span>}>
           <QueryState
             isLoading={q.isLoading}
             isError={q.isError}

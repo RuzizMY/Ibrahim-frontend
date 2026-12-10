@@ -986,7 +986,7 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
 
                   {/* ── Panel grid ── */}
                   {panels.length === 0 ? (
-                    <Frame crumbs={[service.name, "dashboard"]}>
+                    <Frame crumbs={[service.name, "Dashboard"]}>
                       <EmptyState
                         icon={<LayoutTemplate />}
                         title="No panels yet"
@@ -1051,7 +1051,7 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
 
                   {/* ── Recent events ── */}
                   <Frame
-                    crumbs={[service.name, "recent events"]}
+                    crumbs={[service.name, "Recent events"]}
                     right={<Meta parts={[`${eventItems.length} in ${activeRange}`]} />}
                   >
                     <p className="text-[13px] text-muted-foreground">
@@ -1079,7 +1079,7 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
 
                   {/* ── Service info + mapping ── */}
                   <Frame
-                    crumbs={[service.name, "scrape configuration"]}
+                    crumbs={[service.name, "Scrape configuration"]}
                     right={
                       <>
                         <Button variant="outline" size="xs" onClick={() => setMetricsOpen(true)}>

@@ -26,7 +26,7 @@ import {
   relTime,
   useWorkspaceSlug,
 } from "@/components/k8s/shared";
-import { Eyebrow, Frame, KpiRow, KpiTile, Meta, Panel, Pill } from "@/components/ops";
+import { Frame, KpiRow, KpiTile, Meta, Panel, Pill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -190,8 +190,7 @@ export default function KubernetesInfrastructurePage() {
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
-          <Eyebrow>kubernetes · infrastructure</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Clusters and machines</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Clusters and machines</h1>
           <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
             Every cluster this workspace manages. Read from the platform&apos;s own health and resource cache — no
             cluster is contacted to render this page. Open one for its machine pools, capacity and upgrades.
@@ -260,7 +259,7 @@ export default function KubernetesInfrastructurePage() {
       <BulkActionBar selected={selected} onClear={() => setSelected([])} totalVisible={items.length} />
 
       <Frame
-        crumbs={[workspaceSlug, "kubernetes", "infrastructure", "clusters"]}
+        crumbs={[workspaceSlug, "kubernetes", "infrastructure", "Clusters"]}
         right={<Meta parts={[`${items.length} cluster${items.length === 1 ? "" : "s"}`, selected.length ? `${selected.length} selected` : null]} />}
       >
         <p className="text-[13px] text-muted-foreground">
@@ -387,7 +386,7 @@ export default function KubernetesInfrastructurePage() {
         </QueryState>
       </Frame>
 
-      <Frame crumbs={[workspaceSlug, "kubernetes", "infrastructure", "fleet"]} right={<Meta parts={["from the resource cache"]} />}>
+      <Frame crumbs={[workspaceSlug, "kubernetes", "infrastructure", "Fleet"]} right={<Meta parts={["from the resource cache"]} />}>
         <div className="grid gap-3 lg:grid-cols-3">
           <Panel title="Version distribution" meta="server version per cluster">
             <Distribution

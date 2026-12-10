@@ -39,7 +39,7 @@ import {
   relTime,
   useWorkspaceSlug,
 } from "@/components/k8s/shared";
-import { Eyebrow, Frame, Meta, Panel } from "@/components/ops";
+import { Frame, Meta, Panel } from "@/components/ops";
 import { ClusterHealthStrip } from "@/components/k8s/ClusterHealthStrip";
 import { CapacityForecastList, CapacityForecastPanel, ClusterCostPanel } from "@/components/k8s/ClusterInsights";
 import { IssueList, UnreadNotice } from "@/components/k8s/Issues";
@@ -134,7 +134,7 @@ function ResourceBrowser({
 
   return (
     <Frame
-      crumbs={[...crumbs, kind]}
+      crumbs={[...crumbs, kind.charAt(0).toUpperCase() + kind.slice(1)]}
       right={<Meta parts={[`${items.length} objects`, namespace || (clusterScoped ? "cluster-scoped" : "all namespaces")]} />}
     >
       <div className="flex flex-wrap items-end gap-3">
@@ -281,7 +281,6 @@ function ClusterDetail() {
     <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
-          <Eyebrow>kubernetes · cluster</Eyebrow>
           <div className="mt-1.5 flex items-center gap-2.5">
             <h1 className="min-w-0 truncate text-2xl font-semibold tracking-tight">{cluster.data?.name ?? "Cluster"}</h1>
             {cluster.data && <ClusterStatusBadge status={cluster.data.status} />}
@@ -350,7 +349,7 @@ function ClusterDetail() {
 
           <div className="grid gap-3 xl:grid-cols-[3fr_2fr]">
             <Frame
-              crumbs={[...crumbs, "needs attention"]}
+              crumbs={[...crumbs, "Needs attention"]}
               right={
                 live.issues.length > 5 ? (
                   <Button variant="ghost" size="sm" onClick={() => setView("issues")}>
@@ -378,12 +377,12 @@ function ClusterDetail() {
             </div>
           </div>
 
-          <OperationHistory clusterId={clusterId} crumbs={[...crumbs, "recent changes"]} limit={5} />
+          <OperationHistory clusterId={clusterId} crumbs={[...crumbs, "Recent changes"]} limit={5} />
 
           <ClusterSetupPanel
             clusterId={clusterId}
             namespaces={namespaces}
-            crumbs={[...crumbs, "setup"]}
+            crumbs={[...crumbs, "Setup"]}
             onOpenObject={openObject}
           />
 
@@ -447,7 +446,7 @@ function ClusterDetail() {
             </Button>
           </div>
           <HelmReleases clusterId={clusterId} namespaces={namespaces} crumbs={crumbs} onOpenObject={openObject} />
-          <OperationHistory clusterId={clusterId} crumbs={[...crumbs, "change history"]} limit={25} />
+          <OperationHistory clusterId={clusterId} crumbs={[...crumbs, "Change history"]} limit={25} />
         </div>
       )}
 
@@ -455,7 +454,7 @@ function ClusterDetail() {
         <div className="space-y-3">
           <UnreadNotice unread={live.unread} />
           <Frame
-            crumbs={[...crumbs, "issues"]}
+            crumbs={[...crumbs, "Issues"]}
             right={
               <div className="flex items-center gap-2">
                 <Meta parts={[`${live.issues.length} open`, scopeNs || "all team spaces", "live"]} />
@@ -482,10 +481,10 @@ function ClusterDetail() {
       {view === "events" && browser(KINDS.events, "events")}
       {view === "config" && browser(KINDS.config, "config")}
 
-      {view === "audit" && <OperationHistory clusterId={clusterId} crumbs={[...crumbs, "operation audit"]} />}
+      {view === "audit" && <OperationHistory clusterId={clusterId} crumbs={[...crumbs, "Operation audit"]} />}
 
       {view === "access" && (
-        <Frame crumbs={[...crumbs, "access"]}>
+        <Frame crumbs={[...crumbs, "Access"]}>
           <p className="text-[13px] text-muted-foreground">
             Bindings narrow who may run which verb where. They sit on top of the workspace role, never instead of it — a
             viewer can never be granted write.
@@ -497,7 +496,7 @@ function ClusterDetail() {
       {view === "access" && <ObjectAccess resourceType="k8s_cluster" resourceId={clusterId} />}
 
       {view === "shell" && (
-        <Frame crumbs={[...crumbs, "technical console"]}>
+        <Frame crumbs={[...crumbs, "Technical console"]}>
           <p className="text-[13px] text-muted-foreground">
             A pod exec, or a server-side kubectl interpreter whose every mutating command is permission-checked and
             logged. Type <code className="font-mono text-xs text-foreground">help</code> for the command set.
@@ -549,7 +548,7 @@ function ClusterDetail() {
 function NamespaceTable({ crumbs, overview }: { crumbs: string[]; overview: ReturnType<typeof useK8sOverview> }) {
   return (
     <Frame
-      crumbs={[...crumbs, "team spaces"]}
+      crumbs={[...crumbs, "Team spaces"]}
       right={<Meta parts={[`${overview.data?.items.length ?? 0} namespaces`, "live from the API server"]} />}
     >
       <p className="text-[13px] text-muted-foreground">
@@ -601,7 +600,7 @@ function NamespaceTable({ crumbs, overview }: { crumbs: string[]; overview: Retu
 
 function ProbeHistory({ crumbs, health }: { crumbs: string[]; health: ReturnType<typeof useClusterHealth> }) {
   return (
-    <Frame crumbs={[...crumbs, "probe history"]} right={<Meta parts={["newest first"]} />}>
+    <Frame crumbs={[...crumbs, "Probe history"]} right={<Meta parts={["newest first"]} />}>
       <p className="text-[13px] text-muted-foreground">A failed probe is recorded, not skipped.</p>
       <QueryState
         isLoading={health.isLoading}

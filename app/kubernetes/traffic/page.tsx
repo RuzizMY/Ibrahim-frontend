@@ -9,7 +9,6 @@ import { PickCluster } from "@/components/k8s/PickCluster";
 import { TrafficPaths } from "@/components/k8s/TrafficPaths";
 import { useObjectActions } from "@/components/k8s/object-actions";
 import { useWorkspaceSlug } from "@/components/k8s/shared";
-import { Eyebrow } from "@/components/ops";
 import { useCluster, useK8sResources } from "@/hooks/api/useK8s";
 import { useK8sScope } from "@/lib/k8s-scope";
 
@@ -23,8 +22,7 @@ export default function KubernetesTrafficPage() {
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="pb-1">
-        <Eyebrow>kubernetes · traffic</Eyebrow>
-        <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Traffic routes</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Traffic routes</h1>
         <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
           Which address reaches which application, and where a route breaks — the public route (Ingress), the internal
           address (Service), the copies behind it and the machines they run on.
@@ -36,12 +34,12 @@ export default function KubernetesTrafficPage() {
           clusterId={clusterId}
           namespaces={(namespaces.data?.items ?? []).map((n) => n.name)}
           namespace={namespace}
-          crumbs={[workspaceSlug, "kubernetes", cluster.data?.name ?? "cluster"]}
+          crumbs={[workspaceSlug, "kubernetes", cluster.data?.name ?? "Cluster"]}
           onOpenObject={(t) => actions.openObject(t)}
         />
       ) : (
         <PickCluster
-          crumbs={[workspaceSlug, "kubernetes", "traffic"]}
+          crumbs={[workspaceSlug, "kubernetes", "Traffic"]}
           purpose="The live traffic path is read from one cluster's API server."
         />
       )}

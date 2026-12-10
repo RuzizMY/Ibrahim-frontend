@@ -56,7 +56,7 @@ export function PreviewsCard({ appId, appName, projectId }: { appId: string; app
     });
 
   return (
-    <Frame crumbs={[appName, "settings", "previews"]} bodyClassName="space-y-4">
+    <Frame crumbs={[appName, "settings", "Previews"]} bodyClassName="space-y-4">
       <div>
         <p className="flex items-center gap-2 text-xs font-medium text-foreground">
           <Eye className="size-4 text-fg-subtle" /> Pull request previews

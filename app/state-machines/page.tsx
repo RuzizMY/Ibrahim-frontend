@@ -32,7 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { EmptyState, Eyebrow, Meta, StatusDot, StatusPill, statusTone } from "@/components/ops";
+import { EmptyState, Meta, StatusDot, StatusPill, statusTone } from "@/components/ops";
 import { DiscoverFrame } from "@/components/query/DiscoverFrame";
 import {
   CircleDot,
@@ -694,8 +694,7 @@ export default function StateMachinesPage() {
   return (
     <div className="flex h-full flex-1 flex-col overflow-hidden">
       <div className="shrink-0 px-4 pt-4">
-        <Eyebrow>automation · state machines</Eyebrow>
-        <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">State Machines</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">State Machines</h1>
         <p className="mt-1 text-[13px] text-muted-foreground">
           States, the events that move an entity between them, and what fires on the way.
         </p>

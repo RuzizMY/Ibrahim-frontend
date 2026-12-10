@@ -119,7 +119,7 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
             </div>
 
             <Frame
-              crumbs={[appQuery.data?.name ?? "application", environment.name, "variables"]}
+              crumbs={[appQuery.data?.name ?? "application", environment.name, "Variables"]}
               right={
                 <Button
                   variant="outline"
@@ -353,7 +353,7 @@ function EnvironmentSettings({
     );
 
   return (
-    <Frame crumbs={[application?.name ?? "application", environment.name, "deploy rules"]} bodyClassName="space-y-4">
+    <Frame crumbs={[application?.name ?? "application", environment.name, "Deploy rules"]} bodyClassName="space-y-4">
       <div>
         <p className="text-xs font-medium text-foreground">Deploy rules</p>
         <p className="mt-0.5 text-[13px] text-muted-foreground">

@@ -33,7 +33,7 @@ import {
   Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CatalogCard, CatalogGrid, Eyebrow, Pill } from "@/components/ops";
+import { CatalogCard, CatalogGrid, Pill } from "@/components/ops";
 import { SimpleWorkflowEditor } from "@/components/workflow/SimpleWorkflowEditor";
 import { VisualWorkflowEditor } from "@/components/workflow/VisualWorkflowEditor";
 import { ImportWorkflowDialog } from "@/components/workflow/ImportWorkflowDialog";
@@ -82,7 +82,6 @@ export default function NewWorkflowPage() {
             All workflows
           </Link>
           <div>
-            <Eyebrow>automation · workflows</Eyebrow>
           </div>
           <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Create Workflow</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">Describe it, or pick how you want to build it.</p>

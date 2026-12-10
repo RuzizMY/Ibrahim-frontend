@@ -99,7 +99,7 @@ export function ThreatsTable({
 
   return (
     <Frame
-      crumbs={crumbs ?? ["cloudflare", host ?? "zone", "threats"]}
+      crumbs={crumbs ?? ["cloudflare", host ?? "zone", "Threats"]}
       right={
         <Button size="xs" variant={showEvents ? "secondary" : "outline"} onClick={() => setShowEvents((v) => !v)}>
           {showEvents ? "Hide individual events" : "Show individual events"}

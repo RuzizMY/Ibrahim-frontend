@@ -48,7 +48,6 @@ import { Button } from "@/components/ui/button";
 import { QueryState } from "@/components/api/QueryState";
 import {
   EdgeFade,
-  Eyebrow,
   FilterChips,
   FocusRow,
   Frame,
@@ -698,10 +697,9 @@ function DefaultOverview() {
       {/* Page header — title, one muted line, live state on the right. */}
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
-          <Eyebrow>{workspace?.slug ?? "workspace"} · last 7 days</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Overview</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            Delivery, reliability and capacity across the workspace.
+            Delivery, reliability and capacity across the workspace, over the last 7 days.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -774,7 +772,7 @@ function DefaultOverview() {
           crumbs={[
             workspace?.slug ?? "workspace",
             focusService?.env ?? "services",
-            focusService?.name ?? "service monitor",
+            focusService?.name ?? "Service monitor",
           ]}
           right={
             <>

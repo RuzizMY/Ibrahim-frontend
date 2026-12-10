@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  Eyebrow,
   FilterChips,
   KpiRow,
   KpiTile,
@@ -418,8 +417,7 @@ export default function AlertsPage() {
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
-          <Eyebrow>reliability · alerts</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Alerts</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Alerts</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             What is firing now, and the rules that decide it.
           </p>

@@ -27,7 +27,6 @@ import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import {
   EmptyState,
-  Eyebrow,
   Frame,
   KpiRow,
   KpiTile,
@@ -168,7 +167,6 @@ export default function WorkflowRunPage({ params }: { params: Promise<{ runId: s
                   All workflows
                 </Link>
                 <div>
-                  <Eyebrow>automation · workflow run</Eyebrow>
                 </div>
                 <h1 className="mt-1.5 truncate text-2xl font-semibold tracking-tight">
                   {run.workflowName ?? "Workflow run"}
@@ -271,7 +269,7 @@ export default function WorkflowRunPage({ params }: { params: Promise<{ runId: s
             <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
               <Frame
                 className="min-w-0 xl:col-span-2"
-                crumbs={[ws, "workflows", run.workflowName ?? "run", shortId, "graph"]}
+                crumbs={[ws, "workflows", run.workflowName ?? "run", shortId, "Graph"]}
                 right={<Meta parts={["click a task for its log, output and history"]} />}
               >
                 {tasks.length === 0 ? (
@@ -332,7 +330,7 @@ export default function WorkflowRunPage({ params }: { params: Promise<{ runId: s
 
               <TabsContent value="timeline" className="mt-3">
                 <Frame
-                  crumbs={[ws, "runs", shortId, "timeline"]}
+                  crumbs={[ws, "runs", shortId, "Timeline"]}
                   right={<Meta parts={["one bar per attempt", "gaps are retry backoff or queue wait"]} />}
                   bodyClassName="overflow-x-auto"
                 >
@@ -350,7 +348,7 @@ export default function WorkflowRunPage({ params }: { params: Promise<{ runId: s
 
               <TabsContent value="tasks" className="mt-3">
                 <Frame
-                  crumbs={[ws, "runs", shortId, "tasks"]}
+                  crumbs={[ws, "runs", shortId, "Tasks"]}
                   right={<Meta parts={[`${taskRows.length} task${taskRows.length === 1 ? "" : "s"}`]} />}
                 >
                   <ul className="-mx-1">
@@ -402,7 +400,7 @@ export default function WorkflowRunPage({ params }: { params: Promise<{ runId: s
 
               <TabsContent value="logs" className="mt-3">
                 <Frame
-                  crumbs={[ws, "runs", shortId, "log"]}
+                  crumbs={[ws, "runs", shortId, "Task log"]}
                   right={
                     <Meta
                       parts={[
@@ -448,7 +446,7 @@ export default function WorkflowRunPage({ params }: { params: Promise<{ runId: s
               </TabsContent>
 
               <TabsContent value="output" className="mt-3">
-                <Frame crumbs={[ws, "runs", shortId, "output"]}>
+                <Frame crumbs={[ws, "runs", shortId, "Output"]}>
                   {run.output === null || run.output === undefined ? (
                     <p className="text-[13px] text-muted-foreground">This run produced no output.</p>
                   ) : (

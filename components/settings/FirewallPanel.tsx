@@ -104,7 +104,7 @@ export function FirewallPanel() {
       </div>
 
       <Frame
-        crumbs={["workspace", "settings", "edge firewall"]}
+        crumbs={["workspace", "settings", "Edge firewall"]}
         right={
           <Button size="xs" variant="outline" onClick={() => setOpen(true)}>
             <Plus className="h-3 w-3" />

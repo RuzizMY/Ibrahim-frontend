@@ -100,7 +100,7 @@ export function SslPanel({
   const query = useCloudflareSsl(accountId, zoneId);
 
   return (
-    <Frame crumbs={crumbs ?? ["cloudflare", "ssl"]}>
+    <Frame crumbs={crumbs ?? ["cloudflare", "SSL"]}>
       <QueryState
         isLoading={query.isLoading}
         isError={query.isError}

@@ -131,7 +131,7 @@ export function HostEdgePanel({
       />
 
       {tab === "overview" && (
-        <Frame crumbs={crumbs("overview")}>
+        <Frame crumbs={crumbs("Overview")}>
           <CapabilityGate accountId={accountId} zoneId={zoneId} capability="analytics">
             <ZoneTrafficTiles accountId={accountId} zoneId={zoneId} host={host} />
           </CapabilityGate>
@@ -244,13 +244,13 @@ export function HostEdgePanel({
 
       {tab === "analytics" && (
         <CapabilityGate accountId={accountId} zoneId={zoneId} capability="analytics">
-          <AnalyticsCharts accountId={accountId} zoneId={zoneId} host={host} crumbs={crumbs("analytics")} />
+          <AnalyticsCharts accountId={accountId} zoneId={zoneId} host={host} crumbs={crumbs("Analytics")} />
         </CapabilityGate>
       )}
 
       {tab === "threats" && (
         <CapabilityGate accountId={accountId} zoneId={zoneId} capability="analytics">
-          <ThreatsTable accountId={accountId} zoneId={zoneId} host={host} crumbs={crumbs("threats")} />
+          <ThreatsTable accountId={accountId} zoneId={zoneId} host={host} crumbs={crumbs("Threats")} />
         </CapabilityGate>
       )}
 
@@ -262,13 +262,13 @@ export function HostEdgePanel({
       )}
 
       {tab === "dns" && (
-        <DnsTable accountId={accountId} zoneId={zoneId} crumbs={["cloudflare", zoneName, "dns"]} />
+        <DnsTable accountId={accountId} zoneId={zoneId} crumbs={["cloudflare", zoneName, "DNS"]} />
       )}
       {tab === "ssl" && (
-        <SslPanel accountId={accountId} zoneId={zoneId} crumbs={["cloudflare", zoneName, "ssl"]} />
+        <SslPanel accountId={accountId} zoneId={zoneId} crumbs={["cloudflare", zoneName, "SSL"]} />
       )}
       {tab === "cache" && (
-        <CachePanel accountId={accountId} zoneId={zoneId} crumbs={["cloudflare", zoneName, "cache & settings"]} />
+        <CachePanel accountId={accountId} zoneId={zoneId} crumbs={["cloudflare", zoneName, "Cache & settings"]} />
       )}
     </div>
   );

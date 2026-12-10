@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Eyebrow, FilterChips, FocusRow, Frame, GlowCard, Panel, StatusPill, statusTone, type Status } from "@/components/ops";
+import { FilterChips, FocusRow, Frame, GlowCard, Panel, StatusPill, statusTone, type Status } from "@/components/ops";
 import { AdvancedSection } from "@/components/apps/AdvancedSection";
 import {
   Select,
@@ -2383,8 +2383,7 @@ export default function SettingsPage() {
       {/* ── Header ── */}
       <div className="shrink-0 space-y-4 border-b border-border px-4 pt-4 pb-3 sm:px-6 sm:pt-6">
         <div>
-          <Eyebrow>Settings</Eyebrow>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{active.title}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{active.title}</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">{active.blurb}</p>
         </div>
         <FilterChips

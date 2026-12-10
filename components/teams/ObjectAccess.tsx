@@ -57,7 +57,7 @@ export function ObjectAccess({
   return (
     <Frame
       className={className}
-      crumbs={[noun, "who can open it"]}
+      crumbs={[noun, "Who can open it"]}
       right={
         data.restricted ? (
           <StatusPill status="warn">

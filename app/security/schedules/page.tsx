@@ -209,7 +209,6 @@ function Schedules() {
   return (
     <div className="p-3 sm:p-4 space-y-4">
       <PageHeader
-        eyebrow="security · automation · regular checks"
         title="Regular checks"
         description="Checks that start by themselves — weekly, nightly or every few hours. Each follows the same approval and limits as a check started by hand."
         actions={
@@ -222,7 +221,7 @@ function Schedules() {
         }
       />
       <Frame
-        crumbs={[slug, "security", "regular checks"]}
+        crumbs={[slug, "security", "Regular checks"]}
         bodyClassName="p-0 space-y-0 sm:p-0"
         right={
           targetId ? (

@@ -238,7 +238,7 @@ export function CostEstimate() {
   return (
     <div className="space-y-4">
       <Frame
-        crumbs={[workspaceSlug, "cloud", "estimate"]}
+        crumbs={[workspaceSlug, "cloud", "Estimate"]}
         right={
           ccc && (
             <Meta

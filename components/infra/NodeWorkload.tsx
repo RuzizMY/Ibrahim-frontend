@@ -223,7 +223,7 @@ export function NodeWorkload({ node }: { node: InfraNode }) {
       </div>
 
       <Frame
-        crumbs={[node.name, "containers"]}
+        crumbs={[node.name, "Containers"]}
         right={
           <span className="text-[11px] tabular-nums text-fg-subtle">
             {running.length} running{containers.length > running.length ? ` · ${containers.length - running.length} stopped` : ""}
@@ -251,7 +251,7 @@ export function NodeWorkload({ node }: { node: InfraNode }) {
       </Frame>
 
       <Frame
-        crumbs={[node.name, "processes"]}
+        crumbs={[node.name, "Processes"]}
         right={
           processes && processes.length > 0 ? (
             <span className="text-[11px] tabular-nums text-fg-subtle">top {processes.length}</span>

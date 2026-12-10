@@ -142,7 +142,7 @@ export function CloudOverview({
       {data && (
         <div className="space-y-4">
           <Frame
-            crumbs={[workspaceSlug, "cloud", "overview"]}
+            crumbs={[workspaceSlug, "cloud", "Overview"]}
             right={
               <div className="flex items-center gap-2">
                 <Meta

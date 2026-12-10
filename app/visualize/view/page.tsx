@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { EmptyState, Eyebrow, Pill } from "@/components/ops";
+import { EmptyState, Pill } from "@/components/ops";
 import { fieldLabel } from "@/components/viz/ChartRenderer";
 import { PanelRenderer } from "@/components/viz/PanelRenderer";
 import { getVizType } from "@/components/viz/registry";
@@ -113,7 +113,6 @@ function ViewContent() {
             <ArrowLeft className="size-4" />
           </Button>
           <div className="min-w-0">
-            <Eyebrow>visualize · view</Eyebrow>
             <h1 className="truncate text-lg font-semibold tracking-tight">{viz.name}</h1>
             <p className="truncate text-[13px] text-muted-foreground">
               {viz.description || viz.name}

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Loader2, Plug } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Eyebrow, Notice, StatusPill } from "@/components/ops";
+import { Notice, StatusPill } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
@@ -51,8 +51,7 @@ export default function EditModelPage() {
           <ArrowLeft className="size-3.5" />
           Back to model
         </Link>
-        <Eyebrow className="mt-3">ml · models · edit</Eyebrow>
-        <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">
+        <h1 className="mt-3 text-2xl font-semibold tracking-tight">
           {model ? model.name : "Edit Model"}
         </h1>
         {model && (

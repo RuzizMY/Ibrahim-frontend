@@ -97,7 +97,7 @@ export default function SupportCustomerDetailPage({
             <div className="grid gap-3 lg:grid-cols-3">
               <Frame
                 className="lg:col-span-2"
-                crumbs={[slug, "support", cust.name, "cases"]}
+                crumbs={[slug, "support", cust.name, "Cases"]}
                 right={<Meta parts={[cases.data ? `${cases.data.items.length} cases` : null]} />}
               >
                 <QueryState

@@ -139,7 +139,7 @@ export function ComparePlan({ initialAccountId }: { initialAccountId?: string })
   return (
     <div className="space-y-4">
       <Frame
-        crumbs={[workspaceSlug, "cloud", "compare & plan"]}
+        crumbs={[workspaceSlug, "cloud", "Compare & plan"]}
         right={
           <div className="flex items-center gap-2">
             {meta && <Meta parts={[`catalogue ${relativeTime(meta.fetchedAt)}`, "USD list prices"]} />}

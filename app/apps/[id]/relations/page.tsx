@@ -12,7 +12,6 @@ export default function AppRelationsPage({ params }: { params: Promise<{ id: str
   return (
     <AppSection
       appId={id}
-      eyebrow="configure · relationships"
       title="Relationships"
       description="How every module knows this is the same service — by stable id, with where each link came from. Reject one that is wrong; add what no module can see."
     >

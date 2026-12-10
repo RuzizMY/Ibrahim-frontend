@@ -106,7 +106,7 @@ function SheetWorkspace() {
   if (missing) {
     return (
       <div className="flex h-full flex-col">
-        <DiscoverFrame crumbs={["sheets", "unavailable"]}>
+        <DiscoverFrame crumbs={["sheets", "Unavailable"]}>
           <div className="flex flex-1 items-center justify-center">
             <EmptyState
               icon={<Table2 />}

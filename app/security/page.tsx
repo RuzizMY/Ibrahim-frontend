@@ -142,7 +142,6 @@ export default function SecurityHealthPage() {
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <PageHeader
-        eyebrow="security"
         title="Security health"
         description="See what needs attention and keep your apps protected with safe, approved checks."
         actions={
@@ -203,7 +202,7 @@ export default function SecurityHealthPage() {
       )}
 
       {steps.length > 0 && (
-        <Frame crumbs={[slug, "security", "do this next"]} bodyClassName="p-0 space-y-0 sm:p-0">
+        <Frame crumbs={[slug, "security", "Do this next"]} bodyClassName="p-0 space-y-0 sm:p-0">
           <ul className="divide-y divide-border">
             {steps.map((step) => (
               <li key={step.key} className="flex items-center gap-3 px-3 py-3 sm:px-4">
@@ -238,7 +237,7 @@ export default function SecurityHealthPage() {
 
       {open.length > 0 && (
         <Frame
-          crumbs={[slug, "security", "issues to resolve"]}
+          crumbs={[slug, "security", "Issues to resolve"]}
           bodyClassName="p-0 space-y-0 sm:p-0"
           right={
             <Link href="/security/findings" className="text-fg-subtle hover:text-foreground">

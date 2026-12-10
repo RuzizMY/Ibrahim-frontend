@@ -6,7 +6,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Eyebrow, Frame, GlowCard, KpiRow, KpiTile, Meta, Pill, StatusDot, StatusPill } from "@/components/ops";
+import { Frame, GlowCard, KpiRow, KpiTile, Meta, Pill, StatusDot, StatusPill } from "@/components/ops";
 import { useAuthStore } from "@/lib/auth-store";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
@@ -50,8 +50,7 @@ export default function ApiCatalogPage() {
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Eyebrow>api · catalog</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">API Catalog</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">API Catalog</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Specifications become data: import once, then browse endpoints, models and live traffic
             from one place.
@@ -72,7 +71,7 @@ export default function ApiCatalogPage() {
       </KpiRow>
 
       <Frame
-        crumbs={[workspace?.slug ?? "workspace", "api", "catalog"]}
+        crumbs={[workspace?.slug ?? "workspace", "api", "Catalog"]}
         description="Imported specifications and the operations each one describes."
         right={<Meta parts={[`${apis.length} ${apis.length === 1 ? "API" : "APIs"}`]} />}
       >

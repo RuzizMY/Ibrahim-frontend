@@ -146,12 +146,11 @@ function Findings() {
   return (
     <div className="p-3 sm:p-4 space-y-4">
       <PageHeader
-        eyebrow="security · issues"
         title="Issues"
         description="What checks have found, one row per issue however many checks have seen it. Open one to see what it means and what to do — a decision made here sticks."
       />
 
-      <Frame crumbs={[slug, "security", "issues"]} bodyClassName="p-0 space-y-0 sm:p-0">
+      <Frame crumbs={[slug, "security", "Issues"]} bodyClassName="p-0 space-y-0 sm:p-0">
         <FilterChips
           value={status}
           onChange={(v) => {

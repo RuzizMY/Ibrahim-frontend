@@ -544,7 +544,7 @@ export default function JsonCrackPage() {
   return (
     <div className="flex h-full flex-col">
       <DiscoverFrame
-        crumbs={["utilities", "json crack"]}
+        crumbs={["utilities", "JSON crack"]}
         right={
           status && (
             <StatusPill status={status === "valid" ? "ok" : "error"} className="w-[74px] justify-center">

@@ -157,13 +157,13 @@ export default function SecurityTargetPage() {
         <Notice tone="neutral">This app needs approval. A workspace admin has to confirm it is safe to check before anything runs.</Notice>
       )}
 
-      <Frame crumbs={[slug, "security", target.name, "check"]} bodyClassName="p-0 space-y-0 sm:p-0">
+      <Frame crumbs={[slug, "security", target.name, "Check"]} bodyClassName="p-0 space-y-0 sm:p-0">
         <PlanBuilder target={target} />
       </Frame>
 
       {(target.sourceKind === "catalog_api" || target.sourceKind === "catalog_spec_version") && (
         <Frame
-          crumbs={[slug, "security", target.name, "specification changes"]}
+          crumbs={[slug, "security", target.name, "Specification changes"]}
           bodyClassName="p-0 space-y-0 sm:p-0"
           right={
             <>
@@ -182,7 +182,7 @@ export default function SecurityTargetPage() {
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Frame
-          crumbs={[slug, "security", target.name, "issues to resolve"]}
+          crumbs={[slug, "security", target.name, "Issues to resolve"]}
           bodyClassName="p-0 space-y-0 sm:p-0"
           right={
             <Link href={`/security/findings?target=${target.id}`} className="text-fg-subtle hover:text-foreground">
@@ -214,7 +214,7 @@ export default function SecurityTargetPage() {
         </Frame>
 
         <Frame
-          crumbs={[slug, "security", target.name, "check history"]}
+          crumbs={[slug, "security", target.name, "Check history"]}
           bodyClassName="p-0 space-y-0 sm:p-0"
           right={
             <>

@@ -29,7 +29,6 @@ export default function AppEdgePage({ params }: { params: Promise<{ id: string }
   return (
     <AppSection
       appId={id}
-      eyebrow="runtime · edge"
       title="Edge"
       description="What visitors hit before your origin: Cloudflare traffic, threats, cache and origin errors for this application's own hostnames."
     >

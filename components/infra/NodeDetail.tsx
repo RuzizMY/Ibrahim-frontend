@@ -119,7 +119,7 @@ function NodeLogs({ node }: { node: InfraNode }) {
   return (
     <>
     <Frame
-      crumbs={[node.name, "logs"]}
+      crumbs={[node.name, "Logs"]}
       right={
         <>
           {openInLogs}
@@ -397,7 +397,7 @@ function NodeOverview({ node }: { node: InfraNode }) {
       <NodeWorkload node={node} />
 
       <Frame
-        crumbs={[node.name, "metrics", range]}
+        crumbs={[node.name, `Metrics · ${range}`]}
         right={
           <Select value={range} onValueChange={(v) => setRange((v ?? "1h") as InfraRange)}>
             <SelectTrigger size="sm" className="h-6 w-[72px] tabular-nums text-xs">

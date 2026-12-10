@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { FileText, LayoutTemplate, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { EmptyState, Eyebrow, Frame, Meta } from "@/components/ops";
+import { EmptyState, Frame, Meta } from "@/components/ops";
 import { PageSearchDialog } from "@/components/pages/PageSearchDialog";
 import { TemplateGalleryDialog } from "@/components/pages/templates/TemplateGalleryDialog";
 import { useCreatePage, usePages } from "@/hooks/api";
@@ -35,8 +35,7 @@ export default function PagesIndex() {
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Eyebrow>Knowledge</Eyebrow>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">Pages</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Pages</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Docs, runbooks and notes — block-based, searchable, versioned.
           </p>
@@ -67,7 +66,7 @@ export default function PagesIndex() {
       </div>
 
       <Frame
-        crumbs={["pages", "recently updated"]}
+        crumbs={["pages", "Recently updated"]}
         right={<Meta parts={[recents.length > 0 && `${recents.length} pages`, "newest first"]} />}
         bodyClassName="p-0 sm:p-0"
       >

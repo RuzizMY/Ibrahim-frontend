@@ -21,7 +21,6 @@ import {
 import { useWorkspaceSlug } from "@/lib/auth-store";
 import {
   EmptyState,
-  Eyebrow,
   Frame,
   KpiRow,
   KpiTile,
@@ -198,8 +197,7 @@ export default function DashboardPage() {
     <div className="flex h-full flex-1 flex-col space-y-3 overflow-y-auto p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
-          <Eyebrow>data · elasticsearch</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Index Dashboard</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Index Dashboard</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             {selectedSource ? (
               <>

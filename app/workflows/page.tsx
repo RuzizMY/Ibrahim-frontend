@@ -23,7 +23,7 @@ import {
   Trash2,
   History,
 } from "lucide-react";
-import { Eyebrow, Frame, KpiRow, KpiTile, Meta, Pill, StatusPill, statusTone, type Status } from "@/components/ops";
+import { Frame, KpiRow, KpiTile, Meta, Pill, StatusPill, statusTone, type Status } from "@/components/ops";
 import { PoolsPanel } from "@/components/workflow/PoolsPanel";
 import {
   useWorkflows,
@@ -245,8 +245,7 @@ export default function WorkflowsPage() {
     <div className="flex h-full flex-1 flex-col space-y-4 overflow-y-auto p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Eyebrow>automation · workflows</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Workflows</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Workflows</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Task graphs on a schedule, a webhook or an alert. Alert rules live under Monitoring.
           </p>
@@ -297,7 +296,7 @@ export default function WorkflowsPage() {
 
         <TabsContent value="workflows" className="mt-3">
           <Frame
-            crumbs={[ws, "automation", "workflows"]}
+            crumbs={[ws, "automation", "Workflows"]}
             description="Every workflow, what starts it and how its last run went."
             right={q.data ? <Meta parts={[`${workflows.length} workflow${workflows.length === 1 ? "" : "s"}`]} /> : undefined}
           >
@@ -414,7 +413,7 @@ export default function WorkflowsPage() {
 
         <TabsContent value="runs" className="mt-3">
           <Frame
-            crumbs={[ws, "automation", "runs"]}
+            crumbs={[ws, "automation", "Runs"]}
             description="Recent runs across every workflow, newest first."
             right={runsQ.data ? <Meta parts={[`${runs.length} most recent`]} /> : undefined}
           >

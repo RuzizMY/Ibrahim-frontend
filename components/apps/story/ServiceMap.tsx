@@ -52,7 +52,7 @@ export function ServiceMap({
   const below = nodes.filter((n) => n.kind === "workload" || n.kind === "dependency");
 
   return (
-    <Frame crumbs={["service map"]} right={<Meta parts={["how a request reaches it, and what it calls"]} />}>
+    <Frame crumbs={["Service map"]} right={<Meta parts={["how a request reaches it, and what it calls"]} />}>
       <div className="space-y-3 rounded-lg border border-border bg-card p-4 surface-highlight">
         <div className="flex flex-wrap items-center gap-2">
           {path.map((n, i) => (

@@ -29,11 +29,10 @@ function Runs() {
   return (
     <div className="p-3 sm:p-4 space-y-4">
       <PageHeader
-        eyebrow="security · checks"
         title="Check history"
         description="Every check that ran, what it looked at and what it found. Start a new one from a protected app."
       />
-      <Frame crumbs={[slug, "security", "check history"]} bodyClassName="p-0 space-y-0 sm:p-0">
+      <Frame crumbs={[slug, "security", "Check history"]} bodyClassName="p-0 space-y-0 sm:p-0">
         <FilterChips
           value={filter}
           onChange={setFilter}

@@ -67,7 +67,6 @@ export default function SupportCustomersPage() {
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <SupportHeader
-        eyebrow="support · customers"
         title="Customers"
         description="External requesters whose cases land in this workspace."
         actions={
@@ -85,7 +84,7 @@ export default function SupportCustomersPage() {
       />
 
       <Frame
-        crumbs={[slug, "support", "customers"]}
+        crumbs={[slug, "support", "Customers"]}
         right={<Meta parts={[customers.isLoading ? null : `${items.length} customers`]} />}
       >
         <div className="relative max-w-md">

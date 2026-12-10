@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, GitFork, Plus, Table2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Eyebrow, Frame, GlowCard, KpiRow, KpiTile, Meta, Pill } from "@/components/ops";
+import { Frame, GlowCard, KpiRow, KpiTile, Meta, Pill } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { useDatasets } from "@/hooks/api/useDatasets";
 import { useWorkflowDatasets, useWorkflows } from "@/hooks/api/useWorkflows";
@@ -29,8 +29,7 @@ export default function FeatureStorePage() {
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Eyebrow>ml · feature store</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Feature Store</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Feature Store</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Feature sets are planned as governed views over dataset versions and workflow materialization.
           </p>
@@ -57,7 +56,7 @@ export default function FeatureStorePage() {
       </KpiRow>
 
       <Frame
-        crumbs={[workspace?.slug ?? "workspace", "ml", "candidate feature sets"]}
+        crumbs={[workspace?.slug ?? "workspace", "ml", "Candidate feature sets"]}
         right={<Meta parts={[`${candidates.length} ${candidates.length === 1 ? "candidate" : "candidates"}`]} />}
       >
         <p className="text-[13px] text-muted-foreground">

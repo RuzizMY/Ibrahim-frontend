@@ -13,11 +13,10 @@ export default function AppTimelinePage({ params }: { params: Promise<{ id: stri
   return (
     <AppSection
       appId={id}
-      eyebrow="deliver · timeline"
       title="Timeline"
       description="Commits, builds, tests, scans, releases, deploys, canary steps, load tests, alerts and security findings, newest first. Each line opens its evidence."
     >
-      <AppStoryTimeline appId={id} crumbs={[app?.slug ?? "application", "timeline"]} />
+      <AppStoryTimeline appId={id} crumbs={[app?.slug ?? "application", "Timeline"]} />
     </AppSection>
   );
 }

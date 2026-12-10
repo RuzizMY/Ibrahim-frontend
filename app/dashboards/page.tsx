@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { EmptyState, Eyebrow, GlowCard, Meta, Pill, StatusPill } from "@/components/ops";
+import { EmptyState, GlowCard, Meta, Pill, StatusPill } from "@/components/ops";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -260,8 +260,7 @@ function DashboardDetail({ id, onBack }: { id: string; onBack: () => void }) {
                   All dashboards
                 </Button>
                 <div>
-                  <Eyebrow>analytics · dashboards</Eyebrow>
-                  <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">{dashboard.name}</h1>
+                  <h1 className="text-2xl font-semibold tracking-tight">{dashboard.name}</h1>
                   {dashboard.description && (
                     <p className="mt-1 text-[13px] text-muted-foreground">{dashboard.description}</p>
                   )}
@@ -582,8 +581,7 @@ function DashboardList({ onOpen }: { onOpen: (id: string) => void }) {
     <div className="space-y-5 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Eyebrow>analytics · dashboards</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Dashboards</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Dashboards</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Visualize your data with customizable dashboards. Make one of them the first page you see
             when you open the platform.

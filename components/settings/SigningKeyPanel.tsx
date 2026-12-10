@@ -54,7 +54,7 @@ export function SigningKeyPanel() {
         onRetry={() => statusQ.refetch()}
       >
         <Frame
-          crumbs={["workspace", "settings", "signing"]}
+          crumbs={["workspace", "settings", "Signing"]}
           right={
             configured ? (
               <StatusPill status="ok" className="gap-1">

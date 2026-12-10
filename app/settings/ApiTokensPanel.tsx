@@ -121,7 +121,7 @@ function CreateTokenForm({ onCreated }: { onCreated: (plaintext: string) => void
   };
 
   return (
-    <Frame crumbs={["workspace", "settings", "api tokens", "new"]} bodyClassName="space-y-4">
+    <Frame crumbs={["workspace", "settings", "api tokens", "New API token"]} bodyClassName="space-y-4">
       <div>
         <p className="flex items-center gap-2 text-xs font-medium text-foreground">
           <Plus className="size-4 text-fg-subtle" />
@@ -313,7 +313,7 @@ export function ApiTokensPanel() {
       <CreateTokenForm onCreated={setPlaintext} />
 
       <Frame
-        crumbs={["workspace", "settings", "api tokens"]}
+        crumbs={["workspace", "settings", "API tokens"]}
         right={
           tokens.length > 0 ? (
             <span className="tabular-nums text-[11px] text-fg-subtle">

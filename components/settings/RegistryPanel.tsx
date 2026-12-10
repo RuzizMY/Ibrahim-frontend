@@ -70,7 +70,7 @@ function RegistryForm({ current }: { current: RegistryView }) {
   return (
     <>
       <Frame
-        crumbs={["workspace", "settings", "container registry"]}
+        crumbs={["workspace", "settings", "Container registry"]}
         right={
           current.source === "workspace" ? (
             <StatusPill status="ok">this workspace</StatusPill>
@@ -217,7 +217,7 @@ function RegistryForm({ current }: { current: RegistryView }) {
       </Frame>
 
       {refreshed && refreshed.length > 0 && (
-        <Frame crumbs={["pull secrets", "rewritten"]} bodyClassName="p-0">
+        <Frame crumbs={["pull secrets", "Rewritten"]} bodyClassName="p-0">
           <ul className="divide-y divide-border text-xs">
             {refreshed.map((r) => (
               <li key={r.targetId} className="flex items-start justify-between gap-3 px-4 py-2.5">

@@ -16,7 +16,7 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { Ban, Container, GitCommitHorizontal, Loader2, Package, Rocket } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { EmptyState, Eyebrow, Frame, Meta, StatusPill } from "@/components/ops";
+import { EmptyState, Frame, Meta, StatusPill } from "@/components/ops";
 import {
   Dialog,
   DialogContent,
@@ -84,8 +84,7 @@ export default function ApplicationReleasesPage({ params }: { params: Promise<{ 
       <AppTabs appId={id} />
 
       <div>
-        <Eyebrow>{app?.name ?? "application"} · releases</Eyebrow>
-        <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Releases</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Releases</h1>
         <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
           Every successful build produces one. Promoting a release deploys that exact image again — it is never
           rebuilt for a second environment.
@@ -93,7 +92,7 @@ export default function ApplicationReleasesPage({ params }: { params: Promise<{ 
       </div>
 
       {!app?.projectId ? (
-        <Frame crumbs={[workspace?.slug ?? "workspace", "apps", app?.name ?? "application", "releases"]}>
+        <Frame crumbs={[workspace?.slug ?? "workspace", "apps", app?.name ?? "application", "Releases"]}>
           <EmptyState
             icon={<Package />}
             title="This application has no repository"
@@ -102,7 +101,7 @@ export default function ApplicationReleasesPage({ params }: { params: Promise<{ 
         </Frame>
       ) : (
         <Frame
-          crumbs={[workspace?.slug ?? "workspace", "apps", app?.name ?? "application", "releases"]}
+          crumbs={[workspace?.slug ?? "workspace", "apps", app?.name ?? "application", "Releases"]}
           right={
             <Meta
               parts={[releases.length > 0 ? `${releases.length} releases` : null, "newest first", "immutable once created"]}

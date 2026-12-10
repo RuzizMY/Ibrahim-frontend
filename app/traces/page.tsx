@@ -12,7 +12,7 @@ import { BellPlus, Inbox, RefreshCw, Search } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { AlertRuleSheetHost, type AlertTarget } from "@/components/alerts/AlertRuleLauncher";
-import { Eyebrow, FilterChips, Frame, Meta, StatusPill } from "@/components/ops";
+import { FilterChips, Frame, Meta, StatusPill } from "@/components/ops";
 import { QueryBarFeedback } from "@/components/telemetry/QueryBarFeedback";
 import { QuerySyntaxHelp } from "@/components/telemetry/QuerySyntaxHelp";
 import { serviceColour, formatDuration } from "@/components/telemetry/TraceWaterfall";
@@ -96,8 +96,7 @@ export default function TracesPage() {
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Eyebrow>telemetry · traces</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Traces</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Traces</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Distributed traces from applications shipping OTLP to this workspace.
           </p>
@@ -143,7 +142,7 @@ export default function TracesPage() {
       />
 
       <Frame
-        crumbs={[workspace?.slug ?? "workspace", "telemetry", "traces"]}
+        crumbs={[workspace?.slug ?? "workspace", "telemetry", "Traces"]}
         description="One row per trace. Open one to see its spans."
         right={
           traces.data ? (

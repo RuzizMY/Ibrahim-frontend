@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { EmptyState, Eyebrow, Frame, Panel, Pill, StatusDot } from "@/components/ops";
+import { EmptyState, Frame, Panel, Pill, StatusDot } from "@/components/ops";
 import { MethodChip } from "@/components/api/method";
 import { useWorkspaceSlug } from "@/lib/auth-store";
 import {
@@ -365,8 +365,7 @@ export default function ApiRunnerPage() {
         {/* Header */}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
-            <Eyebrow>api · runner</Eyebrow>
-            <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Run one endpoint, many times</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">Run one endpoint, many times</h1>
             <p className="mt-1 text-[13px] text-muted-foreground">
               Each iteration carries its own params, body, headers and data values. Use{" "}
               <code className="rounded bg-elev-3 px-1 font-mono text-[11px] text-foreground">{"{{key}}"}</code> anywhere;{" "}

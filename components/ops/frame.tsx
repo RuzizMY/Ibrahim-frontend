@@ -1,5 +1,4 @@
 import type { ComponentProps, ReactNode } from "react";
-import { Fragment } from "react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -7,7 +6,9 @@ import { cn } from "@/lib/utils";
  * an optional header sitting ON the tray, and the content in a white panel
  * (`FramePanel`) whose border overlaps the tray's, so the two read as one
  * object. Use for consoles, log viewers, editors, graph canvases, tables and
- * detail-page bodies. The last crumb is the title; earlier crumbs are context.
+ * detail-page bodies. The last crumb is the title. Earlier crumbs are not drawn:
+ * the topbar breadcrumb already says where the page is, so a tray repeating
+ * `workspace / area /` was a second copy of it. Callers may still pass them.
  */
 export function Frame({
   crumbs,
@@ -20,7 +21,6 @@ export function Frame({
 }: ComponentProps<"div"> & { crumbs?: ReactNode[]; description?: ReactNode; right?: ReactNode; bodyClassName?: string }) {
   const hasHeader = (crumbs != null && crumbs.length > 0) || right != null || description != null;
   const title = crumbs && crumbs.length > 0 ? crumbs[crumbs.length - 1] : null;
-  const context = crumbs && crumbs.length > 1 ? crumbs.slice(0, -1) : [];
   return (
     <div
       data-slot="frame"
@@ -34,16 +34,8 @@ export function Frame({
         >
           {title != null && (
             <div className="flex min-w-0 flex-col gap-px text-sm">
-              <span className="flex min-w-0 items-baseline gap-1.5 truncate">
-                {context.map((c, i) => (
-                  <Fragment key={i}>
-                    <span className="hidden text-xs text-muted-foreground sm:inline">{c}</span>
-                    <span className="hidden text-xs text-muted-foreground/60 sm:inline">/</span>
-                  </Fragment>
-                ))}
-                <span data-slot="frame-panel-title" className="truncate font-semibold text-foreground">
-                  {title}
-                </span>
+              <span data-slot="frame-panel-title" className="truncate font-semibold text-foreground">
+                {title}
               </span>
               {description != null && (
                 <span data-slot="frame-panel-description" className="truncate text-muted-foreground">

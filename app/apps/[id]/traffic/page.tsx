@@ -19,7 +19,7 @@
 import { use, useState } from "react";
 import { BarChart2 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { EmptyState, Eyebrow, FilterChips, Frame, KpiRow, KpiTile, Meta, Panel } from "@/components/ops";
+import { EmptyState, FilterChips, Frame, KpiRow, KpiTile, Meta, Panel } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { AnalyticsCharts } from "@/components/cloudflare/AnalyticsCharts";
@@ -58,7 +58,7 @@ export default function ApplicationTrafficPage({ params }: { params: Promise<{ i
   const noData = !trafficQ.isLoading && !trafficQ.isError && (t?.pageViews ?? 0) === 0;
 
   const devicesTotal = devices.reduce((n, d) => n + d.value, 0);
-  const crumbs = [workspace?.slug ?? "workspace", "apps", appQuery.data?.name ?? "application", "traffic"];
+  const crumbs = [workspace?.slug ?? "workspace", "apps", appQuery.data?.name ?? "application", "Traffic"];
 
   return (
     <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
@@ -66,8 +66,7 @@ export default function ApplicationTrafficPage({ params }: { params: Promise<{ i
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Eyebrow>{appQuery.data?.name ?? "application"} · traffic</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Traffic</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Traffic</h1>
           {edgeDomain && (
             <p className="mt-1 text-[13px] text-muted-foreground">
               {source === "edge"

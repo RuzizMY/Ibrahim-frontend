@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import {
-  Eyebrow,
   Frame,
   GlowCard,
   KpiRow,
@@ -127,8 +126,7 @@ export default function ModelsPage() {
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Eyebrow>ml · models</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Model Registry</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Model Registry</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Register model families from file uploads, storage paths, or external providers — then expose approved versions as prediction APIs.
           </p>
@@ -157,7 +155,7 @@ export default function ModelsPage() {
       </KpiRow>
 
       <Frame
-        crumbs={[workspace?.slug ?? "workspace", "ml", "models"]}
+        crumbs={[workspace?.slug ?? "workspace", "ml", "Models"]}
         description="Registered models, their stage and whether an API is serving them."
         right={<Meta parts={[`${models.length} ${models.length === 1 ? "model" : "models"}`]} />}
       >

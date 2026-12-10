@@ -105,7 +105,7 @@ export default function LogsPage() {
       ) : (
         // the explorer in window chrome — workspace / telemetry / logs
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <DiscoverFrame crumbs={["telemetry", "logs"]}>
+          <DiscoverFrame crumbs={["telemetry", "Logs"]}>
             <LogsExplorer
               initialFilters={initialFilters}
               onFiltersChange={(filters) => window.history.replaceState(null, "", logsHrefForFilters(filters))}

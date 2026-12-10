@@ -164,7 +164,7 @@ export function AgentUpdates() {
       )}
 
       <Frame
-        crumbs={["fleet", "agent releases"]}
+        crumbs={["fleet", "Agent releases"]}
         right={<Meta parts={[`${releases.length} published`]} />}
       >
         <p className="text-[11px] text-fg-subtle">
@@ -255,7 +255,7 @@ export function AgentUpdates() {
 
       {rollouts.length > 0 && (
         <Frame
-          crumbs={["fleet", "rollout history"]}
+          crumbs={["fleet", "Rollout history"]}
           right={<Meta parts={[`${rollouts.length} rollout${rollouts.length === 1 ? "" : "s"}`]} />}
         >
           <ul className="-mx-1 space-y-0.5">
@@ -325,7 +325,7 @@ function VersionDistribution({ fleet, latest }: { fleet: FleetUpgradeNode[]; lat
 
   return (
     <Frame
-      crumbs={["fleet", "agent versions"]}
+      crumbs={["fleet", "Agent versions"]}
       right={
         <Meta
           parts={[
@@ -382,7 +382,7 @@ function RolloutCard({ id, onClose }: { id: string; onClose?: () => void }) {
 
   if (isLoading || !rollout) {
     return (
-      <Frame crumbs={["fleet", "rollouts"]}>
+      <Frame crumbs={["fleet", "Rollouts"]}>
         <p className="flex items-center gap-2 text-xs text-fg-subtle">
           <Loader2 className="size-3.5 animate-spin" /> Loading rollout…
         </p>
@@ -786,7 +786,7 @@ function FleetTable({ fleet }: { fleet: FleetUpgradeNode[] }) {
   const blocked = fleet.filter((n) => n.reason).length;
   return (
     <Frame
-      crumbs={["fleet", "hosts"]}
+      crumbs={["fleet", "Hosts"]}
       right={<Meta parts={[`${fleet.length} host${fleet.length === 1 ? "" : "s"}`, blocked > 0 && `${blocked} blocked`]} />}
     >
       <p className="text-[11px] text-fg-subtle">

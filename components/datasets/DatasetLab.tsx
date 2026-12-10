@@ -46,7 +46,7 @@ import { QueryState } from "@/components/api/QueryState";
 import { REFUSAL_TITLES } from "@/components/analytics/QueryExplorer";
 import { SaveAsPanelDialog } from "@/components/analytics/SaveAsPanelDialog";
 import { NewDatasetButton } from "@/components/datasets/DatasetEditorDialog";
-import { EmptyState, Eyebrow, FilterChips, Meta, Notice, Pill } from "@/components/ops";
+import { EmptyState, FilterChips, Meta, Notice, Pill } from "@/components/ops";
 import { PanelRenderer } from "@/components/viz/PanelRenderer";
 import { suggestVizTypes } from "@/components/viz/suggest";
 import {
@@ -565,12 +565,7 @@ export function DatasetLab() {
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-3 px-4 pt-4">
         <div className="min-w-0">
-          <Eyebrow>
-            <Link href="/datasets" className="hover:underline">
-              analytics · datasets
-            </Link>
-          </Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Datasets Lab</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Datasets Lab</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Open a dataset, press Combine on another. The matching columns are worked out for you.
           </p>

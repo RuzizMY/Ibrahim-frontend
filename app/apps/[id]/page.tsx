@@ -26,7 +26,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  Eyebrow,
   Frame,
   Meta,
   PanelHeader,
@@ -199,7 +198,6 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
           <div className="space-y-3">
             <div className="flex flex-wrap items-end justify-between gap-4 pb-3">
               <div className="min-w-0">
-                <Eyebrow>delivery · application</Eyebrow>
                 <div className="mt-1.5 flex items-center gap-3">
                   <h1 className="truncate text-2xl font-semibold tracking-tight">{app.name}</h1>
                   {settling ? (
@@ -289,7 +287,7 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
 
             {/* A2 §13 — what it is doing right now */}
             <Frame
-              crumbs={[crumbRoot, app.slug, "activity"]}
+              crumbs={[crumbRoot, app.slug, "Activity"]}
               right={
                 settling ? (
                   <Loader2 className="size-3.5 animate-spin text-fg-subtle" aria-label="Loading phase" />
@@ -324,7 +322,7 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
             </Frame>
 
             {/* docs/APPS.md — the latest of the unified timeline; the whole story is a tab away */}
-            <AppStoryTimeline appId={app.id} limit={8} crumbs={[crumbRoot, app.slug, "what changed"]} />
+            <AppStoryTimeline appId={app.id} limit={8} crumbs={[crumbRoot, app.slug, "What changed"]} />
 
             {/* Source + build config, as reviewed. A1 fills detection in; until
                 then an app created by hand shows what it does not know yet. */}
@@ -421,7 +419,7 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
 
             {/* Environments */}
             <Frame
-              crumbs={[crumbRoot, app.slug, "environments"]}
+              crumbs={[crumbRoot, app.slug, "Environments"]}
               right={<Meta parts={[`${(app.environments ?? []).length} environments`]} />}
             >
               <p className="text-xs text-muted-foreground">
@@ -498,7 +496,7 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
 
             {/* Recent deployments — read straight off the shipped deployments table */}
             <Frame
-              crumbs={[crumbRoot, app.slug, "deployments"]}
+              crumbs={[crumbRoot, app.slug, "Deployments"]}
               right={<Meta parts={[app.serviceId ? "newest first" : "nothing deploys this application yet"]} />}
             >
               <QueryState

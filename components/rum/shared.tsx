@@ -7,7 +7,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { MonitorSmartphone, Plug } from "lucide-react";
-import { EmptyState, Eyebrow, Notice, type Status } from "@/components/ops";
+import { EmptyState, Notice, type Status } from "@/components/ops";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -86,8 +86,7 @@ export function RumPage({
       <AppTabs appId={appId} />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <Eyebrow>{app?.name ?? "application"} · real users</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">{title}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
           {description && <p className="mt-1 max-w-3xl text-[13px] text-muted-foreground">{description}</p>}
         </div>
         {filters && <RumFilters appId={appId} />}

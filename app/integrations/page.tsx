@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   EmptyState,
-  Eyebrow,
   Frame,
   CatalogCard,
   CatalogGrid,
@@ -103,8 +102,7 @@ export default function ApplicationsPage() {
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Eyebrow>platform · marketplace</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Marketplace</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Marketplace</h1>
           <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
             Install open-source integrations such as Apache Fineract core banking. For software you
             deploy yourself, see My Apps.
@@ -150,7 +148,7 @@ export default function ApplicationsPage() {
         {/* ── App Store ── */}
         <TabsContent value="store">
           <Frame
-            crumbs={crumbs("app store")}
+            crumbs={crumbs("App store")}
             description="Apps that add their own tables and API to one of your SQL sources."
             right={<Meta parts={[shown(filteredApps.length, apps.length, "apps")]} />}
           >
@@ -221,13 +219,13 @@ export default function ApplicationsPage() {
 
         {/* ── Container stacks: compose bundles on a Docker-only host ── */}
         <TabsContent value="stacks">
-          <StacksPanel crumbs={crumbs("stacks")} search={search} />
+          <StacksPanel crumbs={crumbs("Stacks")} search={search} />
         </TabsContent>
 
         {/* ── Installed ── */}
         <TabsContent value="installed">
           <Frame
-            crumbs={crumbs("installed")}
+            crumbs={crumbs("Installed")}
             description="Apps installed in this workspace and where their data lives."
             right={<Meta parts={[`${installs.length} installed`]} />}
           >

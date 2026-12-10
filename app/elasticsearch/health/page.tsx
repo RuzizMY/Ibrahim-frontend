@@ -8,7 +8,6 @@ import { QueryState } from "@/components/api/QueryState";
 import { useLayoutStore } from "@/lib/store";
 import { useWorkspaceSlug } from "@/lib/auth-store";
 import {
-  Eyebrow,
   Frame,
   KpiRow,
   KpiTile,
@@ -78,8 +77,7 @@ export default function ClusterHealthPage() {
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="pb-3">
-        <Eyebrow>data · elasticsearch</Eyebrow>
-        <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Cluster Health</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Cluster Health</h1>
         <p className="mt-1 text-[13px] text-muted-foreground">Detailed metrics for the current Elasticsearch cluster.</p>
       </div>
 
@@ -122,7 +120,7 @@ export default function ClusterHealthPage() {
             </KpiRow>
 
             <Frame
-              crumbs={[workspaceSlug, "elasticsearch", sourceName, "health"]}
+              crumbs={[workspaceSlug, "elasticsearch", sourceName, "Health"]}
               right={<StatusPill status={tone}>{status}</StatusPill>}
             >
               <div className="grid gap-3 md:grid-cols-2">

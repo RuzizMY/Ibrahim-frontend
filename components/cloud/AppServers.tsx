@@ -50,7 +50,7 @@ export function AppServers({ appId }: { appId: string }) {
   const chosen = SIZES[cloud].find((s) => s.instanceType === size);
 
   return (
-    <Frame crumbs={["cloud", "servers ibrahim created"]}>
+    <Frame crumbs={["cloud", "Servers Ibrahim created"]}>
       <div className="space-y-4">
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-1.5">

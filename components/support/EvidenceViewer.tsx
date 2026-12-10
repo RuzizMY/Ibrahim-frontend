@@ -276,7 +276,7 @@ export function EvidenceViewer({ caseId }: { caseId: string }) {
 
   return (
     <Frame
-      crumbs={[slug, "support", "technical evidence"]}
+      crumbs={[slug, "support", "Technical evidence"]}
       right={
         <span className="flex items-center gap-2">
           <FileSearch className="size-3.5 text-fg-subtle" />

@@ -17,7 +17,7 @@ import { useAppScope } from "@/lib/app-context";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ScrollText } from "lucide-react";
-import { Eyebrow, Frame, StatusPill, statusTone } from "@/components/ops";
+import { Frame, StatusPill, statusTone } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { FailureCard } from "@/components/apps/FailureCard";
@@ -88,8 +88,7 @@ function LogsContent({ id }: { id: string }) {
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Eyebrow>{appQuery.data?.name ?? "application"} · logs</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Logs</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Logs</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             {mode === "runtime"
               ? "What the running application has printed"

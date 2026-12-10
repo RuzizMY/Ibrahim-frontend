@@ -174,7 +174,7 @@ export default function SecurityRunPage() {
       </Frame>
 
       <Frame
-        crumbs={[slug, "security", "runs", run.id.slice(0, 8), "findings"]}
+        crumbs={[slug, "security", "runs", run.id.slice(0, 8), "Findings"]}
         bodyClassName="p-0 space-y-0 sm:p-0"
         right={
           <Link href={`/security/findings?run=${run.id}`} className="text-fg-subtle hover:text-foreground">
@@ -225,7 +225,7 @@ export default function SecurityRunPage() {
         )}
       </Frame>
 
-      <Frame crumbs={[slug, "security", "runs", run.id.slice(0, 8), "plan"]} bodyClassName="p-0 space-y-0 sm:p-0">
+      <Frame crumbs={[slug, "security", "runs", run.id.slice(0, 8), "Check plan"]} bodyClassName="p-0 space-y-0 sm:p-0">
         {checks.length === 0 ? (
           <p className="p-4 text-xs text-fg-subtle">{run.plan ? "The plan held no checks for this target and scope." : "No plan was recorded for this run."}</p>
         ) : (

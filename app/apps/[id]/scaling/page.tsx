@@ -153,7 +153,7 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
         {intent && environment && (
           <div className="space-y-6">
             <Frame
-              crumbs={[appQuery.data?.name ?? "application", environment.name, "scaling"]}
+              crumbs={[appQuery.data?.name ?? "application", environment.name, "Scaling"]}
               bodyClassName="space-y-4"
             >
               <div>
@@ -346,7 +346,7 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
 
             {/* §3 — the same row, the operator's rendering of it */}
             <Frame
-              crumbs={[appQuery.data?.name ?? "application", environment.name, "advanced"]}
+              crumbs={[appQuery.data?.name ?? "application", environment.name, "Advanced"]}
               right={
                 <Button variant="ghost" size="xs" onClick={() => setAdvanced(!advanced)}>
                   {advanced ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}

@@ -184,7 +184,7 @@ export function CapabilityGate({
   if (probe?.state !== "denied") return <>{children}</>;
 
   return (
-    <Frame crumbs={["cloudflare", "permissions"]}>
+    <Frame crumbs={["cloudflare", "Permissions"]}>
       <EmptyState
         icon={<Ban />}
         title={`${probe.label} is not permitted`}

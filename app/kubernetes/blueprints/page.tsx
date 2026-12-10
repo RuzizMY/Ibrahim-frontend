@@ -17,7 +17,7 @@ import { toast } from "@/components/api/toast";
 import { BlueprintDialog } from "@/components/k8s/BlueprintDialog";
 import { BlueprintClusterTable, clusterTone } from "@/components/k8s/BlueprintStatus";
 import { Notice, relTime, useWorkspaceSlug } from "@/components/k8s/shared";
-import { EmptyState, Eyebrow, Frame, Meta, Pill, StatusDot } from "@/components/ops";
+import { EmptyState, Frame, Meta, Pill, StatusDot } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { useBlueprintStatus, useBlueprints, useDeleteBlueprint } from "@/hooks/api/useK8s";
 import { isApiError } from "@/lib/api";
@@ -56,8 +56,7 @@ export default function BlueprintsPage() {
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
-          <Eyebrow>platform · kubernetes</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Blueprints</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Blueprints</h1>
           <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
             What every cluster should run: add-ons with a pinned version and the values that must hold. Each assigned
             cluster is measured against it from its own Helm releases.
@@ -85,7 +84,7 @@ export default function BlueprintsPage() {
         }
       >
         <div className="grid gap-3 lg:grid-cols-[260px_1fr]">
-          <Frame crumbs={[workspaceSlug, "kubernetes", "blueprints"]} bodyClassName="p-1.5">
+          <Frame crumbs={[workspaceSlug, "kubernetes", "Blueprints"]} bodyClassName="p-1.5">
             <ul>
               {items.map((bp) => (
                 <li key={bp.id}>
@@ -191,7 +190,7 @@ function BlueprintDetail({
       </Frame>
 
       {blueprint.clusters.length === 0 ? (
-        <Frame crumbs={[...crumbs, "clusters"]}>
+        <Frame crumbs={[...crumbs, "Clusters"]}>
           <EmptyState
             icon={<Layers />}
             title="Not assigned to a cluster"

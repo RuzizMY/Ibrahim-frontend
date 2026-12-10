@@ -22,7 +22,6 @@ import {
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import {
-  Eyebrow,
   Frame,
   KpiRow,
   KpiTile,
@@ -177,8 +176,7 @@ export default function RemediationPage() {
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
-          <Eyebrow>automation · auto-fix</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Auto-Fix</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Auto-Fix</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Rules that fix a problem on your Fleet Agents nodes without waiting
             for a human.
@@ -233,7 +231,7 @@ export default function RemediationPage() {
         {/* ---- policies ---- */}
         <TabsContent value="policies">
           <Frame
-            crumbs={[workspaceSlug, "auto-fix", "policies"]}
+            crumbs={[workspaceSlug, "auto-fix", "Policies"]}
             description="What each rule watches for and the action it takes."
             right={<Meta parts={[`${policyItems.length} policies`]} />}
             bodyClassName="p-0 sm:p-0 space-y-0"
@@ -337,7 +335,7 @@ export default function RemediationPage() {
         {/* ---- executions ---- */}
         <TabsContent value="executions">
           <Frame
-            crumbs={[workspaceSlug, "auto-fix", "executions"]}
+            crumbs={[workspaceSlug, "auto-fix", "Executions"]}
             description="Every time a rule acted, and whether the fix held."
             right={<Meta parts={["newest first", `${executionItems.length} runs`]} />}
             bodyClassName="p-0 sm:p-0 space-y-0"
@@ -438,7 +436,7 @@ function MaintenanceWindows({ workspaceSlug }: { workspaceSlug: string }) {
 
   return (
     <Frame
-      crumbs={[workspaceSlug, "auto-fix", "maintenance windows"]}
+      crumbs={[workspaceSlug, "auto-fix", "Maintenance windows"]}
       description="Periods when no rule is allowed to act."
       right={<Meta parts={[`${windows.data?.items.length ?? 0} windows`]} />}
     >

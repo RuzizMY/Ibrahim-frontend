@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Activity, BookOpen, Bot, Cloud, GitPullRequest, Plus, Settings2, ServerCog, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Eyebrow, Meta, Pill, StatusDot, StatusPill } from "@/components/ops";
+import { Meta, Pill, StatusDot, StatusPill } from "@/components/ops";
 import { DiscoverFrame } from "@/components/query/DiscoverFrame";
 import { AssistantActionRequestsPanel, SessionActionRequests } from "./AssistantActionRequests";
 import { AssistantEmptyNotice } from "./AssistantEmptyNotice";
@@ -132,8 +132,7 @@ export function AssistantShell() {
       {/* page header */}
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-3 px-4 pt-4">
         <div className="min-w-0">
-          <Eyebrow>ai · assistant</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Assistant</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Assistant</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Ask about this workspace — answers cite the live data they read, and writes wait for approval.
           </p>

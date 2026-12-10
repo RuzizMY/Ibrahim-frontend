@@ -4,7 +4,7 @@
 // application's pipeline pinned.
 import { use } from "react";
 import { Activity } from "lucide-react";
-import { EmptyState, Eyebrow, Frame } from "@/components/ops";
+import { EmptyState, Frame } from "@/components/ops";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { CiInsights } from "@/components/ci/CiInsights";
 import { useApplication } from "@/hooks/api/useApplications";
@@ -20,8 +20,7 @@ export default function ApplicationCiPage({ params }: { params: Promise<{ id: st
     <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
       <AppTabs appId={id} />
       <div>
-        <Eyebrow>{app?.name ?? "application"} · CI health</Eyebrow>
-        <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">CI health</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">CI health</h1>
         <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
           How reliable and fast this application&apos;s builds are over time — which jobs are flaky, which got slower,
           how long builds wait for a runner, and what they cost.
@@ -30,7 +29,7 @@ export default function ApplicationCiPage({ params }: { params: Promise<{ id: st
       {appQuery.isLoading ? (
         <div className="h-64 animate-pulse rounded-xl bg-muted/50" />
       ) : !app?.projectId ? (
-        <Frame crumbs={[slug, "apps", app?.name ?? "application", "ci"]}>
+        <Frame crumbs={[slug, "apps", app?.name ?? "application", "CI"]}>
           <EmptyState
             icon={<Activity />}
             title="This application has no pipeline"

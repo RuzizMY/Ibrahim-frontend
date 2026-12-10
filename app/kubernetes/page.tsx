@@ -21,7 +21,7 @@ import { useObjectActions } from "@/components/k8s/object-actions";
 import { PoolCapacity } from "@/components/k8s/PoolCapacity";
 import { CapacityForecastList } from "@/components/k8s/ClusterInsights";
 import { relTime, useWorkspaceSlug } from "@/components/k8s/shared";
-import { EmptyState, Eyebrow, Frame, Meta, Notice, Panel, StatusDot, type Status } from "@/components/ops";
+import { EmptyState, Frame, Meta, Notice, Panel, StatusDot, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { operationLabel } from "@/components/k8s/OperationHistory";
 import { useClusterIssues, useClusters, useK8sFleet, useK8sOperations } from "@/hooks/api/useK8s";
@@ -114,7 +114,6 @@ export default function KubernetesOverviewPage() {
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="pb-1">
-        <Eyebrow>kubernetes · overview</Eyebrow>
         <div className="mt-1.5 flex items-center gap-2.5">
           {head.tone === "ok" ? (
             <CheckCircle2 className="size-5 text-ok" />
@@ -136,7 +135,7 @@ export default function KubernetesOverviewPage() {
 
       <div className="grid gap-3 xl:grid-cols-[3fr_2fr]">
         <Frame
-          crumbs={[workspaceSlug, "kubernetes", "needs attention"]}
+          crumbs={[workspaceSlug, "kubernetes", "Needs attention"]}
           right={<Meta parts={[`${issues.length} issue${issues.length === 1 ? "" : "s"}`, scoped ? `${scoped.name} live · others cached` : "from the cache"]} />}
         >
           <QueryState isLoading={fleet.isLoading || (Boolean(scoped) && live.isLoading)} isError={fleet.isError} error={fleet.error}>
@@ -198,7 +197,7 @@ export default function KubernetesOverviewPage() {
       </div>
 
       <Frame
-        crumbs={[workspaceSlug, "kubernetes", "recent changes"]}
+        crumbs={[workspaceSlug, "kubernetes", "Recent changes"]}
         right={
           <Link href="/kubernetes/changes" className="text-[11px] text-fg-subtle hover:text-foreground">
             Change history →

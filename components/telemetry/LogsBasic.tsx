@@ -382,7 +382,6 @@ export function LogsBasic() {
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <PageHeader
-        eyebrow="Observe"
         title="Logs"
         description="Platform telemetry by volume, what needs a look, and every line. Switch to Advanced for the query explorer."
       />

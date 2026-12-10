@@ -58,7 +58,7 @@ export function BackupDestinationsPanel() {
     <div className="@container w-full space-y-3 p-3 sm:p-4">
       <QueryState isLoading={q.isLoading} isError={q.isError} error={q.error} onRetry={() => q.refetch()}>
         <Frame
-          crumbs={["workspace", "settings", "backups"]}
+          crumbs={["workspace", "settings", "Backups"]}
           right={
             isAdmin && items.length > 0 ? (
               <Button size="sm" className="cta" onClick={() => setEditing("new")}>
