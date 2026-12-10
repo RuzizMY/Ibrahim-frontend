@@ -36,7 +36,7 @@ const lbl = "text-[11px] font-normal text-fg-subtle";
 export function RegistryPanel() {
   const query = useContainerRegistry();
   return (
-    <div className="max-w-3xl space-y-3 p-3 sm:p-4">
+    <div className="@container w-full space-y-3 p-3 sm:p-4">
       <QueryState isLoading={query.isLoading} isError={query.isError} error={query.error} onRetry={() => query.refetch()}>
         {/* keyed by what is stored, so a save or a removal reseeds the form */}
         {query.data && <RegistryForm key={`${query.data.source}:${query.data.server}`} current={query.data} />}

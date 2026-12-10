@@ -17,6 +17,7 @@ import {
   Boxes,
   GitCommitHorizontal,
   KeySquare,
+  Layers,
   Loader2,
   Lock,
   Pencil,
@@ -29,10 +30,16 @@ import {
   ServerCog,
   Settings2,
   Star,
+  Terminal,
+  TrainFront,
   Trash2,
+  Triangle,
   Variable,
+  type LucideIcon,
 } from "lucide-react";
 import {
+  ChoiceGrid,
+  ChoiceTile,
   FilterChips,
   Frame,
   GlowCard,
@@ -153,6 +160,16 @@ const TARGET_TYPES: TargetType[] = [
   "railway",
   "agent",
 ];
+
+/** The type picker: an icon, and in one line what the target is and needs. */
+const TARGET_TYPE_CHOICE: Record<TargetType, { icon: LucideIcon; hint: string }> = {
+  kubernetes: { icon: Boxes, hint: "A cluster you already run. Needs a kubeconfig." },
+  docker_swarm: { icon: Layers, hint: "A Swarm manager. Needs its host and TLS certificates." },
+  ssh: { icon: Terminal, hint: "Any Linux server over SSH. Needs a host and a key." },
+  vercel: { icon: Triangle, hint: "A Vercel project. Needs an API token." },
+  railway: { icon: TrainFront, hint: "A Railway service. Needs an API token." },
+  agent: { icon: ServerCog, hint: "A server already running the Ibrahim agent. No credential." },
+};
 
 /** The dropdown says "agent"; nobody calls their server that. */
 const TARGET_TYPE_LABEL: Partial<Record<TargetType, string>> = {
@@ -879,26 +896,27 @@ export function TargetsTab() {
             </div>
             <div className="space-y-1.5">
               <label className={lbl}>Type</label>
-              <Select
-                value={tType}
-                onValueChange={(v) => {
-                  setTType((v as TargetType) ?? "kubernetes");
-                  // the box below now means something else entirely
-                  setTSecret("");
-                  setTAltAuth(false);
-                }}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {TARGET_TYPES.map((tt) => (
-                    <SelectItem key={tt} value={tt}>
-                      {TARGET_TYPE_LABEL[tt] ?? tt.replace("_", " ")}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <ChoiceGrid columns={3} label="Target type">
+                {TARGET_TYPES.map((tt) => {
+                  const choice = TARGET_TYPE_CHOICE[tt];
+                  return (
+                    <ChoiceTile
+                      key={tt}
+                      icon={<choice.icon />}
+                      title={<span className="capitalize">{TARGET_TYPE_LABEL[tt] ?? tt.replace("_", " ")}</span>}
+                      hint={choice.hint}
+                      selected={tType === tt}
+                      onSelect={() => {
+                        if (tt === tType) return;
+                        setTType(tt);
+                        // the box below now means something else entirely
+                        setTSecret("");
+                        setTAltAuth(false);
+                      }}
+                    />
+                  );
+                })}
+              </ChoiceGrid>
             </div>
             {/* PLAN_11 R4 — what this driver needs to reach anything at all */}
             {fields.config.length > 0 && (

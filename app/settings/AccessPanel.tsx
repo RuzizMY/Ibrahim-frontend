@@ -279,7 +279,7 @@ export function AccessPanel() {
   }
   const rows = q.data?.items ?? [];
   return (
-    <div className="max-w-4xl space-y-3 p-3 sm:p-4">
+    <div className="@container w-full space-y-3 p-3 sm:p-4">
       <Notice tone="info" icon={<ShieldCheck />}>
         <p>An open module follows the workspace role, exactly as before teams. Restrict one to limit it to the teams and people you grant.</p>
         <p className="mt-0.5">The role is the ceiling: a viewer stays a viewer whatever their team holds. Admins and owners always have access.</p>

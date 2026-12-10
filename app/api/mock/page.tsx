@@ -287,7 +287,7 @@ export default function MockServerPage() {
             <EmptyState icon={<Server />} title="Select or create a route" />
           </div>
         ) : (
-          <div className="max-w-3xl space-y-3 p-3 sm:p-4">
+          <div className="@container w-full space-y-3 p-3 sm:p-4">
             {/* Route header */}
             <div className="flex items-start justify-between gap-4">
               <div className="flex-1 min-w-0 space-y-1">

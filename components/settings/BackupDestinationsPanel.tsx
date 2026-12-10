@@ -55,7 +55,7 @@ export function BackupDestinationsPanel() {
   }
 
   return (
-    <div className="max-w-3xl space-y-3 p-3 sm:p-4">
+    <div className="@container w-full space-y-3 p-3 sm:p-4">
       <QueryState isLoading={q.isLoading} isError={q.isError} error={q.error} onRetry={() => q.refetch()}>
         <Frame
           crumbs={["workspace", "settings", "backups"]}

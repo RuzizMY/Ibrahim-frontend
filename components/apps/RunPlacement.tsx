@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DeployTargetPicker } from "@/components/apps/DeployTargetPicker";
+import { ChoiceGrid, ChoiceTile } from "@/components/ops";
 import { useRuntimeCatalog } from "@/hooks/api/useApplications";
 import { useDeployTargets } from "@/hooks/api/useDeployments";
 import { api } from "@/lib/api";
@@ -114,35 +115,24 @@ export function RunPlacement({
             Loading runtimes…
           </div>
         ) : (
-          <div className="grid gap-2 sm:grid-cols-2">
+          <ChoiceGrid label="How it runs">
             {(catalog.data?.runtimes ?? []).map((r) => {
               const ok = allowed.includes(r.id);
-              const active = runtime === r.id;
               return (
-                <button
+                <ChoiceTile
                   key={r.id}
-                  type="button"
+                  title={r.title}
+                  hint={r.summary}
+                  // said out loud rather than hidden: "why can't I pick that"
+                  // is the question a disabled control always raises
+                  note={!ok && target ? `A ${target.type} target cannot run this.` : undefined}
+                  selected={runtime === r.id}
                   disabled={disabled || !ok}
-                  onClick={() => setConfig({ runtime: r.id })}
-                  className={cn(
-                    "rounded-lg border p-3 text-left transition-colors duration-200",
-                    active
-                      ? "border-primary/60 bg-elev-3"
-                      : "border-border bg-elev-2 hover:border-border-strong hover:bg-elev-3",
-                    !ok && "cursor-not-allowed opacity-40 hover:border-border hover:bg-elev-2",
-                  )}
-                >
-                  <p className="text-[13px] font-medium text-foreground">{r.title}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{r.summary}</p>
-                  {!ok && target && (
-                    // said out loud rather than hidden: "why can't I pick that"
-                    // is the question a disabled control always raises
-                    <p className="mt-1.5 text-[11px] text-warn">A {target.type} target cannot run this.</p>
-                  )}
-                </button>
+                  onSelect={() => setConfig({ runtime: r.id })}
+                />
               );
             })}
-          </div>
+          </ChoiceGrid>
         )}
       </Field>
 

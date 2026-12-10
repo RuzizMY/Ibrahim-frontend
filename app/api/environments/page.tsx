@@ -124,7 +124,7 @@ export default function ApiEnvironmentsPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="max-w-4xl space-y-4 p-3 sm:p-4">
+      <div className="@container w-full space-y-4 p-3 sm:p-4">
 
         {/* Header */}
         <div>

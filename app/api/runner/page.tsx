@@ -360,7 +360,7 @@ export default function ApiRunnerPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="max-w-5xl space-y-4 p-3 sm:p-4">
+      <div className="@container w-full space-y-4 p-3 sm:p-4">
 
         {/* Header */}
         <div className="flex flex-wrap items-end justify-between gap-4">

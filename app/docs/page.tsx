@@ -37,6 +37,7 @@ const TOC: TocGroup[] = [
     items: [
       { id: "introduction", title: "Introduction" },
       { id: "getting-started", title: "Getting started" },
+      { id: "self-host", title: "Self-host on Kubernetes" },
       { id: "first-steps", title: "Your first 15 minutes" },
       { id: "core-concepts", title: "Core concepts" },
       { id: "navigating", title: "Finding your way around" },
@@ -152,6 +153,10 @@ const TOC: TocGroup[] = [
     ],
   },
 ];
+
+// Where the ibrahimctl release lives. `latest/download` always serves the newest
+// release's install.sh, which fetches that same release's binary.
+const INSTALL_SH = "https://github.com/nurhaqimkamaruddin/Ibrahim-backend/releases/latest/download/install.sh";
 
 const ALL_IDS = TOC.flatMap((g) => g.items.map((i) => i.id));
 
@@ -874,6 +879,122 @@ ALLOW_REGISTRATION=1                   # 0 = invite-only`}
                   <DocImage alt="Register page" src="/docs/register.webp" file="register.webp" />
                 </Step>
               </Steps>
+            </DocSection>
+
+            <DocSection id="self-host" eyebrow="Start here" title="Self-host on Kubernetes">
+              <p>
+                One command installs the whole platform — API, workers, web app and, if you want them, the data stores —
+                onto a Kubernetes cluster you already have. It asks eight questions, shows what it is about to do, and
+                waits for your go-ahead.
+              </p>
+
+              <DocSubheading>What you need</DocSubheading>
+              <ul className="list-disc space-y-1 pl-5">
+                <li>A Kubernetes cluster with an ingress controller. A single-node k3s is enough to start.</li>
+                <li><Kbd>kubectl</Kbd> and <Kbd>helm</Kbd> on the machine you run the command from, pointed at that cluster</li>
+                <li>
+                  Hostnames for the web app, the API and telemetry ingest — for example <Kbd>app.example.com</Kbd>,{" "}
+                  <Kbd>api.example.com</Kbd> and <Kbd>ingest.example.com</Kbd> — with DNS pointing at the cluster’s ingress
+                </li>
+                <li>cert-manager, or your own certificate, for HTTPS</li>
+              </ul>
+
+              <Steps>
+                <Step title="Run the installer">
+                  <CodeBlock lang="bash" code={`curl -fsSL ${INSTALL_SH} | sh -s -- plane install`} />
+                  <p>
+                    It downloads <Kbd>ibrahimctl</Kbd>, checks its checksum and starts asking. On a bare Linux server
+                    with no cluster, run it as root and it offers to install k3s first.
+                  </p>
+                </Step>
+                <Step title="Answer the questions">
+                  <p>Pressing Enter on every question gives a working install with everything inside the cluster.</p>
+                  <DefList
+                    rows={[
+                      ["Size", "Small (one copy of each service) or highly available (two copies, autoscaling, needs 2+ nodes)."],
+                      ["Web addresses", "The hostnames above, which ingress controller, and where certificates come from."],
+                      ["Database", "PostgreSQL inside the cluster, or your own (Supabase, RDS…). Your own needs the vector and pg_trgm extensions."],
+                      ["Redis", "Inside the cluster, or your own. Queues can use a second Redis so a cache spike never costs a job."],
+                      ["Object storage", "SeaweedFS inside the cluster, or your own S3, R2, MinIO or Wasabi bucket."],
+                      ["Telemetry store", "Elasticsearch or ClickHouse for logs, traces and metrics — inside the cluster or your own."],
+                      ["Features", "Which modules to switch on. All of them by default."],
+                      ["Sign-up", "Whether the register page is open. Leave it open for the first account, close it later."],
+                    ]}
+                  />
+                </Step>
+                <Step title="Create the first account">
+                  <p>
+                    When it finishes it prints the address. Open <Kbd>https://&lt;your-app-host&gt;/register</Kbd> and
+                    create an account and a workspace.
+                  </p>
+                </Step>
+                <Step title="Back up the encryption key">
+                  <p>The installer generates the key that encrypts every stored credential. Copy it somewhere safe now:</p>
+                  <CodeBlock
+                    lang="bash"
+                    code={`kubectl -n ibrahim get secret ibrahim-env -o jsonpath='{.data.VAULT_MASTER_KEY}' | base64 -d`}
+                  />
+                </Step>
+              </Steps>
+
+              <Callout kind="warning" title="Data stores inside the cluster are a quick start">
+                Each one is a single copy on a single disk, with no backups. That is fine for trying Ibrahim and for
+                small teams who back the disks up themselves. For data you cannot lose, pick “my own” for the database
+                and object storage and let a managed service keep the copies.
+              </Callout>
+
+              <DocSubheading>Add another cluster</DocSubheading>
+              <p>
+                Once the platform is up, any other cluster reports to it by running the agent. Create a join token in{" "}
+                <strong>Fleet Agents → Connect</strong>, then on the other cluster:
+              </p>
+              <CodeBlock
+                lang="bash"
+                code={`curl -fsSL ${INSTALL_SH} | sh -s -- kube join \\
+  --url https://api.example.com/api/v1 --join-token ibrjoin_…`}
+              />
+              <p>Its nodes appear under Fleet Agents within a minute.</p>
+
+              <DocSubheading>Upgrade or change an answer</DocSubheading>
+              <p>
+                Run <Kbd>ibrahimctl plane install</Kbd> again. Your previous answers are the defaults, the encryption key
+                and database passwords are kept, and the running platform is upgraded in place.
+              </p>
+
+              <DocSubheading>Install without questions</DocSubheading>
+              <p>For CI or a repeatable setup, put the answers in a file. <Kbd>--dry-run</Kbd> writes the plan and changes nothing.</p>
+              <CodeBlock
+                lang="yaml"
+                code={`# answers.yaml
+size: small                      # small | ha
+hosts:
+  app: app.example.com
+  api: api.example.com
+  ingest: ingest.example.com
+ingress: { className: nginx, clusterIssuer: letsencrypt }
+postgres: { mode: external, url: postgresql://user:pass@host:5432/db }
+redis: { mode: bundled }
+telemetry: { store: es, mode: bundled }     # store: es | clickhouse
+objectStorage:
+  mode: external
+  endpoint: https://s3.ap-southeast-1.amazonaws.com
+  region: ap-southeast-1
+  bucket: my-bucket
+  accessKey: …
+  secretKey: …`}
+              />
+              <CodeBlock lang="bash" code={`ibrahimctl plane install --answers answers.yaml --yes --dry-run   # review the plan\nibrahimctl plane install --answers answers.yaml --yes`} />
+
+              <DocSubheading>Good to know</DocSubheading>
+              <ul className="list-disc space-y-1 pl-5">
+                <li>Use HTTPS. Sign-in from a browser does not work over plain HTTP.</li>
+                <li>Keep the web app and the API under one domain (<Kbd>app.example.com</Kbd> and <Kbd>api.example.com</Kbd>), or sign-in fails.</li>
+                <li>
+                  Pipeline builds need somewhere to run Docker: a Docker host the workers can reach, or a server with a
+                  Fleet Agent. The installer does not set one up.
+                </li>
+                <li>The installer does not install an ingress controller or cert-manager.</li>
+              </ul>
             </DocSection>
 
             <DocSection id="first-steps" eyebrow="Start here" title="Your first 15 minutes">

@@ -36,7 +36,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Eyebrow, Frame, Panel, PanelHeader, Pill, StatusPill, Widget } from "@/components/ops";
+import { ChoiceGrid, ChoiceTile, Eyebrow, Frame, Panel, PanelHeader, Pill, StatusPill, Widget } from "@/components/ops";
 import { useAuthStore } from "@/lib/auth-store";
 import { Input } from "@/components/ui/input";
 import {
@@ -527,7 +527,7 @@ export default function NewApplicationPage() {
     : "Nowhere to deploy yet — pick where and how it runs";
 
   return (
-    <div className="p-3 sm:p-4 space-y-4 max-w-3xl">
+    <div className="@container w-full p-3 sm:p-4 space-y-4">
       <Link
         href="/apps"
         className="inline-flex items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"
@@ -576,32 +576,23 @@ export default function NewApplicationPage() {
       {/* ── Step 1: connect the repository ── */}
       {step === 0 && (
         <Frame crumbs={[workspace?.slug ?? "workspace", "apps", "new application"]} bodyClassName="space-y-5">
-          <div className="grid gap-2 sm:grid-cols-2">
+          <ChoiceGrid label="What are you deploying?">
             {(
               [
                 { id: "repo", icon: GitBranch, title: "Build from a repository", hint: "We read it, build an image and deploy it" },
                 { id: "image", icon: Container, title: "Run an existing image", hint: "Debezium, a database, anything already built" },
               ] as const
             ).map((option) => (
-              <button
+              <ChoiceTile
                 key={option.id}
-                type="button"
-                onClick={() => setSourceMode(option.id)}
-                className={cn(
-                  "flex items-start gap-2.5 rounded-lg border p-3 text-left transition-colors duration-200",
-                  sourceMode === option.id
-                    ? "border-primary/60 bg-elev-3"
-                    : "border-border bg-elev-2 hover:border-border-strong hover:bg-elev-3",
-                )}
-              >
-                <option.icon className="mt-0.5 size-3.5 shrink-0 text-fg-subtle" />
-                <span>
-                  <span className="block text-xs font-medium text-foreground">{option.title}</span>
-                  <span className="mt-0.5 block text-[11px] text-fg-subtle">{option.hint}</span>
-                </span>
-              </button>
+                icon={<option.icon />}
+                title={option.title}
+                hint={option.hint}
+                selected={sourceMode === option.id}
+                onSelect={() => setSourceMode(option.id)}
+              />
             ))}
-          </div>
+          </ChoiceGrid>
 
           <div>
             <PanelHeader
@@ -955,62 +946,47 @@ export default function NewApplicationPage() {
                 <div className="space-y-4">
                   <div>
                     <p className="mb-2 text-xs text-fg-subtle">How is it built?</p>
-                    <div className="grid gap-2 sm:grid-cols-3">
+                    <ChoiceGrid columns={3} label="How is it built?">
                       {BUILD_METHODS.map((m) => {
                         const blocked = m.value === "host" && !hostAllowed;
                         return (
-                          <button
+                          <ChoiceTile
                             key={m.value}
-                            type="button"
-                            disabled={blocked}
-                            onClick={() => pickBuildMethod(m.value)}
-                            className={cn(
-                              "rounded-md border p-2 text-left text-xs transition-colors duration-200",
-                              buildMethod === m.value
-                                ? "border-primary/60 bg-elev-3 text-foreground"
-                                : "border-border bg-elev-2 text-muted-foreground hover:border-border-strong hover:text-foreground",
-                              blocked && "cursor-not-allowed opacity-40 hover:border-border hover:text-muted-foreground",
-                            )}
-                          >
-                            <span className="block font-medium">{m.label}</span>
-                            <span className="mt-0.5 block text-[11px] text-fg-subtle">
-                              {m.value === "dockerfile" && !detection?.dockerfilePath
+                            title={m.label}
+                            hint={
+                              m.value === "dockerfile" && !detection?.dockerfilePath
                                 ? "None found in this repository; name one"
                                 : blocked
-                                  ? `A ${pickedTarget?.type} target cannot run a host process`
-                                  : m.hint}
-                            </span>
-                          </button>
+                                  ? undefined
+                                  : m.hint
+                            }
+                            note={blocked ? `A ${pickedTarget?.type} target cannot run a host process` : undefined}
+                            selected={buildMethod === m.value}
+                            disabled={blocked}
+                            onSelect={() => pickBuildMethod(m.value)}
+                          />
                         );
                       })}
-                    </div>
+                    </ChoiceGrid>
                     {standaloneNote && <p className="mt-2 text-[11px] text-fg-subtle">{standaloneNote}</p>}
                   </div>
                   <div>
                     <p className="mb-2 text-xs text-fg-subtle">What kind of application is this?</p>
-                    <div className="grid gap-2 sm:grid-cols-3">
-                      {KINDS.map((k) => {
-                        const Icon = k.icon;
-                        return (
-                          <button
-                            key={k.value}
-                            onClick={() => {
-                              setKind(k.value);
-                              setKindTouched(true);
-                            }}
-                            className={cn(
-                              "flex items-center gap-2 rounded-md border p-2 text-left text-xs transition-colors duration-200",
-                              kind === k.value
-                                ? "border-primary/60 bg-elev-3 text-foreground"
-                                : "border-border bg-elev-2 text-muted-foreground hover:border-border-strong hover:text-foreground",
-                            )}
-                          >
-                            <Icon className="size-3.5 shrink-0 text-fg-subtle" />
-                            <span className="truncate">{k.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <ChoiceGrid columns={3} label="What kind of application is this?">
+                      {KINDS.map((k) => (
+                        <ChoiceTile
+                          key={k.value}
+                          icon={<k.icon />}
+                          title={k.label}
+                          hint={k.hint}
+                          selected={kind === k.value}
+                          onSelect={() => {
+                            setKind(k.value);
+                            setKindTouched(true);
+                          }}
+                        />
+                      ))}
+                    </ChoiceGrid>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
 

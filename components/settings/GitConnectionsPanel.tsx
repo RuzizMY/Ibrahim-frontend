@@ -166,7 +166,7 @@ export function GitConnectionDetail({
   };
 
   return (
-    <div className="max-w-4xl space-y-3 p-3 sm:p-4">
+    <div className="@container w-full space-y-3 p-3 sm:p-4">
       <Frame crumbs={["workspace", "settings", "git", c.accountLogin]}>
         <div className="flex items-center gap-3">
           <div className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-elev-3">
@@ -297,7 +297,7 @@ export function GitConnectPane({
   };
 
   return (
-    <div className="max-w-4xl space-y-3 p-3 sm:p-4">
+    <div className="@container w-full space-y-3 p-3 sm:p-4">
       <Frame crumbs={["workspace", "settings", "git", "new connection"]}>
         <div>
           <p className="text-xs font-medium text-foreground">Add a connection</p>

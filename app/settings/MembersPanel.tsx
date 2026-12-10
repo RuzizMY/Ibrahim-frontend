@@ -413,14 +413,14 @@ export function MembersPanel() {
 
   if (!workspaceId) {
     return (
-      <div className="max-w-3xl p-3 sm:p-4">
+      <div className="@container w-full p-3 sm:p-4">
         <EmptyState icon={<Users />} title="No active workspace" description="Pick a workspace to manage its members." />
       </div>
     );
   }
 
   return (
-    <div className="max-w-3xl space-y-3 p-3 sm:p-4">
+    <div className="@container w-full space-y-3 p-3 sm:p-4">
       {isAdmin ? (
         <InviteForm workspaceId={workspaceId} actorRole={actorRole} />
       ) : (

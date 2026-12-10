@@ -80,7 +80,7 @@ function useIsWorkspaceAdmin(): boolean {
 
 export function TelemetryLimitsPanel() {
   return (
-    <div className="max-w-4xl space-y-3 p-3 sm:p-4">
+    <div className="@container w-full space-y-3 p-3 sm:p-4">
       <UsageCard />
       <RetentionCard />
       <StoreCard />

@@ -1806,7 +1806,7 @@ function SourceEditor({
     : [];
 
   return (
-    <div className="mx-auto max-w-3xl p-3 sm:p-4">
+    <div className="@container w-full p-3 sm:p-4">
       <Frame
         crumbs={["workspace", "settings", copy.crumb, source ? source.name : "new"]}
         right={sourceStatusPill(source)}
@@ -2025,7 +2025,7 @@ function ConnectorPicker({
   const shown = GROUPS.filter((g) => group === "all" || g.id === group);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4 p-3 sm:p-4">
+    <div className="@container w-full space-y-4 p-3 sm:p-4">
       <div>
         <h2 className="text-base font-semibold text-foreground">Add an integration</h2>
         <p className="mt-0.5 text-[13px] text-muted-foreground">

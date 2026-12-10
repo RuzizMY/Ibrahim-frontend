@@ -46,7 +46,7 @@ export function SigningKeyPanel() {
     );
 
   return (
-    <div className="max-w-3xl space-y-3 p-3 sm:p-4">
+    <div className="@container w-full space-y-3 p-3 sm:p-4">
       <QueryState
         isLoading={statusQ.isLoading}
         isError={statusQ.isError}

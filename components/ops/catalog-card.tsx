@@ -158,3 +158,90 @@ export function CatalogLink({ className, children, ...props }: ComponentProps<"a
     </a>
   );
 }
+
+/**
+ * One option of a pick-exactly-one set — "build from a repository / run an
+ * image", a runtime, a target type. The catalog card's small sibling: same tile,
+ * title and muted line, plus a selected state. Wrap a set in `ChoiceGrid`.
+ * A disabled option stays visible and says why in `note`.
+ */
+export function ChoiceTile({
+  icon,
+  title,
+  hint,
+  note,
+  selected,
+  disabled,
+  onSelect,
+  className,
+}: {
+  icon?: ReactNode;
+  title: ReactNode;
+  hint?: ReactNode;
+  /** A warn-toned line: why this one cannot be picked, or what picking it costs. */
+  note?: ReactNode;
+  selected?: boolean;
+  disabled?: boolean;
+  onSelect: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={!!selected}
+      disabled={disabled}
+      onClick={onSelect}
+      className={cn(
+        "group/choice flex min-w-0 items-start gap-3 rounded-lg border p-3 text-left outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-ring",
+        selected
+          ? "border-foreground/40 bg-elev-3"
+          : "border-border bg-card hover:border-border-strong hover:bg-muted/40",
+        disabled && "cursor-not-allowed opacity-50 hover:border-border hover:bg-card",
+        className,
+      )}
+    >
+      {icon != null && (
+        <span
+          className={cn(
+            "flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-elev-2 transition-colors duration-200 [&_svg]:size-4",
+            selected ? "text-foreground" : "text-muted-foreground group-hover/choice:text-foreground",
+          )}
+        >
+          {icon}
+        </span>
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] font-medium text-foreground">{title}</span>
+        {hint != null && <span className="mt-0.5 block text-xs text-muted-foreground">{hint}</span>}
+        {note != null && <span className="mt-1 block text-xs text-warn">{note}</span>}
+      </span>
+      <span
+        aria-hidden
+        className={cn(
+          "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border",
+          selected ? "border-foreground" : "border-border-strong",
+        )}
+      >
+        {selected && <span className="size-2 rounded-full bg-foreground" />}
+      </span>
+    </button>
+  );
+}
+
+/** The radio group a set of `ChoiceTile`s sits in. */
+export function ChoiceGrid({
+  columns = 2,
+  label,
+  className,
+  ...props
+}: ComponentProps<"div"> & { columns?: 2 | 3; label?: string }) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className={cn("grid grid-cols-1 gap-2", columns === 3 ? "sm:grid-cols-2 lg:grid-cols-3" : "sm:grid-cols-2", className)}
+      {...props}
+    />
+  );
+}

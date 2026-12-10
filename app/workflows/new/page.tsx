@@ -94,7 +94,7 @@ export default function NewWorkflowPage() {
       </div>
 
       {/* W9: describe it — the model writes the graph, the engine validates it. */}
-      <div className="max-w-5xl">
+      <div>
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <Sparkles className="size-4 text-fg-subtle" />
           <h2 className="text-sm font-semibold">Describe it</h2>
@@ -105,7 +105,7 @@ export default function NewWorkflowPage() {
         <GenerateWorkflowPanel />
       </div>
 
-      <CatalogGrid className="max-w-5xl md:grid-cols-3 xl:grid-cols-3">
+      <CatalogGrid className="md:grid-cols-3 xl:grid-cols-3">
         <CatalogCard
           icon={<Zap />}
           title="Simple"
@@ -139,7 +139,7 @@ export default function NewWorkflowPage() {
       </CatalogGrid>
 
       {/* Templates: the non-obvious capabilities, as working graphs. */}
-      <div className="max-w-5xl pt-2">
+      <div className="pt-2">
         <div className="mb-3 flex items-center gap-2">
           <FileText className="size-4 text-fg-subtle" />
           <h2 className="text-sm font-semibold">Start from a shape</h2>
