@@ -507,7 +507,7 @@ function YourInstances({
     return (
       <p className="text-xs text-muted-foreground">
         Connect {src.provider === "aws" ? "an AWS" : src.provider === "azure" ? "an Azure" : "a GCP"} account to compare the{" "}
-        {src.label} it runs. DigitalOcean, Linode and Cloudflare have no reference catalogue — comparison is unavailable for them.
+        {src.label} it runs. DigitalOcean, Linode, Hetzner and Vultr have no reference catalogue — comparison is unavailable for them.
       </p>
     );
   }

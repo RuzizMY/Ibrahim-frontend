@@ -15,6 +15,18 @@ export type CloudAccountProvider =
   | "vultr"
   | "cloudflare";
 
+/**
+ * Providers that sit IN FRONT of the infrastructure (edge, DNS, CDN) rather than
+ * running it. They share the `cloud_accounts` credential store, but they have no
+ * servers, no bill we read and no instance catalogue, so `/cloud` leaves them out
+ * and their own section (`/cloudflare`) is where they are managed.
+ */
+export const EDGE_PROVIDERS: ReadonlySet<CloudAccountProvider> = new Set<CloudAccountProvider>(["cloudflare"]);
+
+/** True for a provider that runs infrastructure — what `/cloud` is about. */
+export const isInfraProvider = (provider: string): boolean =>
+  !EDGE_PROVIDERS.has(provider as CloudAccountProvider);
+
 export type CloudAccountStatus = "connected" | "error" | "unknown";
 
 export interface CloudAccount {

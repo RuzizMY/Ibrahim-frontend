@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AlertTriangle, Calendar, Loader2 } from "lucide-react";
-import { useCloudAccounts, useCloudCost } from "@/hooks/api/useCloudAccounts";
+import { useInfraCloudAccounts, useCloudCost } from "@/hooks/api/useCloudAccounts";
 import type { CloudAccount } from "@/lib/api/endpoints/cloud-accounts";
 import { AccountPicker, fmtMoney, NoCloudAccounts } from "@/components/cloud/shared";
 import { ServiceBreakdown } from "@/components/cloud/CostDetail";
@@ -129,7 +129,7 @@ export function AccountCostView({ account }: { account: CloudAccount }) {
               </div>
               <div className="text-[11px] leading-relaxed text-muted-foreground">
                 {scopeHint
-                  ? "This provider exposes no live cost API for these credentials (Cloudflare and GCP require a BigQuery billing export)."
+                  ? "This provider exposes no live cost API for these credentials (GCP requires a BigQuery billing export)."
                   : msg}
               </div>
               <Button variant="ghost" size="sm" className="h-6 px-2 text-[11px]" onClick={() => cost.refetch()}>
@@ -214,7 +214,7 @@ export function AccountCostBody({
 
 
 export function CloudBillingPanel({ onConnect }: { onConnect?: () => void }) {
-  const { data, isLoading } = useCloudAccounts();
+  const { data, isLoading } = useInfraCloudAccounts();
   const accounts = data?.items ?? [];
   const [selId, setSelId] = useState<string>("");
   const selectedId = selId || accounts[0]?.id || "";

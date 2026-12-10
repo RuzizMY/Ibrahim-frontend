@@ -41,6 +41,7 @@ import {
 import { SqlRouteEditor } from "@/components/api/SqlRouteEditor";
 import { RequestInputsCard } from "@/components/api/RequestInputsCard";
 import { useLayoutStore } from "@/lib/store";
+import { useLastRoute } from "@/lib/mock-objects";
 import { cn } from "@/lib/utils";
 import {
   Check,
@@ -86,10 +87,16 @@ export default function MockServerPage() {
   // Selection lives in the mock store, so anything that opens a route (the
   // sidebar, an import) writes it there and this page only reads.
   const server = servers.find((s) => s.id === activeServerId) ?? servers[0];
-  const serverId = server?.id ?? "";
   const route = server?.routes.find((r) => r.id === activeRouteId) ?? server?.routes[0] ?? null;
 
   const isSql = route ? routeMode(route) === "sql" : false;
+
+  // Whatever route is on screen — picked here, from the topbar, the sidebar or
+  // ⌘K — is the one the sidebar reopens this server on next time.
+  const rememberRoute = useLastRoute((s) => s.remember);
+  useEffect(() => {
+    if (server && route) rememberRoute(server.id, route.id);
+  }, [server, route, rememberRoute]);
 
   const [renaming, setRenaming] = useState(false);
   const [serverName, setServerName] = useState("");
@@ -172,14 +179,11 @@ export default function MockServerPage() {
         {/* Server bar */}
         <div className="shrink-0 space-y-2 border-b border-border p-3">
           <div className="flex items-center gap-2">
-            <Select value={serverId} onValueChange={(v) => select(v ?? null, null)}>
-              <SelectTrigger className="h-8 flex-1 text-xs"><SelectValue placeholder="Select a mock server" /></SelectTrigger>
-              <SelectContent>
-                {servers.map((s) => (
-                  <SelectItem key={s.id} value={s.id} className="text-xs">{s.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {/* Which server is the topbar's switcher (MockCrumb); here, only its address. */}
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 text-[11px] text-fg-subtle">
+              <Server className="size-3 shrink-0" />
+              <span className="truncate">{server ? server.baseUrl : "No mock server yet"}</span>
+            </div>
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-8 shrink-0" />}>
                 <MoreHorizontal className="size-4" />
@@ -232,13 +236,6 @@ export default function MockServerPage() {
               <Button size="icon" variant="ghost" className="size-7" onClick={() => { renameServer(server.id, serverName.trim() || server.name); setRenaming(false); }}>
                 <Check className="size-3.5" />
               </Button>
-            </div>
-          )}
-
-          {server && (
-            <div className="flex items-center gap-1.5 truncate text-[11px] text-fg-subtle">
-              <Server className="size-3 shrink-0" />
-              <span className="truncate">{server.baseUrl}</span>
             </div>
           )}
 

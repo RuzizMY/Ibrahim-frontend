@@ -131,7 +131,7 @@ export function CloudOverview({
       isEmpty={!!data && data.accounts.length === 0}
       emptyIcon={Cloud}
       emptyTitle="No cloud account connected"
-      emptyText="Connect AWS, Azure, GCP, DigitalOcean, Linode or Cloudflare to see health, spend and what to optimise."
+      emptyText="Connect AWS, Azure, Google Cloud, DigitalOcean, Linode, Hetzner or Vultr to see health, spend and what to optimise."
       emptyAction={
         <Button size="sm" onClick={onConnect}>
           Connect account

@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Notice } from "@/components/ops";
-import { useCloudAccounts } from "@/hooks/api/useCloudAccounts";
+import { useInfraCloudAccounts } from "@/hooks/api/useCloudAccounts";
 import { useCloudOverview, useCloudViews, useDeleteCloudView, useSaveCloudView } from "@/hooks/api/useCloud";
 import type { CloudFilter, CloudSavedView, CloudTab } from "@/lib/api/endpoints/cloud";
 import { isApiError } from "@/lib/api/errors";
@@ -123,7 +123,7 @@ function countFilter(f: CloudFilter): number {
 }
 
 function ActiveChips({ filter, onFilter }: { filter: CloudFilter; onFilter: (f: CloudFilter) => void }) {
-  const accounts = useCloudAccounts().data?.items ?? [];
+  const accounts = useInfraCloudAccounts().data?.items ?? [];
   if (isEmptyFilter(filter)) return null;
   const chip = (key: string, label: string, remove: () => void) => (
     <span key={key} className="inline-flex h-6 items-center gap-1 rounded-sm bg-elev-2 px-1.5 text-xs text-foreground">
@@ -153,7 +153,7 @@ function ActiveChips({ filter, onFilter }: { filter: CloudFilter; onFilter: (f: 
 }
 
 function FilterEditor({ filter, onFilter }: { filter: CloudFilter; onFilter: (f: CloudFilter) => void }) {
-  const accounts = useCloudAccounts().data?.items ?? [];
+  const accounts = useInfraCloudAccounts().data?.items ?? [];
   // tag keys come from the unfiltered inventory the overview already read
   const tagKeys = useCloudOverview(filter).data?.tagKeys ?? [];
   const [region, setRegion] = useState("");

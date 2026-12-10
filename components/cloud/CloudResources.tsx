@@ -22,7 +22,7 @@ import {
   Zap,
 } from "lucide-react";
 import {
-  useCloudAccounts,
+  useInfraCloudAccounts,
   useCloudMetrics,
   useCloudResources,
 } from "@/hooks/api/useCloudAccounts";
@@ -299,7 +299,7 @@ export function AccountResourcesView({ account }: { account: CloudAccount }) {
 
 /** Resources right-panel: live provider inventory across all connected accounts. */
 export function CloudResourcesPanel({ onConnect }: { onConnect?: () => void }) {
-  const { data, isLoading } = useCloudAccounts();
+  const { data, isLoading } = useInfraCloudAccounts();
   const accounts = data?.items ?? [];
   const [selId, setSelId] = useState<string>("");
   const selectedId = selId || accounts[0]?.id || "";

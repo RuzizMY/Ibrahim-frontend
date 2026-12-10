@@ -14,17 +14,20 @@ import type {
   CloudAccountProvider,
   CloudAccountSecrets,
 } from "@/lib/api/endpoints/cloud-accounts";
-import { CLOUD_PROVIDERS } from "@/components/cloud/shared";
+import { CLOUD_PROVIDERS, type CloudProviderSpec } from "@/components/cloud/shared";
 
 export function CloudConnectForm({
   initialProvider = "aws",
   lockProvider = false,
+  providers = CLOUD_PROVIDERS,
   onCreated,
   className,
 }: {
   initialProvider?: CloudAccountProvider;
   /** Hide the provider picker — for provider-specific surfaces like /settings → Cloudflare. */
   lockProvider?: boolean;
+  /** Which providers the picker offers — `/cloud` leaves the edge ones out. */
+  providers?: CloudProviderSpec[];
   onCreated?: (account: CloudAccount) => void;
   className?: string;
 }) {
@@ -77,7 +80,7 @@ export function CloudConnectForm({
     <div className={cn("space-y-4", className)}>
       {/* Provider picker */}
       <div className={cn("grid grid-cols-3 gap-1.5", lockProvider && "hidden")}>
-        {CLOUD_PROVIDERS.map((p) => (
+        {providers.map((p) => (
           <button
             key={p.key}
             type="button"

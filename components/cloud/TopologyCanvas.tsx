@@ -2011,10 +2011,13 @@ function isProblem(n: Node): boolean {
 
 export function TopologyCanvas({
   initialAccountId,
+  hideAccountPicker = false,
   problemsOnly = false,
   onProblemsOnlyChange,
 }: {
   initialAccountId?: string;
+  /** the page already has an account switcher (the /cloud topbar) — follow it, draw none */
+  hideAccountPicker?: boolean;
   /** controlled by the page, so a saved view can carry it */
   problemsOnly?: boolean;
   onProblemsOnlyChange?: (on: boolean) => void;
@@ -2053,7 +2056,8 @@ export function TopologyCanvas({
   // inventory. Any provider with a VPC_TYPE_FILTERS entry has a graph builder.
   const vpcCapableAccounts = cloudAccounts.filter((a) => VPC_TYPE_FILTERS[a.provider] !== undefined);
   const preferredVpcAccountId = vpcCapableAccounts.find((a) => a.id === initialAccountId)?.id;
-  const effectiveVpcAccountId = vpcAccountId || preferredVpcAccountId || vpcCapableAccounts[0]?.id || "";
+  const effectiveVpcAccountId =
+    (hideAccountPicker ? "" : vpcAccountId) || preferredVpcAccountId || vpcCapableAccounts[0]?.id || "";
   // "Show only problems": healthy nodes fade back rather than disappear, so a
   // failing instance is still seen inside the subnet and VPC it belongs to.
   const setProblemsOnly = (v: boolean | ((p: boolean) => boolean)) =>
@@ -2548,8 +2552,17 @@ export function TopologyCanvas({
               </span>
             ) : (
               <>
-                <span className="text-[11px] text-fg-subtle">Account</span>
-                <AccountPicker accounts={vpcCapableAccounts} selectedId={effectiveVpcAccountId} onSelect={setVpcAccountId} />
+                {hideAccountPicker ? (
+                  <span className="text-[11px] text-fg-subtle">
+                    {vpcAccount?.name}
+                    {initialAccountId && initialAccountId !== effectiveVpcAccountId && " — the picked account has no live map, showing this one"}
+                  </span>
+                ) : (
+                  <>
+                    <span className="text-[11px] text-fg-subtle">Account</span>
+                    <AccountPicker accounts={vpcCapableAccounts} selectedId={effectiveVpcAccountId} onSelect={setVpcAccountId} />
+                  </>
+                )}
                 <Button
                   variant="ghost"
                   size="sm"

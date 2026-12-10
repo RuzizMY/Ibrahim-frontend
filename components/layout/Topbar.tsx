@@ -12,6 +12,8 @@ import { entityForPath } from "@/components/layout/Sidebar";
 import { ServiceCrumb, serviceIdFromPath } from "@/components/observe/ServiceCrumb";
 import { DataCrumb, dataCrumbKey } from "@/components/query/DataCrumb";
 import { ApiCrumb, apiCrumbKey } from "@/components/api/ApiCrumb";
+import { MockCrumb, mockCrumbKey } from "@/components/api/MockCrumb";
+import { CloudCrumb, cloudCrumbKey } from "@/components/cloud/CloudCrumb";
 import {
   WorkflowCrumb,
   WorkflowRunCrumb,
@@ -37,6 +39,10 @@ const CRUMB_ONLY: { idFromPath: (pathname: string) => string | null; Crumb: Obje
   { idFromPath: dataCrumbKey, Crumb: DataCrumb },
   // API Client + a collection's home: collection ⌄ / request ⌄
   { idFromPath: apiCrumbKey, Crumb: ApiCrumb },
+  // mock-server editor + a server's home: server ⌄ / route ⌄
+  { idFromPath: mockCrumbKey, Crumb: MockCrumb },
+  // /cloud: which connected account every tab looks at
+  { idFromPath: cloudCrumbKey, Crumb: CloudCrumb },
 ];
 
 function crumbForPath(pathname: string): { Crumb: ObjectCrumb; id: string } | null {

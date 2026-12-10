@@ -3,27 +3,24 @@
 // The spend view rendered by the Cost tab of /cloud:
 //   CloudSpend · real provider billing per connected account
 
-import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Frame, Meta } from "@/components/ops";
 import { useWorkspaceSlug } from "@/lib/auth-store";
-import { useCloudAccounts } from "@/hooks/api/useCloudAccounts";
-import { AccountPicker, NoCloudAccounts } from "@/components/cloud/shared";
+import { useInfraCloudAccounts } from "@/hooks/api/useCloudAccounts";
+import { NoCloudAccounts } from "@/components/cloud/shared";
 import { AccountCostView } from "@/components/cloud/CloudCost";
 
 export function CloudSpend({
   onConnect,
-  initialAccountId,
+  accountId,
 }: {
   onConnect?: () => void;
-  /** from `?account=` — a link at one bill must not open somebody else's */
-  initialAccountId?: string;
+  /** the topbar switcher's account (or `?account=`); "" = all, which shows the first */
+  accountId: string;
 }) {
-  const { data, isLoading } = useCloudAccounts();
+  const { data, isLoading } = useInfraCloudAccounts();
   const accounts = data?.items ?? [];
-  const [selId, setSelId] = useState("");
-  const selectedId = selId || initialAccountId || accounts[0]?.id || "";
-  const selected = accounts.find((a) => a.id === selectedId);
+  const selected = accounts.find((a) => a.id === accountId) ?? accounts[0];
 
   const workspaceSlug = useWorkspaceSlug();
 
@@ -43,16 +40,11 @@ export function CloudSpend({
           onConnect={onConnect}
         />
       ) : (
-        <>
-          <div className="border-b border-border px-3 py-2.5 sm:px-4">
-            <AccountPicker accounts={accounts} selectedId={selectedId} onSelect={setSelId} />
+        selected && (
+          <div className="p-3 sm:p-4">
+            <AccountCostView account={selected} />
           </div>
-          {selected && (
-            <div className="p-3 sm:p-4">
-              <AccountCostView account={selected} />
-            </div>
-          )}
-        </>
+        )
       )}
     </Frame>
   );

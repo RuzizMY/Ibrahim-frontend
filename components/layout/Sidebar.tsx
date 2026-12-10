@@ -79,6 +79,17 @@ import { apiCollectionsToUi } from "@/lib/api-collections-map";
 import { collectionOf, collectionRequests, collectionTarget, openCollection, requestTarget, useLastRequest } from "@/lib/api-objects";
 import { useApiRequestTabs } from "@/lib/api-request-tabs";
 import { ApiAddDialog } from "@/components/api/CollectionDialogs";
+import { useMockStore } from "@/lib/api-mock";
+import {
+  editorSelection,
+  openMockServer,
+  routeLabel,
+  routeTarget,
+  serverHome,
+  serverIdFromPath,
+  serverTarget,
+  useLastRoute,
+} from "@/lib/mock-objects";
 import { useDataSources } from "@/hooks/api/useDataSources";
 import { useCloudflareAccounts } from "@/hooks/api/useCloudflare";
 import { useAlerts } from "@/hooks/api/useAlerts";
@@ -377,7 +388,7 @@ const API_GROUP: NavGroup = {
   title: "API",
   icon: Globe,
   items: API_NAV,
-  owns: (p) => p.startsWith("/api/collections/"),
+  owns: (p) => p.startsWith("/api/collections/") || p.startsWith("/api/mock/"),
 };
 
 /**
@@ -759,6 +770,16 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
       : null;
   const lastRequest = useLastRequest((s) => s.last);
 
+  // Mock servers live in this browser (lib/api-mock.ts); the row marked is the
+  // server the editor shows, or the one whose home page is open.
+  const mockServers = useMockStore((s) => s.servers);
+  const mockActiveServer = useMockStore((s) => s.activeServerId);
+  const createMockServer = useMockStore((s) => s.createServer);
+  const lastRoute = useLastRoute((s) => s.last);
+  const activeMockServerId =
+    serverIdFromPath(pathname) ??
+    (pathname === "/api/mock" ? (editorSelection(mockServers, mockActiveServer, null).server?.id ?? null) : null);
+
   // ⌘K: every page the sidebar can reach, then every connection, collection and request.
   const searchEntries = useMemo<SearchEntry[]>(() => {
     const pages: SearchEntry[] = [
@@ -801,8 +822,27 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
         };
       }),
     );
-    return [...pages, ...conns, ...cols, ...reqs];
-  }, [navSections, sources, routeVisible, lastObject, collections, lastRequest]);
+    // A mock server lands where its sidebar row does (lib/mock-objects.ts).
+    const mocks: SearchEntry[] = mockServers.map((sv): SearchEntry => {
+      const t = serverTarget(sv, lastRoute[sv.id]);
+      return { id: `mock-${sv.id}`, group: "Mock servers", label: sv.name, icon: Server, href: t.href, onSelect: t.prepare };
+    });
+    const mockRoutes: SearchEntry[] = mockServers.flatMap((sv) =>
+      sv.routes.map((r): SearchEntry => {
+        const t = routeTarget(sv.id, r.id);
+        return {
+          id: `mockr-${sv.id}-${r.id}`,
+          group: "Mock routes",
+          label: `${r.method} ${routeLabel(r)}`,
+          hint: `${sv.name} · ${r.path}`,
+          icon: FileJson,
+          href: t.href,
+          onSelect: t.prepare,
+        };
+      }),
+    );
+    return [...pages, ...conns, ...cols, ...reqs, ...mocks, ...mockRoutes];
+  }, [navSections, sources, routeVisible, lastObject, collections, lastRequest, mockServers, lastRoute]);
 
 
   // API "add new" dialog + postman import
@@ -985,6 +1025,40 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
               <Layers aria-hidden />
               <span className="min-w-0 flex-1 truncate">{col.name}</span>
               <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{collectionRequests(col).length}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-2 flex items-center justify-between">
+        <div className={groupLabelClass}>Mock servers</div>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="New mock server"
+          title="New mock server"
+          onClick={() => router.push(serverHome(createMockServer("New Mock Server")))}
+          className="size-6 rounded-md p-0 text-muted-foreground hover:bg-accent hover:text-foreground"
+        >
+          <Plus className="h-3.5 w-3.5" />
+        </Button>
+      </div>
+      {mockServers.length === 0 && (
+        <p className="px-2 py-1.5 text-xs text-muted-foreground">No mock servers yet — add one with +.</p>
+      )}
+      <ul className="flex flex-col gap-px">
+        {mockServers.map((sv) => (
+          <li key={sv.id} className="relative">
+            <button
+              type="button"
+              title={`${sv.name} · ${sv.baseUrl}`}
+              data-active={sv.id === activeMockServerId}
+              onClick={() => openMockServer(router.push, sv)}
+              className={menuButtonClass}
+            >
+              <Server aria-hidden />
+              <span className="min-w-0 flex-1 truncate">{sv.name}</span>
+              <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{sv.routes.length}</span>
             </button>
           </li>
         ))}

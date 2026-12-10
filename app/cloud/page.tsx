@@ -7,13 +7,13 @@
 // Accounts button instead of occupying the default view.
 
 import { useEffect, useState } from "react";
-import { Plus, RefreshCw, Search, Server, Settings2 } from "lucide-react";
+import { Plus, Search, Server, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useCloudAccounts } from "@/hooks/api/useCloudAccounts";
+import { useInfraCloudAccounts } from "@/hooks/api/useCloudAccounts";
 import { useCloudOverview, useCloudSearch, useCloudViews } from "@/hooks/api/useCloud";
 import { Input } from "@/components/ui/input";
-import { AccountPicker, NoCloudAccounts } from "@/components/cloud/shared";
+import { NoCloudAccounts } from "@/components/cloud/shared";
 import { CloudAccountsModal } from "@/components/cloud/CloudAccountsModal";
 import { AccountResourcesView } from "@/components/cloud/CloudResources";
 import { TopologyCanvas } from "@/components/cloud/TopologyCanvas";
@@ -25,6 +25,7 @@ import { CloudViewBar } from "@/components/cloud/CloudViews";
 import type { CloudFilter, CloudSavedView } from "@/lib/api/endpoints/cloud";
 import { Frame, StatusPill, statusTone } from "@/components/ops";
 import { useWorkspaceSlug } from "@/lib/auth-store";
+import { useCloudScope } from "@/lib/cloud-scope";
 
 const TAB_IDS = ["overview", "architecture", "resources", "costs", "compare", "estimate"] as const;
 type TabId = (typeof TAB_IDS)[number];
@@ -33,16 +34,23 @@ type TabId = (typeof TAB_IDS)[number];
 const LEGACY_TABS: Record<string, TabId> = { topology: "architecture", cost: "costs" };
 
 export default function CloudPage() {
-  const [connectOpen, setConnectOpen] = useState(false);
+  // the account comes from the topbar switcher (CloudCrumb), shared through the scope store
+  const { accountId: scopedAccount, setAccountId: setAccount, accountsOpen: connectOpen, setAccountsOpen: setConnectOpen } =
+    useCloudScope();
   const [tab, setTab] = useState<TabId>("overview");
-  const [account, setAccount] = useState("");
   const [filter, setFilter] = useState<CloudFilter>({});
   const [viewId, setViewId] = useState<string | null>(null);
   const [wantedViewId, setWantedViewId] = useState<string | null>(null);
-  const accountsQuery = useCloudAccounts();
-  const overview = useCloudOverview(filter);
+  const accountsQuery = useInfraCloudAccounts();
   const views = useCloudViews();
   const accounts = accountsQuery.data?.items ?? [];
+  // a stale id (the account was removed, or is an edge provider) reads as "all accounts"
+  const account =
+    !accountsQuery.data || accounts.some((a) => a.id === scopedAccount) ? scopedAccount : "";
+  // The switcher narrows the overview too, unless a saved view already names accounts.
+  const scopedFilter: CloudFilter =
+    account && !filter.accountIds?.length ? { ...filter, accountIds: [account] } : filter;
+  const overview = useCloudOverview(scopedFilter);
   const connectedCount = accounts.filter((a) => a.status === "connected").length;
   const workspaceSlug = useWorkspaceSlug();
   const attention = overview.data?.findings.filter((f) => f.severity !== "info").length ?? 0;
@@ -62,7 +70,18 @@ export default function CloudPage() {
     if (wantedAccount) setAccount(wantedAccount);
     setWantedViewId(params.get("view"));
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, []);
+  }, [setAccount, setConnectOpen]);
+
+  // `?account=` stays the shareable link to the account on screen.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (account) url.searchParams.set("account", account);
+    else url.searchParams.delete("account");
+    window.history.replaceState(null, "", url);
+  }, [account]);
+
+  // the dialog is page state in the store; leaving the page must not leave it open
+  useEffect(() => () => setConnectOpen(false), [setConnectOpen]);
 
   const applyView = (view: CloudSavedView | null) => {
     setViewId(view?.id ?? null);
@@ -106,17 +125,6 @@ export default function CloudPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Refresh"
-            onClick={() => {
-              accountsQuery.refetch();
-              overview.refetch();
-            }}
-          >
-            <RefreshCw className="size-4" />
-          </Button>
           <Button variant="outline" onClick={() => setConnectOpen(true)}>
             <Settings2 className="size-4" />
             Accounts
@@ -156,7 +164,7 @@ export default function CloudPage() {
         </TabsList>
 
         <TabsContent value="overview">
-          <CloudOverview filter={filter} onNavigate={navigate} onConnect={() => setConnectOpen(true)} />
+          <CloudOverview filter={scopedFilter} onNavigate={navigate} onConnect={() => setConnectOpen(true)} />
         </TabsContent>
 
         {/* The canvas fills a flex parent, so it needs an explicit height here. */}
@@ -168,6 +176,7 @@ export default function CloudPage() {
           >
             <TopologyCanvas
               initialAccountId={focusAccount}
+              hideAccountPicker
               problemsOnly={!!filter.problemsOnly}
               onProblemsOnlyChange={(v) => setFilter((f) => ({ ...f, problemsOnly: v || undefined }))}
             />
@@ -177,14 +186,15 @@ export default function CloudPage() {
         <TabsContent value="resources">
           <ResourcesTab
             onConnect={() => setConnectOpen(true)}
-            initialAccountId={focusAccount}
+            accountId={focusAccount}
+            onPickAccount={setAccount}
             workspaceSlug={workspaceSlug}
             filter={filter}
           />
         </TabsContent>
 
         <TabsContent value="costs">
-          <CloudSpend onConnect={() => setConnectOpen(true)} initialAccountId={focusAccount} />
+          <CloudSpend onConnect={() => setConnectOpen(true)} accountId={focusAccount} />
         </TabsContent>
 
         <TabsContent value="compare">
@@ -204,23 +214,24 @@ export default function CloudPage() {
 
 function ResourcesTab({
   onConnect,
-  initialAccountId,
+  accountId,
+  onPickAccount,
   workspaceSlug,
   filter,
 }: {
   onConnect: () => void;
-  initialAccountId?: string;
+  /** the topbar switcher's account; "" = all, which shows the first */
+  accountId: string;
+  onPickAccount: (id: string) => void;
   workspaceSlug: string;
   filter: CloudFilter;
 }) {
-  const { data, isLoading } = useCloudAccounts();
+  const { data, isLoading } = useInfraCloudAccounts();
   const accounts = data?.items ?? [];
-  const [selId, setSelId] = useState("");
   const [q, setQ] = useState("");
   const search = useCloudSearch(q, filter);
   const searching = q.trim().length >= 2;
-  const selectedId = selId || initialAccountId || accounts[0]?.id || "";
-  const selected = accounts.find((a) => a.id === selectedId);
+  const selected = accounts.find((a) => a.id === accountId) ?? accounts[0];
 
   return (
     <Frame
@@ -248,7 +259,6 @@ function ResourcesTab({
                 onChange={(e) => setQ(e.target.value)}
               />
             </div>
-            {!searching && <AccountPicker accounts={accounts} selectedId={selectedId} onSelect={setSelId} />}
           </div>
           {searching ? (
             <div className="p-3 sm:p-4">
@@ -275,7 +285,7 @@ function ResourcesTab({
                           type="button"
                           className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted/40"
                           onClick={() => {
-                            setSelId(h.accountId);
+                            onPickAccount(h.accountId);
                             setQ("");
                           }}
                         >

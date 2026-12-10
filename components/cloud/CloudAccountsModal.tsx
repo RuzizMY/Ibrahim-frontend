@@ -17,13 +17,14 @@ import {
   X,
 } from "lucide-react";
 import {
-  useCloudAccounts,
+  useInfraCloudAccounts,
   useDeleteCloudAccount,
   useTestCloudAccount,
   useRevealCloudAccount,
 } from "@/hooks/api/useCloudAccounts";
 import type { CloudAccount } from "@/lib/api/endpoints/cloud-accounts";
-import { CLOUD_PROVIDERS } from "@/components/cloud/shared";
+import Link from "next/link";
+import { CLOUD_PROVIDERS, INFRA_CLOUD_PROVIDERS } from "@/components/cloud/shared";
 import { EmptyState, Pill, StatusDot, StatusPill, confirmAction, statusTone } from "@/components/ops";
 import { CloudConnectForm } from "@/components/cloud/CloudConnectForm";
 import { CreateServerWizard } from "@/components/cloud/CreateServerWizard";
@@ -148,7 +149,7 @@ export function CloudAccountRow({ account }: { account: CloudAccount }) {
 }
 
 export function CloudAccountsModal({ onClose }: { onClose: () => void }) {
-  const { data, isLoading } = useCloudAccounts();
+  const { data, isLoading } = useInfraCloudAccounts();
   const accounts = data?.items ?? [];
 
   return (
@@ -172,7 +173,14 @@ export function CloudAccountsModal({ onClose }: { onClose: () => void }) {
           {/* Connect form */}
           <div className="w-full shrink-0 space-y-4 border-b border-border p-4 md:w-[380px] md:overflow-y-auto md:border-b-0 md:border-r">
             <div className="text-xs font-medium text-foreground">Connect new</div>
-            <CloudConnectForm />
+            <CloudConnectForm providers={INFRA_CLOUD_PROVIDERS} />
+            <p className="text-xs text-muted-foreground">
+              Cloudflare is edge and DNS, not infrastructure — connect and manage it under{" "}
+              <Link href="/cloudflare" className="text-foreground underline-offset-2 hover:underline" onClick={onClose}>
+                Cloudflare
+              </Link>
+              .
+            </p>
           </div>
 
           {/* Connected list */}

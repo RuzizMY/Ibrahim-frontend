@@ -16,9 +16,10 @@ import {
 } from "recharts";
 import { areaStops, chartLine, chartTooltip } from "@/lib/chart-theme";
 import { EmptyState } from "@/components/ops";
-import type {
-  CloudAccount,
-  CloudAccountProvider,
+import {
+  isInfraProvider,
+  type CloudAccount,
+  type CloudAccountProvider,
 } from "@/lib/api/endpoints/cloud-accounts";
 
 // ─── Provider registry ────────────────────────────────────────────────────────
@@ -105,6 +106,9 @@ export const CLOUD_PROVIDERS: CloudProviderSpec[] = [
     secrets: [{ key: "apiToken", label: "API Token" }],
   },
 ];
+
+/** The providers `/cloud` is about — everything but the edge (Cloudflare has its own section). */
+export const INFRA_CLOUD_PROVIDERS = CLOUD_PROVIDERS.filter((p) => isInfraProvider(p.key));
 
 export const CLOUD_STATUS_DOT: Record<string, string> = {
   connected: "bg-ok",

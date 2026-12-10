@@ -12,6 +12,7 @@ import type {
   CreateCloudAccountInput,
   UpdateCloudAccountInput,
 } from "@/lib/api/endpoints/cloud-accounts";
+import { isInfraProvider } from "@/lib/api/endpoints/cloud-accounts";
 import type { ListQuery } from "@/lib/api/types";
 import { queryKeys } from "./queryKeys";
 
@@ -19,6 +20,19 @@ export function useCloudAccounts(args?: ListQuery & { provider?: CloudAccountPro
   return useQuery({
     queryKey: queryKeys.cloudAccounts(args),
     queryFn: () => api.cloudAccounts.list(args),
+  });
+}
+
+/**
+ * Accounts that run infrastructure — every provider except the edge ones
+ * (Cloudflare). What `/cloud`'s tabs pick from; same cache entry as
+ * `useCloudAccounts()`, filtered with `select`.
+ */
+export function useInfraCloudAccounts() {
+  return useQuery({
+    queryKey: queryKeys.cloudAccounts(undefined),
+    queryFn: () => api.cloudAccounts.list(),
+    select: (data) => ({ ...data, items: data.items.filter((a) => isInfraProvider(a.provider)) }),
   });
 }
 
