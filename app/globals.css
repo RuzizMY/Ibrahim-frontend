@@ -138,25 +138,25 @@
     --chart-8: #eb6834;
     --radius: 0.625rem;
     --chrome: oklch(1 0 0);
-    /* The chrome (sidebar + topbar) is the same deep navy (#080D2A) in BOTH
-       themes; the page is a panel set into it. Rows and hairlines are that navy
-       mixed toward white, so they keep its hue instead of going grey.
-       .app-rail / .app-chrome re-point the generic tokens onto these. */
-    --sidebar: #080d2a;
+    /* The chrome (sidebar + topbar) is the same deep navy in BOTH themes:
+       oklch(0.135 0.048 271) ≈ #03061B — in dark mode that IS the page colour, so
+       a hairline is all that separates them; in light mode it frames a white page.
+       Rows are the dark theme's hover step. .app-rail / .app-chrome re-point the
+       generic tokens onto these. */
+    --sidebar: oklch(0.135 0.048 271);
     --sidebar-foreground: oklch(0.985 0 0);
     --sidebar-primary: oklch(0.922 0 0);
-    --sidebar-primary-foreground: #080d2a;
-    --sidebar-accent: color-mix(in oklab, #080d2a, white 11%);
+    --sidebar-primary-foreground: oklch(0.135 0.048 271);
+    --sidebar-accent: oklch(0.235 0.05 271);
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 0.1);
     --sidebar-ring: oklch(0.6 0.05 270);
 }
 
 .dark {
-    /* Dark surfaces are the chrome's navy (#080D2A = oklch(0.175 0.059 271)). The
-       page is that navy DARKER, so the chrome frames a deeper well; a card comes
-       back up to the chrome's own value, then nested and hover step up from there.
-       One hue throughout, nothing lighter than a muted navy. */
+    /* Dark surfaces are one navy (hue 271). The page is the chrome's own colour,
+       oklch(0.135 0.048 271); a card steps up to #080D2A (0.175), then nested and
+       hover step up from there. Nothing is lighter than a muted navy. */
     --background: oklch(0.135 0.048 271);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.175 0.059 271);
@@ -249,7 +249,7 @@
   }
 
   /* ── The chrome: sidebar + topbar ──────────────────────────────────────────
-     One surface, the same deep navy (#080D2A) in BOTH themes, with the page set
+     One surface, the same deep navy (≈ #03061B) in BOTH themes, with the page set
      into it as a panel. Everything inside reads the
      generic tokens (foreground, accent, elev-3, border …), so they are re-pointed
      here onto the sidebar palette rather than threading `sidebar-*` classes

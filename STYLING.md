@@ -148,34 +148,34 @@ Add `--color-brand: var(--brand);` and `--color-brand-foreground: var(--brand-fo
 
 ### 1.3 Chrome tokens (sidebar + topbar, both themes)
 
-The sidebar and the topbar are **one chrome**: the same deep navy, `#080D2A`, in light and dark mode. The page is a panel set into it (§3.3). This replaced Tempo's zinc-900 sidebar on 2026-12-10; there are no `zinc-*` classes inside the rail.
+The sidebar and the topbar are **one chrome**: the same deep navy, `oklch(0.135 0.048 271)` ≈ `#03061B`, in light and dark mode. The page is a panel set into it (§3.3). This replaced Tempo's zinc-900 sidebar on 2026-12-10; there are no `zinc-*` classes inside the rail.
 
 ```css
 /* :root only — the chrome does not follow the theme, so .dark does not override these */
---sidebar: #080d2a;                                        /* chrome surface */
+--sidebar: oklch(0.135 0.048 271);                         /* chrome surface ≈ #03061B */
 --sidebar-foreground: oklch(0.985 0 0);
 --sidebar-border: oklch(1 0 0 / 0.1);
---sidebar-accent: color-mix(in oklab, #080d2a, white 11%); /* hover / active row, search field */
+--sidebar-accent: oklch(0.235 0.05 271);                   /* hover / active row, search field */
 --sidebar-accent-foreground: oklch(0.985 0 0);
 --sidebar-primary: oklch(0.922 0 0);
---sidebar-primary-foreground: #080d2a;
+--sidebar-primary-foreground: oklch(0.135 0.048 271);
 --sidebar-ring: oklch(0.6 0.05 270);
 ```
 
-Raised surfaces in the chrome are the navy mixed toward white, never a neutral grey, so they keep its hue. Muted text there carries the same slight blue (`oklch(0.76 0.02 270)`).
+Raised surfaces in the chrome are the same hue stepped lighter, never a neutral grey. Muted text there carries the same slight blue (`oklch(0.76 0.02 270)`).
 
 `.app-rail` (sidebar) and `.app-chrome` (topbar) share one rule in `globals.css` that re-points the generic tokens (`--background`, `--foreground`, `--accent`, `--muted-foreground`, `--border`, `--border-strong`, the status inks …) onto this palette. Anything rendered inside either reads ordinary classes (`bg-accent`, `text-muted-foreground`, `border-border-strong`) and comes out right in both themes. Never hardcode a grey there. Menus and flyouts portal out and keep the page theme.
 
 | | Chrome | Page (`main`) |
 |---|---|---|
-| Light | `#080D2A` | white |
-| Dark | `#080D2A` | `oklch(0.135 0.048 271)` — the same navy, darker |
+| Light | `#03061B` | white |
+| Dark | `#03061B` | `#03061B` — the same colour; the hairline and the rounded corner are what separate them |
 
-**Dark mode is navy all the way down** (since 2026-12-10; this supersedes the neutral values in §1.2). `#080D2A` is `oklch(0.175 0.059 271)`. The page is that navy **darker**, so the chrome frames a deeper well; a card comes back up to the chrome's own value, and nested and hover surfaces step up from there. Nothing is lighter than a muted navy.
+**Dark mode is navy all the way down** (since 2026-12-10; this supersedes the neutral values in §1.2). Chrome and page share one deep navy. A card steps up to `#080D2A`, and nested and hover surfaces step up from there. Nothing is lighter than a muted navy.
 
 | Token | Value | ≈ hex |
 |---|---|---|
-| chrome (`--sidebar`) | `oklch(0.175 0.059 271)` | `#080d2a` |
+| chrome (`--sidebar`) | `oklch(0.135 0.048 271)` | `#03061b` |
 | `--background` | `oklch(0.135 0.048 271)` | `#03061b` |
 | `--card` · `--popover` | `oklch(0.175 0.059 271)` | `#080d2a` |
 | `--elev-2` | `oklch(0.2 0.055 271)` | `#0d132f` |
