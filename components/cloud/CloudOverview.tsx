@@ -1,42 +1,30 @@
 "use client";
 
-// Cloud overview (docs/CLOUD.md "One-glance Cloud overview") — four questions
-// in five seconds: is the platform healthy, what needs attention, what costs
-// are changing, what should we do next. Plain language first, evidence second:
-// every finding reads as a sentence and opens into the ids, regions and
-// numbers it was built from. A source that could not be read is said to be
-// missing, never drawn as zero.
+// Cloud overview (docs/CLOUD.md "One-glance Cloud overview") — read top to
+// bottom in five seconds: one status line, three numbers, then the findings
+// list filtered by area. Plain language first, evidence second: a finding
+// reads as a sentence and opens (click) into its ids, regions and numbers plus
+// the review controls. A source that could not be read is said to be missing,
+// never drawn as zero.
 
 import { useState } from "react";
 import {
-  Activity,
+  ArrowRight,
   Check,
-  EyeOff,
-  RotateCcw,
-  UserPlus,
   ChevronDown,
   ChevronRight,
-  Clock,
   Cloud,
+  EyeOff,
   Loader2,
-  PiggyBank,
   RefreshCw,
-  Wallet,
+  RotateCcw,
+  UserPlus,
 } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { QueryState } from "@/components/api/QueryState";
-import {
-  Frame,
-  KpiRow,
-  KpiTile,
-  Meta,
-  Notice,
-  Panel,
-  StatusDot,
-  StatusPill,
-  type Status,
-} from "@/components/ops";
+import { FilterChips, Frame, KpiRow, KpiTile, Meta, StatusDot, StatusPill, type Status } from "@/components/ops";
 import { CLOUD_PROVIDERS, fmtMoney } from "@/components/cloud/shared";
 import { useCloudOverview, useRefreshCloudOverview, useSetCloudReview } from "@/hooks/api/useCloud";
 import { useMembers } from "@/hooks/api/useWorkspaces";
@@ -48,34 +36,43 @@ import type {
   CloudReviewInput,
 } from "@/lib/api/endpoints/cloud";
 import { relativeTime } from "@/lib/infra-format";
-import { useAuthStore, useWorkspaceSlug } from "@/lib/auth-store";
+import { useAuthStore } from "@/lib/auth-store";
 import { cn } from "@/lib/utils";
 
-export type CloudTabTarget = "architecture" | "resources" | "costs" | "compare";
+export type CloudTabTarget = "architecture" | "resources" | "costs" | "plan";
 
-const AREA_LABEL: Record<CloudFindingArea, string> = {
+/** Chip groups — freshness and connection are one question ("can we read it?"). */
+export type AreaChip = "all" | "reliability" | "cost" | "optimisation" | "data";
+const CHIP_OF: Record<CloudFindingArea, Exclude<AreaChip, "all">> = {
   reliability: "reliability",
   cost: "cost",
   optimisation: "optimisation",
-  freshness: "freshness",
-  connection: "connection",
+  freshness: "data",
+  connection: "data",
+};
+const CHIP_LABEL: Record<AreaChip, string> = {
+  all: "All",
+  reliability: "Reliability",
+  cost: "Cost",
+  optimisation: "Savings",
+  data: "Data & access",
 };
 
-/** Where a finding's "see more" goes — the tab that holds its evidence. */
+/** Where a finding's action goes — the tab that holds its evidence. */
 const AREA_TARGET: Record<CloudFindingArea, CloudTabTarget> = {
   reliability: "architecture",
   cost: "costs",
-  optimisation: "compare",
+  optimisation: "plan",
   freshness: "resources",
   connection: "resources",
 };
 
 const AREA_ACTION: Record<CloudFindingArea, string> = {
-  reliability: "See where it sits",
-  cost: "Understand the change",
-  optimisation: "Compare options",
-  freshness: "See the account",
-  connection: "See the account",
+  reliability: "Locate",
+  cost: "See the bill",
+  optimisation: "Compare",
+  freshness: "Open account",
+  connection: "Open account",
 };
 
 const severityTone = (s: CloudOverviewFinding["severity"]): Status =>
@@ -86,17 +83,28 @@ const providerLabel = (p: string) => CLOUD_PROVIDERS.find((x) => x.key === p)?.l
 export function CloudOverview({
   filter,
   onNavigate,
+  onScope,
   onConnect,
+  chip,
+  onChipChange,
 }: {
   filter: CloudFilter;
+  /** the findings filter — the page owns it so Costs can open "Savings" */
+  chip: AreaChip;
+  onChipChange: (chip: AreaChip) => void;
   onNavigate: (tab: CloudTabTarget, accountId?: string) => void;
+  /** narrow the whole page to one account (the topbar switcher) */
+  onScope: (accountId: string) => void;
   onConnect: () => void;
 }) {
-  const workspaceSlug = useWorkspaceSlug();
   const q = useCloudOverview(filter);
   const refresh = useRefreshCloudOverview(filter);
   const [showDismissed, setShowDismissed] = useState(false);
   const data = q.data;
+
+  const findings = data?.findings ?? [];
+  const attention = findings.filter((f) => f.severity !== "info");
+  const failing = findings.filter((f) => f.severity === "error").length;
   const shown = data?.accounts.reduce((s, a) => s + a.inventory.total, 0) ?? 0;
   const unfiltered = data?.accounts.reduce((s, a) => s + a.inventory.unfilteredTotal, 0) ?? 0;
 
@@ -104,7 +112,7 @@ export function CloudOverview({
     data?.headline.state === "healthy"
       ? "ok"
       : data?.headline.state === "attention"
-        ? data.findings.some((f) => f.severity === "error")
+        ? failing > 0
           ? "error"
           : "warn"
         : "neutral";
@@ -121,7 +129,32 @@ export function CloudOverview({
   const reads = (data?.accounts ?? []).map((a) => a.inventory.readAt).filter((x): x is string => !!x);
   const oldestRead = reads.sort()[0] ?? null;
   const unreadable = (data?.accounts ?? []).filter((a) => a.inventory.state === "error").length;
+
+  // Spend is never summed across currencies: the first currency is the tile,
+  // the rest are named in its hint.
   const primarySpend = data?.spend[0];
+  const otherCurrencies = (data?.spend ?? []).slice(1);
+
+  // Savings only count when the provider priced them, in the tile's currency.
+  const savingCurrency = findings.find((f) => f.estimatedMonthlySaving != null)?.currency ?? null;
+  const priced = findings.filter((f) => f.estimatedMonthlySaving != null && f.currency === savingCurrency);
+  const pricedTotal = priced.reduce((s, f) => s + (f.estimatedMonthlySaving ?? 0), 0);
+  const leads = findings.filter((f) => f.area === "optimisation").length;
+
+  const chipCounts = findings.reduce<Record<string, number>>((acc, f) => {
+    const c = CHIP_OF[f.area];
+    acc[c] = (acc[c] ?? 0) + 1;
+    return acc;
+  }, {});
+  const chips: { value: AreaChip; label: string; count?: number }[] = [
+    { value: "all", label: CHIP_LABEL.all, count: findings.length },
+    ...(["reliability", "cost", "optimisation", "data"] as const)
+      .filter((c) => (chipCounts[c] ?? 0) > 0)
+      .map((c) => ({ value: c, label: CHIP_LABEL[c], count: chipCounts[c] })),
+  ];
+  // a chip with nothing behind it (e.g. Costs opened "Savings" and there are none) reads as All
+  const active: AreaChip = chips.some((c) => c.value === chip) ? chip : "all";
+  const visible = active === "all" ? findings : findings.filter((f) => CHIP_OF[f.area] === active);
 
   return (
     <QueryState
@@ -141,100 +174,105 @@ export function CloudOverview({
     >
       {data && (
         <div className="space-y-4">
-          <Frame
-            crumbs={[workspaceSlug, "cloud", "Overview"]}
-            right={
-              <div className="flex items-center gap-2">
-                <Meta
-                  parts={[
-                    `generated ${relativeTime(data.generatedAt)}`,
-                    `${data.accounts.length} accounts`,
-                    shown === unfiltered ? `${shown} resources` : `${shown} of ${unfiltered} resources match`,
-                  ]}
-                />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-7 text-xs"
-                  disabled={refresh.isPending}
-                  onClick={() => refresh.mutate()}
-                >
-                  {refresh.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
-                  Re-read accounts
-                </Button>
+          {/* One status line: the verdict, its sentence, and how fresh it is. */}
+          <div className="surface-highlight flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-4 py-3">
+            <div className="flex min-w-0 flex-1 items-start gap-3">
+              <StatusDot status={headlineTone} className="mt-2" />
+              <div className="min-w-0">
+                <p className="text-base font-semibold text-foreground">{headlineWord}</p>
+                <p className="mt-0.5 text-sm text-muted-foreground">{data.headline.text}</p>
               </div>
-            }
-          >
-            <Panel>
-              <div className="flex items-start gap-3">
-                <StatusDot status={headlineTone} className="mt-2" />
-                <div className="min-w-0">
-                  <p className="text-base font-semibold text-foreground">Cloud health: {headlineWord}</p>
-                  <p className="mt-0.5 text-sm text-muted-foreground">{data.headline.text}</p>
-                </div>
-              </div>
-            </Panel>
+            </div>
+            <div className="flex items-center gap-2">
+              <Meta
+                parts={[
+                  `${data.accounts.length} account${data.accounts.length === 1 ? "" : "s"}`,
+                  shown === unfiltered ? `${shown} resources` : `${shown} of ${unfiltered} resources`,
+                  oldestRead ? `read ${relativeTime(oldestRead)}` : null,
+                  unreadable > 0 ? <span className="text-error">{unreadable} unreadable</span> : null,
+                ]}
+              />
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7"
+                aria-label="Re-read accounts"
+                title="Re-read accounts"
+                disabled={refresh.isPending}
+                onClick={() => refresh.mutate()}
+              >
+                {refresh.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
+              </Button>
+            </div>
+          </div>
 
-            <KpiRow>
-              <KpiTile
-                label="Reliability"
-                status={data.counts.reliability > 0 ? "error" : "ok"}
-                value={data.counts.reliability}
-                hint={data.counts.reliability > 0 ? "resources need attention" : "nothing failing"}
-              />
-              <KpiTile
-                label="Spend this month"
-                status={data.counts.cost > 0 ? "warn" : primarySpend ? "ok" : "neutral"}
-                value={primarySpend ? fmtMoney(primarySpend.total, primarySpend.currency) : "—"}
-                hint={
-                  primarySpend
-                    ? primarySpend.forecast != null
-                      ? `forecast ${fmtMoney(primarySpend.forecast, primarySpend.currency)}`
-                      : "no forecast from the provider"
-                    : "spend could not be read"
-                }
-              />
-              <KpiTile
-                label="Optimisation"
-                status={data.counts.optimisation > 0 ? "warn" : "ok"}
-                value={data.counts.optimisation}
-                hint={data.counts.optimisation > 0 ? "leads to review" : "nothing flagged"}
-              />
-              <KpiTile
-                label="Data freshness"
-                status={unreadable > 0 ? "error" : data.counts.freshness > 0 ? "warn" : "ok"}
-                value={oldestRead ? relativeTime(oldestRead) : "—"}
-                hint={unreadable > 0 ? `${unreadable} account${unreadable === 1 ? "" : "s"} unreadable` : "oldest inventory read"}
-              />
-            </KpiRow>
-            <PortfolioRollup accounts={data.accounts} />
-          </Frame>
+          <KpiRow className="md:grid-cols-3">
+            <KpiTile
+              label="Needs attention"
+              status={failing > 0 ? "error" : attention.length > 0 ? "warn" : "ok"}
+              value={attention.length}
+              hint={
+                attention.length === 0
+                  ? "nothing flagged"
+                  : `${failing} failing · ${attention.length - failing} to review`
+              }
+            />
+            <KpiTile
+              label="Spend this month"
+              status={data.counts.cost > 0 ? "warn" : undefined}
+              value={primarySpend ? fmtMoney(primarySpend.total, primarySpend.currency) : "—"}
+              hint={
+                !primarySpend
+                  ? "spend could not be read"
+                  : [
+                      primarySpend.forecast != null
+                        ? `forecast ${fmtMoney(primarySpend.forecast, primarySpend.currency)}`
+                        : "no provider forecast",
+                      ...otherCurrencies.map((s) => `+ ${fmtMoney(s.total, s.currency)}`),
+                    ].join(" · ")
+              }
+            />
+            <KpiTile
+              label="Possible savings"
+              status={priced.length > 0 ? "ok" : undefined}
+              value={priced.length > 0 && savingCurrency ? `${fmtMoney(pricedTotal, savingCurrency)}/mo` : "—"}
+              hint={
+                priced.length > 0
+                  ? `${priced.length} priced by the provider`
+                  : leads > 0
+                    ? `${leads} lead${leads === 1 ? "" : "s"}, not priced`
+                    : "nothing flagged"
+              }
+            />
+          </KpiRow>
 
           <Frame
             crumbs={["What needs attention"]}
+            description="Click a finding for its evidence and to approve, assign or dismiss it."
             right={
-              <div className="flex items-center gap-2">
-                <Meta parts={[`${data.findings.length} findings`]} />
-                {data.dismissed.length > 0 && (
-                  <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setShowDismissed((v) => !v)}>
-                    <EyeOff className="size-3.5" />
-                    {showDismissed ? "Hide" : "Show"} {data.dismissed.length} dismissed
-                  </Button>
-                )}
-              </div>
+              data.dismissed.length > 0 && (
+                <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setShowDismissed((v) => !v)}>
+                  <EyeOff className="size-3.5" />
+                  {showDismissed ? "Hide" : "Show"} {data.dismissed.length} dismissed
+                </Button>
+              )
             }
             bodyClassName="space-y-0 p-0 sm:p-0"
           >
-            {data.findings.length === 0 ? (
-              <div className="px-4 py-6 text-sm text-muted-foreground">
+            {findings.length === 0 ? (
+              <div className="flex items-center gap-2 px-4 py-6 text-sm text-muted-foreground">
+                <Check className="size-4 text-ok" />
                 Nothing needs attention. Every resource that reported a status reports a normal one.
               </div>
             ) : (
-              <ul className="divide-y divide-border">
-                {data.findings.map((f) => (
-                  <FindingRow key={f.fingerprint} finding={f} onNavigate={onNavigate} />
-                ))}
-              </ul>
+              <>
+                {chips.length > 2 && <FilterChips options={chips} value={active} onChange={onChipChange} />}
+                <ul className="divide-y divide-border">
+                  {visible.map((f) => (
+                    <FindingRow key={f.fingerprint} finding={f} onNavigate={onNavigate} />
+                  ))}
+                </ul>
+              </>
             )}
             {showDismissed && data.dismissed.length > 0 && (
               <ul className="divide-y divide-border border-t border-border opacity-70">
@@ -245,46 +283,23 @@ export function CloudOverview({
             )}
           </Frame>
 
-          <Frame crumbs={["Accounts"]} bodyClassName="space-y-0 p-0 sm:p-0">
-            <div className="divide-y divide-border">
-              {data.accounts.map((a) => (
-                <AccountLine key={a.id} account={a} onNavigate={onNavigate} />
-              ))}
-            </div>
-          </Frame>
+          {/* One account in scope: the status line already says everything this list would. */}
+          {data.accounts.length > 1 && (
+            <Frame
+              crumbs={["Accounts"]}
+              description="Click an account to narrow every tab to it."
+              bodyClassName="space-y-0 p-0 sm:p-0"
+            >
+              <div className="divide-y divide-border">
+                {data.accounts.map((a) => (
+                  <AccountLine key={a.id} account={a} onScope={onScope} onNavigate={onNavigate} />
+                ))}
+              </div>
+            </Frame>
+          )}
         </div>
       )}
     </QueryState>
-  );
-}
-
-/** Provider and currency stay as separate groups: converting or summing them
- * here would turn an exchange-rate assumption into a financial statement. */
-function PortfolioRollup({ accounts }: { accounts: CloudAccountOverview[] }) {
-  const groups = new Map<string, { provider: string; currency: string; total: number; forecast: number | null; accounts: number }>();
-  for (const account of accounts) {
-    if (account.cost.total == null || !account.cost.currency) continue;
-    const key = `${account.provider}:${account.cost.currency}`;
-    const current = groups.get(key) ?? { provider: account.provider, currency: account.cost.currency, total: 0, forecast: 0, accounts: 0 };
-    current.total += account.cost.total;
-    current.accounts++;
-    current.forecast = current.forecast == null || account.cost.forecast == null ? null : current.forecast + account.cost.forecast;
-    groups.set(key, current);
-  }
-  const rows = [...groups.values()];
-  if (rows.length === 0) return null;
-  return (
-    <Panel title="Cloud portfolio" description="Provider-billed spend by provider and currency. Currencies are never combined.">
-      <div className="divide-y divide-border rounded-md border border-border bg-card">
-        {rows.map((row) => (
-          <div key={`${row.provider}:${row.currency}`} className="grid grid-cols-[1fr_auto_auto] items-center gap-3 px-3 py-2 text-xs">
-            <div className="min-w-0"><span className="font-medium text-foreground">{providerLabel(row.provider)}</span><span className="ml-1.5 text-muted-foreground">{row.accounts} account{row.accounts === 1 ? "" : "s"}</span></div>
-            <span className="tabular-nums text-foreground">{fmtMoney(row.total, row.currency)}</span>
-            <span className="min-w-[86px] text-right tabular-nums text-muted-foreground">{row.forecast == null ? "forecast —" : `forecast ${fmtMoney(row.forecast, row.currency)}`}</span>
-          </div>
-        ))}
-      </div>
-    </Panel>
   );
 }
 
@@ -296,44 +311,40 @@ function FindingRow({
   onNavigate: (tab: CloudTabTarget, accountId?: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const r = f.review;
   return (
-    <li className="px-3 py-2.5 sm:px-4">
-      <div className="flex items-start gap-3">
-        <StatusDot status={severityTone(f.severity)} className="mt-1.5" />
-        <div className="min-w-0 flex-1">
-          <p className="text-sm text-foreground">{f.title}</p>
-          {f.detail && <p className="mt-0.5 text-xs text-muted-foreground">{f.detail}</p>}
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <StatusPill status="neutral">{AREA_LABEL[f.area]}</StatusPill>
-            <span>
+    <li className={cn("transition-colors", open && "bg-muted/30")}>
+      <div className="flex items-center gap-3 px-3 py-2.5 sm:px-4">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          className="flex min-w-0 flex-1 items-start gap-3 text-left"
+        >
+          <StatusDot status={severityTone(f.severity)} className="mt-1.5" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm text-foreground">{f.title}</span>
+            <span className="mt-0.5 block truncate text-xs text-muted-foreground">
               {f.accountName} · {providerLabel(f.provider)}
+              {f.detail && <> · {f.detail}</>}
             </span>
-            <button
-              type="button"
-              aria-expanded={open}
-              onClick={() => setOpen((v) => !v)}
-              className="inline-flex items-center gap-0.5 hover:text-foreground"
-            >
-              {open ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
-              Evidence
-            </button>
-          </div>
-          {open && (
-            <div className="mt-2 rounded-md border border-border bg-elev-2 px-3 py-2 text-xs">
-              <ul className="space-y-0.5 font-mono text-[11px] text-foreground">
-                {f.evidence.map((e, i) => (
-                  <li key={i} className="break-all">
-                    {e}
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-1.5 text-muted-foreground">
-                Source: {f.source} · observed {relativeTime(f.observedAt)}
-                {f.resourceId && <> · resource {f.resourceId}</>}
-              </p>
-            </div>
+          </span>
+          {open ? (
+            <ChevronDown className="mt-1 size-3.5 shrink-0 text-muted-foreground" />
+          ) : (
+            <ChevronRight className="mt-1 size-3.5 shrink-0 text-muted-foreground" />
           )}
-        </div>
+        </button>
+        {f.estimatedMonthlySaving != null && f.currency && (
+          <span className="hidden shrink-0 text-xs tabular-nums text-ok sm:inline">
+            {fmtMoney(f.estimatedMonthlySaving, f.currency)}/mo
+          </span>
+        )}
+        {r && r.state !== "open" && (
+          <StatusPill status={r.state === "dismissed" ? "neutral" : r.state === "approved" ? "ok" : "info"} className="hidden sm:inline-flex">
+            {r.state}
+          </StatusPill>
+        )}
         <Button
           variant="ghost"
           size="sm"
@@ -341,9 +352,27 @@ function FindingRow({
           onClick={() => onNavigate(AREA_TARGET[f.area], f.accountId)}
         >
           {AREA_ACTION[f.area]}
+          <ArrowRight className="size-3" />
         </Button>
       </div>
-      <ReviewControls finding={f} />
+      {open && (
+        <div className="space-y-2 px-3 pb-3 sm:px-4 sm:pl-10">
+          <div className="rounded-md border border-border bg-elev-2 px-3 py-2 text-xs">
+            <ul className="space-y-0.5 font-mono text-[11px] text-foreground">
+              {f.evidence.map((e, i) => (
+                <li key={i} className="break-all">
+                  {e}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1.5 text-muted-foreground">
+              Source: {f.source} · observed {relativeTime(f.observedAt)}
+              {f.resourceId && <> · resource {f.resourceId}</>}
+            </p>
+          </div>
+          <ReviewControls finding={f} />
+        </div>
+      )}
     </li>
   );
 }
@@ -383,7 +412,7 @@ function ReviewControls({ finding: f }: { finding: CloudOverviewFinding }) {
         : null;
 
   return (
-    <div className="mt-2 ml-5 flex flex-wrap items-center gap-1.5 text-xs">
+    <div className="flex flex-wrap items-center gap-1.5 text-xs">
       {reviewed && (
         <StatusPill status={r.state === "dismissed" ? "neutral" : r.state === "approved" ? "ok" : "info"}>
           {r.state === "assigned"
@@ -475,9 +504,11 @@ function ReviewControls({ finding: f }: { finding: CloudOverviewFinding }) {
 
 function AccountLine({
   account: a,
+  onScope,
   onNavigate,
 }: {
   account: CloudAccountOverview;
+  onScope: (accountId: string) => void;
   onNavigate: (tab: CloudTabTarget, accountId?: string) => void;
 }) {
   const problems = a.inventory.problems.length;
@@ -490,68 +521,53 @@ function AccountLine({
           ? "warn"
           : "ok";
   return (
-    <div className="space-y-2 px-3 py-3 sm:px-4">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-        <div className="flex min-w-0 items-center gap-2">
+    <div className="group flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2.5 hover:bg-muted/40 sm:px-4">
+      <button
+        type="button"
+        onClick={() => onScope(a.id)}
+        className="grid min-w-0 flex-1 grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-4 text-left text-xs tabular-nums"
+      >
+        <span className="flex min-w-0 items-center gap-2">
           <StatusDot status={tone} />
           <span className="truncate text-sm font-medium text-foreground">{a.name}</span>
-          <span className="text-xs text-muted-foreground">{providerLabel(a.provider)}</span>
-        </div>
-        <div className="ml-auto flex flex-wrap items-center gap-4 text-xs text-muted-foreground tabular-nums">
-          <span className="inline-flex items-center gap-1">
-            <Activity className="size-3.5" />
-            {a.inventory.state === "error"
-              ? "inventory unreadable"
-              : `${a.inventory.total} resources${problems > 0 ? ` · ${problems} not normal` : ""}`}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Wallet className="size-3.5" />
-            {a.cost.total != null && a.cost.currency
-              ? `${fmtMoney(a.cost.total, a.cost.currency)} so far`
-              : "spend unavailable"}
-            {a.cost.forecast != null && a.cost.currency && <> · forecast {fmtMoney(a.cost.forecast, a.cost.currency)}</>}
-          </span>
-          {a.signals.length > 0 && (
-            <span className="inline-flex items-center gap-1">
-              <PiggyBank className="size-3.5" />
-              {a.signals.length} signal{a.signals.length === 1 ? "" : "s"}
-            </span>
-          )}
-          <span className="inline-flex items-center gap-1">
-            <Clock className="size-3.5" />
-            read {relativeTime(a.inventory.readAt)}
-          </span>
-          <div className="flex gap-1">
-            <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => onNavigate("resources", a.id)}>
-              Resources
-            </Button>
-            <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => onNavigate("costs", a.id)}>
-              Costs
-            </Button>
-          </div>
-        </div>
-      </div>
-      {a.inventory.state === "ok" && a.inventory.total > 0 && <TypeMix byType={a.inventory.byType} />}
-      {a.gaps.length > 0 && (
-        <ul className={cn("space-y-0.5 text-xs text-muted-foreground")}>
-          {a.gaps.map((g) => (
-            <li key={g}>Not available: {g}</li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-function TypeMix({ byType }: { byType: Record<string, number> }) {
-  const entries = Object.entries(byType).sort((x, y) => y[1] - x[1]);
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {entries.map(([type, n]) => (
-        <span key={type} className="rounded-sm bg-elev-2 px-1.5 py-0.5 text-[11px] text-muted-foreground tabular-nums">
-          {type} {n}
+          <span className="shrink-0 text-muted-foreground">{providerLabel(a.provider)}</span>
         </span>
-      ))}
+        <span className="truncate text-muted-foreground">
+          {a.inventory.state === "error" ? (
+            <span className="text-error">inventory unreadable</span>
+          ) : (
+            <>
+              <span className="text-foreground">{a.inventory.total}</span> resources
+              {problems > 0 && <span className="text-warn"> · {problems} not normal</span>}
+            </>
+          )}
+        </span>
+        <span className="truncate text-muted-foreground">
+          {a.cost.total != null && a.cost.currency ? (
+            <>
+              <span className="text-foreground">{fmtMoney(a.cost.total, a.cost.currency)}</span>
+              {a.cost.forecast != null && <> → {fmtMoney(a.cost.forecast, a.cost.currency)}</>}
+            </>
+          ) : (
+            "spend unavailable"
+          )}
+        </span>
+        <span
+          className="text-fg-subtle"
+          title={a.gaps.length > 0 ? `Not available: ${a.gaps.join("; ")}` : undefined}
+        >
+          read {relativeTime(a.inventory.readAt)}
+          {a.gaps.length > 0 && ` · ${a.gaps.length} gap${a.gaps.length === 1 ? "" : "s"}`}
+        </span>
+      </button>
+      <div className="flex gap-1 opacity-60 transition-opacity group-hover:opacity-100">
+        <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => onNavigate("costs", a.id)}>
+          Costs
+        </Button>
+        <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => onNavigate("resources", a.id)}>
+          Resources
+        </Button>
+      </div>
     </div>
   );
 }

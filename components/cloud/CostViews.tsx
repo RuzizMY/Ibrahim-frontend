@@ -5,7 +5,6 @@
 
 import { Loader2 } from "lucide-react";
 import { Frame, Meta } from "@/components/ops";
-import { useWorkspaceSlug } from "@/lib/auth-store";
 import { useInfraCloudAccounts } from "@/hooks/api/useCloudAccounts";
 import { NoCloudAccounts } from "@/components/cloud/shared";
 import { AccountCostView } from "@/components/cloud/CloudCost";
@@ -13,8 +12,10 @@ import { AccountCostView } from "@/components/cloud/CloudCost";
 export function CloudSpend({
   onConnect,
   accountId,
+  onOpenSavings,
 }: {
   onConnect?: () => void;
+  onOpenSavings?: () => void;
   /** the topbar switcher's account (or `?account=`); "" = all, which shows the first */
   accountId: string;
 }) {
@@ -22,11 +23,10 @@ export function CloudSpend({
   const accounts = data?.items ?? [];
   const selected = accounts.find((a) => a.id === accountId) ?? accounts[0];
 
-  const workspaceSlug = useWorkspaceSlug();
 
   return (
     <Frame
-      crumbs={[workspaceSlug, "cloud", "cost", ...(selected ? [selected.name] : [])]}
+      crumbs={[selected ? `${selected.name} bill` : "Bill"]}
       right={<Meta parts={["live provider billing"]} />}
       bodyClassName="p-0 sm:p-0 space-y-0"
     >
@@ -42,7 +42,7 @@ export function CloudSpend({
       ) : (
         selected && (
           <div className="p-3 sm:p-4">
-            <AccountCostView account={selected} />
+            <AccountCostView account={selected} onOpenSavings={onOpenSavings} />
           </div>
         )
       )}

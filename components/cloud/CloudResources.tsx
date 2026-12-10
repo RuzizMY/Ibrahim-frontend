@@ -28,7 +28,8 @@ import {
 } from "@/hooks/api/useCloudAccounts";
 import type { CloudAccount, CloudResource } from "@/lib/api/endpoints/cloud-accounts";
 import { AccountPicker, MiniChart, NoCloudAccounts } from "@/components/cloud/shared";
-import { EmptyState, Panel, StatusDot, StatusPill, statusTone } from "@/components/ops";
+import { EmptyState, FilterChips, Notice, StatusDot, StatusPill, statusTone } from "@/components/ops";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 // ── Resources + metrics ──
 
@@ -43,21 +44,6 @@ export const RES_META: Record<string, { icon: React.ElementType; color: string; 
   serverless: { icon: Zap, color: "text-fg-subtle", bg: "bg-elev-2" },
   other: { icon: Layers, color: "text-fg-subtle", bg: "bg-elev-2" },
 };
-
-/** AWS-only CloudWatch spark (EC2 avg CPU, last 6h). */
-export function AwsMetricSpark({ accountId }: { accountId: string }) {
-  const m = useCloudMetrics(accountId, { namespace: "AWS/EC2", metric: "CPUUtilization", stat: "Average", range: "6h" });
-  if (m.isLoading) {
-    return <div className="flex h-[60px] items-center justify-center text-fg-subtle"><Loader2 className="size-4 animate-spin" /></div>;
-  }
-  if (m.isError || !m.data || m.data.points.length === 0) return null;
-  const chartData = m.data.points.map((p) => ({ t: p.t.slice(11, 16), v: Math.round(p.value) }));
-  return (
-    <Panel title="EC2 CPU" meta="avg · 6h" icon={<Activity />}>
-      <MiniChart data={chartData} color="var(--chart-1)" />
-    </Panel>
-  );
-}
 
 // ── Resource metadata + per-resource CloudWatch metrics ──
 
@@ -182,68 +168,28 @@ export function ResourceMetricSpark({ accountId, resourceId, spec }: { accountId
 
 export const OK_STATUS = new Set(["running", "available", "active", "in-use"]);
 
-/** Expandable resource row — reveals curated metadata + CloudWatch sparklines. */
-export function ResourceItem({ accountId, provider, resource, bg }: { accountId: string; provider: string; resource: CloudResource; bg: string }) {
-  const [open, setOpen] = useState(false);
-  const metrics = provider === "aws" ? resourceMetrics(resource) : [];
-  const meta = pickMeta(resource);
-  const expandable = meta.length > 0 || metrics.length > 0;
-  const ok = OK_STATUS.has(resource.status);
-  return (
-    <div className={cn("overflow-hidden rounded-md border border-border", bg)}>
-      <button
-        type="button"
-        disabled={!expandable}
-        onClick={() => setOpen((o) => !o)}
-        className={cn(
-          "flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-xs",
-          expandable && "transition-colors duration-200 hover:bg-elev-3",
-        )}
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          {expandable ? (
-            open ? <ChevronDown className="size-3 shrink-0 text-fg-subtle" /> : <ChevronRight className="size-3 shrink-0 text-fg-subtle" />
-          ) : (
-            <span className="size-3 shrink-0" />
-          )}
-          <StatusDot status={ok ? "ok" : statusTone(resource.status)} />
-          <div className="min-w-0">
-            <div className="truncate text-foreground">{resource.name || resource.id}</div>
-            <div className="text-[11px] text-fg-subtle">{resource.region ?? "—"}</div>
-          </div>
-        </div>
-        <StatusPill status={ok ? "ok" : statusTone(resource.status)} className="w-[74px] justify-center">
-          <span className="truncate">{resource.status}</span>
-        </StatusPill>
-      </button>
-      {open && expandable && (
-        <div className="space-y-2 border-t border-border bg-card p-2.5">
-          {meta.length > 0 && (
-            <div className="grid grid-cols-2 gap-1.5">
-              {meta.map((m) => (
-                <div key={m.label} className="min-w-0">
-                  <div className="text-[11px] text-fg-subtle">{m.label}</div>
-                  <div className="truncate tabular-nums text-xs text-foreground" title={m.value}>{m.value}</div>
-                </div>
-              ))}
-            </div>
-          )}
-          {metrics.length > 0 && (
-            <div className="grid grid-cols-2 gap-1.5">
-              {metrics.map((spec) => (
-                <ResourceMetricSpark key={spec.metric} accountId={accountId} resourceId={resource.id} spec={spec} />
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
+/** Problems first, then by name — the rows a reader came for sit at the top. */
+function byAttention(a: CloudResource, b: CloudResource): number {
+  const pa = OK_STATUS.has(a.status) ? 1 : 0;
+  const pb = OK_STATUS.has(b.status) ? 1 : 0;
+  return pa - pb || (a.name || a.id).localeCompare(b.name || b.id);
 }
 
-/** Live resources for one connected account, grouped by normalized type. */
+const serviceOf = (r: CloudResource) => {
+  const svc = (r.metadata as Record<string, unknown> | undefined)?.service;
+  return typeof svc === "string" && svc ? svc.replace(/_/g, " ") : r.type;
+};
+
+/**
+ * Live resources for one connected account as one table: type chips and a
+ * "not normal" toggle above, a row per resource (problems first), and the
+ * curated metadata + CloudWatch sparks under a row when it is opened.
+ */
 export function AccountResourcesView({ account }: { account: CloudAccount }) {
   const res = useCloudResources(account.id);
+  const [type, setType] = useState<string>("all");
+  const [problemsOnly, setProblemsOnly] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   if (res.isLoading) {
     return <div className="flex h-32 items-center justify-center text-fg-subtle"><Loader2 className="size-5 animate-spin" /></div>;
@@ -251,49 +197,165 @@ export function AccountResourcesView({ account }: { account: CloudAccount }) {
   if (res.isError || !res.data) {
     const msg = res.error instanceof Error ? res.error.message : "Failed to load resources";
     return (
-      <div className="space-y-1.5 rounded-md bg-warn/12 p-3">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-warn">
-          <AlertTriangle className="size-3.5" /> Resources unavailable
-        </div>
-        <div className="text-[11px] leading-relaxed text-muted-foreground">{msg}</div>
-        <Button variant="ghost" size="sm" className="h-6 px-2 text-[11px]" onClick={() => res.refetch()}>Retry</Button>
-      </div>
+      <Notice tone="warn" icon={<AlertTriangle />}>
+        <span className="font-medium">Resources unavailable.</span> <span className="text-muted-foreground">{msg}</span>
+        <Button variant="ghost" size="sm" className="ml-1 h-6 px-2 text-xs" onClick={() => res.refetch()}>
+          Retry
+        </Button>
+      </Notice>
     );
   }
 
   const items = res.data.items;
-  const groups = items.reduce<Record<string, CloudResource[]>>((acc, r) => {
-    (acc[r.type] ??= []).push(r);
+  if (items.length === 0) {
+    return <EmptyState icon={<Server />} title="No resources discovered" className="py-10" />;
+  }
+
+  const counts = items.reduce<Record<string, number>>((acc, r) => {
+    acc[r.type] = (acc[r.type] ?? 0) + 1;
     return acc;
   }, {});
+  const problems = items.filter((r) => !OK_STATUS.has(r.status)).length;
+  const typeOptions = [
+    { value: "all", label: "All", count: items.length },
+    ...Object.entries(counts)
+      .sort((x, y) => y[1] - x[1])
+      .map(([t, n]) => ({ value: t, label: <span className="capitalize">{t}</span>, count: n })),
+  ];
+  const rows = items
+    .filter((r) => (type === "all" || r.type === type) && (!problemsOnly || !OK_STATUS.has(r.status)))
+    .sort(byAttention);
 
   return (
-    <div className="space-y-4">
-      {account.provider === "aws" && <AwsMetricSpark accountId={account.id} />}
-
-      {items.length === 0 ? (
-        <EmptyState icon={<Server />} title="No resources discovered" className="py-10" />
+    <div className="overflow-hidden rounded-lg border border-border bg-card">
+      <FilterChips
+        options={typeOptions}
+        value={type}
+        onChange={setType}
+        right={
+          problems > 0 && (
+            <button
+              type="button"
+              aria-pressed={problemsOnly}
+              onClick={() => setProblemsOnly((v) => !v)}
+              className={cn(
+                "inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-sm transition-colors",
+                problemsOnly
+                  ? "border-warn/15 bg-warn/10 text-warn"
+                  : "border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+              )}
+            >
+              <StatusDot status="warn" />
+              Not normal <span className="tabular-nums">{problems}</span>
+            </button>
+          )
+        }
+      />
+      {rows.length === 0 ? (
+        <div className="px-4 py-6 text-sm text-muted-foreground">Nothing matches these filters.</div>
       ) : (
-        Object.entries(groups).map(([type, rs]) => {
-          const meta = RES_META[type] ?? RES_META.other;
-          const Icon = meta.icon;
-          return (
-            <div key={type}>
-              <div className="mb-2 flex items-center gap-2 text-xs">
-                <Icon className={cn("size-3.5", meta.color)} />
-                <span className="font-medium capitalize text-foreground">{type}</span>
-                <span className="tabular-nums text-[11px] text-fg-subtle">{rs.length}</span>
-              </div>
-              <div className="space-y-1">
-                {rs.map((r) => (
-                  <ResourceItem key={r.id} accountId={account.id} provider={account.provider} resource={r} bg={meta.bg} />
-                ))}
-              </div>
-            </div>
-          );
-        })
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-6" />
+              <TableHead>Name</TableHead>
+              <TableHead>Type</TableHead>
+              <TableHead className="hidden md:table-cell">Detail</TableHead>
+              <TableHead className="hidden sm:table-cell">Region</TableHead>
+              <TableHead className="w-[90px]">Status</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((r) => (
+              <ResourceRow
+                key={r.id}
+                accountId={account.id}
+                provider={account.provider}
+                resource={r}
+                open={openId === r.id}
+                onToggle={() => setOpenId((cur) => (cur === r.id ? null : r.id))}
+              />
+            ))}
+          </TableBody>
+        </Table>
       )}
     </div>
+  );
+}
+
+function ResourceRow({
+  accountId,
+  provider,
+  resource: r,
+  open,
+  onToggle,
+}: {
+  accountId: string;
+  provider: string;
+  resource: CloudResource;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const metrics = provider === "aws" ? resourceMetrics(r) : [];
+  const meta = pickMeta(r);
+  const expandable = meta.length > 0 || metrics.length > 0;
+  const ok = OK_STATUS.has(r.status);
+  const Icon = (RES_META[r.type] ?? RES_META.other!).icon;
+  return (
+    <>
+      <TableRow
+        className={cn(expandable && "cursor-pointer", open && "bg-muted/30")}
+        onClick={expandable ? onToggle : undefined}
+        aria-expanded={expandable ? open : undefined}
+      >
+        <TableCell className="pr-0 text-fg-subtle">
+          {expandable && (open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />)}
+        </TableCell>
+        <TableCell className="max-w-[18rem]">
+          <div className="truncate font-medium text-foreground">{r.name || r.id}</div>
+          {r.name && r.name !== r.id && <div className="truncate text-[11px] text-fg-subtle">{r.id}</div>}
+        </TableCell>
+        <TableCell>
+          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+            <Icon className="size-3.5 text-fg-subtle" />
+            {serviceOf(r)}
+          </span>
+        </TableCell>
+        <TableCell className="hidden max-w-[14rem] truncate tabular-nums text-muted-foreground md:table-cell">
+          {meta[0]?.value ?? "—"}
+        </TableCell>
+        <TableCell className="hidden text-muted-foreground sm:table-cell">{r.region ?? "—"}</TableCell>
+        <TableCell>
+          <StatusPill status={ok ? "ok" : statusTone(r.status)} className="w-[74px] justify-center">
+            <span className="truncate">{r.status}</span>
+          </StatusPill>
+        </TableCell>
+      </TableRow>
+      {open && expandable && (
+        <TableRow className="hover:bg-transparent">
+          <TableCell />
+          <TableCell colSpan={5} className="space-y-2 pb-3 whitespace-normal">
+            {meta.length > 0 && (
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3 lg:grid-cols-4">
+                {meta.map((m) => (
+                  <div key={m.label} className="min-w-0">
+                    <div className="text-[11px] text-fg-subtle">{m.label}</div>
+                    <div className="truncate tabular-nums text-xs text-foreground" title={m.value}>{m.value}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {metrics.length > 0 && (
+              <div className="grid max-w-3xl grid-cols-2 gap-1.5 lg:grid-cols-3">
+                {metrics.map((spec) => (
+                  <ResourceMetricSpark key={spec.metric} accountId={accountId} resourceId={r.id} spec={spec} />
+                ))}
+              </div>
+            )}
+          </TableCell>
+        </TableRow>
+      )}
+    </>
   );
 }
 

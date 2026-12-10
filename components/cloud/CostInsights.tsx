@@ -20,15 +20,13 @@ import {
   Info,
   Loader2,
   PiggyBank,
-  Server,
   Sparkles,
-  TrendingUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
 import { fmtMoney } from "@/components/cloud/shared";
-import { StatusPill, type Status } from "@/components/ops";
+import { KpiRow, KpiTile, Notice, StatusPill, type Status } from "@/components/ops";
 import {
   useAnalyzeCloudCost,
   useCloudCostAnalysis,
@@ -38,7 +36,7 @@ import {
   useCloudResources,
   useCloudCostSignals,
 } from "@/hooks/api/useCloudAccounts";
-import type { CloudAccount, CloudCost, CostAnalysis, CostSignal } from "@/lib/api/endpoints/cloud-accounts";
+import type { CloudAccount, CloudCost, CostAnalysis } from "@/lib/api/endpoints/cloud-accounts";
 
 const Section = ({
   icon: Icon,
@@ -73,10 +71,13 @@ export function CostDecisionCenter({
   accountId,
   period,
   bill,
+  onOpenSavings,
 }: {
   accountId: string;
   period: { from: string; to: string };
   bill: CloudCost;
+  /** savings are reviewed on the Overview (Savings filter) — one home, not two lists */
+  onOpenSavings?: () => void;
 }) {
   const caps = useCloudCostCapabilities(accountId);
   const extras = useCloudCostExtras(
@@ -94,65 +95,73 @@ export function CostDecisionCenter({
   const overBudget = budget && budget.actual > budget.limit;
   const forecastOverBudget = budget && forecast && forecast.amount > budget.limit;
   const next = anomaly
-    ? { title: `Investigate ${anomaly.service} cost anomaly`, detail: `Provider detected ${fmtMoney(anomaly.totalImpact, bill.currency)} of unusual spend.`, target: "cost-opportunities" }
+    ? { title: `Investigate ${anomaly.service} cost anomaly`, detail: `Provider detected ${fmtMoney(anomaly.totalImpact, bill.currency)} of unusual spend.`, target: "cost-extras" }
     : forecastOverBudget
       ? { title: `Review ${budget.name} before month end`, detail: `Forecast is ${fmtMoney(forecast.amount - budget.limit, bill.currency)} over budget.`, target: "cost-budgets" }
       : overBudget
         ? { title: `Review ${budget.name}`, detail: `Actual spend is ${fmtMoney(budget.actual - budget.limit, bill.currency)} above budget.`, target: "cost-budgets" }
         : pricedSignals.length > 0
-          ? { title: `Review ${pricedSignals.length} savings ${pricedSignals.length === 1 ? "opportunity" : "opportunities"}`, detail: "Savings are priced by the provider and still need a technical review.", target: "cost-opportunities" }
+          ? { title: `Review ${pricedSignals.length} savings ${pricedSignals.length === 1 ? "opportunity" : "opportunities"}`, detail: "Priced by the provider; each still needs a technical review.", target: "savings" }
           : { title: "Review allocation coverage", detail: "Use provider tags to attribute shared cloud spend to an owner, application and environment.", target: "cost-breakdown" };
 
-  const jump = () => document.getElementById(next.target)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const jump = () =>
+    next.target === "savings"
+      ? onOpenSavings?.()
+      : document.getElementById(next.target)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const leads = signals.data?.signals.length ?? 0;
 
   return (
-    <section className="space-y-3 rounded-lg border border-border bg-elev-2 p-3.5" aria-labelledby="cost-decision-title">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-medium text-foreground">
-            <CircleDollarSign className="size-4 text-fg-subtle" />
-            <h2 id="cost-decision-title">Cost decision center</h2>
-          </div>
-          <p className="mt-1 text-[11px] text-fg-subtle">Keep billed spend, forecast risk and possible savings separate.</p>
-        </div>
-        <Button variant="outline" size="sm" className="h-7 px-2 text-[11px]" onClick={jump}>
-          Review next <ArrowRight className="size-3" />
-        </Button>
-      </div>
-
-      <div className="grid gap-2 sm:grid-cols-3">
-        <DecisionMetric label="Actual billed spend" value={fmtMoney(bill.total, bill.currency)} detail={`${bill.period.from} → ${bill.period.to} · provider billing`} />
-        <DecisionMetric
+    <div className="space-y-3">
+      <KpiRow className="md:grid-cols-3">
+        <KpiTile
+          label="Billed so far"
+          value={fmtMoney(bill.total, bill.currency)}
+          hint={`${bill.period.from} → ${bill.period.to}`}
+        />
+        <KpiTile
           label="Provider forecast"
-          value={forecast ? fmtMoney(forecast.amount, forecast.currency) : "Not available"}
-          detail={forecast ? `${forecast.from} → ${forecast.to} · provider projection` : "No forecast exposed by this connection"}
-          tone={forecastOverBudget ? "warn" : "neutral"}
+          status={forecastOverBudget ? "warn" : undefined}
+          value={forecast ? fmtMoney(forecast.amount, forecast.currency) : "—"}
+          hint={
+            forecast
+              ? forecastOverBudget
+                ? `over ${budget.name} by ${fmtMoney(forecast.amount - budget.limit, bill.currency)}`
+                : `through ${forecast.to}`
+              : "not exposed by this connection"
+          }
         />
-        <DecisionMetric
-          label="Identified monthly savings"
-          value={pricedSignals.length > 0 ? `${fmtMoney(pricedSaving, pricedSignals[0]?.currency ?? bill.currency)}/mo` : "Not priced"}
-          detail={pricedSignals.length > 0 ? `${pricedSignals.length} provider-priced resource${pricedSignals.length === 1 ? "" : "s"} · requires review` : "Do not infer a saving when the provider did not price it"}
-          tone={pricedSignals.length > 0 ? "ok" : "neutral"}
+        <KpiTile
+          label="Possible savings"
+          status={pricedSignals.length > 0 ? "ok" : undefined}
+          value={pricedSignals.length > 0 ? `${fmtMoney(pricedSaving, pricedSignals[0]?.currency ?? bill.currency)}/mo` : "—"}
+          hint={
+            leads > 0 && onOpenSavings ? (
+              <button type="button" onClick={onOpenSavings} className="inline-flex items-center gap-1 hover:text-foreground">
+                {pricedSignals.length > 0 ? `${pricedSignals.length} priced` : `${leads} not priced`} · review on Overview
+                <ArrowRight className="size-3" />
+              </button>
+            ) : pricedSignals.length > 0 ? (
+              `${pricedSignals.length} priced by the provider`
+            ) : (
+              "nothing flagged"
+            )
+          }
         />
-      </div>
+      </KpiRow>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-2.5 py-2">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-foreground">{next.title}</p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">{next.detail}</p>
+      <Notice tone={anomaly || overBudget || forecastOverBudget ? "warn" : "info"} icon={<ArrowRight />}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span>
+            <span className="font-medium">Next: {next.title}.</span>{" "}
+            <span className="text-muted-foreground">{next.detail}</span>
+          </span>
+          {(next.target !== "savings" || onOpenSavings) && (
+            <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={jump}>
+              {next.target === "savings" ? "Review on Overview" : "Show me"}
+            </Button>
+          )}
         </div>
-        {anomaly && <StatusPill status="warn">provider anomaly</StatusPill>}
-      </div>
-    </section>
-  );
-}
-
-function DecisionMetric({ label, value, detail, tone = "neutral" }: { label: string; value: string; detail: string; tone?: Status }) {
-  return (
-    <div className={cn("rounded-md border border-border bg-card px-2.5 py-2.5", tone === "warn" && "border-warn/20", tone === "ok" && "border-ok/20")}>
-      <p className="text-[11px] text-fg-subtle">{label}</p>
-      <p className={cn("mt-1 text-base font-semibold tracking-tight tabular-nums", tone === "warn" ? "text-warn" : tone === "ok" ? "text-ok" : "text-foreground")}>{value}</p>
-      <p className="mt-1 text-[10px] leading-relaxed text-fg-subtle">{detail}</p>
+      </Notice>
     </div>
   );
 }
@@ -270,17 +279,6 @@ export function CostExtrasPanel({
 
   return (
     <div className="grid gap-3 md:grid-cols-2">
-      {data.forecast && (
-        <Section icon={TrendingUp} title="Forecast">
-          <div className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">
-            {fmtMoney(data.forecast.amount, data.forecast.currency)}
-          </div>
-          <div className="text-[11px] text-fg-subtle">
-            The provider’s own projection for {data.forecast.from} → {data.forecast.to}.
-          </div>
-        </Section>
-      )}
-
       <Section icon={Gift} title="Credits, refunds & tax">
         {data.credits == null ? (
           // null is "the provider would not tell us" — not "there were none".
@@ -355,74 +353,6 @@ export function CostExtrasPanel({
         </Section>
       )}
     </div>
-  );
-}
-
-// ─── the model-free half ─────────────────────────────────────────────────────
-
-const SIGNAL_LABEL: Record<CostSignal["kind"], string> = {
-  stopped_instance: "Stopped",
-  idle_load_balancer: "Idle",
-  unhealthy_targets: "No healthy targets",
-  nat_gateway: "NAT gateway",
-  rightsizing: "Right-size",
-};
-
-/**
- * Findings that never needed a model: what the account's own inventory proves,
- * plus the provider's priced rightsizing recommendations. Shown whether or not
- * the assistant is enabled, because none of it depends on one.
- */
-export function CostSignalsPanel({ accountId, period }: { accountId: string; period: { from: string; to: string } }) {
-  const query = useCloudCostSignals(accountId, period);
-  const signals = query.data?.signals ?? [];
-
-  if (query.isLoading) {
-    return (
-      <div className="flex h-16 items-center justify-center rounded-lg border border-border bg-elev-2 text-fg-subtle">
-        <Loader2 className="size-4 animate-spin" />
-      </div>
-    );
-  }
-  if (signals.length === 0) return null;
-
-  const priced = signals.filter((s) => s.estimatedMonthlySaving != null);
-  const pricedTotal = priced.reduce((sum, s) => sum + (s.estimatedMonthlySaving ?? 0), 0);
-
-  return (
-    <Section icon={Server} title={`Worth a look (${signals.length})`}>
-      {priced.length > 0 && (
-        <div className="rounded-md bg-ok/12 px-2.5 py-1.5 tabular-nums text-[11px] text-ok">
-          {fmtMoney(pricedTotal, priced[0]!.currency ?? "USD")}/month across {priced.length} resource
-          {priced.length === 1 ? "" : "s"} — priced by the provider, not by us.
-        </div>
-      )}
-      <div className="space-y-1.5">
-        {signals.map((s) => (
-          <div key={`${s.kind}-${s.resourceId}`} className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="shrink-0 rounded-full bg-elev-3 px-1.5 text-[11px] text-muted-foreground">
-                  {SIGNAL_LABEL[s.kind].toLowerCase()}
-                </span>
-                <span className="truncate text-xs text-foreground">{s.name}</span>
-              </div>
-              <div className="truncate text-[11px] text-fg-subtle" title={s.detail}>
-                {s.detail}
-                {s.region ? ` · ${s.region}` : ""}
-              </div>
-            </div>
-            <span className="shrink-0 text-[11px] tabular-nums">
-              {s.estimatedMonthlySaving != null ? (
-                <span className="text-ok">{fmtMoney(s.estimatedMonthlySaving, s.currency ?? "USD")}/mo</span>
-              ) : (
-                <span className="text-fg-subtle">not priced</span>
-              )}
-            </span>
-          </div>
-        ))}
-      </div>
-    </Section>
   );
 }
 

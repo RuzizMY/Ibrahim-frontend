@@ -37,7 +37,6 @@ import type { CatalogAlternativesQuery, CatalogKind, CatalogMeta, CatalogRow, Ca
 import type { CloudResource } from "@/lib/api/endpoints/cloud-accounts";
 import { isApiError } from "@/lib/api/errors";
 import { relativeTime } from "@/lib/infra-format";
-import { useWorkspaceSlug } from "@/lib/auth-store";
 import { cn } from "@/lib/utils";
 
 const HOURS = 730;
@@ -80,7 +79,6 @@ const toRegion = (r: string | null | undefined) =>
   (r ?? "").replace(/^([a-z]{2}(?:-gov)?-[a-z]+-\d+)[a-z]$/, "$1").replace(/^([a-z]+-[a-z]+\d+)-[a-z]$/, "$1");
 
 export function ComparePlan({ initialAccountId }: { initialAccountId?: string }) {
-  const workspaceSlug = useWorkspaceSlug();
   const [kind, setKind] = useState<CatalogKind>("ec2");
   const [regionPick, setRegion] = useState("");
   const [variant, setVariant] = useState("");
@@ -139,7 +137,7 @@ export function ComparePlan({ initialAccountId }: { initialAccountId?: string })
   return (
     <div className="space-y-4">
       <Frame
-        crumbs={[workspaceSlug, "cloud", "Compare & plan"]}
+        crumbs={["Reference instance prices"]}
         right={
           <div className="flex items-center gap-2">
             {meta && <Meta parts={[`catalogue ${relativeTime(meta.fetchedAt)}`, "USD list prices"]} />}
@@ -164,17 +162,11 @@ export function ComparePlan({ initialAccountId }: { initialAccountId?: string })
       >
         <FilterChips options={KIND_OPTIONS} value={kind} onChange={switchKind} />
         <div className="space-y-3 p-3 sm:p-4">
-          <Notice tone="info">
-            Reference list prices from Vantage, <span className="font-medium">not your billed cost</span>. Your real
-            spend — with credits, discounts and commitments — is on the Costs tab.
-            {meta && (
-              <span className="block text-muted-foreground">
-                Catalogue downloaded {relativeTime(meta.fetchedAt)}
-                {meta.sourceLastModified && <> · feed published {new Date(meta.sourceLastModified).toLocaleDateString()}</>}
-                {" "}· Vantage does not guarantee it is current — review before changing anything.
-              </span>
-            )}
-          </Notice>
+          <p className="text-xs text-muted-foreground">
+            List prices from Vantage, <span className="font-medium text-foreground">not your bill</span> — credits,
+            discounts and commitments are on the Costs tab.
+            {meta?.sourceLastModified && <> Feed published {new Date(meta.sourceLastModified).toLocaleDateString()}; review before changing anything.</>}
+          </p>
           {refresh.isError && (
             <Notice tone="error">
               {isApiError(refresh.error) && refresh.error.status === 403

@@ -40,7 +40,6 @@ import type {
   CiUnpriced,
 } from "@/lib/api/endpoints/cost-intelligence";
 import { isApiError } from "@/lib/api/errors";
-import { useWorkspaceSlug } from "@/lib/auth-store";
 import { defineIbrahimTheme, IBRAHIM_MONACO_THEME } from "@/lib/monaco-theme";
 import { cn } from "@/lib/utils";
 
@@ -113,7 +112,6 @@ function ConfidencePill({ c }: { c: CiConfidence }) {
 }
 
 export function CostEstimate() {
-  const workspaceSlug = useWorkspaceSlug();
   const status = useCostIntelligenceStatus();
   const regions = useCostRegions();
   const estimate = useTerraformEstimate();
@@ -238,7 +236,7 @@ export function CostEstimate() {
   return (
     <div className="space-y-4">
       <Frame
-        crumbs={[workspaceSlug, "cloud", "Estimate"]}
+        crumbs={["Terraform estimate"]}
         right={
           ccc && (
             <Meta

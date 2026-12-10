@@ -12,7 +12,7 @@ import type { CloudAccount } from "@/lib/api/endpoints/cloud-accounts";
 import { AccountPicker, fmtMoney, NoCloudAccounts } from "@/components/cloud/shared";
 import { ServiceBreakdown } from "@/components/cloud/CostDetail";
 import { Meta, Panel } from "@/components/ops";
-import { CostAllocationPanel, CostAnalysisPanel, CostDecisionCenter, CostExtrasPanel, CostSignalsPanel } from "@/components/cloud/CostInsights";
+import { CostAllocationPanel, CostAnalysisPanel, CostDecisionCenter, CostExtrasPanel } from "@/components/cloud/CostInsights";
 
 // ── Billing date range ──
 // Cost Explorer `End` is exclusive, so presets that include today run `to` to
@@ -105,7 +105,7 @@ export function BillingRangeControl({ value, onChange }: { value: CostRange; onC
 }
 
 /** Live cost + budgets for one connected account, with the detail under each line. */
-export function AccountCostView({ account }: { account: CloudAccount }) {
+export function AccountCostView({ account, onOpenSavings }: { account: CloudAccount; onOpenSavings?: () => void }) {
   const [range, setRange] = useState<CostRange>(() => costPresets()[0]!);
   const period = { from: range.from, to: range.to };
   const cost = useCloudCost(account.id, period);
@@ -139,20 +139,18 @@ export function AccountCostView({ account }: { account: CloudAccount }) {
           );
         })()
       ) : (
-        <AccountCostBody accountId={account.id} period={period} data={cost.data} />
+        <AccountCostBody accountId={account.id} period={period} data={cost.data} onOpenSavings={onOpenSavings} />
       )}
 
       {/* Credits, commitments, anomalies and the forecast — the parts of the
           invoice the per-service summary never showed. This replaced a dashed
           placeholder that promised them; the panel now either shows them or
           names the provider that cannot report them. */}
-      <CostExtrasPanel accountId={account.id} period={period} currency={cost.data?.currency ?? "USD"} />
+      <div id="cost-extras" className="scroll-mt-4">
+        <CostExtrasPanel accountId={account.id} period={period} currency={cost.data?.currency ?? "USD"} />
+      </div>
 
       <CostAllocationPanel accountId={account.id} period={period} currency={cost.data?.currency ?? "USD"} />
-
-      <div id="cost-opportunities" className="scroll-mt-4">
-        <CostSignalsPanel accountId={account.id} period={period} />
-      </div>
 
       <CostAnalysisPanel account={account} period={period} />
     </div>
@@ -163,15 +161,17 @@ export function AccountCostBody({
   accountId,
   period,
   data,
+  onOpenSavings,
 }: {
   accountId: string;
   period: { from: string; to: string };
   data: NonNullable<ReturnType<typeof useCloudCost>["data"]>;
+  onOpenSavings?: () => void;
 }) {
   const { currency, budgets } = data;
   return (
     <div className="space-y-4">
-      <CostDecisionCenter accountId={accountId} period={period} bill={data} />
+      <CostDecisionCenter accountId={accountId} period={period} bill={data} onOpenSavings={onOpenSavings} />
 
       <div id="cost-breakdown" className="scroll-mt-4">
         <ServiceBreakdown accountId={accountId} period={period} summary={data} />
