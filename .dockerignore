@@ -1,0 +1,12 @@
+node_modules
+.next
+.git
+coverage
+*.log
+.env*
+!.env.example
+tsconfig.tsbuildinfo
+.DS_Store
+Dockerfile
+docs
+*.md

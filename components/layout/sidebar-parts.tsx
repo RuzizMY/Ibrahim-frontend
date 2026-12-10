@@ -208,7 +208,7 @@ export function SidebarSearch({ entries }: { entries: SearchEntry[] }) {
           type="button"
           aria-label="Search"
           onClick={() => openSearch(true)}
-          className="flex h-8 w-full items-center overflow-hidden rounded-lg bg-zinc-800 pl-7 text-left text-sm text-zinc-300 transition-[width,padding,background-color] duration-200 ease-linear hover:bg-zinc-700 hover:text-white focus-visible:bg-zinc-700 focus-visible:text-white focus-visible:outline-none group-data-[state=collapsed]/sb:w-8 group-data-[state=collapsed]/sb:pl-4"
+          className="flex h-8 w-full items-center overflow-hidden rounded-lg bg-accent pl-7 text-left text-sm text-foreground/80 transition-[width,padding,background-color] duration-200 ease-linear hover:bg-border-strong hover:text-foreground focus-visible:bg-border-strong focus-visible:text-foreground focus-visible:outline-none group-data-[state=collapsed]/sb:w-8 group-data-[state=collapsed]/sb:pl-4"
         >
           <span className="whitespace-nowrap transition-opacity duration-200 ease-linear group-data-[state=collapsed]/sb:opacity-0">
             Search...
@@ -216,9 +216,9 @@ export function SidebarSearch({ entries }: { entries: SearchEntry[] }) {
         </button>
         <Search
           aria-hidden
-          className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-zinc-300 opacity-60 transition-[left] duration-200 ease-linear group-data-[state=collapsed]/sb:left-[9px]"
+          className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-foreground/80 opacity-60 transition-[left] duration-200 ease-linear group-data-[state=collapsed]/sb:left-[9px]"
         />
-        <kbd className="pointer-events-none absolute top-1/2 right-2 inline-flex h-5 min-w-5 -translate-y-1/2 items-center justify-center rounded-sm bg-zinc-700 px-1 font-sans text-xs font-medium text-zinc-200 transition-opacity duration-200 ease-linear group-data-[state=collapsed]/sb:opacity-0">
+        <kbd className="pointer-events-none absolute top-1/2 right-2 inline-flex h-5 min-w-5 -translate-y-1/2 items-center justify-center rounded-sm bg-border-strong px-1 font-sans text-xs font-medium text-foreground/90 transition-opacity duration-200 ease-linear group-data-[state=collapsed]/sb:opacity-0">
           ⌘K
         </kbd>
       </div>
@@ -320,16 +320,16 @@ export function IngestUsageCard() {
 
   return (
     <div className="overflow-hidden p-2 group-data-[state=collapsed]/sb:hidden">
-      <div className="mx-auto flex w-full flex-col overflow-hidden rounded-xl border border-zinc-700 bg-zinc-900/90 md:w-[230px]">
+      <div className="mx-auto flex w-full flex-col overflow-hidden rounded-xl border border-border-strong bg-background/90 md:w-[230px]">
         <div className="flex items-center justify-between gap-2 px-3 py-1.5">
           <span className="text-xs text-warn">Ingest quota</span>
-          {!data.enforced && <span className="text-[11px] text-zinc-400">not enforced</span>}
+          {!data.enforced && <span className="text-[11px] text-muted-foreground">not enforced</span>}
         </div>
-        <div className="-mx-px -mb-px space-y-3 rounded-xl border border-zinc-700 bg-zinc-900/80 p-3 text-zinc-100">
-          <p className="text-xs leading-snug text-zinc-400">
+        <div className="-mx-px -mb-px space-y-3 rounded-xl border border-border-strong bg-background/80 p-3 text-foreground">
+          <p className="text-xs leading-snug text-muted-foreground">
             {fmtBytes(used)} of {fmtBytes(limit)} today · resets at midnight UTC
           </p>
-          <div className="relative h-1.5 overflow-hidden rounded-sm bg-zinc-700/55">
+          <div className="relative h-1.5 overflow-hidden rounded-sm bg-border-strong/55">
             <div
               aria-hidden
               className="pointer-events-none absolute inset-0 text-white opacity-20"
@@ -348,14 +348,14 @@ export function IngestUsageCard() {
               style={{ width: `${pct}%` }}
             />
           </div>
-          <div className="flex items-center justify-between text-xs leading-none text-zinc-300">
+          <div className="flex items-center justify-between text-xs leading-none text-foreground/80">
             <div className="flex items-center gap-1">
-              <span className="font-semibold text-zinc-100 tabular-nums">{pct}%</span>
-              <span className="text-zinc-400">Used</span>
+              <span className="font-semibold text-foreground tabular-nums">{pct}%</span>
+              <span className="text-muted-foreground">Used</span>
             </div>
             <div className="flex items-center gap-1">
-              <span className="font-semibold text-zinc-100 tabular-nums">{100 - pct}%</span>
-              <span className="text-zinc-400">Free</span>
+              <span className="font-semibold text-foreground tabular-nums">{100 - pct}%</span>
+              <span className="text-muted-foreground">Free</span>
             </div>
           </div>
         </div>

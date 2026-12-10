@@ -73,6 +73,7 @@ export default function ApiCatalogPage() {
 
       <Frame
         crumbs={[workspace?.slug ?? "workspace", "api", "catalog"]}
+        description="Imported specifications and the operations each one describes."
         right={<Meta parts={[`${apis.length} ${apis.length === 1 ? "API" : "APIs"}`]} />}
       >
       <QueryState

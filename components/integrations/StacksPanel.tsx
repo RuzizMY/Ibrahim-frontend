@@ -31,7 +31,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
-import { Frame, GlowCard, Meta, Notice, Pill, StatusPill, type Status } from "@/components/ops";
+import { CatalogCard, CatalogGrid, CatalogLink, Frame, Meta, Notice, Pill, StatusPill, type Status } from "@/components/ops";
 import { useAuthStore } from "@/lib/auth-store";
 import type {
   Stack,
@@ -1027,16 +1027,40 @@ function InstalledStack({ install, where, stack }: { install: StackInstall; wher
     }
   };
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-elev-2 p-3.5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-foreground">{install.stackName}</p>
-          <p className="truncate text-[11px] tabular-nums text-fg-subtle">
-            {install.target === "kubernetes" ? "cluster" : "server"} {where} · {install.name}
-          </p>
-        </div>
-        <StatusPill status={STATUS_TONE[install.status]}>{install.status}</StatusPill>
-      </div>
+    <CatalogCard
+      title={install.stackName}
+      subtitle={
+        <span className="tabular-nums">
+          {install.target === "kubernetes" ? "cluster" : "server"} {where} · {install.name}
+        </span>
+      }
+      chip={<StatusPill status={STATUS_TONE[install.status]}>{install.status}</StatusPill>}
+      links={
+        <span className="text-xs text-muted-foreground">
+          {install.checkedAt
+            ? `Last checked ${new Date(install.checkedAt).toLocaleString()}`
+            : "Not checked since install"}
+        </span>
+      }
+      action={
+        <>
+          <Button variant="outline" size="sm" onClick={check} disabled={refresh.isPending}>
+            {refresh.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
+            Check
+          </Button>
+          {stack && install.target === "docker" && (
+            <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+              <Settings2 className="size-3.5" />
+              Edit
+            </Button>
+          )}
+          <Button variant="outline" size="sm" onClick={() => setRemoving(true)}>
+            <Trash2 className="size-3.5" />
+            Remove
+          </Button>
+        </>
+      }
+    >
       <Endpoints install={install} />
       {install.services.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
@@ -1047,33 +1071,10 @@ function InstalledStack({ install, where, stack }: { install: StackInstall; wher
           ))}
         </div>
       )}
-      {install.error && <p className="break-all text-[11px] text-warn">{install.error}</p>}
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] text-fg-subtle">
-          {install.checkedAt
-            ? `Last checked ${new Date(install.checkedAt).toLocaleString()}`
-            : "Not checked since install"}
-        </span>
-        <div className="flex gap-2">
-          <Button variant="outline" size="xs" onClick={check} disabled={refresh.isPending}>
-            {refresh.isPending ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />}
-            Check
-          </Button>
-          {stack && install.target === "docker" && (
-            <Button variant="outline" size="xs" onClick={() => setEditing(true)}>
-              <Settings2 className="size-3" />
-              Edit
-            </Button>
-          )}
-          <Button variant="outline" size="xs" onClick={() => setRemoving(true)}>
-            <Trash2 className="size-3" />
-            Remove
-          </Button>
-        </div>
-      </div>
+      {install.error && <p className="break-all text-xs text-warn">{install.error}</p>}
       {editing && stack && <ReconfigureDialog install={install} stack={stack} onClose={() => setEditing(false)} />}
       {removing && <RemoveDialog install={install} onClose={() => setRemoving(false)} />}
-    </div>
+    </CatalogCard>
   );
 }
 
@@ -1099,7 +1100,11 @@ export function StacksPanel({ crumbs, search }: { crumbs: string[]; search: stri
 
   return (
     <div className="space-y-4">
-      <Frame crumbs={crumbs} right={<Meta parts={[`${shown.length} stacks`]} />}>
+      <Frame
+        crumbs={crumbs}
+        description="Ready-made bundles of containers, installed on a server or a cluster."
+        right={<Meta parts={[`${shown.length} stacks`]} />}
+      >
         <QueryState
           isLoading={catalog.isLoading}
           isError={catalog.isError}
@@ -1109,51 +1114,40 @@ export function StacksPanel({ crumbs, search }: { crumbs: string[]; search: stri
           emptyIcon={Boxes}
           emptyTitle="No stacks match"
         >
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <CatalogGrid>
             {shown.map((stack) => {
               const Icon = CATEGORY_ICON[stack.category] ?? Boxes;
               const count = installs.filter((i) => i.stackId === stack.id).length;
               return (
-                <GlowCard
+                <CatalogCard
                   key={stack.id}
-                  className="flex h-full flex-col p-4 [&>div.relative]:flex [&>div.relative]:flex-1 [&>div.relative]:flex-col [&>div.relative]:gap-3.5"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <Icon className="size-4 shrink-0 text-fg-subtle" />
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-foreground">{stack.name}</p>
-                        <p className="truncate text-[11px] text-fg-subtle">{stack.category}</p>
-                      </div>
-                    </div>
-                    {count > 0 && <StatusPill status="ok">{count} installed</StatusPill>}
-                  </div>
-                  <p className="flex-1 text-[13px] text-muted-foreground">{stack.description}</p>
-                  <div className="flex items-center gap-3 text-[11px] tabular-nums text-fg-subtle">
-                    <span>{stack.targets.map((t) => (t === "kubernetes" ? "Kubernetes" : "Docker")).join(" · ")}</span>
-                    <a
-                      href={stack.docsUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="underline underline-offset-2 hover:text-foreground"
-                    >
-                      docs
-                    </a>
-                  </div>
-                  <Button size="sm" onClick={() => setOpen(stack)}>
-                    <Rocket className="size-3.5" />
-                    Install
-                  </Button>
-                </GlowCard>
+                  icon={<Icon />}
+                  title={stack.name}
+                  subtitle={<span className="capitalize">{stack.category}</span>}
+                  chip={count > 0 && <StatusPill status="ok">{count} installed</StatusPill>}
+                  description={stack.description}
+                  meta={<span>{stack.targets.map((t) => (t === "kubernetes" ? "Kubernetes" : "Docker")).join(" · ")}</span>}
+                  links={<CatalogLink href={stack.docsUrl}>Docs</CatalogLink>}
+                  action={
+                    <Button size="sm" onClick={() => setOpen(stack)}>
+                      <Rocket className="size-3.5" />
+                      Install
+                    </Button>
+                  }
+                />
               );
             })}
-          </div>
+          </CatalogGrid>
         </QueryState>
       </Frame>
 
       {installs.length > 0 && (
-        <Frame crumbs={[...crumbs, "installed"]} right={<Meta parts={[`${installs.length} installed`]} />}>
-          <div className="grid gap-3 lg:grid-cols-2">
+        <Frame
+          crumbs={[...crumbs, "installed"]}
+          description="Stacks running now, and where."
+          right={<Meta parts={[`${installs.length} installed`]} />}
+        >
+          <CatalogGrid columns={2}>
             {installs.map((install) => (
               <InstalledStack
                 key={install.id}
@@ -1162,7 +1156,7 @@ export function StacksPanel({ crumbs, search }: { crumbs: string[]; search: stri
                 stack={stacks.find((s) => s.id === install.stackId)}
               />
             ))}
-          </div>
+          </CatalogGrid>
         </Frame>
       )}
 

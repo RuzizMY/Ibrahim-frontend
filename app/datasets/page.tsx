@@ -128,6 +128,7 @@ export default function DatasetsPage() {
 
       <Frame
         crumbs={[workspace?.slug ?? "workspace", "analytics", "datasets"]}
+        description="Data you can chart, with the source each one reads from."
         right={<Meta parts={[`${datasets.length} ${datasets.length === 1 ? "dataset" : "datasets"}`]} />}
       >
         <QueryState

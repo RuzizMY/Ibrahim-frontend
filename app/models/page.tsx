@@ -158,6 +158,7 @@ export default function ModelsPage() {
 
       <Frame
         crumbs={[workspace?.slug ?? "workspace", "ml", "models"]}
+        description="Registered models, their stage and whether an API is serving them."
         right={<Meta parts={[`${models.length} ${models.length === 1 ? "model" : "models"}`]} />}
       >
         <QueryState

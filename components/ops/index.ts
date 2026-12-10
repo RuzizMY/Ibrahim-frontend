@@ -10,3 +10,4 @@ export * from "./notice";
 export * from "./table";
 export * from "./health-strip";
 export * from "./chart-card";
+export * from "./catalog-card";

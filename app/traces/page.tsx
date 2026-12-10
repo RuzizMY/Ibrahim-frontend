@@ -144,6 +144,7 @@ export default function TracesPage() {
 
       <Frame
         crumbs={[workspace?.slug ?? "workspace", "telemetry", "traces"]}
+        description="One row per trace. Open one to see its spans."
         right={
           traces.data ? (
             <Meta parts={[`${traces.data.total} matched`, RANGES.find((r) => r.value === range)?.label.toLowerCase()]} />

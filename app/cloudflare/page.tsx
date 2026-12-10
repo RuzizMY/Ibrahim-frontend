@@ -209,6 +209,7 @@ export default function CloudflarePage() {
       {/* ── Zones ── */}
       <Frame
         crumbs={[workspaceSlug, "cloudflare", "zones"]}
+        description="Domains on this account. Open one for DNS, cache, firewall and traffic."
         right={
           zones.data ? (
             <Meta parts={[`${zones.data.total} zone${zones.data.total === 1 ? "" : "s"}`]} />
@@ -246,7 +247,7 @@ export default function CloudflarePage() {
         >
           {zones.data && zones.data.items.length > 0 && (
             <div className="overflow-x-auto">
-              <Table>
+              <Table className="table-roomy">
                 <TableHeader>
                   <TableRow>
                     <TableHead className="pl-4">domain</TableHead>
@@ -262,11 +263,11 @@ export default function CloudflarePage() {
                       <TableCell className="pl-4">
                         <Link
                           href={`/cloudflare/${zone.id}`}
-                          className="text-[13px] text-foreground hover:text-primary"
+                          className="text-sm font-medium text-foreground hover:text-primary"
                         >
                           {zone.name}
                         </Link>
-                        <div className="tabular-nums text-[11px] text-fg-subtle">{zone.id}</div>
+                        <div className="tabular-nums text-xs text-muted-foreground">{zone.id}</div>
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1.5">
@@ -325,6 +326,7 @@ export default function CloudflarePage() {
       {workerItems.length > 0 && (
         <Frame
           crumbs={[workspaceSlug, "cloudflare", "workers"]}
+          description="Scripts running at the edge on this account."
           right={<Meta parts={["invocations", "24h"]} />}
         >
           <ul className="-mx-1 divide-y divide-border">
@@ -354,6 +356,7 @@ export default function CloudflarePage() {
       {/* ── Permissions ── */}
       <Frame
         crumbs={[workspaceSlug, "cloudflare", "token permissions"]}
+        description="What the connected token can and cannot do."
         right={
           <Button
             variant="outline"

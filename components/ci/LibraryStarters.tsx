@@ -10,7 +10,7 @@
 
 import { useState } from "react";
 import { Check, ChevronDown, Loader2, Plus, Sparkles } from "lucide-react";
-import { Pill } from "@/components/ops";
+import { CatalogCard, CatalogGrid, Pill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/api/toast";
 import { useAddLibraryStarter, useLibraryStarters } from "@/hooks/api/usePipelines";
@@ -65,61 +65,62 @@ export function LibraryStarters({
     );
 
   return (
-    <ul className={cn("grid gap-2 md:grid-cols-2", className)}>
+    <CatalogGrid columns={2} className={className}>
       {starters.map((s) => (
-        <li key={s.id} className="flex flex-col rounded-lg border border-border bg-elev-2 p-3">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-[13px] font-medium text-foreground">{s.title}</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">{s.summary}</p>
-            </div>
-            <Pill className="shrink-0 px-2 py-0 text-[11px]">{s.kind === "job" ? "whole stage" : "steps"}</Pill>
-          </div>
-          <p className="mt-1.5 text-[11px] text-fg-subtle">
-            For {s.audience.toLowerCase()}
-            {s.inputs.length > 0 && ` · asks for ${s.inputs.length === 1 ? "one thing" : `${s.inputs.length} things`}`}
-          </p>
-
-          {open === s.id && (
-            <pre className="mt-2 max-h-56 overflow-auto rounded-md border border-border bg-background p-2 font-mono text-[11px] text-muted-foreground">
-              {s.source}
-            </pre>
-          )}
-
-          <div className="mt-auto flex items-center justify-between gap-2 pt-2.5">
+        <CatalogCard
+          key={s.id}
+          title={s.title}
+          subtitle={`For ${s.audience.toLowerCase()}`}
+          chip={<Pill className="shrink-0 px-2 py-0 text-[11px]">{s.kind === "job" ? "whole stage" : "steps"}</Pill>}
+          description={s.summary}
+          meta={
+            s.inputs.length > 0 && (
+              <span>Asks for {s.inputs.length === 1 ? "one thing" : `${s.inputs.length} things`}</span>
+            )
+          }
+          links={
             <button
               type="button"
               onClick={() => setOpen(open === s.id ? null : s.id)}
-              className="inline-flex items-center gap-1 text-[11px] text-fg-subtle transition-colors hover:text-foreground"
+              aria-expanded={open === s.id}
+              className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
             >
-              <ChevronDown className={cn("size-3 transition-transform", open === s.id && "rotate-180")} />
+              <ChevronDown className={cn("size-3.5 transition-transform", open === s.id && "rotate-180")} />
               {open === s.id ? "Hide what it adds" : "Show what it adds"}
             </button>
-            {s.installed ? (
-              <span className="inline-flex items-center gap-1 text-[11px] text-ok">
-                <Check className="size-3" />
+          }
+          action={
+            s.installed ? (
+              <span className="inline-flex items-center gap-1 text-xs text-ok">
+                <Check className="size-3.5" />
                 In your library as ws/{s.name}
               </span>
             ) : (
               <Button
-                size="xs"
+                size="sm"
                 variant="outline"
                 disabled={!canWrite || addM.isPending}
                 onClick={() => add(s.id)}
                 title={canWrite ? undefined : "Only editors can add to the library"}
               >
                 {addM.isPending && addM.variables?.starterId === s.id ? (
-                  <Loader2 className="size-3 animate-spin" />
+                  <Loader2 className="size-3.5 animate-spin" />
                 ) : (
-                  <Plus className="size-3" />
+                  <Plus className="size-3.5" />
                 )}
                 {addLabel}
               </Button>
-            )}
-          </div>
-        </li>
+            )
+          }
+        >
+          {open === s.id && (
+            <pre className="max-h-56 overflow-auto rounded-md border border-border bg-background p-2 font-mono text-[11px] text-muted-foreground">
+              {s.source}
+            </pre>
+          )}
+        </CatalogCard>
       ))}
-    </ul>
+    </CatalogGrid>
   );
 }
 

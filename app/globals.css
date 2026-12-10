@@ -200,6 +200,16 @@
     --method-head: #2DD4BF;
     --method-options: #F472B6;
     --brand-2: oklch(0.707 0.165 254.624);
+    /* Dark mode: the sidebar sits on the same surface as the main container,
+       separated by its hairline only. Light mode keeps the dark zinc rail. */
+    --sidebar: oklch(0.145 0 0);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.922 0 0);
+    --sidebar-primary-foreground: oklch(0.205 0 0);
+    --sidebar-accent: oklch(0.269 0 0);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 0.1);
+    --sidebar-ring: oklch(0.556 0 0);
 }
 
 @layer components {
@@ -284,6 +294,14 @@
     --method-head: #2DD4BF;
     --method-options: #F472B6;
     color: var(--foreground);
+  }
+
+  /* Dark mode: the rail shares the page surface, so its text and hover hairline
+     follow the page's neutral values instead of the zinc-tinted ones. */
+  .dark .app-rail {
+    --muted-foreground: oklch(0.708 0 0);
+    --fg-subtle: oklch(0.6 0 0);
+    --border-strong: oklch(1 0 0 / 0.16);
   }
 }
 
@@ -422,6 +440,17 @@
 [data-slot="table-head"] { height: 2rem; font-weight: 500; color: var(--foreground); }
 [data-slot="table-cell"] { padding-top: 0.375rem; padding-bottom: 0.375rem; font-variant-numeric: tabular-nums; }
 [data-slot="table-row"]:hover { background-color: color-mix(in oklab, var(--muted) 40%, transparent); }
+
+/* Roomy tables — `<Table className="table-roomy">` — for a landing list a reader
+   scans (rules, zones, policies): ~50px rows, a quiet muted head on a faint
+   fill. Explorers and data grids keep the compact default above. */
+.table-roomy [data-slot="table-head"] {
+  height: 2.5rem;
+  font-weight: 400;
+  color: var(--muted-foreground);
+  background-color: color-mix(in oklab, var(--muted) 40%, transparent);
+}
+.table-roomy [data-slot="table-cell"] { padding-top: 0.875rem; padding-bottom: 0.875rem; }
 
 /* Buttons: primary is near-black (light) / white (dark) by token. Blue is
    reserved for the one brand CTA per screen — opt in with the `cta` class. */

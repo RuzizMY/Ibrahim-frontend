@@ -61,7 +61,7 @@ import { AgentInstallCommand } from "@/components/telemetry/AgentInstallCommand"
 import { HOST_OS, type HostOs } from "@/lib/agent-install";
 import { CopyBlock } from "@/components/telemetry/CopyBlock";
 import { DirectOtlpSetup } from "@/components/telemetry/DirectOtlpSetup";
-import { Eyebrow, GlowCard, LiveIndicator, Pill, StatusPill } from "@/components/ops";
+import { CatalogCard, CatalogGrid, Eyebrow, LiveIndicator, Pill, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -272,46 +272,40 @@ function PathPicker({ onPick, onCreateServer }: { onPick: (path: Path) => void; 
           <p className="text-[11px] text-fg-subtle">
             {group === "machine" ? "Machines — installs the Ibrahim agent" : "Applications — no install"}
           </p>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <CatalogGrid columns={2}>
             {PATHS.filter((p) => p.group === group).map((p) => (
-              <GlowCard key={p.id} className="p-0">
-                <button
-                  type="button"
-                  onClick={() => onPick(p.id)}
-                  className="group flex h-full w-full flex-col gap-1.5 p-4 text-left"
-                >
-                  <div className="flex items-center gap-2">
-                    <p.icon className="size-4 text-fg-subtle transition-colors group-hover:text-primary" />
-                    <span className="text-[13px] font-medium text-foreground">{p.label}</span>
-                    <ChevronRight className="ml-auto size-4 text-fg-subtle opacity-0 transition-opacity group-hover:opacity-100" />
-                  </div>
-                  <p className="text-xs text-muted-foreground">{p.blurb}</p>
-                  <p className="text-xs text-foreground/80">
-                    <span className="text-fg-subtle">You get: </span>
-                    {p.gets}
-                  </p>
-                  <p className="mt-auto pt-1 text-[11px] text-fg-subtle">{p.tech}</p>
-                </button>
-              </GlowCard>
+              <CatalogCard
+                key={p.id}
+                icon={<p.icon />}
+                title={p.label}
+                subtitle={p.tech}
+                description={p.blurb}
+                meta={
+                  <span>
+                    You get: <span className="text-foreground/80">{p.gets}</span>
+                  </span>
+                }
+                onPick={() => onPick(p.id)}
+              />
             ))}
             {group === "machine" && onCreateServer && (
-              <GlowCard className="p-0">
-                <button type="button" onClick={onCreateServer} className="group flex h-full w-full flex-col gap-1.5 p-4 text-left">
-                  <div className="flex items-center gap-2">
-                    <Plus className="size-4 text-fg-subtle transition-colors group-hover:text-primary" />
-                    <span className="text-[13px] font-medium text-foreground">Create a new server</span>
-                    <ChevronRight className="ml-auto size-4 text-fg-subtle opacity-0 transition-opacity group-hover:opacity-100" />
-                  </div>
-                  <p className="text-xs text-muted-foreground">In your own AWS or DigitalOcean account — Ibrahim creates it with the agent already on.</p>
-                  <p className="text-xs text-foreground/80">
-                    <span className="text-fg-subtle">You get: </span>
-                    a hardened Ubuntu server with nginx, PHP, Node or Caddy if you want them
-                  </p>
-                  <p className="mt-auto pt-1 text-[11px] text-fg-subtle">Created after an admin approves; you pay your cloud directly</p>
-                </button>
-              </GlowCard>
+              <CatalogCard
+                icon={<Plus />}
+                title="Create a new server"
+                subtitle="Created after an admin approves; you pay your cloud directly"
+                description="In your own AWS or DigitalOcean account — Ibrahim creates it with the agent already on."
+                meta={
+                  <span>
+                    You get:{" "}
+                    <span className="text-foreground/80">
+                      a hardened Ubuntu server with nginx, PHP, Node or Caddy if you want them
+                    </span>
+                  </span>
+                }
+                onPick={onCreateServer}
+              />
             )}
-          </div>
+          </CatalogGrid>
         </div>
       ))}
     </div>

@@ -234,6 +234,7 @@ export default function RemediationPage() {
         <TabsContent value="policies">
           <Frame
             crumbs={[workspaceSlug, "auto-fix", "policies"]}
+            description="What each rule watches for and the action it takes."
             right={<Meta parts={[`${policyItems.length} policies`]} />}
             bodyClassName="p-0 sm:p-0 space-y-0"
           >
@@ -252,7 +253,7 @@ export default function RemediationPage() {
               onRetry={() => void policies.refetch()}
             >
               <div className="border-t border-border">
-                <Table>
+                <Table className="table-roomy">
                   <TableHeader>
                     <TableRow>
                       <TableHead className="pl-4">name</TableHead>
@@ -270,12 +271,12 @@ export default function RemediationPage() {
                         <TableCell className="pl-4">
                           <Link
                             href={`/remediation/policies/${p.id}`}
-                            className="text-[13px] text-foreground hover:text-primary"
+                            className="text-sm font-medium text-foreground hover:text-primary"
                           >
                             {p.name}
                           </Link>
                           {p.description && (
-                            <p className="max-w-xs truncate text-[11px] text-fg-subtle">
+                            <p className="max-w-xs truncate text-xs text-muted-foreground">
                               {p.description}
                             </p>
                           )}
@@ -337,6 +338,7 @@ export default function RemediationPage() {
         <TabsContent value="executions">
           <Frame
             crumbs={[workspaceSlug, "auto-fix", "executions"]}
+            description="Every time a rule acted, and whether the fix held."
             right={<Meta parts={["newest first", `${executionItems.length} runs`]} />}
             bodyClassName="p-0 sm:p-0 space-y-0"
           >
@@ -437,6 +439,7 @@ function MaintenanceWindows({ workspaceSlug }: { workspaceSlug: string }) {
   return (
     <Frame
       crumbs={[workspaceSlug, "auto-fix", "maintenance windows"]}
+      description="Periods when no rule is allowed to act."
       right={<Meta parts={[`${windows.data?.items.length ?? 0} windows`]} />}
     >
       <p className="text-[13px] text-muted-foreground">
@@ -502,7 +505,7 @@ function MaintenanceWindows({ workspaceSlug }: { workspaceSlug: string }) {
         onRetry={() => void windows.refetch()}
       >
         <div className="overflow-hidden rounded-lg border border-border">
-          <Table>
+          <Table className="table-roomy">
             <TableHeader>
               <TableRow>
                 <TableHead className="pl-4">name</TableHead>
@@ -516,7 +519,7 @@ function MaintenanceWindows({ workspaceSlug }: { workspaceSlug: string }) {
             <TableBody>
               {windows.data?.items.map((w) => (
                 <TableRow key={w.id}>
-                  <TableCell className="pl-4 text-[13px] text-foreground">{w.name}</TableCell>
+                  <TableCell className="pl-4 text-sm font-medium text-foreground">{w.name}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">
                     <code className="font-mono">{w.cron}</code>{" "}
                     <span className="text-fg-subtle">{w.timezone}</span>

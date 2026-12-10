@@ -600,7 +600,7 @@ export default function AlertsPage() {
           onRetry={() => rulesQuery.refetch()}
         >
           <div className="border-t border-border">
-            <Table>
+            <Table className="table-roomy">
               <TableHeader>
                 <TableRow>
                   <TableHead className="pl-4">rule</TableHead>
@@ -631,7 +631,7 @@ export default function AlertsPage() {
                       <TableCell className="pl-4">
                         <div className="flex items-center gap-2">
                           <StatusDot status={rule.enabled ? (RULE_STATE[state] ?? "neutral") : "neutral"} />
-                          <span className="text-[13px] text-foreground">{rule.name}</span>
+                          <span className="text-sm font-medium text-foreground">{rule.name}</span>
                           {!rule.enabled && <StatusPill status="neutral">paused</StatusPill>}
                           {rule.state?.incidentCaseId && (
                             <Link

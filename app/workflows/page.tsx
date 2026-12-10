@@ -298,6 +298,7 @@ export default function WorkflowsPage() {
         <TabsContent value="workflows" className="mt-3">
           <Frame
             crumbs={[ws, "automation", "workflows"]}
+            description="Every workflow, what starts it and how its last run went."
             right={q.data ? <Meta parts={[`${workflows.length} workflow${workflows.length === 1 ? "" : "s"}`]} /> : undefined}
           >
             <QueryState
@@ -414,6 +415,7 @@ export default function WorkflowsPage() {
         <TabsContent value="runs" className="mt-3">
           <Frame
             crumbs={[ws, "automation", "runs"]}
+            description="Recent runs across every workflow, newest first."
             right={runsQ.data ? <Meta parts={[`${runs.length} most recent`]} /> : undefined}
           >
             <QueryState

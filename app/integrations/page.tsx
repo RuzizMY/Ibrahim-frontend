@@ -9,7 +9,8 @@ import {
   EmptyState,
   Eyebrow,
   Frame,
-  GlowCard,
+  CatalogCard,
+  CatalogGrid,
   KpiRow,
   KpiTile,
   Meta,
@@ -69,46 +70,6 @@ const INSTALL_STATUS_TONE: Record<AppInstall["status"], Status> = {
   failed: "error",
   removed: "neutral",
 };
-
-/** Neutral icon tile on a marketplace card: subtle until hovered, then brand. */
-function IconTile({ icon: Icon }: { icon: React.ElementType }) {
-  return (
-    <div className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-elev-2">
-      <Icon className="size-4 text-fg-subtle transition-colors duration-300 group-hover/glow:text-primary" />
-    </div>
-  );
-}
-
-/** Card head: icon tile, name + subtitle, optional state chip on the right. */
-function CardHead({
-  icon,
-  title,
-  subtitle,
-  chip,
-}: {
-  icon: React.ElementType;
-  title: React.ReactNode;
-  subtitle?: React.ReactNode;
-  chip?: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-start justify-between gap-3">
-      <div className="flex min-w-0 items-center gap-3">
-        <IconTile icon={icon} />
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-foreground">{title}</p>
-          {subtitle != null && <p className="truncate text-[11px] tabular-nums text-fg-subtle">{subtitle}</p>}
-        </div>
-      </div>
-      {chip}
-    </div>
-  );
-}
-
-// GlowCard wraps its children in one `.relative` div; stretch it so the card's
-// action row can sit on the bottom edge in a grid of unequal descriptions.
-const CARD_CLASS =
-  "flex h-full flex-col p-4 [&>div.relative]:flex [&>div.relative]:flex-1 [&>div.relative]:flex-col [&>div.relative]:gap-3.5";
 
 // ─── Page ───────────────────────────────────────────────────────────────────
 
@@ -190,6 +151,7 @@ export default function ApplicationsPage() {
         <TabsContent value="store">
           <Frame
             crumbs={crumbs("app store")}
+            description="Apps that add their own tables and API to one of your SQL sources."
             right={<Meta parts={[shown(filteredApps.length, apps.length, "apps")]} />}
           >
             <QueryState
@@ -201,61 +163,58 @@ export default function ApplicationsPage() {
               emptyIcon={LayoutGrid}
               emptyTitle="No apps in the catalog"
             >
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <CatalogGrid>
                 {filteredApps.map((app) => {
                   const Icon = CATEGORY_ICON[app.category.toLowerCase()] ?? Package;
                   const installedFlag = isInstalled(app.id);
                   return (
-                    <GlowCard key={app.id} className={CARD_CLASS}>
-                      <CardHead
-                        icon={Icon}
-                        title={app.name}
-                        subtitle={app.category}
-                        chip={
-                          installedFlag && (
-                            <StatusPill status="ok" className="w-[74px] justify-center">
-                              installed
-                            </StatusPill>
-                          )
-                        }
-                      />
-                      <p className="flex-1 text-[13px] text-muted-foreground">{app.description}</p>
-                      <div className="flex items-center gap-3 tabular-nums text-[11px] text-fg-subtle">
-                        <span className="flex items-center gap-1">
-                          <Table2 className="size-3" />
-                          {app.tables.length} tables
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Webhook className="size-3" />
-                          {(app.endpoints ?? []).length} endpoints
-                        </span>
-                        <span>v{app.version}</span>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          variant={installedFlag ? "outline" : "default"}
-                          size="sm"
-                          className="flex-1"
-                          onClick={() => setInstallApp(app)}
-                        >
-                          {installedFlag ? "View & Reinstall" : "View & Install"}
-                        </Button>
-                        {(app.installOptions ?? []).some((o) => o.kind === "fleet_agent") && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="flex-1"
-                            onClick={() => setFineractServerOpen(true)}
-                          >
+                    <CatalogCard
+                      key={app.id}
+                      icon={<Icon />}
+                      title={app.name}
+                      subtitle={<span className="capitalize">{app.category}</span>}
+                      chip={
+                        installedFlag && (
+                          <StatusPill status="ok" className="w-[74px] justify-center">
+                            installed
+                          </StatusPill>
+                        )
+                      }
+                      description={app.description}
+                      meta={
+                        <>
+                          <span className="flex items-center gap-1">
+                            <Table2 />
+                            {app.tables.length} tables
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Webhook />
+                            {(app.endpoints ?? []).length} endpoints
+                          </span>
+                          <span>v{app.version}</span>
+                        </>
+                      }
+                      links={
+                        (app.installOptions ?? []).some((o) => o.kind === "fleet_agent") && (
+                          <Button variant="outline" size="sm" onClick={() => setFineractServerOpen(true)}>
                             <Rocket className="size-3.5" />
                             Deploy server
                           </Button>
-                        )}
-                      </div>
-                    </GlowCard>
+                        )
+                      }
+                      action={
+                        <Button
+                          variant={installedFlag ? "outline" : "default"}
+                          size="sm"
+                          onClick={() => setInstallApp(app)}
+                        >
+                          {installedFlag ? "View & reinstall" : "View & install"}
+                        </Button>
+                      }
+                    />
                   );
                 })}
-              </div>
+              </CatalogGrid>
             </QueryState>
           </Frame>
         </TabsContent>
@@ -269,6 +228,7 @@ export default function ApplicationsPage() {
         <TabsContent value="installed">
           <Frame
             crumbs={crumbs("installed")}
+            description="Apps installed in this workspace and where their data lives."
             right={<Meta parts={[`${installs.length} installed`]} />}
           >
             <QueryState
@@ -281,7 +241,7 @@ export default function ApplicationsPage() {
               emptyTitle="No applications installed"
               emptyText="Install an app from the App Store to provision its schema on one of your SQL data sources."
             >
-              <div className="grid gap-3 lg:grid-cols-2">
+              <CatalogGrid columns={2}>
                 {installs.map((inst) => {
                   const app = apps.find((a) => a.id === inst.appId);
                   return (
@@ -293,7 +253,7 @@ export default function ApplicationsPage() {
                     />
                   );
                 })}
-              </div>
+              </CatalogGrid>
             </QueryState>
           </Frame>
         </TabsContent>
@@ -421,36 +381,60 @@ function InstalledCard({
   };
 
   return (
-    <GlowCard className={CARD_CLASS}>
-      <CardHead
-        icon={Package}
-        title={appName}
-        subtitle={
-          <Meta
-            parts={[
-              `v${install.appVersion}`,
-              install.installedAt ? `installed ${install.installedAt.slice(0, 10)}` : null,
-            ]}
-          />
-        }
-        chip={
-          <StatusPill status={INSTALL_STATUS_TONE[install.status]} className="w-[74px] justify-center">
-            {install.status}
-          </StatusPill>
-        }
-      />
+    <CatalogCard
+      icon={<Package />}
+      title={appName}
+      subtitle={
+        <Meta
+          parts={[
+            `v${install.appVersion}`,
+            install.installedAt ? `installed ${install.installedAt.slice(0, 10)}` : null,
+          ]}
+        />
+      }
+      chip={
+        <StatusPill status={INSTALL_STATUS_TONE[install.status]} className="w-[74px] justify-center">
+          {install.status}
+        </StatusPill>
+      }
+      meta={
+        <span className="flex min-w-0 items-center gap-1.5">
+          <Database className="shrink-0" />
+          <span className="truncate">
+            {install.dataSourceName} · schema <span className="text-foreground">{install.schemaName}</span>
+          </span>
+        </span>
+      }
+      action={
+        <>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={upgrade.isPending || install.status !== "installed"}
+            onClick={handleUpgrade}
+          >
+            {upgrade.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <ArrowUpCircle className="size-3.5" />}
+            Upgrade
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="text-error hover:text-error"
+            disabled={uninstall.isPending}
+            onClick={handleUninstall}
+          >
+            <Trash2 className="size-3.5" />
+            Uninstall
+          </Button>
+        </>
+      }
+    >
       {install.error && (
         <div className="flex items-start gap-2 rounded-md bg-error/12 px-2.5 py-2 text-xs text-error">
           <StatusDot status="error" className="mt-1" />
           <span className="min-w-0 break-words">{install.error}</span>
         </div>
       )}
-      <div className="flex items-center gap-1.5 rounded-md border border-border bg-elev-2 px-2.5 py-1.5 tabular-nums text-xs text-muted-foreground">
-        <Database className="size-3.5 shrink-0 text-fg-subtle" />
-        <span className="truncate">
-          {install.dataSourceName} · schema <span className="text-foreground">{install.schemaName}</span>
-        </span>
-      </div>
       {install.status === "installed" && endpoints.length > 0 && (
         <Panel
           icon={<Webhook />}
@@ -461,33 +445,7 @@ function InstalledCard({
           <EndpointList endpoints={endpoints} basePath={`/x/${install.schemaName}/`} />
         </Panel>
       )}
-      <div className="mt-auto flex gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          className="flex-1"
-          disabled={upgrade.isPending || install.status !== "installed"}
-          onClick={handleUpgrade}
-        >
-          {upgrade.isPending ? (
-            <Loader2 className="size-3.5 animate-spin" />
-          ) : (
-            <ArrowUpCircle className="size-3.5" />
-          )}
-          Upgrade
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="flex-1 text-error hover:text-error"
-          disabled={uninstall.isPending}
-          onClick={handleUninstall}
-        >
-          <Trash2 className="size-3.5" />
-          Uninstall
-        </Button>
-      </div>
-    </GlowCard>
+    </CatalogCard>
   );
 }
 

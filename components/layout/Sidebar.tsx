@@ -1135,7 +1135,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
               priority
               className="size-7 shrink-0"
             />
-            <span className="text-sm font-medium text-zinc-100 group-data-[state=collapsed]/sb:hidden">Ibrahim</span>
+            <span className="text-sm font-medium text-foreground group-data-[state=collapsed]/sb:hidden">Ibrahim</span>
           </Link>
           <div className="inline-flex items-center gap-0.5 group-data-[state=collapsed]/sb:mx-auto group-data-[state=collapsed]/sb:flex-col">
             {!isMobile && (
@@ -1144,7 +1144,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                 title={isCollapsed ? "Expand sidebar (⌘B)" : "Collapse sidebar (⌘B)"}
                 aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
                 onClick={() => setIsCollapsed((c) => !c)}
-                className="inline-flex size-7 items-center justify-center rounded-md text-zinc-200 hover:bg-zinc-700 [&_svg]:size-4"
+                className="inline-flex size-7 items-center justify-center rounded-md text-foreground/90 hover:bg-border-strong [&_svg]:size-4"
               >
                 {isCollapsed ? <PanelLeftOpen aria-hidden /> : <PanelLeftClose aria-hidden />}
               </button>
@@ -1155,7 +1155,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                 title="Close menu"
                 aria-label="Close menu"
                 onClick={() => setMobileNavOpen(false)}
-                className="inline-flex size-7 items-center justify-center rounded-md text-zinc-200 hover:bg-zinc-700 [&_svg]:size-4"
+                className="inline-flex size-7 items-center justify-center rounded-md text-foreground/90 hover:bg-border-strong [&_svg]:size-4"
               >
                 <X aria-hidden />
               </button>
