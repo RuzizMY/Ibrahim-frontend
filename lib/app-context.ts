@@ -93,11 +93,12 @@ export function evidenceHref(link: EvidenceLink, ctx: LinkContext): string {
   const app = `/apps/${ctx.appId}`;
   switch (link.to) {
     case "build":
-      return `${app}/logs${qs({ runId: link.runId, mode: "technical" })}`;
+      // a build is an attempt: its page has the log, the verdict and the commit
+      return `${app}/deployments/${link.runId}`;
     case "release":
       return `${app}/releases`;
     case "deployment":
-      return `${app}/logs${qs({ deploymentId: link.deploymentId })}`;
+      return `${app}/deployments/${link.deploymentId}`;
     case "approvals":
     case "failure":
       return app;

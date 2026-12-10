@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useRumWorkspaceApps } from "@/hooks/api/useRum";
 import type { RumAppSummary } from "@/lib/api/endpoints/rum";
 import { relativeTime } from "@/lib/infra-format";
+import { rumApplies } from "@/lib/rum-scope";
 import { cn } from "@/lib/utils";
 
 const RANGES = [
@@ -59,7 +60,8 @@ export default function RumWorkspacePage() {
   const [range, setRange] = useState("24h");
   const [sort, setSort] = useState<SortKey>("sessions");
   const q = useRumWorkspaceApps({ from: `now-${range}` });
-  const items = useMemo(() => q.data?.items ?? [], [q.data]);
+  // RUM is browser data: an API or a worker can never report, so it is not listed as "not set up"
+  const items = useMemo(() => (q.data?.items ?? []).filter((a) => rumApplies(a.kind) !== "no"), [q.data]);
   const sorted = useMemo(() => sortApps(items, sort), [items, sort]);
 
   const reporting = items.filter((a) => a.sessions > 0);
@@ -76,7 +78,7 @@ export default function RumWorkspacePage() {
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <PageHeader
         title="Real users"
-        description="What people experienced in their browsers, per application — measured by rum.js. Open an application for its sessions, pages, errors and replays."
+        description="What people experienced in their browsers, per application — measured by rum.js. Open an application for its sessions, pages, errors and replays. API and worker apps are not listed — they have no browser."
         actions={
           <>
             <Select value={sort} onValueChange={(v) => setSort((v as SortKey | null) ?? "sessions")}>

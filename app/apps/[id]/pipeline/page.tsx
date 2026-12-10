@@ -14,6 +14,7 @@
 // destructive, so the diff is shown and the apply is a second, deliberate click.
 
 import { use, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   ArrowDown,
   ArrowUp,
@@ -50,7 +51,6 @@ import { toast } from "@/components/api/toast";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { PipelineSuggestions } from "@/components/ci/PipelineSuggestions";
 import { PipelineDiffList } from "@/components/apps/PipelineDiffList";
-import { BuildRuns } from "@/components/apps/BuildRuns";
 import { PipelineCanvas } from "@/components/apps/PipelineCanvas";
 import { PipelineYamlEditor } from "@/components/apps/PipelineYamlEditor";
 import { PipelineStory } from "@/components/apps/PipelineStory";
@@ -1108,13 +1108,15 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
             {/* docs/CI_GAPS.md B5 — what the builds themselves say to change */}
             {appQuery.data?.projectId && <PipelineSuggestions projectId={appQuery.data.projectId} canvasDirty={dirty} />}
 
-            {/* build operability — dispatch, cancel, retry, artifacts */}
-            {appQuery.data?.projectId && (
-              <BuildRuns
-                projectId={appQuery.data.projectId}
-                defaultBranch={appQuery.data.repo?.defaultBranch}
-              />
-            )}
+            {/* Builds are not listed here: a build is an attempt, and every attempt
+                — with its commit, timeline, CI and logs — is on Deployments. */}
+            <p className="text-xs text-muted-foreground">
+              Looking for a build?{" "}
+              <Link href={`/apps/${id}/deployments`} className="text-foreground underline-offset-2 hover:underline">
+                Every build and deployment is under Deployments
+              </Link>
+              .
+            </p>
           </div>
         )}
       </QueryState>

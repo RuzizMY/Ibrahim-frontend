@@ -1,15 +1,18 @@
 "use client";
 
-// PLAN_6 A2/A6 — the deployment history for one application (§13, §22).
+// PLAN_6 A2/A6 — every attempt at shipping one application (§13, §22), as ONE
+// list. A row is a deployment, or a build that never became one (it failed, or
+// its branch deploys nowhere) — leaving those out would make a failed build
+// invisible. A row opens the attempt's own page: commit, timeline, build, CI,
+// logs. There is no separate timeline page and no separate builds list.
 //
-// Two halves: the live timeline of recent attempts, and the version list every
-// rollback is chosen from. Rollback calls the SHIPPED `POST /deployments/:id/
-// rollback`, which creates a new deployment redeploying the previous version —
-// there is no second rollback path.
+// Rollback calls the SHIPPED `POST /deployments/:id/rollback`, which creates a
+// new deployment redeploying the previous version — there is no second path.
 
-import { use, useState } from "react";
+import { use, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { CircleStop, HelpCircle, Loader2, Rocket, Undo2 } from "lucide-react";
+import { ChevronRight, CircleStop, Hammer, Loader2, Rocket, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Frame, Meta, StatusPill, statusTone } from "@/components/ops";
 import {
@@ -21,7 +24,8 @@ import {
 } from "@/components/ui/dialog";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
-import { DeployTimeline, PhaseBadge, isInFlight } from "@/components/apps/DeployTimeline";
+import { PhaseBadge, isInFlight } from "@/components/apps/DeployTimeline";
+import { BuildBranchControl, RunStatusBadge, timeAgo } from "@/components/apps/BuildRuns";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { AdvancedSection } from "@/components/apps/AdvancedSection";
 import { FailureCard } from "@/components/apps/FailureCard";
@@ -34,16 +38,19 @@ import {
   useDeployApplication,
 } from "@/hooks/api/useApplications";
 import { useCancelDeployment, useRollbackDeployment } from "@/hooks/api/useDeployments";
+import { useProjectRuns } from "@/hooks/api/usePipelines";
+import type { PipelineRun } from "@/lib/api/endpoints/pipelines";
 import type { Deployment } from "@/lib/api/endpoints/deployments";
 import type { AppEventPhase } from "@/lib/api/endpoints/applications";
-import { useAuthStore } from "@/lib/auth-store";
 import { liveByEnvironment } from "@/lib/app-live";
+import { useAppScope } from "@/lib/app-context";
+import { LatestChanges } from "@/components/apps/LatestChanges";
 import { cn } from "@/lib/utils";
-import { CommitLine } from "@/components/apps/CommitLine";
+import { CommitLine, runCommit } from "@/components/apps/CommitLine";
 
 export default function ApplicationDeploymentsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
+  const router = useRouter();
   const [pendingRollback, setPendingRollback] = useState<Deployment | null>(null);
 
   const appQuery = useApplication(id);
@@ -62,6 +69,10 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
   // what each environment is serving — the newest HEALTHY deployment, not the
   // newest attempt, which may have failed and left the previous version running
   const live = liveByEnvironment(deployments);
+  const scope = useAppScope(id);
+  const envs = app?.environments ?? [];
+  const scopeEnv =
+    envs.find((e) => e.id === scope.environmentId) ?? envs.find((e) => e.slot === "production") ?? envs[0] ?? null;
   const current = live.get("production") ?? [...live.values()][0] ?? deployments[0];
 
   // A3 §14 — one classified explanation per failed attempt, so a version row can
@@ -72,6 +83,22 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
   );
   const latestFailure = app?.status === "failed" || phase === "failed" ? (failures[0] ?? null) : null;
 
+  // builds that did not become a deployment — the other kind of attempt
+  const runsQuery = useProjectRuns(app?.projectId ?? "", { limit: 50 });
+  const deploymentItems = deploymentsQuery.data?.items;
+  const runItems = runsQuery.data?.items;
+  const rows = useMemo(() => {
+    const ds = deploymentItems ?? [];
+    const deployedRuns = new Set(ds.map((d) => d.run?.id).filter(Boolean));
+    const buildOnly = (runItems ?? []).filter((r) => !deployedRuns.has(r.id));
+    const all: Attempt[] = [
+      ...ds.map((d) => ({ kind: "deployment" as const, at: d.createdAt, d })),
+      ...buildOnly.map((run) => ({ kind: "build" as const, at: run.createdAt, run })),
+    ];
+    return all.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+  }, [deploymentItems, runItems]);
+  const buildCount = rows.filter((r) => r.kind === "build").length;
+
   return (
     <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
       <AppTabs appId={id} />
@@ -79,10 +106,19 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Deployments</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">Every attempt, and what to roll back to.</p>
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            Every attempt at shipping this application. Open one to see its commit, timeline, build and logs.
+          </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <PhaseBadge phase={phase} />
+          {app?.projectId && (
+            <BuildBranchControl
+              projectId={app.projectId}
+              defaultBranch={app.repo?.defaultBranch}
+              onStarted={(run) => router.push(`/apps/${id}/deployments/${run.id}`)}
+            />
+          )}
           <Button
             size="sm"
             className="cta"
@@ -108,109 +144,79 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
       )}
 
       <Frame
-        crumbs={[workspace?.slug ?? "workspace", "apps", app?.name ?? "application", "Timeline"]}
-        right={<Meta parts={["recent attempts", "newest first"]} />}
+        crumbs={["Attempts"]}
+        description="Newest first. “Live” marks the version each environment is serving now."
+        right={
+          rows.length > 0 ? (
+            <Meta
+              parts={[
+                `${deployments.length} deployment${deployments.length === 1 ? "" : "s"}`,
+                buildCount > 0 ? `${buildCount} build${buildCount === 1 ? "" : "s"} that deployed nothing` : null,
+              ]}
+            />
+          ) : undefined
+        }
+        bodyClassName="space-y-0 p-0 sm:p-0"
       >
         <QueryState
-          isLoading={timelineQuery.isLoading}
-          isError={timelineQuery.isError}
-          error={timelineQuery.error}
-          className="py-8"
+          isLoading={deploymentsQuery.isLoading}
+          isError={deploymentsQuery.isError}
+          error={deploymentsQuery.error}
+          isEmpty={rows.length === 0}
+          emptyIcon={Rocket}
+          emptyTitle="Nothing has been shipped yet"
+          emptyText="Press Deploy and the first attempt appears here."
+          className="py-10"
         >
-          <DeployTimeline attempts={timeline?.attempts ?? []} max={5} />
+          <ul>
+            {rows.map((row) =>
+              row.kind === "deployment" ? (
+                <DeploymentRow
+                  key={row.d.id}
+                  appId={id}
+                  d={row.d}
+                  isCurrent={live.get(row.d.environment)?.id === row.d.id}
+                  why={failureByDeployment.get(row.d.id)?.what ?? null}
+                  canceling={cancelM.isPending && cancelM.variables === row.d.id}
+                  onCancel={() =>
+                    cancelM.mutate(row.d.id, {
+                      onSuccess: () => toast.success(`Canceled ${row.d.version} → ${row.d.environment}`),
+                      onError: (err) => toast.error((err as Error).message),
+                    })
+                  }
+                  onRollback={() => setPendingRollback(row.d)}
+                />
+              ) : (
+                <BuildRow key={row.run.id} appId={id} run={row.run} />
+              ),
+            )}
+          </ul>
         </QueryState>
       </Frame>
 
-      <Frame
-        crumbs={[workspace?.slug ?? "workspace", "apps", app?.name ?? "application", "Versions"]}
-        right={deployments.length > 0 ? <Meta parts={[`${deployments.length} deployments`]} /> : undefined}
-        bodyClassName="space-y-0 p-0 sm:p-0"
-      >
-        <p className="border-b border-border px-3 py-2.5 text-[11px] text-fg-subtle sm:px-4">
-          Deployment records are immutable — rollback redeploys one of them. &quot;Live&quot; marks the version each
-          environment is serving now.
-        </p>
-        <div className="p-3 sm:p-4">
-          <QueryState
-            isLoading={deploymentsQuery.isLoading}
-            isError={deploymentsQuery.isError}
-            error={deploymentsQuery.error}
-            isEmpty={deployments.length === 0}
-            emptyIcon={Rocket}
-            emptyTitle="No deployments yet"
-            className="py-8"
-          >
-            <ul className="-mx-1">
-              {deployments.map((d) => {
-                const isCurrent = live.get(d.environment)?.id === d.id;
-                return (
-                  <li
-                    key={d.id}
-                    className={cn(
-                      "flex min-h-[52px] flex-wrap items-center gap-3 rounded-md border-b border-border px-2 py-2 text-[13px] transition-colors duration-200 last:border-b-0 hover:bg-elev-3",
-                      isCurrent && "bg-elev-3",
-                    )}
-                  >
-                    <StatusPill status={statusTone(d.status)} className="w-[74px] shrink-0 justify-center">
-                      {d.status.replace("_", " ")}
-                    </StatusPill>
-                    <div className="min-w-0 flex-1">
-                      <p className="flex min-w-0 items-center gap-2 text-xs">
-                        <span className="truncate tabular-nums text-foreground">{d.version}</span>
-                        <span className="text-fg-subtle">→</span>
-                        <span className="truncate text-muted-foreground">{d.environment}</span>
-                        {isCurrent && <StatusPill status="ok">live · {d.environment}</StatusPill>}
-                        <PhaseBadge phase={(d as Deployment & { phase: AppEventPhase }).phase} />
-                      </p>
-                      <div className="mt-0.5 flex min-w-0 items-center gap-3 text-[11px] text-fg-subtle">
-                        <span className="shrink-0 tabular-nums">{new Date(d.createdAt).toLocaleString()}</span>
-                        <CommitLine branch={d.branch} sha={d.commitSha} message={d.commitMessage} />
-                      </div>
-                    </div>
-                    <div className="flex max-w-full shrink-0 flex-wrap items-center gap-3 text-xs">
-                      {failureByDeployment.has(d.id) && (
-                        <Link
-                          href={`/apps/${id}/logs?deploymentId=${d.id}`}
-                          className="inline-flex items-center gap-1 text-error hover:underline"
-                        >
-                          <HelpCircle className="size-3" />
-                          {failureByDeployment.get(d.id)!.what}
-                        </Link>
-                      )}
-                      {(d.status === "pending" || d.status === "in_progress") && (
-                        <Button
-                          variant="outline"
-                          size="xs"
-                          disabled={cancelM.isPending && cancelM.variables === d.id}
-                          onClick={() =>
-                            cancelM.mutate(d.id, {
-                              onSuccess: () => toast.success(`Canceled ${d.version} → ${d.environment}`),
-                              onError: (err) => toast.error((err as Error).message),
-                            })
-                          }
-                        >
-                          {cancelM.isPending && cancelM.variables === d.id ? (
-                            <Loader2 className="size-3 animate-spin" />
-                          ) : (
-                            <CircleStop className="size-3" />
-                          )}
-                          Cancel
-                        </Button>
-                      )}
-                      {!isCurrent && d.status !== "pending" && d.status !== "in_progress" && (
-                        <Button variant="outline" size="xs" onClick={() => setPendingRollback(d)}>
-                          <Undo2 className="size-3" />
-                          Roll back
-                        </Button>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </QueryState>
-        </div>
-      </Frame>
+      {/* A7 §12 — commits on the environment's branch, each deployable on its own
+          (moved here from the overview: picking a commit is a deploy decision) */}
+      {app && (
+        <LatestChanges
+          appId={id}
+          environmentId={scopeEnv?.id}
+          environments={app.environments}
+          liveSha={scopeEnv ? (live.get(scopeEnv.slot)?.commitSha ?? null) : null}
+          onDeploy={(sha, shaBranch) =>
+            deployM.mutate(
+              { id, body: { ...(scopeEnv ? { environmentId: scopeEnv.id } : {}), sha, ...(shaBranch ? { branch: shaBranch } : {}) } },
+              {
+                onSuccess: (result) =>
+                  result.phase === "awaiting_approval"
+                    ? toast.info("Sent for approval")
+                    : toast.success("Deploy started"),
+                onError: (err) => toast.error(err instanceof Error ? err.message : "Deploy failed to start"),
+              },
+            )
+          }
+          deploying={deployM.isPending || isInFlight(phase)}
+        />
+      )}
 
       {/* §2.7 — the same disclosure pattern as Scaling: the simple list above,
           and the rows it is a rendering OF underneath. Nothing new is fetched. */}
@@ -274,6 +280,106 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
         </Dialog>
       )}
     </div>
+  );
+}
+
+type Attempt =
+  | { kind: "deployment"; at: string; d: Deployment }
+  | { kind: "build"; at: string; run: PipelineRun };
+
+const rowClass =
+  "group relative flex min-h-[60px] flex-wrap items-center gap-3 border-b border-border px-3 py-3 text-[13px] transition-colors duration-200 last:border-b-0 hover:bg-muted/40 sm:px-4";
+
+/** The whole row is the link; the buttons sit above it. */
+function RowLink({ href, label }: { href: string; label: string }) {
+  return <Link href={href} aria-label={label} className="absolute inset-0 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />;
+}
+
+function DeploymentRow({
+  appId,
+  d,
+  isCurrent,
+  why,
+  canceling,
+  onCancel,
+  onRollback,
+}: {
+  appId: string;
+  d: Deployment;
+  isCurrent: boolean;
+  /** the classified reason it failed, when there is one */
+  why: string | null;
+  canceling: boolean;
+  onCancel: () => void;
+  onRollback: () => void;
+}) {
+  const inFlight = d.status === "pending" || d.status === "in_progress";
+  return (
+    <li className={cn(rowClass, isCurrent && "bg-muted/30")}>
+      <RowLink href={`/apps/${appId}/deployments/${d.id}`} label={`Open deployment ${d.version} to ${d.environment}`} />
+      <StatusPill status={statusTone(d.status)} className="w-[84px] shrink-0 justify-center">
+        {d.status.replace("_", " ")}
+      </StatusPill>
+      <div className="min-w-0 flex-1">
+        <p className="flex min-w-0 flex-wrap items-center gap-2">
+          <Rocket className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          <span className="truncate text-sm font-medium tabular-nums text-foreground">{d.version}</span>
+          <span className="text-muted-foreground">→ {d.environment}</span>
+          {isCurrent && <StatusPill status="ok">live</StatusPill>}
+          <PhaseBadge phase={(d as Deployment & { phase: AppEventPhase }).phase} />
+        </p>
+        <div className="mt-1 flex min-w-0 items-center gap-3 text-xs text-muted-foreground">
+          <span className="shrink-0 tabular-nums" title={new Date(d.createdAt).toLocaleString()}>
+            {timeAgo(d.createdAt)}
+          </span>
+          <CommitLine branch={d.branch} sha={d.commitSha} message={d.commitMessage} />
+        </div>
+        {why && <p className="mt-1 truncate text-xs text-error">{why}</p>}
+      </div>
+      <div className="relative z-10 flex shrink-0 items-center gap-2">
+        {inFlight && (
+          <Button variant="outline" size="xs" disabled={canceling} onClick={onCancel}>
+            {canceling ? <Loader2 className="size-3 animate-spin" /> : <CircleStop className="size-3" />}
+            Cancel
+          </Button>
+        )}
+        {!isCurrent && !inFlight && (
+          <Button variant="outline" size="xs" onClick={onRollback}>
+            <Undo2 className="size-3" />
+            Roll back
+          </Button>
+        )}
+      </div>
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground opacity-50 transition-opacity group-hover:opacity-100" aria-hidden />
+    </li>
+  );
+}
+
+/** A build that did not become a deployment — still an attempt, still openable. */
+function BuildRow({ appId, run }: { appId: string; run: PipelineRun }) {
+  const c = runCommit(run.commit);
+  const running = run.status === "queued" || run.status === "building";
+  return (
+    <li className={rowClass}>
+      <RowLink href={`/apps/${appId}/deployments/${run.id}`} label={`Open build ${run.number}`} />
+      <RunStatusBadge status={run.status} className="w-[84px] shrink-0 justify-center" />
+      <div className="min-w-0 flex-1">
+        <p className="flex min-w-0 flex-wrap items-center gap-2">
+          <Hammer className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          <span className="text-sm font-medium tabular-nums text-foreground">Build #{run.number}</span>
+          <span className="text-muted-foreground">
+            {running ? "in progress" : run.status === "error" ? "failed, nothing deployed" : "nothing deployed"}
+          </span>
+        </p>
+        <div className="mt-1 flex min-w-0 items-center gap-3 text-xs text-muted-foreground">
+          <span className="shrink-0 tabular-nums" title={new Date(run.createdAt).toLocaleString()}>
+            {timeAgo(run.createdAt)}
+          </span>
+          {c && <CommitLine branch={c.branch} sha={c.sha} message={c.message} />}
+        </div>
+      </div>
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground opacity-50 transition-opacity group-hover:opacity-100" aria-hidden />
+    </li>
   );
 }
 

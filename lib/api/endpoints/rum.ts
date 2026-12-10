@@ -4,6 +4,7 @@
 // R4: session replay — settings (admin), the audited manifest + grant, segment bytes.
 // Every read needs a time range; the server refuses one wider than its RUM ceiling (30d).
 import { del, get, patch, post, requestStream } from "../client";
+import type { AppKind } from "./applications";
 
 export interface RumKey {
   id: string;
@@ -296,6 +297,8 @@ export interface RumAppSummary {
   id: string;
   name: string;
   slug: string;
+  /** absent on a server older than the field */
+  kind?: AppKind;
   /** has a live (unrevoked) rum_ key */
   installed: boolean;
   sessions: number;

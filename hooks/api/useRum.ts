@@ -24,8 +24,12 @@ export function useRumWorkspaceApps(q: { from: string; env?: string }) {
   });
 }
 
-export function useRumSetup(appId: string) {
-  return useQuery({ queryKey: queryKeys.rumSetup(appId), queryFn: () => api.rum.setup(appId), enabled: !!appId });
+export function useRumSetup(appId: string, opts?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: queryKeys.rumSetup(appId),
+    queryFn: () => api.rum.setup(appId),
+    enabled: !!appId && (opts?.enabled ?? true),
+  });
 }
 
 export function useRumOverview(appId: string, q: RumScopeQuery & { rangeLabel?: string }) {

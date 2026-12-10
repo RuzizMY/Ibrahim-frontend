@@ -5,7 +5,7 @@
 //
 //   projects list / import   → /apps  (+ "Import existing" for unwrapped ones)
 //   repository + commits     → /apps/[id]  (Latest changes) and /apps/[id]/pipeline
-//   runs, cancel, retry      → /apps/[id]/pipeline  (Builds)
+//   runs, cancel, retry      → /apps/[id]/deployments  (each attempt's page)
 //   analytics                → /apps/[id]/traffic
 //   domains                  → /apps/[id]/domains
 //   build config + secrets   → /apps/[id]/settings

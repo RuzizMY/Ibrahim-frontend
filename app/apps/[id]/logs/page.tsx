@@ -1,30 +1,30 @@
 "use client";
 
-// PLAN_6 A3 §15 — application logs: Simple, Technical or Runtime.
+// PLAN_6 A3 §15 — application logs: Runtime (what the live app prints) or
+// Build & deploy (what the pipeline and the deploy printed; `?mode=technical`).
+// The Simple summary was retired from this page — the failure card above the
+// console already says what went wrong in sentences.
 //
-// The page defaults to Simple: the whole point of A3 is that a beginner reads
-// sentences first and a stack trace only when they ask for one. Deep links from
-// the failure card arrive with `?mode=technical`, so the operator path is one
-// URL, not a second page.
+// The page defaults to Runtime. Deep links from the failure card arrive with
+// `?mode=technical`, so the build/deploy reading is one URL, not a second page.
 //
 // Runtime is the PLAN_7 seam: the same telemetry explorer `/logs` runs, pinned to
 // this application. Nothing here filters by hand — the deploy path stamps the app
 // identity onto the workload (pod label + OTLP resource attributes), so every line
 // the process printed already carries `appId`.
 
-import { Suspense, use, useEffect, useState } from "react";
+import { Suspense, use, useState } from "react";
 import { useAppScope } from "@/lib/app-context";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ScrollText } from "lucide-react";
-import { Frame, StatusPill, statusTone } from "@/components/ops";
+import { StatusPill, statusTone } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { FailureCard } from "@/components/apps/FailureCard";
 import {
   LiveBadge,
   LogModeToggle,
-  SimpleLogView,
   TechnicalLogView,
   type BuildLogMode,
   type LogMode,
@@ -37,7 +37,6 @@ import {
   useAppLogs,
   useApplication,
 } from "@/hooks/api/useApplications";
-import { useAuthStore } from "@/lib/auth-store";
 import type { AppEnvironment } from "@/lib/api/endpoints/applications";
 import { cn } from "@/lib/utils";
 
@@ -54,24 +53,24 @@ function LogsContent({ id }: { id: string }) {
   const search = useSearchParams();
   const deploymentId = search.get("deploymentId") ?? undefined;
   const runId = search.get("runId") ?? undefined;
-  const initialMode = search.get("mode");
-  const [mode, setMode] = useState<LogMode>(
-    initialMode === "technical" || initialMode === "runtime" ? initialMode : "simple",
-  );
-
-  // the URL owns the initial mode; deep links from the failure card land in
-  // Technical without the user toggling
-  useEffect(() => {
-    const requested = search.get("mode");
-    if (requested === "technical" || requested === "simple" || requested === "runtime") setMode(requested);
-  }, [search]);
+  const router = useRouter();
+  const pathname = usePathname();
+  // The URL owns the mode, so a deep link (`?mode=technical` from the failure
+  // card) and the toggle are one source. Runtime is the default; the retired
+  // `simple` reading lands on build & deploy, which is where its sentences came from.
+  const requested = search.get("mode");
+  const mode: LogMode = requested === "technical" || requested === "simple" ? "technical" : "runtime";
+  const setMode = (next: LogMode) => {
+    const q = new URLSearchParams(search.toString());
+    q.set("mode", next);
+    router.replace(`${pathname}?${q.toString()}`, { scroll: false });
+  };
 
   // Runtime is served by telemetry, not by the build-log API — but the attempt is
   // still resolved underneath it, because the failure card belongs on every reading
-  const buildMode: BuildLogMode = mode === "runtime" ? "technical" : mode;
+  const buildMode: BuildLogMode = "technical";
   const query = { mode: buildMode, deploymentId, runId, limit: 2000 };
   const appQuery = useApplication(id);
-  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
   const logsQuery = useAppLogs(id, query);
   const logs = logsQuery.data;
   // the failure for the attempt being read — "why did this fail" belongs next to
@@ -81,6 +80,17 @@ function LogsContent({ id }: { id: string }) {
   const failure = failureQuery.data?.failure ?? null;
 
   useAppLogStream(id, logs?.channel ?? null, query, mode === "technical" && !!logs?.live);
+
+  const statusRight = (
+    <>
+      <LiveBadge live={!!logs?.live} />
+      {logs?.status && (
+        <StatusPill status={statusTone(logs.status)} className="w-[74px] justify-center">
+          {logs.status}
+        </StatusPill>
+      )}
+    </>
+  );
 
   return (
     <div className="p-3 pt-2 sm:p-4 sm:pt-2 space-y-4">
@@ -93,57 +103,40 @@ function LogsContent({ id }: { id: string }) {
             {mode === "runtime"
               ? "What the running application has printed"
               : logs?.origin === "pipeline"
-                ? "Build output"
+                ? "What the build printed"
                 : logs?.origin === "deployment"
-                  ? "Deployment output"
-                  : "Nothing has run yet"}
+                  ? "What the deploy printed"
+                  : "Nothing has been built or deployed yet"}
           </p>
         </div>
-        <LogModeToggle mode={mode} onChange={setMode} />
+        <div className="flex flex-wrap items-center gap-3">
+          {mode === "technical" && statusRight}
+          <LogModeToggle mode={mode} onChange={setMode} />
+        </div>
       </div>
 
       {failure && (
         <FailureCard appId={id} failure={failure} environments={appQuery.data?.environments} />
       )}
 
-      <Frame
-        crumbs={[workspace?.slug ?? "workspace", "apps", appQuery.data?.name ?? "application", `logs · ${mode}`]}
-        right={
-          mode !== "runtime" ? (
-            <>
-              <LiveBadge live={!!logs?.live} />
-              {logs?.status && (
-                <StatusPill status={statusTone(logs.status)} className="w-[74px] justify-center">
-                  {logs.status}
-                </StatusPill>
-              )}
-            </>
-          ) : undefined
-        }
-      >
-        {mode === "runtime" ? (
-          <RuntimeLogs appId={id} environments={appQuery.data?.environments ?? []} />
-        ) : (
-          <QueryState
-            isLoading={logsQuery.isLoading}
-            isError={logsQuery.isError}
-            error={logsQuery.error}
-            onRetry={() => logsQuery.refetch()}
-            isEmpty={!logsQuery.isLoading && !logs?.sourceId}
-            emptyIcon={ScrollText}
-            emptyTitle="No logs yet"
-            emptyText="Deploy this application and its output shows up here."
-            className="py-10"
-          >
-            {logs &&
-              (logs.mode === "technical" ? (
-                <TechnicalLogView logs={logs} live={!!logs.live} />
-              ) : (
-                <SimpleLogView logs={logs} />
-              ))}
-          </QueryState>
-        )}
-      </Frame>
+      {mode === "runtime" ? (
+        <RuntimeLogs appId={id} environments={appQuery.data?.environments ?? []} />
+      ) : (
+        <QueryState
+          isLoading={logsQuery.isLoading}
+          isError={logsQuery.isError}
+          error={logsQuery.error}
+          onRetry={() => logsQuery.refetch()}
+          isEmpty={!logsQuery.isLoading && !logs?.sourceId}
+          emptyIcon={ScrollText}
+          emptyTitle="No logs yet"
+          emptyText="Deploy this application and its output shows up here."
+          className="py-10"
+        >
+          {/* the console sits on the page — no tray around it */}
+          {logs && <TechnicalLogView logs={logs} live={!!logs.live} />}
+        </QueryState>
+      )}
     </div>
   );
 }
@@ -195,7 +188,7 @@ function RuntimeLogs({ appId, environments }: { appId: string; environments: App
         <InstanceLogs appId={appId} environments={environments} />
       ) : (
         <div className="space-y-2">
-          <div className="h-[65vh] overflow-hidden rounded-lg border border-border">
+          <div className="h-[calc(100vh-14rem)] min-h-[560px] overflow-hidden rounded-xl border border-border">
             <LogsExplorer
               key={envValue ?? "all"}
               scope={[

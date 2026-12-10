@@ -8,8 +8,8 @@
 // the granted scopes rather than a repo name.
 
 import { useState } from "react";
-import { Github, Gitlab, GitBranch, Link2, Loader2, Plus, RefreshCw, Trash2, TriangleAlert, Webhook } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { Link2, Loader2, Plus, RefreshCw, Trash2, TriangleAlert, Webhook } from "lucide-react";
+import { IntegrationMark } from "@/components/settings/IntegrationMark";
 import { Frame, Meta, Notice, Pill, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,10 +43,10 @@ const PROVIDER_HINTS: Record<Provider, string> = {
   bitbucket: "ATATT… — API token with read:user, read:repository and webhook scopes",
 };
 
-const PROVIDER_META: Record<Provider, { label: string; icon: LucideIcon }> = {
-  github: { label: "GitHub", icon: Github },
-  gitlab: { label: "GitLab", icon: Gitlab },
-  bitbucket: { label: "Bitbucket", icon: GitBranch },
+const PROVIDER_META: Record<Provider, { label: string }> = {
+  github: { label: "GitHub" },
+  gitlab: { label: "GitLab" },
+  bitbucket: { label: "Bitbucket" },
 };
 
 /**
@@ -152,7 +152,6 @@ export function GitConnectionDetail({
   const [confirming, setConfirming] = useState(false);
   const [showWebhooks, setShowWebhooks] = useState(false);
   const meta = PROVIDER_META[c.provider] ?? PROVIDER_META.github;
-  const Icon = meta.icon;
 
   const remove = () => {
     setConfirming(false);
@@ -170,7 +169,7 @@ export function GitConnectionDetail({
       <Frame crumbs={["workspace", "settings", "git", c.accountLogin]}>
         <div className="flex items-center gap-3">
           <div className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-elev-3">
-            <Icon className="size-4 text-fg-subtle" />
+            <IntegrationMark id={c.provider} label={meta.label} className="size-4" />
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-base font-semibold text-foreground" title={c.accountLogin}>

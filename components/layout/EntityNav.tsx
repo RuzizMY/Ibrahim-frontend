@@ -26,6 +26,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { groupLabelClass, menuButtonClass, subButtonClass } from "@/components/layout/sidebar-parts";
+import { StatusDot, type Status } from "@/components/ops";
 
 export interface EntityNavPage {
   /** path mode: "" = the object's root page. query mode: the parameter's value. */
@@ -179,7 +180,8 @@ export interface EntityNavDescriptor {
   Panel: (props: { id: string; pathname: string }) => ReactNode;
   /** The topbar crumb: the open object's name, and a menu to switch to a sibling. */
   Crumb: (props: { id: string }) => ReactNode;
-  railGroups: (id: string, search: URLSearchParams | null) => ReturnType<typeof entityRailGroups>;
+  /** A hook: called during render, so a descriptor may read its object (e.g. an app's kind). */
+  useRailGroups: (id: string, search: URLSearchParams | null) => ReturnType<typeof entityRailGroups>;
 }
 
 /**
@@ -194,6 +196,7 @@ export interface EntityNavDescriptor {
  */
 export function EntityCrumb({
   title,
+  status,
   currentId,
   items,
   isLoading,
@@ -205,8 +208,10 @@ export function EntityCrumb({
   noun,
 }: {
   title: string;
+  /** the open object's state, shown beside its name — a dot, plus the word from sm up */
+  status?: { tone: Status; label: string } | null;
   currentId: string;
-  items: { id: string; name: string; hint?: string }[];
+  items: { id: string; name: string; hint?: string; status?: Status }[];
   isLoading?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -223,11 +228,17 @@ export function EntityCrumb({
           <button
             type="button"
             aria-label={`Switch ${noun}`}
-            className="flex h-8 min-w-0 max-w-[40vw] items-center gap-1.5 rounded-md px-2 text-sm font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-accent sm:max-w-64"
+            className="flex h-8 min-w-0 max-w-[40vw] items-center gap-1.5 rounded-md px-2 text-sm font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-accent sm:max-w-80"
           />
         }
       >
         <span className="truncate">{title}</span>
+        {status && (
+          <span className="flex shrink-0 items-center gap-1.5 text-xs font-normal text-muted-foreground" title={status.label}>
+            <StatusDot status={status.tone} className={status.tone === "deploy" ? "animate-pulse" : undefined} />
+            <span className="hidden sm:inline">{status.label}</span>
+          </span>
+        )}
         <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 opacity-50" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" sideOffset={6} className="max-h-[min(24rem,70vh)] w-64 overflow-y-auto">
@@ -240,6 +251,7 @@ export function EntityCrumb({
         )}
         {items.map((item) => (
           <DropdownMenuItem key={item.id} render={<Link href={hrefFor(item.id)} />}>
+            {item.status && <StatusDot status={item.status} />}
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm">{item.name}</span>
               {item.hint && <span className="block truncate text-xs text-muted-foreground">{item.hint}</span>}

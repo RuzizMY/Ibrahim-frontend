@@ -572,7 +572,7 @@ export function entityForPath(pathname: string): { nav: EntityNavDescriptor; id:
  */
 function EntityRail({ nav, id, pathname }: { nav: EntityNavDescriptor; id: string; pathname: string }) {
   const search = useSearchParams();
-  const groups = nav.railGroups(id, search);
+  const groups = nav.useRailGroups(id, search);
   return (
     <>
       <li aria-hidden className="mx-2 my-1 h-px bg-border" />

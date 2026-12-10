@@ -43,6 +43,7 @@
     "reactflow": "^11.11.4",
     "recharts": "^3.8.1",
     "shadcn": "^4.1.2",
+    "simple-icons": "^16.40.0",
     "tailwind-merge": "^3.5.0",
     "three": "^0.185.1",
     "three-spritetext": "^1.10.0",

@@ -69,6 +69,25 @@ export function useApplicationEnvironments(id: string | null | undefined) {
   });
 }
 
+/** One attempt by deployment id or run id — resolved by the server, at any age. */
+export function useAppAttempt(id: string | null | undefined, ref: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.applicationAttempt(id ?? "", ref ?? ""),
+    queryFn: () => api.applications.attempt(id!, ref!),
+    enabled: !!id && !!ref,
+    // a 404 is the answer ("not this application's attempt"), not a blip
+    retry: false,
+    // an attempt in flight changes status, and a build becomes a deployment:
+    // poll until the deployment settles (a build-only answer is polled too,
+    // slowly, because its deployment may still be about to exist)
+    refetchInterval: (q) => {
+      const d = q.state.data?.deployment;
+      if (d) return d.status === "pending" || d.status === "in_progress" ? 4000 : false;
+      return q.state.data ? 15000 : false;
+    },
+  });
+}
+
 export function useApplicationDeployments(id: string | null | undefined, limit?: number) {
   return useQuery({
     queryKey: queryKeys.applicationDeployments(id ?? "", limit),

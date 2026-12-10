@@ -131,5 +131,5 @@ export const NODE_NAV: EntityNavDescriptor = {
   idFromPath: nodeIdFromPath,
   Panel: ({ id, pathname }) => <NodeSidebarPanel nodeId={id} pathname={pathname} />,
   Crumb: NodeCrumb,
-  railGroups: (id, search) => entityRailGroups(GROUPS, nodeBase(id), search),
+  useRailGroups: (id, search) => entityRailGroups(GROUPS, nodeBase(id), search),
 };

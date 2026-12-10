@@ -1,22 +1,23 @@
 "use client";
 
-// docs/APPS.md "unified change timeline" — the application's whole story on one axis.
+// The application timeline page is gone. What it listed is now reached from the
+// attempt it belongs to: Deployments lists every build and deployment, and each
+// one's page carries its own timeline plus what happened around it. The route
+// stays as a redirect so old links and bookmarks land somewhere useful.
 
-import { use } from "react";
-import { AppSection } from "@/components/apps/story/AppSection";
-import { AppStoryTimeline } from "@/components/apps/story/AppStoryTimeline";
-import { useApplication } from "@/hooks/api/useApplications";
+import { use, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
 
-export default function AppTimelinePage({ params }: { params: Promise<{ id: string }> }) {
+export default function AppTimelineRedirect({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const app = useApplication(id).data;
+  const router = useRouter();
+  useEffect(() => {
+    router.replace(`/apps/${id}/deployments`);
+  }, [id, router]);
   return (
-    <AppSection
-      appId={id}
-      title="Timeline"
-      description="Commits, builds, tests, scans, releases, deploys, canary steps, load tests, alerts and security findings, newest first. Each line opens its evidence."
-    >
-      <AppStoryTimeline appId={id} crumbs={[app?.slug ?? "application", "Timeline"]} />
-    </AppSection>
+    <div className="flex h-full items-center justify-center p-10">
+      <Loader2 className="size-5 animate-spin text-muted-foreground" />
+    </div>
   );
 }

@@ -38,7 +38,7 @@ const GROUPS: EntityNavGroup[] = [
     icon: Settings,
     pages: [
       { segment: "dns", label: "DNS", icon: Network },
-      { segment: "cache", label: "Cache & Settings", icon: Gauge },
+      { segment: "cache", label: "Cache", icon: Gauge },
     ],
   },
 ];
@@ -96,5 +96,5 @@ export const ZONE_NAV: EntityNavDescriptor = {
   idFromPath: zoneIdFromPath,
   Panel: (props) => <ZoneSidebarPanel {...props} />,
   Crumb: ZoneCrumb,
-  railGroups: (id, search) => entityRailGroups(GROUPS, zoneBase(id), search),
+  useRailGroups: (id, search) => entityRailGroups(GROUPS, zoneBase(id), search),
 };

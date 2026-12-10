@@ -13,6 +13,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { useAppScope } from "@/lib/app-context";
 import type { RumScopeQuery } from "@/lib/api/endpoints/rum";
+import type { AppKind } from "@/lib/api/endpoints/applications";
 
 interface RumFilter {
   env?: string;
@@ -45,4 +46,16 @@ export function useRumScope(appId: string): RumScopeQuery & { rangeLabel: string
   const { range } = useAppScope(appId);
   const f = useRumFilter(appId);
   return { from: `now-${range}`, env: f.env, version: f.version, rangeLabel: range };
+}
+
+/**
+ * Whether an application of this kind can produce real-user data. RUM comes from
+ * `rum.js` running in a page, so an API or a worker never can; `docker` / `k8s`
+ * may or may not serve a site, so they are `maybe` (decided by whether a RUM key exists).
+ * Unknown (older server, still loading) reads as `maybe`.
+ */
+export function rumApplies(kind: AppKind | undefined): "yes" | "maybe" | "no" {
+  if (kind === "web" || kind === "static") return "yes";
+  if (kind === "api" || kind === "worker") return "no";
+  return "maybe";
 }

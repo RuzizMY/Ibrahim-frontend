@@ -1,7 +1,7 @@
 "use client";
 
 import { TrackerSyncPanel } from "@/components/trackers/TrackerSyncPanel";
-import { Landmark as FineractGlyph, ListChecks as ClickUpGlyph, Siren as PagerDutyGlyph, Table2 as NotionGlyph, Ticket as JiraGlyph } from "lucide-react";
+import { IntegrationMark } from "@/components/settings/IntegrationMark";
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -30,9 +30,6 @@ import {
   Send,
   AlertTriangle,
   Cloud,
-  GitBranch,
-  Github,
-  Gitlab,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -89,275 +86,125 @@ interface ConnectorMeta {
   icon: React.ReactNode;
 }
 
-function ElasticIcon({ color }: { color: string }) {
-  return (
-    <svg viewBox="0 0 32 32" fill="none" className="h-7 w-7">
-      <circle cx="16" cy="16" r="14" fill={color} opacity="0.15" />
-      <ellipse cx="16" cy="10" rx="7" ry="4.5" fill={color} />
-      <ellipse cx="16" cy="22" rx="7" ry="4.5" fill={color} />
-      <ellipse cx="16" cy="16" rx="9" ry="3" fill={color} opacity="0.6" />
-    </svg>
-  );
-}
-
-function PGIcon({ color }: { color: string }) {
-  return (
-    <svg viewBox="0 0 32 32" fill="none" className="h-7 w-7">
-      <rect x="4" y="8" width="24" height="18" rx="3" fill={color} opacity="0.15" />
-      <rect x="4" y="8" width="24" height="7" rx="3" fill={color} opacity="0.5" />
-      <circle cx="10" cy="19" r="2" fill={color} />
-      <circle cx="16" cy="19" r="2" fill={color} />
-      <circle cx="22" cy="19" r="2" fill={color} />
-    </svg>
-  );
-}
-
-function DriveIcon({ color }: { color: string }) {
-  return (
-    <svg viewBox="0 0 32 32" fill="none" className="h-7 w-7">
-      <path d="M12 4h8l8 14h-8L12 4z" fill={color} opacity="0.9" />
-      <path d="M12 4 4 18l4 7 8-14-4-7z" fill={color} opacity="0.45" />
-      <path d="M8 25h16l4-7H12l-4 7z" fill={color} opacity="0.65" />
-    </svg>
-  );
-}
-
-function MySQLIcon({ color }: { color: string }) {
-  return (
-    <svg viewBox="0 0 32 32" fill="none" className="h-7 w-7">
-      <path d="M6 10 Q16 6 26 10 L26 22 Q16 26 6 22 Z" fill={color} opacity="0.15" />
-      <path d="M6 10 Q16 14 26 10" stroke={color} strokeWidth="1.5" fill="none" />
-      <path d="M6 16 Q16 20 26 16" stroke={color} strokeWidth="1.5" fill="none" />
-      <path d="M6 10 L6 22" stroke={color} strokeWidth="1.5" />
-      <path d="M26 10 L26 22" stroke={color} strokeWidth="1.5" />
-    </svg>
-  );
-}
-
-function MongoIcon({ color }: { color: string }) {
-  return (
-    <svg viewBox="0 0 32 32" fill="none" className="h-7 w-7">
-      <path d="M16 4 C16 4 22 12 22 18 C22 21.3 19.3 24 16 24 C12.7 24 10 21.3 10 18 C10 12 16 4 16 4Z" fill={color} opacity="0.7" />
-      <path d="M16 24 L16 28" stroke={color} strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function BearerIcon({ color }: { color: string }) {
-  return (
-    <svg viewBox="0 0 32 32" fill="none" className="h-7 w-7">
-      <rect x="5" y="12" width="22" height="14" rx="2.5" fill={color} opacity="0.15" />
-      <rect x="5" y="12" width="22" height="14" rx="2.5" stroke={color} strokeWidth="1.5" />
-      <path d="M11 12 V9 A5 5 0 0 1 21 9 V12" stroke={color} strokeWidth="1.5" strokeLinecap="round" fill="none" />
-      <circle cx="16" cy="19" r="2.5" fill={color} />
-      <line x1="16" y1="21.5" x2="16" y2="24" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function TelegramIcon({ color }: { color: string }) {
-  return (
-    <svg viewBox="0 0 32 32" fill="none" className="h-7 w-7">
-      <circle cx="16" cy="16" r="12" fill={color} opacity="0.15" />
-      <path d="M8 15.5 L24 9 L19 23 L14.5 18.5 L22 12" stroke={color} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" fill="none" />
-      <path d="M14.5 18.5 L13 22.5 L11.5 19.5" stroke={color} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" fill="none" />
-    </svg>
-  );
-}
-
-function SmtpIcon({ color }: { color: string }) {
-  return (
-    <svg viewBox="0 0 32 32" fill="none" className="h-7 w-7">
-      <rect x="4" y="8" width="24" height="16" rx="3" fill={color} opacity="0.15" />
-      <rect x="4" y="8" width="24" height="16" rx="3" stroke={color} strokeWidth="1.5" />
-      <path d="M5 10 L16 18 L27 10" stroke={color} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" fill="none" />
-    </svg>
-  );
-}
-
-function ResendIcon({ color }: { color: string }) {
-  return (
-    <svg viewBox="0 0 32 32" fill="none" className="h-7 w-7">
-      <circle cx="16" cy="16" r="13" fill={color} opacity="0.12" />
-      <path d="M12 23 V9 h6.5 a4 4 0 0 1 0 8 H12" stroke={color} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" fill="none" />
-      <path d="M16.5 17 L21 23" stroke={color} strokeWidth="2.2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function SlackIcon({ color }: { color: string }) {
-  return (
-    <svg viewBox="0 0 32 32" fill="none" className="h-7 w-7">
-      <circle cx="16" cy="16" r="13" fill={color} opacity="0.12" />
-      <rect x="14" y="7" width="4" height="10" rx="2" fill={color} opacity="0.85" />
-      <rect x="7" y="14" width="10" height="4" rx="2" fill={color} opacity="0.45" />
-      <rect x="15" y="15" width="10" height="4" rx="2" fill={color} opacity="0.85" transform="rotate(90 20 17)" />
-      <rect x="15" y="21" width="10" height="4" rx="2" fill={color} opacity="0.45" />
-    </svg>
-  );
-}
-
-function WhatsAppIcon({ color }: { color: string }) {
-  return (
-    <svg viewBox="0 0 32 32" fill="none" className="h-7 w-7">
-      <circle cx="16" cy="16" r="12" fill={color} opacity="0.15" />
-      <path d="M16 8 a8 8 0 1 1 -6.9 12 L8 24 l4.1 -1.1 A8 8 0 0 1 16 8 Z" stroke={color} strokeWidth="1.5" strokeLinejoin="round" fill="none" />
-      <path d="M13 13.5 c0 3 2.5 5.5 5.5 5.5 l1 -1.5 -2 -1 -1 1 a4.5 4.5 0 0 1 -2 -2 l1 -1 -1 -2 Z" fill={color} opacity="0.8" />
-    </svg>
-  );
-}
-
-function TeamsIcon({ color }: { color: string }) {
-  return (
-    <svg viewBox="0 0 32 32" fill="none" className="h-7 w-7">
-      <rect x="5" y="9" width="14" height="14" rx="3" fill={color} opacity="0.15" />
-      <rect x="5" y="9" width="14" height="14" rx="3" stroke={color} strokeWidth="1.5" />
-      <path d="M9 13.5 h6 M12 13.5 V19" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
-      <circle cx="23.5" cy="12.5" r="2.5" stroke={color} strokeWidth="1.5" />
-      <path d="M21 23 c0 -3 1 -4.5 2.5 -4.5 S26 20 26 23" stroke={color} strokeWidth="1.5" strokeLinecap="round" fill="none" />
-    </svg>
-  );
-}
-
-function StorageIcon({ color }: { color: string }) {
-  return (
-    <svg viewBox="0 0 32 32" fill="none" className="h-7 w-7">
-      <rect x="5" y="7" width="22" height="18" rx="3" fill={color} opacity="0.14" />
-      <path d="M7 12 h18 M7 18 h18" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
-      <circle cx="11" cy="12" r="1.2" fill={color} />
-      <circle cx="11" cy="18" r="1.2" fill={color} />
-    </svg>
-  );
-}
-
-function SupabaseIcon({ color }: { color: string }) {
-  return (
-    <svg viewBox="0 0 32 32" fill="none" className="h-7 w-7">
-      <path d="M18 4 8 18 h8 l-2 10 10-14 h-8 l2-10Z" fill={color} opacity="0.8" />
-      <path d="M18 4 8 18 h8" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 const CONNECTORS: ConnectorMeta[] = [
   {
     id: "elasticsearch",
     name: "Elasticsearch",
     tagline: "Search & analytics engine",
     category: "data",
-    icon: <ElasticIcon color="currentColor" />,
+    icon: <IntegrationMark id="elasticsearch" label="Elasticsearch" />,
   },
   {
     id: "postgresql",
     name: "PostgreSQL",
     tagline: "Relational database",
     category: "data",
-    icon: <PGIcon color="currentColor" />,
+    icon: <IntegrationMark id="postgresql" label="PostgreSQL" />,
   },
   {
     id: "mysql",
     name: "MySQL",
     tagline: "Open-source RDBMS",
     category: "data",
-    icon: <MySQLIcon color="currentColor" />,
+    icon: <IntegrationMark id="mysql" label="MySQL" />,
   },
   {
     id: "mariadb",
     name: "MariaDB",
     tagline: "MySQL-compatible RDBMS",
     category: "data",
-    icon: <MySQLIcon color="currentColor" />,
+    icon: <IntegrationMark id="mariadb" label="MariaDB" />,
   },
   {
     id: "mssql",
     name: "Microsoft SQL Server",
     tagline: "SQL Server & Azure SQL · read-only",
     category: "data",
-    icon: <MySQLIcon color="currentColor" />,
+    icon: <IntegrationMark id="mssql" label="Microsoft SQL Server" />,
   },
   {
     id: "oracle",
     name: "Oracle Database",
     tagline: "Oracle 12c and later · read-only",
     category: "data",
-    icon: <MySQLIcon color="currentColor" />,
+    icon: <IntegrationMark id="oracle" label="Oracle Database" />,
   },
   {
     id: "sql_account",
     name: "SQL Account",
     tagline: "E Stream accounting database · read-only",
     category: "data",
-    icon: <MySQLIcon color="currentColor" />,
+    icon: <IntegrationMark id="sql_account" label="SQL Account" />,
   },
   {
     id: "firebird",
     name: "Firebird",
     tagline: "Firebird 3 and later · read-only",
     category: "data",
-    icon: <MySQLIcon color="currentColor" />,
+    icon: <IntegrationMark id="firebird" label="Firebird" />,
   },
   {
     id: "cockroachdb",
     name: "CockroachDB",
     tagline: "Distributed SQL, Postgres wire",
     category: "data",
-    icon: <PGIcon color="currentColor" />,
+    icon: <IntegrationMark id="cockroachdb" label="CockroachDB" />,
   },
   {
     id: "timescaledb",
     name: "TimescaleDB",
     tagline: "Time-series on Postgres",
     category: "data",
-    icon: <PGIcon color="currentColor" />,
+    icon: <IntegrationMark id="timescaledb" label="TimescaleDB" />,
   },
   {
     id: "mongodb",
     name: "MongoDB",
     tagline: "Document database",
     category: "data",
-    icon: <MongoIcon color="currentColor" />,
+    icon: <IntegrationMark id="mongodb" label="MongoDB" />,
   },
   {
     id: "bearer",
     name: "Bearer Token",
     tagline: "HTTP authorization",
     category: "data",
-    icon: <BearerIcon color="currentColor" />,
+    icon: <IntegrationMark id="bearer" label="Bearer Token" />,
   },
   {
     id: "google_drive",
     name: "Google Drive",
     tagline: "Sheets & files as datasets",
     category: "data",
-    icon: <DriveIcon color="currentColor" />,
+    icon: <IntegrationMark id="google_drive" label="Google Drive" />,
   },
   {
     id: "aws_s3",
     name: "AWS S3",
     tagline: "Object storage for datasets",
     category: "data",
-    icon: <StorageIcon color="currentColor" />,
+    icon: <IntegrationMark id="aws_s3" label="AWS S3" />,
   },
   {
     id: "cloudflare_r2",
     name: "Cloudflare R2",
     tagline: "S3-compatible lake storage",
     category: "data",
-    icon: <StorageIcon color="currentColor" />,
+    icon: <IntegrationMark id="cloudflare_r2" label="Cloudflare R2" />,
   },
   {
     id: "minio",
     name: "MinIO",
     tagline: "Self-hosted S3-compatible storage",
     category: "data",
-    icon: <StorageIcon color="currentColor" />,
+    icon: <IntegrationMark id="minio" label="MinIO" />,
   },
   {
     id: "supabase",
     name: "Supabase",
     tagline: "Postgres, API and storage",
     category: "data",
-    icon: <SupabaseIcon color="currentColor" />,
+    icon: <IntegrationMark id="supabase" label="Supabase" />,
   },
   // CORE_BANKING.md — REST target the apache-fineract app's stream worker delivers to
   {
@@ -365,28 +212,28 @@ const CONNECTORS: ConnectorMeta[] = [
     name: "Apache Fineract",
     tagline: "Core banking REST API",
     category: "data",
-    icon: <FineractGlyph className="h-5 w-5" />,
+    icon: <IntegrationMark id="apache_fineract" label="Apache Fineract" />,
   },
   {
     id: "telegram",
     name: "Telegram",
     tagline: "Bot notifications",
     category: "notification",
-    icon: <TelegramIcon color="currentColor" />,
+    icon: <IntegrationMark id="telegram" label="Telegram" />,
   },
   {
     id: "email_smtp",
     name: "SMTP",
     tagline: "Email via your own mail server",
     category: "notification",
-    icon: <SmtpIcon color="currentColor" />,
+    icon: <IntegrationMark id="email_smtp" label="SMTP" />,
   },
   {
     id: "resend",
     name: "Resend",
     tagline: "Transactional email API",
     category: "notification",
-    icon: <ResendIcon color="currentColor" />,
+    icon: <IntegrationMark id="resend" label="Resend" />,
   },
   // PLAN_10 Phase 3 — support channel senders
   {
@@ -394,21 +241,21 @@ const CONNECTORS: ConnectorMeta[] = [
     name: "Slack",
     tagline: "Bot or incoming webhook",
     category: "notification",
-    icon: <SlackIcon color="currentColor" />,
+    icon: <IntegrationMark id="slack" label="Slack" />,
   },
   {
     id: "whatsapp",
     name: "WhatsApp",
     tagline: "Meta Cloud API messaging",
     category: "notification",
-    icon: <WhatsAppIcon color="currentColor" />,
+    icon: <IntegrationMark id="whatsapp" label="WhatsApp" />,
   },
   {
     id: "teams",
     name: "Microsoft Teams",
     tagline: "Incoming webhook",
     category: "notification",
-    icon: <TeamsIcon color="currentColor" />,
+    icon: <IntegrationMark id="teams" label="Microsoft Teams" />,
   },
   // DATADOG_IMPLT_2 O4 — alert rules page on-call; one PagerDuty incident per alert
   {
@@ -416,7 +263,7 @@ const CONNECTORS: ConnectorMeta[] = [
     name: "PagerDuty",
     tagline: "Events API v2 — page on-call from alert rules",
     category: "notification",
-    icon: <PagerDutyGlyph className="h-5 w-5" />,
+    icon: <IntegrationMark id="pagerduty" label="PagerDuty" />,
   },
   // TRACKER_SYNC.md — where a case's engineering work is tracked
   {
@@ -424,21 +271,21 @@ const CONNECTORS: ConnectorMeta[] = [
     name: "Jira",
     tagline: "Cloud or Data Center — open and link issues from cases",
     category: "tracker",
-    icon: <JiraGlyph className="h-5 w-5" />,
+    icon: <IntegrationMark id="jira" label="Jira" />,
   },
   {
     id: "notion",
     name: "Notion",
     tagline: "Internal integration — open and link database rows from cases",
     category: "tracker",
-    icon: <NotionGlyph className="h-5 w-5" />,
+    icon: <IntegrationMark id="notion" label="Notion" />,
   },
   {
     id: "clickup",
     name: "ClickUp",
     tagline: "Personal API token — open and link tasks from cases",
     category: "tracker",
-    icon: <ClickUpGlyph className="h-5 w-5" />,
+    icon: <IntegrationMark id="clickup" label="ClickUp" />,
   },
 ];
 
@@ -1980,9 +1827,9 @@ const GROUPS: { id: IntegrationGroup; label: string; blurb: string }[] = [
 ];
 
 const GIT_PROVIDERS: { id: GitConnection["provider"]; label: string; tagline: string; icon: React.ReactNode }[] = [
-  { id: "github", label: "GitHub", tagline: "Personal access token — import repositories", icon: <Github className="h-5 w-5" /> },
-  { id: "gitlab", label: "GitLab", tagline: "gitlab.com or self-hosted", icon: <Gitlab className="h-5 w-5" /> },
-  { id: "bitbucket", label: "Bitbucket", tagline: "Atlassian API token", icon: <GitBranch className="h-5 w-5" /> },
+  { id: "github", label: "GitHub", tagline: "Personal access token — import repositories", icon: <IntegrationMark id="github" label="GitHub" /> },
+  { id: "gitlab", label: "GitLab", tagline: "gitlab.com or self-hosted", icon: <IntegrationMark id="gitlab" label="GitLab" /> },
+  { id: "bitbucket", label: "Bitbucket", tagline: "Atlassian API token", icon: <IntegrationMark id="bitbucket" label="Bitbucket" /> },
 ];
 
 type PickerItem = { key: string; name: string; tagline: string; icon: React.ReactNode; onPick: () => void };
@@ -2006,7 +1853,7 @@ function ConnectorPicker({
         key: `cloud-${p.key}`,
         name: p.label,
         tagline: "Inventory, topology and spend",
-        icon: <Cloud className="h-5 w-5" />,
+        icon: <IntegrationMark id={p.key} label={p.label} fallback={<Cloud className="h-5 w-5" />} />,
         onPick: () => onPickCloud(p.key),
       }));
     }
@@ -2063,6 +1910,16 @@ function ConnectorPicker({
         </section>
       ))}
     </div>
+  );
+}
+
+/** A rail row's name with its integration's mark in front. */
+function RailName({ id, label, name }: { id: string; label: string; name: string }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <IntegrationMark id={id} label={label} className="size-3.5" />
+      <span className="truncate">{name}</span>
+    </span>
   );
 }
 
@@ -2179,7 +2036,7 @@ function IntegrationsPanel({ initialGroup }: { initialGroup?: IntegrationGroup }
         <FocusRow
           key={acc.id}
           status={statusTone(acc.status)}
-          name={acc.name}
+          name={<RailName id={acc.provider} label={acc.provider} name={acc.name} />}
           secondary={CLOUD_PROVIDERS.find((p) => p.key === acc.provider)?.label ?? acc.provider}
           active={effectiveMode.kind === "cloud" && effectiveMode.id === acc.id}
           onSelect={() => setMode({ kind: "cloud", id: acc.id })}
@@ -2191,7 +2048,7 @@ function IntegrationsPanel({ initialGroup }: { initialGroup?: IntegrationGroup }
         <FocusRow
           key={c.id}
           status="ok"
-          name={c.accountLogin}
+          name={<RailName id={c.provider} label={c.provider} name={c.accountLogin} />}
           secondary={GIT_PROVIDERS.find((p) => p.id === c.provider)?.label ?? c.provider}
           active={effectiveMode.kind === "git" && effectiveMode.id === c.id}
           onSelect={() => setMode({ kind: "git", id: c.id })}
@@ -2204,7 +2061,7 @@ function IntegrationsPanel({ initialGroup }: { initialGroup?: IntegrationGroup }
         <FocusRow
           key={ds.id}
           status={sourceTone(ds.status)}
-          name={ds.name}
+          name={<RailName id={ds.type} label={META[ds.type as ConnectorType].name} name={ds.name} />}
           secondary={META[ds.type as ConnectorType].name}
           active={effectiveMode.kind === "edit" && effectiveMode.id === ds.id}
           onSelect={() => setMode({ kind: "edit", id: ds.id })}

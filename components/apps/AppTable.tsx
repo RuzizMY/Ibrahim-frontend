@@ -4,6 +4,7 @@
 // where it builds from, where it last went, and the rollup status.
 
 import type { ReactNode } from "react";
+import { FrameworkMark, frameworkOf } from "@/components/apps/FrameworkMark";
 import { useRouter } from "next/navigation";
 import {
   Box,
@@ -125,7 +126,7 @@ function AppRow({ app, onDelete }: { app: Application; onDelete?: (app: Applicat
   const branch = branchOf(app);
   const source = sourceOf(app);
   const href = `/apps/${app.id}`;
-  const framework = app.repo?.framework ?? app.detected?.frameworkLabel ?? app.detected?.framework ?? null;
+  const framework = frameworkOf(app);
 
   return (
     <tr
@@ -137,12 +138,13 @@ function AppRow({ app, onDelete }: { app: Application; onDelete?: (app: Applicat
       <td>
         <div className="flex min-w-0 items-center gap-3">
           <IconTile status={app.status === "failed" ? "error" : undefined}>
-            {app.config?.image ? <Box /> : (KIND_ICON[app.kind] ?? <Box />)}
+            {/* the framework's own logo when we know it; the kind's icon otherwise */}
+            {framework?.mark ? <FrameworkMark app={app} /> : app.config?.image ? <Box /> : (KIND_ICON[app.kind] ?? <Box />)}
           </IconTile>
           <TwoLine
             className="max-w-[300px]"
             primary={app.name}
-            secondary={<DotJoin parts={[KIND_LABEL[app.kind] ?? app.kind, framework, app.description]} />}
+            secondary={<DotJoin parts={[framework?.name, KIND_LABEL[app.kind] ?? app.kind, app.description]} />}
           />
         </div>
       </td>

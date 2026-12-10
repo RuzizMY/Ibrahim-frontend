@@ -1,19 +1,19 @@
 "use client";
 
-// Build operability for an Application — the part of the old /pipelines page
-// that had no equivalent under /apps: dispatch a build on any branch or commit,
-// then cancel / retry / inspect artifacts of a run.
+// Build operability for an Application: one build's detail (`RunDetailPanel`,
+// drawn inside a deployment's page) and the control that starts a build of any
+// branch. There is no builds LIST here — a build is an attempt, and attempts are
+// listed once, on the application's Deployments page.
 //
 // An Application wraps a CI project (`projectId`), so this talks to the project
 // endpoints directly rather than duplicating them behind /applications/*.
 
 import { useEffect, useMemo, useState } from "react";
-import { Ban, Loader2, Package, RefreshCw, Rocket, Terminal, Zap } from "lucide-react";
+import { Ban, Loader2, Package, RefreshCw, Terminal, Zap } from "lucide-react";
 import { TestSummaryBadge } from "@/components/apps/TestSummary";
 import { ScanResultsPanel, ScanSummaryBadge } from "@/components/apps/ScanSummary";
-import { Frame, LiveIndicator, Meta, StatusPill, type Status } from "@/components/ops";
+import { LiveIndicator, StatusPill, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Select,
@@ -22,22 +22,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { isApiError, pipelineRunLogs } from "@/lib/api";
 import {
   useCancelRun,
   useDispatchRun,
   useProjectBranches,
-  useProjectRuns,
   useRetryRun,
   useRunArtifacts,
   useRunRelease,
@@ -45,7 +35,6 @@ import {
   useRunTests,
 } from "@/hooks/api/usePipelines";
 import type { PipelineRun, PipelineRunStatus } from "@/lib/api/endpoints/pipelines";
-import { useLayoutStore } from "@/lib/store";
 import { useAuthStore } from "@/lib/auth-store";
 import { cn } from "@/lib/utils";
 import { CommitLine, runCommit } from "./CommitLine";
@@ -104,7 +93,12 @@ function formatBytes(n: number | undefined): string {
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export function RunDetailPanel({ run }: { run: PipelineRun }) {
+/**
+ * Everything one build did: steps' outcome, log, tests, scans, release, artifacts.
+ * `embedded` is the deployment page, which draws the commit and the CI verdict in
+ * sections of its own — so they are left out here rather than shown twice.
+ */
+export function RunDetailPanel({ run, embedded = false }: { run: PipelineRun; embedded?: boolean }) {
   const cancelM = useCancelRun();
   const retryM = useRetryRun();
   const artifactsQ = useRunArtifacts(run.id);
@@ -149,8 +143,8 @@ export function RunDetailPanel({ run }: { run: PipelineRun }) {
       : [];
 
   return (
-    <div className="space-y-3 p-4">
-      <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+    <div className={cn("space-y-3", !embedded && "p-4")}>
+      <div className={cn("grid grid-cols-2 gap-x-4 gap-y-2 text-xs", embedded && "sm:grid-cols-4")}>
         <div>
           <div className="text-[11px] text-fg-subtle">Build</div>
           <div className="tabular-nums text-foreground">#{run.number}</div>
@@ -177,13 +171,13 @@ export function RunDetailPanel({ run }: { run: PipelineRun }) {
 
       {/* docs/CI.md §6 — the build in sentences, once it has an outcome */}
       {/* docs/CI_GAPS.md B2 — green means ship, not compiled */}
-      {!running && <ShipVerdictCard runId={run.id} />}
+      {!embedded && !running && <ShipVerdictCard runId={run.id} />}
       {/* docs/CI_GAPS.md B4 — the build's minutes beside what running it costs */}
-      {!running && <BuildCostCard runId={run.id} />}
-      {!running && <RunSummaryCard runId={run.id} />}
+      {!embedded && !running && <BuildCostCard runId={run.id} />}
+      {!embedded && !running && <RunSummaryCard runId={run.id} />}
 
       {(() => {
-        const c = runCommit(run.commit);
+        const c = embedded ? null : runCommit(run.commit);
         return c ? (
           <div className="rounded-md border border-border bg-elev-2 px-3 py-2">
             <div className="mb-1 text-[11px] text-fg-subtle">Commit</div>
@@ -367,151 +361,59 @@ export function RunDetailPanel({ run }: { run: PipelineRun }) {
   );
 }
 
-// ─── Builds card ──────────────────────────────────────────────────────────────
+// ─── Build a branch ───────────────────────────────────────────────────────────
 
-export function BuildRuns({
+/**
+ * Start a build of any branch. The Deploy button builds the branch its
+ * environment follows; this is for the other ones — a feature branch, a hotfix.
+ * The build shows up in the application's deployments list like any other attempt.
+ */
+export function BuildBranchControl({
   projectId,
   defaultBranch,
+  onStarted,
 }: {
   projectId: string;
   defaultBranch?: string | null;
+  onStarted?: (run: PipelineRun) => void;
 }) {
-  const { setRightPanel } = useLayoutStore();
-  const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
-  const [status, setStatus] = useState<PipelineRunStatus | "all">("all");
   const [branch, setBranch] = useState("");
-
-  const runsQ = useProjectRuns(projectId, status === "all" ? undefined : { status });
   const branchesQ = useProjectBranches(projectId);
   const dispatchM = useDispatchRun();
-
   const branches = useMemo(() => {
     const items = (branchesQ.data?.items ?? []) as { name?: string }[];
     return items.map((b) => b.name ?? "").filter(Boolean);
   }, [branchesQ.data]);
-
   const activeBranch = branch || defaultBranch || branches[0] || "";
-  const runs = runsQ.data?.items ?? [];
 
   async function dispatch() {
     try {
       const run = await dispatchM.mutateAsync({ id: projectId, branch: activeBranch || undefined });
       toast.success(`Build #${run.number} started`);
-      setRightPanel(`Build · #${run.number}`, <RunDetailPanel run={run} />);
+      onStarted?.(run);
     } catch (err) {
       toast.error(isApiError(err) ? err.message : "Could not start a build");
     }
   }
 
   return (
-    <Frame
-      crumbs={[workspace?.slug ?? "workspace", "pipeline", "Builds"]}
-      right={runs.length > 0 ? <Meta parts={[`${runs.length} runs`, status === "all" ? "all statuses" : status]} /> : undefined}
-      bodyClassName="space-y-0 p-0 sm:p-0"
-    >
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border px-3 py-2.5 sm:px-4">
-        <p className="text-[13px] text-muted-foreground">Every run of this pipeline — start one, cancel it, retry it.</p>
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="min-w-36 space-y-1">
-            <Label className="text-[11px] font-normal text-fg-subtle">Branch</Label>
-            <Select value={activeBranch} onValueChange={(v) => setBranch(v ?? "")}>
-              <SelectTrigger className="h-8 text-xs">
-                <SelectValue placeholder="Branch" />
-              </SelectTrigger>
-              <SelectContent>
-                {branches.map((b) => (
-                  <SelectItem key={b} value={b}>
-                    {b}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="min-w-32 space-y-1">
-            <Label className="text-[11px] font-normal text-fg-subtle">Status</Label>
-            <Select
-              value={status}
-              onValueChange={(v) => setStatus((v ?? "all") as PipelineRunStatus | "all")}
-            >
-              <SelectTrigger className="h-8 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All</SelectItem>
-                <SelectItem value="ready">Ready</SelectItem>
-                <SelectItem value="building">Building</SelectItem>
-                <SelectItem value="queued">Queued</SelectItem>
-                <SelectItem value="error">Error</SelectItem>
-                <SelectItem value="canceled">Canceled</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <Button size="sm" className="h-8" disabled={dispatchM.isPending} onClick={dispatch}>
-            {dispatchM.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Rocket className="size-3.5" />}
-            Build branch
-          </Button>
-          <Button variant="outline" size="sm" className="h-8" aria-label="Refresh builds" onClick={() => runsQ.refetch()}>
-            <RefreshCw className={cn("size-3.5", runsQ.isFetching && "animate-spin")} />
-          </Button>
-        </div>
-      </div>
-      <QueryState
-        isLoading={runsQ.isLoading}
-        isError={runsQ.isError}
-        error={runsQ.error}
-        isEmpty={runs.length === 0}
-        emptyIcon={Zap}
-        emptyTitle="No builds yet"
-        emptyText="Start one with “Build branch”."
-        onRetry={() => runsQ.refetch()}
-      >
-          <Table className="text-xs">
-            <TableHeader>
-              <TableRow className="border-b border-border text-left text-[11px] text-fg-subtle hover:bg-transparent">
-                <TableHead className="h-8 px-3 font-normal text-fg-subtle sm:px-4">status</TableHead>
-                <TableHead className="h-8 px-3 font-normal text-fg-subtle sm:px-4">build</TableHead>
-                <TableHead className="h-8 px-3 font-normal text-fg-subtle sm:px-4">commit</TableHead>
-                <TableHead className="h-8 px-3 text-right font-normal text-fg-subtle sm:px-4">duration</TableHead>
-                <TableHead className="h-8 px-3 text-right font-normal text-fg-subtle sm:px-4">created</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {runs.map((run) => (
-                <TableRow
-                  key={run.id}
-                  className="cursor-pointer border-b border-border transition-colors duration-200 last:border-b-0 hover:bg-elev-3"
-                  onClick={() => setRightPanel(`Build · #${run.number}`, <RunDetailPanel run={run} />)}
-                >
-                  <TableCell className="px-3 py-2 sm:px-4">
-                    <RunStatusBadge status={run.status} className="w-[74px] justify-center" />
-                  </TableCell>
-                  <TableCell className="px-3 py-2 sm:px-4">
-                    <span className="tabular-nums text-foreground">#{run.number}</span>
-                    {run.environment && (
-                      <span className="ml-2 text-[11px] text-fg-subtle">→ {run.environment}</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="max-w-0 w-full px-3 py-2 sm:px-4">
-                    {(() => {
-                      const c = runCommit(run.commit);
-                      return c ? (
-                        <CommitLine branch={c.branch} sha={c.sha} message={c.message} />
-                      ) : (
-                        <span className="text-[11px] text-fg-subtle">resolving…</span>
-                      );
-                    })()}
-                  </TableCell>
-                  <TableCell className="px-3 py-2 text-right tabular-nums text-muted-foreground sm:px-4">
-                    {formatDuration(run.durationMs)}
-                  </TableCell>
-                  <TableCell className="px-3 py-2 text-right tabular-nums text-muted-foreground sm:px-4">
-                    {timeAgo(run.createdAt)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-      </QueryState>
-    </Frame>
+    <div className="flex items-center gap-2">
+      <Select value={activeBranch} onValueChange={(v) => setBranch(v ?? "")}>
+        <SelectTrigger className="h-7 w-40 text-xs" aria-label="Branch to build">
+          <SelectValue placeholder="Branch" />
+        </SelectTrigger>
+        <SelectContent>
+          {branches.map((b) => (
+            <SelectItem key={b} value={b}>
+              {b}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Button variant="outline" size="sm" disabled={dispatchM.isPending || !activeBranch} onClick={dispatch}>
+        {dispatchM.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Zap className="size-3.5" />}
+        Build branch
+      </Button>
+    </div>
   );
 }

@@ -123,5 +123,5 @@ export const CLUSTER_NAV: EntityNavDescriptor = {
   idFromPath: clusterIdFromPath,
   Panel: (props) => <ClusterSidebarPanel {...props} />,
   Crumb: ClusterCrumb,
-  railGroups: (id, search) => entityRailGroups(GROUPS, clusterBase(id), search, QUERY),
+  useRailGroups: (id, search) => entityRailGroups(GROUPS, clusterBase(id), search, QUERY),
 };

@@ -25,6 +25,8 @@ const nextConfig: NextConfig = {
     // Reuse a visited route's payload for 30s on back/forward and repeat clicks
     // instead of refetching it; page data still comes from React Query's cache.
     staleTimes: { dynamic: 30 },
+    // one module holds ~3000 brand marks; only the ones FrameworkMark names should ship
+    optimizePackageImports: ['simple-icons'],
   },
 };
 

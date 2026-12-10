@@ -15,9 +15,10 @@
 // One tab, because "show me the logs" is one question a user should not have to
 // know the plumbing to ask.
 
-import { useEffect, useRef } from "react";
-import { Activity, Loader2, ScrollText, Sparkles } from "lucide-react";
-import { EdgeFade, LiveIndicator } from "@/components/ops";
+import { useMemo, useState } from "react";
+import { Activity, Hammer, Loader2, Sparkles } from "lucide-react";
+import { LiveIndicator } from "@/components/ops";
+import { LogConsole, type ConsoleLine, type LogTone } from "@/components/apps/LogConsole";
 import type { AppLogs } from "@/lib/api/endpoints/applications";
 import { cn } from "@/lib/utils";
 
@@ -28,7 +29,7 @@ export type BuildLogMode = "simple" | "technical";
 
 const MODE_ICON = {
   simple: Sparkles,
-  technical: ScrollText,
+  technical: Hammer,
   runtime: Activity,
 } as const;
 
@@ -36,6 +37,13 @@ const MODE_HINT: Record<LogMode, string> = {
   simple: "What went wrong, in sentences",
   technical: "Everything the build and deploy printed",
   runtime: "What the app has printed since it went live",
+};
+
+/** What the toggle calls each reading — `technical` is the build/deploy stream, not "more detail". */
+const MODE_LABEL: Record<LogMode, string> = {
+  simple: "Summary",
+  technical: "Build & deploy",
+  runtime: "Runtime",
 };
 
 /** Segmented control in the FilterChips voice: active = elev-3 + fg. */
@@ -50,7 +58,7 @@ export function LogModeToggle({
 }) {
   return (
     <div className={cn("inline-flex items-center gap-1 rounded-md border border-border bg-elev-2 p-0.5", className)}>
-      {(["simple", "technical", "runtime"] as const).map((value) => {
+      {(["runtime", "technical"] as const).map((value) => {
         const Icon = MODE_ICON[value];
         const active = mode === value;
         return (
@@ -61,12 +69,12 @@ export function LogModeToggle({
             onClick={() => onChange(value)}
             title={MODE_HINT[value]}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-[5px] px-2 py-1 text-xs capitalize transition-colors duration-200",
+              "inline-flex items-center gap-1.5 rounded-[5px] px-2 py-1 text-xs transition-colors duration-200",
               active ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
             )}
           >
             <Icon className="size-3" />
-            {value}
+            {MODE_LABEL[value]}
           </button>
         );
       })}
@@ -74,59 +82,31 @@ export function LogModeToggle({
   );
 }
 
-const STREAM_TONE: Record<string, string> = {
-  stderr: "text-error",
-  system: "text-fg-subtle",
-  stdout: "text-foreground",
+const STREAM_TONE: Record<string, LogTone> = {
+  stderr: "error",
+  system: "muted",
 };
 
-/** `14:02:11` off an ISO stamp; blank when the stamp is not a date. */
-function clock(t: string): string {
-  const d = new Date(t);
-  return Number.isNaN(d.getTime())
-    ? ""
-    : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
-}
-
-/** Technical mode: the raw stream, newest at the bottom, pinned while live (§5.9 log tail). */
+/** Technical mode: the raw stream in the log console, newest at the bottom, pinned while live (§5.9 log tail). */
 export function TechnicalLogView({ logs, live }: { logs: AppLogs; live: boolean }) {
-  const endRef = useRef<HTMLDivElement | null>(null);
-  const lines = logs.mode === "technical" ? logs.lines : [];
-
-  useEffect(() => {
-    if (live) endRef.current?.scrollIntoView({ block: "end" });
-  }, [lines.length, live]);
-
-  if (lines.length === 0) {
-    return <p className="py-8 text-center text-[13px] text-muted-foreground">No log output for this attempt.</p>;
-  }
-
+  const [limit, setLimit] = useState(1000);
+  const lines: ConsoleLine[] = useMemo(
+    () =>
+      logs.mode === "technical"
+        ? logs.lines.map((l) => ({ t: l.t, text: l.line, tone: STREAM_TONE[l.stream] }))
+        : [],
+    [logs],
+  );
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-card">
-      {live && (
-        <div className="flex items-center gap-2 border-b border-border px-4 py-2">
-          <LiveIndicator status="ok" label="tail -f" />
-        </div>
-      )}
-      <EdgeFade>
-        <div className="max-h-[60vh] overflow-auto px-4 py-2">
-          <ul className="font-mono text-[11px] leading-6">
-            {lines.map((line, i) => (
-              <li
-                key={`${line.t}-${i}`}
-                className={cn("flex gap-3", live && "animate-log-in")}
-              >
-                <span className="w-16 shrink-0 select-none tabular-nums text-fg-subtle">{clock(line.t)}</span>
-                <span className={cn("min-w-0 whitespace-pre-wrap break-words", STREAM_TONE[line.stream] ?? "text-foreground")}>
-                  {line.line}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <div ref={endRef} />
-        </div>
-      </EdgeFade>
-    </div>
+    <LogConsole
+      title={logs.origin === "pipeline" ? "Build output" : logs.origin === "deployment" ? "Deployment output" : "Output"}
+      meta={live ? <LiveIndicator status="ok" label="tail -f" /> : undefined}
+      lines={lines}
+      lineLimit={limit}
+      onLineLimitChange={setLimit}
+      downloadName={logs.origin === "pipeline" ? "build" : "deployment"}
+      empty="No log output for this attempt."
+    />
   );
 }
 

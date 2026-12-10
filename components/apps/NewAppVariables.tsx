@@ -121,7 +121,7 @@ export function NewAppVariables({
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
         Runtime values go to the running application in every environment created here. Build values become
-        build secrets for the pipeline. You can change either later under Settings → Variables & environments.
+        build secrets for the pipeline. You can change either later under Settings → Environments.
         {!canBuild && " No repository is connected, so there is no build — everything here is runtime."}
       </p>
       {example && value.some((v) => v.fromExample) && (

@@ -117,10 +117,13 @@ export function DeployTimeline({
   attempts,
   emptyText = "Nothing has been deployed yet.",
   max = 3,
+  labelLatest = true,
 }: {
   attempts: TimelineAttempt[];
   emptyText?: string;
   max?: number;
+  /** false on a page about one attempt: the first is dated like the rest */
+  labelLatest?: boolean;
 }) {
   if (attempts.length === 0) {
     return <p className="py-6 text-center text-[13px] text-fg-subtle">{emptyText}</p>;
@@ -138,7 +141,7 @@ export function DeployTimeline({
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <PhaseBadge phase={attempt.phase} />
               <span className="tabular-nums text-[11px] text-fg-subtle">
-                {i === 0 ? "Latest attempt" : new Date(attempt.startedAt).toLocaleString()}
+                {i === 0 && labelLatest ? "Latest attempt" : new Date(attempt.startedAt).toLocaleString()}
               </span>
               {total != null && (
                 <span className="ml-auto tabular-nums text-[11px] text-fg-subtle">{duration(total)} total</span>

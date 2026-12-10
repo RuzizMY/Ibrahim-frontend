@@ -224,6 +224,7 @@ export const queryKeys = {
   applicationEnvSetupPreview: (id: string, fromEnvId?: string, name?: string) =>
     wsKey("applications", id, "environments", "setup-preview", fromEnvId, name),
   applicationDeployments: (id: string, limit?: number) => wsKey("applications", id, "deployments", limit),
+  applicationAttempt: (id: string, ref: string) => wsKey("applications", id, "attempt", ref),
   applicationTimeline: (id: string, args?: object) => wsKey("applications", id, "timeline", args),
   // docs/APPS.md — overview, unified story, identity contract
   applicationOverview: (id: string, args?: object) => wsKey("applications", id, "overview", args),

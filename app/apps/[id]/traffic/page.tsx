@@ -58,7 +58,7 @@ export default function ApplicationTrafficPage({ params }: { params: Promise<{ i
   const noData = !trafficQ.isLoading && !trafficQ.isError && (t?.pageViews ?? 0) === 0;
 
   const devicesTotal = devices.reduce((n, d) => n + d.value, 0);
-  const crumbs = [workspace?.slug ?? "workspace", "apps", appQuery.data?.name ?? "application", "Traffic"];
+  const crumbs = [workspace?.slug ?? "workspace", "apps", appQuery.data?.name ?? "application", "Visitors"];
 
   return (
     <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
@@ -66,7 +66,7 @@ export default function ApplicationTrafficPage({ params }: { params: Promise<{ i
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Traffic</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Visitors</h1>
           {edgeDomain && (
             <p className="mt-1 text-[13px] text-muted-foreground">
               {source === "edge"
@@ -108,7 +108,7 @@ export default function ApplicationTrafficPage({ params }: { params: Promise<{ i
           <EmptyState
             icon={<BarChart2 />}
             title="No page views yet"
-            description="Traffic is counted by real-user monitoring. Add the rum.js snippet to this application's pages (the old page-view beacon also lands here)."
+            description="Visitors are counted by real-user monitoring. Add the rum.js snippet to this application's pages (the old page-view beacon also lands here)."
             action={
               <Link href={`/apps/${id}/rum/install`} className="text-xs text-foreground underline underline-offset-4">
                 Real users → Install

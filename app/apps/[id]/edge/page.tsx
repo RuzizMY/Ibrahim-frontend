@@ -1,6 +1,8 @@
 "use client";
 
-// docs/APPS.md "Runtime → Edge / Cloudflare" — edge health, WAF activity, cache
+// docs/APPS.md "Runtime → Edge / Cloudflare" — listed under Monitoring as "Edge traffic"
+// (it is about requests, not where the app runs), and only while a domain is behind Cloudflare.
+// — edge health, WAF activity, cache
 // and origin errors for THIS application's hostnames, read through the zone its
 // domain record was published in. Every chart is host-scoped, so a zone shared
 // with other sites shows only this one.
@@ -29,8 +31,8 @@ export default function AppEdgePage({ params }: { params: Promise<{ id: string }
   return (
     <AppSection
       appId={id}
-      title="Edge"
-      description="What visitors hit before your origin: Cloudflare traffic, threats, cache and origin errors for this application's own hostnames."
+      title="Edge traffic"
+      description="Requests to this application's hostnames as Cloudflare saw them, before they reach your app — volume, blocked threats, cache hits and origin errors. Works the same for a website and an API."
     >
       <QueryState isLoading={domains.isLoading} isError={domains.isError} error={domains.error}>
         {edged.length === 0 ? (

@@ -401,6 +401,14 @@ export type AppEventPhase =
   | "canceled"
   | "rolled_back";
 
+/** `GET /applications/:id/attempts/:ref`. */
+export interface AppAttempt {
+  deployment: (Deployment & { phase: AppEventPhase }) | null;
+  /** the build behind it, or the build itself when nothing was deployed */
+  runId: string | null;
+  live: boolean;
+}
+
 export type AppEventStatus = "info" | "running" | "success" | "failed" | "skipped";
 
 export interface AppDeployEvent {
@@ -1736,6 +1744,13 @@ export const applications = {
     get<{ items: (Deployment & { phase: AppEventPhase })[] }>(`/applications/${id}/deployments`, {
       query: { limit },
     }),
+  /**
+   * One attempt by a deployment id or a build's run id — at any age, and only if
+   * it is this application's. `deployment` is null for a build that deployed
+   * nothing; `live` is whether its environment is serving this deployment now.
+   */
+  attempt: (id: string, ref: string) =>
+    get<AppAttempt>(`/applications/${id}/attempts/${encodeURIComponent(ref)}`),
   /**
    * The Deploy button. Provisions on first use, then hands off to the runners —
    * unless the environment is gated (A7), in which case it answers with the
