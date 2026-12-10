@@ -10,7 +10,7 @@ import { DiscoverTabBar } from "@/components/query/DiscoverTabBar";
 import { MongoDiscoverView } from "./MongoDiscoverView";
 
 /**
- * Tab host. Picking a collection in the sidebar opens a tab instead of
+ * Tab host. Opening a collection (sidebar, topbar or a connection's home) opens a tab instead of
  * replacing the current view; open tabs stay mounted so their filters, page
  * and pending edits survive switching away and back.
  */
@@ -39,7 +39,7 @@ export default function MongoDiscoverPage() {
         <EmptyState
           icon={<Leaf />}
           title="No MongoDB collection selected"
-          description="Pick a MongoDB source in the sidebar and choose a collection to browse its documents. Each collection opens in its own tab."
+          description="Open a MongoDB connection from the sidebar, or pick a collection with the switcher in the topbar. Each collection opens in its own tab."
         />
       </div>
     );

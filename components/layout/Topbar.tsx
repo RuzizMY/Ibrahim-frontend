@@ -9,14 +9,50 @@ import { Button } from "@/components/ui/button";
 import { AppLauncher } from "@/components/layout/AppLauncher";
 import { NetworkStatus } from "@/components/layout/NetworkStatus";
 import { entityForPath } from "@/components/layout/Sidebar";
+import { ServiceCrumb, serviceIdFromPath } from "@/components/observe/ServiceCrumb";
+import { DataCrumb, dataCrumbKey } from "@/components/query/DataCrumb";
+import { ApiCrumb, apiCrumbKey } from "@/components/api/ApiCrumb";
+import {
+  WorkflowCrumb,
+  WorkflowRunCrumb,
+  workflowIdFromPath,
+  workflowRunIdFromPath,
+} from "@/components/workflow/WorkflowCrumb";
 import { WorkspaceSwitcher } from "@/components/layout/sidebar-parts";
 import { useLayoutStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
+type ObjectCrumb = (props: { id: string }) => React.ReactNode;
+
+/**
+ * Objects with a topbar switcher but no sidebar panel of their own (their page
+ * keeps its tabs). An object with a sidebar view is an EntityNavDescriptor in
+ * Sidebar's ENTITY_NAVS instead, and supplies its Crumb there.
+ */
+const CRUMB_ONLY: { idFromPath: (pathname: string) => string | null; Crumb: ObjectCrumb }[] = [
+  { idFromPath: serviceIdFromPath, Crumb: ServiceCrumb },
+  { idFromPath: workflowIdFromPath, Crumb: WorkflowCrumb },
+  { idFromPath: workflowRunIdFromPath, Crumb: WorkflowRunCrumb },
+  // data pages: connection ⌄ / table ⌄ (the "id" is the path; the crumb reads its own scope)
+  { idFromPath: dataCrumbKey, Crumb: DataCrumb },
+  // API Client + a collection's home: collection ⌄ / request ⌄
+  { idFromPath: apiCrumbKey, Crumb: ApiCrumb },
+];
+
+function crumbForPath(pathname: string): { Crumb: ObjectCrumb; id: string } | null {
+  const entity = entityForPath(pathname);
+  if (entity) return { Crumb: entity.nav.Crumb, id: entity.id };
+  for (const c of CRUMB_ONLY) {
+    const id = c.idFromPath(pathname);
+    if (id) return { Crumb: c.Crumb, id };
+  }
+  return null;
+}
+
 export function Topbar() {
   const pathname = usePathname();
   // The open object, if this page belongs to one (an app, a node, a cluster, a zone).
-  const entity = entityForPath(pathname);
+  const crumb = crumbForPath(pathname);
   const assistantOpen = useLayoutStore((s) => s.isAssistantDockOpen);
   const toggleAssistant = useLayoutStore((s) => s.toggleAssistantDock);
   const setMobileNavOpen = useLayoutStore((s) => s.setMobileNavOpen);
@@ -39,13 +75,13 @@ export function Topbar() {
         </Button>
         <div className="flex min-w-0 items-center gap-1">
           <WorkspaceSwitcher />
-          {entity && (
+          {crumb && (
             <>
               <span aria-hidden className="select-none text-muted-foreground/50">
                 /
               </span>
               <Suspense>
-                <entity.nav.Crumb id={entity.id} />
+                <crumb.Crumb id={crumb.id} />
               </Suspense>
             </>
           )}

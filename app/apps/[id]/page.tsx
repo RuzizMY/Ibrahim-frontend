@@ -11,7 +11,7 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { Loader2, Rocket, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { StatusPill, confirmEnvironmentAction } from "@/components/ops";
+import { confirmEnvironmentAction } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { OwnerChip } from "@/components/teams/OwnerChip";
@@ -29,7 +29,6 @@ import {
   OverviewFacts,
   OverviewFooter,
   OverviewHealth,
-  useScopedOverview,
 } from "@/components/apps/overview/OverviewPanels";
 import {
   useAppApprovals,
@@ -146,7 +145,6 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
   };
 
 
-  const headline = useScopedOverview(id).data?.headline;
 
   return (
     <div className="@container w-full space-y-4 p-3 pt-2 sm:p-4 sm:pt-2">
@@ -172,13 +170,7 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                   </span>
                 )}
                 <h1 className="truncate text-2xl font-semibold tracking-tight">{app.name}</h1>
-                {run.loading || settling ? (
-                  <Loader2 className="size-4 animate-spin text-fg-subtle" aria-label="Loading status" />
-                ) : (
-                  <StatusPill status={run.tone} title={headline}>
-                    {run.label}
-                  </StatusPill>
-                )}
+                {/* run state is the topbar's (● running beside the app switcher) */}
                 <OwnerChip resourceType="application" resourceId={app.id} />
               </div>
               <div className="flex flex-wrap items-center gap-2">

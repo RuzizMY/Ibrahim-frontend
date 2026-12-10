@@ -123,7 +123,7 @@ export default function IndicesPage() {
             isEmpty
             emptyIcon={Database}
             emptyTitle="No source selected"
-            emptyText="Select an Elasticsearch source from the sidebar"
+            emptyText="Pick an Elasticsearch connection in the topbar"
           >
             {null}
           </QueryState>

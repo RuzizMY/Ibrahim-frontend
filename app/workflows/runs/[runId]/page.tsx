@@ -7,10 +7,8 @@
 // log slice, output, duration history, retry/skip/mark-success — one click away.
 
 import { use, useCallback, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
   Ban,
   CalendarRange,
   ChevronRight,
@@ -177,16 +175,9 @@ export default function WorkflowRunPage({ params }: { params: Promise<{ runId: s
           <>
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0">
-                <Link
-                  href="/workflows"
-                  className="mb-2 inline-flex items-center gap-1 text-[11px] text-fg-subtle transition-colors hover:text-foreground"
-                >
-                  <ArrowLeft className="size-3" />
-                  All workflows
-                </Link>
-                <div>
-                </div>
-                <h1 className="mt-1.5 truncate text-2xl font-semibold tracking-tight">
+                {/* which workflow and which run — and switching — is the topbar's
+                    (components/workflow/WorkflowCrumb.tsx) */}
+                <h1 className="truncate text-2xl font-semibold tracking-tight">
                   {run.workflowName ?? "Workflow run"}
                 </h1>
                 <p className="mt-1 truncate text-[13px] tabular-nums text-muted-foreground">{run.id}</p>

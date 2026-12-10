@@ -22,6 +22,12 @@ interface DiscoverTabsStore {
   tabs: Record<DiscoverSurface, DiscoverTab[]>;
   active: Record<DiscoverSurface, string | null>;
   openTab: (surface: DiscoverSurface, tab: Omit<DiscoverTab, "id">) => void;
+  /**
+   * Point the ACTIVE tab at another target (the topbar's "show a different table
+   * here"). Already open elsewhere → that tab is focused instead; no tab yet →
+   * opens one. The replaced tab's local state goes with it, as it would on close.
+   */
+  replaceActive: (surface: DiscoverSurface, tab: Omit<DiscoverTab, "id">) => void;
   closeTab: (surface: DiscoverSurface, id: string) => void;
   closeOthers: (surface: DiscoverSurface, id: string) => void;
   setActive: (surface: DiscoverSurface, id: string) => void;
@@ -43,6 +49,25 @@ export const useDiscoverTabs = create<DiscoverTabsStore>()(
         ? existing
         : [...existing, { ...tab, id }].slice(-MAX_TABS);
       if (next === existing && st.active[surface] === id) return st;
+      return {
+        tabs: { ...st.tabs, [surface]: next },
+        active: { ...st.active, [surface]: id },
+      };
+    }),
+
+  replaceActive: (surface, tab) =>
+    set((st) => {
+      const id = tabId(tab.sourceId, tab.index);
+      const existing = st.tabs[surface];
+      const activeId = st.active[surface];
+      if (existing.some((t) => t.id === id)) {
+        return { active: { ...st.active, [surface]: id } };
+      }
+      const at = existing.findIndex((t) => t.id === activeId);
+      const next =
+        at === -1
+          ? [...existing, { ...tab, id }].slice(-MAX_TABS)
+          : existing.map((t, i) => (i === at ? { ...tab, id } : t));
       return {
         tabs: { ...st.tabs, [surface]: next },
         active: { ...st.active, [surface]: id },

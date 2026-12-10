@@ -13,7 +13,7 @@ import { toEsQuery } from "@/lib/query-filter";
 import { DiscoverView } from "./DiscoverView";
 
 /**
- * Tab host. Picking an index in the sidebar opens a tab instead of replacing
+ * Tab host. Opening an index (sidebar, topbar or a connection's home) opens a tab instead of replacing
  * the current view; every open tab stays mounted so its columns, filters,
  * paging and time range survive switching away and back.
  */
@@ -50,8 +50,8 @@ export default function DiscoverPage() {
       <div className="flex h-full items-center justify-center p-6">
         <EmptyState
           icon={<Database />}
-          title="Select an Elasticsearch index from the sidebar"
-          description="Choose an Elasticsearch data source and index to start exploring documents. Each index you pick opens in its own tab."
+          title="No index open"
+          description="Open an Elasticsearch connection from the sidebar, or pick an index with the switcher in the topbar. Each index opens in its own tab."
         />
       </div>
     );

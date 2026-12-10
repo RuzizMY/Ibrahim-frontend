@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { EmptyState, StatusDot, StatusPill, type Status, confirmAction } from "@/components/ops";
+import { EmptyState, StatusDot, type Status, confirmAction } from "@/components/ops";
 import { DiscoverFrame } from "@/components/query/DiscoverFrame";
 import { SplitHandle, useVerticalSplit } from "@/components/query/VerticalSplit";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -62,6 +62,7 @@ import {
   useFilteredScripts,
   type ScriptDraft,
 } from "@/components/sql/ScriptLibrary";
+import { SchemaPane } from "@/components/sql/SchemaPane";
 import { useLayoutStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { splitStatements, statementAt, statementLabel } from "@/lib/sql-statements";
@@ -75,7 +76,7 @@ import {
   parseSqlSchemas,
   sqlDialectOf,
 } from "@/lib/sql-introspect";
-import { LAB_ENGINES, LAB_TYPE_LABEL, labEngineOf } from "@/lib/query-labs";
+import { labEngineOf } from "@/lib/query-labs";
 import { EsConsole } from "@/components/elasticsearch/EsConsole";
 import { QueryHelpButton } from "@/components/query-help/QueryHelpButton";
 import { MongoLab } from "@/components/query-labs/MongoLab";
@@ -384,6 +385,37 @@ export default function SqlConsolePage() {
   // Rows fetched per statement; applies to the next run, not the one on screen.
   const [rowLimit, setRowLimit] = useState(DEFAULT_ROW_LIMIT);
   const textRef = useRef<HTMLTextAreaElement>(null);
+  // The schema rail beside the editor (components/sql/SchemaPane) — open by default,
+  // remembered per browser.
+  const [schemaOpen, setSchemaOpenState] = useState(() => {
+    try {
+      return localStorage.getItem("ibrahim.sql.schema") !== "closed";
+    } catch {
+      return true;
+    }
+  });
+  const setSchemaOpen = (open: boolean) => {
+    setSchemaOpenState(open);
+    try {
+      localStorage.setItem("ibrahim.sql.schema", open ? "open" : "closed");
+    } catch {}
+  };
+  /** Put a table or column name at the cursor (replacing a selection), then refocus. */
+  const insertAtCursor = (text: string) => {
+    const el = textRef.current;
+    if (!el) {
+      setSql((cur) => `${cur}${cur && !/\s$/.test(cur) ? " " : ""}${text}`);
+      return;
+    }
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? start;
+    const next = el.value.slice(0, start) + text + el.value.slice(end);
+    setSql(next);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(start + text.length, start + text.length);
+    });
+  };
   // The editor/result split. The editor owns a pixel height; the result takes
   // whatever is left, so dragging the bar moves both.
   const paneRef = useRef<HTMLDivElement>(null);
@@ -867,13 +899,6 @@ export default function SqlConsolePage() {
     downloadCsv({ name: "query-result", fields: result.fields, rows: result.rows });
   };
 
-  const sourceTone: Status | null = activeSource
-    ? activeSource.status === "connected"
-      ? "ok"
-      : activeSource.status === "error"
-        ? "error"
-        : "warn"
-    : null;
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
@@ -885,43 +910,7 @@ export default function SqlConsolePage() {
             Query any connection — SQL, Elasticsearch, MongoDB or a Google Sheet — and keep the SQL worth keeping.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="shrink-0 text-[11px] text-fg-subtle">Data source</span>
-          <Select value={sourceId} onValueChange={(v) => pickSource(v ?? "")}>
-            <SelectTrigger className="h-8 w-44 text-xs sm:w-56">
-              <SelectValue placeholder="Choose a connection…" />
-            </SelectTrigger>
-            <SelectContent>
-              {labSources.length === 0 ? (
-                <div className="px-2 py-3 text-xs text-muted-foreground">No queryable sources configured</div>
-              ) : (
-                LAB_ENGINES.map(({ engine: group, label }) => {
-                  const members = labSources.filter((s) => labEngineOf(s.type) === group);
-                  if (members.length === 0) return null;
-                  return (
-                    <div key={group}>
-                      <div className="px-2 pb-1 pt-2 text-[11px] text-fg-subtle">{label}</div>
-                      {members.map((s) => (
-                        <SelectItem key={s.id} value={s.id} className="text-xs">
-                          <span className="inline-flex items-center gap-2">
-                            <Database className="size-3 text-fg-subtle" />
-                            {s.name}
-                            <span className="text-[11px] text-fg-subtle">{LAB_TYPE_LABEL[s.type] ?? s.type}</span>
-                          </span>
-                        </SelectItem>
-                      ))}
-                    </div>
-                  );
-                })
-              )}
-            </SelectContent>
-          </Select>
-          {activeSource && sourceTone && (
-            <StatusPill status={sourceTone} className="w-[74px] justify-center">
-              {activeSource.status}
-            </StatusPill>
-          )}
-        </div>
+        {/* the connection is picked in the topbar (components/query/DataCrumb.tsx) */}
       </div>
 
       <DiscoverFrame
@@ -976,7 +965,7 @@ export default function SqlConsolePage() {
           <EmptyState
             icon={<Database />}
             title="Select a data source to begin"
-            description="Pick a connection above (or from the sidebar), then write your query."
+            description="Pick a connection above (or in the topbar), then write your query."
           />
         </div>
       ) : (
@@ -1340,6 +1329,15 @@ export default function SqlConsolePage() {
           </div>
         </div>
       )}
+        {sourceId && (
+          <SchemaPane
+            sourceId={sourceId}
+            sourceType={activeSource?.type ?? selectedSourceType}
+            open={schemaOpen}
+            onOpenChange={setSchemaOpen}
+            onInsert={insertAtCursor}
+          />
+        )}
       </div>
       )}
       </DiscoverFrame>

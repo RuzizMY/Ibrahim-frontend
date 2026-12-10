@@ -5,6 +5,7 @@
 // charts. A service with metrics but no saved panels falls back to an
 // auto-generated layout (one chart per mapped metric) until one is saved.
 
+import { SERVICE_STATUS, normalizeServiceStatus } from "@/components/observe/service-status";
 import { useEffect, useMemo, useState, use, type CSSProperties } from "react";
 import { OwnerChip } from "@/components/teams/OwnerChip";
 import Link from "next/link";
@@ -58,7 +59,6 @@ import {
 import {
   Activity,
   AlertTriangle,
-  ArrowLeft,
   ArrowRight,
   LayoutTemplate,
   MoreVertical,
@@ -124,7 +124,6 @@ import {
 
 // ─── Types + readers for opaque summary/event shapes ──────────────────────────
 
-type ServiceStatus = "healthy" | "degraded" | "critical";
 
 function pickNum(obj: Record<string, unknown> | undefined, keys: string[]): number | undefined {
   if (!obj) return undefined;
@@ -164,12 +163,6 @@ function formatRate(n: number | undefined): string {
   return `${n.toFixed(0)}/s`;
 }
 
-function normalizeStatus(s: string | undefined): ServiceStatus {
-  const v = (s ?? "").toLowerCase();
-  if (["crit", "down", "error", "unhealthy", "fail"].some((k) => v.includes(k))) return "critical";
-  if (["degrad", "warn"].some((k) => v.includes(k))) return "degraded";
-  return "healthy";
-}
 
 function eventTone(level: string): Status {
   if (["critical", "error", "down", "failed", "fail"].some((k) => level.includes(k))) return "error";
@@ -177,11 +170,6 @@ function eventTone(level: string): Status {
   return "ok";
 }
 
-const STATUS_CONFIG: Record<ServiceStatus, { label: string; tone: Status }> = {
-  healthy: { label: "healthy", tone: "ok" },
-  degraded: { label: "degraded", tone: "warn" },
-  critical: { label: "critical", tone: "error" },
-};
 
 const DRIVER_LABEL: Record<MonitoredService["scrape"]["type"], string> = {
   http: "HTTP check",
@@ -725,8 +713,8 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
       >
         {service &&
           (() => {
-            const status = normalizeStatus(service.status);
-            const statusCfg = STATUS_CONFIG[status];
+            const status = normalizeServiceStatus(service.status);
+            const statusCfg = SERVICE_STATUS[status];
             const uptime = pickNum(summary, ["uptime", "uptimePct", "uptime30d"]) ?? service.slo.uptimePct;
             const errorRate = pickNum(summary, ["errorRate", "errorRatePct"]) ?? 0;
             const p95 = pickNum(summary, ["p95Latency", "p95", "latencyP95"]) ?? service.slo.p95LatencyMs;
@@ -739,20 +727,9 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
               <>
                 {/* ── Topbar ── */}
                 <div className="sticky top-0 z-10 shrink-0 border-b border-border bg-background/80 px-4 pb-3 pt-4 sm:px-6 backdrop-blur">
-                  {/* breadcrumb — services / service, in the frame's voice */}
-                  <nav className="flex items-center text-xs text-fg-subtle" aria-label="Breadcrumb">
-                    <Link
-                      href="/observe"
-                      className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
-                    >
-                      <ArrowLeft className="size-3.5" />
-                      services
-                    </Link>
-                    <span className="px-1.5 text-fg-subtle/60">/</span>
-                    <span className="truncate text-muted-foreground">{service.name}</span>
-                  </nav>
-
-                  <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
+                  {/* which service, and switching to another, is the topbar's
+                      (components/observe/ServiceCrumb.tsx) */}
+                  <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="min-w-0 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2.5">
                         <StatusDot status={statusCfg.tone} className="size-2" />

@@ -23,10 +23,12 @@ import { queryKeys } from "./queryKeys";
 
 export function useWorkflows(
   args?: ListQuery & { status?: "active" | "paused"; sort?: "created_at" | "name" },
+  opts?: { enabled?: boolean },
 ) {
   return useQuery({
     queryKey: queryKeys.workflows(args),
     queryFn: () => api.workflows.list(args),
+    enabled: opts?.enabled ?? true,
   });
 }
 

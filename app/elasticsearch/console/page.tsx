@@ -18,7 +18,7 @@ export default function QueryConsolePage() {
           <p className="mt-1 text-[13px] text-muted-foreground">
             {selectedSource
               ? "Send any request to the cluster — method, path and a JSON body."
-              : "Select an Elasticsearch source from the sidebar"}
+              : "Pick an Elasticsearch connection in the topbar"}
           </p>
         </div>
         <Button variant="outline" size="sm">

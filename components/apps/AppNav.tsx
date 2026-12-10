@@ -49,6 +49,7 @@ import { useAppDomains, useApplication, useApplications } from "@/hooks/api/useA
 import { useRumSetup } from "@/hooks/api/useRum";
 import { rumApplies } from "@/lib/rum-scope";
 import { APP_STATUS_META, useAppRunStatus } from "@/components/apps/app-status";
+import { AppScopeCrumb } from "@/components/apps/AppContextBar";
 import {
   EntityCrumb,
   EntitySidebarPanel,
@@ -185,31 +186,35 @@ export function AppSidebarPanel({
   );
 }
 
-/** Topbar: this application's name, and a menu to switch to another one. */
+/** Topbar: this application's name with a menu to switch to another one, then its scope. */
 function AppCrumb({ id }: { id: string }) {
   const [open, setOpen] = useState(false);
   const app = useApplication(id).data;
   const list = useApplications({ limit: 100 }, { enabled: open });
   const run = useAppRunStatus(id);
   return (
-    <EntityCrumb
-      title={app?.name ?? "Application"}
-      status={run.loading ? null : run}
-      currentId={id}
-      items={(list.data?.items ?? []).map((a) => ({
-        id: a.id,
-        name: a.name,
-        // the current app's dot follows the live phase; siblings show their rollup
-        status: a.id === id ? run.tone : APP_STATUS_META[a.status].tone,
-      }))}
-      isLoading={list.isLoading}
-      open={open}
-      onOpenChange={setOpen}
-      hrefFor={appBase}
-      listHref="/apps"
-      listLabel="All apps"
-      noun="apps"
-    />
+    <>
+      <EntityCrumb
+        title={app?.name ?? "Application"}
+        status={run.loading ? null : run}
+        currentId={id}
+        items={(list.data?.items ?? []).map((a) => ({
+          id: a.id,
+          name: a.name,
+          // the current app's dot follows the live phase; siblings show their rollup
+          status: a.id === id ? run.tone : APP_STATUS_META[a.status].tone,
+        }))}
+        isLoading={list.isLoading}
+        open={open}
+        onOpenChange={setOpen}
+        hrefFor={appBase}
+        listHref="/apps"
+        listLabel="All apps"
+        noun="apps"
+      />
+      {/* environment · live version · range — the scope every app view reads */}
+      <AppScopeCrumb appId={id} />
+    </>
   );
 }
 

@@ -11,7 +11,7 @@ import { SqlDiscoverView } from "./SqlDiscoverView";
 import { isSqlSourceType } from "@/lib/sql-introspect";
 
 /**
- * Tab host. Picking a table in the sidebar opens a tab instead of replacing the
+ * Tab host. Opening a table (sidebar, topbar or a connection's home) opens a tab instead of replacing the
  * current view; open tabs stay mounted so their rows, paging, filters and
  * uncommitted dirty rows survive switching away and back.
  */
@@ -42,8 +42,8 @@ export default function SQLDiscoverPage() {
       <div className="flex h-full items-center justify-center p-6">
         <EmptyState
           icon={<Database />}
-          title="Select a SQL table from the sidebar"
-          description="Pick a PostgreSQL or MySQL source in the sidebar and choose a table. Each table opens in its own tab."
+          title="No table open"
+          description="Open a SQL connection from the sidebar, or pick a table with the switcher in the topbar. Each table opens in its own tab."
         />
       </div>
     );
