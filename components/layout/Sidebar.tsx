@@ -1180,7 +1180,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                               </div>
 
                               {expandedCollections[collection.id] && (
-                                <div className="ml-4 border-l border-border pl-2 space-y-0.5 mt-0.5">
+                                <div className="ml-4 pl-2 space-y-0.5 mt-0.5">
                                   {collection.items.map((item) => {
                                     if (item.type === "folder") {
                                       const folder = item as ApiFolder;
@@ -1205,7 +1205,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                                             )}
                                           </div>
                                           {isOpen && (
-                                            <div className="ml-4 border-l border-border pl-2 space-y-0.5 mt-0.5">
+                                            <div className="ml-4 pl-2 space-y-0.5 mt-0.5">
                                               {folder.requests.map((req) => (
                                                 <RequestRow
                                                   key={req.id}
@@ -1831,7 +1831,7 @@ function EsSourceNode({
       </div>
 
       {expanded && (
-        <div className="ml-6 mt-0.5 space-y-0.5 border-l border-border pl-2">
+        <div className="ml-6 mt-0.5 space-y-0.5 pl-2">
           {isLoading && (
             <div className="px-2 py-1.5 rail-mono text-muted-foreground">Loading indices…</div>
           )}
@@ -1865,7 +1865,7 @@ function EsSourceNode({
                 )}
               </div>
               {expandedIndices[child] && (
-                <div className="ml-4 mt-0.5 space-y-0.5 border-l border-border pl-2">
+                <div className="ml-4 mt-0.5 space-y-0.5 pl-2">
                   <div
                     className="px-2 py-1.5 rounded-md cursor-pointer rail-mono flex items-center gap-2.5 hover:bg-accent text-muted-foreground hover:text-accent-foreground"
                     onClick={() => {
@@ -1985,7 +1985,7 @@ function SqlSourceNode({
       </div>
 
       {expanded && (
-        <div className="ml-6 mt-0.5 space-y-0.5 border-l border-border pl-2">
+        <div className="ml-6 mt-0.5 space-y-0.5 pl-2">
           {isLoading && (
             <div className="px-2 py-1.5 rail-mono text-muted-foreground">Loading schemas…</div>
           )}
@@ -2030,7 +2030,7 @@ function SqlSourceNode({
                 </div>
 
                 {hasTables && isDbOpen && (
-                  <div className="ml-4 mt-0.5 space-y-0.5 border-l border-border pl-2">
+                  <div className="ml-4 mt-0.5 space-y-0.5 pl-2">
                     {db.tables.map((table) => {
                       const qualified = `${db.name}.${table}`;
                       return (
@@ -2125,7 +2125,7 @@ function MongoSourceNode({
       </div>
 
       {expanded && (
-        <div className="ml-6 mt-0.5 space-y-0.5 border-l border-border pl-2">
+        <div className="ml-6 mt-0.5 space-y-0.5 pl-2">
           {isLoading && (
             <div className="px-2 py-1.5 rail-mono text-muted-foreground">Loading collections…</div>
           )}
