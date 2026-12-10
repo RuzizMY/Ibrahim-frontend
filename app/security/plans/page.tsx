@@ -2,6 +2,7 @@
 
 // BURPSUITE Phase 3 — the plan builder: pick a target, read what a run would
 // check and why, switch checks off, run. Nothing is sent to build a plan.
+import { RunsTabs } from "@/components/security/RunsTabs";
 import { Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -24,6 +25,7 @@ function Plans() {
 
   return (
     <div className="p-3 sm:p-4 space-y-4">
+      <RunsTabs />
       <PageHeader
         title="Check plans"
         description="Exactly what a check would test, and why, before anything runs. A plan is read from the API description — building one sends nothing to the app."

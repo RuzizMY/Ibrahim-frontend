@@ -258,7 +258,7 @@ export default function SecurityHealthPage() {
           <ToolLink href="/security/runs" icon={<ListChecks />} title="Check history" hint="Every check that ran" />
           <ToolLink href="/security/traffic" icon={<ArrowLeftRight />} title="Request history" hint="Captured and replayed requests" />
           <ToolLink href="/security/plans" icon={<ShieldCheck />} title="Check plans" hint="Exactly what a check tests" />
-          <ToolLink href="/security/settings" icon={<Settings2 />} title="Settings" hint="Engines and production access" />
+          <ToolLink href="/settings?tab=security" icon={<Settings2 />} title="Settings" hint="Engines and production access" />
         </div>
       </Panel>
 

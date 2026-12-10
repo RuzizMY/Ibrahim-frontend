@@ -25,7 +25,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { groupLabelClass, menuButtonClass, subButtonClass } from "@/components/layout/sidebar-parts";
+import { groupLabelClass, menuButtonClass } from "@/components/layout/sidebar-parts";
 import { StatusDot, type Status } from "@/components/ops";
 
 export interface EntityNavPage {
@@ -100,7 +100,7 @@ export function EntitySidebarPanel({
   query,
 }: {
   title: string;
-  /** kept for callers; the drilled panel draws no icons (main menu only) */
+  /** kept for callers; the panel draws each page's own icon */
   icon?: LucideIcon;
   /** the object's root route, e.g. `/apps/<id>` */
   base: string;
@@ -133,6 +133,9 @@ export function EntitySidebarPanel({
         </span>
       </div>
 
+      {/* Same shape as the main sidebar's open groups: a plain heading, then full
+          rows with their icons — no indented hairline. A one-page group is just
+          its row, the way a one-page section is on the main list. */}
       <div className="flex flex-col gap-2">
         {groups.map((group) =>
           group.pages.length === 1 ? (
@@ -140,22 +143,23 @@ export function EntitySidebarPanel({
               <li className="relative">
                 <Link
                   href={href(group.pages[0]!.segment)}
+                  title={group.label}
                   data-active={active(group.pages[0]!.segment)}
                   className={menuButtonClass}
                 >
+                  <group.icon aria-hidden />
                   <span>{group.label}</span>
                 </Link>
               </li>
             </ul>
           ) : (
             <div key={group.label} className="flex flex-col">
-              <div className={groupLabelClass}>
-                <span>{group.label}</span>
-              </div>
-              <ul className="ml-4 flex flex-col gap-px border-l border-border pl-2">
+              <div className={groupLabelClass}>{group.label}</div>
+              <ul className="flex flex-col gap-px">
                 {group.pages.map((p) => (
                   <li key={p.segment} className="relative">
-                    <Link href={href(p.segment)} data-active={active(p.segment)} className={subButtonClass}>
+                    <Link href={href(p.segment)} title={p.label} data-active={active(p.segment)} className={menuButtonClass}>
+                      <p.icon aria-hidden />
                       <span>{p.label}</span>
                     </Link>
                   </li>

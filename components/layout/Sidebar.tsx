@@ -70,6 +70,7 @@ import {
   History,
   ArrowLeftRight,
   MonitorSmartphone,
+  Activity as ActivityIcon,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -115,6 +116,8 @@ import {
 } from "@/lib/api-collections-map";
 import { useDataSources, useEsIndices, useSqlSchemas, useMongoCollections } from "@/hooks/api/useDataSources";
 import { useCloudflareAccounts } from "@/hooks/api/useCloudflare";
+import { useAlerts } from "@/hooks/api/useAlerts";
+import { useSupportCases } from "@/hooks/api/useSupport";
 import {
   useApiCollections,
   useCreateApiCollection,
@@ -167,6 +170,12 @@ type NavItem = {
   icon: LucideIcon;
   /** Custom active test; defaults to `pathname.startsWith(href)`. */
   match?: (pathname: string) => boolean;
+  /**
+   * Names another NavGroup: inside an inline group this row drills into that group
+   * (Infrastructure → Kubernetes ›) instead of linking, and the named group is not
+   * listed again under "More".
+   */
+  drill?: string;
 };
 
 /**
@@ -269,6 +278,8 @@ const NAV_SECTIONS: NavGroup[] = [
         icon: Cloud,
         match: (p) => p === "/cloud" || p.startsWith("/cloud/"),
       },
+      // A cluster is infrastructure: Kubernetes drills into its own panel from here.
+      { href: "/kubernetes", label: "Kubernetes", icon: Boxes, drill: "Kubernetes" },
       // Cloudflare is appended here at render time, only when an account is
       // connected — see `useNavSections`.
     ],
@@ -278,10 +289,11 @@ const NAV_SECTIONS: NavGroup[] = [
     icon: Boxes,
     items: [
       { href: "/kubernetes", label: "Overview", icon: Boxes, match: (p) => p === "/kubernetes" },
-      { href: "/kubernetes/applications", label: "Applications", icon: AppWindow },
+      // Not "Applications"/"Infrastructure" — both are main sections already.
+      { href: "/kubernetes/applications", label: "Workloads", icon: AppWindow },
       {
         href: "/kubernetes/infrastructure",
-        label: "Infrastructure",
+        label: "Clusters",
         icon: Server,
         match: (p) =>
           p.startsWith("/kubernetes/infrastructure") || p.startsWith("/kubernetes/clusters") || p.startsWith("/kubernetes/compare"),
@@ -293,7 +305,7 @@ const NAV_SECTIONS: NavGroup[] = [
         icon: Layers,
         match: (p) => p.startsWith("/kubernetes/changes") || p.startsWith("/kubernetes/blueprints"),
       },
-      { href: "/kubernetes/search", label: "Search", icon: Search },
+      // Search is the `/` command bar on every Kubernetes page; /kubernetes/search still resolves.
     ],
   },
   {
@@ -317,6 +329,13 @@ const NAV_SECTIONS: NavGroup[] = [
     ],
   },
   {
+    // The workspace's merged stream — deploys, runs, alerts (was the overview's
+    // "Recent activity" card). A one-item section: a plain link under Platform.
+    title: "Activity",
+    icon: ActivityIcon,
+    items: [{ href: "/activity", label: "Activity", icon: ActivityIcon }],
+  },
+  {
     // Its own top-level entry: alerts are acted on, the Monitoring pages are read.
     // A one-item section renders as a plain link on the root list.
     title: "Alerts",
@@ -329,15 +348,20 @@ const NAV_SECTIONS: NavGroup[] = [
     icon: Shield,
     items: [
       // the section's only nav — app/security has no tab row of its own
+      // In the order of the work. Plans and Schedules are tabs on Runs (a plan is
+      // what a run executes, a schedule is a run on a timer); engine settings moved
+      // to /settings → Security.
       { href: "/security", label: "Overview", icon: HeartPulse, match: (p) => p === "/security" },
-      { href: "/security/targets", label: "Targets", icon: Crosshair },
-      { href: "/security/plans", label: "Plans", icon: ListChecks },
-      { href: "/security/runs", label: "Runs", icon: History },
-      { href: "/security/traffic", label: "Traffic", icon: ArrowLeftRight },
       { href: "/security/findings", label: "Findings", icon: ShieldAlert },
-      { href: "/security/schedules", label: "Schedules", icon: CalendarClock },
+      { href: "/security/targets", label: "Targets", icon: Crosshair },
+      {
+        href: "/security/runs",
+        label: "Runs",
+        icon: History,
+        match: (p) => ["/security/runs", "/security/plans", "/security/schedules"].some((r) => p === r || p.startsWith(`${r}/`)),
+      },
+      { href: "/security/traffic", label: "Traffic", icon: ArrowLeftRight },
       { href: "/security/gates", label: "Gates", icon: ShieldCheck },
-      { href: "/security/settings", label: "Settings", icon: Settings },
     ],
   },
   {
@@ -444,12 +468,44 @@ function activeGroupTitle(groups: NavGroup[], pathname: string): string | null {
   // pages stays on the root — unless the page is one object's (an app, a node),
   // whose own pages live in the drilled panel for that section.
   const entitySection = entityForPath(pathname)?.nav.section;
-  const drillable = groups.filter((g) => !g.inline || g.title === entitySection);
+  // A one-page section is a plain link on the root list — drilling would open a
+  // panel holding only that link.
+  const drillable = groups.filter(
+    (g) => g.title === entitySection || (!g.inline && g.items.length > 1),
+  );
   const group =
     drillable.find((g) => g.items.some((item) => isNavActive(pathname, item))) ??
     drillable.find((g) => g.owns?.(pathname));
   return group?.title ?? null;
 }
+
+/** A count on a nav row: what is waiting on somebody. */
+type NavCount = { label: string; tone: "error" | "warn" | "info"; noun: string };
+
+const COUNT_BG: Record<NavCount["tone"], string> = { error: "bg-error", warn: "bg-warn", info: "bg-info" };
+
+/**
+ * The count pill at the end of a row. On the collapsed rail it moves onto the
+ * icon's corner (kept inside the button, whose overflow is clipped).
+ */
+function NavBadge({ count }: { count: NavCount | null | undefined }) {
+  if (!count) return null;
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "ml-auto inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-semibold leading-none tabular-nums text-white",
+        "group-data-[state=collapsed]/sb:absolute group-data-[state=collapsed]/sb:top-0 group-data-[state=collapsed]/sb:right-0 group-data-[state=collapsed]/sb:h-3.5 group-data-[state=collapsed]/sb:min-w-3.5 group-data-[state=collapsed]/sb:text-[9px]",
+        COUNT_BG[count.tone],
+      )}
+    >
+      {count.label}
+    </span>
+  );
+}
+
+const countTitle = (label: string, count: NavCount | null | undefined) =>
+  count ? `${label}, ${count.label} ${count.noun}` : label;
 
 /**
  * A top-level item with children. There is no inline dropdown: the row drills
@@ -461,16 +517,18 @@ function NavGroupRow({
   pathname,
   collapsed,
   onOpen,
+  count,
 }: {
   group: NavGroup;
   pathname: string;
   collapsed: boolean;
   onOpen: (title: string) => void;
+  count?: NavCount | null;
 }) {
   if (collapsed) {
     return (
       <li className="relative">
-        <NavIconMenu group={group} pathname={pathname} />
+        <NavIconMenu group={group} pathname={pathname} count={count} />
       </li>
     );
   }
@@ -479,10 +537,17 @@ function NavGroupRow({
   const active = group.items.some((item) => isNavActive(pathname, item));
   return (
     <li className="relative">
-      <button type="button" onClick={() => onOpen(group.title)} data-active={active} className={menuButtonClass}>
+      <button
+        type="button"
+        onClick={() => onOpen(group.title)}
+        aria-label={count ? countTitle(group.title, count) : undefined}
+        data-active={active}
+        className={menuButtonClass}
+      >
         <Icon aria-hidden />
-        <span>{group.title}</span>
-        <ChevronRight aria-hidden className="ml-auto size-4 shrink-0 opacity-60" />
+        <span className="min-w-0 flex-1 truncate">{group.title}</span>
+        <NavBadge count={count} />
+        <ChevronRight aria-hidden className={cn("size-4 shrink-0 opacity-60", !count && "ml-auto")} />
       </button>
     </li>
   );
@@ -497,14 +562,16 @@ function NavDrillPanel({
   group,
   pathname,
   onBack,
+  countFor,
   children,
 }: {
   group: NavGroup;
   pathname: string;
   onBack: () => void;
+  countFor?: (href: string) => NavCount | null;
   children?: ReactNode;
 }) {
-  // icons belong to the main menu only; a drilled panel is text
+  // same rows as the main list's open groups: icon + label
   return (
     <>
       <div className="relative flex w-full min-w-0 flex-col p-2">
@@ -521,13 +588,23 @@ function NavDrillPanel({
           <span className="truncate text-sm font-medium text-foreground">{group.title}</span>
         </div>
         <ul className="flex w-full min-w-0 flex-col gap-px">
-          {group.items.map((item) => (
-            <li key={item.href} className="relative">
-              <Link href={item.href} data-active={isNavActive(pathname, item)} className={menuButtonClass}>
-                <span>{item.label}</span>
-              </Link>
-            </li>
-          ))}
+          {group.items.map((item) => {
+            const count = countFor?.(item.href);
+            return (
+              <li key={item.href} className="relative">
+                <Link
+                  href={item.href}
+                  title={countTitle(item.label, count)}
+                  data-active={isNavActive(pathname, item)}
+                  className={menuButtonClass}
+                >
+                  <item.icon aria-hidden />
+                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  <NavBadge count={count} />
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       </div>
       {children}
@@ -541,7 +618,7 @@ function NavDrillPanel({
  * trigger keeps its own open state (`data-popup-open`) separate from the routed
  * one, so "what I am pointing at" never gets confused with "where I am".
  */
-function NavIconMenu({ group, pathname }: { group: NavGroup; pathname: string }) {
+function NavIconMenu({ group, pathname, count }: { group: NavGroup; pathname: string; count?: NavCount | null }) {
   const Icon = group.icon;
   const active = group.items.some((item) => isNavActive(pathname, item));
   return (
@@ -550,14 +627,15 @@ function NavIconMenu({ group, pathname }: { group: NavGroup; pathname: string })
         render={
           <button
             type="button"
-            title={group.title}
-            aria-label={group.title}
+            title={countTitle(group.title, count)}
+            aria-label={countTitle(group.title, count)}
             data-active={active}
             className={menuButtonClass}
           />
         }
       >
         <Icon aria-hidden />
+        <NavBadge count={count} />
       </DropdownMenuTrigger>
       <DropdownMenuContent side="right" align="start" sideOffset={12} className="app-type w-56 p-1.5">
         <DropdownMenuLabel className="flex items-center gap-2 px-2 pb-1.5 text-xs font-medium text-muted-foreground">
@@ -647,7 +725,41 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
   // Gated nav (Cloudflare appears only when connected) — one array, both layouts.
   const navSections = useNavSections();
   const routeVisible = useRouteVisible();
+  // What is waiting on somebody, counted on the rows that hold it (was the
+  // topbar bell): firing alerts on Alerts; open cases and open incidents on
+  // Support and on its Cases / Incidents rows. The list routes carry no total,
+  // so past one page a count reads "99+".
+  const firing = useAlerts({ status: "active", limit: 100 });
+  const openTickets = useSupportCases({ open: true, type: "ticket", limit: 100 });
+  const openIncidents = useSupportCases({ open: true, type: "incident", limit: 100 });
+  const pageCount = (d: { items: unknown[]; nextCursor: string | null } | undefined, href: string) =>
+    d && routeVisible(href) ? { n: d.items.length, more: d.nextCursor != null || d.items.length >= 100 } : { n: 0, more: false };
+  const makeCount = (c: { n: number; more: boolean }, tone: NavCount["tone"], noun: string): NavCount | null =>
+    c.n > 0 ? { label: c.more ? "99+" : String(c.n), tone, noun } : null;
+  const alertsC = pageCount(firing.data, "/alerts");
+  const ticketsC = pageCount(openTickets.data, "/support/cases");
+  const incidentsC = pageCount(openIncidents.data, "/incidents");
+  const countFor = (href: string): NavCount | null =>
+    href === "/alerts"
+      ? makeCount(alertsC, "error", "firing")
+      : href === "/support/cases"
+        ? makeCount(ticketsC, "info", "open")
+        : href === "/incidents"
+          ? makeCount(incidentsC, "warn", "open")
+          : null;
+  // the Support row sums both; an open incident makes it a warning
+  const supportCount = makeCount(
+    { n: ticketsC.n + incidentsC.n, more: ticketsC.more || incidentsC.more },
+    incidentsC.n > 0 ? "warn" : "info",
+    "open",
+  );
+  const groupCount = (title: string) => (title === "Support" ? supportCount : null);
   const navGroups = useMemo(() => [...navSections, DATA_GROUP, API_GROUP], [navSections]);
+  // Groups reached from a row inside an inline group (Infrastructure → Kubernetes ›)
+  const drillTargets = useMemo(
+    () => new Set(navSections.flatMap((g) => g.items.flatMap((i) => (i.drill ? [i.drill] : [])))),
+    [navSections],
+  );
 
   // Drill-down: `drill` names the group the sidebar is showing, null = the root
   // list. It follows the route — landing on a page (from the tree, ⌘K or a link)
@@ -700,7 +812,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
     const pages: SearchEntry[] = [
       { id: "p-dashboard", group: "Pages", label: DASHBOARD_NAV.label, href: DASHBOARD_NAV.href, icon: DASHBOARD_NAV.icon },
       ...[...navSections, DATA_GROUP, API_GROUP].flatMap((g) =>
-        g.items.filter((item) => routeVisible(item.href)).map((item) => ({
+        g.items.filter((item) => !item.drill && routeVisible(item.href)).map((item) => ({
           id: `p-${g.title}-${item.href}`,
           group: "Pages",
           label: item.label,
@@ -1193,6 +1305,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                 group={{ ...drillGroup, items: drillGroup.items.filter((i) => routeVisible(i.href)) }}
                 pathname={pathname}
                 onBack={() => setDrill(null)}
+                countFor={countFor}
               >
                 {drillGroup === DATA_GROUP && connectionsSection}
                 {drillGroup === API_GROUP && collectionsSection}
@@ -1203,19 +1316,23 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
               <div className={cn(groupLabelClass, "group-data-[state=collapsed]/sb:hidden")}>Platform</div>
               <ul className="flex w-full min-w-0 flex-col gap-px">
                 {[DASHBOARD_NAV, ...navSections.filter((s) => s.items.length === 1).map((s) => s.items[0])].map(
-                  (item) => (
-                    <li key={item.href} className="relative">
-                      <Link
-                        href={item.href}
-                        title={item.label}
-                        data-active={isNavActive(pathname, item)}
-                        className={menuButtonClass}
-                      >
-                        <item.icon aria-hidden />
-                        <span>{item.label}</span>
-                      </Link>
-                    </li>
-                  ),
+                  (item) => {
+                    const count = countFor(item.href);
+                    return (
+                      <li key={item.href} className="relative">
+                        <Link
+                          href={item.href}
+                          title={countTitle(item.label, count)}
+                          data-active={isNavActive(pathname, item)}
+                          className={menuButtonClass}
+                        >
+                          <item.icon aria-hidden />
+                          <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                          <NavBadge count={count} />
+                        </Link>
+                      </li>
+                    );
+                  },
                 )}
               </ul>
 
@@ -1231,7 +1348,20 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                       {isCollapsed ? (
                         <NavGroupRow group={section} pathname={pathname} collapsed onOpen={setDrill} />
                       ) : (
-                        section.items.map((item) => (
+                        section.items.map((item) => {
+                          const sub = item.drill ? navSections.find((g) => g.title === item.drill) : undefined;
+                          if (sub) {
+                            return (
+                              <NavGroupRow
+                                key={item.href}
+                                group={{ ...sub, title: item.label, icon: item.icon }}
+                                pathname={pathname}
+                                collapsed={false}
+                                onOpen={() => setDrill(sub.title)}
+                              />
+                            );
+                          }
+                          return (
                           <li key={item.href} className="relative">
                             <Link
                               href={item.href}
@@ -1243,7 +1373,8 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                               <span>{item.label}</span>
                             </Link>
                           </li>
-                        ))
+                          );
+                        })
                       )}
                     </ul>
                   </div>
@@ -1253,7 +1384,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
               <div className={cn(groupLabelClass, "mt-2 group-data-[state=collapsed]/sb:hidden")}>More</div>
               <ul className="flex w-full min-w-0 flex-col gap-px">
                 {navSections
-                  .filter((s) => !s.inline && s.items.length > 1)
+                  .filter((s) => !s.inline && s.items.length > 1 && !drillTargets.has(s.title))
                   .map((section) => (
                     <NavGroupRow
                       key={section.title}
@@ -1261,6 +1392,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                       pathname={pathname}
                       collapsed={isCollapsed}
                       onOpen={setDrill}
+                      count={groupCount(section.title)}
                     />
                   ))}
                 {DATA_GROUP.items.some((i) => routeVisible(i.href)) && (

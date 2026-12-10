@@ -2,6 +2,7 @@
 
 // BURPSUITE Phase 7 — scans that start themselves. A schedule is a target, a
 // mode and a time; every fire goes through the same gates as a run started by hand.
+import { RunsTabs } from "@/components/security/RunsTabs";
 import { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -233,6 +234,7 @@ function Schedules() {
 
   return (
     <div className="p-3 sm:p-4 space-y-4">
+      <RunsTabs />
       <PageHeader
         title="Regular checks"
         description="Checks that start by themselves — weekly, nightly or every few hours. Each follows the same approval and limits as a check started by hand."

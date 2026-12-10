@@ -68,6 +68,7 @@ import { SigningKeyPanel } from "@/components/settings/SigningKeyPanel";
 import { RegistryPanel } from "@/components/settings/RegistryPanel";
 import { EgressPanel } from "@/components/settings/EgressPanel";
 import { BackupDestinationsPanel } from "@/components/settings/BackupDestinationsPanel";
+import { SecuritySettingsPanel } from "@/components/security/SecuritySettingsPanel";
 import { TelemetryLimitsPanel } from "@/components/telemetry/TelemetryLimitsPanel";
 import { ApiTokensPanel } from "./ApiTokensPanel";
 import { MembersPanel } from "./MembersPanel";
@@ -2203,6 +2204,8 @@ const TABS = [
   { id: "telemetry", label: "Telemetry", title: "Telemetry usage & limits", blurb: "Ingest against limits, retention, sampling, metric cardinality and drop rules." },
   // docs/BARE_HOST.md BK — the customer's own buckets that host backups go to
   { id: "backups", label: "Backups", title: "Backup destinations", blurb: "Buckets of yours that host database and file backups are written to." },
+  // BURPSUITE — security engines + whether a live check may reach production (was /security/settings)
+  { id: "security", label: "Security", title: "Security testing", blurb: "Which external engines run security checks, and whether a live check may reach production." },
   { id: "tokens", label: "API Tokens", title: "API tokens", blurb: "Scoped tokens for scripts, CI and telemetry shippers." },
   { id: "members", label: "Members", title: "Members", blurb: "Who can open this workspace, and with which role." },
   // docs/TEAMS.md — teams group members; Access decides which modules a team may use
@@ -2289,6 +2292,11 @@ export default function SettingsPage() {
       {view === "backups" && (
         <div className="flex-1 overflow-y-auto">
           <BackupDestinationsPanel />
+        </div>
+      )}
+      {view === "security" && (
+        <div className="flex-1 overflow-y-auto">
+          <SecuritySettingsPanel />
         </div>
       )}
       {view === "tokens" && (

@@ -278,7 +278,7 @@ The sidebar and the topbar are one L-shaped chrome. The page sits in its corner 
   <WorkspaceSwitcher />                  {/* [AB] acme ⌄ — workspaces + Manage workspace */}
   {entity && <> / <entity.nav.Crumb id={entity.id} /> </>}   {/* billing-api ⌄ — switch to a sibling */}
   <div className="flex flex-1 items-center justify-end gap-2">
-    <KillSwitchIndicator /> <NetworkStatus /> <Refresh /> <AttentionMenu /> <Assistant /> <AppLauncher />
+    <KillSwitchIndicator /> <NetworkStatus /> <Refresh /> <Assistant /> <AppLauncher />
   </div>
 </header>
 ```

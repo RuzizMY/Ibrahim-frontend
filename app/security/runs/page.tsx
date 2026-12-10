@@ -1,6 +1,7 @@
 "use client";
 
 // BURPSUITE Phase 3 — every security run of the workspace, newest first.
+import { RunsTabs } from "@/components/security/RunsTabs";
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -28,6 +29,7 @@ function Runs() {
 
   return (
     <div className="p-3 sm:p-4 space-y-4">
+      <RunsTabs />
       <PageHeader
         title="Check history"
         description="Every check that ran, what it looked at and what it found. Start a new one from a protected app."

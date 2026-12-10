@@ -11,7 +11,6 @@ import {
   Activity,
   AlertTriangle,
   CheckCircle2,
-  Clock,
   Gauge,
   LayoutDashboard,
   Loader2,
@@ -48,12 +47,10 @@ import { Button } from "@/components/ui/button";
 import { QueryState } from "@/components/api/QueryState";
 import {
   EdgeFade,
-  FilterChips,
   FocusRow,
   Frame,
   KpiTile,
   statusWashClass,
-  LiveIndicator,
   Meta,
   Panel,
   Pill,
@@ -404,8 +401,6 @@ function NoSeries({ children }: { children: React.ReactNode }) {
   );
 }
 
-type ActivityFilter = "all" | "deploy" | "run" | "alert";
-
 // ── page ────────────────────────────────────────────────────────────────────
 
 /**
@@ -419,7 +414,6 @@ function DefaultOverview() {
   // it reads and over what window. Everything else is a fixed workspace rollup.
   const [focusId, setFocusId] = useState<string | null>(null);
   const [range, setRange] = useState<ObserveRange>("6h");
-  const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
   const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
 
   // Overview endpoint sets Cache-Control: max-age=15 — poll to match.
@@ -618,51 +612,6 @@ function DefaultOverview() {
   const errorSeries = toErrorSeries(pick(ov, "errorSeries", "errorRate24h", "errors"));
   const clusterHealth = asText(pick(ov, "clusterHealth", "health", "status"), "—");
 
-  // ── activity feed ─────────────────────────────────────────────────────────
-  const activity = useMemo(() => {
-    const events: { id: string; at: string; kind: string; text: string; tone: Tone }[] = [];
-    for (const d of deployItems.slice(0, 12)) {
-      const bad = d.status === "failed" || d.status === "unhealthy" || d.status === "rolled_back";
-      events.push({
-        id: `dep-${d.id}`,
-        at: d.createdAt,
-        kind: "deploy",
-        text: `${d.environment} · ${d.version || d.commitSha.slice(0, 7)} · ${d.status}`,
-        tone: bad ? "bad" : d.status === "healthy" ? "good" : "default",
-      });
-    }
-    for (const r of runItems.slice(0, 12)) {
-      events.push({
-        id: `run-${r.id}`,
-        at: r.createdAt,
-        kind: "run",
-        text: `${r.workflowName ?? r.workflowId} · ${r.status}${
-          r.durationMs ? ` · ${duration(r.durationMs)}` : ""
-        }`,
-        tone: r.status === "error" ? "bad" : r.status === "success" ? "good" : "default",
-      });
-    }
-    for (const a of alertHistory.slice(0, 12)) {
-      events.push({
-        id: `alert-${a.id}`,
-        at: a.triggeredAt,
-        kind: "alert",
-        text: `${ruleMap.get(a.ruleId)?.name ?? a.ruleId} · ${a.severity}`,
-        tone: a.severity === "critical" ? "bad" : "warn",
-      });
-    }
-    return events
-      .filter((e) => !Number.isNaN(new Date(e.at).getTime()))
-      .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
-      .slice(0, 10);
-  }, [deployItems, runItems, alertHistory, ruleMap]);
-
-  const activityIcon: Record<string, LucideIcon> = {
-    deploy: Rocket,
-    run: WorkflowIcon,
-    alert: AlertTriangle,
-  };
-
   const appItems = appInstalls.data?.items ?? NONE;
   const appsInstalled = appItems.filter((a) => a.status === "installed").length;
   const appsFailed = appItems.filter((a) => a.status === "failed").length;
@@ -684,13 +633,6 @@ function DefaultOverview() {
     meta: `${c.priority} / ${c.status} / ${relTime(c.createdAt)}`,
     tone: c.sla.resolution === "breached" || c.priority === "P1" ? "bad" : c.sla.resolution === "at_risk" ? "warn" : "default",
   })) satisfies { id: string; label: string; meta: string; tone?: Tone }[];
-
-  const visibleActivity = activityFilter === "all" ? activity : activity.filter((e) => e.kind === activityFilter);
-  const activityCounts = {
-    deploy: activity.filter((e) => e.kind === "deploy").length,
-    run: activity.filter((e) => e.kind === "run").length,
-    alert: activity.filter((e) => e.kind === "alert").length,
-  };
 
   return (
     <div className="space-y-3 p-3 sm:p-4">
@@ -1165,62 +1107,6 @@ function DefaultOverview() {
             </QueryState>
           </div>
         </Section>
-      </div>
-
-      {/* One merged stream — deploys, runs and alerts in the order they happened. */}
-      <div className="surface-highlight overflow-hidden rounded-lg border border-border bg-card">
-        <div className="flex items-center justify-between gap-3 px-3 pt-3 text-[13px] sm:px-4">
-          <span className="flex items-center gap-2 font-medium text-foreground">
-            <Clock className="size-4 text-fg-subtle" /> Recent activity
-          </span>
-          <span className="tabular-nums text-[11px] text-fg-subtle">newest first</span>
-        </div>
-        <FilterChips<ActivityFilter>
-          className="mt-2"
-          value={activityFilter}
-          onChange={setActivityFilter}
-          options={[
-            { value: "all", label: "All", count: activity.length },
-            { value: "deploy", label: "Deploys", count: activityCounts.deploy },
-            { value: "run", label: "Runs", count: activityCounts.run },
-            { value: "alert", label: "Alerts", count: activityCounts.alert },
-          ]}
-          right={<LiveIndicator status={runningNow > 0 ? "deploy" : "ok"} />}
-        />
-        <div className="px-1.5 py-1.5 sm:px-2.5">
-          <QueryState
-            isLoading={deployments.isLoading && runs.isLoading && allAlerts.isLoading}
-            isEmpty={visibleActivity.length === 0}
-            emptyIcon={Clock}
-            emptyTitle="Nothing has happened yet"
-            emptyText="Deployments, runs and alerts will appear here as they occur."
-          >
-            <ul>
-              {visibleActivity.map((e) => {
-                const Icon = activityIcon[e.kind] ?? Gauge;
-                const [head, ...rest] = e.text.split(" · ");
-                return (
-                  <li
-                    key={e.id}
-                    className="flex h-[52px] animate-feed-in items-center gap-3 border-b border-border px-2.5 text-[13px] last:border-b-0"
-                  >
-                    <StatusPill status={TONE_STATUS[e.tone]} className="w-[74px] shrink-0 justify-center">
-                      {e.kind}
-                    </StatusPill>
-                    <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-2 truncate text-foreground">
-                        <Icon className="size-3.5 shrink-0 text-fg-subtle" />
-                        <span className="truncate">{head}</span>
-                      </p>
-                      <Meta parts={rest} className="block truncate" />
-                    </div>
-                    <span className="shrink-0 text-[11px] tabular-nums text-fg-subtle">{relTime(e.at)}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          </QueryState>
-        </div>
       </div>
     </div>
   );

@@ -80,12 +80,12 @@ const TABS: Tab[] = [
   },
   {
     href: "/kubernetes/applications",
-    label: "Applications",
+    label: "Workloads",
     match: (p) => p.startsWith("/kubernetes/applications"),
   },
   {
     href: "/kubernetes/infrastructure",
-    label: "Infrastructure",
+    label: "Clusters",
     match: (p) =>
       p.startsWith("/kubernetes/infrastructure") ||
       p.startsWith("/kubernetes/clusters") ||
@@ -458,14 +458,14 @@ function PaletteBody({
       {
         id: "unhealthy",
         label: "Show unhealthy applications",
-        hint: "Applications",
+        hint: "Workloads",
         icon: AppWindow,
         run: go("/kubernetes/applications?filter=attention"),
       },
       {
         id: "no-owner",
         label: "Show all workloads with no owner",
-        hint: "Applications",
+        hint: "Workloads",
         icon: AppWindow,
         run: go("/kubernetes/applications?filter=no-owner"),
       },

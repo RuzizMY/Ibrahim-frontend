@@ -334,7 +334,7 @@ export function WorkloadsView({
 
   return (
     <Frame
-      crumbs={[...crumbs, "Applications"]}
+      crumbs={[...crumbs, "Workloads"]}
       right={
         <div className="flex items-center gap-2">
           <Meta parts={[`${work.workloads.length} workloads`, namespace || "all team spaces", "live"]} />

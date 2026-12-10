@@ -55,7 +55,7 @@ function ApplicationsInner() {
         />
       ) : (
         <PickCluster
-          crumbs={[workspaceSlug, "kubernetes", "Applications"]}
+          crumbs={[workspaceSlug, "kubernetes", "Workloads"]}
           purpose="Applications are read live from a cluster's API server."
         />
       )}

@@ -7,7 +7,6 @@ import Image from "next/image";
 import { KillSwitchIndicator } from "@/components/remediation/KillSwitch";
 import { Button } from "@/components/ui/button";
 import { AppLauncher } from "@/components/layout/AppLauncher";
-import { AttentionMenu } from "@/components/layout/AttentionMenu";
 import { NetworkStatus } from "@/components/layout/NetworkStatus";
 import { entityForPath } from "@/components/layout/Sidebar";
 import { WorkspaceSwitcher } from "@/components/layout/sidebar-parts";
@@ -71,9 +70,6 @@ export function Topbar() {
         >
           <RotateCw className="size-4" />
         </Button>
-
-        {/* Needs attention — firing alerts, open incidents, open cases. */}
-        <AttentionMenu />
 
         {/* The assistant, docked in the corner. It carries the page it was opened
             from as its scope (see AssistantDock), so it is the same scoped
