@@ -4,13 +4,15 @@
 // wizard (components/telemetry/AddDataWizard.tsx).
 // Cloud spend lives at /cost; Kubernetes lives at /kubernetes.
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
 import { TeamFilter } from "@/components/teams/TeamFilter";
 import Link from "next/link";
-import { Cpu, HardDrive, MemoryStick, Plus, RefreshCw, Search, Server } from "lucide-react";
+import { Cpu, HardDrive, LayoutGrid, List, MemoryStick, Plus, RefreshCw, Search, Server } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 import { QueryState } from "@/components/api/QueryState";
@@ -82,6 +84,7 @@ function NodesTab() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [roleFilter, setRoleFilter] = useState("all");
+  const [layout, setLayout] = useServerLayout();
 
   const all = useMemo(() => nodesQuery.data?.items ?? [], [nodesQuery.data]);
 
@@ -158,7 +161,7 @@ function NodesTab() {
         <div className="flex flex-wrap items-center justify-between gap-3 px-3 pt-3 sm:px-4">
           <div className="flex min-w-0 items-center gap-3">
             <span className="flex items-center gap-2 text-[13px] font-medium text-foreground">
-              <Server className="size-4 text-fg-subtle" /> Nodes
+              <Server className="size-4 text-fg-subtle" /> Servers
             </span>
             <Meta
               parts={[
@@ -167,6 +170,7 @@ function NodesTab() {
             />
           </div>
           <div className="flex items-center gap-2">
+            <LayoutToggle value={layout} onChange={setLayout} />
             <Button
               variant="ghost"
               size="icon-sm"
@@ -244,11 +248,15 @@ function NodesTab() {
             }
             onRetry={() => nodesQuery.refetch()}
           >
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {items.map((node) => (
-                <NodeCard key={node.id} node={node} />
-              ))}
-            </div>
+            {layout === "list" ? (
+              <NodeList nodes={items} />
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {items.map((node) => (
+                  <NodeCard key={node.id} node={node} />
+                ))}
+              </div>
+            )}
           </QueryState>
         </div>
       </div>
@@ -264,6 +272,169 @@ function NodesTab() {
 
       <AddDataWizard open={addDataOpen} onOpenChange={setAddDataOpen} onCreateServer={() => setCreateOpen(true)} />
       <CreateServerWizard open={createOpen} onOpenChange={setCreateOpen} />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Cards ↔ list
+// ---------------------------------------------------------------------------
+
+type ServerLayout = "cards" | "list";
+const LAYOUT_KEY = "ibrahim.servers.layout";
+const layoutListeners = new Set<() => void>();
+
+/** The chosen layout, kept per browser. Read through an external store so the
+ *  server render (no localStorage) and the first client render agree. */
+function useServerLayout(): [ServerLayout, (v: ServerLayout) => void] {
+  const value = useSyncExternalStore(
+    (cb) => {
+      layoutListeners.add(cb);
+      return () => layoutListeners.delete(cb);
+    },
+    () => (localStorage.getItem(LAYOUT_KEY) === "list" ? "list" : "cards"),
+    () => "cards" as const,
+  );
+  const set = (v: ServerLayout) => {
+    localStorage.setItem(LAYOUT_KEY, v);
+    layoutListeners.forEach((cb) => cb());
+  };
+  return [value, set];
+}
+
+function LayoutToggle({ value, onChange }: { value: ServerLayout; onChange: (v: ServerLayout) => void }) {
+  const options = [
+    { v: "cards" as const, icon: LayoutGrid, label: "Show as cards" },
+    { v: "list" as const, icon: List, label: "Show as list" },
+  ];
+  return (
+    <div role="group" aria-label="Layout" className="flex items-center rounded-md border border-border bg-elev-2 p-0.5">
+      {options.map(({ v, icon: Icon, label }) => (
+        <button
+          key={v}
+          type="button"
+          aria-label={label}
+          aria-pressed={value === v}
+          title={label}
+          onClick={() => onChange(v)}
+          className={cn(
+            "flex size-6 items-center justify-center rounded-[5px] text-muted-foreground transition-colors hover:text-foreground",
+            value === v && "bg-elev-3 text-foreground shadow-xs",
+          )}
+        >
+          <Icon className="size-3.5" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Load per core — the one number that says "oversubscribed" rather than "busy". */
+function loadPerCoreOf(node: InfraNode): number | null {
+  const host = node.host;
+  return host?.loadAvg?.length && host.cpuCores ? host.loadAvg[0] / host.cpuCores : null;
+}
+
+function NodeList({ nodes }: { nodes: InfraNode[] }) {
+  const router = useRouter();
+  return (
+    <div className="overflow-x-auto rounded-lg border border-border">
+      <Table className="table-roomy">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Machine</TableHead>
+            <TableHead className="text-right">Load / core</TableHead>
+            <TableHead className="text-right">Containers</TableHead>
+            <TableHead>Agent</TableHead>
+            <TableHead>Last seen</TableHead>
+            <TableHead>Tags</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {nodes.map((node) => {
+            const st = nodeStatus(node.status);
+            const host = node.host;
+            const load = loadPerCoreOf(node);
+            const href = `/infrastructure/nodes/${node.id}`;
+            const platform = [host?.distro ?? host?.os, host?.arch].filter(Boolean).join(" · ");
+            const machine = [
+              host?.cpuCores ? `${host.cpuCores} vCPU` : null,
+              host?.memTotalMb ? `${Math.round(host.memTotalMb / 1024)} GB` : null,
+              host?.diskTotalGb ? `${Math.round(host.diskTotalGb)} GB disk` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ");
+            return (
+              <TableRow
+                key={node.id}
+                className="cursor-pointer"
+                onClick={() => router.push(href)}
+              >
+                <TableCell>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <StatusDot status={st} />
+                    <div className="min-w-0">
+                      <Link
+                        href={href}
+                        className="block truncate text-sm font-medium text-foreground hover:underline"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {node.name}
+                      </Link>
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        {platform || "platform not reported"}
+                      </p>
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <StatusPill status={st} className="w-[74px] justify-center">
+                    {node.status}
+                  </StatusPill>
+                </TableCell>
+                <TableCell className="tabular-nums text-muted-foreground">{machine || "—"}</TableCell>
+                <TableCell
+                  className={cn(
+                    "text-right tabular-nums",
+                    load == null ? "text-muted-foreground" : load >= 1 ? "text-error" : load >= 0.7 ? "text-warn" : "text-foreground",
+                  )}
+                >
+                  {load == null ? "—" : load.toFixed(2)}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {node.status === "offline" ? (
+                    <span className="text-muted-foreground">stale</span>
+                  ) : (
+                    <>
+                      {node.runningContainerCount}
+                      {node.containerCount > node.runningContainerCount && (
+                        <span className="text-muted-foreground">/{node.containerCount}</span>
+                      )}
+                    </>
+                  )}
+                </TableCell>
+                <TableCell className="tabular-nums text-muted-foreground">{node.agentVersion ?? "—"}</TableCell>
+                <TableCell className="tabular-nums text-muted-foreground">{relativeTime(node.lastSeenAt)}</TableCell>
+                <TableCell>
+                  <div className="flex flex-wrap gap-1">
+                    {node.roleTags.length === 0 ? (
+                      <span className="text-[11px] text-muted-foreground">—</span>
+                    ) : (
+                      node.roleTags.map((tag) => (
+                        <Pill key={tag} className="px-2 py-0 tabular-nums text-[11px]">
+                          {tag}
+                        </Pill>
+                      ))
+                    )}
+                  </div>
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
     </div>
   );
 }

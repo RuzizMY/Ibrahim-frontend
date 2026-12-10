@@ -9,12 +9,11 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
-import { Loader2, Rocket, ScrollText, TriangleAlert } from "lucide-react";
+import { Loader2, Rocket, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusPill, confirmEnvironmentAction } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
-import { ExplainWithAssistant } from "@/components/assistant/ExplainWithAssistant";
 import { OwnerChip } from "@/components/teams/OwnerChip";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { BranchPicker, DEFAULT_BRANCH, environmentForBranch, isGlob } from "@/components/apps/BranchPicker";
@@ -183,21 +182,6 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                 <OwnerChip resourceType="application" resourceId={app.id} />
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <ExplainWithAssistant
-                  scope={{ kind: "application", id: app.id, label: app.name }}
-                  seed={app.status === "failed" ? "Why did the last deploy fail?" : undefined}
-                  variant="ghost"
-                  iconOnly
-                />
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  title="Logs"
-                  aria-label="Logs"
-                  render={<Link href={`/apps/${app.id}/logs`} />}
-                >
-                  <ScrollText className="size-4" />
-                </Button>
                 {app.projectId && (
                   <BranchPicker
                     projectId={app.projectId}

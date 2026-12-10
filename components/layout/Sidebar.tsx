@@ -174,7 +174,19 @@ type NavItem = {
  * `owns` claims routes that are not items themselves (a connection's own page),
  * so landing on one still opens the group's drill view.
  */
-type NavGroup = { title: string; icon: LucideIcon; items: NavItem[]; owns?: (pathname: string) => boolean };
+type NavGroup = {
+  title: string;
+  icon: LucideIcon;
+  items: NavItem[];
+  owns?: (pathname: string) => boolean;
+  /**
+   * Render the group open on the root list (a heading and its pages) instead of a
+   * drill row. For short groups only — two to four pages — where a drill costs a
+   * click in and a click back to reach two links. Long groups and groups with a
+   * tree under them (Data Sources, API) stay drill rows.
+   */
+  inline?: boolean;
+};
 
 const DASHBOARD_NAV: NavItem = {
   href: "/",
@@ -217,6 +229,7 @@ const NAV_SECTIONS: NavGroup[] = [
   {
     title: "Applications",
     icon: Rocket,
+    inline: true,
     items: [
       {
         href: "/apps",
@@ -226,6 +239,17 @@ const NAV_SECTIONS: NavGroup[] = [
       },
       // docs/CI.md — build reliability, flakiness, queue time, runners and cost across every pipeline
       { href: "/ci", label: "CI health", icon: HeartPulse },
+      // K6_TESTING L0 — load tests run from a Docker host the workspace chooses.
+      // An app's own performance page reads them; this is the workspace list.
+      {
+        href: "/performance",
+        label: "Load testing",
+        icon: Gauge,
+        match: (p) => p === "/performance" || p.startsWith("/performance/"),
+      },
+      // docs/ANALYTICS.md — every application's real-user numbers side by side; each row
+      // opens that app's own Real users pages, which stay in its sidebar
+      { href: "/rum", label: "Real users", icon: MonitorSmartphone },
       // PLAN_13 S2 — "Deploy History" was a second entry for what My Apps already
       // is: the same feed lives there as the Activity tab, and deploy targets are
       // workspace furniture that moved to My Apps → Settings.
@@ -234,10 +258,9 @@ const NAV_SECTIONS: NavGroup[] = [
   {
     title: "Infrastructure",
     icon: Server,
+    inline: true,
     items: [
       { href: "/infrastructure", label: "Servers", icon: Server },
-      // Acts on the nodes above — policies, run log, kill-switch, maintenance
-      { href: "/remediation", label: "Auto-Fix Agents", icon: ShieldCheck },
       // Accounts · Resources · Topology · Cost all live behind this one route.
       // Explicit match — the default startsWith("/cloud") would also claim /cloudflare.
       {
@@ -276,6 +299,7 @@ const NAV_SECTIONS: NavGroup[] = [
   {
     title: "Monitoring",
     icon: Radio,
+    inline: true,
     items: [
       { href: "/observe", label: "Services", icon: Radio },
       // PLAN_7 T2/T3 — the platform's OWN telemetry. `/elasticsearch/discover`
@@ -290,20 +314,14 @@ const NAV_SECTIONS: NavGroup[] = [
       },
       // DATADOG_IMPLT_2 O7 — ibrahim-events: alerts, deploys, audit and the agent lifecycle
       { href: "/events", label: "Events", icon: CalendarClock },
-      // docs/ANALYTICS.md — every application's real-user numbers side by side; each row
-      // opens that app's own Real users pages, which stay in its sidebar
-      { href: "/rum", label: "Real users", icon: MonitorSmartphone },
-      { href: "/alerts", label: "Alerts", icon: Bell },
-      // K6_TESTING L0 — load tests run from a Docker host the workspace chooses
-      {
-        href: "/performance",
-        label: "Load testing",
-        icon: Gauge,
-        match: (p) => p === "/performance" || p.startsWith("/performance/"),
-      },
-      // DATADOG_IMPLT_2 O4 — support cases of type incident, opened by alert rules or by hand
-      { href: "/incidents", label: "Incidents", icon: Siren },
     ],
+  },
+  {
+    // Its own top-level entry: alerts are acted on, the Monitoring pages are read.
+    // A one-item section renders as a plain link on the root list.
+    title: "Alerts",
+    icon: Bell,
+    items: [{ href: "/alerts", label: "Alerts", icon: Bell }],
   },
   {
     // BURPSUITE Phase 3 — scoped, approved security testing: target → plan → run → finding
@@ -325,9 +343,12 @@ const NAV_SECTIONS: NavGroup[] = [
   {
     title: "Automation",
     icon: Workflow,
+    inline: true,
     items: [
       { href: "/workflows", label: "Workflows", icon: Workflow },
-      { href: "/state-machines", label: "State Machines", icon: GitFork },
+      { href: "/state-machines", label: "State machines", icon: GitFork },
+      // PLAN_2 P4 — self-healing policies, execution log, kill-switch, maintenance windows
+      { href: "/remediation", label: "Auto-Fix", icon: ShieldCheck },
     ],
   },
   {
@@ -338,6 +359,9 @@ const NAV_SECTIONS: NavGroup[] = [
       { href: "/support", label: "Overview", icon: LifeBuoy, match: (p) => p === "/support" },
       { href: "/support/inbox", label: "Inbox", icon: Inbox },
       { href: "/support/cases", label: "Cases", icon: Ticket },
+      // DATADOG_IMPLT_2 O4 — incidents ARE support cases (type incident, opened by an
+      // alert rule or by hand); /incidents is the case list with the type pinned.
+      { href: "/incidents", label: "Incidents", icon: Siren },
       { href: "/support/customers", label: "Customers", icon: Users },
       { href: "/support/sla", label: "SLA", icon: Timer },
       { href: "/support/channels", label: "Channels", icon: Share2 },
@@ -416,8 +440,14 @@ function isNavActive(pathname: string, item: NavItem): boolean {
 
 /** The group holding the current page, if any — the drill view the sidebar opens on. */
 function activeGroupTitle(groups: NavGroup[], pathname: string): string | null {
+  // An inline group is already open on the root list, so landing on one of its
+  // pages stays on the root — unless the page is one object's (an app, a node),
+  // whose own pages live in the drilled panel for that section.
+  const entitySection = entityForPath(pathname)?.nav.section;
+  const drillable = groups.filter((g) => !g.inline || g.title === entitySection);
   const group =
-    groups.find((g) => g.items.some((item) => isNavActive(pathname, item))) ?? groups.find((g) => g.owns?.(pathname));
+    drillable.find((g) => g.items.some((item) => isNavActive(pathname, item))) ??
+    drillable.find((g) => g.owns?.(pathname));
   return group?.title ?? null;
 }
 
@@ -1169,33 +1199,62 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
               </NavDrillPanel>
             ) : (
             <div className="relative flex w-full min-w-0 flex-col p-2">
+              {/* Platform: the dashboard and every one-page section, as plain links. */}
               <div className={cn(groupLabelClass, "group-data-[state=collapsed]/sb:hidden")}>Platform</div>
               <ul className="flex w-full min-w-0 flex-col gap-px">
-                <li className="relative">
-                  <Link
-                    href={DASHBOARD_NAV.href}
-                    title={DASHBOARD_NAV.label}
-                    data-active={isNavActive(pathname, DASHBOARD_NAV)}
-                    className={menuButtonClass}
-                  >
-                    <DASHBOARD_NAV.icon aria-hidden />
-                    <span>{DASHBOARD_NAV.label}</span>
-                  </Link>
-                </li>
-                {navSections.map((section) =>
-                  section.items.length === 1 ? (
-                    <li key={section.title} className="relative">
+                {[DASHBOARD_NAV, ...navSections.filter((s) => s.items.length === 1).map((s) => s.items[0])].map(
+                  (item) => (
+                    <li key={item.href} className="relative">
                       <Link
-                        href={section.items[0].href}
-                        title={section.items[0].label}
-                        data-active={isNavActive(pathname, section.items[0])}
+                        href={item.href}
+                        title={item.label}
+                        data-active={isNavActive(pathname, item)}
                         className={menuButtonClass}
                       >
-                        <section.icon aria-hidden />
-                        <span>{section.items[0].label}</span>
+                        <item.icon aria-hidden />
+                        <span>{item.label}</span>
                       </Link>
                     </li>
-                  ) : (
+                  ),
+                )}
+              </ul>
+
+              {/* Short groups stay open: a heading and its pages. On the rail, one flyout each. */}
+              {navSections
+                .filter((s) => s.inline && s.items.length > 1)
+                .map((section) => (
+                  <div key={section.title} className="mt-2 group-data-[state=collapsed]/sb:mt-0">
+                    <div className={cn(groupLabelClass, "group-data-[state=collapsed]/sb:hidden")}>
+                      {section.title}
+                    </div>
+                    <ul className="flex w-full min-w-0 flex-col gap-px">
+                      {isCollapsed ? (
+                        <NavGroupRow group={section} pathname={pathname} collapsed onOpen={setDrill} />
+                      ) : (
+                        section.items.map((item) => (
+                          <li key={item.href} className="relative">
+                            <Link
+                              href={item.href}
+                              title={item.label}
+                              data-active={isNavActive(pathname, item)}
+                              className={menuButtonClass}
+                            >
+                              <item.icon aria-hidden />
+                              <span>{item.label}</span>
+                            </Link>
+                          </li>
+                        ))
+                      )}
+                    </ul>
+                  </div>
+                ))}
+
+              {/* Long groups and the two trees drill into their own panel. */}
+              <div className={cn(groupLabelClass, "mt-2 group-data-[state=collapsed]/sb:hidden")}>More</div>
+              <ul className="flex w-full min-w-0 flex-col gap-px">
+                {navSections
+                  .filter((s) => !s.inline && s.items.length > 1)
+                  .map((section) => (
                     <NavGroupRow
                       key={section.title}
                       group={section}
@@ -1203,8 +1262,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
                       collapsed={isCollapsed}
                       onOpen={setDrill}
                     />
-                  ),
-                )}
+                  ))}
                 {DATA_GROUP.items.some((i) => routeVisible(i.href)) && (
                   <NavGroupRow group={DATA_GROUP} pathname={pathname} collapsed={isCollapsed} onOpen={setDrill} />
                 )}

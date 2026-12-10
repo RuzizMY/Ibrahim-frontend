@@ -5,6 +5,7 @@
 // do: act on the host, read what it says, or change how it is set up.
 
 import {
+  Activity,
   Archive,
   FolderTree,
   Cpu,
@@ -59,6 +60,7 @@ const GROUPS: EntityNavGroup[] = [
     label: "Observe",
     icon: Telescope,
     pages: [
+      { segment: "metrics", label: "Metrics", icon: Activity },
       { segment: "logs", label: "Logs", icon: ScrollText },
       { segment: "collectors", label: "Collectors", icon: Radio },
     ],

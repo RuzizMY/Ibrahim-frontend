@@ -212,6 +212,7 @@ function formatValue(value: number, unit: "percent" | "kbps"): string {
 /** The node's views, in the order the sidebar lists them (components/infra/NodeNav.tsx). */
 export const NODE_VIEWS = [
   "overview",
+  "metrics",
   "commands",
   "files",
   "terminal",
@@ -237,6 +238,7 @@ export function NodeDetail({ node, view }: { node: InfraNode; view?: NodeView })
     <Tabs {...(view ? { value: view } : { defaultValue: "overview" })}>
       <TabsList className={view ? "hidden" : undefined}>
         <TabsTrigger value="overview">Overview</TabsTrigger>
+        <TabsTrigger value="metrics">Metrics</TabsTrigger>
         <TabsTrigger value="commands">Commands</TabsTrigger>
         <TabsTrigger value="files">Files</TabsTrigger>
         <TabsTrigger value="terminal">Terminal</TabsTrigger>
@@ -253,7 +255,15 @@ export function NodeDetail({ node, view }: { node: InfraNode; view?: NodeView })
       </TabsList>
 
       <TabsContent value="overview" className="space-y-3 pt-3">
-        <NodeOverview node={node} />
+        {/* what the machine is, then how it is reached */}
+        <ServerOverviewPanel node={node} />
+        <ServerConnectionPanel node={node} />
+      </TabsContent>
+
+      {/* how busy it is: the four series over time, then capacity, containers and
+          processes from the latest heartbeat — one page, so Overview stays short */}
+      <TabsContent value="metrics" className="space-y-3 pt-3">
+        <NodeMetrics node={node} />
       </TabsContent>
 
       <TabsContent value="commands" className="space-y-3 pt-3">
@@ -340,7 +350,7 @@ function markerStatus(kind: string): Status {
   return "info";
 }
 
-function NodeOverview({ node }: { node: InfraNode }) {
+function NodeMetrics({ node }: { node: InfraNode }) {
   const [range, setRange] = useState<InfraRange>("1h");
   // O7 — the lifecycle events inside the same window, drawn on every chart so a gap or a
   // spike can be read against "the agent dropped" or "the host rebooted"
@@ -361,14 +371,6 @@ function NodeOverview({ node }: { node: InfraNode }) {
 
   return (
     <>
-      {/* what the machine is, then how it is reached — before how busy it is */}
-      <ServerOverviewPanel node={node} />
-      <ServerConnectionPanel node={node} />
-
-      {/* consumption against capacity, from the latest sample — above the charts so
-          "can it take more" is answered before the four shapes over time */}
-      <NodeWorkload node={node} />
-
       <Frame
         crumbs={[node.name, `Metrics · ${range}`]}
         right={
@@ -391,7 +393,7 @@ function NodeOverview({ node }: { node: InfraNode }) {
           host under general load.
         </p>
 
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 md:grid-cols-2">
           {SERIES.map((series) => (
             <MetricChart key={series.key} nodeId={node.id} range={range} series={series} markers={markers} />
           ))}
@@ -409,6 +411,9 @@ function NodeOverview({ node }: { node: InfraNode }) {
           </div>
         )}
       </Frame>
+
+      {/* consumption against capacity from the latest sample, then what is using it */}
+      <NodeWorkload node={node} />
     </>
   );
 }
