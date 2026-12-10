@@ -146,25 +146,30 @@ Add `--color-brand: var(--brand);` and `--color-brand-foreground: var(--brand-fo
 
 **Keep** the `--chart-1..8` categorical palette and `--method-*` verb colours. Both are validated as a set (CVD order, AA on white). The references draw charts in grayscale `--chart-1..5`; that works for a template and fails for an ops tool that overlays eight series.
 
-### 1.3 Sidebar tokens (Tempo, both themes)
+### 1.3 Chrome tokens (sidebar + topbar, both themes)
 
-Tempo sets these as inline CSS variables on the sidebar provider, so the sidebar is dark even when the page is light:
+The sidebar and the topbar are **one chrome**: the same deep navy, `#080D2A`, in light and dark mode. The page is a panel set into it (§3.3). This replaced Tempo's zinc-900 sidebar on 2026-12-10; there are no `zinc-*` classes inside the rail.
 
 ```css
-/* apply on :root AND .dark — the sidebar does not follow the theme */
---sidebar: oklch(0.21 0.006 285.885);                 /* zinc-900 #18181B */
---sidebar-foreground: oklch(0.967 0.001 286.375);     /* zinc-100 */
---sidebar-border: color-mix(in oklab, oklch(0.37 0.013 285.805) 60%, transparent); /* zinc-700 @60% */
---sidebar-accent: oklch(0.274 0.006 286.033);         /* zinc-800 — hover/active row */
---sidebar-accent-foreground: oklch(0.967 0.001 286.375);
---sidebar-primary: oklch(0.967 0.001 286.375);
---sidebar-primary-foreground: oklch(0.21 0.006 285.885);
---sidebar-ring: oklch(0.552 0.016 285.938);           /* zinc-500 */
+/* :root only — the chrome does not follow the theme, so .dark does not override these */
+--sidebar: #080d2a;                                        /* chrome surface */
+--sidebar-foreground: oklch(0.985 0 0);
+--sidebar-border: oklch(1 0 0 / 0.1);
+--sidebar-accent: color-mix(in oklab, #080d2a, white 11%); /* hover / active row, search field */
+--sidebar-accent-foreground: oklch(0.985 0 0);
+--sidebar-primary: oklch(0.922 0 0);
+--sidebar-primary-foreground: #080d2a;
+--sidebar-ring: oklch(0.6 0.05 270);
 ```
 
-In dark mode the page is `#0A0A0A` and the sidebar is `#18181B`. The sidebar reads one step *raised*, which is the intended look.
+Raised surfaces in the chrome are the navy mixed toward white, never a neutral grey, so they keep its hue. Muted text there carries the same slight blue (`oklch(0.76 0.02 270)`).
 
-*Lucent alternative* (not chosen, recorded for reference): a light, translucent sidebar, `--sidebar: color-mix(sidebar 60%, transparent)` with the active row tinted by the brand: `--sidebar-accent: color-mix(primary 5%, transparent)` and `--sidebar-accent-foreground: var(--primary)`.
+`.app-rail` (sidebar) and `.app-chrome` (topbar) share one rule in `globals.css` that re-points the generic tokens (`--background`, `--foreground`, `--accent`, `--muted-foreground`, `--border`, `--border-strong`, the status inks …) onto this palette. Anything rendered inside either reads ordinary classes (`bg-accent`, `text-muted-foreground`, `border-border-strong`) and comes out right in both themes. Never hardcode a grey there. Menus and flyouts portal out and keep the page theme.
+
+| | Chrome | Page (`main`) |
+|---|---|---|
+| Light | `#080D2A` | white |
+| Dark | `#080D2A` | `oklch(0.145 0 0)` (neutral near-black) |
 
 ### 1.4 Delete when migrating
 
@@ -217,23 +222,22 @@ Drop `.rail-label` (13px), `.rail-section` (11.5px) and `.rail-tag`. The sidebar
 
 ```
 ┌──────────────┬──────────────────────────────────────────────────────────┐
-│ ▣ Ibrahim  ⌄ │ Overview / Delivery          [🔍 Search…  ⌘K]  ◉◉◉+7  Invite │ ← 50px, sticky, bg-background
-│              ├──────────────────────────────────────────────────────────┤
-│ Workspace    │                                                          │
-│ ▸ Overview   │   ┌──────── max-w-7xl, @container, gap-5 ────────┐       │
-│   Apps       │   │ Page title                       [actions]  │       │
-│   Infra      │   │ ┌KPI─┬KPI─┬KPI─┬KPI─┐  (Tempo joined strip)  │       │
-│              │   │ └────┴────┴────┴────┘                       │       │
-│ Services     │   │ ┌Frame tray ─────────┐ ┌Frame tray ───┐      │       │
-│ ● api   ok   │   │ │ ┌panel──────────┐ │ │ ┌panel─────┐ │      │       │
-│ ● db  degr.  │   │ │ └───────────────┘ │ │ └──────────┘ │      │       │
-│              │   │ └───────────────────┘ └──────────────┘      │       │
-│ ─────────────│   └─────────────────────────────────────────────┘       │
-│ Settings     │                                                          │
+│ ▣ Ibrahim    │                                   ⟳  🔔  ◉  ▦            │ ← 50px, chrome, no breadcrumb
+│              ╭──────────────────────────────────────────────────────────┤
+│ Workspace    │  Page title                                 [actions]    │
+│ ▸ Overview   │  One muted sentence.                                     │
+│   Apps       │  ┌KPI─┬KPI─┬KPI─┬KPI─┐  (Tempo joined strip)             │
+│   Infra      │  └────┴────┴────┴────┘                                   │
+│              │  ┌Frame tray ─────────┐ ┌Frame tray ───┐                 │
+│ Services     │  │ ┌panel──────────┐ │ │ ┌panel─────┐ │                 │
+│ ● api   ok   │  │ └───────────────┘ │ │ └──────────┘ │                 │
+│              │  └───────────────────┘ └──────────────┘                 │
 │ (TO) user  ⌄ │                                                          │
 └──────────────┴──────────────────────────────────────────────────────────┘
- 250px zinc-900   bg-background (white / #0A0A0A)
+ 250px chrome     main: bg-background, hairline top + left, rounded top-left
 ```
+
+The sidebar and the topbar are one L-shaped chrome. The page sits in its corner as a panel.
 
 ### 3.1 Sidebar (`components/layout/Sidebar.tsx`)
 
@@ -255,32 +259,34 @@ Drop `.rail-label` (13px), `.rail-section` (11.5px) and `.rail-tag`. The sidebar
 ### 3.2 Header (`components/layout/Topbar.tsx`)
 
 ```tsx
-<header className="sticky top-0 z-20 flex h-[50px] shrink-0 items-center gap-2 border-b border-border bg-background px-4.5">
-  <SidebarTrigger className="-ml-1" />
-  <Breadcrumb />                         {/* text-sm; current page text-foreground, parents text-muted-foreground */}
-  <div className="ml-auto flex items-center gap-2">
-    <SearchButton />                     {/* h-8 w-full sm:min-w-56 lg:w-64, rounded-lg border, text-muted-foreground, <Kbd>⌘K</Kbd> ml-auto */}
-    <AvatarGroup />                      {/* -space-x-2, ring-2 ring-background, size-7, "+N" overflow chip */}
-    <Button size="sm" variant="outline">Invite</Button>
+<header className="app-chrome app-type z-20 flex h-[50px] shrink-0 items-center justify-between gap-2 px-3 sm:px-4.5">
+  <MobileMenuButton />                   {/* md:hidden */}
+  <div className="flex flex-1 items-center justify-end gap-2">
+    <KillSwitchIndicator /> <NetworkStatus /> <Refresh /> <AttentionMenu /> <Assistant /> <AppLauncher />
   </div>
 </header>
 ```
 
-Tempo has no header border and Lucent has `border-b`. Keep the **border**: Ibrahim pages scroll long tables under the header.
+- Same surface and tokens as the sidebar (`.app-chrome`), no border of its own. The page's top hairline is the divider.
+- **No breadcrumb.** The sidebar marks where you are and the page `h1` names it. Saying it a third time in the header, a fourth in an eyebrow and a fifth on each tray was the noise this removed. See CLAUDE.md → "Say where you are once".
+- It is not `sticky`: it sits outside the scrolling `main`, so it never moves.
 
 ### 3.3 Main area
 
 ```tsx
-<main className="relative flex w-full flex-1 flex-col bg-background">
-  <div className="flex flex-1 flex-col gap-4 p-4 lg:p-6">
-    <div className="@container mx-auto flex w-full max-w-7xl flex-col gap-5">…</div>
+<div className="flex h-screen w-full overflow-hidden bg-sidebar">     {/* the chrome shows through the corner */}
+  <Sidebar />
+  <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+    <Topbar />
+    <main className="flex min-h-0 flex-1 flex-col overflow-y-auto border-t border-border bg-background md:rounded-tl-xl md:border-l">
+      {children}
+    </main>
   </div>
-</main>
+</div>
 ```
 
-- Remove `.app-frame` (the floating rounded card on the canvas). The sidebar's contrast now does that job.
-- This **replaces** the CLAUDE.md "Adding a new page" step 4 wrapper (`p-6 space-y-6`). Update CLAUDE.md when this lands.
-- Full-bleed tools (log explorer, React Flow canvases, Monaco consoles) skip `max-w-7xl` and use `h-[calc(100svh-50px)]`.
+- `main` is the only surface on `bg-background`. Its top-left corner is rounded (`rounded-tl-xl`) where the two bars meet; below `md` there is no sidebar, so no corner and no left hairline.
+- Pages are full width: `@container w-full space-y-5 p-3 sm:p-4`. No `max-w-*` on a page root (forms included). Full-bleed tools use `flex h-full flex-col overflow-hidden`.
 
 ### 3.4 Page header
 

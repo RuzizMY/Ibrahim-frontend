@@ -1,27 +1,24 @@
 "use client";
 
-import { Fragment } from "react";
-import { ChevronRight, Menu, RotateCw } from "lucide-react";
+import { Menu, RotateCw } from "lucide-react";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
 import { KillSwitchIndicator } from "@/components/remediation/KillSwitch";
 import { Button } from "@/components/ui/button";
 import { AppLauncher } from "@/components/layout/AppLauncher";
 import { AttentionMenu } from "@/components/layout/AttentionMenu";
 import { NetworkStatus } from "@/components/layout/NetworkStatus";
-import { navCrumbs } from "@/components/layout/Sidebar";
 import { useLayoutStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 export function Topbar() {
-  const pathname = usePathname();
-  const crumbs = navCrumbs(pathname);
   const assistantOpen = useLayoutStore((s) => s.isAssistantDockOpen);
   const toggleAssistant = useLayoutStore((s) => s.toggleAssistantDock);
   const setMobileNavOpen = useLayoutStore((s) => s.setMobileNavOpen);
 
+  // One chrome with the sidebar: same surface, same tokens (`.app-chrome`), and no
+  // breadcrumb — the sidebar marks where you are and the page's title says it.
   return (
-    <header className="app-type sticky top-0 z-20 flex h-[50px] shrink-0 items-center justify-between gap-2 bg-background px-3 sm:gap-3 sm:px-4.5">
+    <header className="app-chrome app-type z-20 flex h-[50px] shrink-0 items-center justify-between gap-2 px-3 sm:gap-3 sm:px-4.5">
       <div className="flex min-w-0 items-center gap-2 sm:gap-4 md:flex-1">
         <Button
           variant="ghost"
@@ -33,17 +30,6 @@ export function Topbar() {
         >
           <Menu className="size-5" />
         </Button>
-        {/* Where you are, named the way the sidebar names it. */}
-        {crumbs.length > 0 && (
-          <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1.5 text-sm sm:flex">
-            {crumbs.map((c, i) => (
-              <Fragment key={i}>
-                {i > 0 && <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />}
-                <span className={cn("truncate", i === crumbs.length - 1 ? "font-medium text-foreground" : "text-muted-foreground")}>{c}</span>
-              </Fragment>
-            ))}
-          </nav>
-        )}
       </div>
 
       <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2">

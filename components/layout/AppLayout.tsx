@@ -104,7 +104,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   if (!isAuthenticated) return null;
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-background text-foreground">
+    <div className="flex h-screen w-full overflow-hidden bg-sidebar text-foreground">
       {/* Left Panel — the dark sidebar from `md` up; below it the sidebar is a
           drawer opened from the topbar, since 250px is most of a phone. */}
       <div className="hidden md:flex">
@@ -126,11 +126,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Center Panel — flush on the page background; the dark sidebar beside it
-          is what separates nav from content (STYLING.md §3.3). */}
+      {/* Center Panel — the topbar continues the sidebar as one chrome, and the
+          page is a panel set into it: its own surface, a hairline, and a rounded
+          top-left corner where the two bars meet (STYLING.md §3.3). */}
       <div className="flex flex-1 min-w-0 flex-col overflow-hidden">
         <Topbar />
-        <main className="flex flex-1 min-h-0 flex-col overflow-y-auto">
+        <main className="flex flex-1 min-h-0 flex-col overflow-y-auto border-t border-border bg-background md:rounded-tl-xl md:border-l">
           {/* docs/TEAMS.md §6.5 — a page whose module this member may not use says so, once */}
           {restrictedModule ? <ModuleRestricted module={restrictedModule} className="m-4" /> : children}
         </main>

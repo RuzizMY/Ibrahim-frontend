@@ -138,16 +138,18 @@
     --chart-8: #eb6834;
     --radius: 0.625rem;
     --chrome: oklch(1 0 0);
-    /* The sidebar is dark zinc in BOTH themes (Tempo); .app-rail re-points the
-       generic tokens it reads onto these. */
-    --sidebar: oklch(0.21 0.006 285.885);
-    --sidebar-foreground: oklch(0.967 0.001 286.375);
-    --sidebar-primary: oklch(0.967 0.001 286.375);
-    --sidebar-primary-foreground: oklch(0.21 0.006 285.885);
-    --sidebar-accent: oklch(0.274 0.006 286.033);
-    --sidebar-accent-foreground: oklch(0.967 0.001 286.375);
-    --sidebar-border: color-mix(in oklab, oklch(0.37 0.013 285.805) 60%, transparent);
-    --sidebar-ring: oklch(0.552 0.016 285.938);
+    /* The chrome (sidebar + topbar) is the same deep navy (#080D2A) in BOTH
+       themes; the page is a panel set into it. Rows and hairlines are that navy
+       mixed toward white, so they keep its hue instead of going grey.
+       .app-rail / .app-chrome re-point the generic tokens onto these. */
+    --sidebar: #080d2a;
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.922 0 0);
+    --sidebar-primary-foreground: #080d2a;
+    --sidebar-accent: color-mix(in oklab, #080d2a, white 11%);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 0.1);
+    --sidebar-ring: oklch(0.6 0.05 270);
 }
 
 .dark {
@@ -200,16 +202,6 @@
     --method-head: #2DD4BF;
     --method-options: #F472B6;
     --brand-2: oklch(0.707 0.165 254.624);
-    /* Dark mode: the sidebar sits on the same surface as the main container,
-       separated by its hairline only. Light mode keeps the dark zinc rail. */
-    --sidebar: oklch(0.145 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.922 0 0);
-    --sidebar-primary-foreground: oklch(0.205 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 0.1);
-    --sidebar-ring: oklch(0.556 0 0);
 }
 
 @layer components {
@@ -252,28 +244,29 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* ── The sidebar ───────────────────────────────────────────────────────────
-     Dark zinc in BOTH themes (STYLING.md §1.3). Everything inside it reads the
+  /* ── The chrome: sidebar + topbar ──────────────────────────────────────────
+     One surface, the same deep navy (#080D2A) in BOTH themes, with the page set
+     into it as a panel. Everything inside reads the
      generic tokens (foreground, accent, elev-3, border …), so they are re-pointed
      here onto the sidebar palette rather than threading `sidebar-*` classes
-     through 1800 lines of tree. Flyouts portal out of it and keep the page theme. */
-  .app-rail {
+     through 1800 lines of tree. Flyouts and menus portal out and keep the page theme. */
+  .app-rail,
+  .app-chrome {
     color-scheme: dark;
     background-color: var(--sidebar);
-    border-right: 1px solid var(--sidebar-border);
     --background: var(--sidebar);
     --foreground: var(--sidebar-foreground);
     --card: var(--sidebar-accent);
     --card-foreground: var(--sidebar-foreground);
     --muted: var(--sidebar-accent);
-    --muted-foreground: oklch(0.705 0.015 286.067);
-    --fg-subtle: oklch(0.705 0.015 286.067);
+    --muted-foreground: oklch(0.76 0.02 270);
+    --fg-subtle: oklch(0.66 0.025 270);
     --accent: var(--sidebar-accent);
     --accent-foreground: var(--sidebar-accent-foreground);
     --elev-2: var(--sidebar-accent);
     --elev-3: var(--sidebar-accent);
     --border: var(--sidebar-border);
-    --border-strong: oklch(0.37 0.013 285.805);
+    --border-strong: oklch(1 0 0 / 0.16);
     --input: oklch(1 0 0 / 0.15);
     --primary: var(--sidebar-primary);
     --primary-foreground: var(--sidebar-primary-foreground);
@@ -294,14 +287,6 @@
     --method-head: #2DD4BF;
     --method-options: #F472B6;
     color: var(--foreground);
-  }
-
-  /* Dark mode: the rail shares the page surface, so its text and hover hairline
-     follow the page's neutral values instead of the zinc-tinted ones. */
-  .dark .app-rail {
-    --muted-foreground: oklch(0.708 0 0);
-    --fg-subtle: oklch(0.6 0 0);
-    --border-strong: oklch(1 0 0 / 0.16);
   }
 }
 

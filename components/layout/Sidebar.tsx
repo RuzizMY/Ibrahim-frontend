@@ -411,31 +411,6 @@ function isNavActive(pathname: string, item: NavItem): boolean {
   return item.match ? item.match(pathname) : pathname.startsWith(item.href);
 }
 
-/**
- * The topbar breadcrumb — section, then page — read off the same nav arrays the
- * sidebar renders, so a page is named the same in both places. The longest
- * matching href wins (`/support/cases` over `/support`).
- */
-export function navCrumbs(pathname: string): string[] {
-  if (DASHBOARD_NAV.match?.(pathname)) return [DASHBOARD_NAV.label];
-  const groups: NavGroup[] = [
-    ...NAV_SECTIONS.map((g) => (g.title === "Infrastructure" ? { ...g, items: [...g.items, CLOUDFLARE_NAV] } : g)),
-    DATA_GROUP,
-    API_GROUP,
-    { title: "", icon: Settings, items: [SETTINGS_NAV] },
-  ];
-  let best: { group: string; label: string; len: number } | null = null;
-  for (const g of groups) {
-    for (const item of g.items) {
-      if (isNavActive(pathname, item) && (!best || item.href.length > best.len)) {
-        best = { group: g.title, label: item.label, len: item.href.length };
-      }
-    }
-  }
-  if (!best) return [];
-  return best.group ? [best.group, best.label] : [best.label];
-}
-
 /** The group holding the current page, if any — the drill view the sidebar opens on. */
 function activeGroupTitle(groups: NavGroup[], pathname: string): string | null {
   const group =
