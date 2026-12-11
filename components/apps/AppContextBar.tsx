@@ -2,20 +2,17 @@
 
 // docs/APPS.md "one shared context" — environment / live version / time range for
 // every application view. It lives in the TOPBAR, after the app switcher
-// (`workspace / app ● running / Staging ⌄ / ● 6384752 / Last 15 minutes ⌄`), not
+// (`workspace / app ● running / Staging · develop ⌄ / Last 15 minutes ⌄`), not
 // as a second breadcrumb on each page: one place says which app, which
-// environment and which window you are looking at. Picking an environment or a
+// environment (and the branch it deploys from) and which window you are looking at. Picking an environment or a
 // range here is what every panel and every link out of the app reads
 // (lib/app-context.ts), so nobody re-picks production on each page.
 
 import { useEffect } from "react";
-import { StatusDot } from "@/components/ops";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useApplication, useApplicationDeployments } from "@/hooks/api/useApplications";
+import { useApplication } from "@/hooks/api/useApplications";
 import { CONTEXT_RANGES, seedScopeFromUrl, useAppContextStore, useAppScope } from "@/lib/app-context";
-import type { MetricRange } from "@/lib/api/endpoints/applications";
-import { liveByEnvironment } from "@/lib/app-live";
-import { relativeTime } from "@/lib/infra-format";
+import type { AppEnvironment, MetricRange } from "@/lib/api/endpoints/applications";
 import { cn } from "@/lib/utils";
 
 /** Seeds the scope from `?env=&range=` on an app page; draws nothing. */
@@ -35,10 +32,23 @@ function Sep({ className }: { className?: string }) {
   );
 }
 
-/** The topbar segments after the app switcher: environment, live version, range. */
+function envLabel(env: AppEnvironment) {
+  return env.branchPattern ? `${env.name} · ${env.branchPattern}` : env.name;
+}
+
+/** An environment as the crumb names it: its name, then the branch it deploys from. */
+function EnvLabel({ env }: { env: AppEnvironment }) {
+  return (
+    <span className="truncate">
+      {env.name}
+      {env.branchPattern && <span className="font-normal text-muted-foreground"> · {env.branchPattern}</span>}
+    </span>
+  );
+}
+
+/** The topbar segments after the app switcher: environment (with its branch), range. */
 export function AppScopeCrumb({ appId }: { appId: string }) {
   const app = useApplication(appId).data;
-  const deployments = useApplicationDeployments(appId, 25);
   const scope = useAppScope(appId);
   const setEnvironment = useAppContextStore((s) => s.setEnvironment);
   const setRange = useAppContextStore((s) => s.setRange);
@@ -48,9 +58,6 @@ export function AppScopeCrumb({ appId }: { appId: string }) {
   const envs = app.environments ?? [];
   const env =
     envs.find((e) => e.id === scope.environmentId) ?? envs.find((e) => e.slot === "production") ?? envs[0] ?? null;
-  const live = env ? liveByEnvironment(deployments.data?.items ?? []).get(env.slot) : undefined;
-  const refreshed =
-    deployments.dataUpdatedAt > 0 ? `refreshed ${relativeTime(new Date(deployments.dataUpdatedAt).toISOString())}` : "";
 
   return (
     <>
@@ -58,28 +65,22 @@ export function AppScopeCrumb({ appId }: { appId: string }) {
         <>
           <Sep className="hidden sm:inline" />
           <Select value={env.id} onValueChange={(v) => setEnvironment(appId, v ?? undefined)}>
-            <SelectTrigger className={cn(crumbTrigger, "hidden sm:flex")} aria-label="Environment">
-              <SelectValue />
+            <SelectTrigger
+              className={cn(crumbTrigger, "hidden min-w-20 max-w-[22rem] sm:flex")}
+              aria-label="Environment"
+              title={envLabel(env)}
+            >
+              <SelectValue>{() => <EnvLabel env={env} />}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               {envs.map((e) => (
                 <SelectItem key={e.id} value={e.id}>
-                  {e.name}
+                  <EnvLabel env={e} />
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
 
-          <Sep className="hidden lg:inline" />
-          <span
-            className="hidden max-w-36 items-center gap-1.5 px-1 text-sm tabular-nums lg:inline-flex"
-            title={live ? `Live in ${env.name}: ${live.version}${refreshed ? ` · ${refreshed}` : ""}` : `Nothing live in ${env.name}`}
-          >
-            <StatusDot status={live ? "ok" : "neutral"} />
-            <span className={cn("truncate", live ? "text-foreground" : "text-muted-foreground")}>
-              {live ? live.version : "nothing live"}
-            </span>
-          </span>
         </>
       )}
 

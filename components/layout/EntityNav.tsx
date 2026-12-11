@@ -232,7 +232,8 @@ export function EntityCrumb({
           <button
             type="button"
             aria-label={`Switch ${noun}`}
-            className="flex h-8 min-w-0 max-w-[40vw] items-center gap-1.5 rounded-md px-2 text-sm font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-accent sm:max-w-80"
+            title={title}
+            className="flex h-8 min-w-24 max-w-[55vw] items-center gap-1.5 rounded-md px-2 text-sm font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-accent sm:max-w-[28rem]"
           />
         }
       >
@@ -245,7 +246,7 @@ export function EntityCrumb({
         )}
         <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 opacity-50" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" sideOffset={6} className="max-h-[min(24rem,70vh)] w-64 overflow-y-auto">
+      <DropdownMenuContent align="start" sideOffset={6} className="max-h-[min(24rem,70vh)] w-max min-w-64 max-w-[min(28rem,calc(100vw-1rem))] overflow-y-auto">
         <DropdownMenuLabel className="text-xs font-normal text-muted-foreground capitalize">{noun}</DropdownMenuLabel>
         {isLoading && (
           <div className="flex items-center gap-2 px-2 py-1.5 text-xs text-muted-foreground">
