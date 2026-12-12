@@ -49,6 +49,7 @@ import {
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { RunPlacement } from "@/components/apps/RunPlacement";
+import { RepoFolderBrowser } from "@/components/apps/RepoFolderBrowser";
 import {
   NewAppVariables,
   mergeExampleVars,
@@ -190,7 +191,14 @@ export default function NewApplicationPage() {
   // The folder list comes from the detect at the repository root. A detect
   // inside a folder returns none, so it is kept here — keyed by repo — or the
   // picker would vanish the moment a folder was picked.
-  const [repoPackages, setRepoPackages] = useState<{ repo: string; items: RepoPackage[] } | null>(null);
+  const [repoPackages, setRepoPackages] = useState<{
+    repo: string;
+    items: RepoPackage[];
+    other: string[];
+    truncated: boolean;
+  } | null>(null);
+  const [showOtherFolders, setShowOtherFolders] = useState(false);
+  const [browseFolders, setBrowseFolders] = useState(false);
   const [targetId, setTargetId] = useState<string | null>(null);
   // set once somebody answers the target question themselves — "Decide later"
   // included — so the workspace default never overrides a deliberate choice
@@ -233,6 +241,13 @@ export default function NewApplicationPage() {
   const branches = branchesQuery.data?.items ?? [];
 
   const packages = repoPackages?.repo === repo ? repoPackages.items : [];
+  const otherFolders = repoPackages?.repo === repo ? repoPackages.other : [];
+  const packagesTruncated = repoPackages?.repo === repo ? repoPackages.truncated : false;
+  const pickFolder = (path: string) => {
+    setRootDir(path);
+    setBrowseFolders(false);
+    runDetect(path);
+  };
 
   const applyDetection = (d: DetectionResult) => {
     setDetection(d);
@@ -245,7 +260,13 @@ export default function NewApplicationPage() {
     setHealthPath(d.healthPath ?? "");
     // the names the repo's .env.example lists — never its values
     setVars((prev) => mergeExampleVars(prev, d.envExample, !!repo));
-    if (!d.rootDir) setRepoPackages({ repo, items: d.packages ?? [] });
+    if (!d.rootDir)
+      setRepoPackages({
+        repo,
+        items: d.packages ?? [],
+        other: d.otherFolders ?? [],
+        truncated: d.packagesTruncated ?? false,
+      });
     if (!kindTouched && d.kind) setKind(d.kind);
     // R5 §9 — the kind and the detected test suite decide where the pipeline
     // starts. A user who has already picked a template keeps theirs.
@@ -814,6 +835,29 @@ export default function NewApplicationPage() {
             />
           )}
 
+          {detection && !detection.monorepo && packages.length === 0 && !!connectionId && !!repo && (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <FolderTree className="size-3.5 shrink-0 text-fg-subtle" />
+                <span className="flex-1">
+                  {rootDir.trim() ? `Deploying the ${rootDir.trim()} folder.` : "Deploying from the repository root."}
+                </span>
+                <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setBrowseFolders((v) => !v)}>
+                  {browseFolders ? "Hide folders" : "Pick another folder"}
+                </Button>
+              </div>
+              {browseFolders && (
+                <RepoFolderBrowser
+                  connectionId={connectionId}
+                  repo={repo}
+                  gitRef={branch || detection.ref || "main"}
+                  current={rootDir.trim()}
+                  onPick={pickFolder}
+                />
+              )}
+            </div>
+          )}
+
           {(detection?.monorepo || packages.length > 0) && (
             <div className="space-y-3 rounded-lg border border-border bg-elev-2 p-3.5">
               <div className="flex items-start gap-2 text-[13px] text-foreground">
@@ -839,10 +883,7 @@ export default function NewApplicationPage() {
                       <button
                         key={p.path}
                         disabled={detectM.isPending}
-                        onClick={() => {
-                          setRootDir(p.path);
-                          runDetect(p.path);
-                        }}
+                        onClick={() => pickFolder(p.path)}
                         className={cn(
                           "flex items-center gap-2 rounded-md border px-2.5 py-2 text-left text-xs transition-colors duration-200",
                           active
@@ -860,7 +901,64 @@ export default function NewApplicationPage() {
                     );
                   })}
                 </div>
-              ) : (
+              ) : null}
+              {(otherFolders.length > 0 || packagesTruncated || !!connectionId) && (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-fg-subtle">
+                    {packagesTruncated && <span>Only the first 60 folders were checked.</span>}
+                    {otherFolders.length > 0 && (
+                      <button
+                        type="button"
+                        className="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                        onClick={() => setShowOtherFolders((v) => !v)}
+                      >
+                        {showOtherFolders ? "Hide" : "Show"} {otherFolders.length} other folder
+                        {otherFolders.length === 1 ? "" : "s"} with nothing recognized
+                      </button>
+                    )}
+                    {!!connectionId && !!repo && (
+                      <button
+                        type="button"
+                        className="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                        onClick={() => setBrowseFolders((v) => !v)}
+                      >
+                        {browseFolders ? "Hide folder browser" : "Not listed? Browse all folders"}
+                      </button>
+                    )}
+                  </div>
+                  {showOtherFolders && otherFolders.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {otherFolders.map((f) => (
+                        <button
+                          key={f}
+                          type="button"
+                          disabled={detectM.isPending}
+                          onClick={() => pickFolder(f)}
+                          className={cn(
+                            "flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors",
+                            rootDir.trim() === f
+                              ? "border-primary/60 bg-elev-3 text-foreground"
+                              : "border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground",
+                          )}
+                        >
+                          <Folder className="size-3 shrink-0 text-fg-subtle" />
+                          {f}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {browseFolders && !!connectionId && !!repo && (
+                    <RepoFolderBrowser
+                      connectionId={connectionId}
+                      repo={repo}
+                      gitRef={branch || detection?.ref || "main"}
+                      current={rootDir.trim()}
+                      onPick={pickFolder}
+                    />
+                  )}
+                </div>
+              )}
+              {packages.length === 0 && (
                 (detection?.monorepoPackages ?? []).length > 0 && (
                   <div className="text-[11px] text-fg-subtle">
                     Workspaces:{" "}

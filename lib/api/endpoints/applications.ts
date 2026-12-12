@@ -80,6 +80,10 @@ export interface AppDetected {
   monorepoNote?: string | null;
   /** folders that could be the application — only filled for a detect at the repository root */
   packages?: RepoPackage[];
+  /** folders discovery looked inside where nothing was recognized — still pickable */
+  otherFolders?: string[];
+  /** discovery stopped at its bound: there are folders it did not look inside */
+  packagesTruncated?: boolean;
   /** set when `rootDir` is a package inside a workspace: lockfile + task runner live at the root */
   workspace?: { tool: "turbo" | "nx" | "lerna" | null; packageManager: string | null } | null;
   confidence?: number;
@@ -452,6 +456,8 @@ export interface DeployInput {
   tag?: string;
   /** production: the environment's name typed back (required from a browser session) */
   confirmEnvironment?: string;
+  /** promote this exact release (the image another environment runs) — never with sha/branch/tag */
+  releaseId?: string;
 }
 
 export interface DeployResult {
@@ -1727,6 +1733,9 @@ export const applications = {
   adopt: (body: AdoptApplicationInput) => post<Application>("/applications/adopt", { body }),
   /** Scan a repo and recommend a configuration. Creates nothing. */
   detect: (body: DetectInput) => post<DetectionResult>("/applications/detect", { body }),
+  /** the wizard's folder browser: sub-folders of one path in a repository */
+  folders: (body: { connectionId: string; repo: string; ref: string; path: string }) =>
+    post<{ path: string; supported: boolean; folders: string[] }>("/applications/detect/folders", { body }),
   /**
    * R5 §38 — propose a pipeline for what was detected. Preview by default; with
    * `apply` (and an `appId`) it saves through the same validation the canvas uses.

@@ -126,6 +126,16 @@ export function useDetectRepo() {
   return useMutation({ mutationFn: (body: DetectInput) => api.applications.detect(body) });
 }
 
+/** The wizard's folder browser — sub-folders of `path` (a POST that changes nothing). */
+export function useRepoFolders(args: { connectionId: string; repo: string; ref: string; path: string }, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.gitConnections({ id: args.connectionId, folders: args.repo, ref: args.ref, path: args.path }),
+    queryFn: () => api.applications.folders(args),
+    enabled: enabled && !!args.connectionId && !!args.repo && !!args.ref,
+    staleTime: 60_000,
+  });
+}
+
 /**
  * PLAN_11 R5 §38 — ask for a pipeline proposal. Also a mutation: a preview costs
  * a model call, so it must never fire on render. A preview changes nothing and

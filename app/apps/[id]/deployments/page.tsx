@@ -12,7 +12,7 @@
 import { use, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ChevronDown, ChevronRight, CircleStop, FlaskConical, Hammer, Loader2, Rocket, Undo2 } from "lucide-react";
+import { ArrowUpFromLine, ChevronDown, ChevronRight, CircleStop, FlaskConical, Hammer, Loader2, Rocket, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Frame, Meta, StatusPill, confirmEnvironmentAction, statusTone } from "@/components/ops";
 import {
@@ -46,6 +46,7 @@ import type { AppEventPhase } from "@/lib/api/endpoints/applications";
 import { liveByEnvironment } from "@/lib/app-live";
 import { useAppScope } from "@/lib/app-context";
 import { LatestChanges } from "@/components/apps/LatestChanges";
+import { usePromotion } from "@/components/apps/Promotion";
 import { cn } from "@/lib/utils";
 import { CommitLine, runCommit } from "@/components/apps/CommitLine";
 
@@ -58,6 +59,7 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
   const timelineQuery = useAppTimeline(id, { limit: 300 });
   const deploymentsQuery = useApplicationDeployments(id, 50);
   const deployM = useDeployApplication();
+  const promotion = usePromotion(id);
   const rollbackM = useRollbackDeployment();
   const cancelM = useCancelDeployment();
   const failuresQuery = useAppFailures(id, 50);
@@ -206,6 +208,12 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
                   <DropdownMenuItem onClick={() => setBuildOpen(true)}>
                     <FlaskConical className="mr-2 size-4" />
                     Test a branch…
+                  </DropdownMenuItem>
+                )}
+                {promotion.candidate && (
+                  <DropdownMenuItem disabled={promotion.busy} onClick={() => void promotion.promote()}>
+                    <ArrowUpFromLine className="mr-2 size-4" />
+                    Promote {promotion.candidate.from.name} to {promotion.candidate.to.name}…
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuSeparator />

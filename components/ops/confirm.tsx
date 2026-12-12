@@ -33,6 +33,8 @@ export interface ConfirmOptions {
   title: string;
   /** what will happen — the consequence, in one or two sentences */
   description: React.ReactNode;
+  /** evidence below the sentence — a diff summary, a verdict card (block content) */
+  details?: React.ReactNode;
   /** the verb on the button: "Restart", "Delete rule" — never "OK" */
   confirmLabel?: string;
   /** `danger` marks a destructive action (warning icon, red button) */
@@ -123,6 +125,7 @@ function ConfirmPrompt({ pending }: { pending: Pending }) {
           </DialogTitle>
           <DialogDescription>{pending.description}</DialogDescription>
         </DialogHeader>
+        {pending.details && <div className="space-y-3 text-sm">{pending.details}</div>}
 
         {needs && (
           <form

@@ -20,6 +20,7 @@ import { BranchPicker, DEFAULT_BRANCH, environmentForBranch, isGlob } from "@/co
 import { ApprovalBanner } from "@/components/apps/ApprovalBanner";
 import { isInFlight } from "@/components/apps/DeployTimeline";
 import { FailureCard } from "@/components/apps/FailureCard";
+import { PromoteStrip } from "@/components/apps/Promotion";
 import { FrameworkMark, frameworkOf } from "@/components/apps/FrameworkMark";
 import { useAppRunStatus } from "@/components/apps/app-status";
 import {
@@ -206,6 +207,8 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
               </div>
             )}
             <ApprovalBanner appId={app.id} approvals={approvalsQuery.data?.items ?? []} environments={app.environments} />
+            {/* staging runs a release production does not — promote that image, never a rebuild */}
+            <PromoteStrip appId={app.id} />
             {failure && <FailureCard appId={app.id} failure={failure} environments={app.environments} />}
 
             {/* 2 — health, as numbers */}
