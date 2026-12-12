@@ -48,7 +48,6 @@ import { WebhookSetup } from "@/components/apps/WebhookSetup";
 import { useApplication, useDeleteApplication, useUpdateApplication } from "@/hooks/api/useApplications";
 import { AppPowerCard } from "@/components/apps/AppPowerCard";
 import {
-  useDeleteProject,
   useProject,
   useUpdateProject,
 } from "@/hooks/api/usePipelines";
@@ -83,7 +82,6 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
 
   const updateAppM = useUpdateApplication();
   const updateProjectM = useUpdateProject();
-  const deleteProjectM = useDeleteProject();
   const deleteAppM = useDeleteApplication();
 
   // ── application identity ──
@@ -124,7 +122,6 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
     ]),
   );
 
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmDeleteApp, setConfirmDeleteApp] = useState(false);
   const [confirmText, setConfirmText] = useState("");
 
@@ -159,18 +156,6 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
         onError: (err) => toast.error(isApiError(err) ? err.message : "Could not save"),
       },
     );
-  };
-
-  const deleteProject = () => {
-    if (!projectId) return;
-    deleteProjectM.mutate(projectId, {
-      onSuccess: () => {
-        toast.success("Pipeline deleted");
-        setConfirmDelete(false);
-        router.push("/apps");
-      },
-      onError: (err) => toast.error(isApiError(err) ? err.message : "Delete failed"),
-    });
   };
 
   const deleteApp = () =>
@@ -495,9 +480,9 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
           <Frame crumbs={[app?.name ?? "application", "settings", "Danger zone"]} bodyClassName="space-y-5">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <SectionTitle title="Delete the application" icon={<TriangleAlert className="text-error" />}>
-                Removes this application, its environments and their settings from Ibrahim. What is already
-                running keeps running — stop each environment first if it should go offline too. The pipeline
-                and deploy service are kept and can be adopted again.
+                Removes this application, its environments and their settings, and its pipeline — build
+                history, build secrets and the repository webhook. What is already running keeps running — stop
+                each environment first if it should go offline too.
               </SectionTitle>
               <Button
                 variant="outline"
@@ -512,26 +497,6 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
                 Delete application
               </Button>
             </div>
-            {projectId && (
-              <div className="flex flex-wrap items-end justify-between gap-3 border-t border-border pt-5">
-                <SectionTitle title="Delete the pipeline" icon={<TriangleAlert className="text-error" />}>
-                  Removing the application keeps its pipeline. This deletes the pipeline itself — its build history
-                  and configuration go with it, and this application stops being able to build.
-                </SectionTitle>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-error hover:bg-error/12 hover:text-error"
-                  onClick={() => {
-                    setConfirmText("");
-                    setConfirmDelete(true);
-                  }}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Delete pipeline
-                </Button>
-              </div>
-            )}
           </Frame>
         </div>
       </QueryState>
@@ -541,8 +506,8 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
           <DialogHeader>
             <DialogTitle>Delete “{app?.name}”?</DialogTitle>
             <DialogDescription>
-              This removes the application, its environments, scaling and domain settings from Ibrahim. It cannot be
-              undone. Running instances are not stopped by this.
+              This removes the application, its environments, scaling and domain settings, and its pipeline with
+              its build history and build secrets. It cannot be undone. Running instances are not stopped by this.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-1.5">
@@ -574,37 +539,6 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
         </DialogContent>
       </Dialog>
 
-      <Dialog open={confirmDelete} onOpenChange={(open) => !open && setConfirmDelete(false)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete “{project?.name}”?</DialogTitle>
-            <DialogDescription>
-              This permanently deletes the pipeline, its build history and its build secrets. It cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-1.5">
-            <Label className={lbl}>
-              Type <span className="text-foreground">{project?.name}</span> to confirm
-            </Label>
-            <Input value={confirmText} className="text-sm" onChange={(e) => setConfirmText(e.target.value)} />
-          </div>
-          <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setConfirmDelete(false)}>
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="text-error hover:bg-error/12 hover:text-error"
-              disabled={confirmText !== project?.name || deleteProjectM.isPending}
-              onClick={deleteProject}
-            >
-              {deleteProjectM.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-              Delete permanently
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

@@ -185,7 +185,8 @@ export function useDeleteApplication() {
     mutationFn: (id: string) => api.applications.remove(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT });
-      // the wrapped project/service become adoptable again
+      // the pipeline is deleted with the app; the deploy service becomes adoptable again
+      qc.invalidateQueries({ queryKey: ["projects"] });
       qc.invalidateQueries({ queryKey: queryKeys.adoptable() });
     },
   });

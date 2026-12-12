@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { QueryState } from "@/components/api/QueryState";
 import {
+  confirmAction,
   LedgerCard,
   LedgerClear,
   LedgerFilters,
@@ -54,7 +55,7 @@ export default function ApplicationsPage() {
   const [statusFilter, setStatusFilter] = useState<AppStatus | "all">("all");
   const [search, setSearch] = useState("");
   const [adoptOpen, setAdoptOpen] = useState(false);
-  const [pendingDelete, setPendingDelete] = useState<Application | null>(null);
+
 
   const [ownerTeam, setOwnerTeam] = useState<string | undefined>(undefined);
   const appsQuery = useApplications(ownerTeam ? { team: ownerTeam } : undefined);
@@ -62,6 +63,21 @@ export default function ApplicationsPage() {
   const adoptM = useAdoptApplication();
   const deleteM = useDeleteApplication();
 
+  const removeApp = async (a: Application) => {
+    const ok = await confirmAction({
+      title: `Delete “${a.name}”?`,
+      description:
+        "This deletes the application, its environments and its pipeline with its build history and build secrets. It cannot be undone. Running instances are not stopped by this.",
+      confirmLabel: "Delete application",
+      tone: "danger",
+      typed: a.name,
+    });
+    if (!ok) return;
+    deleteM.mutate(a.id, {
+      onSuccess: () => toast.success("Application deleted"),
+      onError: (err) => toast.error(err instanceof Error ? err.message : "Delete failed"),
+    });
+  };
   const items = useMemo(() => appsQuery.data?.items ?? [], [appsQuery.data]);
   const adoptableCount =
     (adoptableQuery.data?.projects.length ?? 0) + (adoptableQuery.data?.services.length ?? 0);
@@ -213,7 +229,7 @@ export default function ApplicationsPage() {
               onRetry={() => appsQuery.refetch()}
               className="p-4"
             >
-              <AppTable apps={visible} onDelete={setPendingDelete} />
+              <AppTable apps={visible} onDelete={removeApp} />
             </QueryState>
           </LedgerCard>
         </TabsContent>
@@ -235,39 +251,6 @@ export default function ApplicationsPage() {
         />
       )}
 
-      {pendingDelete && (
-        <Dialog open onOpenChange={(open) => !open && setPendingDelete(null)}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Remove “{pendingDelete.name}”?</DialogTitle>
-            </DialogHeader>
-            <p className="text-[13px] text-muted-foreground">
-              This removes the application view only. The pipeline, deploy service, deployments and
-              environment variables behind it keep running untouched.
-            </p>
-            <DialogFooter>
-              <Button variant="outline" size="sm" onClick={() => setPendingDelete(null)}>
-                Cancel
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                className="border-error/40 text-error hover:bg-error/12"
-                disabled={deleteM.isPending}
-                onClick={() =>
-                  deleteM.mutate(pendingDelete.id, {
-                    onSuccess: () => setPendingDelete(null),
-                    onError: (err) =>
-                      toast.error(err instanceof Error ? err.message : "Failed to remove"),
-                  })
-                }
-              >
-                Remove
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      )}
     </div>
   );
 }
