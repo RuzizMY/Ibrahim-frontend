@@ -6,10 +6,10 @@ import { cn } from "@/lib/utils";
 
 /**
  * Screensaver: after IDLE_MS with no mouse, keyboard, wheel or touch input, an
- * aquarium covers the app with the Ibrahim lockup floating in the middle. Any
+ * aquarium (a reef photo with fish swimming over it) covers the app with the Ibrahim lockup floating in the middle. Any
  * input fades it out again. The page underneath stays mounted and untouched.
  *
- * The water, fish and plants are fixed artwork (like the logo in LoginSplash),
+ * The photo and fish are fixed artwork (like the logo in LoginSplash),
  * so their colours do not follow the theme tokens.
  */
 const IDLE_MS = 2 * 60 * 1000;
@@ -33,8 +33,6 @@ type Fish = {
   depth: number; // 0 (far) … 1 (near) — draw order + opacity
 };
 
-type Bubble = { x: number; y: number; r: number; speed: number; drift: number };
-type Weed = { x: number; height: number; color: string; phase: number; width: number };
 
 const PALETTE: Array<Pick<Fish, "body" | "fin" | "stripe">> = [
   { body: "#FF8A3D", fin: "#FFB27A", stripe: "#FFFFFF" }, // clownfish
@@ -156,8 +154,6 @@ function Aquarium({ animate }: { animate: boolean }) {
     let w = 0;
     let h = 0;
     let fish: Fish[] = [];
-    let bubbles: Bubble[] = [];
-    let weeds: Weed[] = [];
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -168,20 +164,6 @@ function Aquarium({ animate }: { animate: boolean }) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const count = Math.round(Math.min(40, Math.max(14, (w * h) / 45000)));
       fish = Array.from({ length: count }, () => makeFish(w, h, true));
-      bubbles = Array.from({ length: 40 }, () => ({
-        x: rand(0, w),
-        y: rand(0, h),
-        r: rand(1.5, 5),
-        speed: rand(20, 60),
-        drift: rand(0, Math.PI * 2),
-      }));
-      weeds = Array.from({ length: Math.round(w / 60) }, (_, i) => ({
-        x: (i + rand(0, 1)) * 60,
-        height: rand(h * 0.08, h * 0.28),
-        color: pick(["#0F6E52", "#178A63", "#0C5A45", "#2A9D5F"]),
-        phase: rand(0, Math.PI * 2),
-        width: rand(5, 11),
-      }));
     };
     resize();
     window.addEventListener("resize", resize);
@@ -195,58 +177,7 @@ function Aquarium({ animate }: { animate: boolean }) {
       last = now;
       const t = (now - start) / 1000;
 
-      // water
-      const water = ctx.createLinearGradient(0, 0, 0, h);
-      water.addColorStop(0, "#0A3C7A");
-      water.addColorStop(0.55, "#06254F");
-      water.addColorStop(1, "#03061B");
-      ctx.fillStyle = water;
-      ctx.fillRect(0, 0, w, h);
-
-      // light rays from the surface
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      for (let i = 0; i < 6; i++) {
-        const cx = ((i + 0.5) / 6) * w + Math.sin(t * 0.2 + i) * 60;
-        const ray = ctx.createLinearGradient(0, 0, 0, h * 0.8);
-        ray.addColorStop(0, "rgba(140,200,255,0.10)");
-        ray.addColorStop(1, "rgba(140,200,255,0)");
-        ctx.fillStyle = ray;
-        ctx.beginPath();
-        ctx.moveTo(cx - 40, 0);
-        ctx.lineTo(cx + 40, 0);
-        ctx.lineTo(cx + 160, h * 0.8);
-        ctx.lineTo(cx - 20, h * 0.8);
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.restore();
-
-      // sand
-      ctx.fillStyle = "#1A2A3F";
-      ctx.beginPath();
-      ctx.moveTo(0, h);
-      for (let x = 0; x <= w; x += 40) ctx.lineTo(x, h - 28 - Math.sin(x * 0.01) * 10);
-      ctx.lineTo(w, h);
-      ctx.closePath();
-      ctx.fill();
-
-      // seaweed
-      for (const s of weeds) {
-        ctx.strokeStyle = s.color;
-        ctx.lineWidth = s.width;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        const base = h - 24;
-        ctx.moveTo(s.x, base);
-        const segs = 8;
-        for (let i = 1; i <= segs; i++) {
-          const k = i / segs;
-          const sway = Math.sin(t * 1.2 + s.phase + k * 2) * 18 * k;
-          ctx.lineTo(s.x + sway, base - s.height * k);
-        }
-        ctx.stroke();
-      }
+      ctx.clearRect(0, 0, w, h);
 
       // fish, far ones first
       fish.sort((a, b) => a.depth - b.depth);
@@ -255,22 +186,6 @@ function Aquarium({ animate }: { animate: boolean }) {
         if (animate) f.x += f.speed * dt * (0.6 + f.depth * 0.4);
         if (f.x > w + f.size * 2.5 || f.x < -f.size * 2.5) fish[i] = makeFish(w, h, false);
         drawFish(ctx, fish[i], animate ? t : 0);
-      }
-
-      // bubbles
-      ctx.strokeStyle = "rgba(200,230,255,0.55)";
-      ctx.lineWidth = 1;
-      for (const b of bubbles) {
-        if (animate) {
-          b.y -= b.speed * dt;
-          if (b.y < -10) {
-            b.y = h + 10;
-            b.x = rand(0, w);
-          }
-        }
-        ctx.beginPath();
-        ctx.arc(b.x + Math.sin(t * 2 + b.drift) * 4, b.y, b.r, 0, Math.PI * 2);
-        ctx.stroke();
       }
 
       if (animate) raf = requestAnimationFrame(frame);
@@ -332,6 +247,9 @@ export function IdleAquarium() {
         phase === "in" ? "opacity-100 animate-in fade-in duration-1000" : "opacity-0 duration-500",
       )}
     >
+      {/* reef photo as the backdrop; the canvas only adds swimming fish over it */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- static full-bleed backdrop */}
+      <img src="/brand/aquarium.webp" alt="" className="absolute inset-0 size-full object-cover" />
       <Aquarium animate={!reduce} />
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
         <motion.img
