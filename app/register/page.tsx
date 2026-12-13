@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { AuthSplitLayout } from "@/components/auth/AuthSplitLayout";
 import { useRegister } from "@/hooks/api/useAuth";
 import { isApiError } from "@/lib/api";
+import { markSplash } from "@/lib/splash";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -24,6 +25,7 @@ export default function RegisterPage() {
     setError(null);
     try {
       await register.mutateAsync({ name, email, password });
+      markSplash();
       router.push("/");
     } catch (err) {
       setError(isApiError(err) ? err.message : "Registration failed. Try again.");

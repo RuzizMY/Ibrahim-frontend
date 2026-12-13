@@ -1082,7 +1082,7 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
         <div className="flex flex-row items-center justify-between gap-2 p-2 group-data-[state=collapsed]/sb:flex-col group-data-[state=collapsed]/sb:items-start">
           <Link href="/" className="inline-flex min-h-10 items-center gap-2 px-0.5">
             <Image
-              src="/brand/ibrahim-mark-dark.svg"
+              src="/brand/svg/ibrahim-symbol-small.svg"
               alt="Ibrahim"
               width={28}
               height={28}

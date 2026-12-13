@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { AuthSplitLayout } from "@/components/auth/AuthSplitLayout";
 import { useAuthProviders, useLogin } from "@/hooks/api/useAuth";
 import { api, isApiError } from "@/lib/api";
+import { markSplash } from "@/lib/splash";
 
 // Why the provider round trip ended back here. The backend sends a code, never the
 // provider's own message, so every sentence a person reads is one we wrote.
@@ -56,7 +57,9 @@ function LoginForm() {
   const autoLogin = options && !arrival.ssoError && !arrival.signedOut ? options.autoLogin : null;
 
   useEffect(() => {
-    if (autoLogin) window.location.replace(api.auth.oidcStartUrl(autoLogin));
+    if (!autoLogin) return;
+    markSplash();
+    window.location.replace(api.auth.oidcStartUrl(autoLogin));
   }, [autoLogin]);
 
   async function onSubmit(e: React.FormEvent) {
@@ -64,6 +67,7 @@ function LoginForm() {
     setError(null);
     try {
       await login.mutateAsync({ email, password });
+      markSplash();
       router.push("/");
     } catch (err) {
       setError(isApiError(err) ? err.message : "Login failed. Try again.");
@@ -141,7 +145,10 @@ function LoginForm() {
                     // the only way in gets the one blue button; beside a password form it is secondary
                     variant={options.passwordLogin ? "outline" : "default"}
                     className={options.passwordLogin ? "w-full" : "cta w-full"}
-                    onClick={() => (window.location.href = api.auth.oidcStartUrl(p.id))}
+                    onClick={() => {
+                      markSplash();
+                      window.location.href = api.auth.oidcStartUrl(p.id);
+                    }}
                   >
                     Sign in with {p.name}
                   </Button>

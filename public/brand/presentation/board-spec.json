@@ -1,0 +1,35 @@
+{
+  "brand": "Ibrahim",
+  "tagline": "One place to ship, run and watch your software",
+  "brief": "A unified operations platform for developers: CI/CD, deploys, workflows, metrics, logs and alerting in one UI. It should feel funky and seamless, never corporate.",
+  "adjectives": ["funky", "seamless", "unified", "confident"],
+  "criteria": "Distinct from terminal-prompt and infinity-loop dev-tool marks, recognisable at 16 px, works in one colour and on the dark navy UI.",
+  "industry": "software",
+  "mockups": ["readme", "terminal", "app-icon", "website", "favicon-tab", "sticker"],
+  "nav": ["Product", "Docs", "Pricing"],
+  "brand_color": "#2563EB",
+  "tile_color": "#03061B",
+  "greyscale": false,
+  "final": true,
+  "designer": "Ibrahim",
+  "concepts": [
+    {
+      "name": "Socket × Bloom",
+      "symbol": "ibrahim-symbol.svg",
+      "lockup": "ibrahim-horizontal.svg",
+      "stacked": "ibrahim-stacked.svg",
+      "symbol_on_tile": "ibrahim-symbol.svg",
+      "symbol_on_dark": "ibrahim-symbol.svg",
+      "lockup_on_dark": "ibrahim-horizontal-reversed.svg",
+      "stacked_on_dark": "ibrahim-stacked-reversed.svg",
+      "idea": "The i is a socket every tool plugs into; its dot is six tools spinning as one.",
+      "rationale": [
+        "Six blades = the six tools Ibrahim replaces, moving as one",
+        "Open-base slot keeps it from reading as a generic info icon",
+        "Electric blue + lime: brand blue carries trust, lime carries the funk",
+        "Small-size cut swaps the bloom for a round dot below 32 px"
+      ]
+    }
+  ],
+  "recommendation": "Socket × Bloom in Electric — blue #2563EB tile, lime #C8FF2E bloom, navy #03061B wordmark."
+}

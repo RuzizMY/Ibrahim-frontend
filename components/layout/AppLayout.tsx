@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { ModuleRestricted } from "@/components/teams/ModuleRestricted";
 import { useMyAccess } from "@/hooks/api/useTeams";
 import { moduleForPath } from "@/lib/module-routes";
+import { LoginSplash } from "@/components/brand/LoginSplash";
 
 // Routes that render without the app shell (sidebar/topbar) and without an auth
 // guard — the sign-in surfaces themselves.
@@ -142,6 +143,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           question can be asked while the page underneath stays readable, which is
           the point of asking about the page. */}
       <AssistantDock />
+
+      {/* brand splash, once, right after a sign-in (lib/splash.ts) */}
+      <LoginSplash />
 
       {/* the one confirmation prompt — confirmAction() from @/components/ops */}
       <ConfirmHost />
