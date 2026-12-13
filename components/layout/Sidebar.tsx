@@ -1081,15 +1081,24 @@ export function Sidebar({ variant = "desktop" }: { variant?: "desktop" | "mobile
         {/* Header — logo + name, the alerts bell (and close, in the drawer). */}
         <div className="flex flex-row items-center justify-between gap-2 p-2 group-data-[state=collapsed]/sb:flex-col group-data-[state=collapsed]/sb:items-start">
           <Link href="/" className="inline-flex min-h-10 items-center gap-2 px-0.5">
+            {/* Expanded: the horizontal lockup already carries the wordmark (reversed — the rail
+                is deep navy in both themes). Collapsed: the symbol alone. */}
+            <Image
+              src="/brand/svg/ibrahim-horizontal-reversed.svg"
+              alt="Ibrahim"
+              width={97}
+              height={22}
+              priority
+              className="h-[22px] w-auto shrink-0 group-data-[state=collapsed]/sb:hidden"
+            />
             <Image
               src="/brand/svg/ibrahim-symbol-small.svg"
               alt="Ibrahim"
               width={28}
               height={28}
               priority
-              className="size-7 shrink-0"
+              className="hidden size-7 shrink-0 group-data-[state=collapsed]/sb:block"
             />
-            <span className="text-sm font-medium text-foreground group-data-[state=collapsed]/sb:hidden">Ibrahim</span>
           </Link>
           <div className="inline-flex items-center gap-0.5 group-data-[state=collapsed]/sb:mx-auto group-data-[state=collapsed]/sb:flex-col">
             {!isMobile && (
