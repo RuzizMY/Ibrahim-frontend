@@ -66,7 +66,7 @@ export function AppScopeCrumb({ appId }: { appId: string }) {
           <Sep className="hidden sm:inline" />
           <Select value={env.id} onValueChange={(v) => setEnvironment(appId, v ?? undefined)}>
             <SelectTrigger
-              className={cn(crumbTrigger, "hidden min-w-20 max-w-[22rem] sm:flex")}
+              className={cn(crumbTrigger, "hidden min-w-20 max-w-[22rem] sm:flex lg:max-w-[28rem]")}
               aria-label="Environment"
               title={envLabel(env)}
             >

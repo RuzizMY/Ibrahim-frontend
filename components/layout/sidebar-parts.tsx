@@ -365,25 +365,6 @@ export function IngestUsageCard() {
 
 // ─── Footer: workspace + account ─────────────────────────────────────────────
 
-function initials(name: string | undefined): string {
-  const parts = (name || "?").trim().split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-  return (parts[0] ?? "?").slice(0, 2).toUpperCase();
-}
-
-function WorkspaceMark({ name, className }: { name: string | undefined; className?: string }) {
-  return (
-    <span
-      className={cn(
-        "flex size-6 shrink-0 items-center justify-center rounded-full border border-border bg-background text-[11px] font-medium text-foreground",
-        className,
-      )}
-    >
-      {initials(name)}
-    </span>
-  );
-}
-
 /**
  * The workspace switcher, top-left of the topbar: the active workspace on the
  * trigger, every workspace and "Manage workspace" in the menu. Account actions
@@ -401,20 +382,18 @@ export function WorkspaceSwitcher() {
           <button
             type="button"
             aria-label="Switch workspace"
-            className="flex h-8 min-w-0 max-w-[45vw] items-center gap-2 rounded-md px-1.5 text-sm font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-accent sm:max-w-56"
+            className="flex h-8 min-w-0 max-w-[50vw] items-center gap-1.5 rounded-md px-2 text-sm font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-accent sm:max-w-72 lg:max-w-96"
           />
         }
       >
-        <WorkspaceMark name={active?.name} />
-        <span className="truncate">{active?.name ?? "Workspace"}</span>
+        <span className="truncate" title={active?.name}>{active?.name ?? "Workspace"}</span>
         <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 opacity-50" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="bottom" align="start" sideOffset={6} className="w-60">
+      <DropdownMenuContent side="bottom" align="start" sideOffset={6} className="w-max min-w-60 max-w-[min(28rem,calc(100vw-1rem))]">
         <DropdownMenuGroup>
           <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Workspaces</DropdownMenuLabel>
           {workspaces.map((ws) => (
             <DropdownMenuItem key={ws.id} onClick={() => switchWorkspace(ws.id)}>
-              <WorkspaceMark name={ws.name} className="size-5 text-[10px]" />
               <span className="flex-1 truncate text-sm font-medium">{ws.name}</span>
               {ws.id === active?.id && <Check aria-hidden className="size-4" />}
             </DropdownMenuItem>

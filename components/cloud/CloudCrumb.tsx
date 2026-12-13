@@ -41,7 +41,7 @@ export function CloudCrumb(_props: { id: string }) {
     <Popover
       open={open}
       onOpenChange={setOpen}
-      className="w-72 p-0"
+      className="w-max min-w-72 max-w-[min(28rem,calc(100vw-1rem))] p-0"
       trigger={
         <button type="button" aria-label="Switch cloud account" className={crumbButton}>
           {current ? (

@@ -143,7 +143,7 @@ export function DataCrumb({ id: pathnameKey }: { id: string }) {
       <Popover
         open={sourceOpen}
         onOpenChange={setSourceOpen}
-        className="w-72 p-0"
+        className="w-max min-w-72 max-w-[min(28rem,calc(100vw-1rem))] p-0"
         trigger={
           <button type="button" aria-label="Switch connection" className={crumbButton}>
             {source ? <StatusDot status={statusTone(source.status)} /> : <Database className="size-3.5 text-muted-foreground" />}

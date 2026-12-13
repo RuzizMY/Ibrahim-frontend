@@ -68,7 +68,7 @@ export function Topbar() {
   // object, each a switcher. Where you are inside it is the sidebar's job.
   return (
     <header className="app-chrome app-type z-20 flex h-[50px] shrink-0 items-center justify-between gap-2 px-3 sm:gap-3 sm:px-4.5">
-      <div className="flex min-w-0 items-center gap-2 sm:gap-4 md:flex-1">
+      <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
         <Button
           variant="ghost"
           size="icon"
@@ -94,7 +94,7 @@ export function Topbar() {
         </div>
       </div>
 
-      <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2">
+      <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2">
         {/* PLAN_2 §2.6: only rendered while automated actuation is halted, so its
             presence is the signal — an always-on "actuation: live" chip would be noise. */}
         <KillSwitchIndicator />

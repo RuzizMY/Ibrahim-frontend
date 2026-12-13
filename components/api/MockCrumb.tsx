@@ -63,7 +63,7 @@ export function MockCrumb({ id: pathnameKey }: { id: string }) {
       <Popover
         open={serverOpen}
         onOpenChange={setServerOpen}
-        className="w-72 p-0"
+        className="w-max min-w-72 max-w-[min(28rem,calc(100vw-1rem))] p-0"
         trigger={
           <button type="button" aria-label="Switch mock server" className={crumbButton}>
             <Server aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />

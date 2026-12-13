@@ -233,7 +233,7 @@ export function EntityCrumb({
             type="button"
             aria-label={`Switch ${noun}`}
             title={title}
-            className="flex h-8 min-w-24 max-w-[55vw] items-center gap-1.5 rounded-md px-2 text-sm font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-accent sm:max-w-[28rem]"
+            className="flex h-8 min-w-24 max-w-[55vw] items-center gap-1.5 rounded-md px-2 text-sm font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-accent sm:max-w-[28rem] lg:max-w-[36rem]"
           />
         }
       >

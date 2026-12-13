@@ -59,7 +59,7 @@ export function ApiCrumb({ id: pathnameKey }: { id: string }) {
       <Popover
         open={colOpen}
         onOpenChange={setColOpen}
-        className="w-72 p-0"
+        className="w-max min-w-72 max-w-[min(28rem,calc(100vw-1rem))] p-0"
         trigger={
           <button type="button" aria-label="Switch collection" className={crumbButton}>
             <Layers aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />

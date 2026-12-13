@@ -10,7 +10,7 @@ import { Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const crumbButton =
-  "flex h-8 min-w-0 max-w-[40vw] items-center gap-1.5 rounded-md px-2 text-sm font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-[popup-open]:bg-accent sm:max-w-72";
+  "flex h-8 min-w-0 max-w-[45vw] items-center gap-1.5 rounded-md px-2 text-sm font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-[popup-open]:bg-accent sm:max-w-80 lg:max-w-[28rem]";
 
 export function CrumbSep({ className }: { className?: string }) {
   return (
