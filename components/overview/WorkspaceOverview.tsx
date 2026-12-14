@@ -43,6 +43,7 @@ import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
 import { useAuthStore } from "@/lib/auth-store";
 import { useHiddenItems } from "@/lib/overview-snooze";
+import { AppChartRows, CHART_ROWS, ServiceChartRows } from "@/components/overview/OverviewCharts";
 import { KIND_META, entryHref, entryStateWord, entrySubtitle, entryTone, useNow } from "@/components/calendar/shared";
 import type { Application } from "@/lib/api/endpoints/applications";
 import { nodeStatus } from "@/lib/infra-format";
@@ -52,7 +53,6 @@ import { cn } from "@/lib/utils";
 const PAGE = 100;
 const DAY_MS = 86_400_000;
 const NEW_SHOWN = 5;
-const LIST_SHOWN = 8;
 const ACTIVITY_SHOWN = 10;
 
 const RANK: Record<Status, number> = { error: 0, warn: 1, deploy: 2, info: 3, neutral: 4, ok: 5 };
@@ -665,12 +665,21 @@ export function WorkspaceOverview() {
         .map(([k]) => KIND_META[k].label.toLowerCase())
     : [];
 
+  // the deploy feed is one page: when its oldest row is still inside the 14-day
+  // window and more exist, the early days of the per-app bars are incomplete
+  const deployItems = deployments.data?.items ?? [];
+  const oldestDeploy = deployItems.at(-1);
+  const deployCapped =
+    deployments.data?.nextCursor != null &&
+    !!oldestDeploy &&
+    new Date(oldestDeploy.createdAt).getTime() > now - 14 * DAY_MS;
+
   // ── the state of things (left column) ────────────────────────────────────
   const applicationsFrame = (
         <Frame
           crumbs={["Applications"]}
-          description="Each application and the version every environment is serving."
-          right={<ViewAll href="/apps" total={rankedApps.length} shown={LIST_SHOWN} />}
+          description="Each application: how often it shipped in the last 14 days, and how fast it answers now."
+          right={<ViewAll href="/apps" total={rankedApps.length} shown={CHART_ROWS} />}
         >
           <QueryState
             isLoading={apps.isLoading}
@@ -686,30 +695,15 @@ export function WorkspaceOverview() {
             }
             onRetry={() => apps.refetch()}
           >
-            <ul className="-mx-1">
-              {rankedApps.slice(0, LIST_SHOWN).map((a) => {
-                const st: Status = a.status === "never_deployed" ? "neutral" : a.status === "deploying" ? "deploy" : statusTone(a.status);
-                const live = (a.liveEnvironments ?? []).map((e) => `${e.environment} ${e.version}`).join(", ");
-                return (
-                  <LinkRow
-                    key={a.id}
-                    href={`/apps/${a.id}`}
-                    status={st}
-                    name={a.name}
-                    detail={[live || null, ago(a.lastDeployedAt)].filter(Boolean).join(" · ") || "not deployed yet"}
-                    chip={a.status === "never_deployed" ? "new" : a.status}
-                  />
-                );
-              })}
-            </ul>
+            <AppChartRows apps={rankedApps} deployments={deployments.data?.items ?? []} capped={deployCapped} now={now} />
           </QueryState>
         </Frame>
   );
   const servicesFrame = (
         <Frame
           crumbs={["Services"]}
-          description="Monitored services, worst first."
-          right={<ViewAll href="/observe" total={rankedServices.length} shown={LIST_SHOWN} />}
+          description="Monitored services, worst first, with their uptime over the last 24 hours."
+          right={<ViewAll href="/observe" total={rankedServices.length} shown={CHART_ROWS} />}
         >
           <QueryState
             isLoading={services.isLoading}
@@ -720,18 +714,7 @@ export function WorkspaceOverview() {
             emptyText="Promote a detected service on Observe to track it."
             onRetry={() => services.refetch()}
           >
-            <ul className="-mx-1">
-              {rankedServices.slice(0, LIST_SHOWN).map((s) => (
-                <LinkRow
-                  key={s.id}
-                  href={`/observe/${s.id}`}
-                  status={statusTone(s.status)}
-                  name={s.name}
-                  detail={s.env}
-                  chip={s.status}
-                />
-              ))}
-            </ul>
+            <ServiceChartRows services={rankedServices} />
           </QueryState>
         </Frame>
   );

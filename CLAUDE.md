@@ -475,7 +475,7 @@ The `Select` component in settings uses `@base-ui/react` — see the null-guard 
 | Module | Route | Status |
 |---|---|---|
 | Auth (login/register/session) | `/login`, `/register` | Live |
-| Overview | `/` | Live |
+| Overview | `/` | Live — Applications and Services are charts, not lists (`components/overview/OverviewCharts.tsx`, 6 rows each): an app row is deploys per day for 14 days (shipped / failed, from the page's deploy feed — says so when the feed stops short of the window) + p95 response time over 24h (`useAppMetricsList`, keyed like `useAppMetrics`); a service row is uptime per interval over 24h in time order (`useServiceSummaries`, keyed like the detail page; a folded slot is down if ANY interval in it was down) + uptime % |
 | ES Discover / Indices / Health / Dashboard / Console | `/elasticsearch/*` | Live |
 | ES index settings editor (replicas, refresh, ILM, blocks, slowlog) + index actions (refresh · flush · forcemerge · open/close · rollover · split/shrink) | `/elasticsearch/dashboard` → Edit settings | Live |
 | SQL Discover / Console | `/sql/*` | Live |

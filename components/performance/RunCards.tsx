@@ -1,0 +1,316 @@
+"use client";
+
+// The headline of one load-test run as StatCards (components/ops/stat-card.tsx):
+// each figure with its shape over the run and the one item worth opening.
+//
+// Finished run (a summary exists): Traffic · Response time · Failed requests ·
+// Checks · Goals. Running (only live points so far): Visitors · Throughput ·
+// Response time · Failed requests, all drawn from the streamed series.
+//
+// Every number is read off the stored run or its live points — nothing is
+// recomputed here that the summary already states. `onOpen` switches the page's
+// section tab, so a card leads to the evidence behind it.
+
+import { Activity, AlertTriangle, ListChecks, Target, Timer, Users } from "lucide-react";
+import {
+  Legend,
+  SegmentBar,
+  StatCard,
+  StatDetail,
+  TickStrip,
+  TrendLine,
+  ValueBars,
+  type Status,
+} from "@/components/ops";
+import type { LoadTestRun, LoadTestSeriesPoint, LoadTestSummary } from "@/lib/api/endpoints/loadtests";
+import type { GoalResult } from "@/components/performance/verdict";
+import { fmtBytes, fmtCount, fmtDuration, fmtMs, fmtRate } from "@/components/performance/shared";
+
+type Tab = "summary" | "tests" | "requests" | "browser" | "compare" | "details";
+
+/** above 1% of requests failing is a failed run's territory — the threshold the old tiles used */
+const FAIL_RATE = 0.01;
+
+const grid = "grid gap-3 sm:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-5";
+
+/** p95 per interval where the engine reported one (L2); else the since-the-start p95 */
+const p95Series = (series: LoadTestSeriesPoint[]) =>
+  series.some((p) => p.wP95Ms != null) ? series.map((p) => p.wP95Ms ?? null) : series.map((p) => p.p95Ms);
+
+/** responses by class, folded from exact codes ("503") or classes ("5xx") */
+function codeClasses(codes: Record<string, number> | undefined) {
+  const out = { ok: 0, redirect: 0, client: 0, server: 0 };
+  for (const [code, count] of Object.entries(codes ?? {})) {
+    const lead = code === "none" ? 0 : Number(code[0]);
+    if (lead === 2) out.ok += count;
+    else if (lead === 3) out.redirect += count;
+    else if (lead === 4) out.client += count;
+    else out.server += count; // 5xx and "no response" are both the server's failure to answer
+  }
+  return out;
+}
+
+export function RunCards({
+  run,
+  summary,
+  series,
+  goals,
+  active,
+  onOpen,
+}: {
+  run: LoadTestRun;
+  summary: LoadTestSummary | null;
+  series: LoadTestSeriesPoint[];
+  goals: GoalResult[];
+  active: boolean;
+  onOpen?: (tab: Tab) => void;
+}) {
+  const open = (tab: Tab) => (onOpen ? () => onOpen(tab) : undefined);
+  const last = series.at(-1);
+  const elapsed = last?.t ?? 0;
+  const p95s = p95Series(series);
+  const windowed = series.some((p) => p.wP95Ms != null);
+  const peakVus = series.reduce((m, p) => Math.max(m, p.vus), 0);
+  const peakRps = series.reduce<LoadTestSeriesPoint | null>((b, p) => (!b || p.rps > b.rps ? p : b), null);
+  const worstErr = series.reduce<LoadTestSeriesPoint | null>((b, p) => (p.errorRate > 0 && (!b || p.errorRate > b.errorRate) ? p : b), null);
+  const errIntervals = series.filter((p) => p.errorRate > 0).length;
+
+  // ── live: no summary yet ──
+  if (!summary) {
+    const failing = last != null && last.errorRate > FAIL_RATE;
+    return (
+      <div className="@container">
+        <div className="grid gap-3 sm:grid-cols-2 @5xl:grid-cols-4">
+          <StatCard
+            icon={<Users />}
+            title="Simulated visitors"
+            subtitle={elapsed ? `${fmtDuration(elapsed)} in` : "starting"}
+            value={last ? fmtCount(last.vus) : "—"}
+            context={last ? "now" : "no samples yet"}
+            badge={active ? { status: "deploy", label: "running" } : null}
+            detail={peakVus ? <StatDetail label="Most">{`${fmtCount(peakVus)} at once`}</StatDetail> : undefined}
+            chart={<TrendLine values={series.map((p) => p.vus)} />}
+          />
+          <StatCard
+            icon={<Activity />}
+            title="Requests a second"
+            subtitle="last interval"
+            value={last ? last.rps.toFixed(1) : "—"}
+            detail={peakRps ? <StatDetail label="Peak" aside={`${fmtDuration(peakRps.t)} in`}>{peakRps.rps.toFixed(1)}</StatDetail> : undefined}
+            chart={<TrendLine values={series.map((p) => p.rps)} />}
+          />
+          <StatCard
+            icon={<Timer />}
+            title="Response time"
+            subtitle="average, last interval"
+            value={fmtMs(last?.avgMs)}
+            detail={
+              last?.p95Ms != null ? (
+                <StatDetail label="Typical worst-case">{`${fmtMs(windowed ? last.wP95Ms : last.p95Ms)} p95`}</StatDetail>
+              ) : undefined
+            }
+            chart={<TrendLine values={series.map((p) => p.avgMs)} />}
+          />
+          <StatCard
+            icon={<AlertTriangle />}
+            title="Failed requests"
+            subtitle="last interval"
+            value={last ? fmtRate(last.errorRate) : "—"}
+            badge={last ? (failing ? { status: "error", label: "failing" } : { status: "ok", label: "under 1%" }) : null}
+            detail={worstErr ? <StatDetail label="Worst" aside={`${fmtDuration(worstErr.t)} in`}>{fmtRate(worstErr.errorRate)}</StatDetail> : undefined}
+            chart={<ValueBars values={series.map((p) => p.errorRate)} status="error" />}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  // ── finished ──
+  const lat = summary.latency;
+  const upperBound = summary.merged?.percentiles === "upper_bound";
+  const steps = summary.steps ?? [];
+  const slowestStep = [...steps].filter((s) => s.p95 != null).sort((a, b) => (b.p95 ?? 0) - (a.p95 ?? 0))[0];
+  const worstStep = [...steps].filter((s) => (s.failedRate ?? 0) > 0).sort((a, b) => (b.failedRate ?? 0) - (a.failedRate ?? 0))[0];
+  const failed = summary.failedRate > FAIL_RATE;
+  const codes = codeClasses(summary.statusCodes);
+  const hasCodes = codes.ok + codes.redirect + codes.client + codes.server > 0;
+
+  const checkTotal = summary.checks.passes + summary.checks.fails;
+  const worstCheck = (summary.checks.items ?? []).filter((c) => c.fails > 0).sort((a, b) => b.fails - a.fails)[0];
+
+  const missed = goals.filter((g) => !g.ok);
+  const goalStatus: Status | null = goals.length === 0 ? null : missed.length ? "error" : "ok";
+
+  return (
+    <div className="@container">
+      <div className={grid}>
+        
+            <StatCard
+              icon={<Users />}
+              title="Traffic"
+              subtitle={`${fmtDuration(summary.durationMs / 1000)}, up to ${fmtCount(summary.vusMax)} visitors`}
+              value={fmtCount(summary.requests)}
+              context="requests"
+              detail={
+                peakRps ? (
+                  <StatDetail label="Peak" aside={`${fmtDuration(peakRps.t)} in`}>
+                    {`${peakRps.rps.toFixed(1)} a second`}
+                  </StatDetail>
+                ) : undefined
+              }
+              chart={<TrendLine values={series.map((p) => p.rps)} />}
+              footer={
+                <>
+                  <span className="tabular-nums">{summary.rps.toFixed(2)} a second avg</span>
+                  <span className="tabular-nums">{fmtCount(summary.iterations)} iterations</span>
+                  <span className="tabular-nums">{fmtBytes(summary.dataReceivedBytes)} received</span>
+                </>
+              }
+              onClick={open("details")}
+            />
+
+        
+            <StatCard
+              icon={<Timer />}
+              title="Typical worst-case"
+              subtitle={upperBound ? "p95, highest machine" : "p95, 95 of 100 within"}
+              value={fmtMs(lat.p95)}
+              context={`avg ${fmtMs(lat.avg)}`}
+              detail={
+                slowestStep && steps.length > 1 ? (
+                  <StatDetail label="Slowest" aside={`${fmtMs(slowestStep.p95)} p95`}>
+                    {slowestStep.name}
+                  </StatDetail>
+                ) : lat.max != null ? (
+                  <StatDetail label="Slowest request">{fmtMs(lat.max)}</StatDetail>
+                ) : undefined
+              }
+              chart={<TrendLine values={p95s} />}
+              footer={
+                <>
+                  <span className="tabular-nums">p90 {fmtMs(lat.p90)}</span>
+                  <span className="tabular-nums">p99 {fmtMs(lat.p99)}</span>
+                  <span className="tabular-nums">max {fmtMs(lat.max)}</span>
+                  {!windowed && series.length > 0 && <span>line is since the start</span>}
+                </>
+              }
+              onClick={open("requests")}
+            />
+
+        
+            <StatCard
+              icon={<AlertTriangle />}
+              title="Failed requests"
+              subtitle="did not get an answer, or got an error"
+              value={fmtRate(summary.failedRate)}
+              context={`${fmtCount(Math.round(summary.failedRate * summary.requests))} of ${fmtCount(summary.requests)}`}
+              badge={failed ? { status: "error", label: "over 1%" } : summary.failedRate > 0 ? { status: "warn", label: "a few" } : { status: "ok", label: "none failed" }}
+              detail={
+                worstStep ? (
+                  <StatDetail label="Worst" aside={fmtRate(worstStep.failedRate)}>
+                    {worstStep.name}
+                  </StatDetail>
+                ) : worstErr ? (
+                  <StatDetail label="Worst moment" aside={`${fmtDuration(worstErr.t)} in`}>
+                    {fmtRate(worstErr.errorRate)}
+                  </StatDetail>
+                ) : undefined
+              }
+              chart={<ValueBars values={series.map((p) => p.errorRate)} status="error" />}
+              footer={
+                hasCodes ? (
+                  <Legend
+                    items={[
+                      { status: "ok", label: "2xx", value: codes.ok },
+                      { status: "info", label: "3xx", value: codes.redirect },
+                      { status: "warn", label: "4xx", value: codes.client },
+                      { status: "error", label: "5xx / none", value: codes.server },
+                    ]}
+                  />
+                ) : (
+                  <span className="tabular-nums">
+                    {errIntervals === 0 ? "no interval with errors" : `${errIntervals} interval${errIntervals === 1 ? "" : "s"} with errors`}
+                  </span>
+                )
+              }
+              onClick={open("requests")}
+            />
+
+        
+            <StatCard
+              icon={<ListChecks />}
+              title="Unexpected responses"
+              subtitle="checks on what came back"
+              value={checkTotal === 0 ? "—" : fmtRate(summary.checks.fails / checkTotal)}
+              context={checkTotal === 0 ? "no checks in this test" : `${fmtCount(summary.checks.fails)} of ${fmtCount(checkTotal)} checks`}
+              badge={checkTotal === 0 ? null : summary.checks.fails ? { status: "warn", label: "some failed" } : { status: "ok", label: "all passed" }}
+              detail={
+                worstCheck ? (
+                  <StatDetail label="Worst" aside={`${fmtCount(worstCheck.fails)} failed`}>
+                    {worstCheck.name}
+                  </StatDetail>
+                ) : undefined
+              }
+              chart={
+                checkTotal > 0 ? (
+                  <SegmentBar
+                    parts={[
+                      { status: "ok", value: summary.checks.passes },
+                      { status: "warn", value: summary.checks.fails },
+                    ]}
+                  />
+                ) : undefined
+              }
+              footer={
+                checkTotal > 0 ? (
+                  <Legend
+                    keepZero
+                    items={[
+                      { status: "warn", label: "failed", value: summary.checks.fails },
+                      { status: "ok", label: "passed", value: summary.checks.passes },
+                    ]}
+                  />
+                ) : undefined
+              }
+              onClick={summary.checks.fails > 0 || goals.length > 0 ? open("tests") : undefined}
+            />
+
+        
+            <StatCard
+              icon={<Target />}
+              title="Goals"
+              subtitle={run.isBaseline ? "this run is the baseline" : "what this test promised"}
+              value={goals.length === 0 ? "—" : String(goals.length - missed.length)}
+              context={goals.length === 0 ? "no goals set" : `of ${goals.length} met`}
+              badge={goalStatus ? { status: goalStatus, label: missed.length ? `${missed.length} missed` : "all met" } : null}
+              detail={
+                missed[0] ? (
+                  <StatDetail label="Missed" aside={missed[0].actual ?? undefined}>
+                    {missed[0].sentence}
+                  </StatDetail>
+                ) : goals[0] ? (
+                  <StatDetail label="Met" aside={goals[0].actual ?? undefined}>
+                    {goals[0].sentence}
+                  </StatDetail>
+                ) : undefined
+              }
+              chart={goals.length ? <TickStrip items={goals.map((g) => (g.ok ? "ok" : "error"))} /> : undefined}
+              footer={
+                goals.length ? (
+                  <Legend
+                    keepZero
+                    items={[
+                      { status: "error", label: "missed", value: missed.length },
+                      { status: "ok", label: "met", value: goals.length - missed.length },
+                    ]}
+                  />
+                ) : (
+                  <span>Add a goal to the test to get a pass or fail</span>
+                )
+              }
+              onClick={goals.length ? open("tests") : undefined}
+            />
+      </div>
+    </div>
+  );
+}

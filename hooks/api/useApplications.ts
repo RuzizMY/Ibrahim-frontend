@@ -3,7 +3,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { applicationStream, openStream, type StreamHandle } from "@/lib/api/realtime";
 import type {
@@ -670,6 +670,20 @@ export function useAppMetrics(
     queryFn: () => api.applications.metrics(id!, query),
     enabled: !!id,
     refetchInterval: 60_000,
+  });
+}
+
+/**
+ * `useAppMetrics` for several applications at once (the workspace overview's rows) —
+ * one query each, keyed exactly like the single hook, so opening an app reuses it.
+ */
+export function useAppMetricsList(ids: string[], query?: { range?: MetricRange }) {
+  return useQueries({
+    queries: ids.map((id) => ({
+      queryKey: queryKeys.applicationMetrics(id, query),
+      queryFn: () => api.applications.metrics(id, query),
+      refetchInterval: 60_000,
+    })),
   });
 }
 

@@ -22,6 +22,7 @@ import { chartAxis, chartGrid, chartLegend, chartLine, chartTooltip } from "@/li
 import { queryKeys } from "@/hooks/api/queryKeys";
 import { isActiveRunStatus, useCancelLoadTestRun, useLoadTestRun, useSetLoadTestBaseline } from "@/hooks/api/useLoadTests";
 import type { LoadTestGeneratorRecord, LoadTestLogLine, LoadTestRunStatus, LoadTestSeriesPoint } from "@/lib/api/endpoints/loadtests";
+import { RunCards } from "@/components/performance/RunCards";
 import { RunCorrelation } from "@/components/performance/RunCorrelation";
 import { RunRegression } from "@/components/performance/RunRegression";
 import { RunStatusPill, fmtCount, fmtDuration, fmtMs, fmtRate } from "@/components/performance/shared";
@@ -359,38 +360,9 @@ export default function PerformanceRunPage() {
         crumbs={[slug, "performance", run.testName, `#${run.number}`]}
         right={active ? <LiveIndicator /> : <span className="text-fg-subtle">{run.finishedAt ? new Date(run.finishedAt).toLocaleString() : ""}</span>}
       >
-        {summary ? (
-          // Reference-style hero strip: one wide row of the eight figures a
-          // reader checks first — volume, throughput, the latency distribution,
-          // and the two different ways a run can be "bad" (a request erroring vs
-          // a check failing).
-          <KpiRow className="md:grid-cols-4 xl:grid-cols-8">
-            <KpiTile label="Total requests" value={fmtCount(summary.requests)} />
-            <KpiTile label="Requests a second" value={summary.rps.toFixed(2)} />
-            <KpiTile label="Average response" value={fmtMs(summary.latency.avg)} />
-            <KpiTile label="90 of 100 within" value={fmtMs(summary.latency.p90)} hint="p90" />
-            <KpiTile
-              label="Typical worst-case"
-              value={fmtMs(summary.latency.p95)}
-              hint={summary.merged?.percentiles === "upper_bound" ? "p95 · highest machine" : "p95 · 95 of 100 within"}
-            />
-            <KpiTile label="99 of 100 within" value={fmtMs(summary.latency.p99)} hint="p99" />
-            <KpiTile label="Failed requests" value={fmtRate(summary.failedRate)} status={summary.failedRate > 0.01 ? "error" : "ok"} />
-            <KpiTile
-              hint="checks that failed"
-              label="Unexpected responses"
-              value={summary.checks.passes + summary.checks.fails === 0 ? "—" : fmtRate(summary.checks.fails / (summary.checks.passes + summary.checks.fails))}
-              status={summary.checks.fails ? "warn" : "ok"}
-            />
-          </KpiRow>
-        ) : (
-          <KpiRow>
-            <KpiTile label="Simulated visitors" value={last ? fmtCount(last.vus) : "—"} status={active ? "deploy" : undefined} />
-            <KpiTile label="Requests a second" value={last ? last.rps.toFixed(1) : "—"} />
-            <KpiTile label="Average response" value={fmtMs(last?.avgMs)} hint={`typical worst-case so far ${fmtMs(last?.p95Ms)}`} />
-            <KpiTile label="Failed requests" value={last ? fmtRate(last.errorRate) : "—"} hint={elapsed ? `${fmtDuration(elapsed)} in` : undefined} status={last && last.errorRate > 0.01 ? "error" : undefined} />
-          </KpiRow>
-        )}
+        {/* the run's headline: each figure with its shape over the run and the item
+            worth opening — a card switches to the section that holds the evidence */}
+        <RunCards run={run} summary={summary} series={series} goals={goals} active={active} onOpen={setTab} />
 
         {/* Section tabs — only the ones with something to show. Active-run reads
             land on Summary; the rest fill in as the result settles. */}
