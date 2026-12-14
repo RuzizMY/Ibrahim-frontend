@@ -148,42 +148,45 @@ Add `--color-brand: var(--brand);` and `--color-brand-foreground: var(--brand-fo
 
 ### 1.3 Chrome tokens (sidebar + topbar, both themes)
 
-The sidebar and the topbar are **one chrome**: the same deep navy, `oklch(0.135 0.048 271)` ≈ `#03061B`, in light and dark mode. The page is a panel set into it (§3.3). This replaced Tempo's zinc-900 sidebar on 2026-12-10; there are no `zinc-*` classes inside the rail.
+The sidebar and the topbar are **one chrome**: the same deep warm charcoal, `#1F1E1D`, in light and dark mode. The page is a panel set into it (§3.3). Charcoal replaced the deep navy (`#03061B`) on 2026-12-14 — the navy was hard on the eyes; the palette follows Claude's dark mode. There are no `zinc-*` classes inside the rail.
 
 ```css
 /* :root only — the chrome does not follow the theme, so .dark does not override these */
---sidebar: oklch(0.135 0.048 271);                         /* chrome surface ≈ #03061B */
---sidebar-foreground: oklch(0.985 0 0);
---sidebar-border: oklch(1 0 0 / 0.1);
---sidebar-accent: oklch(0.235 0.05 271);                   /* hover / active row, search field */
---sidebar-accent-foreground: oklch(0.985 0 0);
---sidebar-primary: oklch(0.922 0 0);
---sidebar-primary-foreground: oklch(0.135 0.048 271);
---sidebar-ring: oklch(0.6 0.05 270);
+--sidebar: #1f1e1d;                    /* chrome surface */
+--sidebar-foreground: #f5f4ef;
+--sidebar-border: oklch(1 0 0 / 0.08);
+--sidebar-accent: #2f2e2c;             /* hover / active row, search field */
+--sidebar-accent-foreground: #f5f4ef;
+--sidebar-primary: #ecebe6;
+--sidebar-primary-foreground: #1f1e1d;
+--sidebar-ring: #8a877f;
 ```
 
-Raised surfaces in the chrome are the same hue stepped lighter, never a neutral grey. Muted text there carries the same slight blue (`oklch(0.76 0.02 270)`).
+Raised surfaces in the chrome are the same warm grey stepped lighter. Muted text there is `#b0ada4`.
 
 `.app-rail` (sidebar) and `.app-chrome` (topbar) share one rule in `globals.css` that re-points the generic tokens (`--background`, `--foreground`, `--accent`, `--muted-foreground`, `--border`, `--border-strong`, the status inks …) onto this palette. Anything rendered inside either reads ordinary classes (`bg-accent`, `text-muted-foreground`, `border-border-strong`) and comes out right in both themes. Never hardcode a grey there. Menus and flyouts portal out and keep the page theme.
 
 | | Chrome | Page (`main`) |
 |---|---|---|
-| Light | `#03061B` | white |
-| Dark | `#03061B` | `#03061B` — the same colour; the hairline and the rounded corner are what separate them |
+| Light | `#1F1E1D` | `#F5F4EF` (warm paper) |
+| Dark | `#1F1E1D` | `#262624` — one step lighter, plus the hairline and the rounded corner |
 
-**Dark mode is navy all the way down** (since 2026-12-10; this supersedes the neutral values in §1.2). Chrome, page, cards, popovers and Frame trays share one deep navy — only hairlines and the inset top highlight separate them; nested and hover surfaces step up from there. Nothing is lighter than a muted navy.
+**Dark mode is warm charcoal all the way down** (since 2026-12-14; supersedes the navy of 2026-12-10 and the neutral values in §1.2). Three soft steps (option B): chrome `#1f1e1d` → page and Frame trays `#262624` → cards `#2b2b29`. A card groups by its tone, so borders stay faint (7% white); popovers and hover step up from there. Text is off-white, not pure white, to keep contrast comfortable.
 
-| Token | Value | ≈ hex |
-|---|---|---|
-| chrome (`--sidebar`) | `oklch(0.135 0.048 271)` | `#03061b` |
-| `--background` | `oklch(0.135 0.048 271)` | `#03061b` |
-| `--card` · `--popover` | `oklch(0.135 0.048 271)` | `#03061b` |
-| `--elev-2` | `oklch(0.2 0.055 271)` | `#0d132f` |
-| `--muted` · `--accent` · `--secondary` · `--elev-3` | `oklch(0.235 0.05 271)` | `#151c36` |
-| `--muted-foreground` | `oklch(0.72 0.025 271)` | |
-| `--fg-subtle` | `oklch(0.62 0.03 271)` | |
+| Token | Value |
+|---|---|
+| chrome (`--sidebar`) | `#1f1e1d` |
+| `--background` | `#262624` |
+| `--card` | `#2b2b29` |
+| `--popover` | `#30302e` |
+| `--elev-2` | `#313130` |
+| `--muted` · `--accent` · `--secondary` | `#353533` |
+| `--elev-3` | `#3a3a37` |
+| `--foreground` | `#ecebe6` |
+| `--muted-foreground` | `#a8a59c` |
+| `--fg-subtle` | `#8f8c84` |
 
-Borders stay white at 10% / 16%, status inks and chart colours are unchanged. Light mode is untouched: white page, neutral greys, navy chrome.
+Borders are white at 7% / 16%, status inks, the blue brand and chart colours are unchanged. Light mode (since 2026-12-14) is warm paper rather than pure white, for the same reason: page `#f5f4ef`, cards `#faf9f6`, popovers `#fbfaf7`, muted/accent `#ecebe5`, elev-2 `#f0efe9`, elev-3 `#e8e6df`, borders `#e2e0d8` / `#d3d0c6`, text `#2b2a27`, muted text `#67645d` (≈ 4.9:1 on muted surfaces). Chrome stays charcoal.
 
 ### 1.4 Delete when migrating
 

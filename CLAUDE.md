@@ -360,18 +360,18 @@ All app code lives directly under `app/`, `components/`, `lib/`, `hooks/`. Do no
 
 ### CSS variables for theme tokens
 
-Never hardcode colors. Light mode is neutral (chroma 0); dark mode is one navy (hue 271):
-page, chrome, cards, popovers and Frame trays are all `#03061B` (one flat navy, hairlines separate them); nested and hover step up from there. Both have one blue accent — full spec in
+Never hardcode colors. Light mode is warm paper, not pure white (page `#F5F4EF`, cards `#FAF9F6`, text `#2B2A27`); dark mode is warm charcoal grey (Claude-style, easy on the eyes):
+three soft steps — chrome `#1F1E1D` → page and Frame trays `#262624` → cards `#2B2B29` (popovers `#30302E`, borders 7% white); nested and hover step up from there (`#313130` · `#353533` · `#3A3A37`). Both have one blue accent — full spec in
 [`STYLING.md`](./STYLING.md). Depth is a hairline plus ONE shadow level (`shadow-xs`) on panels:
 ```
-bg-background (#FFF / navy 0.135) → bg-muted/50 (Frame tray) → bg-card (panels, KPI strip, cards)
+bg-background (paper #F5F4EF / charcoal #262624) → bg-muted/50 (Frame tray) → bg-card (panels, KPI strip, cards)
   → bg-elev-2 / bg-elev-3 (nested surfaces, active chip) · hover rows bg-muted/40
 border-border · border-border-strong (hover) · surface-highlight (shadow-xs light / top highlight dark)
 text-foreground (value) · text-muted-foreground (body, labels, meta, axis) · text-fg-subtle (same, legacy)
 bg-primary (neutral button) · bg-brand / .cta (the one blue CTA) · text-ok · text-info · text-warn · text-error · text-deploy
 ```
-The sidebar and the topbar are ONE chrome: the same deep navy (`--sidebar`, `oklch(0.135 0.048 271)` ≈ `#03061B`) in both themes;
-in dark mode the page is that same colour. `main` is a panel set into it — `bg-background`, hairline
+The sidebar and the topbar are ONE chrome: the same deep charcoal (`--sidebar`, `#1F1E1D`) in both themes;
+in dark mode the page is one step lighter (`#262624`). `main` is a panel set into it — `bg-background`, hairline
 top and left, `rounded-tl-xl`. `.app-rail` (sidebar) and `.app-chrome` (topbar) re-point the generic tokens
 onto `--sidebar-*`, so anything inside reads them without `sidebar-*` classes — never hardcode `zinc-*` there.
 The topbar's left is SCOPE: the workspace switcher, then `/ <object> ⌄` on an object's pages (its

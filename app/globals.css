@@ -82,30 +82,32 @@
    Tempo / Lucent references: chroma 0 surfaces, one blue brand accent, and
    Ibrahim's status tones re-stepped onto emerald · sky · amber · red · violet. */
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
+    /* Warm paper, not pure white (Claude-style light mode) — easier on the
+       eyes. The page is a soft off-white and cards sit one shade lighter. */
+    --background: #f5f4ef;
+    --foreground: #2b2a27;
+    --card: #faf9f6;
+    --card-foreground: #2b2a27;
+    --popover: #fbfaf7;
+    --popover-foreground: #2b2a27;
     /* Primary is near-black; the one coloured fill is --brand (.cta). */
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    /* 4.7:1 on white */
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
+    --primary: #2b2a27;
+    --primary-foreground: #faf9f6;
+    --secondary: #ecebe5;
+    --secondary-foreground: #2b2a27;
+    --muted: #ecebe5;
+    /* ≈ 4.9:1 on muted surfaces, 5.4:1 on the page */
+    --muted-foreground: #67645d;
+    --accent: #ecebe5;
+    --accent-foreground: #2b2a27;
     --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --elev-2: oklch(0.97 0 0);
-    --elev-3: oklch(0.94 0 0);
-    --border-strong: oklch(0.87 0 0);
-    --fg-subtle: oklch(0.556 0 0);
+    --border: #e2e0d8;
+    --input: #dcd9d0;
+    --ring: #a8a59c;
+    --elev-2: #f0efe9;
+    --elev-3: #e8e6df;
+    --border-strong: #d3d0c6;
+    --fg-subtle: #67645d;
     --grid-line: rgb(0 0 0 / 0.04);
     --brand: oklch(0.546 0.245 262.881);
     --brand-foreground: oklch(0.985 0 0);
@@ -137,50 +139,50 @@
     --chart-7: #e87ba4;
     --chart-8: #eb6834;
     --radius: 0.625rem;
-    --chrome: oklch(1 0 0);
-    /* The chrome (sidebar + topbar) is the same deep navy in BOTH themes:
-       oklch(0.135 0.048 271) ≈ #03061B — in dark mode that IS the page colour, so
-       a hairline is all that separates them; in light mode it frames a white page.
-       Rows are the dark theme's hover step. .app-rail / .app-chrome re-point the
-       generic tokens onto these. */
-    --sidebar: oklch(0.135 0.048 271);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.922 0 0);
-    --sidebar-primary-foreground: oklch(0.135 0.048 271);
-    --sidebar-accent: oklch(0.235 0.05 271);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 0.1);
-    --sidebar-ring: oklch(0.6 0.05 270);
+    --chrome: #f5f4ef;
+    /* The chrome (sidebar + topbar) is the same deep charcoal in BOTH themes:
+       #1F1E1D (warm grey, Claude-style). In dark mode the page is one step
+       lighter (#262624), set into it as a panel; in light mode it frames a white
+       page. Rows are the dark theme's hover step. .app-rail / .app-chrome
+       re-point the generic tokens onto these. */
+    --sidebar: #1f1e1d;
+    --sidebar-foreground: #f5f4ef;
+    --sidebar-primary: #ecebe6;
+    --sidebar-primary-foreground: #1f1e1d;
+    --sidebar-accent: #2f2e2c;
+    --sidebar-accent-foreground: #f5f4ef;
+    --sidebar-border: oklch(1 0 0 / 0.08);
+    --sidebar-ring: #8a877f;
 }
 
 .dark {
-    /* Dark surfaces are one navy (hue 271). The page is the chrome's own colour,
-       oklch(0.135 0.048 271), and so is a card (and a popover): one flat navy,
-       separated only by hairlines + the inset top highlight. Nested and hover
-       step up from there. Nothing is lighter than a muted navy. */
-    --background: oklch(0.135 0.048 271);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.135 0.048 271);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.135 0.048 271);
-    --popover-foreground: oklch(0.985 0 0);
-    /* White primary — the dark-mode default button. */
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.135 0.048 271);
-    --secondary: oklch(0.235 0.05 271);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.235 0.05 271);
-    --muted-foreground: oklch(0.72 0.025 271);
-    --accent: oklch(0.235 0.05 271);
-    --accent-foreground: oklch(0.985 0 0);
+    /* Dark surfaces are warm charcoal grey (Claude-style), low contrast to be
+       easy on the eyes. Three soft steps (option B): chrome #1F1E1D → page
+       #262624 → cards #2B2B29, so a card groups by its tone and borders stay
+       faint. Popovers float one step above cards; hover steps up from there. */
+    --background: #262624;
+    --foreground: #ecebe6;
+    --card: #2b2b29;
+    --card-foreground: #ecebe6;
+    --popover: #30302e;
+    --popover-foreground: #ecebe6;
+    /* Off-white primary — the dark-mode default button. */
+    --primary: #ecebe6;
+    --primary-foreground: #1f1e1d;
+    --secondary: #353533;
+    --secondary-foreground: #ecebe6;
+    --muted: #353533;
+    --muted-foreground: #a8a59c;
+    --accent: #353533;
+    --accent-foreground: #ecebe6;
     --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 0.1);
+    --border: oklch(1 0 0 / 0.07);
     --input: oklch(1 0 0 / 0.15);
-    --ring: oklch(0.6 0.05 271);
-    --elev-2: oklch(0.2 0.055 271);
-    --elev-3: oklch(0.235 0.05 271);
+    --ring: #8a877f;
+    --elev-2: #313130;
+    --elev-3: #3a3a37;
     --border-strong: oklch(1 0 0 / 0.16);
-    --fg-subtle: oklch(0.62 0.03 271);
+    --fg-subtle: #8f8c84;
     --grid-line: rgb(255 255 255 / 0.04);
     --brand: oklch(0.623 0.214 259.815);
     --brand-foreground: oklch(0.985 0 0);
@@ -198,7 +200,7 @@
     --chart-6: #e66767;
     --chart-7: #d55181;
     --chart-8: #d95926;
-    --chrome: oklch(0.135 0.048 271);
+    --chrome: #1f1e1d;
     --method-get: #4ADE80;
     --method-post: #FBBF24;
     --method-put: #60A5FA;
@@ -250,7 +252,7 @@
   }
 
   /* ── The chrome: sidebar + topbar ──────────────────────────────────────────
-     One surface, the same deep navy (≈ #03061B) in BOTH themes, with the page set
+     One surface, the same deep charcoal (#1F1E1D) in BOTH themes, with the page set
      into it as a panel. Everything inside reads the
      generic tokens (foreground, accent, elev-3, border …), so they are re-pointed
      here onto the sidebar palette rather than threading `sidebar-*` classes
@@ -264,8 +266,8 @@
     --card: var(--sidebar-accent);
     --card-foreground: var(--sidebar-foreground);
     --muted: var(--sidebar-accent);
-    --muted-foreground: oklch(0.76 0.02 270);
-    --fg-subtle: oklch(0.66 0.025 270);
+    --muted-foreground: #b0ada4;
+    --fg-subtle: #918e86;
     --accent: var(--sidebar-accent);
     --accent-foreground: var(--sidebar-accent-foreground);
     --elev-2: var(--sidebar-accent);
@@ -342,13 +344,13 @@
     --warn: #92400E;
     --error: #991B1B;
     --deploy: #5B21B6;
-    --fg-subtle: oklch(0.48 0 0);
+    --fg-subtle: #5d5a53;
   }
   .dark .tone-wash {
     --wash: color-mix(in oklab, var(--tone-fill) 6%, transparent);
     border-color: color-mix(in oklab, var(--tone-fill) 26%, var(--border));
     /* Small labels sit on the tint: one step lighter keeps them at AA. */
-    --fg-subtle: oklch(0.68 0 0);
+    --fg-subtle: #9c9990;
   }
   .dark .tone-wash:hover { border-color: color-mix(in oklab, var(--tone-fill) 42%, var(--border)); }
   .tone-ok { --tone: var(--ok); --tone-fill: #34D399; }
@@ -407,7 +409,7 @@
   background-color: color-mix(in oklab, var(--muted) 50%, transparent);
   --tw-shadow: 0 0 #0000;
 }
-/* Dark: the tray is the page navy too — no second shade behind the panel. */
+/* Dark: the tray is the page charcoal; the panel inside is --card, one soft step up. */
 .dark [data-slot="card"]:has(> [data-slot="card-header"] + [data-slot="card-content"]) {
   background-color: var(--background);
 }
