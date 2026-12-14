@@ -2,7 +2,8 @@
 
 // docs/CI.md — CI health, as one component: the workspace page (`/ci`) mounts it
 // across every pipeline, an application's CI tab mounts it with `projectId`
-// pinned. Tabs: Overview · Jobs · Executions · Tests · Runners · Settings.
+// pinned. Tabs: Overview · Jobs · Executions · Tests · Runners · Library. Settings
+// (runner cost, auto-retry, PR comments) live in /settings → CI.
 
 import { useEffect, useState } from "react";
 import { useLayoutStore } from "@/lib/store";
@@ -12,7 +13,10 @@ import { useProjects } from "@/hooks/api/usePipelines";
 import { useAuthStore } from "@/lib/auth-store";
 import type { CiExecution, CiJobRow } from "@/lib/api/endpoints/ci";
 import { CiOverview } from "./CiOverview";
-import { CiSettingsPanel } from "./CiSettingsPanel";
+import Link from "next/link";
+import { Settings2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { CiRetriesPanel } from "./CiSettingsPanel";
 import { ExecutionDetail, ExecutionsTable } from "./Executions";
 import { JobDetail, JobsTable } from "./JobsTable";
 import { RunnersTable } from "./RunnersTable";
@@ -20,7 +24,7 @@ import { StepLibrary } from "./StepLibrary";
 import { TestsTable } from "./TestsTable";
 import { RangePicker, windowFor, type CiRange } from "./shared";
 
-const TABS = ["overview", "jobs", "executions", "tests", "runners", "library", "settings"] as const;
+const TABS = ["overview", "jobs", "executions", "tests", "runners", "library"] as const;
 type Tab = (typeof TABS)[number];
 
 export function CiInsights({ projectId }: { projectId?: string }) {
@@ -40,9 +44,14 @@ export function CiInsights({ projectId }: { projectId?: string }) {
   // `?tab=` deep link, read after mount (no Suspense boundary needed)
   useEffect(() => {
     const raw = new URLSearchParams(window.location.search).get("tab");
+    // the Settings tab moved to /settings → CI
+    if (raw === "settings" && !projectId) {
+      window.location.replace("/settings?tab=ci");
+      return;
+    }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time hydration from the URL
     if (raw && (TABS as readonly string[]).includes(raw)) setTab(raw as Tab);
-  }, []);
+  }, [projectId]);
 
   const changeTab = (next: Tab) => {
     setTab(next);
@@ -103,9 +112,6 @@ export function CiInsights({ projectId }: { projectId?: string }) {
               Library
             </TabsTrigger>
           )}
-          <TabsTrigger value="settings">
-            Settings
-          </TabsTrigger>
         </TabsList>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {!projectId && (
@@ -124,6 +130,11 @@ export function CiInsights({ projectId }: { projectId?: string }) {
             </Select>
           )}
           <RangePicker value={range} onChange={setRange} />
+          {!projectId && (
+            <Button variant="ghost" size="icon" title="CI settings" aria-label="CI settings" render={<Link href="/settings?tab=ci" />}>
+              <Settings2 />
+            </Button>
+          )}
         </div>
       </div>
 
@@ -131,8 +142,9 @@ export function CiInsights({ projectId }: { projectId?: string }) {
         <CiOverview q={q} />
         <JobsTable q={q} scoped={!!projectId} onOpenJob={openJob} />
       </TabsContent>
-      <TabsContent value="jobs">
+      <TabsContent value="jobs" className="space-y-3">
         <JobsTable q={q} scoped={!!projectId} onOpenJob={openJob} />
+        <CiRetriesPanel q={q} />
       </TabsContent>
       <TabsContent value="executions" className="space-y-2">
         {(jobFilter || runnerFilter) && (
@@ -172,9 +184,6 @@ export function CiInsights({ projectId }: { projectId?: string }) {
             changeTab("executions");
           }}
         />
-      </TabsContent>
-      <TabsContent value="settings">
-        <CiSettingsPanel q={q} isAdmin={isAdmin} canWrite={canWrite} />
       </TabsContent>
     </Tabs>
   );

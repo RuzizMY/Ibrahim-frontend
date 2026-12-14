@@ -183,10 +183,10 @@ function NoTargets({ onCreated }: { onCreated: (targetId: string) => void }) {
           </Button>
         )}
         <Link
-          href="/apps?tab=settings"
+          href="/settings?tab=deploy"
           className="text-primary hover:underline"
         >
-          {node ? "or set one up by hand" : "My Apps → Settings → New target"}
+          {node ? "or set one up by hand" : "Settings → Deploy targets → New target"}
         </Link>
       </div>
       {node && (

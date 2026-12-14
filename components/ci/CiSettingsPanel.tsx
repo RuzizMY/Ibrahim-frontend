@@ -1,7 +1,10 @@
 "use client";
 
 // docs/CI.md — the two things CI health stores because a person decided them:
-// what a runner minute costs, and which jobs may be retried without asking.
+// what a runner minute costs, and which jobs may be retried without asking —
+// plus which pipelines comment on their pull requests. Workspace-wide, so it
+// lives in /settings → CI (was the Settings tab of /ci). The automatic retries
+// that actually ran are activity, not a setting: `CiRetriesPanel` on the Jobs tab.
 
 import { useEffect, useState } from "react";
 import { DollarSign, RotateCcw, Trash2 } from "lucide-react";
@@ -11,17 +14,20 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCiAutoRetries, useCiPolicies, useCiSettings, useRemoveCiPolicy, useUpdateCiSettings } from "@/hooks/api/useCi";
+import { useActorRole } from "@/components/teams/shared";
 import { isApiError } from "@/lib/api";
 import type { CiWindowQuery } from "@/lib/api/endpoints/ci";
 import { PrCommentsPanel } from "./PrCommentsPanel";
 import { timeAgo } from "./shared";
 
-export function CiSettingsPanel({ q, isAdmin, canWrite }: { q: CiWindowQuery; isAdmin: boolean; canWrite: boolean }) {
+export function CiSettingsPanel() {
+  const role = useActorRole();
+  const isAdmin = role === "admin" || role === "owner";
+  const canWrite = isAdmin || role === "editor";
   const settings = useCiSettings();
   const update = useUpdateCiSettings();
   const policies = useCiPolicies();
   const remove = useRemoveCiPolicy();
-  const retries = useCiAutoRetries(q);
   const [rate, setRate] = useState("");
   const [currency, setCurrency] = useState("USD");
 
@@ -42,10 +48,10 @@ export function CiSettingsPanel({ q, isAdmin, canWrite }: { q: CiWindowQuery; is
     }
   };
 
-  const projectIds = new Set((policies.data?.items ?? []).filter((p) => !q.projectId || p.projectId === q.projectId).map((p) => p.id));
-  const shown = (policies.data?.items ?? []).filter((p) => projectIds.has(p.id));
+  const shown = policies.data?.items ?? [];
 
   return (
+    <div className="@container w-full p-3 sm:p-4">
     <div className="grid gap-3 lg:grid-cols-2">
       <Panel title="Runner cost" description="Every cost figure is runner minutes × this rate." icon={<DollarSign />}>
         <div className="space-y-3">
@@ -134,24 +140,29 @@ export function CiSettingsPanel({ q, isAdmin, canWrite }: { q: CiWindowQuery; is
         </div>
       </Panel>
 
-      <PrCommentsPanel projectId={q.projectId} canWrite={canWrite} />
-
-      <Panel title="Automatic retries in this window" className="lg:col-span-2">
-        {(retries.data?.items.length ?? 0) === 0 ? (
-          <p className="text-xs text-muted-foreground">None.</p>
-        ) : (
-          <ul className="space-y-2">
-            {retries.data!.items.map((r) => (
-              <li key={r.id} className="text-xs">
-                <span className="font-medium text-foreground">{r.applicationName ?? r.projectName}</span>
-                <span className="ml-2 font-mono text-muted-foreground">{r.commitSha.slice(0, 7)}</span>
-                <span className="ml-2 text-muted-foreground">{timeAgo(r.createdAt)}</span>
-                <div className="text-muted-foreground">{r.reason}</div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
+      <PrCommentsPanel canWrite={canWrite} />
     </div>
+    </div>
+  );
+}
+
+/** Automatic retries that ran in the window — activity, shown on the Jobs tab. */
+export function CiRetriesPanel({ q }: { q: CiWindowQuery }) {
+  const retries = useCiAutoRetries(q);
+  const items = retries.data?.items ?? [];
+  if (items.length === 0) return null;
+  return (
+    <Panel title="Automatic retries in this window">
+      <ul className="space-y-2">
+        {items.map((r) => (
+          <li key={r.id} className="text-xs">
+            <span className="font-medium text-foreground">{r.applicationName ?? r.projectName}</span>
+            <span className="ml-2 font-mono text-muted-foreground">{r.commitSha.slice(0, 7)}</span>
+            <span className="ml-2 text-muted-foreground">{timeAgo(r.createdAt)}</span>
+            <div className="text-muted-foreground">{r.reason}</div>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }

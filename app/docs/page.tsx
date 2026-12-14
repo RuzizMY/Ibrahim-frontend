@@ -1209,7 +1209,7 @@ ORDER BY 1;`}
             <DocSection id="deploy-targets" eyebrow="Ship" title="Deploy targets">
               <p>
                 A deploy target answers <strong>where</strong> an application runs. Ibrahim does not own servers — it
-                deploys onto infrastructure you already have. Create targets in <strong>My Apps → Settings</strong>.
+                deploys onto infrastructure you already have. Create targets in <strong>Settings → Deploy targets</strong>.
               </p>
               <DefList
                 rows={[
@@ -2976,7 +2976,7 @@ tasks:
                     {[
                       ["Login succeeds but you are bounced back to /login", "The web app origin is missing from CORS_ORIGINS on the API. It must match exactly, including the port."],
                       ["Register page says registration is closed", "Set ALLOW_REGISTRATION=1 on the API, or ask an admin to add you in Settings → Members."],
-                      ["First deploy fails with target_required", "Create a deploy target and mark it default in My Apps → Settings."],
+                      ["First deploy fails with target_required", "Create a deploy target and mark it default in Settings → Deploy targets."],
                       ["Build fails with “Module not found” but works on your laptop", "File-name case. Builds run on Linux, which is case-sensitive — make the import match the file name exactly."],
                       ["Load test refused with target_not_approved", "Verify the domain on the application, or have an admin add the host in Load testing → Advanced → Approved test destinations."],
                       ["App domain on Kubernetes never gets an address or certificate", "Open the cluster’s Overview → Setup and fix what is not ready — ingress controller, HTTPS, pull secret."],

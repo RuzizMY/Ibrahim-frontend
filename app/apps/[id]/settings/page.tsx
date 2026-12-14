@@ -43,6 +43,8 @@ import { AdvancedSection } from "@/components/apps/AdvancedSection";
 import { StaticAssetsCard } from "@/components/apps/StaticAssetsCard";
 import { HostJobsCard, OidcIssuerCard } from "@/components/apps/HostJobsCard";
 import { PreviewsCard } from "@/components/apps/PreviewsCard";
+import { PrCommentsPanel } from "@/components/ci/PrCommentsPanel";
+import { useActorRole } from "@/components/teams/shared";
 import { RunCommandSettings } from "@/components/apps/StartCommand";
 import { WebhookSetup } from "@/components/apps/WebhookSetup";
 import { useApplication, useDeleteApplication, useUpdateApplication } from "@/hooks/api/useApplications";
@@ -77,6 +79,8 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
   const appQuery = useApplication(id);
   const app = appQuery.data;
   const projectId = app?.projectId ?? "";
+  const actorRole = useActorRole();
+  const canWriteCi = actorRole === "admin" || actorRole === "owner" || actorRole === "editor";
   const projectQuery = useProject(projectId);
   const project = projectQuery.data;
 
@@ -440,6 +444,9 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
                   </Button>
                 </div>
               </Frame>
+
+              {/* docs/CI.md — PR comments for THIS pipeline (the workspace-wide list is /settings → CI) */}
+              <PrCommentsPanel projectId={projectId} canWrite={canWriteCi} />
 
               {/* docs/CI_GAPS.md B6 — one environment per pull request */}
               {app && <PreviewsCard appId={app.id} appName={app.name} projectId={projectId} />}

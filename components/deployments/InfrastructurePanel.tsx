@@ -1,7 +1,8 @@
 "use client";
 
-// PLAN_13 S2 — the deploy machine registry. Lives on My Apps → Settings, beside
-// the applications that deploy onto it (`/settings?tab=infrastructure` redirects).
+// PLAN_13 S2 — the deploy machine registry. Lives in /settings → Deploy targets with
+// the other workspace settings (`/apps?tab=settings` and `/settings?tab=infrastructure`
+// both land there).
 //
 // Targets and secret groups are workspace furniture: configured once, by whoever
 // runs the infrastructure, and never touched again on the way to a deploy. They
@@ -42,7 +43,7 @@ function SectionHeader({
 
 export function InfrastructurePanel() {
   return (
-    <div className="space-y-8">
+    <div className="@container w-full space-y-8 p-3 sm:p-4">
       <section className="space-y-3">
         <SectionHeader title="Deploy targets">
           The machines and accounts this workspace can deploy onto. Applications

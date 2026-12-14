@@ -114,7 +114,8 @@ write("ibrahim-symbol.svg", doc(symbol_paths(), "0 0 256 256"))
 write("ibrahim-symbol-black.svg", doc(symbol_paths("#000000", cut=True), "0 0 256 256"))
 write("ibrahim-symbol-white.svg", doc(symbol_paths(WHITE, cut=True), "0 0 256 256"))
 write("ibrahim-symbol-blue.svg", doc(symbol_paths(BLUE, cut=True), "0 0 256 256"))
-write("ibrahim-symbol-small.svg", doc(symbol_paths(small=True), "0 0 256 256"))
+# Small cut now uses the full bloom too (matches web/apple-touch-icon.png at every size).
+write("ibrahim-symbol-small.svg", doc(symbol_paths(), "0 0 256 256"))
 
 # wordmark alone (ink box 0..822 x 36..216 -> pad 0)
 for name, fill in [("navy", NAVY), ("white", WHITE), ("black", "#000000")]:

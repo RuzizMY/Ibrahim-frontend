@@ -75,7 +75,7 @@ export default function AppHostingPage({ params }: { params: Promise<{ id: strin
                   <Button variant="outline" size="sm" render={<Link href={`/apps/${id}/environment`} />}>
                     Change where it runs
                   </Button>
-                  <Button variant="outline" size="sm" render={<Link href="/apps?tab=settings" />}>
+                  <Button variant="outline" size="sm" render={<Link href="/settings?tab=deploy" />}>
                     All deploy targets
                   </Button>
                 </div>

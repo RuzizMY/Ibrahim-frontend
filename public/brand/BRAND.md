@@ -11,10 +11,10 @@ Ibrahim replaces (CI/CD, hosting, workflows, metrics, logs, alerting), spinning 
 | Horizontal, reversed | `svg/ibrahim-horizontal-reversed.svg` | Dark and navy backgrounds (the app UI) |
 | Stacked | `svg/ibrahim-stacked.svg` · `-reversed` | Square spaces: social cards, stickers, swag |
 | Symbol | `svg/ibrahim-symbol.svg` | Avatars, app icon, anywhere the name is already shown |
-| Symbol, small cut | `svg/ibrahim-symbol-small.svg` | Below 32 px: favicons, tab icons, tiny UI |
+| Symbol, small | `svg/ibrahim-symbol-small.svg` | Same as the symbol (full bloom); kept so existing references resolve |
 | Wordmark only | `svg/ibrahim-wordmark-navy.svg` · `-white` | Rare: when the symbol already appears nearby |
 | One colour | `*-black.svg` · `*-white.svg` · `ibrahim-symbol-blue.svg` | Single-ink print, embossing, watermarks |
-| Web icons | `web/` | favicon.ico/svg, apple-touch-icon, PWA icons, manifest |
+| Web icons | `web/` | favicon.ico/svg, apple-touch-icon, PWA icons, manifest. All follow `web/apple-touch-icon.png`: full bloom on a Night Navy square, at every size (16 px included) |
 
 The wordmark is custom-drawn: it is not a font. **Never type "ibrahim" in a font as a substitute for the logo.**
 Edit the geometry in `source/gen.py` and run `python3 source/gen.py <outdir>`.
@@ -30,11 +30,9 @@ one fifth of the symbol's height. The zone scales with the logo.
 |---|---|---|
 | Horizontal | 96 px wide | 25 mm wide |
 | Stacked | 48 px wide | 15 mm wide |
-| Symbol (full bloom) | 32 px | 8 mm |
-| Symbol, small cut | 16 px | 5 mm |
+| Symbol | 16 px | 5 mm |
 
-Below 32 px the bloom closes up into a blob, so switch to `ibrahim-symbol-small.svg`, which has a round dot and a
-wider slot.
+The full bloom is used at every size, favicons included. Below 32 px it reads as a lime smudge; that is accepted.
 
 ## 4. Colour
 
@@ -63,7 +61,6 @@ white on Electric Blue or Night Navy (one-colour, bloom cut out).
 - Don't stretch, squash, rotate or skew the logo.
 - Don't recolour outside the palette. In particular, never put a lime tile with a blue bloom.
 - Don't close the slot at the base of the tile. The open base is the idea.
-- Don't use the full bloom below 32 px.
 - Don't add shadows, outlines, gradients or glows.
 - Don't change the spacing or relative size between the symbol and the wordmark.
 - Don't place the logo on a busy photo. Use the symbol tile as its own container instead.

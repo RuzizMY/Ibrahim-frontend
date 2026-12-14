@@ -74,6 +74,12 @@ import { ApiTokensPanel } from "./ApiTokensPanel";
 import { MembersPanel } from "./MembersPanel";
 import { TeamsPanel } from "./TeamsPanel";
 import { AccessPanel } from "./AccessPanel";
+import { InfrastructurePanel } from "@/components/deployments/InfrastructurePanel";
+import { CiSettingsPanel } from "@/components/ci/CiSettingsPanel";
+import { SupportSettings } from "@/components/support/settings/SupportSettings";
+import { AssistantSettingsPanel } from "@/components/assistant/AssistantSettingsPanel";
+import { useMyAccess } from "@/hooks/api/useTeams";
+import type { ModuleKey } from "@/lib/api/endpoints/teams";
 
 // ─── Connector Definitions ──────────────────────────────────────────────────
 
@@ -2185,52 +2191,134 @@ function IntegrationsPanel({ initialGroup }: { initialGroup?: IntegrationGroup }
   );
 }
 
-// ─── Main Page (tab shell) ────────────────────────────────────────────────────
+// ─── Main Page (grouped rail) ─────────────────────────────────────────────────
+//
+// Workspace settings live here, and only here: anything that applies to the whole
+// workspace rather than to one object. Settings that belong to ONE object (an app,
+// a cluster, a zone) stay on that object's own pages. Module settings that used to
+// sit on their module's page — deploy targets (/apps), CI (/ci), support policy +
+// SLA + portal (/support/*), the assistant drawer, security (/security/settings) —
+// were moved in and their old addresses redirect here.
 
-const TABS = [
-  // Data sources, notification channels, trackers, cloud accounts and git
-  // connections — one rail, grouped by category (see IntegrationsPanel).
-  { id: "integrations", label: "Integrations", title: "Integrations", blurb: "Data sources, notification channels, issue trackers, cloud accounts and git connections. Credentials go to the vault." },
-  // PLAN_11 R2 §42 — the workspace cosign key builds sign pushed images with
-  { id: "signing", label: "Signing", title: "Image signing", blurb: "The cosign key every pushed image is signed with." },
-  // KUBERNETES.md §28 CS4 — where built images go; the REGISTRY_* env values are only the default now
-  { id: "registry", label: "Container registry", title: "Container registry", blurb: "Where builds push images and your servers pull them from." },
-  // The platform's own edge rules — NOT Cloudflare's. See CLOUDFLARE.md §8.1.
-  { id: "firewall", label: "Edge Firewall", title: "Edge firewall rules", blurb: "The platform's own inbound rules — separate from any Cloudflare zone's firewall." },
-  // §22.4 — which private hosts the SERVER may fetch. Inbound rules live on the
-  // Edge Firewall tab; this is the outbound side, and they are not the same object.
-  { id: "egress", label: "Server Egress", title: "Server egress allow-list", blurb: "Private hosts the server may fetch on this workspace's behalf." },
-  // DATADOG_IMPLT_2 O2 — telemetry usage against limits, metric cardinality, drop rules
-  { id: "telemetry", label: "Telemetry", title: "Telemetry usage & limits", blurb: "Ingest against limits, retention, sampling, metric cardinality and drop rules." },
-  // docs/BARE_HOST.md BK — the customer's own buckets that host backups go to
-  { id: "backups", label: "Backups", title: "Backup destinations", blurb: "Buckets of yours that host database and file backups are written to." },
-  // BURPSUITE — security engines + whether a live check may reach production (was /security/settings)
-  { id: "security", label: "Security", title: "Security testing", blurb: "Which external engines run security checks, and whether a live check may reach production." },
-  { id: "tokens", label: "API Tokens", title: "API tokens", blurb: "Scoped tokens for scripts, CI and telemetry shippers." },
-  { id: "members", label: "Members", title: "Members", blurb: "Who can open this workspace, and with which role." },
-  // docs/TEAMS.md — teams group members; Access decides which modules a team may use
-  { id: "teams", label: "Teams", title: "Teams", blurb: "Groups of members, what they own, who is on call, and their service-account tokens." },
-  { id: "access", label: "Access", title: "Module access", blurb: "Restrict a module to the teams and people you grant. Open modules follow the workspace role." },
-] as const;
+type SectionDef = {
+  id: string;
+  label: string;
+  title: string;
+  blurb: string;
+  /** Hidden when /me/access says this module is `none` for the reader. */
+  module?: ModuleKey;
+};
 
-type TabId = (typeof TABS)[number]["id"];
+const SECTION_GROUPS: { label: string; sections: SectionDef[] }[] = [
+  {
+    label: "Workspace",
+    sections: [
+      { id: "members", label: "Members", title: "Members", blurb: "Who can open this workspace, and with which role." },
+      // docs/TEAMS.md — teams group members; Access decides which modules a team may use
+      { id: "teams", label: "Teams", title: "Teams", blurb: "Groups of members, what they own, who is on call, and their service-account tokens." },
+      { id: "access", label: "Access", title: "Module access", blurb: "Restrict a module to the teams and people you grant. Open modules follow the workspace role." },
+      { id: "tokens", label: "API tokens", title: "API tokens", blurb: "Scoped tokens for scripts, CI and telemetry shippers." },
+    ],
+  },
+  {
+    label: "Connections",
+    sections: [
+      // Data sources, notification channels, trackers, cloud accounts and git
+      // connections — one rail, grouped by category (see IntegrationsPanel).
+      { id: "integrations", label: "Integrations", title: "Integrations", blurb: "Data sources, notification channels, issue trackers, cloud accounts and git connections. Credentials go to the vault." },
+      // KUBERNETES.md §28 CS4 — where built images go; the REGISTRY_* env values are only the default now
+      { id: "registry", label: "Container registry", title: "Container registry", blurb: "Where builds push images and your servers pull them from." },
+      // PLAN_11 R2 §42 — the workspace cosign key builds sign pushed images with
+      { id: "signing", label: "Image signing", title: "Image signing", blurb: "The cosign key every pushed image is signed with." },
+      // docs/BARE_HOST.md BK — the customer's own buckets that host backups go to
+      { id: "backups", label: "Backups", title: "Backup destinations", blurb: "Buckets of yours that host database and file backups are written to." },
+    ],
+  },
+  {
+    label: "Network",
+    sections: [
+      // The platform's own edge rules — NOT Cloudflare's. See CLOUDFLARE.md §8.1.
+      { id: "firewall", label: "Edge firewall", title: "Edge firewall rules", blurb: "The platform's own inbound rules — separate from any Cloudflare zone's firewall." },
+      // §22.4 — which private hosts the SERVER may fetch. Inbound rules live on the
+      // Edge Firewall tab; this is the outbound side, and they are not the same object.
+      { id: "egress", label: "Server egress", title: "Server egress allow-list", blurb: "Private hosts the server may fetch on this workspace's behalf." },
+    ],
+  },
+  {
+    label: "Platform",
+    sections: [
+      // PLAN_13 S2 — deploy targets + shared secrets (was /apps → Settings)
+      { id: "deploy", label: "Deploy targets", title: "Deploy targets & shared secrets", blurb: "The machines and accounts applications deploy onto, and secret groups shared across deployments.", module: "apps" },
+      // docs/CI.md — runner cost, auto-retry, PR comments (was /ci → Settings)
+      { id: "ci", label: "CI", title: "CI", blurb: "What a runner minute costs, which flaky jobs retry on their own, and which pipelines comment on pull requests.", module: "apps" },
+      // DATADOG_IMPLT_2 O2 — telemetry usage against limits, metric cardinality, drop rules
+      { id: "telemetry", label: "Telemetry", title: "Telemetry usage & limits", blurb: "Ingest against limits, retention, sampling, metric cardinality and drop rules.", module: "observe" },
+      // BURPSUITE — security engines + whether a live check may reach production (was /security/settings)
+      { id: "security", label: "Security testing", title: "Security testing", blurb: "Which external engines run security checks, and whether a live check may reach production.", module: "security" },
+      // PLAN_10 — retention, webhooks, support model, SLA policies, customer portal
+      // (were /support/settings, /support/sla, /support/portal). Channels stay in Support.
+      { id: "support", label: "Support", title: "Support", blurb: "Retention, webhook signatures, the model that analyses cases, SLA policies and the customer portal.", module: "support" },
+      // PLAN_9 N1–N5 — was the gear drawer on /assistant
+      { id: "assistant", label: "Assistant", title: "Assistant", blurb: "Which model answers, what it may read, whether it is on, and how long conversations are kept.", module: "assistant" },
+    ],
+  },
+];
+
+const SECTIONS = SECTION_GROUPS.flatMap((g) => g.sections);
+
+/** Old `?tab=` ids that still resolve. */
+const TAB_ALIASES: Record<string, string> = { infrastructure: "deploy", portal: "support", sla: "support" };
+
+function SectionBody({ id }: { id: string }) {
+  switch (id) {
+    case "egress": return <EgressPanel />;
+    case "telemetry": return <TelemetryLimitsPanel />;
+    case "signing": return <SigningKeyPanel />;
+    case "registry": return <RegistryPanel />;
+    case "firewall": return <FirewallPanel />;
+    case "backups": return <BackupDestinationsPanel />;
+    case "security": return <SecuritySettingsPanel />;
+    case "tokens": return <ApiTokensPanel />;
+    case "members": return <MembersPanel />;
+    case "teams": return <TeamsPanel />;
+    case "access": return <AccessPanel />;
+    case "deploy": return <InfrastructurePanel />;
+    case "ci": return <CiSettingsPanel />;
+    case "support": return <SupportSettings />;
+    case "assistant":
+      return (
+        <div className="max-w-2xl">
+          <AssistantSettingsPanel />
+        </div>
+      );
+    default: return null;
+  }
+}
 
 export default function SettingsPage() {
-  const [view, setView] = useState<TabId>("integrations");
+  const [view, setView] = useState<string>("integrations");
   const [initialGroup, setInitialGroup] = useState<IntegrationGroup | undefined>(undefined);
-  const active = TABS.find((t) => t.id === view)!;
+  const access = useMyAccess();
 
-  // `?tab=cloud` — Cloudflare no longer has its own tab (the credential is a
-  // cloud account), so every "connect in Settings" pointer needs to land on the
-  // tab that owns it. Read after mount rather than through `useSearchParams`,
+  // A section whose module the reader cannot open is not offered. Hiding is
+  // convenience only — the server refuses the module's routes either way.
+  const visible = (s: SectionDef) => !s.module || (access.data?.modules[s.module] ?? "manage") !== "none";
+  const groups = SECTION_GROUPS.map((g) => ({ ...g, sections: g.sections.filter(visible) })).filter((g) => g.sections.length > 0);
+  const active = SECTIONS.find((t) => t.id === view && visible(t)) ?? SECTIONS[0]!;
+
+  const pick = (id: string) => {
+    setView(id);
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", id);
+    url.hash = "";
+    window.history.replaceState(null, "", url);
+  };
+
+  // `?tab=` deep links. Read after mount rather than through `useSearchParams`,
   // which would force this page behind a Suspense boundary.
   useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get("tab");
-    // deploy targets + shared secrets moved to My Apps → Settings
-    if (wanted === "infrastructure") {
-      window.location.replace("/apps?tab=settings");
-      return;
-    }
+    const raw = new URLSearchParams(window.location.search).get("tab");
+    const wanted = raw ? (TAB_ALIASES[raw] ?? raw) : null;
     // The five tabs folded into Integrations still resolve, opening their group.
     const legacy: Record<string, IntegrationGroup> = {
       sources: "data",
@@ -2244,81 +2332,84 @@ export default function SettingsPage() {
       setView("integrations");
       return;
     }
-    if (wanted && TABS.some((t) => t.id === wanted)) setView(wanted as TabId);
+    if (wanted && SECTIONS.some((t) => t.id === wanted)) setView(wanted);
   }, []);
 
-  return (
-    <div className="flex flex-col md:h-full">
-      {/* ── Header ── */}
-      <div className="shrink-0 space-y-4 border-b border-border px-4 pt-4 pb-3 sm:px-6 sm:pt-6">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{active.title}</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">{active.blurb}</p>
-        </div>
-        <FilterChips
-          options={TABS.map((t) => ({ value: t.id, label: t.label }))}
-          value={view}
-          onChange={setView}
-          className="flex-wrap border-b-0 px-0 py-0 sm:px-0"
-        />
-      </div>
+  // `#sla` / `#portal` — scroll to that part of a section once it has rendered.
+  useEffect(() => {
+    const hash = window.location.hash.slice(1);
+    if (!hash) return;
+    const t = setTimeout(() => document.getElementById(hash)?.scrollIntoView({ block: "start" }), 300);
+    return () => clearTimeout(t);
+  }, [view]);
 
-      {view === "integrations" && <IntegrationsPanel key={initialGroup ?? "all"} initialGroup={initialGroup} />}
-      {view === "egress" && (
-        <div className="flex-1 overflow-y-auto">
-          <EgressPanel />
+  return (
+    <div className="flex flex-col md:h-full md:flex-row">
+      {/* ── Section rail (md+) ── */}
+      <nav
+        aria-label="Settings sections"
+        className="hidden w-52 shrink-0 overflow-y-auto border-r border-border px-2 py-4 md:block"
+      >
+        {groups.map((g) => (
+          <div key={g.label} className="mb-4 last:mb-0">
+            <p className="mb-1 px-2.5 text-xs font-medium text-fg-subtle">{g.label}</p>
+            <ul className="space-y-px">
+              {g.sections.map((s) => (
+                <li key={s.id}>
+                  <button
+                    type="button"
+                    onClick={() => pick(s.id)}
+                    aria-current={s.id === active.id ? "page" : undefined}
+                    className={cn(
+                      "w-full rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors duration-200",
+                      s.id === active.id
+                        ? "bg-elev-3 font-medium text-foreground"
+                        : "text-muted-foreground hover:bg-muted/40 hover:text-foreground",
+                    )}
+                  >
+                    {s.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </nav>
+
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {/* ── Header ── */}
+        <div className="shrink-0 space-y-3 border-b border-border px-4 pt-4 pb-3 sm:px-6 sm:pt-6">
+          {/* below md the rail folds into one picker */}
+          <div className="md:hidden">
+            <Select value={active.id} onValueChange={(v) => v && pick(v)}>
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {groups.flatMap((g) =>
+                  g.sections.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {g.label} · {s.label}
+                    </SelectItem>
+                  )),
+                )}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">{active.title}</h1>
+            <p className="mt-1 text-[13px] text-muted-foreground">{active.blurb}</p>
+          </div>
         </div>
-      )}
-      {view === "telemetry" && (
-        <div className="flex-1 overflow-y-auto">
-          <TelemetryLimitsPanel />
-        </div>
-      )}
-      {view === "signing" && (
-        <div className="flex-1 overflow-y-auto">
-          <SigningKeyPanel />
-        </div>
-      )}
-      {view === "registry" && (
-        <div className="flex-1 overflow-y-auto">
-          <RegistryPanel />
-        </div>
-      )}
-      {view === "firewall" && (
-        <div className="flex-1 overflow-y-auto">
-          <FirewallPanel />
-        </div>
-      )}
-      {view === "backups" && (
-        <div className="flex-1 overflow-y-auto">
-          <BackupDestinationsPanel />
-        </div>
-      )}
-      {view === "security" && (
-        <div className="flex-1 overflow-y-auto">
-          <SecuritySettingsPanel />
-        </div>
-      )}
-      {view === "tokens" && (
-        <div className="flex-1 overflow-y-auto">
-          <ApiTokensPanel />
-        </div>
-      )}
-      {view === "members" && (
-        <div className="flex-1 overflow-y-auto">
-          <MembersPanel />
-        </div>
-      )}
-      {view === "teams" && (
-        <div className="flex-1 overflow-y-auto">
-          <TeamsPanel />
-        </div>
-      )}
-      {view === "access" && (
-        <div className="flex-1 overflow-y-auto">
-          <AccessPanel />
-        </div>
-      )}
+
+        {active.id === "integrations" ? (
+          <IntegrationsPanel key={initialGroup ?? "all"} initialGroup={initialGroup} />
+        ) : (
+          <div className="flex-1 overflow-y-auto">
+            <SectionBody id={active.id} />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -48,7 +48,6 @@ import {
   LifeBuoy,
   Inbox,
   Users,
-  Timer,
   Ticket,
   CalendarClock,
   Gauge,
@@ -227,7 +226,7 @@ const NAV_SECTIONS: NavGroup[] = [
       { href: "/rum", label: "Real users", icon: MonitorSmartphone },
       // PLAN_13 S2 — "Deploy History" was a second entry for what My Apps already
       // is: the same feed lives there as the Activity tab, and deploy targets are
-      // workspace furniture that moved to My Apps → Settings.
+      // workspace furniture that lives in /settings → Deploy targets.
     ],
   },
   {
@@ -353,10 +352,10 @@ const NAV_SECTIONS: NavGroup[] = [
       // alert rule or by hand); /incidents is the case list with the type pinned.
       { href: "/incidents", label: "Incidents", icon: Siren },
       { href: "/support/customers", label: "Customers", icon: Users },
-      { href: "/support/sla", label: "SLA", icon: Timer },
       { href: "/support/channels", label: "Channels", icon: Share2 },
-      { href: "/support/portal", label: "Customer Portal", icon: Globe },
-      { href: "/support/settings", label: "Settings", icon: SlidersHorizontal },
+      // SLA policies, the customer portal and support policy live in /settings → Support.
+      // This is a shortcut there; it never lights up, because /settings is its own page.
+      { href: "/settings?tab=support", label: "Settings", icon: SlidersHorizontal, match: () => false },
     ],
   },
 ];

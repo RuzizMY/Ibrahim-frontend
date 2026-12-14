@@ -2718,7 +2718,7 @@ function ActionConfig({
           />
           <p className="text-[11px] text-fg-subtle">
             {SUPPORT_AI_OP_NOTE[action.op]} Leave the model on the default and it follows{" "}
-            <Link href="/support/settings" className="text-primary hover:underline">
+            <Link href="/settings?tab=support" className="text-primary hover:underline">
               Support settings
             </Link>
             , which falls back to the assistant default.

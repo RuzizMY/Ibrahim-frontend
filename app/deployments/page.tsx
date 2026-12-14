@@ -31,8 +31,8 @@ export default function DeploymentsRedirectPage() {
     // this page behind a Suspense boundary for one query parameter.
     const tab = new URLSearchParams(window.location.search).get("tab");
     // only the deploy FEED belongs with the app list; targets, services and
-    // secrets are all workspace furniture and land on one Settings tab
-    router.replace(tab && tab !== "deployments" ? "/apps?tab=settings" : "/apps?tab=activity");
+    // secrets are all workspace furniture and land on /settings → Deploy targets
+    router.replace(tab && tab !== "deployments" ? "/settings?tab=deploy" : "/apps?tab=activity");
   }, [router]);
 
   return (

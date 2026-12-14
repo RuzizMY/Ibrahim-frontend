@@ -31,7 +31,6 @@ import { toast } from "@/components/api/toast";
 import { AppTable } from "@/components/apps/AppTable";
 import { InfrastructureCard } from "@/components/apps/InfrastructureCard";
 import { DeployActivity } from "@/components/deployments/DeployActivity";
-import { InfrastructurePanel } from "@/components/deployments/InfrastructurePanel";
 import {
   useAdoptApplication,
   useAdoptableSources,
@@ -48,7 +47,7 @@ const STATUS_FILTERS: { value: AppStatus | "all"; label: string }[] = [
   { value: "never_deployed", label: "Not deployed" },
 ];
 
-type AppsTab = "apps" | "activity" | "settings";
+type AppsTab = "apps" | "activity";
 
 export default function ApplicationsPage() {
   const [tab, setTab] = useState<AppsTab>("apps");
@@ -95,13 +94,17 @@ export default function ApplicationsPage() {
     });
   }, [items, search, statusFilter]);
 
-  // PLAN_13 S2 — `?tab=activity` is where `/deployments` now lands, `?tab=settings`
-  // where every "create a deploy target" pointer does. Read after mount rather
-  // than through `useSearchParams`, which would force this page behind a
-  // Suspense boundary for one parameter.
+  // PLAN_13 S2 — `?tab=activity` is where `/deployments` now lands. `?tab=settings`
+  // (deploy targets + shared secrets) moved to /settings → Deploy targets; old links
+  // still land there. Read after mount rather than through `useSearchParams`, which
+  // would force this page behind a Suspense boundary for one parameter.
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get("tab");
-    if (wanted === "activity" || wanted === "settings") setTab(wanted);
+    if (wanted === "settings") {
+      window.location.replace("/settings?tab=deploy");
+      return;
+    }
+    if (wanted === "activity") setTab(wanted);
   }, []);
 
   const counts = useMemo(() => {
@@ -145,15 +148,7 @@ export default function ApplicationsPage() {
           <TabsTrigger value="activity">
             Activity
           </TabsTrigger>
-          {/* Deploy targets + shared secrets: what every application here deploys onto */}
-          <TabsTrigger value="settings">
-            Settings
-          </TabsTrigger>
         </TabsList>
-
-        <TabsContent value="settings">
-          <InfrastructurePanel />
-        </TabsContent>
 
         <TabsContent value="activity">
           <DeployActivity />

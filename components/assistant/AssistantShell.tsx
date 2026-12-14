@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Activity, BookOpen, Bot, Cloud, GitPullRequest, Plus, Settings2, ServerCog, Trash2 } from "lucide-react";
@@ -12,7 +14,6 @@ import { AssistantComposer } from "./AssistantComposer";
 import { AssistantHealthPanel } from "./AssistantHealthPanel";
 import { AssistantKnowledgePanel } from "./AssistantKnowledgePanel";
 import { AssistantModeSelect, modeLabel } from "./AssistantModeSelect";
-import { AssistantSettingsPanel } from "./AssistantSettingsPanel";
 import { AssistantThread } from "./AssistantThread";
 import { timeAgo } from "@/components/apps/BuildRuns";
 import {
@@ -69,7 +70,6 @@ export function AssistantShell() {
   const providers = useModelProviders();
   const { setRightPanel } = useLayoutStore();
 
-  const openSettings = () => setRightPanel("Assistant settings", <AssistantSettingsPanel />);
   // PLAN_9 N4 — what the assistant has read, and whether retrieval is semantic
   const openKnowledge = () => setRightPanel("Assistant knowledge", <AssistantKnowledgePanel />);
   // PLAN_9 N5 — requests, latency and tool failures, from the platform's own metrics
@@ -147,7 +147,8 @@ export function AssistantShell() {
           <Button variant="ghost" size="icon" title="Assistant knowledge" onClick={openKnowledge}>
             <BookOpen className="size-4" />
           </Button>
-          <Button variant="ghost" size="icon" title="Assistant settings" onClick={openSettings}>
+          {/* settings live in /settings → Assistant, with the other workspace settings */}
+          <Button variant="ghost" size="icon" title="Assistant settings" render={<Link href="/settings?tab=assistant" />}>
             <Settings2 className="size-4" />
           </Button>
         </div>
@@ -272,7 +273,7 @@ export function AssistantShell() {
                 body="An admin disabled it. Its health numbers are still readable, and it can be turned back on in settings."
                 action={
                   <div className="flex gap-2">
-                    <Button onClick={openSettings}>Open settings</Button>
+                    <Button render={<Link href="/settings?tab=assistant" />}>Open settings</Button>
                     <Button variant="outline" onClick={openHealth}>
                       View health
                     </Button>
@@ -284,7 +285,7 @@ export function AssistantShell() {
                 title="Pick a model to talk to"
                 body="The assistant runs on a model from your registry — an Ollama or OpenAI-compatible endpoint keeps every prompt on your own infrastructure."
                 action={
-                  <Button className="cta" onClick={openSettings}>
+                  <Button className="cta" render={<Link href="/settings?tab=assistant" />}>
                     Choose a model
                   </Button>
                 }

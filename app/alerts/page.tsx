@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   FilterChips,
@@ -9,7 +9,6 @@ import {
   KpiTile,
   LiveIndicator,
   Meta,
-  Pill,
   StatusDot,
   StatusPill,
   confirmAction,
@@ -45,162 +44,39 @@ import { CopyRuleDialog, metricRuleSubject } from "@/components/alerts/CopyRuleD
 import {
   useAlerts,
   useAlertRules,
-  useAcknowledgeAlert,
   useDeleteAlertRule,
-  useResolveAlert,
-  useSilenceAlert,
   useUpdateAlertRule,
 } from "@/hooks/api/useAlerts";
 import { useServices } from "@/hooks/api/useObserve";
+import { useApplications } from "@/hooks/api/useApplications";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  RULE_SOURCES,
+  RULE_SOURCE_ORDER,
+  ruleSource,
+  ruleSourceKey,
+  ruleSubject,
+  type RuleSourceKey,
+  type SubjectLookups,
+} from "@/components/alerts/rule-source";
 import type { MonitoredService } from "@/lib/api/endpoints/observe";
-import { describeMetric, thresholdScale, toShown } from "@/components/observe/metric-guide";
+import {
+  Evidence,
+  conditionLabel,
+  relTime,
+  ruleServiceId,
+} from "@/components/alerts/alert-format";
 import {
   AlertRuleSheetHost,
   NewAlertRuleButton,
   type AlertTarget,
 } from "@/components/alerts/AlertRuleLauncher";
 import { useQueryClient } from "@tanstack/react-query";
+import { useAlertActions } from "@/components/alerts/useAlertActions";
+import { AlertDetailPanel } from "@/components/alerts/AlertDetailPanel";
+import { useLayoutStore } from "@/lib/store";
 import { useAuthStore } from "@/lib/auth-store";
 import { cn } from "@/lib/utils";
-
-function relTime(iso: string | null): string {
-  if (!iso) return "—";
-  const then = new Date(iso).getTime();
-  if (Number.isNaN(then)) return "—";
-  const diff = Date.now() - then;
-  const mins = Math.round(diff / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins} min${mins === 1 ? "" : "s"} ago`;
-  const hrs = Math.round(mins / 60);
-  if (hrs < 24) return `${hrs} hour${hrs === 1 ? "" : "s"} ago`;
-  const days = Math.round(hrs / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
-}
-
-/** How a threshold reads in the list — the same scale the editor types it in. */
-interface ListScale {
-  factor: number;
-  suffix: string;
-}
-const PLAIN: ListScale = { factor: 1, suffix: "" };
-
-/** `80 %`, `250 ms`, `0.5` — a stored threshold in the unit a person thinks in. */
-function fmtThreshold(v: number, scale: ListScale): string {
-  const shown = toShown(String(v), { ...scale, hint: "", shownRange: null });
-  if (!scale.suffix) return shown;
-  return scale.suffix === "%" ? `${shown}%` : `${shown} ${scale.suffix}`;
-}
-
-/**
- * The unit a condition's threshold is in. Metric rules read the service's own
- * metric definition — exactly what the editor uses — so a 0–1 error rate stored
- * as 0.05 is listed as 5%, never as a bare 0.05.
- */
-function conditionScale(c: AlertCondition, services: MonitoredService[]): ListScale {
-  const q = c.query;
-  if (q.kind === "metric") {
-    const service = services.find((s) => s.id === q.serviceId);
-    if (!service) return PLAIN;
-    const mapping = service.scrape?.mapping ?? {};
-    const guide = describeMetric(q.metric, mapping[q.metric], service);
-    const scale = thresholdScale(guide, q.agg ?? "avg");
-    return { factor: scale.factor, suffix: scale.suffix };
-  }
-  if (q.kind === "traces") {
-    if (q.check === "error-rate") return { factor: 1, suffix: "%" };
-    if (q.check.startsWith("latency")) return { factor: 1, suffix: "ms" };
-    if (q.check === "trace-count") return { factor: 1, suffix: "traces" };
-    return { factor: 1, suffix: "spans" };
-  }
-  if (q.kind === "logs") return { factor: 1, suffix: q.agg === "distinct" ? "values" : "lines" };
-  return PLAIN;
-}
-
-function conditionLabel(c: AlertCondition | undefined, services: MonitoredService[] = []): string {
-  if (!c) return "—";
-  // O4 — a composite counts rules; a warning is an earlier threshold on the same comparison
-  if (c.query.kind === "composite") {
-    return `${c.query.op === "and" ? "all" : "any"} of ${c.query.ruleIds.length} rules firing`;
-  }
-  if (c.query.kind === "loadtest") {
-    const q = c.query;
-    if (q.check === "run-failure") return `failed performance test runs in ${q.window ?? "24h"} ${OPERATOR_WORDS[c.operator]} ${c.threshold}`;
-    const what = q.check === "p95" ? "p95 (ms)" : q.check === "error-rate" ? "error rate (%)" : "p95 vs baseline (%)";
-    return `latest performance test run: ${what} ${OPERATOR_WORDS[c.operator]} ${c.threshold}`;
-  }
-  if (c.query.kind === "backup") {
-    const q = c.query;
-    return q.check === "hours-since-success"
-      ? `hours since last good backup ${OPERATOR_WORDS[c.operator]} ${c.threshold}`
-      : `failed backup runs over ${q.window ?? "24h"} ${OPERATOR_WORDS[c.operator]} ${c.threshold}`;
-  }
-  if (c.query.kind === "deploy") {
-    const q = c.query;
-    const scope = [q.environment, c.query.appId ? "one app" : null].filter(Boolean).join(" · ");
-    const what =
-      q.check === "stuck"
-        ? `deployments running > ${q.stuckMinutes ?? 30} min`
-        : `${q.check === "failed" ? "failed" : "rolled-back"} deployments over ${q.window ?? "1h"}`;
-    return `${what}${scope ? ` (${scope})` : ""} ${OPERATOR_WORDS[c.operator]} ${c.threshold}`;
-  }
-  if (c.query.kind === "rum") {
-    const q = c.query;
-    const what: Record<string, string> = {
-      "error-rate": "% of real-user sessions with an error",
-      errors: "real-user errors",
-      "vital-p75": `real-user ${q.vital ?? "LCP"} p75`,
-      "sessions-drop": "% drop in real-user sessions",
-    };
-    return `${what[q.check] ?? q.check} over ${q.window ?? "15m"}${q.env ? ` (${q.env})` : ""} ${OPERATOR_WORDS[c.operator]} ${c.threshold}`;
-  }
-  if (c.query.kind === "k8s") {
-    const q = c.query;
-    return `k8s ${q.check}${q.namespace ? ` in ${q.namespace}` : ""} ${OPERATOR_WORDS[c.operator]} ${c.threshold}`;
-  }
-  if (c.query.kind === "ci") {
-    const q = c.query;
-    const what: Record<string, string> = {
-      "success-rate": "CI success rate (%)",
-      failures: "failed CI executions",
-      "unhealthy-jobs": `CI jobs ${(q.health ?? ["broken", "flaky"]).join("/")}`,
-      "p95-queue": "CI p95 queue (s)",
-      "duration-regression": "CI median duration vs previous (%)",
-    };
-    return `${what[q.check] ?? q.check} over ${q.window ?? "24h"} ${OPERATOR_WORDS[c.operator]} ${c.threshold}`;
-  }
-  const scale = conditionScale(c, services);
-  const base = baseConditionLabel(c, scale);
-  return c.warning
-    ? `${base} · warn when it ${OPERATOR_WORDS[c.operator]} ${fmtThreshold(c.warning.threshold, scale)}`
-    : base;
-}
-
-function baseConditionLabel(c: AlertCondition, scale: ListScale): string {
-  const q = c.query;
-  const t = fmtThreshold(c.threshold, scale);
-  if (q.kind === "metric") {
-    return `${q.metric} ${OPERATOR_WORDS[c.operator]} ${t} (${q.agg ?? "avg"} over ${q.window ?? "5m"})`;
-  }
-  // PLAN_7 × alerts — say what was counted and over what search, not just "logs"
-  if (q.kind === "logs") {
-    const what = q.agg === "distinct" ? `distinct ${q.field ?? "?"}` : "lines";
-    const scope = [q.q, ...(q.filters ?? []).map((f) => `${f.field} ${f.op} ${f.value ?? ""}`.trim())]
-      .filter(Boolean)
-      .join(" · ");
-    return `${what}${scope ? ` matching ${scope}` : ""} over ${q.window ?? "5m"} ${OPERATOR_WORDS[c.operator]} ${t}`;
-  }
-  if (q.kind === "traces") {
-    const scope = [q.service, q.operation, q.spanKind].filter(Boolean).join(" · ");
-    return `${q.check}${scope ? ` on ${scope}` : ""} over ${q.window ?? "15m"} ${OPERATOR_WORDS[c.operator]} ${t}`;
-  }
-  return `${q.kind} ${OPERATOR_WORDS[c.operator]} ${t}`;
-}
-
-/** The monitored service a rule is attached to, if any. */
-function ruleServiceId(rule: AlertRule): string | null {
-  if (rule.condition?.query?.kind === "metric") return rule.condition.query.serviceId || null;
-  return rule.labels?.serviceId || null;
-}
 
 /** K6_TESTING L3 — a performance test rule is edited by its own sheet. */
 function ruleIsLoadTest(rule: AlertRule): boolean {
@@ -223,6 +99,20 @@ function ruleTelemetryKind(rule: AlertRule): "logs" | "traces" | null {
   return kind === "logs" || kind === "traces" ? kind : null;
 }
 
+/** Kinds edited by a sheet of their own — no monitored service to resolve first. */
+const SHEET_KINDS = new Set(["composite", "loadtest", "backup", "ci", "deploy", "rum", "k8s", "analytics", "logs", "traces"]);
+
+function canEdit(rule: AlertRule): boolean {
+  return SHEET_KINDS.has(rule.condition?.query?.kind ?? "") || !!ruleServiceId(rule);
+}
+
+/** Firing first, then warning, pending, ok; paused rules last. */
+const STATE_RANK: Record<string, number> = { firing: 0, warning: 1, pending: 2, ok: 3 };
+function ruleRank(rule: AlertRule): number {
+  if (!rule.enabled) return 9;
+  return STATE_RANK[rule.state?.status ?? ""] ?? 4;
+}
+
 /** Severity, rule state and alert status → frame status tone (STYLING.md §2.2). */
 const SEVERITY: Record<string, Status> = { critical: "error", warning: "warn", info: "info" };
 const RULE_STATE: Record<string, Status> = { ok: "ok", warning: "warn", pending: "info", firing: "error" };
@@ -241,9 +131,6 @@ export default function AlertsPage() {
   const servicesQuery = useServices({ limit: 200 });
   /** every rule's threshold is listed in its metric's own unit, read off the service */
   const services = useMemo(() => servicesQuery.data?.items ?? [], [servicesQuery.data]);
-  const ack = useAcknowledgeAlert();
-  const resolve = useResolveAlert();
-  const silence = useSilenceAlert();
   const updateRule = useUpdateAlertRule();
   const deleteRule = useDeleteAlertRule();
   const qc = useQueryClient();
@@ -254,14 +141,21 @@ export default function AlertsPage() {
   const [pendingDelete, setPendingDelete] = useState<AlertRule | null>(null);
   const [copying, setCopying] = useState<AlertRule | null>(null);
   const [alertFilter, setAlertFilter] = useState<AlertFilter>("open");
+  /** narrow the feed to one source — "everything Kubernetes is complaining about" */
+  const [sourceFilter, setSourceFilter] = useState<RuleSourceKey | "all">("all");
   /** the SSE stream is up — the header's live dot says so rather than implying it */
   const [streamLive, setStreamLive] = useState(false);
   /** `?alert=<id>` — the link a notification carries; that row is shown and highlighted */
   const [focusedAlertId, setFocusedAlertId] = useState<string | null>(null);
+  /** the alert a notification link named — its rule's group opens on arrival */
+  const [linkedAlertId, setLinkedAlertId] = useState<string | null>(null);
+  /** rules whose earlier firings are shown under their row */
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("alert");
     if (id) {
       setFocusedAlertId(id);
+      setLinkedAlertId(id);
       setAlertFilter("all");
     }
   }, []);
@@ -282,6 +176,12 @@ export default function AlertsPage() {
     for (const s of servicesQuery.data?.items ?? []) m.set(s.id, s.name);
     return m;
   }, [servicesQuery.data]);
+  const appsQuery = useApplications({ limit: 200 });
+  const lookups = useMemo<SubjectLookups>(() => {
+    const apps = new Map<string, string>();
+    for (const a of appsQuery.data?.items ?? []) apps.set(a.id, a.name);
+    return { services: serviceNames, apps };
+  }, [appsQuery.data, serviceNames]);
 
   // Live-update the instances list from the SSE stream.
   useEffect(() => {
@@ -309,51 +209,8 @@ export default function AlertsPage() {
     };
   }, [activeWorkspaceId, qc]);
 
-  const handleAcknowledge = async (a: Alert) => {
-    try {
-      await ack.mutateAsync(a.id);
-      toast.success("Alert acknowledged.");
-    } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Acknowledge failed.");
-    }
-  };
-
-  const handleResolve = async (a: Alert) => {
-    const name = ruleMap.get(a.ruleId)?.name ?? "this alert";
-    if (
-      !(await confirmAction({
-        title: `Resolve ${name}?`,
-        description: "The alert is closed and moves to Resolved; its notifications and escalation stop.",
-        confirmLabel: "Resolve",
-      }))
-    )
-      return;
-    try {
-      await resolve.mutateAsync({ id: a.id });
-      toast.success("Alert resolved.");
-    } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Resolve failed.");
-    }
-  };
-
-  const handleSilence = async (a: Alert) => {
-    const name = ruleMap.get(a.ruleId)?.name ?? "this alert";
-    if (
-      !(await confirmAction({
-        title: `Silence ${name} for 1 hour?`,
-        description: "No notifications for this alert for the next hour. It still shows as open.",
-        confirmLabel: "Silence",
-      }))
-    )
-      return;
-    const until = new Date(Date.now() + 60 * 60 * 1000).toISOString(); // 1h from confirming
-    try {
-      await silence.mutateAsync({ id: a.id, until });
-      toast.success("Alert silenced for 1 hour.");
-    } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Silence failed.");
-    }
-  };
+  const actions = useAlertActions();
+  const ruleName = (a: Alert) => ruleMap.get(a.ruleId)?.name ?? "this alert";
 
   const handleToggle = async (rule: AlertRule) => {
     if (
@@ -420,6 +277,10 @@ export default function AlertsPage() {
       setEditing({ target: { k8s: true }, rule });
       return;
     }
+    if (rule.condition?.query?.kind === "analytics") {
+      setEditing({ target: { analytics: true }, rule });
+      return;
+    }
     const telemetry = ruleTelemetryKind(rule);
     if (telemetry) {
       setEditing({ target: { telemetry }, rule });
@@ -433,21 +294,86 @@ export default function AlertsPage() {
     setEditing({ target: { serviceId }, rule });
   };
 
-  const count = (st: string) => alerts.filter((a) => a.status === st).length;
-  const counts = {
-    active: count("active"),
-    acknowledged: count("acknowledged"),
-    resolved: count("resolved"),
+  /**
+   * One row per RULE, not per firing: a flapping rule would otherwise bury every
+   * other alert. The row stands for the rule's most urgent firing (open before
+   * resolved, newest first); the rest are behind its "×N".
+   */
+  const URGENCY: Record<string, number> = { active: 0, acknowledged: 1, silenced: 2, resolved: 3 };
+  const groupByRule = (list: Alert[]) => {
+    const byRule = new Map<string, Alert[]>();
+    for (const a of list) byRule.set(a.ruleId, [...(byRule.get(a.ruleId) ?? []), a]);
+    return [...byRule.values()]
+      .map((items) => {
+        const sorted = [...items].sort(
+          (x, y) =>
+            (URGENCY[x.status] ?? 4) - (URGENCY[y.status] ?? 4) ||
+            new Date(y.triggeredAt).getTime() - new Date(x.triggeredAt).getTime(),
+        );
+        return { lead: sorted[0]!, rest: sorted.slice(1) };
+      })
+      .sort((x, y) => new Date(y.lead.triggeredAt).getTime() - new Date(x.lead.triggeredAt).getTime());
   };
-  const criticalActive = alerts.filter((a) => a.status === "active" && a.severity === "critical").length;
-  const rulesFiring = rules.filter((r) => r.state?.status === "firing").length;
+  const filterStatus = (f: AlertFilter) =>
+    f === "all" ? alerts : f === "open" ? alerts.filter((a) => a.status !== "resolved") : alerts.filter((a) => a.status === f);
+  /** chip counts are RULES, matching the rows the chip shows */
+  const rulesIn = (f: AlertFilter) => new Set(filterStatus(f).map((a) => a.ruleId)).size;
+  const counts = {
+    active: rulesIn("active"),
+    acknowledged: rulesIn("acknowledged"),
+    resolved: rulesIn("resolved"),
+  };
+  const criticalActive = new Set(
+    alerts.filter((a) => a.status === "active" && a.severity === "critical").map((a) => a.ruleId),
+  ).size;
   const rulesPaused = rules.filter((r) => !r.enabled).length;
-  const visibleAlerts =
-    alertFilter === "all"
-      ? alerts
-      : alertFilter === "open"
-        ? alerts.filter((a) => a.status !== "resolved")
-        : alerts.filter((a) => a.status === alertFilter);
+  const rulesFailing = rules.filter((r) => r.enabled && r.state?.lastError).length;
+  const byStatus = filterStatus(alertFilter);
+  /** the sources present under the status filter, with how many rules each */
+  const sourceCounts = new Map<RuleSourceKey, number>();
+  for (const g of groupByRule(byStatus)) {
+    const k = ruleSourceKey(ruleMap.get(g.lead.ruleId));
+    sourceCounts.set(k, (sourceCounts.get(k) ?? 0) + 1);
+  }
+  const visibleGroups = groupByRule(
+    sourceFilter === "all" ? byStatus : byStatus.filter((a) => ruleSourceKey(ruleMap.get(a.ruleId)) === sourceFilter),
+  );
+  const toggleExpanded = (ruleId: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(ruleId)) next.delete(ruleId);
+      else next.add(ruleId);
+      return next;
+    });
+
+  const setRightPanel = useLayoutStore((st) => st.setRightPanel);
+  const openAlert = (a: Alert) => {
+    setFocusedAlertId(a.id);
+    setRightPanel(
+      ruleName(a),
+      <AlertDetailPanel alertId={a.id} services={services} lookups={lookups} onEditRule={startEdit} />,
+    );
+  };
+
+  /** rules grouped by where their signal comes from; a group with trouble sorts first */
+  const ruleGroups = useMemo(() => {
+    const groups = new Map<RuleSourceKey, AlertRule[]>();
+    for (const r of rules) {
+      const k = ruleSourceKey(r);
+      groups.set(k, [...(groups.get(k) ?? []), r]);
+    }
+    return RULE_SOURCE_ORDER.filter((k) => groups.has(k))
+      .map((k) => {
+        const items = [...groups.get(k)!].sort((a, b) => ruleRank(a) - ruleRank(b) || a.name.localeCompare(b.name));
+        return {
+          source: RULE_SOURCES[k],
+          items,
+          firing: items.filter((r) => r.enabled && r.state?.status === "firing").length,
+          warning: items.filter((r) => r.enabled && r.state?.status === "warning").length,
+        };
+      })
+      .sort((a, b) => Number(b.firing > 0) - Number(a.firing > 0) || Number(b.warning > 0) - Number(a.warning > 0));
+  }, [rules]);
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
@@ -455,7 +381,7 @@ export default function AlertsPage() {
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight">Alerts</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            What is firing now, and the rules that decide it.
+            What is firing now, what it measured, and the rules that decide it.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -469,31 +395,32 @@ export default function AlertsPage() {
         </div>
       </div>
 
-      <KpiRow>
+      <KpiRow className="md:grid-cols-3">
         <KpiTile
           label="Firing now"
           status={counts.active > 0 ? "error" : "ok"}
           value={alertsQuery.isLoading ? <ValueSkeleton /> : counts.active}
+          unit={counts.active === 1 ? "rule" : "rules"}
           hint={criticalActive > 0 ? `${criticalActive} critical` : "no critical alerts"}
         />
         <KpiTile
           label="Acknowledged"
           status={counts.acknowledged > 0 ? "warn" : "neutral"}
           value={alertsQuery.isLoading ? <ValueSkeleton /> : counts.acknowledged}
+          unit={counts.acknowledged === 1 ? "rule" : "rules"}
           hint="someone is on it"
         />
         <KpiTile
-          label="Rules firing"
-          status={rulesFiring > 0 ? "error" : rules.length > 0 ? "ok" : "neutral"}
-          value={rulesQuery.isLoading ? <ValueSkeleton /> : rulesFiring}
-          unit={`/ ${rules.length}`}
-          hint={`${rules.length - rulesPaused} evaluating`}
-        />
-        <KpiTile
-          label="Paused rules"
-          status={rulesPaused > 0 ? "warn" : "neutral"}
-          value={rulesQuery.isLoading ? <ValueSkeleton /> : rulesPaused}
-          hint={rulesPaused > 0 ? "not evaluating" : "every rule is live"}
+          label="Rules not checking"
+          status={rulesPaused + rulesFailing > 0 ? "warn" : "neutral"}
+          value={rulesQuery.isLoading ? <ValueSkeleton /> : rulesPaused + rulesFailing}
+          hint={
+            rulesPaused + rulesFailing > 0
+              ? [rulesPaused ? `${rulesPaused} paused` : null, rulesFailing ? `${rulesFailing} can't evaluate` : null]
+                  .filter(Boolean)
+                  .join(" · ")
+              : `all ${rules.length} rules are live`
+          }
         />
       </KpiRow>
 
@@ -503,10 +430,10 @@ export default function AlertsPage() {
           <span className="flex items-center gap-2 font-medium text-foreground">
             <Siren className="size-4 text-fg-subtle" /> Recent alerts
           </span>
-          <span className="tabular-nums text-[11px] text-fg-subtle">newest first</span>
+          <span className="tabular-nums text-[11px] text-muted-foreground">one row per rule · newest first</span>
         </div>
         <FilterChips<AlertFilter>
-          className="mt-2 flex-wrap"
+          className="mt-2"
           value={alertFilter}
           onChange={setAlertFilter}
           options={[
@@ -514,15 +441,32 @@ export default function AlertsPage() {
             { value: "active", label: "Firing", count: counts.active },
             { value: "acknowledged", label: "Acknowledged", count: counts.acknowledged },
             { value: "resolved", label: "Resolved", count: counts.resolved },
-            { value: "all", label: "All", count: alerts.length },
+            { value: "all", label: "All", count: rulesIn("all") },
           ]}
+          right={
+            sourceCounts.size > 1 || sourceFilter !== "all" ? (
+              <Select value={sourceFilter} onValueChange={(v) => setSourceFilter((v ?? "all") as RuleSourceKey | "all")}>
+                <SelectTrigger size="sm" className="w-44">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Every source · {rulesIn(alertFilter)}</SelectItem>
+                  {RULE_SOURCE_ORDER.filter((k) => sourceCounts.has(k) || k === sourceFilter).map((k) => (
+                    <SelectItem key={k} value={k}>
+                      {RULE_SOURCES[k].label} · {sourceCounts.get(k) ?? 0}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : null
+          }
         />
         <div className="px-1.5 py-1.5 sm:px-2.5">
           <QueryState
             isLoading={alertsQuery.isLoading}
             isError={alertsQuery.isError}
             error={alertsQuery.error}
-            isEmpty={visibleAlerts.length === 0}
+            isEmpty={visibleGroups.length === 0}
             emptyIcon={CheckCircle2}
             emptyTitle={alerts.length === 0 ? "No alerts" : "Nothing here"}
             emptyText={
@@ -533,81 +477,173 @@ export default function AlertsPage() {
             onRetry={() => alertsQuery.refetch()}
           >
             <ul>
-              {visibleAlerts.map((alert) => {
+              {visibleGroups.map(({ lead: alert, rest }) => {
                 const rule = ruleMap.get(alert.ruleId);
+                const source = ruleSource(rule);
+                const subject = ruleSubject(rule, lookups);
                 const isActive = alert.status === "active";
                 const isAcknowledged = alert.status === "acknowledged";
-                const busy = ack.isPending || resolve.isPending || silence.isPending;
+                const busy = actions.busy;
+                const name = rule?.name ?? alert.ruleId;
+                // a notification link to an older firing opens its rule's group
+                const isOpen = expanded.has(alert.ruleId) !== rest.some((a) => a.id === linkedAlertId);
                 return (
-                  <li
-                    key={alert.id}
-                    id={`alert-${alert.id}`}
-                    className={cn(
-                      "flex min-h-[52px] animate-feed-in flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border px-2.5 py-2 text-[13px] last:border-b-0",
-                      alert.id === focusedAlertId && "bg-elev-3",
-                    )}
-                  >
-                    <StatusPill
-                      status={ALERT_STATUS[alert.status] ?? "neutral"}
-                      className="w-[92px] shrink-0 justify-center"
+                  <li key={alert.ruleId} className="border-b border-border last:border-b-0">
+                    <div
+                      id={`alert-${alert.id}`}
+                      onClick={() => openAlert(alert)}
+                      className={cn(
+                        "grid min-h-[60px] animate-feed-in cursor-pointer grid-cols-[92px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-md px-2.5 py-2.5 text-[13px] transition-colors hover:bg-muted/40 @3xl:grid-cols-[92px_minmax(0,1fr)_160px_84px_auto]",
+                        alert.id === focusedAlertId && "bg-elev-3 hover:bg-elev-3",
+                      )}
                     >
-                      {alert.status === "active" ? "firing" : alert.status}
-                    </StatusPill>
-                    <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-2 truncate text-foreground">
-                        <StatusDot status={SEVERITY[alert.severity] ?? "neutral"} />
-                        <span className="truncate">{rule?.name ?? alert.ruleId}</span>
-                      </p>
-                      <Meta
-                        className="block truncate"
-                        parts={[alert.severity, conditionLabel(rule?.condition, services)]}
-                      />
-                    </div>
-                    <span className="shrink-0 text-[11px] tabular-nums text-fg-subtle">
-                      {relTime(alert.triggeredAt)}
-                    </span>
-                    <div className="flex shrink-0 items-center gap-1">
-                      {/* PLAN_9 N7 — triage this alert: the drawer reads the alert
-                          and its rule before it says anything about the cause */}
-                      <ExplainWithAssistant
-                        iconOnly
-                        variant="ghost"
-                        label="Explain this alert"
-                        scope={{ kind: "alert", id: alert.id, label: rule?.name ?? "Alert" }}
-                        seed="Why is this alert firing?"
-                      />
-                      {isActive && (
-                        <Button
-                          variant="outline"
-                          size="xs"
-                          disabled={busy}
-                          onClick={() => handleAcknowledge(alert)}
+                      <StatusPill
+                        status={ALERT_STATUS[alert.status] ?? "neutral"}
+                        className="w-[92px] justify-center"
+                      >
+                        {alert.status === "active" ? "firing" : alert.status}
+                      </StatusPill>
+                      <div className="min-w-0">
+                        {/* line 1 — which rule, how bad, how often */}
+                        <p className="flex items-center gap-2 text-foreground">
+                          <button
+                            type="button"
+                            className="truncate text-left font-medium hover:underline focus-visible:underline focus-visible:outline-none"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openAlert(alert);
+                            }}
+                          >
+                            {name}
+                          </button>
+                          <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
+                            <StatusDot status={SEVERITY[alert.severity] ?? "neutral"} />
+                            {alert.severity}
+                          </span>
+                          {rest.length > 0 && (
+                            <button
+                              type="button"
+                              aria-expanded={isOpen}
+                              title={`${rest.length + 1} firings of this rule under this filter`}
+                              className="shrink-0 rounded-md border border-border bg-elev-2 px-1.5 text-[11px] tabular-nums text-muted-foreground hover:text-foreground"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleExpanded(alert.ruleId);
+                              }}
+                            >
+                              ×{rest.length + 1}
+                            </button>
+                          )}
+                        </p>
+                        {/* line 2 — because of what: the source and what it watches */}
+                        <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                          <source.Icon className="size-3.5 shrink-0" aria-hidden />
+                          <span className="shrink-0">{source.label}</span>
+                          {subject && (
+                            <>
+                              <span aria-hidden>·</span>
+                              <span className="truncate text-foreground/80">{subject}</span>
+                            </>
+                          )}
+                        </p>
+                        {/* line 3 — the condition in words */}
+                        <p
+                          className="mt-0.5 truncate text-xs text-muted-foreground"
+                          title={conditionLabel(rule?.condition, services)}
                         >
-                          Acknowledge
-                        </Button>
-                      )}
-                      {(isActive || isAcknowledged) && (
-                        <>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            title="Silence 1h"
-                            disabled={busy}
-                            onClick={() => handleSilence(alert)}
-                          >
-                            <BellOff className="size-3.5" />
+                          {conditionLabel(rule?.condition, services)}
+                        </p>
+                      </div>
+                      <Evidence
+                        value={alert.value}
+                        threshold={alert.threshold}
+                        condition={rule?.condition}
+                        services={services}
+                        className="hidden @3xl:flex [&>span:first-child]:text-sm [&>span:first-child]:font-semibold"
+                      />
+                      <span className="hidden text-right text-[11px] tabular-nums text-muted-foreground @3xl:block">
+                        {relTime(alert.triggeredAt)}
+                      </span>
+                      <div
+                        className="flex shrink-0 items-center justify-end gap-1"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {/* PLAN_9 N7 — triage this alert: the drawer reads the alert
+                            and its rule before it says anything about the cause */}
+                        <ExplainWithAssistant
+                          iconOnly
+                          variant="ghost"
+                          label="Explain this alert"
+                          scope={{ kind: "alert", id: alert.id, label: name }}
+                          seed="Why is this alert firing?"
+                        />
+                        {isActive && (
+                          <Button variant="outline" size="xs" disabled={busy} onClick={() => actions.acknowledge(alert)}>
+                            Acknowledge
                           </Button>
-                          <Button
-                            variant="outline"
-                            size="xs"
-                            disabled={busy}
-                            onClick={() => handleResolve(alert)}
-                          >
-                            Resolve
-                          </Button>
-                        </>
-                      )}
+                        )}
+                        {(isActive || isAcknowledged) && (
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              title="Silence 1h"
+                              aria-label="Silence for 1 hour"
+                              disabled={busy}
+                              onClick={() => actions.silence(alert, name)}
+                            >
+                              <BellOff className="size-3.5" />
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="xs"
+                              disabled={busy}
+                              onClick={() => actions.resolve(alert, name)}
+                            >
+                              Resolve
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                      {/* narrow screens: evidence + time go under the text */}
+                      <div className="col-start-2 col-end-4 flex items-center gap-3 @3xl:hidden">
+                        <Evidence
+                          value={alert.value}
+                          threshold={alert.threshold}
+                          condition={rule?.condition}
+                          services={services}
+                        />
+                        <span className="text-[11px] tabular-nums text-muted-foreground">
+                          {relTime(alert.triggeredAt)}
+                        </span>
+                      </div>
                     </div>
+                    {/* earlier firings of the same rule */}
+                    {isOpen && rest.length > 0 && (
+                      <ol className="mb-2 ml-[104px] mr-2.5 divide-y divide-border rounded-md border border-border bg-elev-2">
+                        {rest.map((a) => (
+                          <li key={a.id}>
+                            <button
+                              type="button"
+                              id={`alert-${a.id}`}
+                              onClick={() => openAlert(a)}
+                              className={cn(
+                                "flex w-full items-center gap-3 px-2.5 py-1.5 text-left text-xs hover:bg-muted/40",
+                                a.id === focusedAlertId && "bg-elev-3",
+                              )}
+                            >
+                              <StatusPill status={ALERT_STATUS[a.status] ?? "neutral"} className="w-[92px] justify-center">
+                                {a.status === "active" ? "firing" : a.status}
+                              </StatusPill>
+                              <Evidence value={a.value} threshold={a.threshold} condition={rule?.condition} services={services} />
+                              <span className="ml-auto tabular-nums text-[11px] text-muted-foreground">
+                                {relTime(a.triggeredAt)}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
                   </li>
                 );
               })}
@@ -637,120 +673,150 @@ export default function AlertsPage() {
             <Table className="table-roomy">
               <TableHeader>
                 <TableRow>
-                  <TableHead className="pl-4">rule</TableHead>
-                  <TableHead>attached to</TableHead>
-                  <TableHead>condition</TableHead>
-                  <TableHead>severity</TableHead>
-                  <TableHead>state</TableHead>
-                  <TableHead className="pr-4 text-right">actions</TableHead>
+                  <TableHead className="pl-4">Rule</TableHead>
+                  <TableHead>Condition</TableHead>
+                  <TableHead>Last check</TableHead>
+                  <TableHead>Severity</TableHead>
+                  <TableHead>State</TableHead>
+                  <TableHead className="pr-4 text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rules.map((rule) => {
-                  const serviceId = ruleServiceId(rule);
-                  const telemetry = ruleTelemetryKind(rule);
-                  const target =
-                    (serviceId && serviceNames.get(serviceId)) ||
-                    rule.labels?.app ||
-                    rule.labels?.service ||
-                    (telemetry === "logs" ? "log search" : telemetry === "traces" ? "spans" : "") ||
-                    (ruleIsComposite(rule) ? "other rules" : "") ||
-                    (ruleIsLoadTest(rule) ? rule.labels?.test || "performance tests" : "") ||
-                    (ruleIsCi(rule) ? rule.labels?.job || rule.labels?.pipeline || "CI health" : "") ||
-                    (serviceId ? "service" : "—");
-                  const busy = updateRule.isPending || deleteRule.isPending;
-                  const state = rule.state?.status;
-                  return (
-                    <TableRow key={rule.id} className={cn(!rule.enabled && "opacity-60")}>
-                      <TableCell className="pl-4">
-                        <div className="flex items-center gap-2">
-                          <StatusDot status={rule.enabled ? (RULE_STATE[state] ?? "neutral") : "neutral"} />
-                          <span className="text-sm font-medium text-foreground">{rule.name}</span>
-                          {!rule.enabled && <StatusPill status="neutral">paused</StatusPill>}
-                          {rule.state?.incidentCaseId && (
-                            <Link
-                              href={`/support/cases/${rule.state.incidentCaseId}`}
-                              title="The open incident this rule's firings are added to"
-                            >
-                              <StatusPill status="error" className="gap-1">
-                                <Siren className="size-3" />
-                                incident
-                              </StatusPill>
-                            </Link>
+                {ruleGroups.map((group) => (
+                  <Fragment key={group.source.key}>
+                    {/* group heading — where these rules read their signal from */}
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={6} className="bg-elev-2 py-1.5 pl-4">
+                        <span className="flex items-center gap-2 text-xs">
+                          <group.source.Icon className="size-3.5 text-muted-foreground" aria-hidden />
+                          <span className="font-medium text-foreground">{group.source.label}</span>
+                          <span className="tabular-nums text-muted-foreground">{group.items.length}</span>
+                          {group.firing > 0 && (
+                            <StatusPill status="error">{group.firing} firing</StatusPill>
                           )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <span className="tabular-nums text-xs text-muted-foreground">{target}</span>
-                          {rule.labels?.appId && (
-                            <Pill className="px-2 py-0 tabular-nums text-[11px]">app</Pill>
+                          {group.warning > 0 && (
+                            <StatusPill status="warn">{group.warning} warning</StatusPill>
                           )}
-                          {telemetry && (
-                            <Pill className="px-2 py-0 tabular-nums text-[11px]">{telemetry}</Pill>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="max-w-[28rem] truncate tabular-nums text-[11px] text-fg-subtle">
-                        {conditionLabel(rule.condition, services)}
-                      </TableCell>
-                      <TableCell>
-                        <StatusPill status={SEVERITY[rule.severity] ?? "neutral"}>{rule.severity}</StatusPill>
-                      </TableCell>
-                      <TableCell>
-                        <StatusPill
-                          status={RULE_STATE[state] ?? "neutral"}
-                          className="w-[74px] justify-center"
-                        >
-                          {state ?? "unknown"}
-                        </StatusPill>
-                      </TableCell>
-                      <TableCell className="pr-4 text-right">
-                        <div className="flex items-center justify-end gap-0.5">
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            title={rule.enabled ? "Pause" : "Resume"}
-                            disabled={busy}
-                            onClick={() => handleToggle(rule)}
-                          >
-                            {rule.enabled ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            title="Edit"
-                            disabled={busy || (!serviceId && !telemetry && !ruleIsComposite(rule) && !ruleIsLoadTest(rule) && !ruleIsCi(rule))}
-                            onClick={() => startEdit(rule)}
-                          >
-                            <Pencil className="size-3.5" />
-                          </Button>
-                          {metricRuleSubject(rule) && (
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              title="Copy to other services"
-                              disabled={busy}
-                              onClick={() => setCopying(rule)}
-                            >
-                              <Copy className="size-3.5" />
-                            </Button>
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            title="Delete"
-                            disabled={busy}
-                            className="hover:bg-error/12 hover:text-error"
-                            onClick={() => setPendingDelete(rule)}
-                          >
-                            <Trash2 className="size-3.5" />
-                          </Button>
-                        </div>
+                        </span>
                       </TableCell>
                     </TableRow>
-                  );
-                })}
+                    {group.items.map((rule) => {
+                      const subject = ruleSubject(rule, lookups);
+                      const busy = updateRule.isPending || deleteRule.isPending;
+                      const state = rule.enabled ? rule.state?.status : "paused";
+                      const lastError = rule.enabled ? rule.state?.lastError : null;
+                      return (
+                        <TableRow key={rule.id} className={cn(!rule.enabled && "opacity-60")}>
+                          <TableCell className="max-w-[22rem] pl-4">
+                            <div className="flex items-center gap-2">
+                              <StatusDot status={rule.enabled ? (RULE_STATE[state ?? ""] ?? "neutral") : "neutral"} />
+                              <span className="truncate text-sm font-medium text-foreground">{rule.name}</span>
+                              {rule.state?.incidentCaseId && (
+                                <Link
+                                  href={`/support/cases/${rule.state.incidentCaseId}`}
+                                  title="The open incident this rule's firings are added to"
+                                >
+                                  <StatusPill status="error" className="gap-1">
+                                    <Siren className="size-3" />
+                                    incident
+                                  </StatusPill>
+                                </Link>
+                              )}
+                            </div>
+                            {subject && (
+                              <p className="mt-0.5 truncate pl-4 text-xs text-muted-foreground">{subject}</p>
+                            )}
+                          </TableCell>
+                          <TableCell className="max-w-[26rem]">
+                            <p className="line-clamp-2 whitespace-normal text-xs text-muted-foreground">
+                              {conditionLabel(rule.condition, services)}
+                            </p>
+                          </TableCell>
+                          <TableCell>
+                            {lastError ? (
+                              <span className="block max-w-[12rem] truncate text-xs text-warn" title={lastError}>
+                                can&apos;t evaluate
+                              </span>
+                            ) : (
+                              <Evidence
+                                value={rule.enabled ? rule.state?.lastValue : null}
+                                threshold={rule.condition?.threshold ?? 0}
+                                condition={rule.condition}
+                                services={services}
+                              />
+                            )}
+                            {rule.enabled && rule.state?.lastEvaluatedAt && (
+                              <span className="block text-[11px] tabular-nums text-muted-foreground">
+                                {relTime(rule.state.lastEvaluatedAt)}
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                              <StatusDot status={SEVERITY[rule.severity] ?? "neutral"} />
+                              {rule.severity}
+                            </span>
+                          </TableCell>
+                          <TableCell>
+                            <StatusPill
+                              status={rule.enabled ? (RULE_STATE[state ?? ""] ?? "neutral") : "neutral"}
+                              className="w-[74px] justify-center"
+                            >
+                              {state ?? "unknown"}
+                            </StatusPill>
+                          </TableCell>
+                          <TableCell className="pr-4 text-right">
+                            <div className="flex items-center justify-end gap-0.5">
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                title={rule.enabled ? "Pause" : "Resume"}
+                                aria-label={rule.enabled ? `Pause ${rule.name}` : `Resume ${rule.name}`}
+                                disabled={busy}
+                                onClick={() => handleToggle(rule)}
+                              >
+                                {rule.enabled ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                title="Edit"
+                                aria-label={`Edit ${rule.name}`}
+                                disabled={busy || !canEdit(rule)}
+                                onClick={() => startEdit(rule)}
+                              >
+                                <Pencil className="size-3.5" />
+                              </Button>
+                              {metricRuleSubject(rule) && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  title="Copy to other services"
+                                  aria-label={`Copy ${rule.name} to other services`}
+                                  disabled={busy}
+                                  onClick={() => setCopying(rule)}
+                                >
+                                  <Copy className="size-3.5" />
+                                </Button>
+                              )}
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                title="Delete"
+                                aria-label={`Delete ${rule.name}`}
+                                disabled={busy}
+                                className="hover:bg-error/12 hover:text-error"
+                                onClick={() => setPendingDelete(rule)}
+                              >
+                                <Trash2 className="size-3.5" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </Fragment>
+                ))}
               </TableBody>
             </Table>
           </div>
