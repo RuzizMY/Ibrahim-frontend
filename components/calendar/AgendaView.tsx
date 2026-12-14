@@ -6,7 +6,7 @@ import { addDays, format, isToday } from "date-fns";
 import type { CalendarEntry } from "@/lib/api/endpoints/calendar";
 import { StatusPill } from "@/components/ops";
 import { cn } from "@/lib/utils";
-import { KIND_META, entryStateWord, entrySubtitle, entryTone, formatDuration, formatTime, overlapsDay, useNow } from "./shared";
+import { KIND_META, type SelectEntry, entryStateWord, entrySubtitle, entryTone, formatDuration, formatTime, overlapsDay, useNow } from "./shared";
 
 export function AgendaView({
   start,
@@ -18,7 +18,7 @@ export function AgendaView({
   start: Date;
   days: number;
   entries: CalendarEntry[];
-  onSelect: (e: CalendarEntry) => void;
+  onSelect: SelectEntry;
   selectedId?: string | null;
 }) {
   const now = useNow();
@@ -47,7 +47,7 @@ export function AgendaView({
                 <li key={e.id}>
                   <button
                     type="button"
-                    onClick={() => onSelect(e)}
+                    onClick={(ev) => onSelect(e, ev.currentTarget)}
                     className={cn(
                       "flex min-h-9 w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-muted/40",
                       selectedId === e.id && "bg-muted/50",

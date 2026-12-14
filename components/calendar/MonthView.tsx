@@ -7,7 +7,17 @@ import { addDays, format, isSameMonth, isToday } from "date-fns";
 import { useMemo } from "react";
 import type { CalendarEntry } from "@/lib/api/endpoints/calendar";
 import { cn } from "@/lib/utils";
-import { ENTRY_BAR, ENTRY_CARD, ENTRY_CARD_SELECTED, KIND_META, entryTone, overlapsDay, useNow } from "./shared";
+import {
+  ENTRY_CARD,
+  ENTRY_CARD_SELECTED,
+  ENTRY_FILL,
+  ENTRY_ICON,
+  KIND_META,
+  entryTone,
+  overlapsDay,
+  useNow,
+  type SelectEntry,
+} from "./shared";
 
 const PER_CELL = 3;
 
@@ -22,7 +32,7 @@ export function MonthView({
   gridStart: Date;
   month: Date;
   entries: CalendarEntry[];
-  onSelect: (e: CalendarEntry) => void;
+  onSelect: SelectEntry;
   onOpenDay: (day: Date) => void;
   selectedId?: string | null;
 }) {
@@ -71,20 +81,21 @@ export function MonthView({
                 </button>
                 {items.slice(0, PER_CELL).map((e) => {
                   const Icon = KIND_META[e.kind].icon;
+                  const tone = entryTone(e, now);
                   return (
                     <button
                       key={e.id}
                       type="button"
-                      onClick={() => onSelect(e)}
+                      onClick={(ev) => onSelect(e, ev.currentTarget)}
                       title={`${KIND_META[e.kind].noun}: ${e.title}`}
                       className={cn(
-                        "flex h-6 min-w-0 items-center gap-1.5 rounded-md pr-1.5 pl-1 text-left text-xs",
+                        "flex h-6 min-w-0 items-center gap-1.5 rounded-md px-1.5 text-left text-xs",
                         ENTRY_CARD,
+                        ENTRY_FILL[tone],
                         selectedId === e.id && ENTRY_CARD_SELECTED,
                       )}
                     >
-                      <span className={cn("my-1 w-[3px] shrink-0 self-stretch rounded-full", ENTRY_BAR[entryTone(e, now)])} />
-                      <Icon className="size-3 shrink-0 text-muted-foreground" />
+                      <Icon className={cn("size-3 shrink-0", ENTRY_ICON[tone])} />
                       <span className="truncate font-medium">{e.title}</span>
                     </button>
                   );

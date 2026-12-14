@@ -8,10 +8,12 @@ import { addDays, format, isSameDay, isToday, startOfDay } from "date-fns";
 import type { CalendarEntry } from "@/lib/api/endpoints/calendar";
 import { cn } from "@/lib/utils";
 import {
-  ENTRY_BAR,
   ENTRY_CARD,
   ENTRY_CARD_SELECTED,
+  ENTRY_FILL,
+  ENTRY_ICON,
   KIND_META,
+  type SelectEntry,
   drawnSpan,
   entrySubtitle,
   entryTone,
@@ -108,7 +110,7 @@ export function WeekView({
 }: {
   weekStart: Date;
   entries: CalendarEntry[];
-  onSelect: (e: CalendarEntry) => void;
+  onSelect: SelectEntry;
   selectedId?: string | null;
 }) {
   const now = useNow();
@@ -287,7 +289,7 @@ export function EntryChip({
   /** tall enough for a second line */
   stacked?: boolean;
   selected?: boolean;
-  onSelect: (e: CalendarEntry) => void;
+  onSelect: SelectEntry;
   className?: string;
   style?: CSSProperties;
 }) {
@@ -299,21 +301,21 @@ export function EntryChip({
   return (
     <button
       type="button"
-      onClick={() => onSelect(entry)}
+      onClick={(ev) => onSelect(entry, ev.currentTarget)}
       title={`${KIND_META[entry.kind].noun}: ${entry.title}`}
       className={cn(
-        "flex min-w-0 gap-1.5 overflow-hidden rounded-md pr-1.5 pl-1 text-left text-xs",
+        "flex min-w-0 gap-1.5 overflow-hidden rounded-md px-1.5 text-left text-xs",
         stacked ? "py-1" : "items-center",
         ENTRY_CARD,
+        ENTRY_FILL[tone],
         selected && ENTRY_CARD_SELECTED,
         className,
       )}
       style={style}
     >
-      <span className={cn("w-[3px] shrink-0 self-stretch rounded-full", stacked ? "" : "my-1", ENTRY_BAR[tone])} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex min-w-0 items-center gap-1.5">
-          <Icon className="size-3 shrink-0 text-muted-foreground" />
+          <Icon className={cn("size-3 shrink-0", ENTRY_ICON[tone])} />
           <span className="truncate font-medium">{entry.title}</span>
         </span>
         {stacked && meta && <span className="truncate text-muted-foreground tabular-nums">{meta}</span>}

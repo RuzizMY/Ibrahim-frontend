@@ -159,30 +159,38 @@ export function formatDuration(e: CalendarEntry, now = Date.now()): string | nul
 
 export const formatTime = (iso: string) => format(new Date(iso), "h:mm a");
 
-/** The tone's colour, for the small bar inside an entry card. */
-export const ENTRY_BAR: Record<Status, string> = {
-  ok: "bg-ok",
-  info: "bg-info",
-  warn: "bg-warn",
-  error: "bg-error",
-  deploy: "bg-deploy",
-  neutral: "bg-border-strong",
+/**
+ * An entry card is FILLED with a light wash of its state (10% tint, 20% hairline):
+ * the colour still means state and nothing else, it just covers the card instead
+ * of a thin bar on its edge. Neutral (no build yet, a silenced alert) stays grey.
+ */
+export const ENTRY_FILL: Record<Status, string> = {
+  ok: "bg-ok/10 ring-ok/20 hover:bg-ok/15",
+  info: "bg-info/10 ring-info/20 hover:bg-info/15",
+  warn: "bg-warn/10 ring-warn/25 hover:bg-warn/15",
+  error: "bg-error/10 ring-error/25 hover:bg-error/15",
+  deploy: "bg-deploy/10 ring-deploy/20 hover:bg-deploy/15",
+  neutral: "bg-muted/60 ring-border hover:bg-muted",
 };
 
-/**
- * An entry card: neutral surface with a layered ("double") shadow — a 1px hairline
- * ring plus a soft drop in light mode, the ring plus a top highlight in dark mode
- * where a drop would not read. State lives in the small bar, not the surface.
- */
-export const ENTRY_CARD =
-  "bg-card text-foreground transition-[background-color,box-shadow] " +
-  "shadow-[0_0_0_1px_var(--border),0_1px_2px_0_rgb(0_0_0/0.06)] " +
-  "hover:shadow-[0_0_0_1px_var(--border-strong),0_2px_6px_-1px_rgb(0_0_0/0.10)] " +
-  "dark:bg-elev-2 dark:shadow-[0_0_0_1px_var(--border),inset_0_1px_0_rgb(255_255_255/0.05)] " +
-  "dark:hover:bg-elev-3 dark:hover:shadow-[0_0_0_1px_var(--border-strong),inset_0_1px_0_rgb(255_255_255/0.06)]";
+/** The icon inside a card takes the state colour, so the kind still reads at a glance. */
+export const ENTRY_ICON: Record<Status, string> = {
+  ok: "text-ok",
+  info: "text-info",
+  warn: "text-warn",
+  error: "text-error",
+  deploy: "text-deploy",
+  neutral: "text-muted-foreground",
+};
 
-/** Selected card: ring goes to the foreground colour. */
-export const ENTRY_CARD_SELECTED =
-  "shadow-[0_0_0_1.5px_var(--foreground),0_1px_2px_0_rgb(0_0_0/0.06)] " +
-  "hover:shadow-[0_0_0_1.5px_var(--foreground),0_2px_6px_-1px_rgb(0_0_0/0.10)] " +
-  "dark:shadow-[0_0_0_1.5px_var(--foreground)] dark:hover:shadow-[0_0_0_1.5px_var(--foreground)]";
+/** Base classes every filled card shares; add `ENTRY_FILL[tone]`. */
+export const ENTRY_CARD = "text-foreground ring-1 ring-inset transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+/** Selected card: a firm foreground ring over the wash. */
+export const ENTRY_CARD_SELECTED = "ring-2 ring-foreground/70 hover:ring-foreground/70";
+
+/**
+ * A click on an entry hands over the element it came from, so the detail can open as a
+ * popover beside it. Views that have no element to offer may leave it out.
+ */
+export type SelectEntry = (e: CalendarEntry, anchor?: HTMLElement | null) => void;

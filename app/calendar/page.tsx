@@ -2,10 +2,12 @@
 
 // Calendar — deployments, support tickets (opened + SLA due) and alerts on one time
 // axis, from `GET /calendar`, plus — when an application with a repository is picked —
-// that branch's commits from `GET /applications/:id/changes`; a commit opens its diff. Week (the default, hour by hour), Month and Agenda views
-// over the same window math. Colour is the entry's state; its kind is the icon. Read
-// only: an entry opens a detail panel that links to where it lives.
-import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+// that branch's commits from `GET /applications/:id/changes`; a commit opens its diff.
+// Board (the default: one column per day), Week (hour by hour) and Month views over the
+// same window math. Filters live in a popover beside the date, not a rail. Colour is
+// the entry's state, as a light wash over the whole card; its kind is the icon. Read
+// only: an entry opens a small popover beside it that links to where it lives.
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   addDays,
@@ -16,32 +18,32 @@ import {
   startOfMonth,
   startOfWeek,
 } from "date-fns";
-import { CalendarDays, ChevronLeft, ChevronRight, GitBranch, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, GitBranch, ListFilter, Loader2 } from "lucide-react";
 import { useCalendar } from "@/hooks/api";
 import { useAppChanges, useApplications } from "@/hooks/api/useApplications";
 import { useProjectBranches } from "@/hooks/api/usePipelines";
 import type { AppChange } from "@/lib/api/endpoints/applications";
-import type { CalendarEntry, CalendarKind } from "@/lib/api/endpoints/calendar";
+import type { CalendarEntry, CalendarKind, CalendarResponse } from "@/lib/api/endpoints/calendar";
 import { useAuthStore } from "@/lib/auth-store";
-import { useLayoutStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CommitDiffSheet } from "@/components/apps/CommitDiffSheet";
-import { EmptyState, Frame, Notice, PageHeader } from "@/components/ops";
-import { AgendaView } from "@/components/calendar/AgendaView";
+import { Frame, Notice } from "@/components/ops";
+import { Popover } from "@/components/pages/database/ui/Popover";
+import { BoardView } from "@/components/calendar/BoardView";
 import { EntryDetail } from "@/components/calendar/EntryDetail";
 import { MonthView } from "@/components/calendar/MonthView";
 import { WeekView } from "@/components/calendar/WeekView";
 import { KIND_META, KIND_ORDER } from "@/components/calendar/shared";
 
-type View = "week" | "month" | "agenda";
+type View = "board" | "week" | "month";
 type Ownership = "everyone" | "mine";
 
 const VIEWS: { value: View; label: string }[] = [
+  { value: "board", label: "Board" },
   { value: "week", label: "Week" },
   { value: "month", label: "Month" },
-  { value: "agenda", label: "Agenda" },
 ];
 
 /** `/applications/:id/changes` answers at most this many, newest first, with no date window. */
@@ -168,11 +170,12 @@ export default function CalendarPage() {
 }
 
 function CalendarScreen() {
-  // `?view=month&date=2026-10-01` deep-links a range, so a link in chat opens the same week
+  // `?view=month&date=2026-10-01` deep-links a range, so a link in chat opens the same week.
+  // The old `agenda` view became the board, so an old link still lands on the list of days.
   const params = useSearchParams();
   const [view, setView] = useState<View>(() => {
     const v = params.get("view");
-    return v === "month" || v === "agenda" ? v : "week";
+    return v === "week" || v === "month" ? v : "board";
   });
   const [anchor, setAnchor] = useState(() => {
     const d = params.get("date");
@@ -180,16 +183,15 @@ function CalendarScreen() {
   });
   const [hidden, setHidden] = useState<Set<CalendarKind>>(new Set());
   const [ownership, setOwnership] = useState<Ownership>("everyone");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // the open entry and the card it opened from — the popover sits beside that card
+  const [selected, setSelected] = useState<CalendarEntry | null>(null);
+  const anchorEl = useRef<HTMLElement | null>(null);
   // `?app=<id>&branch=<name>` — the commit layer, so a shared link shows the same commits
   const [commitAppId, setCommitAppId] = useState(() => params.get("app") ?? "");
   const [commitBranch, setCommitBranch] = useState(() => params.get("branch") ?? "");
   const [diffOf, setDiffOf] = useState<{ appId: string; change: AppChange } | null>(null);
   const [diffOpen, setDiffOpen] = useState(false);
   const userId = useAuthStore((s) => s.user?.id ?? null);
-  const { setRightPanel, closeRightPanel, isRightPanelOpen } = useLayoutStore();
-  // the highlight follows the panel: closing it clears the selection
-  const activeId = isRightPanelOpen ? selectedId : null;
 
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
@@ -259,20 +261,20 @@ function CalendarScreen() {
     setAnchor((a) => (view === "month" ? addMonths(startOfMonth(a), dir) : addWeeks(a, dir)));
 
   const select = useCallback(
-    (e: CalendarEntry) => {
+    (e: CalendarEntry, el?: HTMLElement | null) => {
       if (e.kind === "commit") {
         // a commit opens the same diff sheet as Latest changes on the app page
         const change = commitItems.find((c) => c.sha === e.refId);
         if (!change) return;
-        closeRightPanel();
+        setSelected(null);
         setDiffOf({ appId: String(e.meta.applicationId), change });
         setDiffOpen(true);
         return;
       }
-      setSelectedId(e.id);
-      setRightPanel(KIND_META[e.kind].noun, <EntryDetail entry={e} onClose={closeRightPanel} />);
+      anchorEl.current = el ?? null;
+      setSelected(e);
     },
-    [setRightPanel, closeRightPanel, commitItems],
+    [commitItems],
   );
 
   const toggleKind = (k: CalendarKind) =>
@@ -283,47 +285,98 @@ function CalendarScreen() {
       return next;
     });
 
+  // how many filters move the view away from "everything" — the number on the button
+  const activeFilters = hidden.size + (ownership === "mine" ? 1 : 0) + (commitApp && !hidden.has("commit") ? 1 : 0);
+
   const denied = data ? KIND_ORDER.filter((k) => !data.kinds[k].allowed) : [];
   const truncated = data ? KIND_ORDER.filter((k) => data.kinds[k].truncated) : [];
   const monthAnchor = view === "month" ? startOfMonth(anchor) : anchor;
 
   return (
     <div className="flex h-full w-full flex-col gap-4 overflow-hidden p-3 sm:p-4">
-      <PageHeader
-        title="Calendar"
-        description="Deployments, tickets and alerts on one timeline."
-        actions={
-          <>
-            <div className="flex items-center gap-1">
-              <Button variant="outline" size="sm" onClick={() => setAnchor(new Date())}>
-                Today
-              </Button>
-              <Button variant="ghost" size="icon-sm" aria-label="Previous" onClick={() => step(-1)}>
-                <ChevronLeft />
-              </Button>
-              <Button variant="ghost" size="icon-sm" aria-label="Next" onClick={() => step(1)}>
-                <ChevronRight />
-              </Button>
-            </div>
-            <span className="min-w-44 text-sm font-medium tabular-nums">{rangeLabel(view, monthAnchor)}</span>
-            {isFetching && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
-            <Segmented options={VIEWS} value={view} onChange={setView} />
-          </>
-        }
-      />
+      <div className="min-w-0">
+        <h1 className="text-2xl font-semibold tracking-tight">Calendar</h1>
+        <p className="mt-1 text-[13px] text-muted-foreground">Deployments, tickets and alerts on one timeline.</p>
+      </div>
+
+      {/* Toolbar: where you are in time and what is shown on the left, how it is drawn on the right. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-1">
+          <Button variant="outline" size="icon-sm" aria-label="Previous" onClick={() => step(-1)}>
+            <ChevronLeft />
+          </Button>
+          <span className="flex h-8 min-w-48 items-center justify-center rounded-md border border-border bg-card px-3 text-sm font-medium tabular-nums">
+            {rangeLabel(view, monthAnchor)}
+          </span>
+          <Button variant="outline" size="icon-sm" aria-label="Next" onClick={() => step(1)}>
+            <ChevronRight />
+          </Button>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => setAnchor(new Date())}>
+          Today
+        </Button>
+        <Popover
+          side="bottom"
+          align="start"
+          className="w-72 p-2"
+          trigger={
+            <Button variant="outline" size="sm">
+              <ListFilter />
+              Filters
+              {activeFilters > 0 && (
+                <span className="flex h-4 min-w-4 items-center justify-center rounded bg-foreground px-1 text-[10px] tabular-nums text-background">
+                  {activeFilters}
+                </span>
+              )}
+            </Button>
+          }
+        >
+          <FiltersBody
+            data={data}
+            counts={counts}
+            hidden={hidden}
+            toggleKind={toggleKind}
+            ownership={ownership}
+            setOwnership={setOwnership}
+            userId={userId}
+            commitEntriesCount={commitEntries.length}
+            gitApps={gitApps}
+            appsLoading={apps.isLoading}
+            commitAppId={commitAppId}
+            setCommitAppId={(id) => {
+              setCommitAppId(id);
+              setCommitBranch("");
+            }}
+            commitApp={commitApp}
+            branch={branch}
+            branchNames={branchNames}
+            branchesLoading={branches.isLoading}
+            setCommitBranch={setCommitBranch}
+            changesLoading={changes.isLoading}
+            changesError={changes.error?.message ?? null}
+          />
+        </Popover>
+        {isFetching && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
+        <div className="ml-auto flex items-center gap-3">
+          <span className="hidden text-xs text-muted-foreground tabular-nums sm:inline">
+            {visible.length} {visible.length === 1 ? "entry" : "entries"}
+          </span>
+          <Segmented options={VIEWS} value={view} onChange={setView} />
+        </div>
+      </div>
 
       {(denied.length > 0 || truncated.length > 0 || commitsCut) && (
         <div className="flex flex-col gap-2">
           {denied.length > 0 && (
             <Notice tone="warn">
-              Your token cannot read {denied.map((k) => KIND_META[k].label.toLowerCase()).join(", ")} — those are left
+              Your token cannot read {denied.map((k) => KIND_META[k].label.toLowerCase()).join(", ")}, so those are left
               out, not empty.
             </Notice>
           )}
           {commitsCut && (
             <Notice tone="info">
-              Only the latest {COMMIT_LIMIT} commits on {branch || "this branch"} are loaded — older commits in this
-              range are not shown.
+              Only the latest {COMMIT_LIMIT} commits on {branch || "this branch"} are loaded. Older commits in this range
+              are not shown.
             </Notice>
           )}
           {truncated.length > 0 && (
@@ -335,150 +388,48 @@ function CalendarScreen() {
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row">
-        <Frame crumbs={["Filters"]} className="shrink-0 lg:w-60" bodyClassName="space-y-4 p-2 sm:p-2">
-          <div className="space-y-0.5">
-            <p className="px-2 pb-1 text-xs text-muted-foreground">Category</p>
-            {KIND_ORDER.map((k) => {
-              const Icon = KIND_META[k].icon;
-              const allowed = data ? data.kinds[k].allowed : true;
-              return (
-                <FilterRow
-                  key={k}
-                  active={!hidden.has(k)}
-                  onToggle={() => toggleKind(k)}
-                  icon={<Icon className="size-3.5 shrink-0 text-muted-foreground" />}
-                  label={KIND_META[k].label}
-                  count={allowed ? `${counts[k]}${data?.kinds[k].truncated ? "+" : ""}` : "—"}
-                  muted={!allowed}
-                />
-              );
-            })}
-          </div>
-          <div className="space-y-1.5">
-            <p className="px-2 text-xs text-muted-foreground">Commits</p>
-            <div className="space-y-1.5 px-2">
-              <Select
-                value={commitAppId || NO_APP}
-                onValueChange={(v) => {
-                  setCommitAppId(!v || v === NO_APP ? "" : v);
-                  setCommitBranch("");
-                }}
-              >
-                <SelectTrigger size="sm" className="w-full">
-                  <SelectValue placeholder="Application" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NO_APP}>No application</SelectItem>
-                  {gitApps.map((a) => (
-                    <SelectItem key={a.id} value={a.id}>
-                      {a.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {commitApp && (
-                <Select value={branch} onValueChange={(v) => setCommitBranch(v ?? "")}>
-                  <SelectTrigger size="sm" className="w-full">
-                    <GitBranch className="size-3.5 text-muted-foreground" />
-                    <SelectValue placeholder={branches.isLoading ? "Loading branches…" : "Branch"} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(branchNames.length ? branchNames : branch ? [branch] : []).map((n) => (
-                      <SelectItem key={n} value={n}>
-                        {n}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            </div>
-            {commitApp ? (
-              <FilterRow
-                active={!hidden.has("commit")}
-                onToggle={() => toggleKind("commit")}
-                icon={<GitBranch className="size-3.5 shrink-0 text-muted-foreground" />}
-                label={changes.isLoading ? "Loading commits…" : "Show commits"}
-                count={changes.error ? "—" : counts.commit}
-                muted={!!changes.error}
-              />
-            ) : (
-              <p className="px-2 text-xs text-muted-foreground">
-                {apps.isLoading
-                  ? "Loading applications…"
-                  : gitApps.length
-                    ? "Pick an application to see a branch's commits. Click one to read its changes."
-                    : "No application has a repository connected."}
-              </p>
-            )}
-            {changes.error && commitApp && (
-              <p className="px-2 text-xs text-error">Could not read commits: {changes.error.message}</p>
-            )}
-          </div>
-          <div className="space-y-0.5">
-            <p className="px-2 pb-1 text-xs text-muted-foreground">Ownership</p>
-            <FilterRow
-              active={ownership === "everyone"}
-              onToggle={() => setOwnership("everyone")}
-              label="Everyone"
-              count={data ? data.entries.length + commitEntries.length : undefined}
-            />
-            <FilterRow
-              active={ownership === "mine"}
-              onToggle={() => setOwnership("mine")}
-              label="Mine"
-              count={userId ? (data?.entries ?? []).filter((e) => e.ownerId === userId).length : undefined}
-            />
-            <p className="px-2 pt-1 text-xs text-muted-foreground">
-              Deploys you started, tickets assigned to you, alerts you acknowledged.
-            </p>
-          </div>
-        </Frame>
-
-        <Frame
-          crumbs={["Calendar", rangeLabel(view, monthAnchor)]}
-          className="min-h-[32rem] min-w-0 flex-1"
-          bodyClassName="flex min-h-0 flex-1 flex-col space-y-0 p-0 sm:p-0"
-          right={
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {visible.length} {visible.length === 1 ? "entry" : "entries"}
-            </span>
-          }
-        >
-          {error ? (
-            <div className="p-4">
-              <Notice tone="error">Could not load the calendar: {error.message}</Notice>
-            </div>
-          ) : isLoading ? (
-            <div className="flex flex-1 items-center justify-center py-20 text-sm text-muted-foreground">
-              <Loader2 className="mr-2 size-4 animate-spin" /> Loading…
-            </div>
-          ) : view === "week" ? (
-            <WeekView weekStart={win.start} entries={visible} onSelect={select} selectedId={activeId} />
-          ) : view === "month" ? (
+      {error ? (
+        <Notice tone="error">Could not load the calendar: {error.message}</Notice>
+      ) : isLoading ? (
+        <div className="flex flex-1 items-center justify-center py-20 text-sm text-muted-foreground">
+          <Loader2 className="mr-2 size-4 animate-spin" /> Loading…
+        </div>
+      ) : view === "board" ? (
+        <BoardView start={win.start} days={win.days} entries={visible} onSelect={select} selectedId={selected?.id} />
+      ) : (
+        <Frame className="min-h-[32rem] min-w-0 flex-1" bodyClassName="flex min-h-0 flex-1 flex-col space-y-0 p-0 sm:p-0">
+          {view === "week" ? (
+            <WeekView weekStart={win.start} entries={visible} onSelect={select} selectedId={selected?.id} />
+          ) : (
             <MonthView
               gridStart={win.start}
               month={monthAnchor}
               entries={visible}
               onSelect={select}
-              selectedId={activeId}
+              selectedId={selected?.id}
               onOpenDay={(d) => {
                 setAnchor(d);
                 setView("week");
               }}
             />
-          ) : visible.length === 0 ? (
-            <EmptyState
-              className="flex-1"
-              icon={<CalendarDays />}
-              title="A quiet week"
-              description={`No deployments, tickets or alerts between ${format(win.start, "MMM d")} and ${format(addDays(win.start, 6), "MMM d")}.`}
-            />
-          ) : (
-            <AgendaView start={win.start} days={win.days} entries={visible} onSelect={select} selectedId={activeId} />
           )}
         </Frame>
-      </div>
+      )}
+
+      {/* One popover for whichever card was clicked, placed beside that card. */}
+      <Popover
+        open={selected != null}
+        onOpenChange={(o) => {
+          if (!o) setSelected(null);
+        }}
+        anchor={anchorEl}
+        side="right"
+        align="start"
+        sideOffset={8}
+        className="w-80 p-2"
+      >
+        {selected && <EntryDetail entry={selected} onClose={() => setSelected(null)} />}
+      </Popover>
 
       {diffOf && (
         <CommitDiffSheet
@@ -490,6 +441,142 @@ function CalendarScreen() {
           onOpenChange={setDiffOpen}
         />
       )}
+    </div>
+  );
+}
+
+/** What the Filters popover holds: categories, the commit layer, and ownership. */
+function FiltersBody({
+  data,
+  counts,
+  hidden,
+  toggleKind,
+  ownership,
+  setOwnership,
+  userId,
+  commitEntriesCount,
+  gitApps,
+  appsLoading,
+  commitAppId,
+  setCommitAppId,
+  commitApp,
+  branch,
+  branchNames,
+  branchesLoading,
+  setCommitBranch,
+  changesLoading,
+  changesError,
+}: {
+  data: CalendarResponse | undefined;
+  counts: Record<CalendarKind, number>;
+  hidden: Set<CalendarKind>;
+  toggleKind: (k: CalendarKind) => void;
+  ownership: Ownership;
+  setOwnership: (o: Ownership) => void;
+  userId: string | null;
+  commitEntriesCount: number;
+  gitApps: { id: string; name: string }[];
+  appsLoading: boolean;
+  commitAppId: string;
+  setCommitAppId: (id: string) => void;
+  commitApp: { id: string } | null;
+  branch: string;
+  branchNames: string[];
+  branchesLoading: boolean;
+  setCommitBranch: (b: string) => void;
+  changesLoading: boolean;
+  changesError: string | null;
+}) {
+  return (
+    <div className="space-y-4">
+      <div className="space-y-0.5">
+        <p className="px-2 pb-1 text-xs text-muted-foreground">Show</p>
+        {KIND_ORDER.map((k) => {
+          const Icon = KIND_META[k].icon;
+          const allowed = data ? data.kinds[k].allowed : true;
+          return (
+            <FilterRow
+              key={k}
+              active={!hidden.has(k)}
+              onToggle={() => toggleKind(k)}
+              icon={<Icon className="size-3.5 shrink-0 text-muted-foreground" />}
+              label={KIND_META[k].label}
+              count={allowed ? `${counts[k]}${data?.kinds[k].truncated ? "+" : ""}` : "—"}
+              muted={!allowed}
+            />
+          );
+        })}
+      </div>
+      <div className="space-y-1.5">
+        <p className="px-2 text-xs text-muted-foreground">Commits</p>
+        <div className="space-y-1.5 px-2">
+          <Select value={commitAppId || NO_APP} onValueChange={(v) => setCommitAppId(!v || v === NO_APP ? "" : v)}>
+            <SelectTrigger size="sm" className="w-full">
+              <SelectValue placeholder="Application" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_APP}>No application</SelectItem>
+              {gitApps.map((a) => (
+                <SelectItem key={a.id} value={a.id}>
+                  {a.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {commitApp && (
+            <Select value={branch} onValueChange={(v) => setCommitBranch(v ?? "")}>
+              <SelectTrigger size="sm" className="w-full">
+                <GitBranch className="size-3.5 text-muted-foreground" />
+                <SelectValue placeholder={branchesLoading ? "Loading branches…" : "Branch"} />
+              </SelectTrigger>
+              <SelectContent>
+                {(branchNames.length ? branchNames : branch ? [branch] : []).map((n) => (
+                  <SelectItem key={n} value={n}>
+                    {n}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </div>
+        {commitApp ? (
+          <FilterRow
+            active={!hidden.has("commit")}
+            onToggle={() => toggleKind("commit")}
+            icon={<GitBranch className="size-3.5 shrink-0 text-muted-foreground" />}
+            label={changesLoading ? "Loading commits…" : "Show commits"}
+            count={changesError ? "—" : counts.commit}
+            muted={!!changesError}
+          />
+        ) : (
+          <p className="px-2 text-xs text-muted-foreground">
+            {appsLoading
+              ? "Loading applications…"
+              : gitApps.length
+                ? "Pick an application to see a branch's commits. Click one to read its changes."
+                : "No application has a repository connected."}
+          </p>
+        )}
+        {changesError && commitApp && <p className="px-2 text-xs text-error">Could not read commits: {changesError}</p>}
+      </div>
+      <div className="space-y-0.5">
+        <p className="px-2 pb-1 text-xs text-muted-foreground">Whose</p>
+        <FilterRow
+          active={ownership === "everyone"}
+          onToggle={() => setOwnership("everyone")}
+          label="Everyone"
+          count={data ? data.entries.length + commitEntriesCount : undefined}
+        />
+        <FilterRow
+          active={ownership === "mine"}
+          onToggle={() => setOwnership("mine")}
+          label="Mine"
+          count={userId ? (data?.entries ?? []).filter((e) => e.ownerId === userId).length : undefined}
+        />
+        <p className="px-2 pt-1 text-xs text-muted-foreground">
+          Deploys you started, tickets assigned to you, alerts you acknowledged.
+        </p>
+      </div>
     </div>
   );
 }

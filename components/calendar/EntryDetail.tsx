@@ -1,7 +1,7 @@
 "use client";
 
-// Right-panel detail for one calendar entry: the property list STYLING.md §5.13 describes,
-// then one link to where the entry actually lives — the calendar never edits anything.
+// Detail for one calendar entry, compact enough for a popover beside the card: the
+// property list STYLING.md §5.13 describes, then one link to where the entry actually lives — the calendar never edits anything.
 import Link from "next/link";
 import { format } from "date-fns";
 import { ArrowUpRight } from "lucide-react";
@@ -39,20 +39,20 @@ export function EntryDetail({ entry, onClose }: { entry: CalendarEntry; onClose?
   const ongoing = isOngoing(entry);
 
   return (
-    <div className="flex flex-col gap-6 px-2 py-2">
-      <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-4 p-2">
+      <div className="flex flex-col gap-1.5">
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Icon className="size-3.5" />
           {meta.noun}
           {caseRef(entry) && <span className="tabular-nums">· {caseRef(entry)}</span>}
         </span>
-        <h2 className="text-xl leading-tight font-semibold text-balance">{entry.title}</h2>
+        <h2 className="text-base leading-snug font-semibold text-balance">{entry.title}</h2>
         <div>
           <StatusPill status={tone}>{entryStateWord(entry)}</StatusPill>
         </div>
       </div>
 
-      <dl className="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-2 text-sm">
+      <dl className="grid grid-cols-[6rem_1fr] gap-x-3 gap-y-1.5 text-xs">
         {entry.kind === "case_due" ? (
           <Row label="Due">{when(entry.start)}</Row>
         ) : (

@@ -255,6 +255,9 @@ Standard layout unit for all content blocks.
 ### Status (STYLING.md §5.3)
 Colour means state and nothing else. Five tones: `ok` · `info` · `warn` · `error` · `deploy`, as a
 dot, a 10%-tint chip with a 15% hairline (6px corner, not a pill), or a bar — never a coloured card or heading.
+**One exception: calendar entries.** In `/calendar` (Board · Week · Month) an entry card is filled with a
+10% wash of its state (`ENTRY_FILL` in `components/calendar/shared.tsx`, 20–25% ring) instead of a side bar —
+the colour still means state, never kind. Do not copy it to other cards.
 ```tsx
 import { StatusPill, StatusDot, statusTone } from "@/components/ops";
 <StatusPill status="ok">healthy</StatusPill>          // short lowercase word, rendered as written
