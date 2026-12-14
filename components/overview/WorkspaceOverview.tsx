@@ -507,8 +507,8 @@ export function WorkspaceOverview() {
           crumbs={["Recent activity"]}
           description="Deploys, alerts and support cases from the last 24 hours, newest first."
           right={
-            <Link href="/calendar" className="text-xs text-muted-foreground hover:text-foreground">
-              Open calendar
+            <Link href="/activity" className="text-xs text-muted-foreground hover:text-foreground">
+              Open activity
             </Link>
           }
         >

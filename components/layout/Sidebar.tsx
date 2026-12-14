@@ -295,8 +295,8 @@ const NAV_SECTIONS: NavGroup[] = [
     ],
   },
   {
-    // The workspace's merged stream — deploys, runs, alerts (was the overview's
-    // "Recent activity" card). A one-item section: a plain link under Platform.
+    // The workspace calendar — deploys, workflow runs, tickets and alerts by day (was /calendar).
+    // A one-item section: a plain link under Platform.
     title: "Activity",
     icon: ActivityIcon,
     items: [{ href: "/activity", label: "Activity", icon: ActivityIcon }],

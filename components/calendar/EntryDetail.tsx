@@ -4,7 +4,7 @@
 // property list STYLING.md §5.13 describes, then one link to where the entry actually lives — the calendar never edits anything.
 import Link from "next/link";
 import { format } from "date-fns";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, X } from "lucide-react";
 import type { ReactNode } from "react";
 import type { CalendarEntry } from "@/lib/api/endpoints/calendar";
 import { Button } from "@/components/ui/button";
@@ -31,7 +31,17 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function EntryDetail({ entry, onClose }: { entry: CalendarEntry; onClose?: () => void }) {
+export function EntryDetail({
+  entry,
+  onClose,
+  onDismiss,
+}: {
+  entry: CalendarEntry;
+  /** called when the "Open …" link is followed */
+  onClose?: () => void;
+  /** when given, a close button sits at the top right (the popover; the right panel has its own) */
+  onDismiss?: () => void;
+}) {
   const meta = KIND_META[entry.kind];
   const Icon = meta.icon;
   const m = entry.meta;
@@ -45,6 +55,11 @@ export function EntryDetail({ entry, onClose }: { entry: CalendarEntry; onClose?
           <Icon className="size-3.5" />
           {meta.noun}
           {caseRef(entry) && <span className="tabular-nums">· {caseRef(entry)}</span>}
+          {onDismiss && (
+            <Button variant="ghost" size="icon-xs" aria-label="Close" className="-my-1 ml-auto" onClick={onDismiss}>
+              <X />
+            </Button>
+          )}
         </span>
         <h2 className="text-base leading-snug font-semibold text-balance">{entry.title}</h2>
         <div>
@@ -59,7 +74,7 @@ export function EntryDetail({ entry, onClose }: { entry: CalendarEntry; onClose?
           <Row label={entry.kind === "case" ? "Opened" : "Started"}>{when(entry.start)}</Row>
         )}
         {entry.end && <Row label={entry.kind === "alert" ? "Resolved" : "Finished"}>{when(entry.end)}</Row>}
-        {ongoing && <Row label="Ends">{entry.kind === "alert" ? "still firing" : "still running"}</Row>}
+        {ongoing && <Row label="Ends">{entry.kind === "alert" ? "still firing" : entry.status === "queued" ? "waiting to start" : "still running"}</Row>}
         <Row label="Duration">{formatDuration(entry)}</Row>
 
         {entry.kind === "deployment" && (
@@ -86,6 +101,15 @@ export function EntryDetail({ entry, onClose }: { entry: CalendarEntry; onClose?
               <Row label="SLA due">{when(String(m.resolutionDueAt))}</Row>
             )}
             {m.resolvedAt && <Row label="Resolved">{when(String(m.resolvedAt))}</Row>}
+          </>
+        )}
+
+        {entry.kind === "workflow_run" && (
+          <>
+            <Row label="Started by">{m.trigger}</Row>
+            <Row label="Backfill">{m.backfill ? "yes" : null}</Row>
+            <Row label="SLA">{m.slaBreached ? <span className="text-warn">missed</span> : null}</Row>
+            <Row label="Error">{m.error ? <span className="text-error">{m.error}</span> : null}</Row>
           </>
         )}
 

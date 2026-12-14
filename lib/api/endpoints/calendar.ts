@@ -3,7 +3,7 @@
 import { get } from "../client";
 
 /** What `GET /calendar` serves. */
-export type ServerCalendarKind = "deployment" | "case" | "case_due" | "alert";
+export type ServerCalendarKind = "deployment" | "case" | "case_due" | "alert" | "workflow_run";
 /**
  * Every kind the calendar draws. `commit` is client-side only: the page reads an
  * application's branch through `GET /applications/:id/changes` and places those

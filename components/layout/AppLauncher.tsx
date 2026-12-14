@@ -9,7 +9,6 @@ import {
   Bot,
   Boxes,
   BrainCircuit,
-  CalendarDays,
   Cloud,
   Cpu,
   FileText,
@@ -49,13 +48,6 @@ const LAUNCHER_GROUPS: LauncherGroup[] = [
     description: "Shared notes, schedules and connections",
     items: [
       { href: "/pages", label: "Pages", description: "Docs and wikis your team writes", icon: FileText },
-      // deployments, tickets and alerts on one time axis
-      {
-        href: "/calendar",
-        label: "Calendar",
-        description: "Deploys, tickets and alerts on one timeline",
-        icon: CalendarDays,
-      },
       { href: "/integrations", label: "Integrations", description: "Install apps and connect services", icon: Package },
       { href: "/docs", label: "Documentation", description: "How the platform works", icon: BookMarked },
     ],

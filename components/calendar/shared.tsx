@@ -4,7 +4,7 @@
 // the time math the week and month grids share. Colour is the entry's STATE (a failed
 // deploy, a breached SLA, a firing alert), never its kind: kind is the icon.
 import { useEffect, useState } from "react";
-import { Bell, GitCommitHorizontal, Rocket, Ticket, Timer, type LucideIcon } from "lucide-react";
+import { Bell, GitCommitHorizontal, Rocket, Ticket, Timer, Workflow, type LucideIcon } from "lucide-react";
 import { addDays, differenceInMinutes, format, startOfDay } from "date-fns";
 import type { CalendarEntry, CalendarKind, ServerCalendarKind } from "@/lib/api/endpoints/calendar";
 import type { Status } from "@/components/ops";
@@ -21,13 +21,14 @@ export function useNow(): number {
 }
 
 /** The kinds `GET /calendar` serves, in filter order. Commits have their own filter. */
-export const KIND_ORDER: ServerCalendarKind[] = ["deployment", "case", "case_due", "alert"];
+export const KIND_ORDER: ServerCalendarKind[] = ["deployment", "workflow_run", "case", "case_due", "alert"];
 
 export const KIND_META: Record<CalendarKind, { label: string; noun: string; icon: LucideIcon }> = {
   deployment: { label: "Deployments", noun: "Deployment", icon: Rocket },
   case: { label: "Tickets opened", noun: "Ticket", icon: Ticket },
   case_due: { label: "SLA due", noun: "SLA deadline", icon: Timer },
   alert: { label: "Alerts", noun: "Alert", icon: Bell },
+  workflow_run: { label: "Workflow runs", noun: "Workflow run", icon: Workflow },
   commit: { label: "Commits", noun: "Commit", icon: GitCommitHorizontal },
 };
 
@@ -38,6 +39,7 @@ export function isOngoing(e: CalendarEntry): boolean {
   if (e.end) return false;
   if (e.kind === "deployment") return e.status === "pending" || e.status === "running";
   if (e.kind === "alert") return e.status !== "resolved";
+  if (e.kind === "workflow_run") return e.status === "queued" || e.status === "running";
   return false;
 }
 
@@ -64,6 +66,11 @@ export function entryTone(e: CalendarEntry, now = Date.now()): Status {
       if (e.status === "acknowledged") return "warn";
       if (e.meta.silencedUntil && new Date(String(e.meta.silencedUntil)).getTime() > now) return "neutral";
       return e.meta.severity === "critical" ? "error" : e.meta.severity === "warning" ? "warn" : "info";
+    case "workflow_run":
+      if (e.status === "queued" || e.status === "running") return "deploy";
+      if (e.status === "skipped" || e.status === "canceled") return "neutral";
+      if (e.status === "success" && e.meta.slaBreached) return "warn";
+      return statusTone(e.status);
     case "commit":
       // the commit's build: no build yet is neutral, a running one is a deploy in motion
       if (e.status === "none") return "neutral";
@@ -98,6 +105,10 @@ export function entrySubtitle(e: CalendarEntry): string {
       return [e.meta.severity, e.meta.value != null ? `${e.meta.value} vs ${e.meta.threshold}` : null]
         .filter(Boolean)
         .join(" · ");
+    case "workflow_run":
+      return [e.meta.trigger, e.meta.backfill ? "backfill" : null, e.meta.slaBreached ? "SLA missed" : null]
+        .filter(Boolean)
+        .join(" · ");
     case "commit":
       return [e.meta.shortSha, e.meta.author].filter(Boolean).join(" · ");
   }
@@ -113,6 +124,8 @@ export function entryHref(e: CalendarEntry): string {
       return `/support/cases/${e.refId}`;
     case "alert":
       return "/alerts";
+    case "workflow_run":
+      return `/workflows/runs/${e.refId}`;
     case "commit":
       return `/apps/${e.meta.applicationId}`;
   }

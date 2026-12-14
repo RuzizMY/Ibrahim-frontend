@@ -6,7 +6,7 @@
 //   List      the page's own table / queue rows (rendered by the caller)
 //   Board     kanban, one column per status; dragging a card PATCHes its status through
 //             the same `useUpdateSupportCase` the case page uses — no second write path
-//   Calendar  cases placed by the time they were OPENED (`createdAt`), on the /calendar
+//   Calendar  cases placed by the time they were OPENED (`createdAt`), on the /activity
 //             grids (Week · Month · Agenda). It fetches its own window with a server-side
 //             `createdAt` filter, so a month view is that month's cases, not the newest 100
 //             that happen to fall in it.
@@ -353,7 +353,7 @@ function rangeLabel(mode: CalMode, anchor: Date): string {
 /** The server caps one page at 200 rows; a window holding more says so. */
 const CALENDAR_LIMIT = 200;
 
-/** A case as a calendar point at the moment it was opened — the /calendar `case` kind. */
+/** A case as a calendar point at the moment it was opened — the /activity `case` kind. */
 export function caseToEntry(c: SupportCase): CalendarEntry {
   return {
     id: `case:${c.id}`,
