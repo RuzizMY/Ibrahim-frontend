@@ -9,12 +9,12 @@
 // Rollback calls the SHIPPED `POST /deployments/:id/rollback`, which creates a
 // new deployment redeploying the previous version — there is no second path.
 
-import { use, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, use, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowUpFromLine, ChevronDown, ChevronRight, CircleStop, FlaskConical, Hammer, Loader2, Rocket, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Frame, Meta, StatusPill, confirmEnvironmentAction, statusTone } from "@/components/ops";
+import { Frame, Meta, Pill, StatusPill, confirmEnvironmentAction, statusTone } from "@/components/ops";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -48,12 +48,35 @@ import { liveByEnvironment, servedShas } from "@/lib/app-live";
 import { useAppScope } from "@/lib/app-context";
 import { LatestChanges } from "@/components/apps/LatestChanges";
 import { usePromotion } from "@/components/apps/Promotion";
+import { EnvironmentLanes } from "@/components/apps/EnvironmentLanes";
+import { ReleaseList } from "@/components/apps/ReleaseList";
 import { cn } from "@/lib/utils";
 import { CommitLine, runCommit } from "@/components/apps/CommitLine";
 
 export default function ApplicationDeploymentsPage({ params }: { params: Promise<{ id: string }> }) {
+  // `?view=` is read with useSearchParams, which needs a Suspense boundary
+  return (
+    <Suspense>
+      <DeploymentsPage params={params} />
+    </Suspense>
+  );
+}
+
+/** History = every attempt; Releases = every artifact. Both sit under the lanes. */
+type View = "history" | "releases";
+
+function DeploymentsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const view: View = search.get("view") === "releases" ? "releases" : "history";
+  const setView = (next: View) => {
+    const q = new URLSearchParams(search.toString());
+    if (next === "history") q.delete("view");
+    else q.set("view", next);
+    router.replace(q.size ? `${pathname}?${q}` : pathname, { scroll: false });
+  };
   const [buildOpen, setBuildOpen] = useState(false);
 
   const appQuery = useApplication(id);
@@ -177,7 +200,7 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Deployments</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            Every attempt at shipping this application. Open one to see its commit, timeline, build and logs.
+            What runs where, what is waiting to ship, and every attempt and release behind it.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -233,10 +256,71 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
         </div>
       </div>
 
+      {/* what each environment runs now, and the one move forward from it */}
+      {app && (
+        <EnvironmentLanes
+          appId={id}
+          projectId={app.projectId}
+          environments={app.environments ?? []}
+          listed={deployments}
+          selectedId={scopeEnv?.id}
+          onRollback={(d) => void rollback(d)}
+        />
+      )}
+
       {latestFailure && (
         <FailureCard appId={id} failure={latestFailure} environments={app?.environments} />
       )}
 
+      {/* A7 §12 — commits on the environment's branch, each deployable on its own
+          (moved here from the overview: picking a commit is a deploy decision) */}
+      {app && (
+        <LatestChanges
+          appId={id}
+          environmentId={scopeEnv?.id}
+          environments={app.environments}
+          live={scopeLive}
+          showServing={false}
+          served={servedShas(deployments, scopeEnv)}
+          onDeploy={(sha, shaBranch) => void deploy({ sha, branch: shaBranch })}
+          deploying={deployM.isPending || isInFlight(phase)}
+        />
+      )}
+
+      {/* History · Releases — one list of what happened, one of what can be shipped again */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div role="tablist" aria-label="Deployments view" className="flex overflow-hidden rounded-md border border-border">
+          {(
+            [
+              ["history", "History"],
+              ["releases", "Releases"],
+            ] as const
+          ).map(([v, label]) => (
+            <button
+              key={v}
+              type="button"
+              role="tab"
+              aria-selected={view === v}
+              onClick={() => setView(v)}
+              className={cn(
+                "px-3 py-1.5 text-xs transition-colors",
+                view === v ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <p className="text-[11px] text-fg-subtle">
+          {view === "history"
+            ? "Every attempt to ship, newest first — open one for its build, timeline and logs."
+            : "Every build's artifact — tests, scans, signature — to deploy again exactly as built, or revoke."}
+        </p>
+      </div>
+
+      {view === "releases" ? (
+        <ReleaseList appId={id} />
+      ) : (
       <Frame
         crumbs={["Attempts"]}
         description="Newest first. “Live” marks the version each environment is serving now."
@@ -282,24 +366,11 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
           </ul>
         </QueryState>
       </Frame>
-
-      {/* A7 §12 — commits on the environment's branch, each deployable on its own
-          (moved here from the overview: picking a commit is a deploy decision) */}
-      {app && (
-        <LatestChanges
-          appId={id}
-          environmentId={scopeEnv?.id}
-          environments={app.environments}
-          live={scopeLive}
-          served={servedShas(deployments, scopeEnv)}
-          onDeploy={(sha, shaBranch) => void deploy({ sha, branch: shaBranch })}
-          deploying={deployM.isPending || isInFlight(phase)}
-        />
       )}
 
       {/* §2.7 — the same disclosure pattern as Scaling: the simple list above,
           and the rows it is a rendering OF underneath. Nothing new is fetched. */}
-      {current && (
+      {view === "history" && current && (
         <AdvancedSection description="What the current deployment actually points at">
           <dl className="grid gap-3 text-xs sm:grid-cols-2">
             <Detail label="Deployment id" value={current.id} mono />
@@ -316,9 +387,9 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
             <Detail label="Strategy" value={current.strategy} />
           </dl>
           {app?.projectId && (
-            <Link href={`/apps/${id}/releases`} className="text-xs text-primary hover:underline">
-              Releases for this application →
-            </Link>
+            <button type="button" onClick={() => setView("releases")} className="text-xs text-primary hover:underline">
+              Releases for this application
+            </button>
           )}
         </AdvancedSection>
       )}
@@ -370,18 +441,35 @@ function DeploymentRow({
 }) {
   const inFlight = d.status === "pending" || d.status === "in_progress";
   return (
-    <li className={cn(rowClass, isCurrent && "bg-muted/30")}>
+    <li className={cn(rowClass, isCurrent && "bg-elev-2")} aria-current={isCurrent ? "true" : undefined}>
+      {/* the one green mark in this list: what users of this environment get now */}
+      {isCurrent && <span aria-hidden className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-ok" />}
       <RowLink href={`/apps/${appId}/deployments/${d.id}`} label={`Open deployment ${d.version} to ${d.environment}`} />
-      <StatusPill status={statusTone(d.status)} className="w-[84px] shrink-0 justify-center">
-        {d.status.replace("_", " ")}
-      </StatusPill>
+      {/* a healthy deployment a newer one replaced is history, not "healthy" in green */}
+      {isCurrent ? (
+        <StatusPill status="ok" className="w-[84px] shrink-0 justify-center" title={`What ${d.environment} serves right now`}>
+          live
+        </StatusPill>
+      ) : d.status === "healthy" ? (
+        <Pill
+          className="w-[84px] shrink-0 justify-center"
+          title={`Went live, then a newer deployment to ${d.environment} replaced it`}
+        >
+          replaced
+        </Pill>
+      ) : (
+        <StatusPill status={statusTone(d.status)} className="w-[84px] shrink-0 justify-center">
+          {d.status.replace("_", " ")}
+        </StatusPill>
+      )}
       <div className="min-w-0 flex-1">
         <p className="flex min-w-0 flex-wrap items-center gap-2">
           <Rocket className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
           <span className="truncate text-sm font-medium tabular-nums text-foreground">{d.version}</span>
           <span className="text-muted-foreground">→ {d.environment}</span>
-          {isCurrent && <StatusPill status="ok">live</StatusPill>}
-          <PhaseBadge phase={(d as Deployment & { phase: AppEventPhase }).phase} />
+          {/* the step it is on, only while it is still going — once it ends, the
+              status column already says how */}
+          {inFlight && <PhaseBadge phase={(d as Deployment & { phase: AppEventPhase }).phase} />}
         </p>
         <div className="mt-1 flex min-w-0 items-center gap-3 text-xs text-muted-foreground">
           <span className="shrink-0 tabular-nums" title={new Date(d.createdAt).toLocaleString()}>

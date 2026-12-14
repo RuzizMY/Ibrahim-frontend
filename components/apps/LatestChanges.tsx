@@ -63,6 +63,7 @@ export function LatestChanges({
   deploying,
   live,
   served,
+  showServing = true,
 }: {
   appId: string;
   environmentId?: string;
@@ -75,6 +76,8 @@ export function LatestChanges({
   live?: Deployment | null;
   /** every commit this environment has served — "was live" reads it */
   served?: Set<string>;
+  /** the pinned Serving now strip — off where the page already says what runs (environment lanes) */
+  showServing?: boolean;
   /** the branch is the one the server listed, so the build is labelled with it */
   onDeploy?: (sha: string, branch: string | null) => void;
   deploying?: boolean;
@@ -160,7 +163,7 @@ export function LatestChanges({
         )}
       </div>
 
-      {live !== undefined && (
+      {showServing && live !== undefined && (
         <ServingNow
           appId={appId}
           environment={environment}

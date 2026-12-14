@@ -381,7 +381,7 @@ export default function DeploymentDetailPage({ params }: { params: Promise<{ id:
                       label="Release"
                       value={
                         deployment.releaseId ? (
-                          <Link href={`/apps/${id}/releases`} className="underline-offset-2 hover:underline">
+                          <Link href={`/apps/${id}/deployments?view=releases`} className="underline-offset-2 hover:underline">
                             open releases
                           </Link>
                         ) : (

@@ -33,7 +33,7 @@ function hrefOf(link: CiShipLink | null, applicationId: string | null): string |
     case "build":
       return null;
     case "release":
-      return applicationId ? `/apps/${applicationId}/releases` : null;
+      return applicationId ? `/apps/${applicationId}/deployments?view=releases` : null;
     case "load_test_run":
       return `/performance/runs/${link.runId}`;
     case "case":

@@ -37,7 +37,10 @@ export const PHASE_META: Record<AppEventPhase, { label: string; icon: LucideIcon
   packaging: { label: "packaging", icon: Package, tone: "deploy" },
   deploying: { label: "deploying", icon: Rocket, tone: "deploy" },
   health_check: { label: "health check", icon: Stethoscope, tone: "deploy" },
-  success: { label: "live", icon: Check, tone: "ok" },
+  // how ONE attempt ended — never "live": an attempt that finished last month
+  // finished too. Whether it is still being served is the deployment list's
+  // question (newest healthy per environment), and green is kept for that answer.
+  success: { label: "deployed", icon: Check, tone: "neutral" },
   failed: { label: "failed", icon: X, tone: "error" },
   canceled: { label: "canceled", icon: TriangleAlert, tone: "neutral" },
   rolled_back: { label: "rolled back", icon: Undo2, tone: "neutral" },

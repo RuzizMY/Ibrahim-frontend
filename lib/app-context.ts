@@ -96,7 +96,7 @@ export function evidenceHref(link: EvidenceLink, ctx: LinkContext): string {
       // a build is an attempt: its page has the log, the verdict and the commit
       return `${app}/deployments/${link.runId}`;
     case "release":
-      return `${app}/releases`;
+      return `${app}/deployments?view=releases`;
     case "deployment":
       return `${app}/deployments/${link.deploymentId}`;
     case "approvals":

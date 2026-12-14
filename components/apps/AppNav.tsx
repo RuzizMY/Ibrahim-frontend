@@ -29,7 +29,6 @@ import {
   ListTree,
   MonitorSmartphone,
   Network,
-  Package,
   PanelsTopLeft,
   Rocket,
   ScrollText,
@@ -75,7 +74,6 @@ const GROUPS: EntityNavGroup[] = [
     icon: Rocket,
     pages: [
       { segment: "deployments", label: "Deployments", icon: Rocket },
-      { segment: "releases", label: "Releases", icon: Package },
       { segment: "pipeline", label: "Pipeline", icon: GitBranch },
       { segment: "ci", label: "CI health", icon: Gauge },
     ],

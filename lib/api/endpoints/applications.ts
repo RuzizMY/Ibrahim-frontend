@@ -189,6 +189,8 @@ export interface RuntimeCatalog {
 export interface AppLiveEnvironment {
   environment: Environment;
   deploymentId: string;
+  /** the release it runs — null for a manual version; absent on older servers */
+  releaseId?: string | null;
   version: string;
   commitSha: string;
   deployedAt: string;

@@ -58,17 +58,39 @@ function pickCandidate(environments: AppEnvironment[], deployments: Deployment[]
   return null;
 }
 
-export function usePromotion(appId: string) {
-  const app = useApplication(appId).data;
-  const deployments = useApplicationDeployments(appId, 25).data?.items ?? [];
+const SLOT_RANK: Record<string, number> = { dev: 0, staging: 1, production: 2 };
+
+/** The app's environments in promotion order: dev → staging → production, then each one's own `order`. */
+export function promotionOrder(environments: AppEnvironment[]): AppEnvironment[] {
+  return [...environments].sort(
+    (a, b) => (SLOT_RANK[a.slot] ?? 1) - (SLOT_RANK[b.slot] ?? 1) || a.order - b.order,
+  );
+}
+
+/** Where a release in `env` is promoted to: the next environment in promotion order, or null at the end. */
+export function nextEnvironment(environments: AppEnvironment[], env: AppEnvironment): AppEnvironment | null {
+  const ordered = promotionOrder(environments);
+  const i = ordered.findIndex((e) => e.id === env.id);
+  return i >= 0 ? (ordered[i + 1] ?? null) : null;
+}
+
+/** `to` already runs what `source` would ship — the same release, or the same commit from another build. */
+export function alreadyServes(current: Deployment | null, source: Deployment): boolean {
+  return !!current && (current.releaseId === source.releaseId || (!!source.commitSha && current.commitSha === source.commitSha));
+}
+
+/**
+ * The one way to promote: confirm (production asks for its name typed back), then
+ * deploy the source's RELEASE to the target. The overview strip, the Deployments
+ * menu and the environment lanes all call this.
+ */
+export function usePromoteAction(appId: string) {
   const phase = useAppTimeline(appId).data?.phase ?? "pending";
   const deployM = useDeployApplication();
-  const candidate = app ? pickCandidate(app.environments ?? [], deployments) : null;
   // a deploy already running anywhere on the app waits for that one
   const busy = deployM.isPending || isInFlight(phase);
 
-  const promote = async () => {
-    if (!candidate) return;
+  const promote = async (candidate: PromotionCandidate) => {
     const { from, to, source } = candidate;
     const confirmEnvironment = await confirmEnvironmentAction(to, {
       title: `Promote ${source.version} to ${to.name}?`,
@@ -98,7 +120,18 @@ export function usePromotion(appId: string) {
     );
   };
 
-  return { candidate, promote, busy, pending: deployM.isPending };
+  return { promote, busy, pending: deployM.isPending };
+}
+
+export function usePromotion(appId: string) {
+  const app = useApplication(appId).data;
+  const deployments = useApplicationDeployments(appId, 25).data?.items ?? [];
+  const candidate = app ? pickCandidate(app.environments ?? [], deployments) : null;
+  const action = usePromoteAction(appId);
+  const promote = async () => {
+    if (candidate) await action.promote(candidate);
+  };
+  return { candidate, promote, busy: action.busy, pending: action.pending };
 }
 
 /** The dialog body: what ships, what it adds over production, and whether it is safe. */
