@@ -314,8 +314,10 @@ function CalendarScreen() {
   // how many filters move the view away from "everything" — the number on the button
   const activeFilters = hidden.size + (ownership === "mine" ? 1 : 0) + (commitApp && !hidden.has("commit") ? 1 : 0);
 
-  const denied = data ? KIND_ORDER.filter((k) => !data.kinds[k].allowed) : [];
-  const truncated = data ? KIND_ORDER.filter((k) => data.kinds[k].truncated) : [];
+  // A kind the server did not report at all (an older backend that predates it) is
+  // neither denied nor truncated: it is simply not served, and its count reads "—".
+  const denied = data ? KIND_ORDER.filter((k) => data.kinds[k] && !data.kinds[k].allowed) : [];
+  const truncated = data ? KIND_ORDER.filter((k) => data.kinds[k]?.truncated) : [];
   const monthAnchor = view === "month" ? startOfMonth(anchor) : anchor;
 
   return (
@@ -533,7 +535,9 @@ function FiltersBody({
         <p className="px-2 pb-1 text-xs text-muted-foreground">Show</p>
         {KIND_ORDER.map((k) => {
           const Icon = KIND_META[k].icon;
-          const allowed = data ? data.kinds[k].allowed : true;
+          const info = data?.kinds[k];
+          // no summary from the server = not served there (older backend), not "nothing"
+          const allowed = data ? (info?.allowed ?? false) : true;
           return (
             <FilterRow
               key={k}
@@ -541,7 +545,7 @@ function FiltersBody({
               onToggle={() => toggleKind(k)}
               icon={<Icon className="size-3.5 shrink-0 text-muted-foreground" />}
               label={KIND_META[k].label}
-              count={allowed ? `${counts[k]}${data?.kinds[k].truncated ? "+" : ""}` : "—"}
+              count={allowed ? `${counts[k]}${info?.truncated ? "+" : ""}` : "—"}
               muted={!allowed}
             />
           );

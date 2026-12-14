@@ -40,7 +40,8 @@ export interface CalendarResponse {
   from: string;
   to: string;
   entries: CalendarEntry[];
-  kinds: Record<ServerCalendarKind, CalendarKindSummary>;
+  /** Partial: a server older than a kind does not report it at all. */
+  kinds: Partial<Record<ServerCalendarKind, CalendarKindSummary>>;
 }
 
 export interface CalendarQuery {

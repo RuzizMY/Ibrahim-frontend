@@ -166,7 +166,9 @@ export function WorkspaceOverview() {
     const to = new Date(Math.ceil(now / 60_000) * 60_000);
     return { from: new Date(to.getTime() - DAY_MS).toISOString(), to: to.toISOString() };
   }, [now]);
-  const activity = useCalendar({ ...window24h, kinds: ["deployment", "case", "alert"] });
+  // every kind, not a named list: a server older than `workflow_run` would 400 a list naming
+  // it. SLA deadlines are dropped below — they are moments ahead, not things that happened.
+  const activity = useCalendar(window24h);
 
   const ruleName = useMemo(() => {
     const m = new Map<string, string>();
@@ -329,14 +331,15 @@ export function WorkspaceOverview() {
 
   const activityEntries = useMemo(
     () =>
-      [...(activity.data?.entries ?? [])]
+      (activity.data?.entries ?? [])
+        .filter((e) => e.kind !== "case_due")
         .sort((a, b) => new Date(b.start).getTime() - new Date(a.start).getTime())
         .slice(0, ACTIVITY_SHOWN),
     [activity.data],
   );
   const hiddenKinds = activity.data
-    ? (Object.entries(activity.data.kinds) as [keyof typeof KIND_META, { allowed: boolean }][])
-        .filter(([k, v]) => k !== "case_due" && !v.allowed)
+    ? (Object.entries(activity.data.kinds) as [keyof typeof KIND_META, { allowed: boolean } | undefined][])
+        .filter(([k, v]) => k !== "case_due" && v && !v.allowed)
         .map(([k]) => KIND_META[k].label.toLowerCase())
     : [];
 
@@ -505,7 +508,7 @@ export function WorkspaceOverview() {
       <div className="grid gap-3 lg:grid-cols-[1.5fr_1fr]">
         <Frame
           crumbs={["Recent activity"]}
-          description="Deploys, alerts and support cases from the last 24 hours, newest first."
+          description="Deploys, workflow runs, alerts and support cases from the last 24 hours, newest first."
           right={
             <Link href="/activity" className="text-xs text-muted-foreground hover:text-foreground">
               Open activity
@@ -518,7 +521,7 @@ export function WorkspaceOverview() {
             error={activity.error}
             isEmpty={activityEntries.length === 0}
             emptyTitle="A quiet day"
-            emptyText="Nothing was deployed, raised or reported in the last 24 hours."
+            emptyText="Nothing was deployed, run, raised or reported in the last 24 hours."
             onRetry={() => activity.refetch()}
           >
             <ul className="-mx-1">
