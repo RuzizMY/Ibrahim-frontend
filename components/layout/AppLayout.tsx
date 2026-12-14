@@ -15,7 +15,6 @@ import { ModuleRestricted } from "@/components/teams/ModuleRestricted";
 import { useMyAccess } from "@/hooks/api/useTeams";
 import { moduleForPath } from "@/lib/module-routes";
 import { LoginSplash } from "@/components/brand/LoginSplash";
-import { IdleAquarium } from "@/components/brand/IdleAquarium";
 
 // Routes that render without the app shell (sidebar/topbar) and without an auth
 // guard — the sign-in surfaces themselves.
@@ -147,9 +146,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
       {/* brand splash, once, right after a sign-in (lib/splash.ts) */}
       <LoginSplash />
-
-      {/* screensaver — an aquarium after a stretch with no input; any input ends it */}
-      <IdleAquarium />
 
       {/* the one confirmation prompt — confirmAction() from @/components/ops */}
       <ConfirmHost />
