@@ -129,11 +129,14 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
   const [confirmDeleteApp, setConfirmDeleteApp] = useState(false);
   const [confirmText, setConfirmText] = useState("");
 
+  // only an edit enables Save — pressing it with nothing changed would be a no-op that toasts "saved"
+  const dirty = !!app && (name.trim() !== app.name || description.trim() !== (app.description ?? ""));
   const saveApp = () =>
     updateAppM.mutate(
       { id, body: { name: name.trim(), description: description.trim() } },
       {
-        onSuccess: () => toast.success("Application updated"),
+        onSuccess: (_r, { body }) =>
+          toast.success(app && body.name !== app.name ? `Renamed to ${body.name}` : "Description saved"),
         onError: (err) => toast.error(isApiError(err) ? err.message : "Could not save"),
       },
     );
@@ -184,10 +187,29 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
       >
         <div className="space-y-6">
           <Frame crumbs={[app?.name ?? "application", "settings", "Identity"]}>
-            <SectionTitle title="Application">What this thing is called, and what it is for.</SectionTitle>
+            <SectionTitle title="Name and description">What this application is called, and what it is for.</SectionTitle>
             <div className="space-y-1.5">
-              <Label className={lbl}>Name</Label>
-              <Input value={name} className="text-sm" onChange={(e) => setName(e.target.value)} />
+              <Label className={lbl} htmlFor="app-name">
+                Name
+              </Label>
+              <Input
+                id="app-name"
+                value={name}
+                maxLength={120}
+                className="text-sm"
+                onChange={(e) => setName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && dirty && name.trim()) saveApp();
+                }}
+              />
+              {/* the slug names workloads, containers, URLs and telemetry — renaming
+                  must not move any of them, and the server never changes it */}
+              {app?.slug && (
+                <p className="text-[11px] text-fg-subtle">
+                  Shown everywhere in Ibrahim. Its short name <code className="font-mono text-muted-foreground">{app.slug}</code>{" "}
+                  stays the same, so addresses, workloads and log names do not change.
+                </p>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label className={lbl}>Description</Label>
@@ -199,7 +221,7 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
               />
             </div>
             <div className="flex justify-end">
-              <Button size="sm" disabled={updateAppM.isPending || !name.trim()} onClick={saveApp}>
+              <Button size="sm" disabled={updateAppM.isPending || !name.trim() || !dirty} onClick={saveApp}>
                 {updateAppM.isPending ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (

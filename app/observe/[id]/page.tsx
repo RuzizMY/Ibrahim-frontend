@@ -716,8 +716,8 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
             const status = normalizeServiceStatus(service.status);
             const statusCfg = SERVICE_STATUS[status];
             const uptime = pickNum(summary, ["uptime", "uptimePct", "uptime30d"]) ?? service.slo.uptimePct;
-            const errorRate = pickNum(summary, ["errorRate", "errorRatePct"]) ?? 0;
-            const p95 = pickNum(summary, ["p95Latency", "p95", "latencyP95"]) ?? service.slo.p95LatencyMs;
+            const errorRate = pickNum(summary, ["errorRate", "errorRatePct"]) ?? null;
+            const p95 = pickNum(summary, ["p95Latency", "p95", "latencyP95"]) ?? null;
             const requestRate =
               pickStr(summary, ["requestRate"]) ?? formatRate(pickNum(summary, ["requestRate", "rps"]));
             const panels = sortPanels(effective.panels);

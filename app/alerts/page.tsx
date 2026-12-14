@@ -11,13 +11,17 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  DayBars,
   FilterChips,
-  KpiRow,
-  KpiTile,
+  Legend,
   LiveIndicator,
   Meta,
+  SegmentBar,
+  StatCard,
+  StatDetail,
   StatusDot,
   StatusPill,
+  TickStrip,
   confirmAction,
   type Status,
   ValueSkeleton,
@@ -174,6 +178,7 @@ const ALERT_STATUS: Record<string, Status> = {
 
 type AlertFilter = "open" | "active" | "acknowledged" | "resolved" | "all";
 type PageTab = "alerts" | "rules";
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export default function AlertsPage() {
   const alertsQuery = useAlerts();
@@ -203,6 +208,8 @@ export default function AlertsPage() {
   );
   /** the SSE stream is up — the header's live dot says so rather than implying it */
   const [streamLive, setStreamLive] = useState(false);
+  /** the clock the "this week" bars are drawn against — read once, not per render */
+  const [now] = useState(() => Date.now());
   /** `?alert=<id>` — the link a notification carries; that row is shown and highlighted */
   const [focusedAlertId, setFocusedAlertId] = useState<string | null>(null);
   /** `?tab=rules` deep-links the rule list; the alerts tab is the default */
@@ -435,6 +442,52 @@ export default function AlertsPage() {
   const rulesFailing = rules.filter(
     (r) => r.enabled && r.state?.lastError,
   ).length;
+  const newestFirst = (list: Alert[]) =>
+    [...list].sort(
+      (x, y) =>
+        new Date(y.triggeredAt).getTime() - new Date(x.triggeredAt).getTime(),
+    );
+  const latestActive =
+    newestFirst(alerts.filter((a) => a.status === "active"))[0] ?? null;
+  const oldestAcked =
+    alerts
+      .filter((a) => a.status === "acknowledged" && a.acknowledgedAt)
+      .sort(
+        (x, y) =>
+          new Date(x.acknowledgedAt!).getTime() -
+          new Date(y.acknowledgedAt!).getTime(),
+      )[0] ?? null;
+  const failingRule = rules.find((r) => r.enabled && r.state?.lastError) ?? null;
+  const pausedRule = rules.find((r) => !r.enabled) ?? null;
+  /** one tick per rule: is it being checked? */
+  const ruleTicks: Status[] = rules.map((r) =>
+    !r.enabled ? "neutral" : r.state?.lastError ? "warn" : "ok",
+  );
+  /** alerts that fired on each of the last 7 days, stacked by severity */
+  const startOfToday = new Date(now).setHours(0, 0, 0, 0);
+  const severityStatus = { critical: "error", warning: "warn", info: "info" } as const;
+  const weekStart = startOfToday - 6 * DAY_MS;
+  const firedWeek = { critical: 0, warning: 0, info: 0 };
+  for (const a of alerts) {
+    if (new Date(a.triggeredAt).getTime() >= weekStart) firedWeek[a.severity] += 1;
+  }
+  const firedDays = Array.from({ length: 7 }, (_, i) => {
+    const start = weekStart + i * DAY_MS;
+    const inDay = alerts.filter((a) => {
+      const t = new Date(a.triggeredAt).getTime();
+      return t >= start && t < start + DAY_MS;
+    });
+    return {
+      label:
+        i === 6
+          ? "Today"
+          : new Date(start).toLocaleDateString(undefined, { weekday: "short" }),
+      parts: (["critical", "warning", "info"] as const).map((sev) => ({
+        status: severityStatus[sev] as Status,
+        value: inDay.filter((a) => a.severity === sev).length,
+      })),
+    };
+  });
   const byStatus = filterStatus(alertFilter);
   /** the sources present under the status filter, with how many rules each */
   const sourceCounts = new Map<RuleSourceKey, number>();
@@ -525,38 +578,120 @@ export default function AlertsPage() {
         </div>
       </div>
 
-      <KpiRow className="md:grid-cols-3">
-        <KpiTile
-          label="Firing now"
-          status={counts.active > 0 ? "error" : "ok"}
-          value={alertsQuery.isLoading ? <ValueSkeleton /> : counts.active}
-          unit={counts.active === 1 ? "rule" : "rules"}
-          hint={
+      {/* Each card: the number, the one rule worth opening, the shape behind
+          it. Firing and acknowledged narrow the feed below; the third opens the rules. */}
+      <div className="grid gap-3 sm:grid-cols-2 @5xl:grid-cols-3">
+        <StatCard
+          icon={<Siren />}
+          title="Firing now"
+          subtitle={
             criticalActive > 0
               ? `${criticalActive} critical`
               : "no critical alerts"
           }
-        />
-        <KpiTile
-          label="Acknowledged"
-          status={counts.acknowledged > 0 ? "warn" : "neutral"}
-          value={
-            alertsQuery.isLoading ? <ValueSkeleton /> : counts.acknowledged
+          value={alertsQuery.isLoading ? <ValueSkeleton /> : alertsQuery.isError ? "—" : counts.active}
+          context={
+            alertsQuery.isError
+              ? "not loaded"
+              : `${counts.active === 1 ? "rule" : "rules"} of ${rules.filter((r) => r.enabled).length} live`
           }
-          unit={counts.acknowledged === 1 ? "rule" : "rules"}
-          hint="someone is on it"
-        />
-        <KpiTile
-          label="Rules not checking"
-          status={rulesPaused + rulesFailing > 0 ? "warn" : "neutral"}
-          value={
-            rulesQuery.isLoading ? (
-              <ValueSkeleton />
+          badge={
+            alertsQuery.isLoading || alertsQuery.isError
+              ? null
+              : criticalActive > 0
+                ? { status: "error", label: "critical" }
+                : counts.active > 0
+                  ? { status: "error", label: "firing" }
+                  : { status: "ok", label: "quiet" }
+          }
+          detail={
+            latestActive ? (
+              <StatDetail label="Latest" aside={relTime(latestActive.triggeredAt)}>
+                {ruleName(latestActive)}
+              </StatDetail>
             ) : (
-              rulesPaused + rulesFailing
+              <StatDetail label="Latest">nothing firing</StatDetail>
             )
           }
-          hint={
+          chart={<DayBars days={firedDays} />}
+          footer={
+            <>
+              <Legend
+                keepZero
+                items={[
+                  { status: "error", label: "critical", value: firedWeek.critical },
+                  { status: "warn", label: "warning", value: firedWeek.warning },
+                  { status: "info", label: "info", value: firedWeek.info },
+                ]}
+              />
+              <span className="ml-auto">
+                fired this week{alertsQuery.data?.nextCursor ? ", newest loaded" : ""}
+              </span>
+            </>
+          }
+          onClick={() => {
+            changeTab("alerts");
+            setAlertFilter("active");
+          }}
+          pressed={tab === "alerts" && alertFilter === "active"}
+        />
+        <StatCard
+          icon={<BellOff />}
+          title="Acknowledged"
+          subtitle="someone is on it"
+          value={
+            alertsQuery.isLoading ? <ValueSkeleton /> : alertsQuery.isError ? "—" : counts.acknowledged
+          }
+          context={
+            alertsQuery.isError
+              ? "not loaded"
+              : `${counts.acknowledged === 1 ? "rule" : "rules"} of ${counts.active + counts.acknowledged} open`
+          }
+          badge={
+            alertsQuery.isLoading || alertsQuery.isError
+              ? null
+              : counts.acknowledged > 0
+                ? { status: "warn", label: "being handled" }
+                : { status: "neutral", label: "none" }
+          }
+          detail={
+            oldestAcked ? (
+              <StatDetail
+                label="Longest"
+                aside={`acked ${relTime(oldestAcked.acknowledgedAt)}`}
+              >
+                {ruleName(oldestAcked)}
+              </StatDetail>
+            ) : undefined
+          }
+          chart={
+            <SegmentBar
+              parts={[
+                { status: "error", value: counts.active },
+                { status: "warn", value: counts.acknowledged },
+                { status: "ok", value: counts.resolved },
+              ]}
+            />
+          }
+          footer={
+            <Legend
+              items={[
+                { status: "error", label: "firing", value: counts.active },
+                { status: "warn", label: "acknowledged", value: counts.acknowledged },
+                { status: "ok", label: "resolved", value: counts.resolved },
+              ]}
+            />
+          }
+          onClick={() => {
+            changeTab("alerts");
+            setAlertFilter("acknowledged");
+          }}
+          pressed={tab === "alerts" && alertFilter === "acknowledged"}
+        />
+        <StatCard
+          icon={<Pause />}
+          title="Rules not checking"
+          subtitle={
             rulesPaused + rulesFailing > 0
               ? [
                   rulesPaused ? `${rulesPaused} paused` : null,
@@ -566,8 +701,58 @@ export default function AlertsPage() {
                   .join(" · ")
               : `all ${rules.length} rules are live`
           }
+          value={
+            rulesQuery.isLoading ? (
+              <ValueSkeleton />
+            ) : rulesQuery.isError ? (
+              "—"
+            ) : (
+              rulesPaused + rulesFailing
+            )
+          }
+          context={rulesQuery.isError ? "not loaded" : `of ${rules.length} rules`}
+          badge={
+            rulesQuery.isLoading || rulesQuery.isError
+              ? null
+              : rulesFailing > 0
+                ? { status: "warn", label: "can't evaluate" }
+                : rulesPaused > 0
+                  ? { status: "neutral", label: "paused" }
+                  : { status: "ok", label: "all live" }
+          }
+          detail={
+            failingRule ? (
+              <StatDetail
+                label="Failing"
+                aside={failingRule.state.lastEvaluatedAt ? relTime(failingRule.state.lastEvaluatedAt) : undefined}
+              >
+                {failingRule.name}
+              </StatDetail>
+            ) : pausedRule ? (
+              <StatDetail label="Paused" aside={relTime(pausedRule.updatedAt)}>
+                {pausedRule.name}
+              </StatDetail>
+            ) : undefined
+          }
+          chart={<TickStrip items={ruleTicks} />}
+          footer={
+            rules.length ? (
+              <Legend
+                keepZero
+                items={[
+                  { status: "warn", label: "can't evaluate", value: rulesFailing },
+                  { status: "ok", label: "live", value: rules.length - rulesPaused - rulesFailing },
+                  { status: "neutral", label: "paused", value: rulesPaused },
+                ]}
+              />
+            ) : (
+              <span>No rules yet</span>
+            )
+          }
+          onClick={() => changeTab("rules")}
+          pressed={tab === "rules"}
         />
-      </KpiRow>
+      </div>
 
       {/*
         Two nouns, two tabs: ALERTS are things that happened (act on them), RULES are

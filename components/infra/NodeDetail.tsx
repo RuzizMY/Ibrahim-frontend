@@ -25,6 +25,7 @@ import { CommandConsole } from "@/components/infra/CommandConsole";
 import { CommandHistory } from "@/components/infra/CommandHistory";
 import { FileBrowser } from "@/components/infra/FileBrowser";
 import { HostSecurity } from "@/components/infra/HostSecurity";
+import { NodeHealthCards } from "@/components/infra/NodeHealthCards";
 import { NodeProcesses } from "@/components/infra/NodeProcesses";
 import { NodeBackups } from "@/components/infra/NodeBackups";
 import { NodeSoftware } from "@/components/infra/NodeSoftware";
@@ -255,7 +256,8 @@ export function NodeDetail({ node, view }: { node: InfraNode; view?: NodeView })
       </TabsList>
 
       <TabsContent value="overview" className="space-y-3 pt-3">
-        {/* what the machine is, then how it is reached */}
+        {/* how it is doing at a glance, then what the machine is, then how it is reached */}
+        <NodeHealthCards node={node} />
         <ServerOverviewPanel node={node} />
         <ServerConnectionPanel node={node} />
       </TabsContent>

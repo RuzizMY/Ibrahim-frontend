@@ -12,15 +12,19 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, ChevronRight, EyeOff, type LucideIcon } from "lucide-react";
+import { Activity, BellRing, CheckCircle2, ChevronRight, EyeOff, LifeBuoy, Rocket, Server, type LucideIcon } from "lucide-react";
 import { QueryState } from "@/components/api/QueryState";
 import {
+  DayBars,
   Frame,
-  KpiRow,
-  KpiTile,
+  Legend,
+  SegmentBar,
+  StatCard,
+  StatDetail,
   StatusDot,
   StatusMix,
   StatusPill,
+  TickStrip,
   ValueSkeleton,
   ListSkeleton,
   statusTone,
@@ -66,6 +70,9 @@ function ago(iso: string | null | undefined): string | null {
 }
 
 const floor = (n: number, full: boolean) => (full ? `${n}+` : String(n));
+
+const severityTone = (severity: string): Status =>
+  severity === "critical" ? "error" : severity === "warning" ? "warn" : "info";
 
 // ── shared rows ───────────────────────────────────────────────────────────────
 
@@ -579,10 +586,40 @@ export function WorkspaceOverview() {
     const bad = inWindow.filter((d) => d.status === "failed" || d.status === "rolled_back").length;
     // a full page that is entirely inside the window means there were more
     const full = inWindow.length === items.length && deployments.data?.nextCursor != null;
-    return { count: inWindow.length, bad, full, rate: inWindow.length > 0 ? (bad / inWindow.length) * 100 : null };
+    // one bar per calendar day, oldest first, today last
+    const startOfToday = new Date(now);
+    startOfToday.setHours(0, 0, 0, 0);
+    const days = Array.from({ length: 7 }, (_, i) => {
+      const start = startOfToday.getTime() - (6 - i) * DAY_MS;
+      const inDay = inWindow.filter((d) => {
+        const t = new Date(d.createdAt).getTime();
+        return t >= start && t < start + DAY_MS;
+      });
+      const failed = inDay.filter((d) => d.status === "failed" || d.status === "rolled_back").length;
+      return {
+        label: i === 6 ? "Today" : new Date(start).toLocaleDateString(undefined, { weekday: "short" }),
+        parts: [
+          { status: "ok" as Status, value: inDay.length - failed },
+          { status: "error" as Status, value: failed },
+        ],
+      };
+    });
+    const latest = inWindow[0] ?? null;
+    return { count: inWindow.length, bad, full, days, latest, rate: inWindow.length > 0 ? (bad / inWindow.length) * 100 : null };
   }, [deployments.data, now]);
 
   const so = supportOverview.data;
+
+  // the alert firing longest, critical before anything else
+  const worstAlert =
+    [...firing].sort(
+      (a, b) =>
+        Number(b.severity === "critical") - Number(a.severity === "critical") ||
+        new Date(a.triggeredAt).getTime() - new Date(b.triggeredAt).getTime(),
+    )[0] ?? null;
+  // the most urgent priority that has open cases
+  const topPriorityKey = (["P1", "P2", "P3", "P4"] as const).find((p) => (so?.byPriority?.[p] ?? 0) > 0);
+  const topPriority = topPriorityKey ? { priority: topPriorityKey, count: so?.byPriority?.[topPriorityKey] ?? 0 } : null;
 
   // ── lists ────────────────────────────────────────────────────────────────
   const rankedApps = useMemo(() => {
@@ -800,75 +837,221 @@ export function WorkspaceOverview() {
         </p>
       </div>
 
-      {/* The summary. Each tile narrows "Needs you" to its kind. */}
-      <KpiRow className="md:grid-cols-3 @5xl:grid-cols-5">
-        <KpiTile
-          label="Firing alerts"
+      {/* The summary: each card is the number, the worst item behind it and the
+          shape of the population — and narrows "Needs you" to its kind. */}
+      <div className="grid gap-3 sm:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-5">
+        <StatCard
+          icon={<BellRing />}
+          title="Firing alerts"
+          subtitle={critical > 0 ? `${critical} critical` : "None critical"}
           value={activeAlerts.isLoading ? <ValueSkeleton /> : activeAlerts.isError ? "—" : floor(firing.length, activeAlerts.data?.nextCursor != null)}
-          status={activeAlerts.isError ? undefined : critical > 0 ? "error" : firing.length > 0 ? "warn" : "ok"}
-          hint={critical > 0 ? `${critical} critical` : acked.length > 0 ? `none critical · ${acked.length} acked` : "none critical"}
+          context={acked.length > 0 ? `+ ${acked.length} acknowledged` : undefined}
+          badge={
+            activeAlerts.isLoading || activeAlerts.isError
+              ? null
+              : critical > 0
+                ? { status: "error", label: "critical" }
+                : firing.length > 0
+                  ? { status: "warn", label: "firing" }
+                  : { status: "ok", label: "all clear" }
+          }
+          detail={
+            worstAlert ? (
+              <StatDetail label="Longest" aside={ago(worstAlert.triggeredAt)}>
+                {ruleName.get(worstAlert.ruleId) ?? "Alert rule"}
+              </StatDetail>
+            ) : (
+              <StatDetail label="Now">Nothing is firing</StatDetail>
+            )
+          }
+          chart={<TickStrip items={[...firing.map((a) => severityTone(a.severity)), ...acked.map(() => "neutral" as Status)]} />}
+          footer={
+            <Legend
+              keepZero
+              items={[
+                { status: "error", label: "critical", value: critical },
+                { status: "warn", label: "warning", value: firing.length - critical - firing.filter((a) => a.severity === "info").length },
+                { status: "info", label: "info", value: firing.filter((a) => a.severity === "info").length },
+                { status: "neutral", label: "acknowledged", value: acked.length },
+              ]}
+            />
+          }
           onClick={() => toggleKind("alert")}
           pressed={kindFilter === "alert"}
         />
-        <KpiTile
-          label="Services healthy"
-          value={
-            services.isLoading ? <ValueSkeleton /> : services.isError ? "—" : serviceItems.length === 0 ? "—" : `${healthy}/${serviceItems.length}`
-          }
-          status={serviceItems.length === 0 ? undefined : down > 0 ? "error" : degraded > 0 ? "warn" : "ok"}
-          hint={
+
+        <StatCard
+          icon={<Activity />}
+          title="Services healthy"
+          subtitle="Monitored services"
+          value={services.isLoading ? <ValueSkeleton /> : services.isError || serviceItems.length === 0 ? "—" : healthy}
+          context={serviceItems.length > 0 ? `of ${serviceItems.length}` : undefined}
+          badge={
             serviceItems.length === 0
-              ? "no monitored services"
-              : down + degraded === 0
-                ? "all healthy"
-                : [down > 0 ? `${down} down` : null, degraded > 0 ? `${degraded} degraded` : null].filter(Boolean).join(", ")
+              ? null
+              : down > 0
+                ? { status: "error", label: `${down} down` }
+                : degraded > 0
+                  ? { status: "warn", label: "degraded" }
+                  : { status: "ok", label: "healthy" }
+          }
+          detail={
+            serviceItems.length === 0 ? (
+              <StatDetail label="Now">No monitored services yet</StatDetail>
+            ) : rankedServices[0] && statusTone(rankedServices[0].status) !== "ok" ? (
+              <StatDetail label="Worst" aside={rankedServices[0].status}>
+                {rankedServices[0].name}
+              </StatDetail>
+            ) : (
+              <StatDetail label="Now">Every service is passing its checks</StatDetail>
+            )
+          }
+          chart={<TickStrip items={rankedServices.map((sv) => statusTone(sv.status)).reverse()} />}
+          footer={
+            <Legend
+              keepZero
+              items={[
+                { status: "ok", label: "healthy", value: healthy },
+                { status: "warn", label: "degraded", value: degraded },
+                { status: "error", label: "down", value: down },
+              ]}
+            />
           }
           onClick={() => toggleKind("service")}
           pressed={kindFilter === "service"}
         />
-        <KpiTile
-          label="Deploys, last 7 days"
+
+        <StatCard
+          icon={<Rocket />}
+          title="Deploys"
+          subtitle="Last 7 days"
           value={deployments.isLoading ? <ValueSkeleton /> : deployments.isError ? "—" : floor(deployStats.count, deployStats.full)}
-          status={
-            deployStats.rate === null ? undefined : deployStats.rate > 15 ? "error" : deployStats.rate > 5 ? "warn" : "ok"
+          context={deployStats.count > 0 ? `${deployStats.bad} failed` : undefined}
+          badge={
+            deployStats.rate === null
+              ? null
+              : {
+                  status: deployStats.rate > 15 ? "error" : deployStats.rate > 5 ? "warn" : "ok",
+                  label: `${Math.round(deployStats.rate)}% failed`,
+                }
           }
-          hint={deployStats.rate === null ? "nothing shipped" : `${Math.round(deployStats.rate)}% failed or rolled back`}
+          detail={
+            deployStats.latest ? (
+              <StatDetail label="Latest" aside={ago(deployStats.latest.createdAt)}>
+                {deployStats.latest.version} → {deployStats.latest.environment}
+              </StatDetail>
+            ) : (
+              <StatDetail label="Now">Nothing shipped this week</StatDetail>
+            )
+          }
+          chart={<DayBars days={deployStats.days} />}
+          footer={
+            <Legend
+              keepZero
+              items={[
+                { status: "ok", label: "shipped", value: deployStats.count - deployStats.bad },
+                { status: "error", label: "failed or rolled back", value: deployStats.bad },
+              ]}
+            />
+          }
           onClick={() => toggleKind("app")}
           pressed={kindFilter === "app"}
         />
-        <KpiTile
-          label="Open support cases"
-          value={supportOverview.isLoading ? <ValueSkeleton /> : supportOverview.isError || !so ? "—" : String(so.open)}
-          status={!so ? undefined : so.slaBreached > 0 ? "error" : so.slaAtRisk > 0 ? "warn" : so.open > 0 ? "info" : "ok"}
-          hint={
+
+        <StatCard
+          icon={<LifeBuoy />}
+          title="Open support cases"
+          subtitle={so ? `${so.unassigned} unassigned` : "Support"}
+          value={supportOverview.isLoading ? <ValueSkeleton /> : supportOverview.isError || !so ? "—" : so.open}
+          badge={
             !so
-              ? "support not readable"
+              ? null
               : so.slaBreached > 0
-                ? `${so.slaBreached} past SLA, ${so.unassigned} unassigned`
+                ? { status: "error", label: `${so.slaBreached} past SLA` }
                 : so.slaAtRisk > 0
-                  ? `${so.slaAtRisk} close to SLA`
-                  : `${so.unassigned} unassigned`
+                  ? { status: "warn", label: "near SLA" }
+                  : { status: "ok", label: "on track" }
+          }
+          detail={
+            !so ? (
+              <StatDetail label="Now">Support is not readable with your role</StatDetail>
+            ) : topPriority ? (
+              <StatDetail label="Most urgent" aside={`${topPriority.count} open`}>
+                {topPriority.priority} cases
+              </StatDetail>
+            ) : (
+              <StatDetail label="Now">No open cases</StatDetail>
+            )
+          }
+          chart={
+            so ? (
+              <SegmentBar
+                parts={[
+                  { status: "error", value: so.slaBreached },
+                  { status: "warn", value: so.slaAtRisk },
+                  { status: "info", value: Math.max(0, so.open - so.slaBreached - so.slaAtRisk) },
+                ]}
+              />
+            ) : undefined
+          }
+          footer={
+            so ? (
+              <Legend
+                keepZero
+                items={[
+                  { status: "error", label: "past SLA", value: so.slaBreached },
+                  { status: "warn", label: "near SLA", value: so.slaAtRisk },
+                  { status: "info", label: "within SLA", value: Math.max(0, so.open - so.slaBreached - so.slaAtRisk) },
+                ]}
+              />
+            ) : undefined
           }
           onClick={() => toggleKind("case")}
           pressed={kindFilter === "case"}
         />
-        <KpiTile
-          label="Servers online"
-          value={nodes.isLoading ? <ValueSkeleton /> : nodes.isError ? "—" : nodeItems.length === 0 ? "—" : `${nodeCounts.ok}/${nodeItems.length}`}
-          status={nodeItems.length === 0 ? undefined : nodeCounts.error > 0 ? "error" : nodeCounts.warn > 0 ? "warn" : "ok"}
-          hint={
+
+        <StatCard
+          icon={<Server />}
+          title="Servers online"
+          subtitle="Fleet Agent hosts"
+          value={nodes.isLoading ? <ValueSkeleton /> : nodes.isError || nodeItems.length === 0 ? "—" : nodeCounts.ok}
+          context={nodeItems.length > 0 ? `of ${nodeItems.length}` : undefined}
+          badge={
             nodeItems.length === 0
-              ? "no servers connected"
-              : nodeCounts.error + nodeCounts.warn === 0
-                ? "all online"
-                : [nodeCounts.error > 0 ? `${nodeCounts.error} offline` : null, nodeCounts.warn > 0 ? `${nodeCounts.warn} degraded` : null]
-                    .filter(Boolean)
-                    .join(", ")
+              ? null
+              : nodeCounts.error > 0
+                ? { status: "error", label: `${nodeCounts.error} offline` }
+                : nodeCounts.warn > 0
+                  ? { status: "warn", label: "degraded" }
+                  : { status: "ok", label: "all online" }
+          }
+          detail={
+            nodeItems.length === 0 ? (
+              <StatDetail label="Now">No servers connected yet</StatDetail>
+            ) : rankedNodes[0] && nodeStatus(rankedNodes[0].status) !== "ok" ? (
+              <StatDetail label="Worst" aside={rankedNodes[0].lastSeenAt ? `seen ${ago(rankedNodes[0].lastSeenAt)}` : "never seen"}>
+                {rankedNodes[0].name}
+              </StatDetail>
+            ) : (
+              <StatDetail label="Now">Every server is reporting</StatDetail>
+            )
+          }
+          chart={<TickStrip items={rankedNodes.map((n) => nodeStatus(n.status)).reverse()} />}
+          footer={
+            <Legend
+              keepZero
+              items={[
+                { status: "ok", label: "online", value: nodeCounts.ok },
+                { status: "warn", label: "degraded", value: nodeCounts.warn },
+                { status: "deploy", label: "upgrading", value: nodeCounts.deploy },
+                { status: "error", label: "offline", value: nodeCounts.error },
+              ]}
+            />
           }
           onClick={() => toggleKind("node")}
           pressed={kindFilter === "node"}
         />
-      </KpiRow>
+      </div>
 
       {/*
         Wide: the state of things on the left (2/3), "Needs you" on the right (1/3),

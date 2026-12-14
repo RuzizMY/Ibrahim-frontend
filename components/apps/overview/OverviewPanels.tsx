@@ -12,9 +12,21 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
-import { Cpu, ExternalLink, Gauge, Loader2, Server, TriangleAlert, Undo2 } from "lucide-react";
+import { Cpu, ExternalLink, Gauge, Loader2, Server, ShieldCheck, TriangleAlert, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Frame, HealthStrip, Meta, StatusDot, thinSpark, type HealthTone, type Status, confirmEnvironmentAction } from "@/components/ops";
+import {
+  Frame,
+  Legend,
+  Meta,
+  StatCard,
+  StatDetail,
+  StatusDot,
+  TickStrip,
+  TrendLine,
+  ValueBars,
+  type Status,
+  confirmEnvironmentAction,
+} from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { Evidence, useLinkContext } from "@/components/apps/story/Evidence";
 import { SafetySetupAction } from "@/components/apps/story/SafetySetupSheet";
@@ -94,67 +106,367 @@ function fmtBytes(v: number | null) {
   return `${n < 10 ? n.toFixed(1) : Math.round(n)} ${units[i]}`;
 }
 
+/** The point with the highest value, and when — "Peak 1.2 s · 3h ago". */
+const peakOf = (
+  points: MetricPoint[] | undefined,
+  pick: (p: MetricPoint) => number | null | undefined = (p) => p.value,
+) => {
+  let best: { v: number; at: string } | null = null;
+  for (const p of points ?? []) {
+    const v = pick(p);
+    if (v != null && (!best || v > best.v)) best = { v, at: p.time };
+  }
+  return best;
+};
+
+const joinUnit = (f: { value: string; unit?: string }) =>
+  f.unit ? `${f.value} ${f.unit}` : f.value;
+
 export function OverviewHealth({ appId }: { appId: string }) {
   const scope = useAppScope(appId);
-  const metrics = useAppMetrics(appId, { ...(scope.environmentId ? { environmentId: scope.environmentId } : {}), range: scope.range });
+  const metrics = useAppMetrics(appId, {
+    ...(scope.environmentId ? { environmentId: scope.environmentId } : {}),
+    range: scope.range,
+  });
   const overview = useScopedOverview(appId);
   const m = metrics.data;
-  const href = `/apps/${appId}/metrics`;
-  const off = (k: keyof NonNullable<typeof m>["sources"]) => m?.sources[k] === "none";
+  const o = overview.data;
+  const off = (k: keyof NonNullable<typeof m>["sources"]) =>
+    m?.sources[k] === "none";
+  const loading = metrics.isLoading;
+  const notCollected = loading ? "loading…" : "not collected yet";
+  const range = `last ${scope.range}`;
 
-  const latency = fmtMs(lastValue(m?.series.latency, (p) => p.p95 ?? p.value));
-  const failed = sum(m?.series.errors);
+  const p95 = (p: MetricPoint) => p.p95 ?? p.value;
+  const latencyPoints = m?.series.latency;
+  const latencyNow = lastValue(latencyPoints, p95);
+  const latencyPeak = peakOf(latencyPoints, p95);
+  const latencyAll = (latencyPoints ?? [])
+    .map(p95)
+    .filter((v): v is number => v != null);
+  const latencyAvg = latencyAll.length
+    ? latencyAll.reduce((a, b) => a + b, 0) / latencyAll.length
+    : null;
+
+  const errorPoints = m?.series.errors;
+  const failed = sum(errorPoints);
+  const failedBuckets = (errorPoints ?? []).filter(
+    (p) => (p.value ?? 0) > 0,
+  ).length;
+  const lastFailure = [...(errorPoints ?? [])]
+    .reverse()
+    .find((p) => (p.value ?? 0) > 0);
+
   const instances = m?.current.instances ?? lastValue(m?.series.instances);
   const restarts = m?.current.restarts ?? lastValue(m?.series.restarts);
-  const cpu = fmtCpu(m?.current.cpu ?? lastValue(m?.series.cpu));
+  const instancePeak = peakOf(m?.series.instances);
+
+  const cpuNow = m?.current.cpu ?? lastValue(m?.series.cpu);
+  const cpuPeak = peakOf(m?.series.cpu);
   const memory = fmtBytes(m?.current.memory ?? lastValue(m?.series.memory));
 
-  const notCollected = metrics.isLoading ? "loading…" : "not collected";
-  const failedTone: HealthTone = failed == null ? "neutral" : failed > 0 ? "error" : "ok";
-  const restartTone: HealthTone = restarts != null && restarts > 0 ? "warn" : "neutral";
+  const checks = o?.confidence ?? [];
+  const checkCount = (state: ConfidenceItem["state"]) =>
+    checks.filter((c) => c.state === state).length;
+  const passing = checkCount("pass");
+  const worstCheck =
+    checks.find((c) => c.state === "fail") ??
+    checks.find((c) => c.state === "warn") ??
+    null;
+
+  const card = "transition-colors hover:border-border-strong";
+  const metricsHref = `/apps/${appId}/metrics`;
+  const linked = (href: string, node: ReactNode) => (
+    <Link
+      href={href}
+      className="flex min-w-0 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring [&>*]:flex-1"
+    >
+      {node}
+    </Link>
+  );
 
   return (
-    <HealthStrip
-      title="Health"
-      meta={`last ${scope.range}`}
-      sentence={overview.data?.headline}
-      cells={[
-        {
-          icon: <Gauge />,
-          label: "Response time",
-          ...latency,
-          spark: thinSpark((m?.series.latency ?? []).map((p) => p.p95 ?? p.value)),
-          note: off("latency") ? notCollected : "p95",
-          href,
-        },
-        {
-          icon: <TriangleAlert />,
-          label: "Failed checks",
-          value: failed == null ? "—" : Math.round(failed).toLocaleString(),
-          tone: failedTone,
-          spark: thinSpark((m?.series.errors ?? []).map((p) => p.value)),
-          note: off("errors") ? notCollected : failed === 0 ? "none failed" : undefined,
-          href,
-        },
-        {
-          icon: <Server />,
-          label: "Instances",
-          value: instances == null ? "—" : String(instances),
-          tone: restartTone,
-          spark: thinSpark((m?.series.instances ?? []).map((p) => p.value)),
-          note: off("instances") ? notCollected : restarts != null ? `${restarts} restart${restarts === 1 ? "" : "s"}` : undefined,
-          href,
-        },
-        {
-          icon: <Cpu />,
-          label: "CPU",
-          ...cpu,
-          spark: thinSpark((m?.series.cpu ?? []).map((p) => p.value)),
-          note: off("cpu") ? notCollected : memory ? `${memory} memory` : undefined,
-          href,
-        },
-      ]}
-    />
+    <section aria-label="Health" className="space-y-2.5">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h2 className="text-sm font-medium text-foreground">Health</h2>
+        <span className="text-xs text-muted-foreground">{range}</span>
+        {o?.headline && (
+          <p
+            className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground"
+            title={o.headline}
+          >
+            {o.headline}
+          </p>
+        )}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-5">
+        {linked(
+          metricsHref,
+          <StatCard
+            className={card}
+            icon={<Gauge />}
+            title="Response time"
+            subtitle={`p95, ${range}`}
+            value={latencyNow == null ? "—" : joinUnit(fmtMs(latencyNow))}
+            context={
+              latencyNow == null
+                ? off("latency")
+                  ? notCollected
+                  : undefined
+                : "now"
+            }
+            detail={
+              latencyPeak ? (
+                <StatDetail
+                  label="Slowest"
+                  aside={relativeTime(latencyPeak.at)}
+                >
+                  {joinUnit(fmtMs(latencyPeak.v))}
+                </StatDetail>
+              ) : undefined
+            }
+            chart={<TrendLine values={(latencyPoints ?? []).map(p95)} />}
+            footer={
+              latencyAvg != null ? (
+                <>
+                  <span className="tabular-nums">
+                    avg {joinUnit(fmtMs(latencyAvg))}
+                  </span>
+                  {latencyAll.length > 0 && (
+                    <span className="tabular-nums">
+                      fastest {joinUnit(fmtMs(Math.min(...latencyAll)))}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span>
+                  {off("latency")
+                    ? "Add a domain or telemetry to measure it"
+                    : "No requests measured"}
+                </span>
+              )
+            }
+          />,
+        )}
+
+        {linked(
+          metricsHref,
+          <StatCard
+            className={card}
+            icon={<TriangleAlert />}
+            title="Failed checks"
+            subtitle={range}
+            value={failed == null ? "—" : Math.round(failed).toLocaleString()}
+            context={failed == null && off("errors") ? notCollected : undefined}
+            badge={
+              failed == null
+                ? null
+                : failed > 0
+                  ? { status: "error", label: "failing" }
+                  : { status: "ok", label: "none failed" }
+            }
+            detail={
+              lastFailure ? (
+                <StatDetail
+                  label="Last failure"
+                  aside={relativeTime(lastFailure.time)}
+                >
+                  {Math.round(lastFailure.value ?? 0).toLocaleString()} in one
+                  interval
+                </StatDetail>
+              ) : undefined
+            }
+            chart={
+              <ValueBars
+                values={(errorPoints ?? []).map((p) => p.value)}
+                status="error"
+              />
+            }
+            footer={
+              failed != null ? (
+                <Legend
+                  keepZero
+                  items={[
+                    {
+                      status: "error",
+                      label:
+                        failedBuckets === 1
+                          ? "interval with failures"
+                          : "intervals with failures",
+                      value: failedBuckets,
+                    },
+                  ]}
+                />
+              ) : (
+                <span>Nothing probes this environment yet</span>
+              )
+            }
+          />,
+        )}
+
+        {linked(
+          `/apps/${appId}/scaling`,
+          <StatCard
+            className={card}
+            icon={<Server />}
+            title="Instances"
+            subtitle="running now"
+            value={instances == null ? "—" : String(instances)}
+            context={
+              instances == null && off("instances") ? notCollected : undefined
+            }
+            badge={
+              restarts == null
+                ? null
+                : restarts > 0
+                  ? {
+                      status: "warn",
+                      label: `${restarts} restart${restarts === 1 ? "" : "s"}`,
+                    }
+                  : { status: "ok", label: "steady" }
+            }
+            detail={
+              instancePeak &&
+              instances != null &&
+              instancePeak.v !== instances ? (
+                <StatDetail label="Most" aside={relativeTime(instancePeak.at)}>
+                  {instancePeak.v} running
+                </StatDetail>
+              ) : undefined
+            }
+            chart={
+              <TickStrip
+                items={[
+                  ...Array.from(
+                    {
+                      length: Math.max(
+                        0,
+                        (instances ?? 0) -
+                          Math.min(restarts ?? 0, instances ?? 0),
+                      ),
+                    },
+                    () => "ok" as Status,
+                  ),
+                  ...Array.from(
+                    { length: Math.min(restarts ?? 0, instances ?? 0) },
+                    () => "warn" as Status,
+                  ),
+                ]}
+              />
+            }
+            footer={
+              instances != null ? (
+                <Legend
+                  keepZero
+                  items={[
+                    { status: "ok", label: "running", value: instances },
+                    {
+                      status: "warn",
+                      label: restarts === 1 ? "restart" : "restarts",
+                      value: restarts ?? 0,
+                    },
+                  ]}
+                />
+              ) : (
+                <span>Instance counts come from the deploy target</span>
+              )
+            }
+          />,
+        )}
+
+        {linked(
+          metricsHref,
+          <StatCard
+            className={card}
+            icon={<Cpu />}
+            title="CPU"
+            subtitle={`across every instance, ${range}`}
+            value={cpuNow == null ? "—" : joinUnit(fmtCpu(cpuNow))}
+            context={
+              cpuNow == null ? (off("cpu") ? notCollected : undefined) : "now"
+            }
+            detail={
+              cpuPeak ? (
+                <StatDetail label="Busiest" aside={relativeTime(cpuPeak.at)}>
+                  {joinUnit(fmtCpu(cpuPeak.v))}
+                </StatDetail>
+              ) : undefined
+            }
+            chart={
+              <TrendLine values={(m?.series.cpu ?? []).map((p) => p.value)} />
+            }
+            footer={
+              <span className="tabular-nums">
+                {memory ? `${memory} memory in use` : "Memory not reported"}
+              </span>
+            }
+          />,
+        )}
+
+        {linked(
+          "#release-checks",
+          <StatCard
+            className={card}
+            icon={<ShieldCheck />}
+            title="Release checks"
+            subtitle="tests, scans, signing, load"
+            value={o ? String(passing) : "—"}
+            context={checks.length ? `of ${checks.length} passing` : undefined}
+            badge={
+              !o || checks.length === 0
+                ? null
+                : checkCount("fail") > 0
+                  ? { status: "error", label: "blocked" }
+                  : checkCount("warn") > 0
+                    ? { status: "warn", label: "caution" }
+                    : passing === checks.length
+                      ? { status: "ok", label: "ready" }
+                      : { status: "neutral", label: "incomplete" }
+            }
+            detail={
+              worstCheck ? (
+                <StatDetail
+                  label={worstCheck.state === "fail" ? "Failing" : "Warning"}
+                >
+                  <span title={worstCheck.detail}>{worstCheck.label}</span>
+                </StatDetail>
+              ) : undefined
+            }
+            chart={
+              <TickStrip items={checks.map((c) => CONFIDENCE_TONE[c.state])} />
+            }
+            footer={
+              <Legend
+                keepZero
+                items={[
+                  { status: "ok", label: "passing", value: passing },
+                  {
+                    status: "error",
+                    label: "failing",
+                    value: checkCount("fail"),
+                  },
+                  {
+                    status: "warn",
+                    label: "warning",
+                    value: checkCount("warn"),
+                  },
+                  {
+                    status: "deploy",
+                    label: "running",
+                    value: checkCount("running"),
+                  },
+                  {
+                    status: "neutral",
+                    label: "not checked",
+                    value: checkCount("unknown"),
+                  },
+                ]}
+              />
+            }
+          />,
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -316,22 +628,24 @@ export function OverviewChecks({ appId }: { appId: string }) {
   const passed = items.filter((c) => c.state === "pass").length;
 
   return (
-    <Frame crumbs={["Release checks"]} right={items.length ? <Meta parts={[`${passed} of ${items.length} passing`]} /> : undefined}>
-      <ul className="-mx-1">
-        {items.map((c) => (
-          <li key={c.id} className="flex min-h-9 items-center gap-2.5 border-b border-border px-1 py-1.5 text-[13px] last:border-b-0">
-            <StatusDot status={CONFIDENCE_TONE[c.state]} />
-            <span className="min-w-0 flex-1 truncate" title={c.detail}>
-              <Evidence link={c.link} ctx={ctx} className="text-foreground">
-                {c.label}
-              </Evidence>
-            </span>
-            <SafetySetupAction appId={appId} item={c} />
-          </li>
-        ))}
-      </ul>
-      {!o && <p className="py-4 text-center text-xs text-muted-foreground">Loading…</p>}
-    </Frame>
+    <div id="release-checks" className="scroll-mt-4">
+      <Frame crumbs={["Release checks"]} right={items.length ? <Meta parts={[`${passed} of ${items.length} passing`]} /> : undefined}>
+        <ul className="-mx-1">
+          {items.map((c) => (
+            <li key={c.id} className="flex min-h-9 items-center gap-2.5 border-b border-border px-1 py-1.5 text-[13px] last:border-b-0">
+              <StatusDot status={CONFIDENCE_TONE[c.state]} />
+              <span className="min-w-0 flex-1 truncate" title={c.detail}>
+                <Evidence link={c.link} ctx={ctx} className="text-foreground">
+                  {c.label}
+                </Evidence>
+              </span>
+              <SafetySetupAction appId={appId} item={c} />
+            </li>
+          ))}
+        </ul>
+        {!o && <p className="py-4 text-center text-xs text-muted-foreground">Loading…</p>}
+      </Frame>
+    </div>
   );
 }
 

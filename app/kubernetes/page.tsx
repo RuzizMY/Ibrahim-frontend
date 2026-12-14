@@ -8,10 +8,10 @@
 // health + resource cache (no cluster is contacted), and says how old that is;
 // the cluster in the scope bar, if any, adds the live diagnosis on top.
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, CircleAlert, FileClock, Gauge, Plus, Rocket } from "lucide-react";
+import { CheckCircle2, CircleAlert, FileClock, Gauge, History, Plus, Rocket } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { ConnectClusterDialog } from "@/components/k8s/ConnectClusterDialog";
@@ -21,13 +21,27 @@ import { useObjectActions } from "@/components/k8s/object-actions";
 import { PoolCapacity } from "@/components/k8s/PoolCapacity";
 import { CapacityForecastList } from "@/components/k8s/ClusterInsights";
 import { relTime, useWorkspaceSlug } from "@/components/k8s/shared";
-import { EmptyState, Frame, Meta, Notice, Panel, StatusDot, type Status } from "@/components/ops";
+import {
+  DayBars,
+  EmptyState,
+  Frame,
+  Legend,
+  Meta,
+  Notice,
+  Panel,
+  SegmentBar,
+  StatCard,
+  StatDetail,
+  StatusDot,
+  TickStrip,
+  type Status,
+} from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { operationLabel } from "@/components/k8s/OperationHistory";
 import { useClusterIssues, useClusters, useK8sFleet, useK8sOperations } from "@/hooks/api/useK8s";
-import type { Cluster, FleetSummary, NodePoolsView } from "@/lib/api/endpoints/k8s";
+import type { Cluster, FleetSummary, K8sOperation, NodePoolsView } from "@/lib/api/endpoints/k8s";
 import { useK8sScope } from "@/lib/k8s-scope";
-import { correlatedOperations, fleetIssues, headline, type K8sIssue } from "@/lib/k8s-workloads";
+import { allocatedShare, correlatedOperations, fleetIssues, headline, type K8sIssue } from "@/lib/k8s-workloads";
 
 
 function SectionTitle({ icon, children, meta }: { icon: React.ReactNode; children: React.ReactNode; meta?: React.ReactNode }) {
@@ -50,6 +64,257 @@ function readiness(cluster: Cluster, fleet: FleetSummary | undefined): { status:
   if (cluster.health && cluster.health.nodeNotReady > 0) return { status: "warn", text: `${cluster.health.nodeNotReady} machine(s) not ready` };
   if (cluster.status === "connected") return { status: "ok", text: "healthy — safe to ship" };
   return { status: "neutral", text: "not probed yet" };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const linked = (href: string, node: ReactNode) => (
+  <Link href={href} className="flex min-w-0 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring [&>*]:flex-1">
+    {node}
+  </Link>
+);
+
+/**
+ * The four sections below, as one row of numbers: how many issues, how many
+ * clusters a change can go out to, whether machines have room, and what changed
+ * this week. Each card names the one item worth opening; nothing here is read
+ * that the sections do not already read.
+ */
+function OverviewCards({
+  issues,
+  clusters,
+  fleet,
+  pools,
+  operations,
+  correlated,
+}: {
+  issues: K8sIssue[];
+  clusters: Cluster[];
+  fleet: FleetSummary | undefined;
+  pools: NodePoolsView | undefined;
+  operations: K8sOperation[] | undefined;
+  correlated: number;
+}) {
+  const [now] = useState(() => Date.now());
+  const cards = "transition-colors hover:border-border-strong";
+
+  // needs attention
+  const sev = (s: K8sIssue["severity"]) => issues.filter((i) => i.severity === s).length;
+  const worstIssue = issues.find((i) => i.severity === "error") ?? issues[0];
+  const issueTicks: Status[] = issues.map((i) => (i.severity === "error" ? "error" : i.severity === "warn" ? "warn" : "info"));
+
+  // safe to ship
+  const ready = clusters.map((c) => ({ c, r: readiness(c, fleet) }));
+  const shipCount = (s: Status) => ready.filter((x) => x.r.status === s).length;
+  const blocked = ready.find((x) => x.r.status === "error") ?? ready.find((x) => x.r.status === "warn");
+
+  // capacity — the scoped cluster's fullest pool when there is one, the fleet's machines otherwise
+  const fullest = (pools?.pools ?? [])
+    .map((p) => ({ name: p.name, share: Math.max(allocatedShare(p.cpu) ?? -1, allocatedShare(p.memory) ?? -1) }))
+    .filter((p) => p.share >= 0)
+    .sort((a, b) => b.share - a.share)[0];
+  const cores = fleet ? Math.round(fleet.capacity.cpuAllocatableCores || fleet.capacity.cpuCores) : null;
+
+  // recent changes, per day this week
+  const ops = operations ?? [];
+  const startOfToday = new Date(now).setHours(0, 0, 0, 0);
+  const weekStart = startOfToday - 6 * DAY_MS;
+  const week = ops.filter((o) => Date.parse(o.createdAt) >= weekStart);
+  const failed = week.filter((o) => o.status === "failed");
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const start = weekStart + i * DAY_MS;
+    const inDay = (o: K8sOperation) => {
+      const t = Date.parse(o.createdAt);
+      return t >= start && t < start + DAY_MS;
+    };
+    return {
+      label: i === 6 ? "Today" : new Date(start).toLocaleDateString(undefined, { weekday: "short" }),
+      parts: [
+        { status: "error" as Status, value: failed.filter(inDay).length },
+        { status: "ok" as Status, value: week.filter((o) => o.status === "ok").filter(inDay).length },
+      ],
+    };
+  });
+  // the list is capped; when every loaded change is this week there may be more
+  const capped = operations != null && ops.length > 0 && week.length === ops.length && ops.length >= 12;
+  const latestOp = failed[0] ?? ops[0];
+  const clusterName = (id: string) => clusters.find((c) => c.id === id)?.name ?? "a cluster";
+
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 @5xl:grid-cols-4">
+      <StatCard
+        icon={<CircleAlert />}
+        title="Needs attention"
+        subtitle="every cluster"
+        value={fleet ? String(issues.length) : "—"}
+        context={fleet ? `issue${issues.length === 1 ? "" : "s"}` : "loading…"}
+        badge={
+          !fleet
+            ? null
+            : sev("error") > 0
+              ? { status: "error", label: `${sev("error")} serious` }
+              : issues.length > 0
+                ? { status: "warn", label: "warnings" }
+                : { status: "ok", label: "all clear" }
+        }
+        detail={
+          worstIssue ? (
+            <StatDetail label="Worst" aside={worstIssue.clusterName}>
+              {worstIssue.title}
+            </StatDetail>
+          ) : undefined
+        }
+        chart={<TickStrip items={issueTicks} />}
+        footer={
+          <Legend
+            keepZero
+            items={[
+              { status: "error", label: "serious", value: sev("error") },
+              { status: "warn", label: "warnings", value: sev("warn") },
+              { status: "info", label: "notes", value: sev("info") },
+            ]}
+          />
+        }
+      />
+
+      {linked(
+        "/kubernetes/infrastructure",
+        <StatCard
+          className={cards}
+          icon={<Rocket />}
+          title="Safe to ship"
+          subtitle="clusters a change can go out to"
+          value={String(shipCount("ok"))}
+          context={`of ${clusters.length} cluster${clusters.length === 1 ? "" : "s"}`}
+          badge={
+            clusters.length === 0
+              ? null
+              : shipCount("ok") === clusters.length
+                ? { status: "ok", label: "all clear" }
+                : shipCount("error") > 0
+                  ? { status: "error", label: `${shipCount("error")} unreachable` }
+                  : { status: "warn", label: `${clusters.length - shipCount("ok")} on hold` }
+          }
+          detail={
+            blocked ? (
+              <StatDetail label="Hold" aside={blocked.r.text}>
+                {blocked.c.name}
+              </StatDetail>
+            ) : undefined
+          }
+          chart={<TickStrip items={ready.map((x) => x.r.status)} />}
+          footer={
+            <Legend
+              keepZero
+              items={[
+                { status: "ok", label: "safe", value: shipCount("ok") },
+                { status: "warn", label: "on hold", value: shipCount("warn") },
+                { status: "error", label: "unreachable", value: shipCount("error") },
+                { status: "neutral", label: "not probed", value: shipCount("neutral") },
+              ]}
+            />
+          }
+        />,
+      )}
+
+      {linked(
+        "/kubernetes/infrastructure",
+        <StatCard
+          className={cards}
+          icon={<Gauge />}
+          title="Capacity"
+          subtitle={fleet ? `${fleet.nodes.total} machine${fleet.nodes.total === 1 ? "" : "s"}, cached` : "fleet, cached"}
+          value={cores != null && cores > 0 ? String(cores) : "—"}
+          context={
+            !fleet
+              ? "loading…"
+              : cores
+                ? `cores · ${fleet.capacity.memoryAllocatableBytes ? `${Math.round(fleet.capacity.memoryAllocatableBytes / 1024 ** 3)} GiB` : "memory not reported"}`
+                : "not reported"
+          }
+          badge={
+            !fleet
+              ? null
+              : fleet.nodes.notReady > 0
+                ? { status: "error", label: `${fleet.nodes.notReady} not ready` }
+                : fleet.pods.pending > 0
+                  ? { status: "warn", label: `${fleet.pods.pending} waiting` }
+                  : { status: "ok", label: "nothing waiting" }
+          }
+          detail={
+            fullest ? (
+              <StatDetail label="Fullest pool" aside={`${Math.round(fullest.share * 100)}% allocated`}>
+                {fullest.name}
+              </StatDetail>
+            ) : fleet && fleet.pods.pending > 0 ? (
+              <StatDetail label="Waiting">{`${fleet.pods.pending} pod${fleet.pods.pending === 1 ? "" : "s"} may not fit`}</StatDetail>
+            ) : undefined
+          }
+          chart={
+            <SegmentBar
+              parts={fleet ? [{ status: "ok", value: fleet.nodes.ready }, { status: "error", value: fleet.nodes.notReady }] : []}
+            />
+          }
+          footer={
+            fleet ? (
+              <Legend
+                keepZero
+                items={[
+                  { status: "ok", label: "machines ready", value: fleet.nodes.ready },
+                  { status: "error", label: "not ready", value: fleet.nodes.notReady },
+                  { status: "warn", label: "pods waiting", value: fleet.pods.pending },
+                ]}
+              />
+            ) : (
+              <span>Reading the fleet…</span>
+            )
+          }
+        />,
+      )}
+
+      {linked(
+        "/kubernetes/changes",
+        <StatCard
+          className={cards}
+          icon={<History />}
+          title="Recent changes"
+          subtitle="last 7 days"
+          value={operations ? `${week.length}${capped ? "+" : ""}` : "—"}
+          context={operations ? `change${week.length === 1 ? "" : "s"}` : "loading…"}
+          badge={
+            !operations || week.length === 0
+              ? null
+              : failed.length > 0
+                ? { status: "error", label: `${failed.length} failed` }
+                : correlated > 0
+                  ? { status: "warn", label: `${correlated} before a failure` }
+                  : { status: "ok", label: "all succeeded" }
+          }
+          detail={
+            latestOp ? (
+              <StatDetail
+                label={latestOp.status === "failed" ? "Failed" : "Latest"}
+                aside={`${relTime(latestOp.createdAt)} ago`}
+              >
+                {operationLabel(latestOp.verb)} · {latestOp.name}
+                <span className="text-muted-foreground"> in {clusterName(latestOp.clusterId)}</span>
+              </StatDetail>
+            ) : undefined
+          }
+          chart={<DayBars days={days} />}
+          footer={
+            <Legend
+              keepZero
+              items={[
+                { status: "ok", label: "succeeded", value: week.length - failed.length },
+                { status: "error", label: "failed", value: failed.length },
+              ]}
+            />
+          }
+        />,
+      )}
+    </div>
+  );
 }
 
 export default function KubernetesOverviewPage() {
@@ -130,6 +395,15 @@ export default function KubernetesOverviewPage() {
           </span>
         </p>
       </div>
+
+      <OverviewCards
+        issues={issues}
+        clusters={items}
+        fleet={fleet.data}
+        pools={scoped ? live.pools : undefined}
+        operations={operations.data?.items}
+        correlated={correlated.size}
+      />
 
       {scoped && <UnreadNotice unread={live.unread} />}
 

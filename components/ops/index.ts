@@ -13,3 +13,4 @@ export * from "./chart-card";
 export * from "./catalog-card";
 export * from "./confirm";
 export * from "./skeleton";
+export * from "./stat-card";

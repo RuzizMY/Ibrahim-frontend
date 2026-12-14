@@ -17,18 +17,23 @@ import {
   Plus,
   ShieldCheck,
   Trash2,
+  Zap,
 } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import {
+  DayBars,
   Frame,
-  KpiRow,
-  KpiTile,
+  Legend,
   Meta,
   Panel,
+  StatCard,
+  StatDetail,
   StatusPill,
+  TickStrip,
   confirmAction,
+  type Status,
   ValueSkeleton,
 } from "@/components/ops";
 import { ExecutionDetail } from "@/components/remediation/ExecutionDetail";
@@ -62,6 +67,7 @@ import {
 } from "@/hooks/api/useRemediation";
 import { isApiError } from "@/lib/api";
 import type {
+  ExecutionStatus,
   RemediationPolicy,
   RemediationTarget,
   RemediationTrigger,
@@ -83,6 +89,20 @@ function ModePill({ policy }: { policy: RemediationPolicy }) {
     </StatusPill>
   );
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** a policy's mode as a state — the same tones ModePill uses */
+const policyMode = (p: RemediationPolicy): Status =>
+  !p.enabled ? "neutral" : p.dryRun ? "info" : "warn";
+
+const RUN_STATUS: Record<ExecutionStatus, Status> = {
+  succeeded: "ok",
+  failed: "error",
+  escalated: "warn",
+  running: "deploy",
+  skipped: "neutral",
+};
 
 function relTime(iso: string | null): string {
   if (!iso) return "—";
@@ -133,6 +153,8 @@ export default function RemediationPage() {
   const deletePolicy = useDeletePolicy();
 
   useRemediationStream(workspaceId);
+  /** the clock the "this week" bars are drawn against — read once, not per render */
+  const [now] = useState(() => Date.now());
 
   const nodeName = (id: string) =>
     nodes.data?.items.find((n) => n.id === id)?.name ?? `${id.slice(0, 8)}…`;
@@ -179,7 +201,57 @@ export default function RemediationPage() {
   const shadowPolicies = policyItems.filter((p) => p.enabled && p.dryRun).length;
   const failedRuns = executionItems.filter((e) => e.status === "failed").length;
   const skippedRuns = executionItems.filter((e) => e.status === "skipped").length;
-  const openWindows = (windows.data?.items ?? []).filter((w) => w.open).length;
+  const windowItems = windows.data?.items ?? [];
+  const openWindows = windowItems.filter((w) => w.open).length;
+  const openWindow = windowItems.find((w) => w.open) ?? null;
+  const scheduledWindow = windowItems.find((w) => w.enabled) ?? null;
+  const disabledPolicies = policyItems.filter((p) => !p.enabled).length;
+  const lastFired =
+    policyItems
+      .filter((p) => p.lastTriggeredAt)
+      .sort(
+        (a, b) =>
+          new Date(b.lastTriggeredAt!).getTime() -
+          new Date(a.lastTriggeredAt!).getTime(),
+      )[0] ?? null;
+  const widestLive =
+    policyItems
+      .filter((p) => p.enabled && !p.dryRun)
+      .sort((a, b) => b.maxNodes - a.maxNodes)[0] ?? null;
+  const runCount = (status: ExecutionStatus) =>
+    executionItems.filter((e) => e.status === status).length;
+  // oldest → newest, so the strip reads left to right like a timeline
+  const byStart = [...executionItems].sort(
+    (a, b) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime(),
+  );
+  const runTicks = byStart.map((e) => RUN_STATUS[e.status]);
+  const lastFailure =
+    [...byStart].reverse().find((e) => e.status === "failed") ?? null;
+  // live (non-shadow) runs on each of the last 7 days
+  const startOfToday = new Date(now).setHours(0, 0, 0, 0);
+  const liveRuns = executionItems.filter((e) => !e.dryRun);
+  const liveRunsWeek = { ok: 0, failed: 0 };
+  const liveRunDays = Array.from({ length: 7 }, (_, i) => {
+    const start = startOfToday - (6 - i) * DAY_MS;
+    const inDay = liveRuns.filter((e) => {
+      const t = new Date(e.startedAt).getTime();
+      return t >= start && t < start + DAY_MS;
+    });
+    const ok = inDay.filter((e) => e.status === "succeeded").length;
+    const failed = inDay.filter((e) => e.status === "failed").length;
+    liveRunsWeek.ok += ok;
+    liveRunsWeek.failed += failed;
+    return {
+      label:
+        i === 6
+          ? "Today"
+          : new Date(start).toLocaleDateString(undefined, { weekday: "short" }),
+      parts: [
+        { status: "ok" as Status, value: ok },
+        { status: "error" as Status, value: failed },
+      ],
+    };
+  });
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
@@ -202,33 +274,164 @@ export default function RemediationPage() {
 
       <KillSwitchPanel />
 
-      <KpiRow>
-        <KpiTile
-          label="Policies"
-          status={policyItems.length > 0 ? "ok" : "neutral"}
-          value={policies.isLoading ? <ValueSkeleton /> : policyItems.length}
-          hint={`${shadowPolicies} in shadow mode`}
+      {/* Each card: the number, the one policy / run / window worth opening,
+          and the shape behind it — colours as the tables below use them. */}
+      <div className="grid gap-3 sm:grid-cols-2 @5xl:grid-cols-4">
+        <StatCard
+          icon={<ShieldCheck />}
+          title="Policies"
+          subtitle={`${shadowPolicies} in shadow mode`}
+          value={policies.isLoading ? <ValueSkeleton /> : policies.isError ? "—" : policyItems.length}
+          context={policies.isError ? "not loaded" : `${livePolicies + shadowPolicies} enabled`}
+          badge={
+            policies.isLoading || policies.isError
+              ? null
+              : policyItems.length > 0
+                ? { status: "ok", label: "set up" }
+                : { status: "neutral", label: "none yet" }
+          }
+          detail={
+            lastFired ? (
+              <StatDetail label="Last fired" aside={relTime(lastFired.lastTriggeredAt)}>
+                {lastFired.name}
+              </StatDetail>
+            ) : policyItems.length > 0 ? (
+              <StatDetail label="Last fired">never</StatDetail>
+            ) : undefined
+          }
+          chart={<TickStrip items={policyItems.map(policyMode)} />}
+          footer={
+            policyItems.length ? (
+              <Legend
+                items={[
+                  { status: "warn", label: "live", value: livePolicies },
+                  { status: "info", label: "shadow", value: shadowPolicies },
+                  { status: "neutral", label: "disabled", value: disabledPolicies },
+                ]}
+              />
+            ) : (
+              <span>No policies yet</span>
+            )
+          }
         />
-        <KpiTile
-          label="Live policies"
-          status={livePolicies > 0 ? "warn" : "neutral"}
-          value={policies.isLoading ? <ValueSkeleton /> : livePolicies}
-          hint="issue real commands"
+        <StatCard
+          icon={<Zap />}
+          title="Live policies"
+          subtitle="issue real commands"
+          value={policies.isLoading ? <ValueSkeleton /> : policies.isError ? "—" : livePolicies}
+          context={policies.isError ? "not loaded" : `of ${policyItems.length}`}
+          badge={
+            policies.isLoading || policies.isError
+              ? null
+              : livePolicies > 0
+                ? { status: "warn", label: "acting on hosts" }
+                : { status: "neutral", label: "none live" }
+          }
+          detail={
+            widestLive ? (
+              <StatDetail label="Widest" aside={`up to ${widestLive.maxNodes} node${widestLive.maxNodes === 1 ? "" : "s"}`}>
+                {widestLive.name}
+              </StatDetail>
+            ) : undefined
+          }
+          chart={<DayBars days={liveRunDays} />}
+          footer={
+            liveRunsWeek.ok + liveRunsWeek.failed > 0 ? (
+              <>
+                <Legend
+                  items={[
+                    { status: "ok", label: "succeeded", value: liveRunsWeek.ok },
+                    { status: "error", label: "failed", value: liveRunsWeek.failed },
+                  ]}
+                />
+                <span className="ml-auto">live runs this week</span>
+              </>
+            ) : (
+              <span>No live runs this week</span>
+            )
+          }
         />
-        <KpiTile
-          label="Failed runs"
-          status={failedRuns > 0 ? "error" : "ok"}
-          value={executions.isLoading ? <ValueSkeleton /> : failedRuns}
-          unit={`/ ${executionItems.length}`}
-          hint={`${skippedRuns} skipped by a guard · last ${executionItems.length}`}
+        <StatCard
+          icon={<Activity />}
+          title="Failed runs"
+          subtitle={`${skippedRuns} skipped by a guard · last ${executionItems.length}`}
+          value={executions.isLoading ? <ValueSkeleton /> : executions.isError ? "—" : failedRuns}
+          context={executions.isError ? "not loaded" : `of ${executionItems.length} recent`}
+          badge={
+            executions.isLoading || executions.isError
+              ? null
+              : failedRuns > 0
+                ? { status: "error", label: "failing" }
+                : executionItems.length > 0
+                  ? { status: "ok", label: "none failed" }
+                  : { status: "neutral", label: "no runs" }
+          }
+          detail={
+            lastFailure ? (
+              <StatDetail label="Latest" aside={relTime(lastFailure.startedAt)}>
+                {policyName(lastFailure.policyId)}
+                <span className="text-muted-foreground"> on {nodeName(lastFailure.nodeId)}</span>
+              </StatDetail>
+            ) : undefined
+          }
+          chart={<TickStrip items={runTicks} />}
+          footer={
+            executionItems.length ? (
+              <Legend
+                keepZero
+                items={[
+                  { status: "error", label: "failed", value: failedRuns },
+                  { status: "ok", label: "succeeded", value: runCount("succeeded") },
+                  { status: "warn", label: "escalated", value: runCount("escalated") },
+                  { status: "deploy", label: "running", value: runCount("running") },
+                  { status: "neutral", label: "skipped", value: skippedRuns },
+                ]}
+              />
+            ) : (
+              <span>Nothing has run yet</span>
+            )
+          }
         />
-        <KpiTile
-          label="Maintenance open"
-          status={openWindows > 0 ? "warn" : "neutral"}
-          value={windows.isLoading ? <ValueSkeleton /> : openWindows}
-          hint={openWindows > 0 ? "automated runs paused" : "no window open"}
+        <StatCard
+          icon={<CalendarClock />}
+          title="Maintenance open"
+          subtitle={openWindows > 0 ? "automated runs paused" : "no window open"}
+          value={windows.isLoading ? <ValueSkeleton /> : windows.isError ? "—" : openWindows}
+          context={windows.isError ? "not loaded" : `of ${windowItems.length} window${windowItems.length === 1 ? "" : "s"}`}
+          badge={
+            windows.isLoading || windows.isError
+              ? null
+              : openWindows > 0
+                ? { status: "warn", label: "runs paused" }
+                : { status: "neutral", label: "closed" }
+          }
+          detail={
+            openWindow ? (
+              <StatDetail label="Open" aside={`${Math.round(openWindow.durationSeconds / 360) / 10}h long`}>
+                {openWindow.name}
+              </StatDetail>
+            ) : scheduledWindow ? (
+              <StatDetail label="Scheduled" aside={scheduledWindow.cron}>
+                {scheduledWindow.name}
+              </StatDetail>
+            ) : undefined
+          }
+          chart={<TickStrip items={windowItems.map((w) => (w.open ? "warn" : w.enabled ? "ok" : "neutral"))} />}
+          footer={
+            windowItems.length ? (
+              <Legend
+                items={[
+                  { status: "warn", label: "open", value: openWindows },
+                  { status: "ok", label: "scheduled", value: windowItems.filter((w) => w.enabled && !w.open).length },
+                  { status: "neutral", label: "disabled", value: windowItems.filter((w) => !w.enabled && !w.open).length },
+                ]}
+              />
+            ) : (
+              <span>No maintenance windows</span>
+            )
+          }
         />
-      </KpiRow>
+      </div>
 
       <Tabs defaultValue="policies">
         <TabsList>

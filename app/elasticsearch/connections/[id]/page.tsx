@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { Database, LayoutDashboard, RefreshCw, Search, Terminal } from "lucide-react";
+import { Activity, Boxes, Database, FileText, LayoutDashboard, Network, RefreshCw, Search, Terminal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -19,11 +19,16 @@ import { useLayoutStore } from "@/lib/store";
 import { useWorkspaceSlug } from "@/lib/auth-store";
 import {
   Frame,
-  KpiRow,
-  KpiTile,
+  Legend,
   Meta,
   PanelHeader,
+  SegmentBar,
+  StatCard,
+  StatDetail,
   StatusPill,
+  TickStrip,
+  ValueBars,
+  ValueSkeleton,
   statusTone,
   type Status,
 } from "@/components/ops";
@@ -161,6 +166,28 @@ export default function EsConnectionOverviewPage() {
   const clusterTone = statusTone(clusterStatus);
   const unassigned = toNumber(health.unassigned_shards);
 
+  // a field the cluster did not send reads "—", never 0
+  const read = (key: string): number | null => {
+    const v = health[key];
+    return typeof v === "number" && Number.isFinite(v) ? v : null;
+  };
+  const show = (v: number | null, loading: boolean) => (loading ? <ValueSkeleton /> : v == null ? "—" : v.toLocaleString());
+  const healthLoading = healthQ.isLoading;
+  const nodes = read("number_of_nodes");
+  const dataNodes = read("number_of_data_nodes");
+  const pendingTasks = read("number_of_pending_tasks");
+  const activeShardsPct = read("active_shards_percent_as_number");
+  const activeShards = read("active_shards");
+  const relocating = toNumber(health.relocating_shards);
+  const initializing = toNumber(health.initializing_shards);
+  const delayed = read("delayed_unassigned_shards");
+
+  const indexStates = indices.map((i) => statusTone(i.health));
+  const worstIndex = indices.find((i) => i.health === "red") ?? indices.find((i) => i.health === "yellow");
+  const bySize = [...indices].sort((a, b) => b.sizeBytes - a.sizeBytes);
+  const largest = bySize[0]?.sizeBytes ? bySize[0] : undefined;
+  const stats = statsQ.data;
+
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       {/* Header */}
@@ -195,50 +222,167 @@ export default function EsConnectionOverviewPage() {
       </div>
 
       {/* Cluster summary */}
-      <KpiRow>
-        <KpiTile
-          label="Cluster status"
-          status={clusterTone}
-          value={<StatusPill status={clusterTone} className="h-6 px-2.5 text-sm">{clusterStatus}</StatusPill>}
-          hint={`${toNumber(health.number_of_nodes)} nodes · ${toNumber(health.number_of_data_nodes)} data`}
+      <div className="grid gap-3 sm:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-5">
+        <StatCard
+          icon={<Network />}
+          title="Cluster"
+          subtitle="nodes in the cluster"
+          value={show(nodes, healthLoading)}
+          context={healthLoading ? undefined : nodes == null ? "not reported" : dataNodes != null ? `nodes · ${dataNodes} data` : "nodes"}
+          badge={{ status: clusterTone, label: clusterStatus }}
+          detail={
+            <StatDetail label="Pending tasks" aside={activeShardsPct != null ? `${activeShardsPct.toFixed(activeShardsPct === 100 ? 0 : 1)}% shards active` : undefined}>
+              {pendingTasks == null ? "—" : pendingTasks.toLocaleString()}
+            </StatDetail>
+          }
+          chart={
+            activeShardsPct != null ? (
+              <SegmentBar
+                parts={[
+                  { status: "ok", value: activeShardsPct },
+                  { status: clusterTone === "ok" ? "warn" : clusterTone, value: 100 - activeShardsPct },
+                ]}
+              />
+            ) : undefined
+          }
+          footer={
+            healthQ.isError ? (
+              <span>Cluster health could not be read</span>
+            ) : (
+              <span>{clusterStatus === "green" ? "every shard is allocated" : clusterStatus === "yellow" ? "a replica is not allocated" : clusterStatus === "red" ? "a primary shard is not allocated" : "health not reported"}</span>
+            )
+          }
         />
-        <KpiTile
-          label="Indices"
-          value={indices.length}
-          hint={`${totals.byHealth.green} green · ${totals.byHealth.yellow} yellow · ${totals.byHealth.red} red`}
-        />
-        <KpiTile label="Documents" value={totals.docs.toLocaleString()} hint={formatBytes(totals.bytes) + " on disk"} />
-        <KpiTile
-          label="Shards"
-          status={unassigned > 0 ? "error" : undefined}
-          value={toNumber(health.active_shards)}
-          hint={`${toNumber(health.active_primary_shards)} primary · ${unassigned} unassigned`}
-        />
-      </KpiRow>
 
-      {/* Search performance */}
-      <KpiRow>
-        <KpiTile
-          label="Queries"
-          value={(statsQ.data?.queryTotal ?? 0).toLocaleString()}
-          hint={`${(statsQ.data?.avgQueryLatencyMs ?? 0).toFixed(2)} ms avg`}
+        <StatCard
+          icon={<Database />}
+          title="Indices"
+          subtitle="each index's own health"
+          value={indicesQ.isLoading ? <ValueSkeleton /> : indices.length.toLocaleString()}
+          context={indicesQ.isError ? "not reported" : undefined}
+          badge={
+            indices.length === 0
+              ? null
+              : totals.byHealth.red > 0
+                ? { status: "error", label: `${totals.byHealth.red} red` }
+                : totals.byHealth.yellow > 0
+                  ? { status: "warn", label: `${totals.byHealth.yellow} yellow` }
+                  : totals.byHealth.unknown === indices.length
+                    ? { status: "neutral", label: "not reported" }
+                    : { status: "ok", label: "all green" }
+          }
+          detail={
+            worstIndex ? (
+              <StatDetail label="Worst" aside={worstIndex.health}>
+                <button type="button" className="truncate hover:underline" onClick={() => openIndex(worstIndex.name, "/elasticsearch/dashboard")}>
+                  {worstIndex.name}
+                </button>
+              </StatDetail>
+            ) : undefined
+          }
+          chart={<TickStrip items={indexStates} />}
+          footer={
+            <Legend
+              keepZero
+              items={[
+                { status: "ok", label: "green", value: totals.byHealth.green },
+                { status: "warn", label: "yellow", value: totals.byHealth.yellow },
+                { status: "error", label: "red", value: totals.byHealth.red },
+                { status: "neutral", label: "unknown", value: totals.byHealth.unknown },
+              ]}
+            />
+          }
         />
-        <KpiTile
-          label="Fetches"
-          value={(statsQ.data?.fetchTotal ?? 0).toLocaleString()}
-          hint={`${(statsQ.data?.avgFetchLatencyMs ?? 0).toFixed(2)} ms avg`}
+
+        <StatCard
+          icon={<FileText />}
+          title="Documents"
+          subtitle="by index size"
+          value={indicesQ.isLoading ? <ValueSkeleton /> : indicesQ.isError ? "—" : totals.docs.toLocaleString()}
+          context={indicesQ.isError ? "not reported" : `${formatBytes(totals.bytes)} on disk`}
+          detail={
+            largest ? (
+              <StatDetail label="Largest" aside={formatBytes(largest.sizeBytes)}>
+                {largest.name}
+              </StatDetail>
+            ) : undefined
+          }
+          chart={<ValueBars values={bySize.slice(0, 32).map((i) => i.sizeBytes)} />}
+          footer={
+            totals.docs > 0 && totals.bytes > 0 ? (
+              <span className="tabular-nums">{formatBytes(totals.bytes / totals.docs)} per document</span>
+            ) : (
+              <span>No documents</span>
+            )
+          }
         />
-        <KpiTile
-          label="Relocating"
-          value={toNumber(health.relocating_shards)}
-          hint={`${toNumber(health.initializing_shards)} initializing`}
+
+        <StatCard
+          icon={<Boxes />}
+          title="Shards"
+          subtitle="active, moving and unassigned"
+          value={show(activeShards, healthLoading)}
+          context={healthLoading ? undefined : activeShards == null ? "not reported" : `active · ${toNumber(health.active_primary_shards)} primary`}
+          badge={
+            activeShards == null
+              ? null
+              : unassigned > 0
+                ? { status: "error", label: `${unassigned} unassigned` }
+                : relocating + initializing > 0
+                  ? { status: "deploy", label: "moving" }
+                  : { status: "ok", label: "all assigned" }
+          }
+          detail={
+            <StatDetail label="Delayed unassigned">
+              {delayed == null ? "—" : delayed.toLocaleString()}
+            </StatDetail>
+          }
+          chart={
+            <SegmentBar
+              parts={[
+                { status: "ok", value: activeShards ?? 0 },
+                { status: "deploy", value: initializing },
+                { status: "error", value: unassigned },
+              ]}
+            />
+          }
+          footer={
+            <Legend
+              keepZero
+              items={[
+                { status: "error", label: "unassigned", value: unassigned },
+                { status: "deploy", label: "initializing", value: initializing },
+                { status: "deploy", label: "relocating", value: relocating },
+                { status: "ok", label: "active", value: activeShards ?? 0 },
+              ]}
+            />
+          }
         />
-        <KpiTile
-          label="Delayed unassigned"
-          value={toNumber(health.delayed_unassigned_shards)}
-          hint={`${toNumber(health.number_of_pending_tasks)} pending tasks`}
+
+        <StatCard
+          icon={<Activity />}
+          title="Search"
+          subtitle="queries and fetches served"
+          value={statsQ.isLoading ? <ValueSkeleton /> : stats ? stats.queryTotal.toLocaleString() : "—"}
+          context={statsQ.isLoading ? undefined : stats ? `queries · ${stats.avgQueryLatencyMs.toFixed(2)} ms avg` : "not reported"}
+          detail={
+            stats ? (
+              <StatDetail label="Fetches" aside={`${stats.avgFetchLatencyMs.toFixed(2)} ms avg`}>
+                {stats.fetchTotal.toLocaleString()}
+              </StatDetail>
+            ) : undefined
+          }
+          footer={
+            stats ? (
+              <span className="tabular-nums">
+                {stats.queryTotal > 0 ? `${(stats.fetchTotal / stats.queryTotal).toFixed(2)} fetches per query` : "no queries yet"}
+              </span>
+            ) : (
+              <span>Search stats not reported</span>
+            )
+          }
         />
-      </KpiRow>
+      </div>
 
       {/* Index inventory */}
       <Frame

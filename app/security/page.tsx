@@ -5,18 +5,30 @@
 // should I do next, and how do I protect something new. The object model
 // underneath (targets, plans, runs, findings, schedules, gates) is unchanged;
 // this page only reads it and points at the screen that acts on it.
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeftRight, ArrowRight, CalendarClock, ListChecks, Settings2, ShieldAlert, ShieldCheck, ShieldPlus } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, CalendarClock, ListChecks, ListTodo, Settings2, ShieldAlert, ShieldCheck, ShieldPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Frame, KpiRow, KpiTile, PageHeader, Panel, StatusDot, type Status } from "@/components/ops";
+import {
+  DayBars,
+  Frame,
+  Legend,
+  PageHeader,
+  Panel,
+  SegmentBar,
+  StatCard,
+  StatDetail,
+  StatusDot,
+  TickStrip,
+  type Status,
+} from "@/components/ops";
 import { useSecurityFindings, useSecurityRole, useSecuritySchedules, useSecurityTargets } from "@/hooks/api/useSecurity";
 import { isApiError } from "@/lib/api/errors";
-import type { SecurityFindingBrief } from "@/lib/api/endpoints/security";
+import type { SecurityFindingBrief, SecuritySeverity } from "@/lib/api/endpoints/security";
 import { useWorkspaceSlug } from "@/lib/auth-store";
 import { ProtectAppDialog } from "@/components/security/ProtectAppDialog";
-import { SEVERITY_RANK, SEVERITY_WORD, SeverityPill, categoryPlain } from "@/components/security/shared";
+import { SEVERITIES, SEVERITY_RANK, SEVERITY_TONE, SEVERITY_WORD, SeverityPill, categoryPlain } from "@/components/security/shared";
 
 const IMPORTANT = new Set(["critical", "high"]);
 
@@ -31,6 +43,32 @@ function ago(iso: string): string {
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** "in 3 hours", for the next scheduled check. */
+function until(iso: string): string {
+  const minutes = Math.round((new Date(iso).getTime() - Date.now()) / 60_000);
+  if (minutes <= 1) return "due now";
+  if (minutes < 60) return `in ${minutes} minutes`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return hours === 1 ? "in an hour" : `in ${hours} hours`;
+  const days = Math.round(hours / 24);
+  return days === 1 ? "tomorrow" : `in ${days} days`;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** one bar per tone — critical and high are both red, so they share a segment */
+function toneParts(counts: Partial<Record<SecuritySeverity, number>>): { status: Status; value: number }[] {
+  const byTone = new Map<Status, number>();
+  for (const sev of SEVERITIES) byTone.set(SEVERITY_TONE[sev], (byTone.get(SEVERITY_TONE[sev]) ?? 0) + (counts[sev] ?? 0));
+  return [...byTone].map(([status, value]) => ({ status, value }));
+}
+
+const linked = (href: string, node: ReactNode) => (
+  <Link href={href} className="flex min-w-0 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring [&>*]:flex-1">
+    {node}
+  </Link>
+);
 
 interface NextStep {
   key: string;
@@ -68,6 +106,53 @@ export default function SecurityHealthPage() {
     .sort()
     .at(-1);
   const targetName = new Map(live.map((t) => [t.id, t.name]));
+  const [now] = useState(() => Date.now());
+
+  // per protected app: its worst open issue, or where it is in getting checked
+  const worstByTarget = new Map<string, SecuritySeverity>();
+  for (const f of open) if (!worstByTarget.has(f.targetId)) worstByTarget.set(f.targetId, f.severity);
+  const targetState = (t: (typeof live)[number]): Status => {
+    if (t.approvalStatus === "draft") return "info";
+    const worst = worstByTarget.get(t.id);
+    if (worst) return IMPORTANT.has(worst) ? "error" : "warn";
+    if (t.openFindings > 0) return "warn";
+    return t.lastRun ? "ok" : "neutral";
+  };
+  const targetStates = live.map(targetState);
+  const countTargets = (s: Status) => targetStates.filter((x) => x === s).length;
+  const lastRunTarget = live
+    .filter((t) => t.lastRun)
+    .sort((a, b) => b.lastRun!.createdAt.localeCompare(a.lastRun!.createdAt))[0];
+
+  // open issues by severity, and when each was first seen this week
+  const bySeverity: Partial<Record<SecuritySeverity, number>> = {};
+  for (const f of open) bySeverity[f.severity] = (bySeverity[f.severity] ?? 0) + 1;
+  const importantBySeverity = { critical: bySeverity.critical ?? 0, high: bySeverity.high ?? 0 };
+  const newest = [...open].sort((a, b) => b.firstSeenAt.localeCompare(a.firstSeenAt))[0];
+  const startOfToday = new Date(now).setHours(0, 0, 0, 0);
+  const foundDays = Array.from({ length: 7 }, (_, i) => {
+    const start = startOfToday - (6 - i) * DAY_MS;
+    const counts: Partial<Record<SecuritySeverity, number>> = {};
+    for (const f of open) {
+      const t = Date.parse(f.firstSeenAt);
+      if (t >= start && t < start + DAY_MS) counts[f.severity] = (counts[f.severity] ?? 0) + 1;
+    }
+    return {
+      label: i === 6 ? "Today" : new Date(start).toLocaleDateString(undefined, { weekday: "short" }),
+      parts: toneParts(counts),
+    };
+  });
+
+  // schedules: did the last fire start a check
+  const allSchedules = schedules.data?.items ?? [];
+  const scheduleState = (sc: (typeof allSchedules)[number]): Status =>
+    !sc.enabled ? "neutral" : sc.lastError ? "error" : sc.lastRunAt ? "ok" : "info";
+  const scheduleStates = regular.map(scheduleState);
+  const failedSchedule = regular.find((sc) => sc.lastError);
+  const nextSchedule = regular
+    .filter((sc) => sc.nextRunAt)
+    .sort((a, b) => a.nextRunAt!.localeCompare(b.nextRunAt!))[0];
+  const cards = "transition-colors hover:border-border-strong";
 
   const loading = targets.isLoading || findings.isLoading;
   const error = targets.error ?? findings.error;
@@ -193,12 +278,159 @@ export default function SecurityHealthPage() {
       </section>
 
       {live.length > 0 && (
-        <KpiRow>
-          <KpiTile label="Protected apps" value={ready.length} hint={drafts.length > 0 ? `${drafts.length} waiting for approval` : "ready to check"} />
-          <KpiTile label="Important issues" value={important.length} status={important.length > 0 ? "error" : "ok"} hint="urgent or important" />
-          <KpiTile label="Issues to resolve" value={open.length} status={open.length > 0 ? "warn" : "ok"} hint="need a decision" />
-          <KpiTile label="Automatic checks" value={regular.length} hint={regular.length > 0 ? "running on a schedule" : "none set up yet"} />
-        </KpiRow>
+        <div className="grid gap-3 sm:grid-cols-2 @5xl:grid-cols-4">
+          {linked(
+            "/security/targets",
+            <StatCard
+              className={cards}
+              icon={<ShieldCheck />}
+              title="Protected apps"
+              subtitle={drafts.length > 0 ? `${drafts.length} waiting for approval` : "ready to check"}
+              value={String(ready.length)}
+              context={`of ${live.length}`}
+              badge={
+                drafts.length > 0
+                  ? { status: "info", label: `${drafts.length} waiting` }
+                  : neverChecked.length > 0
+                    ? { status: "neutral", label: `${neverChecked.length} not checked` }
+                    : { status: "ok", label: "all checked" }
+              }
+              detail={
+                lastRunTarget ? (
+                  <StatDetail label="Last check" aside={ago(lastRunTarget.lastRun!.createdAt)}>
+                    {lastRunTarget.name}
+                  </StatDetail>
+                ) : (
+                  <StatDetail label="Last check">not checked yet</StatDetail>
+                )
+              }
+              chart={<TickStrip items={targetStates} />}
+              footer={
+                <Legend
+                  items={[
+                    { status: "ok", label: "clean", value: countTargets("ok") },
+                    { status: "error", label: "important issues", value: countTargets("error") },
+                    { status: "warn", label: "other issues", value: countTargets("warn") },
+                    { status: "info", label: "waiting", value: countTargets("info") },
+                    { status: "neutral", label: "not checked", value: countTargets("neutral") },
+                  ]}
+                />
+              }
+            />,
+          )}
+
+          {linked(
+            "/security/findings",
+            <StatCard
+              className={cards}
+              icon={<ShieldAlert />}
+              title="Important issues"
+              subtitle="urgent or important"
+              value={String(important.length)}
+              context={`of ${open.length} open`}
+              badge={important.length > 0 ? { status: "error", label: "needs a decision" } : { status: "ok", label: "none" }}
+              detail={
+                important[0] ? (
+                  <StatDetail label="Worst" aside={targetName.get(important[0].targetId) ?? "Unknown app"}>
+                    {important[0].title}
+                  </StatDetail>
+                ) : undefined
+              }
+              chart={
+                <SegmentBar
+                  parts={[
+                    { status: "error", value: important.length },
+                    { status: "neutral", value: open.length - important.length },
+                  ]}
+                />
+              }
+              footer={
+                <Legend
+                  keepZero
+                  items={[
+                    { status: "error", label: "critical", value: importantBySeverity.critical },
+                    { status: "error", label: "high", value: importantBySeverity.high },
+                    { status: "neutral", label: "less severe", value: open.length - important.length },
+                  ]}
+                />
+              }
+            />,
+          )}
+
+          {linked(
+            "/security/findings",
+            <StatCard
+              className={cards}
+              icon={<ListTodo />}
+              title="Issues to resolve"
+              subtitle="need a decision · found this week"
+              value={String(open.length)}
+              context="open"
+              badge={open.length > 0 ? { status: "warn", label: "to review" } : { status: "ok", label: "all decided" }}
+              detail={
+                newest ? (
+                  <StatDetail label="Newest" aside={ago(newest.firstSeenAt)}>
+                    {newest.title}
+                  </StatDetail>
+                ) : undefined
+              }
+              chart={<DayBars days={foundDays} />}
+              footer={
+                open.length > 0 ? (
+                  <Legend items={SEVERITIES.map((sev) => ({ status: SEVERITY_TONE[sev], label: sev, value: bySeverity[sev] ?? 0 }))} />
+                ) : (
+                  <span>No open issues</span>
+                )
+              }
+            />,
+          )}
+
+          {linked(
+            "/security/schedules",
+            <StatCard
+              className={cards}
+              icon={<CalendarClock />}
+              title="Automatic checks"
+              subtitle={regular.length > 0 ? "running on a schedule" : "none set up yet"}
+              value={String(regular.length)}
+              context={allSchedules.length > regular.length ? `of ${allSchedules.length} enabled` : "enabled"}
+              badge={
+                failedSchedule
+                  ? { status: "error", label: "last start failed" }
+                  : regular.length > 0
+                    ? { status: "ok", label: "on schedule" }
+                    : ready.length > 0
+                      ? { status: "warn", label: "not set up" }
+                      : null
+              }
+              detail={
+                failedSchedule ? (
+                  <StatDetail label="Failed" aside={targetName.get(failedSchedule.targetId)}>
+                    {failedSchedule.name}
+                  </StatDetail>
+                ) : nextSchedule ? (
+                  <StatDetail label="Next" aside={until(nextSchedule.nextRunAt!)}>
+                    {nextSchedule.name}
+                  </StatDetail>
+                ) : undefined
+              }
+              chart={<TickStrip items={scheduleStates} />}
+              footer={
+                regular.length > 0 ? (
+                  <Legend
+                    items={[
+                      { status: "ok", label: "ran", value: scheduleStates.filter((x) => x === "ok").length },
+                      { status: "error", label: "failed to start", value: scheduleStates.filter((x) => x === "error").length },
+                      { status: "info", label: "not run yet", value: scheduleStates.filter((x) => x === "info").length },
+                    ]}
+                  />
+                ) : (
+                  <span>No checks on a schedule</span>
+                )
+              }
+            />,
+          )}
+        </div>
       )}
 
       {steps.length > 0 && (

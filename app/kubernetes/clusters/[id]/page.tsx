@@ -340,7 +340,7 @@ function ClusterDetail() {
             </p>
           </Panel>
 
-          <ClusterHealthStrip latest={latest} history={health.data?.items ?? []} />
+          <ClusterHealthStrip clusterId={clusterId} latest={latest} history={health.data?.items ?? []} pools={live.pools} />
 
           {latest && latest.nodeVersions.length > 1 && (
             <Notice>Kubelet version skew across nodes: {latest.nodeVersions.join(", ")}</Notice>

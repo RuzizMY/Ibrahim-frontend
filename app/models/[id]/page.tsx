@@ -15,28 +15,35 @@ import {
   GitFork,
   Globe,
   Layers,
+  Gauge,
   Pencil,
   ShieldCheck,
+  TriangleAlert,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   EmptyState,
   FilterChips,
   Frame,
-  KpiRow,
   KpiTile,
+  Legend,
   Panel,
   Pill,
   ProgressBar,
+  SegmentBar,
+  StatCard,
+  StatDetail,
   StatusPill,
+  TickStrip,
   type Status,
+  ValueBars,
   ValueSkeleton,
 } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/hooks/api/queryKeys";
 import { useAuthStore } from "@/lib/auth-store";
-import { useModel } from "@/hooks/api/useModels";
+import { useModel, useModelMonitor } from "@/hooks/api/useModels";
 import {
   DEPLOY_POLICY_LABEL,
   FRAMEWORK_LABEL,
@@ -58,6 +65,8 @@ function fmtDate(iso: string | null | undefined): string {
   if (Number.isNaN(date.getTime())) return "-";
   return date.toLocaleString();
 }
+
+const fmtPct = (rate: number) => `${(rate * 100).toFixed(rate < 0.1 ? 2 : 1)}%`;
 
 function kv(items: Array<[string, string | undefined | null]>) {
   return items.filter((item): item is [string, string] => Boolean(item[1]));
@@ -124,11 +133,60 @@ export default function ModelDetailPage() {
     queryFn: () => api.models.versions.list(id),
     enabled: !!id,
   });
+  // the same 24h summary (and cache entry) the registry's API panel reads
+  const statsQuery = useQuery({
+    queryKey: queryKeys.models({ id, stats: true }),
+    queryFn: () => api.models.stats(id),
+    enabled: !!id,
+  });
+  const monitor = useModelMonitor(id);
+  const [now] = useState(() => Date.now());
   const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
   const [tab, setTab] = useState<DetailTab>("overview");
 
   const lineage = model ? modelLineageScore(model) : { complete: 0, total: 5 };
   const metrics = useMemo(() => Object.entries(model?.registry?.metrics ?? {}), [model]);
+
+  // card evidence
+  const stats = statsQuery.data;
+  const failedCalls = stats ? Math.round(stats.errorRate * stats.predictions24h) : 0;
+  const errorTone: Status = !stats ? "neutral" : stats.errorRate >= 0.05 ? "error" : stats.errorRate >= 0.01 ? "warn" : "ok";
+  const lineageLinks = [
+    model?.registry?.lineage?.datasetVersionId,
+    model?.registry?.lineage?.featureSetId,
+    model?.registry?.lineage?.experimentRunId,
+    model?.registry?.lineage?.trainingJobId,
+    model?.registry?.lineage?.workflowRunId,
+  ];
+  const versions = versionsQuery.data?.items ?? [];
+  const latestVersion = [...versions].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
+  const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+  const versionWeeks = Array.from({ length: 12 }, (_, i) => {
+    const start = now - (12 - i) * WEEK_MS;
+    return versions.filter((v) => {
+      const t = Date.parse(v.createdAt);
+      return t >= start && t < start + WEEK_MS;
+    }).length;
+  });
+  const versionsThisQuarter = versionWeeks.reduce((n, c) => n + c, 0);
+  // errors and latency open the model's Observe service when one watches it
+  const observed = (card: ReactNode) =>
+    monitor.data?.monitored && monitor.data.serviceId ? (
+      <Link
+        href={`/observe/${monitor.data.serviceId}`}
+        className="flex min-w-0 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring [&>*]:flex-1"
+      >
+        {card}
+      </Link>
+    ) : (
+      <button
+        type="button"
+        onClick={() => setTab("monitoring")}
+        className="flex min-w-0 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring [&>*]:flex-1"
+      >
+        {card}
+      </button>
+    );
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
@@ -178,24 +236,128 @@ export default function ModelDetailPage() {
               </div>
             </div>
 
-            <KpiRow>
-              <KpiTile
-                label="Lineage"
+            <div className="grid gap-3 sm:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-5">
+              <StatCard
+                icon={<Globe />}
+                title="Calls"
+                subtitle="last 24 hours"
+                value={statsQuery.isLoading ? <ValueSkeleton /> : stats ? stats.predictions24h.toLocaleString() : "—"}
+                context={stats ? "calls" : statsQuery.isError ? "not reported" : undefined}
+                badge={model.apiEnabled ? { status: "ok", label: "API live" } : { status: "neutral", label: "API off" }}
+                detail={
+                  stats ? (
+                    <StatDetail label="Via" aside={stats.workflowCalls24h ? `${stats.workflowCalls24h} from workflows` : undefined}>
+                      {stats.predictRequests24h.toLocaleString()} API · {stats.assistantTurns24h.toLocaleString()} assistant
+                    </StatDetail>
+                  ) : undefined
+                }
+                footer={<span className="truncate">POST /models/{model.slug}/predict</span>}
+                onClick={() => setTab("api")}
+                pressed={tab === "api"}
+              />
+              {observed(
+                <StatCard
+                  className="transition-colors hover:border-border-strong"
+                  icon={<TriangleAlert />}
+                  title="Errors"
+                  subtitle="share of calls, last 24 hours"
+                  value={statsQuery.isLoading ? <ValueSkeleton /> : stats ? fmtPct(stats.errorRate) : "—"}
+                  context={!stats ? (statsQuery.isError ? "not reported" : undefined) : stats.predictions24h === 0 ? "no calls" : undefined}
+                  badge={stats && stats.predictions24h > 0 ? { status: errorTone, label: errorTone === "ok" ? "normal" : errorTone === "warn" ? "elevated" : "failing" } : null}
+                  detail={
+                    stats && stats.predictions24h > 0 ? (
+                      <StatDetail label="Failed" aside={`of ${stats.predictions24h.toLocaleString()}`}>
+                        {failedCalls.toLocaleString()} calls
+                      </StatDetail>
+                    ) : undefined
+                  }
+                  chart={stats ? <SegmentBar parts={[{ status: "ok", value: stats.predictions24h - failedCalls }, { status: "error", value: failedCalls }]} /> : undefined}
+                  footer={
+                    stats && stats.predictions24h > 0 ? (
+                      <Legend
+                        keepZero
+                        items={[
+                          { status: "error", label: "failed", value: failedCalls },
+                          { status: "ok", label: "succeeded", value: stats.predictions24h - failedCalls },
+                        ]}
+                      />
+                    ) : (
+                      <span>No calls to count</span>
+                    )
+                  }
+                />,
+              )}
+              {observed(
+                <StatCard
+                  className="transition-colors hover:border-border-strong"
+                  icon={<Gauge />}
+                  title="Latency"
+                  subtitle="p95, last 24 hours"
+                  value={statsQuery.isLoading ? <ValueSkeleton /> : stats && stats.predictions24h > 0 ? `${Math.round(stats.p95LatencyMs)} ms` : "—"}
+                  context={stats && stats.predictions24h === 0 ? "no calls" : !stats && statsQuery.isError ? "not reported" : undefined}
+                  detail={
+                    <StatDetail label="Monitoring" aside={monitor.data?.monitored ? "open in Observe" : undefined}>
+                      {monitor.isLoading ? "…" : monitor.data?.monitored ? "watched by a service" : "not monitored"}
+                    </StatDetail>
+                  }
+                  footer={<span>{monitor.data?.monitored ? "SLO, uptime and charts live in Observe" : "Monitor this model for trends and alerts"}</span>}
+                />,
+              )}
+              <StatCard
+                icon={<GitFork />}
+                title="Lineage"
+                subtitle="dataset to workflow run"
                 value={lineage.complete}
-                unit={`/ ${lineage.total}`}
-                status={lineage.complete === lineage.total ? "ok" : "neutral"}
+                context={`of ${lineage.total} linked`}
+                badge={
+                  lineage.complete === lineage.total
+                    ? { status: "ok", label: "complete" }
+                    : { status: "neutral", label: `${lineage.total - lineage.complete} missing` }
+                }
+                detail={
+                  <StatDetail
+                    label="Approval"
+                    aside={model.registry?.governance?.riskLevel ? `${RISK_LABEL[model.registry.governance.riskLevel]} risk` : undefined}
+                  >
+                    {modelNeedsApproval(model) ? (
+                      <span className="text-warn">Required</span>
+                    ) : (
+                      "Open"
+                    )}
+                  </StatDetail>
+                }
+                chart={<TickStrip items={lineageLinks.map((v): Status => (v ? "ok" : "neutral"))} />}
+                footer={
+                  <Legend
+                    keepZero
+                    items={[
+                      { status: "ok", label: "linked", value: lineage.complete },
+                      { status: "neutral", label: "not linked", value: lineage.total - lineage.complete },
+                    ]}
+                  />
+                }
+                onClick={() => setTab("lineage")}
+                pressed={tab === "lineage"}
               />
-              <KpiTile
-                label="Approval"
-                value={modelNeedsApproval(model) ? "Required" : "Open"}
-                status={modelNeedsApproval(model) ? "warn" : "neutral"}
+              <StatCard
+                icon={<Archive />}
+                title="Versions"
+                subtitle="immutable rows"
+                value={versionsQuery.isLoading ? <ValueSkeleton /> : versionsQuery.data ? versions.length : "—"}
+                context={versionsQuery.isError ? "not reported" : `head v${model.version}`}
+                detail={
+                  latestVersion ? (
+                    <StatDetail label="Latest" aside={new Date(latestVersion.createdAt).toLocaleDateString()}>
+                      v{latestVersion.version}
+                    </StatDetail>
+                  ) : undefined
+                }
+                chart={<ValueBars values={versionWeeks} points={12} />}
+                footer={<span>{versionsThisQuarter} in the last 12 weeks</span>}
+                onClick={() => setTab("versions")}
+                pressed={tab === "versions"}
               />
-              <KpiTile label="API" value={model.apiEnabled ? "Live" : "Off"} status={model.apiEnabled ? "ok" : "neutral"} />
-              <KpiTile
-                label="Versions"
-                value={versionsQuery.isLoading ? <ValueSkeleton /> : versionsQuery.data?.items.length ?? 0}
-              />
-            </KpiRow>
+            </div>
 
             <Frame
               crumbs={[workspace?.slug ?? "workspace", "models", model.name, tab.charAt(0).toUpperCase() + tab.slice(1)]}

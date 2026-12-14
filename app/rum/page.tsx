@@ -6,13 +6,35 @@
 // on each app's own Real users pages, which a row opens. One read: `GET /rum/apps`, which
 // lists the apps this caller may see and aggregates ibrahim-rum* over exactly those ids.
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MonitorSmartphone } from "lucide-react";
-import { EmptyState, FramePanel, KpiRow, KpiTile, PageHeader, StatusPill, type Status, ValueSkeleton } from "@/components/ops";
+import { AppWindow, Gauge, MonitorSmartphone, TriangleAlert, Users } from "lucide-react";
+import {
+  EmptyState,
+  FramePanel,
+  Legend,
+  PageHeader,
+  StatCard,
+  StatDetail,
+  StatusPill,
+  TickStrip,
+  ValueBars,
+  type Status,
+  ValueSkeleton,
+} from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
-import { PartialNotice, RumReadError, fmtCount, fmtPct, fmtVital, rumHref, vitalTone } from "@/components/rum/shared";
+import {
+  PartialNotice,
+  RumReadError,
+  VITAL_THRESHOLDS,
+  fmtCount,
+  fmtPct,
+  fmtVital,
+  rumHref,
+  vitalTone,
+  vitalWord,
+} from "@/components/rum/shared";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useRumWorkspaceApps } from "@/hooks/api/useRum";
 import type { RumAppSummary } from "@/lib/api/endpoints/rum";
@@ -56,6 +78,14 @@ function errorTone(rate: number | null): Status {
   return rate >= 0.05 ? "error" : rate >= 0.01 ? "warn" : "neutral";
 }
 
+const linked = (href: string, node: ReactNode) => (
+  <Link href={href} className="flex min-w-0 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring [&>*]:flex-1">
+    {node}
+  </Link>
+);
+
+const VITALS = ["LCP", "INP", "CLS"] as const;
+
 export default function RumWorkspacePage() {
   const [range, setRange] = useState("24h");
   const [sort, setSort] = useState<SortKey>("sessions");
@@ -73,6 +103,30 @@ export default function RumWorkspacePage() {
   const worstLcp = reporting
     .filter((a) => vital(a, "LCP") != null)
     .sort((a, b) => desc(vital(a, "LCP"), vital(b, "LCP")))[0];
+
+  const loading = q.isLoading;
+  const cards = "transition-colors hover:border-border-strong";
+  const pageViews = reporting.reduce((n, a) => n + a.pageViews, 0);
+  const errors = reporting.reduce((n, a) => n + a.errors, 0);
+  const bySessions = [...reporting].sort((a, b) => b.sessions - a.sessions);
+  const busiest = bySessions[0];
+  // set up next: an app with no key, else an app with a key that sent nothing in range
+  const silent = items.find((a) => !a.installed) ?? items.find((a) => a.installed && a.sessions === 0);
+  const appState = (a: RumAppSummary): Status => (!a.installed ? "neutral" : a.sessions > 0 ? "ok" : "info");
+  const appStates = items.map(appState);
+  const countApps = (s: Status) => appStates.filter((x) => x === s).length;
+
+  // error share per reporting app: under 1% is fine
+  const shareTone = (rate: number | null): Status => (rate == null ? "neutral" : errorTone(rate) === "neutral" ? "ok" : errorTone(rate));
+  const shareStates = reporting.map((a) => shareTone(a.errorRate));
+  const worstErrors = reporting
+    .filter((a) => a.errorRate != null && a.sessionsWithError > 0)
+    .sort((a, b) => desc(a.errorRate, b.errorRate))[0];
+  const overallTone = shareTone(errorRate);
+
+  // Web Vitals: every app × LCP/INP/CLS against web-vitals' good / poor lines
+  const vitalStates = reporting.flatMap((a) => VITALS.map((n) => vitalTone(n, vital(a, n)))).filter((t) => t !== "neutral");
+  const lcpTone = worstLcp ? vitalTone("LCP", vital(worstLcp, "LCP")) : "neutral";
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
@@ -114,26 +168,157 @@ export default function RumWorkspacePage() {
       ) : (
         <>
           <PartialNotice data={q.data} />
-          <KpiRow className="md:grid-cols-4">
-            <KpiTile
-              label="Applications reporting"
-              value={q.isLoading ? <ValueSkeleton /> : `${reporting.length} of ${items.length}`}
-              hint={notInstalled > 0 ? `${notInstalled} not set up` : undefined}
+          <div className="grid gap-3 sm:grid-cols-2 @5xl:grid-cols-4">
+            <StatCard
+              icon={<AppWindow />}
+              title="Applications reporting"
+              subtitle="apps with a browser"
+              value={loading ? <ValueSkeleton /> : String(reporting.length)}
+              context={loading ? undefined : `of ${items.length}`}
+              badge={
+                loading || items.length === 0
+                  ? null
+                  : notInstalled > 0
+                    ? { status: "neutral", label: `${notInstalled} not set up` }
+                    : reporting.length === items.length
+                      ? { status: "ok", label: "all reporting" }
+                      : { status: "info", label: `${items.length - reporting.length} quiet` }
+              }
+              detail={
+                silent ? (
+                  <StatDetail label={silent.installed ? "Quiet" : "Set up next"} aside={silent.installed ? "no data in range" : "not set up"}>
+                    <Link href={rumHref(silent.id, silent.installed ? "overview" : "install")} className="hover:underline">
+                      {silent.name}
+                    </Link>
+                  </StatDetail>
+                ) : undefined
+              }
+              chart={<TickStrip items={appStates} />}
+              footer={
+                <Legend
+                  items={[
+                    { status: "ok", label: "reporting", value: countApps("ok") },
+                    { status: "info", label: "no data in range", value: countApps("info") },
+                    { status: "neutral", label: "not set up", value: countApps("neutral") },
+                  ]}
+                />
+              }
             />
-            <KpiTile label="Sessions" value={q.isLoading ? <ValueSkeleton /> : fmtCount(sessions)} hint={`last ${range}`} />
-            <KpiTile
-              label="Sessions with an error"
-              status={errorTone(errorRate)}
-              value={q.isLoading ? <ValueSkeleton /> : fmtPct(errorRate)}
-              hint={sessions > 0 ? `${fmtCount(withError)} sessions` : undefined}
-            />
-            <KpiTile
-              label="Slowest LCP (p75)"
-              status={worstLcp ? vitalTone("LCP", vital(worstLcp, "LCP")) : undefined}
-              value={q.isLoading ? <ValueSkeleton /> : worstLcp ? fmtVital("LCP", vital(worstLcp, "LCP")) : "—"}
-              hint={worstLcp?.name}
-            />
-          </KpiRow>
+
+            {(() => {
+              const card = (
+                <StatCard
+                  className={busiest ? cards : undefined}
+                  icon={<Users />}
+                  title="Sessions"
+                  subtitle={`last ${range}, by application`}
+                  value={loading ? <ValueSkeleton /> : sessions > 0 ? fmtCount(sessions) : "—"}
+                  context={loading ? undefined : sessions > 0 ? `across ${reporting.length} app${reporting.length === 1 ? "" : "s"}` : "not reported"}
+                  detail={
+                    busiest ? (
+                      <StatDetail label="Busiest" aside={`${fmtCount(busiest.sessions)} sessions`}>
+                        {busiest.name}
+                      </StatDetail>
+                    ) : undefined
+                  }
+                  chart={<ValueBars values={bySessions.map((a) => a.sessions)} />}
+                  footer={
+                    sessions > 0 ? (
+                      <>
+                        <span className="tabular-nums">{fmtCount(pageViews)} page views</span>
+                        <span className="tabular-nums">{fmtCount(errors)} errors</span>
+                      </>
+                    ) : (
+                      <span>No sessions in range</span>
+                    )
+                  }
+                />
+              );
+              return busiest ? linked(rumHref(busiest.id, "sessions"), card) : card;
+            })()}
+
+            {(() => {
+              const card = (
+                <StatCard
+                  className={worstErrors ? cards : undefined}
+                  icon={<TriangleAlert />}
+                  title="Sessions with an error"
+                  subtitle="share of sessions, per application"
+                  value={loading ? <ValueSkeleton /> : fmtPct(errorRate)}
+                  context={loading ? undefined : sessions > 0 ? `${fmtCount(withError)} of ${fmtCount(sessions)}` : "not reported"}
+                  badge={
+                    errorRate == null
+                      ? null
+                      : { status: overallTone, label: overallTone === "error" ? "high" : overallTone === "warn" ? "elevated" : "low" }
+                  }
+                  detail={
+                    worstErrors ? (
+                      <StatDetail label="Worst" aside={fmtPct(worstErrors.errorRate)}>
+                        {worstErrors.name}
+                      </StatDetail>
+                    ) : undefined
+                  }
+                  chart={<TickStrip items={shareStates} />}
+                  footer={
+                    reporting.length ? (
+                      <Legend
+                        items={[
+                          { status: "ok", label: "under 1%", value: shareStates.filter((x) => x === "ok").length },
+                          { status: "warn", label: "1–5%", value: shareStates.filter((x) => x === "warn").length },
+                          { status: "error", label: "over 5%", value: shareStates.filter((x) => x === "error").length },
+                        ]}
+                      />
+                    ) : (
+                      <span>No sessions in range</span>
+                    )
+                  }
+                />
+              );
+              return worstErrors ? linked(rumHref(worstErrors.id, "errors"), card) : card;
+            })()}
+
+            {(() => {
+              const card = (
+                <StatCard
+                  className={worstLcp ? cards : undefined}
+                  icon={<Gauge />}
+                  title="Slowest LCP (p75)"
+                  subtitle="LCP · INP · CLS across apps"
+                  value={loading ? <ValueSkeleton /> : worstLcp ? fmtVital("LCP", vital(worstLcp, "LCP")) : "—"}
+                  context={
+                    loading
+                      ? undefined
+                      : worstLcp
+                        ? `good ≤ ${fmtVital("LCP", VITAL_THRESHOLDS.LCP![0])}`
+                        : "not reported"
+                  }
+                  badge={worstLcp ? { status: lcpTone, label: vitalWord(lcpTone) } : null}
+                  detail={
+                    worstLcp ? (
+                      <StatDetail label="Worst" aside={`poor > ${fmtVital("LCP", VITAL_THRESHOLDS.LCP![1])}`}>
+                        {worstLcp.name}
+                      </StatDetail>
+                    ) : undefined
+                  }
+                  chart={<TickStrip items={vitalStates} />}
+                  footer={
+                    vitalStates.length ? (
+                      <Legend
+                        items={[
+                          { status: "ok", label: "good", value: vitalStates.filter((x) => x === "ok").length },
+                          { status: "warn", label: "needs work", value: vitalStates.filter((x) => x === "warn").length },
+                          { status: "error", label: "poor", value: vitalStates.filter((x) => x === "error").length },
+                        ]}
+                      />
+                    ) : (
+                      <span>No Web Vitals in range</span>
+                    )
+                  }
+                />
+              );
+              return worstLcp ? linked(rumHref(worstLcp.id, "pages"), card) : card;
+            })()}
+          </div>
 
           <FramePanel>
             <QueryState isLoading={q.isLoading} isError={false}>

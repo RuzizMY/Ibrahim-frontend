@@ -9,10 +9,10 @@
 // it honest at 100 clusters, and it is also why freshness is shown rather than
 // assumed: a stale cluster is called out instead of quietly averaged in.
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Boxes, Columns3, Loader2, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
+import { Boxes, Columns3, Cpu, Database, Layers, Loader2, Plus, RefreshCw, Search, Server, Trash2 } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
@@ -26,7 +26,20 @@ import {
   relTime,
   useWorkspaceSlug,
 } from "@/components/k8s/shared";
-import { Frame, KpiRow, KpiTile, Meta, Panel, Pill, confirmAction } from "@/components/ops";
+import {
+  Frame,
+  Legend,
+  Meta,
+  Panel,
+  Pill,
+  SegmentBar,
+  StatCard,
+  StatDetail,
+  TickStrip,
+  ValueBars,
+  confirmAction,
+  type Status,
+} from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -118,6 +131,271 @@ function FreshnessNotice({ fleet }: { fleet: FleetSummary }) {
   );
 }
 
+const CLUSTER_STATE: Record<Cluster["status"], Status> = {
+  connected: "ok",
+  degraded: "warn",
+  error: "error",
+  unknown: "neutral",
+};
+
+/**
+ * The fleet in five cards — clusters, machines, pods, capacity and the resource
+ * cache — each naming the one cluster worth opening. Every figure is the fleet
+ * summary or a cluster's cached health snapshot; nothing here contacts a cluster.
+ */
+function FleetCards({ summary, items }: { summary: FleetSummary | undefined; items: Cluster[] }) {
+  const loading = !summary;
+  const pending = loading ? "loading…" : undefined;
+  const open = (c: Cluster | undefined, text: ReactNode, aside?: ReactNode) =>
+    c ? (
+      <StatDetail label={text} aside={aside}>
+        <Link href={`/kubernetes/clusters/${c.id}`} className="hover:text-primary">
+          {c.name}
+        </Link>
+      </StatDetail>
+    ) : undefined;
+
+  // clusters
+  const clusterTicks = items.map((c) => CLUSTER_STATE[c.status]);
+  const worstCluster =
+    items.find((c) => c.status === "error") ??
+    items.find((c) => c.status === "degraded") ??
+    items.find((c) => summary?.clusters.stale.some((s) => s.id === c.id));
+  const clusterBadge: { status: Status; label: string } | null = !summary
+    ? null
+    : summary.clusters.error > 0
+      ? { status: "error", label: `${summary.clusters.error} in error` }
+      : summary.clusters.degraded > 0
+        ? { status: "warn", label: `${summary.clusters.degraded} degraded` }
+        : summary.clusters.total > 0
+          ? { status: "ok", label: "all healthy" }
+          : null;
+
+  // nodes — the cluster with the most machines not ready
+  const nodeWorst = items
+    .filter((c) => (c.health?.nodeNotReady ?? 0) > 0)
+    .sort((a, b) => (b.health?.nodeNotReady ?? 0) - (a.health?.nodeNotReady ?? 0))[0];
+  const nodeTicks: Status[] = summary
+    ? [
+        ...Array.from({ length: summary.nodes.ready }, () => "ok" as Status),
+        ...Array.from({ length: summary.nodes.notReady }, () => "error" as Status),
+      ]
+    : [];
+
+  // pods — the cluster with the most failed, then pending
+  const podWorst = items
+    .filter((c) => (c.health?.podFailed ?? 0) + (c.health?.podPending ?? 0) > 0)
+    .sort(
+      (a, b) =>
+        (b.health?.podFailed ?? 0) - (a.health?.podFailed ?? 0) ||
+        (b.health?.podPending ?? 0) - (a.health?.podPending ?? 0),
+    )[0];
+  const podOther = summary
+    ? Math.max(0, summary.pods.total - summary.pods.running - summary.pods.pending - summary.pods.failed)
+    : 0;
+
+  // capacity — cores per cluster, biggest first; neutral bars, it is size not state
+  const bySize = items
+    .filter((c) => c.health?.capacity.cpuCores != null)
+    .sort((a, b) => (b.health!.capacity.cpuCores ?? 0) - (a.health!.capacity.cpuCores ?? 0));
+  const largest = bySize[0];
+
+  // cache
+  const kinds = summary?.cache.kinds ?? [];
+  const biggestKind = [...kinds].sort((a, b) => b.objects - a.objects)[0];
+  const stale = summary?.clusters.stale.length ?? 0;
+
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-5">
+      <StatCard
+        icon={<Boxes />}
+        title="Clusters"
+        subtitle="at the last probe"
+        value={summary ? String(summary.clusters.connected) : String(items.length)}
+        context={summary ? `of ${summary.clusters.total} healthy` : pending}
+        badge={clusterBadge}
+        detail={
+          worstCluster
+            ? open(
+                worstCluster,
+                worstCluster.status === "error" ? "Error" : worstCluster.status === "degraded" ? "Degraded" : "Stale",
+                worstCluster.lastSeenAt ? `${relTime(worstCluster.lastSeenAt)} ago` : "never seen",
+              )
+            : undefined
+        }
+        chart={<TickStrip items={clusterTicks} />}
+        footer={
+          summary ? (
+            <Legend
+              keepZero
+              items={[
+                { status: "ok", label: "healthy", value: summary.clusters.connected },
+                { status: "warn", label: "degraded", value: summary.clusters.degraded },
+                { status: "error", label: "error", value: summary.clusters.error },
+                { status: "neutral", label: "not probed", value: summary.clusters.unknown },
+              ]}
+            />
+          ) : (
+            <span>Reading the fleet…</span>
+          )
+        }
+      />
+
+      <StatCard
+        icon={<Server />}
+        title="Nodes"
+        subtitle="machines across every cluster"
+        value={summary ? String(summary.nodes.ready) : "—"}
+        context={summary ? `of ${summary.nodes.total} ready` : pending}
+        badge={
+          !summary || summary.nodes.total === 0
+            ? null
+            : summary.nodes.notReady > 0
+              ? { status: "warn", label: `${summary.nodes.notReady} not ready` }
+              : { status: "ok", label: "all ready" }
+        }
+        detail={open(nodeWorst, "Most not ready", nodeWorst ? `${nodeWorst.health!.nodeNotReady} of ${nodeWorst.health!.nodeCount}` : undefined)}
+        chart={<TickStrip items={nodeTicks} />}
+        footer={
+          summary ? (
+            <Legend
+              keepZero
+              items={[
+                { status: "ok", label: "ready", value: summary.nodes.ready },
+                { status: "error", label: "not ready", value: summary.nodes.notReady },
+              ]}
+            />
+          ) : (
+            <span>Reading the fleet…</span>
+          )
+        }
+      />
+
+      <StatCard
+        icon={<Layers />}
+        title="Pods"
+        subtitle={summary ? `${summary.namespaces} namespaces` : "across every cluster"}
+        value={summary ? String(summary.pods.running) : "—"}
+        context={summary ? `of ${summary.pods.total} running` : pending}
+        badge={
+          !summary || summary.pods.total === 0
+            ? null
+            : summary.pods.failed > 0
+              ? { status: "error", label: `${summary.pods.failed} failed` }
+              : summary.pods.pending > 0
+                ? { status: "warn", label: `${summary.pods.pending} pending` }
+                : { status: "ok", label: "all running" }
+        }
+        detail={open(
+          podWorst,
+          (podWorst?.health?.podFailed ?? 0) > 0 ? "Most failed" : "Most pending",
+          podWorst
+            ? (podWorst.health!.podFailed ?? 0) > 0
+              ? `${podWorst.health!.podFailed} failed`
+              : `${podWorst.health!.podPending} pending`
+            : undefined,
+        )}
+        chart={
+          <SegmentBar
+            parts={
+              summary
+                ? [
+                    { status: "ok", value: summary.pods.running },
+                    { status: "warn", value: summary.pods.pending },
+                    { status: "error", value: summary.pods.failed },
+                    { status: "neutral", value: podOther },
+                  ]
+                : []
+            }
+          />
+        }
+        footer={
+          summary ? (
+            <Legend
+              keepZero
+              items={[
+                { status: "ok", label: "running", value: summary.pods.running },
+                { status: "warn", label: "pending", value: summary.pods.pending },
+                { status: "error", label: "failed", value: summary.pods.failed },
+                { status: "neutral", label: "finished", value: podOther },
+              ]}
+            />
+          ) : (
+            <span>Reading the fleet…</span>
+          )
+        }
+      />
+
+      <StatCard
+        icon={<Cpu />}
+        title="Capacity"
+        subtitle="CPU and memory, fleet-wide"
+        value={summary && summary.capacity.cpuCores > 0 ? String(Math.round(summary.capacity.cpuCores)) : "—"}
+        context={
+          summary
+            ? summary.capacity.cpuCores > 0
+              ? `cores · ${Math.round(summary.capacity.cpuAllocatableCores)} allocatable`
+              : "not reported"
+            : pending
+        }
+        detail={open(
+          largest,
+          "Largest",
+          largest ? `${Math.round(largest.health!.capacity.cpuCores ?? 0)} cores` : undefined,
+        )}
+        chart={<ValueBars values={bySize.map((c) => c.health!.capacity.cpuCores ?? null)} />}
+        footer={
+          summary ? (
+            <>
+              <span className="tabular-nums">{formatBytes(summary.capacity.memoryBytes)} memory</span>
+              <span className="tabular-nums">{formatBytes(summary.capacity.memoryAllocatableBytes)} allocatable</span>
+            </>
+          ) : (
+            <span>Reading the fleet…</span>
+          )
+        }
+      />
+
+      <StatCard
+        icon={<Database />}
+        title="Indexed objects"
+        subtitle="the resource cache search reads"
+        value={summary ? summary.cache.objects.toLocaleString() : "—"}
+        context={summary ? `in ${kinds.length} kind${kinds.length === 1 ? "" : "s"}` : pending}
+        badge={
+          !summary
+            ? null
+            : !summary.cache.newestSeenAt
+              ? { status: "neutral", label: "never synced" }
+              : stale > 0
+                ? { status: "warn", label: `${stale} stale` }
+                : { status: "ok", label: "fresh" }
+        }
+        detail={
+          biggestKind ? (
+            <StatDetail label="Most" aside={`${biggestKind.objects.toLocaleString()} in ${biggestKind.clusters} cluster${biggestKind.clusters === 1 ? "" : "s"}`}>
+              {biggestKind.kind}
+            </StatDetail>
+          ) : undefined
+        }
+        chart={<ValueBars values={[...kinds].sort((a, b) => b.objects - a.objects).map((k) => k.objects)} />}
+        footer={
+          summary?.cache.newestSeenAt ? (
+            <>
+              <span className="tabular-nums">synced {relTime(summary.cache.newestSeenAt)} ago</span>
+              {summary.cache.oldestSeenAt && (
+                <span className="tabular-nums">oldest {relTime(summary.cache.oldestSeenAt)} ago</span>
+              )}
+            </>
+          ) : (
+            <span>{summary ? "Never synced" : "Reading the fleet…"}</span>
+          )
+        }
+      />
+    </div>
+  );
+}
+
 export default function KubernetesInfrastructurePage() {
   const router = useRouter();
   const workspaceSlug = useWorkspaceSlug();
@@ -183,16 +461,6 @@ export default function KubernetesInfrastructurePage() {
     }
   };
 
-  const clusterStatus = summary
-    ? summary.clusters.error > 0
-      ? "error"
-      : summary.clusters.degraded > 0
-        ? "warn"
-        : "ok"
-    : "neutral";
-  const nodeStatus = summary ? (summary.nodes.notReady > 0 ? "warn" : "ok") : "neutral";
-  const podStatus = summary ? (summary.pods.failed > 0 ? "error" : summary.pods.pending > 0 ? "warn" : "ok") : "neutral";
-
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
@@ -225,41 +493,7 @@ export default function KubernetesInfrastructurePage() {
         </div>
       </div>
 
-      <KpiRow className="lg:grid-cols-5">
-        <KpiTile
-          label="Clusters"
-          status={clusterStatus}
-          value={summary?.clusters.total ?? items.length}
-          hint={
-            summary
-              ? `${summary.clusters.connected} healthy · ${summary.clusters.degraded} degraded · ${summary.clusters.error} error`
-              : undefined
-          }
-        />
-        <KpiTile
-          label="Nodes"
-          status={nodeStatus}
-          value={summary?.nodes.total ?? 0}
-          hint={summary ? `${summary.nodes.ready} ready · ${summary.nodes.notReady} not ready` : undefined}
-        />
-        <KpiTile
-          label="Pods"
-          status={podStatus}
-          value={summary?.pods.total ?? 0}
-          hint={summary ? `${summary.pods.pending} pending · ${summary.pods.failed} failed` : undefined}
-        />
-        <KpiTile
-          label="Capacity"
-          value={Math.round(summary?.capacity.cpuCores ?? 0)}
-          unit="cores"
-          hint={formatBytes(summary?.capacity.memoryBytes)}
-        />
-        <KpiTile
-          label="Indexed objects"
-          value={summary?.cache.objects ?? 0}
-          hint={summary?.cache.newestSeenAt ? `synced ${relTime(summary.cache.newestSeenAt)} ago` : "never synced"}
-        />
-      </KpiRow>
+      <FleetCards summary={summary} items={items} />
 
       {summary && <FreshnessNotice fleet={summary} />}
 

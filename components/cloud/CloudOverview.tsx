@@ -10,21 +10,37 @@
 import { useState } from "react";
 import {
   ArrowRight,
+  BadgePercent,
   Check,
   ChevronDown,
   ChevronRight,
   Cloud,
+  DatabaseZap,
   EyeOff,
   Loader2,
   RefreshCw,
   RotateCcw,
+  TriangleAlert,
   UserPlus,
+  Wallet,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { QueryState } from "@/components/api/QueryState";
-import { FilterChips, Frame, KpiRow, KpiTile, Meta, StatusDot, StatusPill, type Status } from "@/components/ops";
+import {
+  FilterChips,
+  Frame,
+  Legend,
+  Meta,
+  SegmentBar,
+  StatCard,
+  StatDetail,
+  StatusDot,
+  StatusPill,
+  TickStrip,
+  type Status,
+} from "@/components/ops";
 import { CLOUD_PROVIDERS, fmtMoney } from "@/components/cloud/shared";
 import { useCloudOverview, useRefreshCloudOverview, useSetCloudReview } from "@/hooks/api/useCloud";
 import { useMembers } from "@/hooks/api/useWorkspaces";
@@ -77,6 +93,9 @@ const AREA_ACTION: Record<CloudFindingArea, string> = {
 
 const severityTone = (s: CloudOverviewFinding["severity"]): Status =>
   s === "error" ? "error" : s === "warn" ? "warn" : "info";
+
+/** a budget used past 100% is over, past 80% is close */
+const budgetTone = (used: number): Status => (used >= 1 ? "error" : used >= 0.8 ? "warn" : "ok");
 
 const providerLabel = (p: string) => CLOUD_PROVIDERS.find((x) => x.key === p)?.label ?? p;
 
@@ -156,6 +175,26 @@ export function CloudOverview({
   const active: AreaChip = chips.some((c) => c.value === chip) ? chip : "all";
   const visible = active === "all" ? findings : findings.filter((f) => CHIP_OF[f.area] === active);
 
+  // card evidence — the one item worth opening behind each number
+  const worstFinding = findings.find((f) => f.severity === "error") ?? findings.find((f) => f.severity === "warn") ?? null;
+  const optimisation = findings.filter((f) => f.area === "optimisation");
+  const largestSaving = [...priced].sort((a, b) => (b.estimatedMonthlySaving ?? 0) - (a.estimatedMonthlySaving ?? 0))[0] ?? null;
+  // budgets only in the spend card's own currency — never compared across currencies
+  const tightestBudget =
+    (data?.accounts ?? [])
+      .flatMap((a) => a.cost.budgets)
+      .filter((b) => b.limit > 0 && b.currency === primarySpend?.currency)
+      .sort((a, b) => b.actual / b.limit - a.actual / a.limit)[0] ?? null;
+  const spendUnreadable = (data?.accounts ?? []).filter((a) => a.cost.state === "error").length;
+  const dataFindings = chipCounts.data ?? 0;
+  const accountTones: Status[] = (data?.accounts ?? []).map((a) =>
+    a.inventory.state === "error" ? "error" : a.cost.state === "error" || a.gaps.length > 0 ? "warn" : "ok",
+  );
+  const worstAccount =
+    (data?.accounts ?? []).find((a) => a.inventory.state === "error") ??
+    [...(data?.accounts ?? [])].filter((a) => a.gaps.length > 0).sort((a, b) => b.gaps.length - a.gaps.length)[0] ??
+    null;
+
   return (
     <QueryState
       isLoading={q.isLoading}
@@ -206,45 +245,176 @@ export function CloudOverview({
             </div>
           </div>
 
-          <KpiRow className="md:grid-cols-3">
-            <KpiTile
-              label="Needs attention"
-              status={failing > 0 ? "error" : attention.length > 0 ? "warn" : "ok"}
+          <div className="grid gap-3 sm:grid-cols-2 @5xl:grid-cols-4">
+            <StatCard
+              icon={<TriangleAlert />}
+              title="Needs attention"
+              subtitle="reliability, cost and access"
               value={attention.length}
-              hint={
-                attention.length === 0
-                  ? "nothing flagged"
-                  : `${failing} failing · ${attention.length - failing} to review`
+              context={`of ${findings.length} finding${findings.length === 1 ? "" : "s"}`}
+              badge={
+                failing > 0
+                  ? { status: "error", label: `${failing} failing` }
+                  : attention.length > 0
+                    ? { status: "warn", label: `${attention.length} to review` }
+                    : { status: "ok", label: "nothing flagged" }
+              }
+              detail={
+                worstFinding ? (
+                  <StatDetail label="Worst" aside={worstFinding.accountName}>
+                    {worstFinding.title}
+                  </StatDetail>
+                ) : undefined
+              }
+              chart={<TickStrip items={findings.map((f) => severityTone(f.severity))} />}
+              footer={
+                <Legend
+                  keepZero
+                  items={[
+                    { status: "error", label: "failing", value: failing },
+                    { status: "warn", label: "to review", value: attention.length - failing },
+                    { status: "info", label: "for information", value: findings.length - attention.length },
+                  ]}
+                />
               }
             />
-            <KpiTile
-              label="Spend this month"
-              status={data.counts.cost > 0 ? "warn" : undefined}
+            <StatCard
+              icon={<Wallet />}
+              title="Spend this month"
+              subtitle={primarySpend ? `${primarySpend.accounts} account${primarySpend.accounts === 1 ? "" : "s"} in ${primarySpend.currency}` : "provider billing"}
               value={primarySpend ? fmtMoney(primarySpend.total, primarySpend.currency) : "—"}
-              hint={
+              context={
                 !primarySpend
                   ? "spend could not be read"
-                  : [
-                      primarySpend.forecast != null
-                        ? `forecast ${fmtMoney(primarySpend.forecast, primarySpend.currency)}`
-                        : "no provider forecast",
-                      ...otherCurrencies.map((s) => `+ ${fmtMoney(s.total, s.currency)}`),
-                    ].join(" · ")
+                  : primarySpend.forecast != null
+                    ? `forecast ${fmtMoney(primarySpend.forecast, primarySpend.currency)}`
+                    : "no provider forecast"
+              }
+              badge={
+                data.counts.cost > 0
+                  ? { status: "warn", label: `${data.counts.cost} cost finding${data.counts.cost === 1 ? "" : "s"}` }
+                  : null
+              }
+              detail={
+                tightestBudget ? (
+                  <StatDetail
+                    label="Budget"
+                    aside={`${Math.round((tightestBudget.actual / tightestBudget.limit) * 100)}% of ${fmtMoney(tightestBudget.limit, tightestBudget.currency)}`}
+                  >
+                    {tightestBudget.name}
+                  </StatDetail>
+                ) : undefined
+              }
+              chart={
+                tightestBudget ? (
+                  <SegmentBar
+                    parts={[
+                      { status: budgetTone(tightestBudget.actual / tightestBudget.limit), value: tightestBudget.actual },
+                      { status: "neutral", value: Math.max(0, tightestBudget.limit - tightestBudget.actual) },
+                    ]}
+                  />
+                ) : undefined
+              }
+              onClick={() => onNavigate("costs")}
+              footer={
+                <>
+                  {otherCurrencies.map((sp) => (
+                    <span key={sp.currency} className="tabular-nums">
+                      + {fmtMoney(sp.total, sp.currency)}
+                    </span>
+                  ))}
+                  {spendUnreadable > 0 ? (
+                    <span className="text-error">
+                      {spendUnreadable} account{spendUnreadable === 1 ? "" : "s"} missing, not zero
+                    </span>
+                  ) : otherCurrencies.length === 0 ? (
+                    <span>{tightestBudget ? "budget used so far" : "No budget set"}</span>
+                  ) : null}
+                </>
               }
             />
-            <KpiTile
-              label="Possible savings"
-              status={priced.length > 0 ? "ok" : undefined}
+            <StatCard
+              icon={<BadgePercent />}
+              title="Possible savings"
+              subtitle="priced by the provider"
               value={priced.length > 0 && savingCurrency ? `${fmtMoney(pricedTotal, savingCurrency)}/mo` : "—"}
-              hint={
+              context={priced.length === 0 && leads > 0 ? "not priced" : undefined}
+              badge={
                 priced.length > 0
-                  ? `${priced.length} priced by the provider`
+                  ? { status: "ok", label: `${priced.length} priced` }
                   : leads > 0
-                    ? `${leads} lead${leads === 1 ? "" : "s"}, not priced`
-                    : "nothing flagged"
+                    ? { status: "neutral", label: `${leads} lead${leads === 1 ? "" : "s"}` }
+                    : null
               }
+              detail={
+                largestSaving && largestSaving.currency ? (
+                  <StatDetail
+                    label="Largest"
+                    aside={`${fmtMoney(largestSaving.estimatedMonthlySaving ?? 0, largestSaving.currency)}/mo`}
+                  >
+                    {largestSaving.title}
+                  </StatDetail>
+                ) : leads === 0 ? (
+                  <StatDetail label="Leads">nothing flagged</StatDetail>
+                ) : undefined
+              }
+              chart={<TickStrip items={optimisation.map((f) => (f.estimatedMonthlySaving != null ? "ok" : "neutral"))} />}
+              footer={
+                <Legend
+                  keepZero
+                  items={[
+                    { status: "ok", label: "priced", value: priced.length },
+                    { status: "neutral", label: "not priced", value: leads - priced.length },
+                  ]}
+                />
+              }
+              onClick={leads > 0 ? () => onChipChange(active === "optimisation" ? "all" : "optimisation") : undefined}
+              pressed={active === "optimisation"}
             />
-          </KpiRow>
+            <StatCard
+              icon={<DatabaseZap />}
+              title="Data freshness"
+              subtitle={`${data.accounts.length} account${data.accounts.length === 1 ? "" : "s"} · ${
+                shown === unfiltered ? `${shown} resources` : `${shown} of ${unfiltered} resources`
+              }`}
+              value={oldestRead ? relativeTime(oldestRead) : "—"}
+              context={oldestRead ? "oldest read" : "not read yet"}
+              badge={
+                unreadable > 0
+                  ? { status: "error", label: `${unreadable} unreadable` }
+                  : dataFindings > 0
+                    ? { status: "warn", label: `${dataFindings} to check` }
+                    : { status: "ok", label: "current" }
+              }
+              detail={
+                worstAccount ? (
+                  <StatDetail
+                    label={worstAccount.inventory.state === "error" ? "Unreadable" : "Gaps"}
+                    aside={
+                      worstAccount.inventory.state === "error"
+                        ? providerLabel(worstAccount.provider)
+                        : `${worstAccount.gaps.length} not available`
+                    }
+                  >
+                    {worstAccount.name}
+                  </StatDetail>
+                ) : undefined
+              }
+              chart={<TickStrip items={accountTones} />}
+              footer={
+                <Legend
+                  keepZero
+                  items={[
+                    { status: "ok", label: "fully read", value: accountTones.filter((t) => t === "ok").length },
+                    { status: "warn", label: "partly read", value: accountTones.filter((t) => t === "warn").length },
+                    { status: "error", label: "unreadable", value: unreadable },
+                  ]}
+                />
+              }
+              onClick={dataFindings > 0 ? () => onChipChange(active === "data" ? "all" : "data") : undefined}
+              pressed={active === "data"}
+            />
+          </div>
 
           <Frame
             crumbs={["What needs attention"]}

@@ -94,12 +94,14 @@ const GROUPS: EntityNavGroup[] = [
     label: "Settings",
     icon: Settings,
     pages: [
+      // first: the app's name, description, build, run and danger zone live here —
+      // "Build & repo" hid the name from anyone looking to rename the app
+      { segment: "settings", label: "General", icon: SlidersHorizontal },
       { segment: "domains", label: "Domains", icon: Globe },
       { segment: "environment", label: "Environments", icon: Variable },
       { segment: "scaling", label: "Scaling & storage", icon: Scaling },
       { segment: "relations", label: "Relationships", icon: ListTree },
       { segment: "rum/install", label: "RUM setup", icon: KeyRound },
-      { segment: "settings", label: "Build & repo", icon: SlidersHorizontal },
     ],
   },
   // docs/ANALYTICS.md R2 — real-user monitoring. The overview has a segment of its own

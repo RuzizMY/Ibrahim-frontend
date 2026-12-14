@@ -22,8 +22,25 @@ import {
   Settings2,
   Trash2,
   History,
+  CircleCheck,
+  Timer,
 } from "lucide-react";
-import { Frame, KpiRow, KpiTile, Meta, Pill, StatusPill, statusTone, type Status, confirmAction } from "@/components/ops";
+import {
+  DayBars,
+  Frame,
+  Legend,
+  Meta,
+  Pill,
+  StatCard,
+  StatDetail,
+  StatusPill,
+  TickStrip,
+  TrendLine,
+  statusTone,
+  type Status,
+  confirmAction,
+} from "@/components/ops";
+import { relativeTime } from "@/lib/infra-format";
 import { PoolsPanel } from "@/components/workflow/PoolsPanel";
 import {
   useWorkflows,
@@ -59,6 +76,10 @@ const STRIP_FILL: Record<Status, string> = {
   deploy: "bg-deploy animate-pulse",
   neutral: "bg-fg-subtle/40",
 };
+
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+const TONE_RANK: Record<Status, number> = { error: 0, warn: 1, deploy: 2, info: 3, neutral: 4, ok: 5 };
 
 type RunInputRow = {
   key: string;
@@ -172,6 +193,8 @@ export default function WorkflowsPage() {
   const runsQ = useAllWorkflowRuns({ limit: 50 });
   const runs = runsQ.data?.items ?? [];
 
+  const [now] = useState(() => Date.now());
+
   const deleteM = useDeleteWorkflow();
   const setEnabledM = useSetWorkflowEnabled();
   const runM = useRunWorkflow();
@@ -260,8 +283,56 @@ export default function WorkflowsPage() {
   const workspace = useAuthStore((st) => st.workspaces.find((w) => w.id === st.activeWorkspaceId) ?? null);
   const ws = workspace?.slug ?? "workspace";
 
+  // ── the evidence behind the header cards: the run feed + the per-workflow strips this page already loads
+  const lastRunOf = (wf: WorkflowType) => strips.data?.items?.[wf.id]?.[0];
+  const workflowTones = workflows
+    .map((wf): Status => {
+      const last = lastRunOf(wf);
+      if (wf.status !== "active" && !(last && (last.status === "running" || last.status === "queued"))) return "neutral";
+      if (!last) return "neutral";
+      const t = taskTone(last.status);
+      return t === "info" ? "deploy" : t === "warn" ? "neutral" : t;
+    })
+    .sort((a, b) => TONE_RANK[a] - TONE_RANK[b]);
+  const wCount = (st: Status) => workflowTones.filter((t) => t === st).length;
+  const failingWorkflows = workflows
+    .map((wf) => ({ wf, last: lastRunOf(wf) }))
+    .filter((x) => x.last && taskTone(x.last.status) === "error")
+    .map((x) => ({ wf: x.wf, lastAt: x.last!.createdAt }))
+    .sort((a, b) => Date.parse(b.lastAt) - Date.parse(a.lastAt));
+  const recent = runs.filter((r) => Date.parse(r.createdAt) >= now - DAY_MS);
+  const runsCapped = runs.length > 0 && recent.length === runs.length && runs.length >= 50;
+  const rCount = (st: Status) => recent.filter((r) => taskTone(r.status) === st).length;
+  const allCount = (st: Status) => runs.filter((r) => taskTone(r.status) === st).length;
+  const hourBars = Array.from({ length: 24 }, (_, i) => {
+    const start = now - (24 - i) * HOUR_MS;
+    const inHour = recent.filter((r) => {
+      const ts = Date.parse(r.createdAt);
+      return ts >= start && ts < start + HOUR_MS;
+    });
+    const n = (st: Status) => inHour.filter((r) => taskTone(r.status) === st).length;
+    return {
+      label: i === 0 ? "24h ago" : i === 23 ? "now" : "",
+      parts: [
+        { status: "error" as Status, value: n("error") },
+        { status: "warn" as Status, value: n("warn") },
+        { status: "deploy" as Status, value: n("deploy") + n("info") },
+        { status: "ok" as Status, value: n("ok") },
+      ],
+    };
+  });
+  const latestRun = runs[0];
+  const lastFailed = runs.find((r) => taskTone(r.status) === "error");
+  const finished = [...runs].reverse().filter((r) => r.durationMs != null && r.status !== "running" && r.status !== "queued");
+  const durations = finished.map((r) => r.durationMs as number);
+  const slowestRun = finished.reduce<(typeof runs)[number] | null>(
+    (b, r) => (!b || (r.durationMs ?? 0) > (b.durationMs ?? 0) ? r : b),
+    null,
+  );
+  const slaBreached = recent.filter((r) => r.slaBreached).length;
+
   return (
-    <div className="flex h-full flex-1 flex-col space-y-4 overflow-y-auto p-3 sm:p-4">
+    <div className="@container flex h-full flex-1 flex-col space-y-4 overflow-y-auto p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Workflows</h1>
@@ -276,28 +347,139 @@ export default function WorkflowsPage() {
       </div>
 
       {/* Real numbers — these were hardcoded before W0. */}
-      <KpiRow>
-        <KpiTile
-          label="Active workflows"
-          status={m ? (m.activeWorkflows > 0 ? "ok" : "neutral") : undefined}
+      <div className="grid gap-3 sm:grid-cols-2 @5xl:grid-cols-4">
+        <StatCard
+          icon={<Workflow />}
+          title="Active workflows"
+          subtitle="running on their triggers"
           value={m?.activeWorkflows ?? "—"}
-          hint={`of ${m?.workflows ?? 0} total`}
+          context={m ? `of ${m.workflows} total` : undefined}
+          badge={
+            !m || m.workflows === 0
+              ? null
+              : failingWorkflows.length > 0
+                ? { status: "error", label: `${failingWorkflows.length} last run failed` }
+                : m.activeWorkflows === m.workflows
+                  ? { status: "ok", label: "all active" }
+                  : { status: "neutral", label: `${m.workflows - m.activeWorkflows} paused` }
+          }
+          detail={
+            failingWorkflows[0] ? (
+              <StatDetail label="Failing" aside={relativeTime(failingWorkflows[0].lastAt)}>
+                {failingWorkflows[0].wf.name}
+              </StatDetail>
+            ) : undefined
+          }
+          chart={<TickStrip items={workflowTones} />}
+          footer={
+            workflows.length ? (
+              <Legend
+                keepZero
+                items={[
+                  { status: "ok", label: "last run passed", value: wCount("ok") },
+                  { status: "error", label: "last run failed", value: wCount("error") },
+                  { status: "deploy", label: "running", value: wCount("deploy") },
+                  { status: "neutral", label: "paused or idle", value: wCount("neutral") },
+                ]}
+              />
+            ) : (
+              <span>No workflows yet</span>
+            )
+          }
+          onClick={() => setTab("workflows")}
         />
-        <KpiTile
-          label="Runs (24h)"
-          status={m && m.runningCount > 0 ? "deploy" : undefined}
+
+        <StatCard
+          icon={<History />}
+          title="Runs"
+          subtitle="last 24 hours"
           value={m?.runs24h ?? "—"}
-          hint={`${m?.runningCount ?? 0} in flight`}
+          context={m ? `${m.runningCount} in flight` : undefined}
+          badge={m && m.runningCount > 0 ? { status: "deploy", label: `${m.runningCount} running` } : null}
+          detail={
+            latestRun ? (
+              <StatDetail label="Latest" aside={relativeTime(latestRun.createdAt)}>
+                {latestRun.workflowName ?? latestRun.workflowId}
+                <span className="text-muted-foreground"> · {statusWord(latestRun.status)}</span>
+              </StatDetail>
+            ) : undefined
+          }
+          chart={<DayBars days={hourBars} />}
+          footer={
+            <>
+              <Legend
+                keepZero
+                items={[
+                  { status: "ok", label: "succeeded", value: rCount("ok") },
+                  { status: "error", label: "failed", value: rCount("error") },
+                  { status: "deploy", label: "in flight", value: rCount("deploy") + rCount("info") },
+                  { status: "warn", label: "canceled", value: rCount("warn") },
+                ]}
+              />
+              {runsCapped && <span className="ml-auto">newest {recent.length} runs</span>}
+            </>
+          }
+          onClick={() => setTab("runs")}
         />
-        <KpiTile
-          label="Success rate (24h)"
-          status={m ? (m.successRate < 0.9 ? "warn" : "ok") : undefined}
-          value={successRate}
-          unit={m ? "%" : undefined}
-          hint={`${m?.errorCount ?? 0} failed`}
+
+        <StatCard
+          icon={<CircleCheck />}
+          title="Success rate"
+          subtitle="last 24 hours"
+          value={m ? `${successRate}%` : "—"}
+          context={m ? `${m.errorCount} failed` : undefined}
+          badge={m && m.runs24h > 0 ? (m.successRate < 0.9 ? { status: "warn", label: "below 90%" } : { status: "ok", label: "healthy" }) : null}
+          detail={
+            lastFailed ? (
+              <StatDetail label="Last failure" aside={relativeTime(lastFailed.createdAt)}>
+                {lastFailed.workflowName ?? lastFailed.workflowId}
+              </StatDetail>
+            ) : undefined
+          }
+          chart={<TickStrip items={[...runs].reverse().map((r) => taskTone(r.status))} />}
+          footer={
+            runs.length ? (
+              <>
+                <Legend
+                  keepZero
+                  items={[
+                    { status: "error", label: "failed", value: allCount("error") },
+                    { status: "ok", label: "succeeded", value: allCount("ok") },
+                    { status: "warn", label: "canceled", value: allCount("warn") },
+                  ]}
+                />
+                <span className="ml-auto">last {runs.length} runs</span>
+              </>
+            ) : (
+              <span>No runs yet</span>
+            )
+          }
         />
-        <KpiTile label="Avg duration" value={formatDuration(m?.avgDurationMs)} hint="per run, last 24h" />
-      </KpiRow>
+
+        <StatCard
+          icon={<Timer />}
+          title="Avg duration"
+          subtitle="per run, last 24h"
+          value={formatDuration(m?.avgDurationMs)}
+          context={slaBreached > 0 ? undefined : m ? "per run" : undefined}
+          badge={slaBreached > 0 ? { status: "warn", label: `${slaBreached} over SLA` } : null}
+          detail={
+            slowestRun ? (
+              <StatDetail label="Slowest" aside={formatDuration(slowestRun.durationMs)}>
+                {slowestRun.workflowName ?? slowestRun.workflowId}
+              </StatDetail>
+            ) : undefined
+          }
+          chart={<TrendLine values={durations} />}
+          footer={
+            durations.length ? (
+              <span className="tabular-nums">across the last {durations.length} finished runs</span>
+            ) : (
+              <span>No finished runs yet</span>
+            )
+          }
+        />
+      </div>
 
       <Tabs value={tab} onValueChange={(v) => setTab(v ?? "workflows")} className="min-h-0 flex-1">
         <TabsList>

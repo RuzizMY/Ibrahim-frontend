@@ -4,11 +4,11 @@
 // wizard (components/telemetry/AddDataWizard.tsx).
 // Cloud spend lives at /cost; Kubernetes lives at /kubernetes.
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { TeamFilter } from "@/components/teams/TeamFilter";
 import Link from "next/link";
-import { Cpu, HardDrive, LayoutGrid, List, MemoryStick, Plus, RefreshCw, Search, Server } from "lucide-react";
+import { Box, Cpu, Gauge, HardDrive, LayoutGrid, List, MemoryStick, Plus, RefreshCw, Search, Server, Unplug } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,17 +17,21 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 import { QueryState } from "@/components/api/QueryState";
 import {
+  DayBars,
   FilterChips,
   GlowCard,
-  KpiRow,
-  KpiTile,
+  Legend,
   Meta,
   Pill,
+  SegmentBar,
+  StatCard,
+  StatDetail,
   StatusDot,
   StatusGrid,
   StatusPill,
   type Status,
   type StatusCell,
+  TickStrip,
   ValueSkeleton,
 } from "@/components/ops";
 import { AgentUpdates } from "@/components/infra/AgentUpdates";
@@ -104,58 +108,19 @@ function NodesTab() {
     });
   }, [all, search, statusFilter, roleFilter]);
 
-  /** Fleet rollup for the KPI row — over every node, not the filtered view. */
   const stats = useMemo(() => {
     const by = (st: string) => all.filter((n) => n.status === st).length;
-    const running = all.reduce((n, x) => n + x.runningContainerCount, 0);
-    const total = all.reduce((n, x) => n + x.containerCount, 0);
-    const loads = all
-      .map((n) => (n.host?.loadAvg?.length && n.host.cpuCores ? n.host.loadAvg[0] / n.host.cpuCores : null))
-      .filter((v): v is number => v != null);
-    return {
-      online: by("online"),
-      degraded: by("degraded"),
-      upgrading: by("upgrading"),
-      offline: by("offline"),
-      running,
-      total,
-      hottest: loads.length ? Math.max(...loads) : null,
-      reporting: loads.length,
-    };
+    return { online: by("online"), degraded: by("degraded"), upgrading: by("upgrading"), offline: by("offline") };
   }, [all]);
 
   return (
     <div className="space-y-3">
-      <KpiRow>
-        <KpiTile
-          label="Online"
-          status={all.length === 0 ? "neutral" : stats.online === all.length ? "ok" : "warn"}
-          value={nodesQuery.isLoading ? <ValueSkeleton /> : stats.online}
-          unit={`/ ${all.length}`}
-          hint={`${stats.degraded} degraded · ${stats.upgrading} upgrading`}
-        />
-        <KpiTile
-          label="Offline"
-          status={stats.offline > 0 ? "error" : "ok"}
-          value={nodesQuery.isLoading ? <ValueSkeleton /> : stats.offline}
-          hint={stats.offline > 0 ? "not heartbeating" : "every node reporting"}
-        />
-        <KpiTile
-          label="Containers running"
-          status="neutral"
-          value={stats.running}
-          unit={stats.total > stats.running ? `/ ${stats.total}` : undefined}
-          hint="across the fleet"
-        />
-        <KpiTile
-          label="Hottest load / core"
-          status={
-            stats.hottest == null ? "neutral" : stats.hottest >= 1 ? "error" : stats.hottest >= 0.7 ? "warn" : "ok"
-          }
-          value={stats.hottest == null ? "—" : stats.hottest.toFixed(2)}
-          hint={`${stats.reporting} of ${all.length} reporting load`}
-        />
-      </KpiRow>
+      <FleetCards
+        nodes={all}
+        loading={nodesQuery.isLoading}
+        offlinePressed={statusFilter === "offline"}
+        onToggleOffline={() => setStatusFilter(statusFilter === "offline" ? "all" : "offline")}
+      />
 
       <div className="surface-highlight overflow-hidden rounded-lg border border-border bg-card">
         {/* toolbar — title + count left, actions right */}
@@ -273,6 +238,310 @@ function NodesTab() {
 
       <AddDataWizard open={addDataOpen} onOpenChange={setAddDataOpen} onCreateServer={() => setCreateOpen(true)} />
       <CreateServerWizard open={createOpen} onOpenChange={setCreateOpen} />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Fleet cards — the rollup over EVERY node, not the filtered view
+// ---------------------------------------------------------------------------
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const NODE_RANK: Record<Status, number> = { error: 0, warn: 1, deploy: 2, info: 3, neutral: 4, ok: 5 };
+
+/** load per core → tone; absent stays neutral ("not reported", never 0) */
+const loadTone = (v: number | null): Status => (v == null ? "neutral" : v >= 1 ? "error" : v >= 0.7 ? "warn" : "ok");
+
+function FleetCards({
+  nodes,
+  loading,
+  offlinePressed,
+  onToggleOffline,
+}: {
+  nodes: InfraNode[];
+  loading: boolean;
+  offlinePressed: boolean;
+  onToggleOffline: () => void;
+}) {
+  const [now] = useState(() => Date.now());
+  const total = nodes.length;
+  const by = (st: string) => nodes.filter((n) => n.status === st).length;
+  const online = by("online");
+  const degraded = by("degraded");
+  const upgrading = by("upgrading");
+  const offline = by("offline");
+  const other = total - online - degraded - upgrading - offline;
+  const skeleton = (v: ReactNode) => (loading ? <ValueSkeleton /> : v);
+
+  // servers — state per node, worst first
+  const nodeTones = nodes.map((n) => nodeStatus(n.status)).sort((a, b) => NODE_RANK[a] - NODE_RANK[b]);
+  const troubled =
+    nodes.find((n) => n.status !== "online" && n.status !== "offline" && n.status !== "upgrading") ??
+    nodes.find((n) => n.status === "upgrading") ??
+    null;
+  const newest = [...nodes].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];
+
+  // offline — the longest silent, and the day each went quiet this week
+  const quiet = nodes
+    .filter((n) => n.status === "offline")
+    .sort((a, b) => Date.parse(a.lastSeenAt ?? "") - Date.parse(b.lastSeenAt ?? ""));
+  const startOfToday = new Date(now).setHours(0, 0, 0, 0);
+  const weekStart = startOfToday - 6 * DAY_MS;
+  const quietDays = Array.from({ length: 7 }, (_, i) => {
+    const start = weekStart + i * DAY_MS;
+    const value = quiet.filter((n) => {
+      const ts = Date.parse(n.lastSeenAt ?? "");
+      return ts >= start && ts < start + DAY_MS;
+    }).length;
+    return {
+      label: i === 6 ? "Today" : new Date(start).toLocaleDateString(undefined, { weekday: "short" }),
+      parts: [{ status: "error" as Status, value }],
+    };
+  });
+  const quietBeforeWeek = quiet.filter((n) => !(Date.parse(n.lastSeenAt ?? "") >= weekStart)).length;
+
+  // containers — every container the fleet reported, an offline node's drawn as stale
+  const containerTones = nodes.flatMap((n) => containerCells(n, n.status === "offline").map((c) => c.status));
+  const running = nodes.reduce((n, x) => n + x.runningContainerCount, 0);
+  const containers = nodes.reduce((n, x) => n + x.containerCount, 0);
+  const cCount = (s: Status) => containerTones.filter((t) => t === s).length;
+  let worstContainer: { node: string; name: string; state: string; tone: Status } | null = null;
+  for (const n of nodes) {
+    if (n.status === "offline") continue;
+    for (const c of n.containerStates ?? []) {
+      const tone = containerTone(c.status, c.health);
+      if ((tone === "error" || tone === "warn") && (!worstContainer || NODE_RANK[tone] < NODE_RANK[worstContainer.tone]))
+        worstContainer = { node: n.name, name: c.name, state: c.health ?? c.status, tone };
+    }
+  }
+  const unhealthy = cCount("error");
+  const containerBadge =
+    containers === 0
+      ? null
+      : unhealthy > 0
+        ? { status: "error" as Status, label: `${unhealthy} unhealthy` }
+        : cCount("warn") > 0
+          ? { status: "warn" as Status, label: `${cCount("warn")} restarting` }
+          : running === containers
+            ? { status: "ok" as Status, label: "all running" }
+            : { status: "neutral" as Status, label: `${containers - running} stopped` };
+
+  // load per core — the one number that says "oversubscribed" rather than "busy"
+  const loads = nodes.map((n) => ({ node: n, load: loadPerCoreOf(n) }));
+  const reporting = loads.filter((l): l is { node: InfraNode; load: number } => l.load != null);
+  const hottest = reporting.reduce<{ node: InfraNode; load: number } | null>(
+    (best, l) => (!best || l.load > best.load ? l : best),
+    null,
+  );
+  const loadTones = loads.map((l) => loadTone(l.load)).sort((a, b) => NODE_RANK[a] - NODE_RANK[b]);
+  const lCount = (s: Status) => loadTones.filter((t) => t === s).length;
+  const hotTone = loadTone(hottest?.load ?? null);
+
+  // capacity — what the fleet adds up to, and how much of it is reachable right now
+  const sized = nodes.filter((n) => n.host?.cpuCores);
+  const cores = sized.reduce((n, x) => n + (x.host!.cpuCores ?? 0), 0);
+  const memGb = nodes.reduce((n, x) => n + (x.host?.memTotalMb ?? 0), 0) / 1024;
+  const diskGb = nodes.reduce((n, x) => n + (x.host?.diskTotalGb ?? 0), 0);
+  const coresIn = (pred: (n: InfraNode) => boolean) => sized.filter(pred).reduce((n, x) => n + (x.host!.cpuCores ?? 0), 0);
+  const coresOnline = coresIn((n) => n.status === "online");
+  const coresOffline = coresIn((n) => n.status === "offline");
+  const coresOther = cores - coresOnline - coresOffline;
+  const largest = [...sized].sort((a, b) => (b.host!.cpuCores ?? 0) - (a.host!.cpuCores ?? 0))[0];
+  const gbText = (g: number) => (g >= 10 ? `${Math.round(g)} GB` : `${g.toFixed(1)} GB`);
+
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-5">
+      <StatCard
+        icon={<Server />}
+        title="Online"
+        subtitle="servers heartbeating"
+        value={skeleton(online)}
+        context={`of ${total}`}
+        badge={
+          total === 0
+            ? null
+            : degraded + other > 0
+              ? { status: "warn", label: `${degraded + other} degraded` }
+              : upgrading > 0
+                ? { status: "deploy", label: `${upgrading} upgrading` }
+                : online === total
+                  ? { status: "ok", label: "all online" }
+                  : null
+        }
+        detail={
+          troubled ? (
+            <StatDetail label={troubled.status === "upgrading" ? "Upgrading" : "Worst"} aside={relativeTime(troubled.lastSeenAt)}>
+              {troubled.name}
+            </StatDetail>
+          ) : newest ? (
+            <StatDetail label="Newest" aside={`enrolled ${relativeTime(newest.createdAt)}`}>
+              {newest.name}
+            </StatDetail>
+          ) : undefined
+        }
+        chart={<TickStrip items={nodeTones} />}
+        footer={
+          total ? (
+            <Legend
+              keepZero
+              items={[
+                { status: "ok", label: "online", value: online },
+                { status: "warn", label: "degraded", value: degraded + other },
+                { status: "deploy", label: "upgrading", value: upgrading },
+                { status: "error", label: "offline", value: offline },
+              ]}
+            />
+          ) : (
+            <span>No servers enrolled</span>
+          )
+        }
+      />
+
+      <StatCard
+        icon={<Unplug />}
+        title="Offline"
+        subtitle="not heartbeating"
+        value={skeleton(offline)}
+        context={`of ${total}`}
+        badge={total === 0 ? null : offline > 0 ? { status: "error", label: "not heartbeating" } : { status: "ok", label: "every node reporting" }}
+        detail={
+          quiet[0] ? (
+            <StatDetail label="Silent longest" aside={`seen ${relativeTime(quiet[0].lastSeenAt)}`}>
+              {quiet[0].name}
+            </StatDetail>
+          ) : undefined
+        }
+        chart={<DayBars days={quietDays} />}
+        footer={
+          offline > 0 ? (
+            <>
+              <Legend
+                items={[
+                  { status: "error", label: "went quiet this week", value: offline - quietBeforeWeek },
+                  { status: "neutral", label: "quiet for longer", value: quietBeforeWeek },
+                ]}
+              />
+              <span className="ml-auto">{offlinePressed ? "showing offline only" : "click to list them"}</span>
+            </>
+          ) : (
+            <Legend keepZero items={[{ status: "ok", label: "reporting", value: total }]} />
+          )
+        }
+        onClick={offline > 0 || offlinePressed ? onToggleOffline : undefined}
+        pressed={offlinePressed}
+      />
+
+      <StatCard
+        icon={<Box />}
+        title="Containers"
+        subtitle="across the fleet, last heartbeat"
+        value={skeleton(running)}
+        context={`of ${containers} running`}
+        badge={containerBadge}
+        detail={
+          worstContainer ? (
+            <StatDetail label="Worst" aside={worstContainer.state}>
+              {worstContainer.name}
+              <span className="text-muted-foreground"> · {worstContainer.node}</span>
+            </StatDetail>
+          ) : undefined
+        }
+        chart={<TickStrip items={containerTones} />}
+        footer={
+          containers ? (
+            <Legend
+              keepZero
+              items={[
+                { status: "ok", label: "healthy", value: cCount("ok") },
+                { status: "deploy", label: "starting", value: cCount("deploy") },
+                { status: "warn", label: "restarting", value: cCount("warn") },
+                { status: "error", label: "unhealthy", value: cCount("error") },
+                { status: "neutral", label: "stopped or stale", value: cCount("neutral") },
+              ]}
+            />
+          ) : (
+            <span>No containers reported</span>
+          )
+        }
+      />
+
+      <StatCard
+        icon={<Gauge />}
+        title="Hottest load / core"
+        subtitle="1-minute load against the core count"
+        value={hottest ? hottest.load.toFixed(2) : "—"}
+        context={hottest ? `${reporting.length} of ${total} reporting` : "not reported"}
+        badge={
+          hottest
+            ? { status: hotTone, label: hotTone === "error" ? "oversubscribed" : hotTone === "warn" ? "busy" : "normal" }
+            : null
+        }
+        detail={
+          hottest ? (
+            <StatDetail label="Hottest" aside={hottest.node.host?.cpuCores ? `${hottest.node.host.cpuCores} cores` : undefined}>
+              {hottest.node.name}
+            </StatDetail>
+          ) : undefined
+        }
+        chart={<TickStrip items={loadTones} />}
+        footer={
+          total ? (
+            <Legend
+              keepZero
+              items={[
+                { status: "ok", label: "normal", value: lCount("ok") },
+                { status: "warn", label: "busy", value: lCount("warn") },
+                { status: "error", label: "oversubscribed", value: lCount("error") },
+                { status: "neutral", label: "not reporting", value: lCount("neutral") },
+              ]}
+            />
+          ) : (
+            <span>No servers enrolled</span>
+          )
+        }
+      />
+
+      <StatCard
+        icon={<Cpu />}
+        title="Capacity"
+        subtitle="what the fleet adds up to"
+        value={cores ? `${cores} vCPU` : "—"}
+        context={cores ? (memGb ? `· ${gbText(memGb)} memory` : undefined) : "not reported"}
+        detail={
+          largest ? (
+            <StatDetail label="Largest" aside={`${largest.host!.cpuCores} vCPU`}>
+              {largest.name}
+            </StatDetail>
+          ) : undefined
+        }
+        chart={
+          <SegmentBar
+            parts={[
+              { status: "ok", value: coresOnline },
+              { status: "warn", value: coresOther },
+              { status: "error", value: coresOffline },
+            ]}
+          />
+        }
+        footer={
+          cores ? (
+            <>
+              <Legend
+                keepZero
+                items={[
+                  { status: "ok", label: "vCPU online", value: coresOnline },
+                  { status: "warn", label: "vCPU degraded", value: coresOther },
+                  { status: "error", label: "vCPU offline", value: coresOffline },
+                ]}
+              />
+              {diskGb > 0 && <span className="tabular-nums">{Math.round(diskGb)} GB disk</span>}
+              {total > sized.length && <span>{total - sized.length} not reporting size</span>}
+            </>
+          ) : (
+            <span>Machine size not reported yet</span>
+          )
+        }
+      />
     </div>
   );
 }

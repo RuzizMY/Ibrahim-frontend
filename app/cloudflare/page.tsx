@@ -6,7 +6,7 @@
 // specific zone. Each row opens the zone detail screen (DNS, SSL) added by C1.
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -28,11 +28,15 @@ import {
   EmptyState,
   FilterChips,
   Frame,
-  KpiRow,
-  KpiTile,
+  Legend,
   Meta,
+  SegmentBar,
+  StatCard,
+  StatDetail,
   StatusPill,
+  TickStrip,
   ValueSkeleton,
+  type Status,
 } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import {
@@ -53,7 +57,19 @@ import {
   useWorkspaceSlug,
 } from "@/components/cloudflare/shared";
 import { cn } from "@/lib/utils";
-import { AlertTriangle, ArrowRight, Globe, Loader2, RefreshCw, Search, Settings2 } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  CircleCheck,
+  Code2,
+  Globe,
+  KeyRound,
+  Loader2,
+  RefreshCw,
+  Search,
+  Settings2,
+} from "lucide-react";
+import type { CfZone, ProbeState } from "@/lib/api/endpoints/cloudflare";
 
 const STATUS_FILTERS = [
   { value: "all", label: "All" },
@@ -63,21 +79,30 @@ const STATUS_FILTERS = [
   { value: "deactivated", label: "Deactivated" },
 ];
 
+/** A zone serves (ok), is on its way (warn), or is switched off (neutral). */
+function zoneTone(z: CfZone): Status {
+  if (z.status === "active" && !z.paused) return "ok";
+  if (z.status === "pending" || z.status === "initializing") return "warn";
+  return "neutral";
+}
+
+const PROBE_TONE: Record<ProbeState, Status> = { ok: "ok", denied: "error", error: "warn", unknown: "neutral" };
+
+/** Cloudflare's error-rate threshold this page already colours a Worker by. */
+const workerTone = (errorRate: number): Status => (errorRate > 0.01 ? "error" : "ok");
+
 export default function CloudflarePage() {
   const workspaceSlug = useWorkspaceSlug();
   const accountsQuery = useCloudflareAccounts();
   const accounts = accountsQuery.data?.items ?? [];
 
-  const [accountId, setAccountId] = useState<string>("");
+  // Default to the first account once the list resolves — derived, not copied into state.
+  const [pickedAccountId, setAccountId] = useState<string>("");
+  const accountId = pickedAccountId || accounts[0]?.id || "";
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<string>("all");
   // The zone whose permissions are being measured — zone-level probes need a subject.
   const [probeZoneId, setProbeZoneId] = useState<string>("");
-
-  // Default to the first account once the list resolves.
-  useEffect(() => {
-    if (!accountId && accounts[0]) setAccountId(accounts[0].id);
-  }, [accountId, accounts]);
 
   const zones = useCloudflareZones(
     accountId,
@@ -126,6 +151,29 @@ export default function CloudflarePage() {
   const workerItems = workers.data?.items ?? [];
   const workerRequests = workerItems.reduce((n, w) => n + w.requests, 0);
 
+  // card evidence — every count reads the same rows the tables below render
+  const zoneTones = zoneItems.map(zoneTone);
+  const pendingZones = zoneTones.filter((t) => t === "warn").length;
+  const offZones = zoneTones.filter((t) => t === "neutral").length;
+  const firstNotServing =
+    zoneItems.find((z) => zoneTone(z) === "warn") ?? zoneItems.find((z) => zoneTone(z) === "neutral") ?? null;
+  const newestZone =
+    [...zoneItems].filter((z) => z.createdOn).sort((a, b) => (b.createdOn ?? "").localeCompare(a.createdOn ?? ""))[0] ??
+    null;
+  const planMix = Object.entries(
+    zoneItems.reduce<Record<string, number>>((acc, z) => {
+      acc[z.plan] = (acc[z.plan] ?? 0) + 1;
+      return acc;
+    }, {}),
+  ).sort((a, b) => b[1] - a[1]);
+  const probeTones = probes.map((p) => PROBE_TONE[p!.state]);
+  const firstDenied = probes.find((p) => p?.state === "denied") ?? null;
+  const erroringWorkers = workerItems.filter((w) => workerTone(w.errorRate) === "error").length;
+  const worstWorker =
+    erroringWorkers > 0
+      ? [...workerItems].sort((a, b) => b.errorRate - a.errorRate)[0]
+      : [...workerItems].sort((a, b) => b.requests - a.requests)[0];
+
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       {/* ── Header ── */}
@@ -173,33 +221,165 @@ export default function CloudflarePage() {
         </Notice>
       )}
 
-      <KpiRow>
-        <KpiTile
-          label="Zones"
-          status={zones.data && zones.data.total > 0 ? "ok" : "neutral"}
-          value={zones.isLoading ? <ValueSkeleton /> : (zones.data?.total ?? 0)}
-          hint={status === "all" ? "on this account" : `filtered to ${status}`}
+      <div className="grid gap-3 sm:grid-cols-2 @5xl:grid-cols-4">
+        <StatCard
+          icon={<Globe />}
+          title="Zones"
+          subtitle={status === "all" ? "on this account" : `filtered to ${status}`}
+          value={zones.isLoading ? <ValueSkeleton /> : (zones.data?.total ?? "—")}
+          context={zones.isError ? "could not be read" : zones.data && zones.data.totalPages > 1 ? `${zoneItems.length} on this page` : undefined}
+          detail={
+            newestZone ? (
+              <StatDetail
+                label="Newest"
+                aside={newestZone.createdOn ? new Date(newestZone.createdOn).toLocaleDateString() : undefined}
+              >
+                {newestZone.name}
+              </StatDetail>
+            ) : undefined
+          }
+          chart={<TickStrip items={zoneTones} />}
+          footer={
+            planMix.length > 0 ? (
+              planMix.map(([plan, n]) => (
+                <span key={plan} className="tabular-nums">
+                  {n} {plan}
+                </span>
+              ))
+            ) : (
+              <span>{zones.isLoading ? "loading…" : "No zones listed"}</span>
+            )
+          }
         />
-        <KpiTile
-          label="Active"
-          status={activeZones > 0 ? "ok" : "neutral"}
-          value={zones.isLoading ? <ValueSkeleton /> : activeZones}
-          hint={attentionZones > 0 ? `${attentionZones} pending, paused or off` : "all serving"}
+        <StatCard
+          icon={<CircleCheck />}
+          title="Active"
+          subtitle="serving traffic"
+          value={zones.isLoading ? <ValueSkeleton /> : zones.data ? activeZones : "—"}
+          context={zones.data ? `of ${zoneItems.length}` : undefined}
+          badge={
+            !zones.data || zoneItems.length === 0
+              ? null
+              : attentionZones > 0
+                ? { status: pendingZones > 0 ? "warn" : "neutral", label: `${attentionZones} not serving` }
+                : { status: "ok", label: "all serving" }
+          }
+          detail={
+            firstNotServing ? (
+              <StatDetail label="Check" aside={firstNotServing.paused ? "paused" : firstNotServing.status}>
+                {firstNotServing.name}
+              </StatDetail>
+            ) : undefined
+          }
+          chart={
+            <SegmentBar
+              parts={[
+                { status: "ok", value: activeZones },
+                { status: "warn", value: pendingZones },
+                { status: "neutral", value: offZones },
+              ]}
+            />
+          }
+          footer={
+            zoneItems.length > 0 ? (
+              <Legend
+                keepZero
+                items={[
+                  { status: "ok", label: "active", value: activeZones },
+                  { status: "warn", label: "pending", value: pendingZones },
+                  { status: "neutral", label: "paused or off", value: offZones },
+                ]}
+              />
+            ) : (
+              <span>{attentionZones > 0 ? `${attentionZones} pending, paused or off` : "Nothing to serve yet"}</span>
+            )
+          }
         />
-        <KpiTile
-          label="Token permissions"
-          status={denied > 0 ? "error" : allowed > 0 ? "ok" : "neutral"}
-          value={caps.isLoading ? <ValueSkeleton /> : allowed}
-          unit={`/ ${probes.length}`}
-          hint={denied > 0 ? `${denied} not permitted` : "allowed"}
+        <StatCard
+          icon={<KeyRound />}
+          title="Token permissions"
+          subtitle={probeZoneId ? "measured against one zone" : "account level"}
+          value={caps.isLoading ? <ValueSkeleton /> : caps.data ? allowed : "—"}
+          context={caps.data ? `of ${probes.length} allowed` : caps.isError ? "could not be checked" : undefined}
+          badge={
+            !caps.data
+              ? null
+              : !caps.data.tokenValid
+                ? { status: "error", label: "token invalid" }
+                : denied > 0
+                  ? { status: "error", label: `${denied} not permitted` }
+                  : allowed === probes.length
+                    ? { status: "ok", label: "all allowed" }
+                    : { status: "neutral", label: "partly checked" }
+          }
+          detail={
+            firstDenied ? (
+              <StatDetail label="Grant" aside={firstDenied.label}>
+                {firstDenied.permission}
+              </StatDetail>
+            ) : caps.data ? (
+              <StatDetail label="Checked">{new Date(caps.data.checkedAt).toLocaleString()}</StatDetail>
+            ) : undefined
+          }
+          chart={<TickStrip items={probeTones} />}
+          footer={
+            caps.data ? (
+              <Legend
+                keepZero
+                items={[
+                  { status: "ok", label: "allowed", value: allowed },
+                  { status: "error", label: "not permitted", value: denied },
+                  { status: "warn", label: "failed to check", value: probeTones.filter((t) => t === "warn").length },
+                  { status: "neutral", label: "not checked", value: probeTones.filter((t) => t === "neutral").length },
+                ]}
+              />
+            ) : (
+              <span>{caps.isLoading ? "checking…" : "Not checked"}</span>
+            )
+          }
         />
-        <KpiTile
-          label="Worker requests"
-          status={workerItems.length > 0 ? "info" : "neutral"}
-          value={workers.isLoading ? <ValueSkeleton /> : formatCount(workerRequests)}
-          hint={`${workerItems.length} script${workerItems.length === 1 ? "" : "s"} · 24h`}
+        <StatCard
+          icon={<Code2 />}
+          title="Worker requests"
+          subtitle="last 24 hours"
+          value={workers.isLoading ? <ValueSkeleton /> : workers.data ? formatCount(workerRequests) : "—"}
+          context={
+            workers.data
+              ? `${workerItems.length} script${workerItems.length === 1 ? "" : "s"}`
+              : workers.isError
+                ? "not readable with this token"
+                : undefined
+          }
+          badge={
+            workerItems.length === 0
+              ? null
+              : erroringWorkers > 0
+                ? { status: "error", label: `${erroringWorkers} erroring` }
+                : { status: "ok", label: "healthy" }
+          }
+          detail={
+            worstWorker ? (
+              <StatDetail label={erroringWorkers > 0 ? "Worst" : "Busiest"} aside={`${(worstWorker.errorRate * 100).toFixed(2)}% errors`}>
+                {worstWorker.scriptName}
+              </StatDetail>
+            ) : undefined
+          }
+          chart={<TickStrip items={workerItems.map((w) => workerTone(w.errorRate))} />}
+          footer={
+            workerItems.length > 0 ? (
+              <Legend
+                keepZero
+                items={[
+                  { status: "ok", label: "under 1% errors", value: workerItems.length - erroringWorkers },
+                  { status: "error", label: "over 1% errors", value: erroringWorkers },
+                ]}
+              />
+            ) : (
+              <span>{workers.isLoading ? "loading…" : "No Workers on this account"}</span>
+            )
+          }
         />
-      </KpiRow>
+      </div>
 
       {/* ── Zones ── */}
       <Frame

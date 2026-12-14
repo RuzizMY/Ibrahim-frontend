@@ -22,18 +22,32 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { EmptyState, FilterChips, Frame, KpiRow, KpiTile, Meta, Panel, Pill } from "@/components/ops";
+import {
+  EmptyState,
+  FilterChips,
+  Frame,
+  Legend,
+  Meta,
+  Panel,
+  Pill,
+  SegmentBar,
+  StatCard,
+  StatDetail,
+  TrendLine,
+  type Status,
+} from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { useCloudflareAnalytics, useCloudflareThreats } from "@/hooks/api/useCloudflare";
 import type {
   CfAnalyticsDimension,
   CfAnalyticsRange,
   CfZoneAnalytics,
+  CfZoneThreats,
 } from "@/lib/api/endpoints/cloudflare";
 import { ANALYTICS_RANGES } from "@/lib/api/endpoints/cloudflare";
 import { areaStops, chartAxis, chartGrid, chartLine, chartTooltip } from "@/lib/chart-theme";
 import { cn } from "@/lib/utils";
-import { AlertTriangle, BarChart2, Info } from "lucide-react";
+import { AlertTriangle, ArrowDownUp, BarChart2, DatabaseZap, Info, ShieldAlert } from "lucide-react";
 import { INLINE_CHIPS, Notice, formatBytes, formatCount, formatRatio } from "./shared";
 
 const DIMENSIONS: { id: CfAnalyticsDimension; label: string; description: string }[] = [
@@ -176,21 +190,12 @@ export function AnalyticsCharts({
           <div className="space-y-3">
             <WindowNotices data={data} />
 
-            <KpiRow>
-              <KpiTile label="Requests" value={formatCount(data.summary.requests)} />
-              <KpiTile label="Data served" value={formatBytes(data.summary.bytes)} />
-              <KpiTile
-                label="Cache hit ratio"
-                value={formatRatio(data.summary.cacheHitRatio)}
-                hint={`${formatCount(data.summary.uncachedRequests)} reached the origin`}
-              />
-              <KpiTile
-                label="Threats blocked"
-                status={threats.data && threats.data.total > 0 ? "warn" : undefined}
-                value={threats.isError ? "—" : threats.data ? formatCount(threats.data.total) : "…"}
-                hint={threats.isError ? "needs Analytics on firewall events" : undefined}
-              />
-            </KpiRow>
+            <EdgeStatCards
+              data={data}
+              threats={threats.data}
+              threatsError={threats.isError}
+              window={data.clamped ? data.clamped.granted : data.range}
+            />
 
             {/* ── Dimension ── */}
             <FilterChips
@@ -355,16 +360,17 @@ export function ZoneTrafficTiles({
   const data = query.data;
 
   return (
-    <Panel
-      title="Last 24 hours"
-      meta={
-        data?.sampled ? (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-sm font-medium text-foreground">Last 24 hours</p>
+        {data?.sampled ? (
           <Pill className="text-[11px]">sampled 1 in {Math.round(data.sampleInterval ?? 1)}</Pill>
         ) : (
-          `${host ? `${host} · ` : ""}measured at the edge, not the origin`
-        )
-      }
-    >
+          <span className="text-xs text-muted-foreground">
+            {host ? `${host} · ` : ""}measured at the edge, not the origin
+          </span>
+        )}
+      </div>
       <QueryState
         isLoading={query.isLoading}
         isError={query.isError}
@@ -372,51 +378,184 @@ export function ZoneTrafficTiles({
         onRetry={() => query.refetch()}
       >
         {data && (
-          <>
-            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Stat label="Requests" value={formatCount(data.summary.requests)} />
-              <Stat label="Data served" value={formatBytes(data.summary.bytes)} />
-              <Stat label="Cache hit" value={formatRatio(data.summary.cacheHitRatio)} />
-              <Stat
-                label="Threats"
-                value={threats.isError ? "—" : threats.data ? formatCount(threats.data.total) : "…"}
-              />
-            </dl>
-            {(data.series?.length ?? 0) > 0 && (
-              <div className="mt-3 h-20">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={data.series ?? []} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
-                    <defs>
-                      <linearGradient id="cf-spark" x1="0" y1="0" x2="0" y2="1">
-                        {areaStops(SERIES).map((s) => (
-                          <stop key={s.offset} offset={s.offset} stopColor={s.color} stopOpacity={s.opacity} />
-                        ))}
-                      </linearGradient>
-                    </defs>
-                    <Tooltip {...chartTooltip} />
-                    <Area
-                      type="monotone"
-                      dataKey="requests"
-                      stroke={SERIES}
-                      fill="url(#cf-spark)"
-                      {...chartLine}
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </>
+          <EdgeStatCards data={data} threats={threats.data} threatsError={threats.isError} window="24h" />
         )}
       </QueryState>
-    </Panel>
+    </div>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+/** "14:00" / "Mar 3" for the busiest bucket of a series. */
+function peakOf(data: CfZoneAnalytics, metric: "requests" | "bytes") {
+  const series = data.series ?? [];
+  let best: (typeof series)[number] | null = null;
+  for (const p of series) if (!best || p[metric] > best[metric]) best = p;
+  return best && best[metric] > 0 ? { value: best[metric], at: bucketLabel(best.ts, data.granularity) } : null;
+}
+
+/** What a firewall action means for the request: stopped, made to prove itself, or let through. */
+function threatTone(action: string): Status {
+  const a = action.toLowerCase();
+  if (a.includes("block") || a === "drop" || a === "connectionclose") return "warn";
+  if (a.includes("challenge") || a === "jschallenge") return "info";
+  return "neutral";
+}
+
+/**
+ * The four edge headline numbers as cards — requests and data served with their
+ * shape over the window, the cache split, and what the firewall stopped. Shared
+ * by the zone Overview (`ZoneTrafficTiles`), the Analytics tab and an app's edge
+ * pages, so `host` narrowing applies to all of them through the data passed in.
+ * Traffic is not a state, so its lines are neutral; only the cache split and
+ * the firewall actions carry a tone.
+ */
+function EdgeStatCards({
+  data,
+  threats,
+  threatsError,
+  window,
+}: {
+  data: CfZoneAnalytics;
+  threats: CfZoneThreats | undefined;
+  threatsError: boolean;
+  window: CfAnalyticsRange;
+}) {
+  const s = data.summary;
+  const series = data.series ?? [];
+  const sampledNote = data.sampled ? `estimated, sampled 1 in ${Math.round(data.sampleInterval ?? 1)}` : "counted, not sampled";
+  const peakReq = peakOf(data, "requests");
+  const peakBytes = peakOf(data, "bytes");
+  const ratio = s.cacheHitRatio;
+  const cacheStatus: Status | null = ratio == null ? null : ratio >= 0.8 ? "ok" : ratio >= 0.4 ? "neutral" : "warn";
+
+  const actions = threats?.facets.action ?? [];
+  const byTone = (t: Status) => actions.filter((a) => threatTone(a.key) === t).reduce((n, a) => n + a.count, 0);
+  const blocked = byTone("warn");
+  const challenged = byTone("info");
+  const other = byTone("neutral");
+  const topRule = threats?.facets.rule?.[0] ?? threats?.facets.source?.[0] ?? null;
+
   return (
-    <div>
-      <dt className="text-[11px] text-fg-subtle">{label}</dt>
-      <dd className="mt-1 text-xl font-semibold tracking-tight tabular-nums text-foreground">{value}</dd>
+    <div className="@container">
+      <div className="grid gap-3 sm:grid-cols-2 @3xl:grid-cols-4">
+        <StatCard
+          icon={<BarChart2 />}
+          title="Requests"
+          subtitle={`last ${window}`}
+          value={formatCount(s.requests)}
+          detail={
+            peakReq ? (
+              <StatDetail label="Peak" aside={peakReq.at}>
+                {formatCount(peakReq.value)}
+              </StatDetail>
+            ) : undefined
+          }
+          chart={<TrendLine values={series.map((p) => p.requests)} />}
+          footer={<span>{sampledNote}</span>}
+        />
+        <StatCard
+          icon={<ArrowDownUp />}
+          title="Data served"
+          subtitle={`last ${window}`}
+          value={formatBytes(s.bytes)}
+          detail={
+            peakBytes ? (
+              <StatDetail label="Peak" aside={peakBytes.at}>
+                {formatBytes(peakBytes.value)}
+              </StatDetail>
+            ) : undefined
+          }
+          chart={<TrendLine values={series.map((p) => p.bytes)} />}
+          footer={
+            <span className="tabular-nums">
+              {s.requests > 0 ? `${formatBytes(s.bytes / s.requests)} per request` : "No requests in this window"}
+            </span>
+          }
+        />
+        <StatCard
+          icon={<DatabaseZap />}
+          title="Cache hit ratio"
+          subtitle="served from the edge"
+          value={formatRatio(ratio)}
+          context={ratio == null ? "no traffic" : undefined}
+          badge={
+            cacheStatus
+              ? {
+                  status: cacheStatus,
+                  label: cacheStatus === "ok" ? "well cached" : cacheStatus === "warn" ? "mostly origin" : "partly cached",
+                }
+              : null
+          }
+          detail={
+            <StatDetail label="Origin" aside="requests">
+              {formatCount(s.uncachedRequests)} reached the origin
+            </StatDetail>
+          }
+          chart={
+            <SegmentBar
+              parts={[
+                { status: "ok", value: s.cachedRequests },
+                { status: "warn", value: s.uncachedRequests },
+              ]}
+            />
+          }
+          footer={
+            <Legend
+              keepZero
+              items={[
+                { status: "ok", label: "cached", value: s.cachedRequests },
+                { status: "warn", label: "to origin", value: s.uncachedRequests },
+              ]}
+            />
+          }
+        />
+        <StatCard
+          icon={<ShieldAlert />}
+          title="Threats blocked"
+          subtitle="firewall events"
+          value={threatsError ? "—" : threats ? formatCount(threats.total) : "…"}
+          context={threatsError ? "needs Analytics on firewall events" : undefined}
+          badge={
+            !threats
+              ? null
+              : threats.total > 0
+                ? { status: "warn", label: "stopped at the edge" }
+                : { status: "ok", label: "none" }
+          }
+          detail={
+            topRule ? (
+              <StatDetail label="Top" aside={formatCount(topRule.count)}>
+                {topRule.label}
+              </StatDetail>
+            ) : undefined
+          }
+          chart={
+            threats ? (
+              <SegmentBar
+                parts={[
+                  { status: "warn", value: blocked },
+                  { status: "info", value: challenged },
+                  { status: "neutral", value: other },
+                ]}
+              />
+            ) : undefined
+          }
+          footer={
+            threats ? (
+              <Legend
+                keepZero
+                items={[
+                  { status: "warn", label: "blocked", value: blocked },
+                  { status: "info", label: "challenged", value: challenged },
+                  { status: "neutral", label: "logged or allowed", value: other },
+                ]}
+              />
+            ) : (
+              <span>{threatsError ? "Firewall analytics not readable" : "loading…"}</span>
+            )
+          }
+        />
+      </div>
     </div>
   );
 }
