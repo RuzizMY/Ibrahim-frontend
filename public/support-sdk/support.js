@@ -55,7 +55,7 @@
     }
     return "";
   })();
-  var DEFAULT_LOGO = SDK_ORIGIN ? SDK_ORIGIN + "/logo_ibrahim.png" : "";
+  var DEFAULT_LOGO = SDK_ORIGIN ? SDK_ORIGIN + "/brand/svg/ibrahim-symbol.svg" : "";
 
   var config = null;
   var consoleBuf = [];

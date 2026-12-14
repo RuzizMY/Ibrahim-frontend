@@ -136,7 +136,7 @@ components/
                               `QueryState` defaults to ListSkeleton, `loading.tsx` → PageSkeleton, a KPI value → ValueSkeleton),
                               plus `statusTone()` (API status string → tone). Frame crumbs: `useWorkspaceSlug()`
                               from `lib/auth-store.ts` — never re-select the slug inline.
-                              Reference pages: `/` (app/page.tsx + FleetAgentMonitor) and `/infrastructure`
+                              Reference pages: `/` (components/overview/WorkspaceOverview.tsx) and `/infrastructure`
   ui/                         shadcn components — DO NOT edit these directly (frame look is applied to them by
                               `data-slot` selectors in globals.css)
 

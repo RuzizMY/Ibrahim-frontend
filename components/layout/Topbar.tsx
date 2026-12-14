@@ -121,11 +121,11 @@ export function Topbar() {
           )}
         >
           <Image
-            src="/logo_ibrahim.png"
+            src="/brand/svg/ibrahim-symbol-small.svg"
             alt=""
             width={64}
             height={64}
-            className="h-5 w-5 rounded-md object-cover"
+            className="h-5 w-5"
           />
         </Button>
 

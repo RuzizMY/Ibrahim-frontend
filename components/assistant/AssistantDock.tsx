@@ -115,11 +115,11 @@ export function AssistantDock() {
           title={shown.title}
           icon={
             <Image
-              src="/logo_ibrahim.png"
+              src="/brand/svg/ibrahim-symbol-small.svg"
               alt="Ibrahim"
               width={64}
               height={64}
-              className="h-5 w-5 shrink-0 rounded-md object-cover"
+              className="h-5 w-5 shrink-0"
             />
           }
           actions={

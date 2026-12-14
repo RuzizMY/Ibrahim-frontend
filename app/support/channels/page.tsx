@@ -73,8 +73,8 @@ const EMBED_SNIPPET = (origin: string) => `<script src="${origin}/support-sdk/su
     position: "bottom-right",
     color: "#6366f1",
     // Branding — the button is a circle. Omit logoUrl and the widget uses
-    // ${origin}/logo_ibrahim.png; pass "" for a plain coloured button.
-    logoUrl: "${origin}/logo_ibrahim.png",
+    // ${origin}/brand/svg/ibrahim-symbol.svg; pass "" for a plain coloured button.
+    logoUrl: "${origin}/brand/svg/ibrahim-symbol.svg",
     title: "Report a problem",
   });
 </script>`;
@@ -446,7 +446,7 @@ export default function SupportChannelsPage() {
               <div className="flex size-[52px] items-center justify-center overflow-hidden rounded-full bg-foreground ring-1 ring-border-strong">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/logo_ibrahim.png"
+                  src="/brand/svg/ibrahim-symbol.svg"
                   alt="Support widget button"
                   className="h-full w-full rounded-full object-cover"
                 />
