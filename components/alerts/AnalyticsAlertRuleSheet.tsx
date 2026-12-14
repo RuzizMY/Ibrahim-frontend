@@ -29,14 +29,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { RuleSheet, RuleSheetContent } from "@/components/alerts/rule-sheet-frame";
 import { toast } from "@/components/api/toast";
 import { Pill, StatusPill } from "@/components/ops";
 import { apiErrorText } from "@/lib/api";
@@ -279,8 +273,8 @@ export function AnalyticsAlertRuleSheet({
   } ${draft.threshold || "?"}${draft.forDuration !== "0s" ? ` for ${draft.forDuration}` : ""}`;
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-2xl data-[side=right]:sm:max-w-2xl">
+    <RuleSheet open={open} onOpenChange={onOpenChange}>
+      <RuleSheetContent side="right" className="w-full gap-0 p-0 sm:max-w-2xl data-[side=right]:sm:max-w-2xl">
         <SheetHeader className="border-b border-border py-4 pl-4 pr-12 sm:pl-6">
           <SheetTitle>{rule ? "Edit alert rule" : "New analytics alert"}</SheetTitle>
           <SheetDescription>
@@ -497,7 +491,7 @@ export function AnalyticsAlertRuleSheet({
             {busy ? "Saving…" : rule ? "Save rule" : "Create rule"}
           </Button>
         </SheetFooter>
-      </SheetContent>
-    </Sheet>
+      </RuleSheetContent>
+    </RuleSheet>
   );
 }

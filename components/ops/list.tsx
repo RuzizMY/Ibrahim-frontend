@@ -65,6 +65,7 @@ export function FocusRow({
   chip,
   active,
   onSelect,
+  className,
 }: {
   status: Status;
   name: ReactNode;
@@ -73,6 +74,7 @@ export function FocusRow({
   chip?: ReactNode;
   active?: boolean;
   onSelect?: () => void;
+  className?: string;
 }) {
   return (
     <button
@@ -82,6 +84,7 @@ export function FocusRow({
       className={cn(
         "flex h-9 w-full items-center gap-3 rounded-md px-2 text-left text-sm transition-colors duration-150 hover:bg-muted/40",
         active && "bg-muted/50",
+        className,
       )}
     >
       <StatusDot status={status} />

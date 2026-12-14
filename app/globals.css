@@ -579,3 +579,32 @@
   .auth-marquee-ltr { animation-name: auth-marquee-right; }
   .auth-marquee-rtl { animation-name: auth-marquee-left; }
 }
+
+/*
+ * The selected row of an in-page rail (the /settings section list and its
+ * connections list) wears the main sidebar's selected look in BOTH themes: the
+ * chrome's accent fill, its light text, the blue bar on the left. Tokens are
+ * re-pointed (the .app-rail trick) so nested muted text stays readable on the
+ * dark fill. Unlayered, so it wins over a row's own hover/active utilities.
+ */
+.rail-item-active {
+  position: relative;
+  background-color: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
+  font-weight: 500;
+  --foreground: var(--sidebar-accent-foreground);
+  --muted-foreground: #b0ada4;
+  --fg-subtle: #918e86;
+}
+.rail-item-active:hover {
+  background-color: var(--sidebar-accent);
+}
+.rail-item-active::before {
+  content: "";
+  position: absolute;
+  inset-block: 6px;
+  left: 0;
+  width: 2px;
+  border-radius: 9999px;
+  background-color: var(--brand);
+}

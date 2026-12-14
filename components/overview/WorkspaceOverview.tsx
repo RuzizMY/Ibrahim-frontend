@@ -12,7 +12,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, type LucideIcon } from "lucide-react";
+import { CheckCircle2, ChevronRight, EyeOff, type LucideIcon } from "lucide-react";
 import { QueryState } from "@/components/api/QueryState";
 import {
   Frame,
@@ -32,7 +32,13 @@ import { useCalendar } from "@/hooks/api/useCalendar";
 import { useDeployments } from "@/hooks/api/useDeployments";
 import { useInfraNodes } from "@/hooks/api/useInfra";
 import { useServices } from "@/hooks/api/useObserve";
-import { useSupportCases, useSupportOverview } from "@/hooks/api/useSupport";
+import { useSupportCases, useSupportOverview, useUpdateSupportCase } from "@/hooks/api/useSupport";
+import { useAlertActions } from "@/components/alerts/useAlertActions";
+import { Button } from "@/components/ui/button";
+import { toast } from "@/components/api/toast";
+import { isApiError } from "@/lib/api";
+import { useAuthStore } from "@/lib/auth-store";
+import { useHiddenItems } from "@/lib/overview-snooze";
 import { KIND_META, entryHref, entryStateWord, entrySubtitle, entryTone, useNow } from "@/components/calendar/shared";
 import type { Application } from "@/lib/api/endpoints/applications";
 import { nodeStatus } from "@/lib/infra-format";
@@ -41,7 +47,7 @@ import { cn } from "@/lib/utils";
 /** List routes are cursor-paginated: one page is a floor, and a full page says so ("100+"). */
 const PAGE = 100;
 const DAY_MS = 86_400_000;
-const ATTENTION_SHOWN = 8;
+const NEW_SHOWN = 5;
 const LIST_SHOWN = 8;
 const ACTIVITY_SHOWN = 10;
 
@@ -108,8 +114,16 @@ function ViewAll({ href, total, shown }: { href: string; total: number; shown: n
 
 // ── needs attention ──────────────────────────────────────────────────────────
 
+type AttentionKind = "alert" | "service" | "app" | "case" | "node";
+
+/** The one thing a row can do without leaving the overview. */
+type AttentionAction =
+  | { kind: "link"; label: string; href: string }
+  | { kind: "run"; label: string; run: () => Promise<unknown> | void };
+
 interface AttentionItem {
   key: string;
+  kind: AttentionKind;
   status: Status;
   /** the chip: what is wrong, in one word */
   word: string;
@@ -120,31 +134,253 @@ interface AttentionItem {
   href: string;
   /** order inside one tone: lower first */
   order: number;
+  /**
+   * NEW = somebody should look now; ONGOING = already known (acknowledged,
+   * owned, or older than a day). Ongoing items fold away, so a problem the team
+   * lives with does not sit at the top of the page every morning.
+   */
+  fresh: boolean;
+  action?: AttentionAction;
 }
 
-function AttentionRow({ item }: { item: AttentionItem }) {
+const KIND_LABEL: Record<AttentionKind, string> = {
+  alert: "alerts",
+  service: "services",
+  app: "failed deploys",
+  case: "support cases",
+  node: "servers",
+};
+
+/** The key a hide is stored under: the item AND when it started, so a new outage shows again. */
+const hideKey = (item: AttentionItem) => `${item.key}@${item.since ?? ""}`;
+
+function AttentionRow({
+  item,
+  onHide,
+  hiddenUntil,
+  onUnhide,
+}: {
+  item: AttentionItem;
+  /** offered on Ongoing rows — known problems the reader can put away for a week */
+  onHide?: () => void;
+  /** set when the row is shown from the hidden list */
+  hiddenUntil?: number;
+  onUnhide?: () => void;
+}) {
   const when = ago(item.since);
+  const [busy, setBusy] = useState(false);
+  const act = item.action;
   return (
-    <li>
+    <li className="flex items-start gap-2 rounded-md px-2 py-2 transition-colors hover:bg-muted/40">
       <Link
         href={item.href}
-        className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 rounded-md px-2 py-2 outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[auto_1fr_auto_auto]"
+        className="min-w-0 flex-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <StatusPill status={item.status} className="w-[74px] justify-center">
-          {item.word}
-        </StatusPill>
-        <span className="min-w-0">
-          <span className="block truncate text-sm font-medium text-foreground">{item.title}</span>
-          <span className="block truncate text-xs text-muted-foreground">{item.detail}</span>
+        <span className="flex items-center gap-2">
+          <StatusPill status={item.status} className="w-[68px] shrink-0 justify-center">
+            {item.word}
+          </StatusPill>
+          <span className="min-w-0 truncate text-sm font-medium text-foreground">{item.title}</span>
+          {when && (
+            <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums text-[11px] text-muted-foreground">
+              {when}
+            </span>
+          )}
         </span>
-        <span className="hidden whitespace-nowrap tabular-nums text-xs text-muted-foreground sm:inline">
-          {when ?? ""}
-        </span>
-        <span className="text-xs text-muted-foreground" aria-hidden>
-          Open
-        </span>
+        <span className="mt-0.5 block truncate pl-[76px] text-xs text-muted-foreground">{item.detail}</span>
       </Link>
+      {act &&
+        (act.kind === "link" ? (
+          <Link
+            href={act.href}
+            className="mt-0.5 inline-flex h-6 shrink-0 items-center rounded-md border border-border px-2 text-xs text-foreground transition-colors hover:bg-muted"
+          >
+            {act.label}
+          </Link>
+        ) : (
+          <Button
+            variant="outline"
+            size="xs"
+            className="mt-0.5 shrink-0"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await act.run();
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {act.label}
+          </Button>
+        ))}
+      {onHide && (
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="mt-0.5 shrink-0 text-muted-foreground hover:text-foreground"
+          title="Hide for 7 days (this browser only — nothing is acknowledged)"
+          aria-label={`Hide ${item.title} for 7 days`}
+          onClick={onHide}
+        >
+          <EyeOff className="size-3.5" />
+        </Button>
+      )}
+      {onUnhide && (
+        <Button
+          variant="ghost"
+          size="xs"
+          className="mt-0.5 shrink-0 text-muted-foreground"
+          title={hiddenUntil ? `Hidden until ${new Date(hiddenUntil).toLocaleString()}` : undefined}
+          onClick={onUnhide}
+        >
+          Unhide
+        </Button>
+      )}
     </li>
+  );
+}
+
+/**
+ * "Needs you": NEW problems as rows with one action each, ONGOING ones folded
+ * into one line. On a wide screen it is the right-hand column; on a narrow one
+ * it sits above everything, capped at a few rows.
+ */
+function NeedsYou({
+  items,
+  loading,
+  unreadable,
+  filter,
+  onClearFilter,
+  hidden,
+  onHide,
+  onUnhide,
+}: {
+  items: AttentionItem[];
+  loading: boolean;
+  unreadable: string[];
+  filter: AttentionKind | null;
+  onClearFilter: () => void;
+  /** hide key → hidden until (ms) */
+  hidden: Record<string, number>;
+  onHide: (key: string) => void;
+  onUnhide: (key: string) => void;
+}) {
+  const [showAllNew, setShowAllNew] = useState(false);
+  const [showOngoing, setShowOngoing] = useState(false);
+  const [showHidden, setShowHidden] = useState(false);
+  const hiddenItems = items.filter((i) => hidden[hideKey(i)]);
+  const visible = items.filter((i) => !hidden[hideKey(i)]);
+  const fresh = visible.filter((i) => i.fresh);
+  const ongoing = visible.filter((i) => !i.fresh);
+  const shownNew = showAllNew ? fresh : fresh.slice(0, NEW_SHOWN);
+
+  return (
+    <Frame
+      crumbs={["Needs you"]}
+      description="New problems first, each with one thing you can do. Known ones fold into Ongoing."
+      right={
+        filter ? (
+          <button type="button" onClick={onClearFilter} className="text-xs text-muted-foreground hover:text-foreground">
+            Only {KIND_LABEL[filter]} · Clear
+          </button>
+        ) : undefined
+      }
+    >
+      {loading && items.length === 0 ? (
+        <ListSkeleton />
+      ) : (
+        <div className="space-y-2">
+          {fresh.length === 0 ? (
+            <div className="flex items-center gap-2 px-2 py-1.5 text-sm">
+              <CheckCircle2 className="size-4 shrink-0 text-ok" />
+              <span className="text-foreground">
+                {unreadable.length > 0 ? "Nothing new in what could be read." : "Nothing new needs you."}
+              </span>
+            </div>
+          ) : (
+            <>
+              <p className="px-2 text-xs font-medium text-foreground">
+                New <span className="tabular-nums text-muted-foreground">· {fresh.length}</span>
+              </p>
+              <ul className="-mx-1 divide-y divide-border">
+                {shownNew.map((item) => (
+                  <AttentionRow key={item.key} item={item} />
+                ))}
+              </ul>
+              {fresh.length > NEW_SHOWN && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllNew((v) => !v)}
+                  className="px-2 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  {showAllNew ? "Show fewer" : `Show ${fresh.length - NEW_SHOWN} more`}
+                </button>
+              )}
+            </>
+          )}
+
+          {ongoing.length > 0 && (
+            <div className="border-t border-border pt-2">
+              <button
+                type="button"
+                aria-expanded={showOngoing}
+                onClick={() => setShowOngoing((v) => !v)}
+                className="flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+              >
+                <ChevronRight className={cn("size-3.5 transition-transform", showOngoing && "rotate-90")} />
+                <span className="font-medium text-foreground">Ongoing</span>
+                <span className="tabular-nums">· {ongoing.length}</span>
+                <span className="ml-auto truncate">acknowledged, owned, or older than a day</span>
+              </button>
+              {showOngoing && (
+                <ul className="-mx-1 mt-1 divide-y divide-border">
+                  {ongoing.map((item) => (
+                    <AttentionRow key={item.key} item={item} onHide={() => onHide(hideKey(item))} />
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {hiddenItems.length > 0 && (
+            <div className="border-t border-border pt-2">
+              <button
+                type="button"
+                aria-expanded={showHidden}
+                onClick={() => setShowHidden((v) => !v)}
+                className="flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+              >
+                <ChevronRight className={cn("size-3.5 transition-transform", showHidden && "rotate-90")} />
+                <EyeOff className="size-3.5" />
+                <span>Hidden</span>
+                <span className="tabular-nums">· {hiddenItems.length}</span>
+                <span className="ml-auto truncate">for 7 days, in this browser</span>
+              </button>
+              {showHidden && (
+                <ul className="-mx-1 mt-1 divide-y divide-border opacity-80">
+                  {hiddenItems.map((item) => (
+                    <AttentionRow
+                      key={item.key}
+                      item={item}
+                      hiddenUntil={hidden[hideKey(item)]}
+                      onUnhide={() => onUnhide(hideKey(item))}
+                    />
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {unreadable.length > 0 && (
+            <p className="px-2 text-xs text-warn">
+              Could not read {unreadable.join(", ")}, so this may be incomplete.
+            </p>
+          )}
+        </div>
+      )}
+    </Frame>
   );
 }
 
@@ -153,6 +389,8 @@ function AttentionRow({ item }: { item: AttentionItem }) {
 export function WorkspaceOverview() {
   const now = useNow();
   const activeAlerts = useAlerts({ status: "active", limit: PAGE });
+  // acknowledged alerts are still open — they are Ongoing, not gone
+  const ackedAlerts = useAlerts({ status: "acknowledged", limit: PAGE });
   const rules = useAlertRules({ limit: PAGE });
   const services = useServices({ limit: PAGE });
   const apps = useApplications({ limit: PAGE });
@@ -160,6 +398,11 @@ export function WorkspaceOverview() {
   const deployments = useDeployments({ limit: PAGE });
   const supportOverview = useSupportOverview();
   const openCases = useSupportCases({ open: true, limit: PAGE });
+  const alertActions = useAlertActions();
+  const updateCase = useUpdateSupportCase();
+  const me = useAuthStore((st) => st.user);
+  const workspaceId = useAuthStore((st) => st.activeWorkspaceId);
+  const { hidden, hide, unhide } = useHiddenItems(workspaceId, now);
 
   // the activity window moves with the minute tick, so the feed keeps up without a reload
   const window24h = useMemo(() => {
@@ -184,31 +427,42 @@ export function WorkspaceOverview() {
       ),
     [activeAlerts.data, now],
   );
+  const acked = useMemo(() => ackedAlerts.data?.items ?? [], [ackedAlerts.data]);
   const serviceItems = useMemo(() => services.data?.items ?? [], [services.data]);
   const appItems = useMemo(() => (apps.data?.items ?? []).filter((a) => !a.archivedAt), [apps.data]);
   const nodeItems = useMemo(() => nodes.data?.items ?? [], [nodes.data]);
   const caseItems = useMemo(() => openCases.data?.items ?? [], [openCases.data]);
 
+  const { acknowledge } = alertActions;
+  const { mutateAsync: assignCase } = updateCase;
   const attention = useMemo(() => {
+    const recent = (iso: string | null | undefined) => !!iso && now - new Date(iso).getTime() < DAY_MS;
     const out: AttentionItem[] = [];
     for (const s of serviceItems) {
       const st = statusTone(s.status);
       if (st !== "error" && st !== "warn") continue;
       out.push({
         key: `svc:${s.id}`,
+        kind: "service",
         status: st,
         word: st === "error" ? "down" : "degraded",
         title: s.name,
         detail: [s.env, s.lastScrapeError ?? "monitored service"].filter(Boolean).join(" · "),
-        since: s.lastScrapeAt,
+        // the service records when it was last READ, not when it went down —
+        // showing that as "since" would make a week-old outage read as 2 min old
+        since: null,
         href: `/observe/${s.id}`,
         order: 0,
+        // with no start time to age it by, a down service always counts as new
+        fresh: true,
+        action: { kind: "link", label: "Open", href: `/observe/${s.id}` },
       });
     }
     for (const a of appItems) {
       if (a.status !== "failed") continue;
       out.push({
         key: `app:${a.id}`,
+        kind: "app",
         status: "error",
         word: "failed",
         title: `${a.name} deploy failed`,
@@ -216,37 +470,62 @@ export function WorkspaceOverview() {
         since: a.updatedAt,
         href: `/apps/${a.id}/deployments`,
         order: 1,
+        fresh: recent(a.updatedAt),
+        action: { kind: "link", label: "View logs", href: `/apps/${a.id}/logs?mode=technical` },
       });
     }
-    for (const a of firing) {
-      const st: Status = a.status === "acknowledged" ? "warn" : a.severity === "critical" ? "error" : "warn";
+    for (const a of [...firing, ...acked]) {
+      const isAcked = a.status === "acknowledged";
       out.push({
         key: `alert:${a.id}`,
-        status: st,
-        word: a.status === "acknowledged" ? "acked" : "firing",
+        kind: "alert",
+        status: isAcked ? "warn" : a.severity === "critical" ? "error" : "warn",
+        word: isAcked ? "acked" : "firing",
         title: ruleName.get(a.ruleId) ?? "Alert",
-        detail: `${a.severity} · ${a.value} against ${a.threshold}`,
+        detail: `${a.severity} · measured ${a.value} against ${a.threshold}`,
         since: a.triggeredAt,
-        href: "/alerts",
+        href: `/alerts?alert=${a.id}`,
         order: 2,
+        fresh: !isAcked && recent(a.triggeredAt),
+        action: isAcked ? undefined : { kind: "run", label: "Acknowledge", run: () => acknowledge(a) },
       });
     }
     for (const c of caseItems) {
       const breached = c.sla.resolution === "breached" || c.sla.firstResponse === "breached";
       const incident = c.type === "incident";
       if (!breached && !incident) continue;
+      const owned = !!c.assigneeId;
       out.push({
         key: `case:${c.id}`,
+        kind: "case",
         status: breached ? "error" : "warn",
         word: breached ? "breached" : "incident",
         title: `${c.key} ${c.title}`,
         detail: [
           c.priority,
           breached ? (c.sla.firstResponse === "breached" ? "first response overdue" : "resolution overdue") : "open incident",
+          owned ? (c.assigneeId === me?.id ? "yours" : "assigned") : "unassigned",
         ].join(" · "),
         since: c.createdAt,
         href: `/support/cases/${c.id}`,
         order: 3,
+        // somebody owns it — it is known; nobody does — it needs a person now
+        fresh: !owned,
+        action:
+          !owned && me
+            ? {
+                kind: "run",
+                label: "Assign to me",
+                run: async () => {
+                  try {
+                    await assignCase({ id: c.id, body: { assigneeId: me.id } });
+                    toast.success(`${c.key} is yours.`);
+                  } catch (err) {
+                    toast.error(isApiError(err) ? err.message : "Could not assign the case.");
+                  }
+                },
+              }
+            : undefined,
       });
     }
     for (const n of nodeItems) {
@@ -254,6 +533,7 @@ export function WorkspaceOverview() {
       if (st !== "error" && st !== "warn") continue;
       out.push({
         key: `node:${n.id}`,
+        kind: "node",
         status: st,
         word: st === "error" ? "offline" : n.status.toLowerCase(),
         title: n.name,
@@ -261,14 +541,19 @@ export function WorkspaceOverview() {
         since: n.lastSeenAt,
         href: `/infrastructure/nodes/${n.id}`,
         order: 4,
+        // offline since yesterday or longer is a known state, not news
+        fresh: recent(n.lastSeenAt),
+        action: { kind: "link", label: "Open", href: `/infrastructure/nodes/${n.id}` },
       });
     }
     const t = (iso: string | null) => (iso ? new Date(iso).getTime() || 0 : 0);
     return out.sort((x, y) => RANK[x.status] - RANK[y.status] || x.order - y.order || t(y.since) - t(x.since));
-  }, [serviceItems, appItems, firing, caseItems, nodeItems, ruleName]);
+  }, [serviceItems, appItems, firing, acked, caseItems, nodeItems, ruleName, now, me, acknowledge, assignCase]);
 
-  const [showAll, setShowAll] = useState(false);
-  const shownAttention = showAll ? attention : attention.slice(0, ATTENTION_SHOWN);
+  /** a KPI tile narrows "Needs you" to its kind; pressing it again clears */
+  const [kindFilter, setKindFilter] = useState<AttentionKind | null>(null);
+  const toggleKind = (k: AttentionKind) => setKindFilter((cur) => (cur === k ? null : k));
+  const shownAttention = kindFilter ? attention.filter((i) => i.kind === kindFilter) : attention;
 
   // A source we could not read is not a source with nothing wrong in it.
   const attentionSources = [
@@ -281,7 +566,7 @@ export function WorkspaceOverview() {
   const attentionLoading = attentionSources.some((s) => s.q.isLoading);
   const unreadable = attentionSources.filter((s) => s.q.isError).map((s) => s.label);
 
-  // ── the four numbers ─────────────────────────────────────────────────────
+  // ── the five numbers ─────────────────────────────────────────────────────
   const critical = firing.filter((a) => a.severity === "critical").length;
   const healthy = serviceItems.filter((s) => statusTone(s.status) === "ok").length;
   const down = serviceItems.filter((s) => statusTone(s.status) === "error").length;
@@ -343,100 +628,8 @@ export function WorkspaceOverview() {
         .map(([k]) => KIND_META[k].label.toLowerCase())
     : [];
 
-  return (
-    <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
-        <p className="mt-1 text-[13px] text-muted-foreground">
-          What needs you now, then how applications, services and servers are doing.
-        </p>
-      </div>
-
-      {/* The headline: every open problem as a row that opens it. */}
-      <Frame
-        crumbs={["Needs attention"]}
-        description="Down services, failed deploys, firing alerts, overdue cases and offline servers, worst first."
-      >
-        {attentionLoading && attention.length === 0 ? (
-          <ListSkeleton />
-        ) : attention.length === 0 ? (
-          <div className="flex items-center gap-3 px-2 py-3 text-sm">
-            <CheckCircle2 className="size-4 shrink-0 text-ok" />
-            <span className="text-foreground">
-              {unreadable.length > 0 ? "Nothing needs you in what could be read." : "Nothing needs you right now."}
-            </span>
-          </div>
-        ) : (
-          <ul className="-mx-1 divide-y divide-border">
-            {shownAttention.map((item) => (
-              <AttentionRow key={item.key} item={item} />
-            ))}
-          </ul>
-        )}
-        {(attention.length > ATTENTION_SHOWN || unreadable.length > 0) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
-            <span className={cn(unreadable.length > 0 && "text-warn")}>
-              {unreadable.length > 0 ? `Could not read ${unreadable.join(", ")}, so this list may be incomplete.` : ""}
-            </span>
-            {attention.length > ATTENTION_SHOWN && (
-              <button type="button" onClick={() => setShowAll((v) => !v)} className="hover:text-foreground">
-                {showAll ? "Show fewer" : `Show ${attention.length - ATTENTION_SHOWN} more`}
-              </button>
-            )}
-          </div>
-        )}
-      </Frame>
-
-      <KpiRow>
-        <KpiTile
-          label="Firing alerts"
-          value={activeAlerts.isLoading ? <ValueSkeleton /> : activeAlerts.isError ? "—" : floor(firing.length, activeAlerts.data?.nextCursor != null)}
-          status={activeAlerts.isError ? undefined : critical > 0 ? "error" : firing.length > 0 ? "warn" : "ok"}
-          hint={critical > 0 ? `${critical} critical` : "none critical"}
-        />
-        <KpiTile
-          label="Services healthy"
-          value={
-            services.isLoading ? <ValueSkeleton /> : services.isError ? "—" : serviceItems.length === 0 ? "—" : `${healthy}/${serviceItems.length}`
-          }
-          status={serviceItems.length === 0 ? undefined : down > 0 ? "error" : degraded > 0 ? "warn" : "ok"}
-          hint={
-            serviceItems.length === 0
-              ? "no monitored services"
-              : down + degraded === 0
-                ? "all healthy"
-                : [down > 0 ? `${down} down` : null, degraded > 0 ? `${degraded} degraded` : null].filter(Boolean).join(", ")
-          }
-        />
-        <KpiTile
-          label="Deploys, last 7 days"
-          value={deployments.isLoading ? <ValueSkeleton /> : deployments.isError ? "—" : floor(deployStats.count, deployStats.full)}
-          status={
-            deployStats.rate === null ? undefined : deployStats.rate > 15 ? "error" : deployStats.rate > 5 ? "warn" : "ok"
-          }
-          hint={
-            deployStats.rate === null
-              ? "nothing shipped"
-              : `${Math.round(deployStats.rate)}% failed or rolled back`
-          }
-        />
-        <KpiTile
-          label="Open support cases"
-          value={supportOverview.isLoading ? <ValueSkeleton /> : supportOverview.isError || !so ? "—" : String(so.open)}
-          status={!so ? undefined : so.slaBreached > 0 ? "error" : so.slaAtRisk > 0 ? "warn" : so.open > 0 ? "info" : "ok"}
-          hint={
-            !so
-              ? "support not readable"
-              : so.slaBreached > 0
-                ? `${so.slaBreached} past SLA, ${so.unassigned} unassigned`
-                : so.slaAtRisk > 0
-                  ? `${so.slaAtRisk} close to SLA`
-                  : `${so.unassigned} unassigned`
-          }
-        />
-      </KpiRow>
-
-      <div className="grid gap-3 lg:grid-cols-[1.5fr_1fr]">
+  // ── the state of things (left column) ────────────────────────────────────
+  const applicationsFrame = (
         <Frame
           crumbs={["Applications"]}
           description="Each application and the version every environment is serving."
@@ -474,7 +667,8 @@ export function WorkspaceOverview() {
             </ul>
           </QueryState>
         </Frame>
-
+  );
+  const servicesFrame = (
         <Frame
           crumbs={["Services"]}
           description="Monitored services, worst first."
@@ -503,9 +697,8 @@ export function WorkspaceOverview() {
             </ul>
           </QueryState>
         </Frame>
-      </div>
-
-      <div className="grid gap-3 lg:grid-cols-[1.5fr_1fr]">
+  );
+  const activityFrame = (
         <Frame
           crumbs={["Recent activity"]}
           description="Deploys, workflow runs, alerts and support cases from the last 24 hours, newest first."
@@ -552,7 +745,8 @@ export function WorkspaceOverview() {
             <p className="text-xs text-muted-foreground">Your role cannot see {hiddenKinds.join(" or ")}, so they are left out.</p>
           )}
         </Frame>
-
+  );
+  const serversFrame = (
         <Frame
           crumbs={["Servers"]}
           description="Hosts running the Fleet Agent, worst first."
@@ -595,6 +789,113 @@ export function WorkspaceOverview() {
             </>
           </QueryState>
         </Frame>
+  );
+
+  return (
+    <div className="@container w-full space-y-5 p-3 sm:p-4">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
+        <p className="mt-1 text-[13px] text-muted-foreground">
+          The numbers, what needs you, then how applications, services and servers are doing.
+        </p>
+      </div>
+
+      {/* The summary. Each tile narrows "Needs you" to its kind. */}
+      <KpiRow className="md:grid-cols-3 @5xl:grid-cols-5">
+        <KpiTile
+          label="Firing alerts"
+          value={activeAlerts.isLoading ? <ValueSkeleton /> : activeAlerts.isError ? "—" : floor(firing.length, activeAlerts.data?.nextCursor != null)}
+          status={activeAlerts.isError ? undefined : critical > 0 ? "error" : firing.length > 0 ? "warn" : "ok"}
+          hint={critical > 0 ? `${critical} critical` : acked.length > 0 ? `none critical · ${acked.length} acked` : "none critical"}
+          onClick={() => toggleKind("alert")}
+          pressed={kindFilter === "alert"}
+        />
+        <KpiTile
+          label="Services healthy"
+          value={
+            services.isLoading ? <ValueSkeleton /> : services.isError ? "—" : serviceItems.length === 0 ? "—" : `${healthy}/${serviceItems.length}`
+          }
+          status={serviceItems.length === 0 ? undefined : down > 0 ? "error" : degraded > 0 ? "warn" : "ok"}
+          hint={
+            serviceItems.length === 0
+              ? "no monitored services"
+              : down + degraded === 0
+                ? "all healthy"
+                : [down > 0 ? `${down} down` : null, degraded > 0 ? `${degraded} degraded` : null].filter(Boolean).join(", ")
+          }
+          onClick={() => toggleKind("service")}
+          pressed={kindFilter === "service"}
+        />
+        <KpiTile
+          label="Deploys, last 7 days"
+          value={deployments.isLoading ? <ValueSkeleton /> : deployments.isError ? "—" : floor(deployStats.count, deployStats.full)}
+          status={
+            deployStats.rate === null ? undefined : deployStats.rate > 15 ? "error" : deployStats.rate > 5 ? "warn" : "ok"
+          }
+          hint={deployStats.rate === null ? "nothing shipped" : `${Math.round(deployStats.rate)}% failed or rolled back`}
+          onClick={() => toggleKind("app")}
+          pressed={kindFilter === "app"}
+        />
+        <KpiTile
+          label="Open support cases"
+          value={supportOverview.isLoading ? <ValueSkeleton /> : supportOverview.isError || !so ? "—" : String(so.open)}
+          status={!so ? undefined : so.slaBreached > 0 ? "error" : so.slaAtRisk > 0 ? "warn" : so.open > 0 ? "info" : "ok"}
+          hint={
+            !so
+              ? "support not readable"
+              : so.slaBreached > 0
+                ? `${so.slaBreached} past SLA, ${so.unassigned} unassigned`
+                : so.slaAtRisk > 0
+                  ? `${so.slaAtRisk} close to SLA`
+                  : `${so.unassigned} unassigned`
+          }
+          onClick={() => toggleKind("case")}
+          pressed={kindFilter === "case"}
+        />
+        <KpiTile
+          label="Servers online"
+          value={nodes.isLoading ? <ValueSkeleton /> : nodes.isError ? "—" : nodeItems.length === 0 ? "—" : `${nodeCounts.ok}/${nodeItems.length}`}
+          status={nodeItems.length === 0 ? undefined : nodeCounts.error > 0 ? "error" : nodeCounts.warn > 0 ? "warn" : "ok"}
+          hint={
+            nodeItems.length === 0
+              ? "no servers connected"
+              : nodeCounts.error + nodeCounts.warn === 0
+                ? "all online"
+                : [nodeCounts.error > 0 ? `${nodeCounts.error} offline` : null, nodeCounts.warn > 0 ? `${nodeCounts.warn} degraded` : null]
+                    .filter(Boolean)
+                    .join(", ")
+          }
+          onClick={() => toggleKind("node")}
+          pressed={kindFilter === "node"}
+        />
+      </KpiRow>
+
+      {/*
+        Wide: the state of things on the left (2/3), "Needs you" on the right (1/3),
+        held in view while the left scrolls. Narrow: "Needs you" comes first.
+      */}
+      <div className="grid items-start gap-3 @6xl:grid-cols-[minmax(0,2fr)_minmax(22rem,1fr)]">
+        <div className="@6xl:sticky @6xl:top-0 @6xl:order-2 @6xl:max-h-[calc(100vh-7rem)] @6xl:overflow-y-auto">
+          <NeedsYou
+            items={shownAttention}
+            loading={attentionLoading}
+            unreadable={unreadable}
+            filter={kindFilter}
+            onClearFilter={() => setKindFilter(null)}
+            hidden={hidden}
+            onHide={hide}
+            onUnhide={unhide}
+          />
+        </div>
+
+        <div className="@container min-w-0 space-y-3 @6xl:order-1">
+          <div className="grid gap-3 @3xl:grid-cols-[1.4fr_1fr]">
+            {applicationsFrame}
+            {servicesFrame}
+          </div>
+          {activityFrame}
+          {serversFrame}
+        </div>
       </div>
     </div>
   );

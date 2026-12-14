@@ -12,14 +12,8 @@ import { Layers, Loader2, Search, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { RuleSheet, RuleSheetContent } from "@/components/alerts/rule-sheet-frame";
 import { cn } from "@/lib/utils";
 import { Pill, StatusDot, StatusPill } from "@/components/ops";
 import { apiErrorText } from "@/lib/api";
@@ -187,8 +181,8 @@ export function CompositeAlertRuleSheet({
         }`;
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-2xl data-[side=right]:sm:max-w-2xl">
+    <RuleSheet open={open} onOpenChange={onOpenChange}>
+      <RuleSheetContent side="right" className="w-full gap-0 p-0 sm:max-w-2xl data-[side=right]:sm:max-w-2xl">
         <SheetHeader className="border-b border-border py-4 pl-4 pr-12 sm:pl-6">
           <SheetTitle>{rule ? "Edit composite rule" : "New composite rule"}</SheetTitle>
           <SheetDescription>
@@ -356,7 +350,7 @@ export function CompositeAlertRuleSheet({
             {busy ? "Saving…" : rule ? "Save rule" : "Create rule"}
           </Button>
         </SheetFooter>
-      </SheetContent>
-    </Sheet>
+      </RuleSheetContent>
+    </RuleSheet>
   );
 }

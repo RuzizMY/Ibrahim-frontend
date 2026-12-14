@@ -17,8 +17,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { EmbeddedRuleSheetProvider, useRuleSheetEmbedded } from "@/components/alerts/rule-sheet-frame";
 import { Input } from "@/components/ui/input";
-import { Activity, Archive, BarChart3, Layers, Boxes, Container, FileText, Gauge, Loader2, MonitorSmartphone, Plus, Rocket, Search, Waypoints, Workflow } from "lucide-react";
+import { Activity, Archive, ArrowLeft, BarChart3, Check, Layers, Boxes, Container, FileText, Gauge, Loader2, MonitorSmartphone, Plus, Rocket, Search, Waypoints, Workflow } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Pill, StatusPill, statusTone } from "@/components/ops";
 import { AlertRuleSheet } from "@/components/observe/AlertRuleSheet";
@@ -171,6 +173,7 @@ export function AlertRuleSheetHost({
   onOpenChange: (open: boolean) => void;
   onSaved?: (rule: AlertRule) => void;
 }) {
+  const embedded = useRuleSheetEmbedded();
   const telemetry = target && isTelemetryTarget(target) ? target : null;
   const analytics = target && isAnalyticsTarget(target) ? target : null;
   const composite = target && isCompositeTarget(target) ? target : null;
@@ -245,6 +248,16 @@ export function AlertRuleSheetHost({
   }
 
   if (!service) {
+    if (embedded) {
+      return (
+        <div className="flex flex-1 items-center gap-2 px-6 py-10 text-[13px] text-muted-foreground">
+          {!serviceQuery.isError && <Loader2 className="size-4 animate-spin" />}
+          {serviceQuery.isError
+            ? "Could not load the service — the monitored service behind this target is unavailable."
+            : "Reading the metrics this service collects…"}
+        </div>
+      );
+    }
     return (
       <Dialog open onOpenChange={onOpenChange}>
         <DialogContent className="sm:max-w-sm">
@@ -286,7 +299,9 @@ function Row({
   badgeIsStatus,
   disabled,
   hint,
+  active,
   onClick,
+  onDoubleClick,
 }: {
   title: string;
   subtitle: string;
@@ -296,16 +311,22 @@ function Row({
   badgeIsStatus?: boolean;
   disabled?: boolean;
   hint?: string;
+  /** the row currently chosen — Next continues with it */
+  active?: boolean;
   onClick: () => void;
+  onDoubleClick?: () => void;
 }) {
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={onClick}
+      onDoubleClick={onDoubleClick}
+      aria-pressed={active}
       title={disabled ? hint : undefined}
       className={cn(
-        "flex min-h-[52px] w-full items-center gap-3 rounded-md px-2.5 py-2 text-left transition-colors duration-200",
+        "flex min-h-[52px] w-full items-center gap-3 rounded-md border px-2.5 py-2 text-left transition-colors duration-200",
+        active ? "border-border-strong bg-elev-3" : "border-transparent",
         disabled ? "cursor-not-allowed opacity-50" : "hover:bg-elev-3",
       )}
     >
@@ -322,6 +343,7 @@ function Row({
         ) : (
           <Pill className="shrink-0 py-0 tabular-nums text-[11px]">{badge}</Pill>
         ))}
+      {active && <Check className="size-4 shrink-0 text-foreground" aria-hidden />}
     </button>
   );
 }
@@ -343,17 +365,44 @@ const TARGET_KINDS: { value: TargetKind; label: string; description: string; ico
   { value: "backup", label: "Backups", description: "A host backup is overdue or failing", icon: Archive },
 ];
 
-/** Pick what the rule watches: a monitored service, or an application's. */
-function TargetPicker({
-  open,
-  onOpenChange,
-  onPick,
+/** A target chosen on step 1, with the words step 2 shows for it. */
+export interface PickedTarget {
+  target: AlertTarget;
+  label: string;
+  /** `<kind>:<row title>` — which row is highlighted */
+  key: string;
+}
+
+/** The kinds with exactly one starting point: choosing the tile chooses it. */
+const SINGLE_TARGET: Partial<Record<TargetKind, { target: AlertTarget; label: string }>> = {
+  composite: { target: { composite: true }, label: "Combine existing rules" },
+  loadtest: { target: { loadTest: true }, label: "Watch performance test runs" },
+  backup: { target: { backup: true }, label: "Watch host backups" },
+  deploy: { target: { deploy: true }, label: "Watch application deployments" },
+  rum: { target: { rum: true }, label: "Watch an application's real users" },
+  k8s: { target: { k8s: true }, label: "Watch Kubernetes" },
+  ci: { target: { ci: true }, label: "Watch CI health" },
+};
+
+/**
+ * Step 1 of New alert rule — pick what the rule watches. A row CHOOSES (Next
+ * continues with it); a double-click chooses and continues.
+ */
+function TargetPickerBody({
+  selected,
+  onSelect,
+  onConfirm,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onPick: (target: AlertTarget) => void;
+  selected: PickedTarget | null;
+  onSelect: (picked: PickedTarget) => void;
+  onConfirm: (picked: PickedTarget) => void;
 }) {
+  const open = true;
   const [tab, setTab] = useState<TargetKind>("services");
+  const keyOf = (title: string) => `${tab}:${title}`;
+  const isActive = (title: string) => selected?.key === keyOf(title);
+  const pick = (title: string, target: AlertTarget) => onSelect({ target, label: title, key: keyOf(title) });
+  const go = (title: string, target: AlertTarget) => onConfirm({ target, label: title, key: keyOf(title) });
   const [q, setQ] = useState("");
 
   const servicesQuery = useServices({ limit: 100 });
@@ -433,15 +482,7 @@ function TargetPicker({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>What should this alert watch?</DialogTitle>
-          <DialogDescription>
-            A service or application rule reads the metrics its target already collects; a log or
-            trace rule counts what the telemetry store matched.
-          </DialogDescription>
-        </DialogHeader>
+    <div className="space-y-3">
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {TARGET_KINDS.map((k) => {
@@ -451,7 +492,11 @@ function TargetPicker({
                 key={k.value}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setTab(k.value)}
+                onClick={() => {
+                  setTab(k.value);
+                  const only = SINGLE_TARGET[k.value];
+                  if (only) onSelect({ ...only, key: `${k.value}:${only.label}` });
+                }}
                 className={cn(
                   "rounded-lg border p-3 text-left transition-colors duration-200",
                   active
@@ -477,7 +522,7 @@ function TargetPicker({
           />
         </div>
 
-        <div className="max-h-80 space-y-0.5 overflow-y-auto rounded-lg border border-border bg-elev-2 p-1">
+        <div className="space-y-0.5 rounded-lg border border-border bg-elev-2 p-1">
           {loading && (
             <div className="flex items-center gap-2 px-2 py-6 tabular-nums text-[11px] text-fg-subtle">
               <Loader2 className="size-3.5 animate-spin" />
@@ -504,7 +549,9 @@ function TargetPicker({
                   title={s.name}
                   subtitle={`${s.slug} · ${metrics} metric${metrics === 1 ? "" : "s"} mapped`}
                   badge={String(s.env)}
-                  onClick={() => onPick({ serviceId: s.id })}
+                  active={isActive(s.name)}
+                  onClick={() => pick(s.name, { serviceId: s.id })}
+                  onDoubleClick={() => go(s.name, { serviceId: s.id })}
                 />
               );
             })}
@@ -521,9 +568,14 @@ function TargetPicker({
                 badgeIsStatus
                 disabled={!a.serviceId}
                 hint="No monitoring yet — deploy it with a domain, or send it telemetry, to alert on it"
+                active={isActive(a.name)}
                 onClick={() =>
                   a.serviceId &&
-                  onPick({ serviceId: a.serviceId, labels: { app: a.slug, appId: a.id } })
+                  pick(a.name, { serviceId: a.serviceId, labels: { app: a.slug, appId: a.id } })
+                }
+                onDoubleClick={() =>
+                  a.serviceId &&
+                  go(a.name, { serviceId: a.serviceId, labels: { app: a.slug, appId: a.id } })
                 }
               />
             ))}
@@ -537,15 +589,28 @@ function TargetPicker({
                 icon={FileText}
                 title="Any log line"
                 subtitle="Start from an empty search and narrow it in the rule"
-                onClick={() => onPick({ telemetry: "logs" })}
+                active={isActive("Any log line")}
+                onClick={() => pick("Any log line", { telemetry: "logs" })}
+                onDoubleClick={() => go("Any log line", { telemetry: "logs" })}
               />
               <Row
                 icon={FileText}
                 title="Errors across every service"
                 subtitle="severity is ERROR or FATAL"
                 badge="preset"
+                active={isActive("Errors across every service")}
                 onClick={() =>
-                  onPick({
+                  pick("Errors across every service", {
+                    telemetry: "logs",
+                    preset: {
+                      name: "Errors across every service",
+                      filters: [{ field: "severity", op: "in", value: "ERROR,FATAL" }],
+                      label: "the error severities",
+                    },
+                  })
+                }
+                onDoubleClick={() =>
+                  go("Errors across every service", {
                     telemetry: "logs",
                     preset: {
                       name: "Errors across every service",
@@ -561,8 +626,22 @@ function TargetPicker({
                   icon={FileText}
                   title={s.value}
                   subtitle={`${s.count.toLocaleString()} line${s.count === 1 ? "" : "s"} in the last 24h`}
+                  active={isActive(s.value)}
                   onClick={() =>
-                    onPick({
+                    pick(s.value, {
+                      telemetry: "logs",
+                      preset: {
+                        name: `Errors in ${s.value}`,
+                        filters: [
+                          { field: "service.name", op: "eq", value: s.value },
+                          { field: "severity", op: "in", value: "ERROR,FATAL" },
+                        ],
+                        label: `${s.value} errors`,
+                      },
+                    })
+                  }
+                  onDoubleClick={() =>
+                    go(s.value, {
                       telemetry: "logs",
                       preset: {
                         name: `Errors in ${s.value}`,
@@ -585,7 +664,9 @@ function TargetPicker({
                 icon={Waypoints}
                 title="Any span"
                 subtitle="Start unscoped — pick what to measure in the rule"
-                onClick={() => onPick({ telemetry: "traces" })}
+                active={isActive("Any span")}
+                onClick={() => pick("Any span", { telemetry: "traces" })}
+                onDoubleClick={() => go("Any span", { telemetry: "traces" })}
               />
               {traceServices.map((s) => (
                 <Row
@@ -593,8 +674,15 @@ function TargetPicker({
                   icon={Waypoints}
                   title={s}
                   subtitle="Error rate over this service's server spans"
+                  active={isActive(s)}
                   onClick={() =>
-                    onPick({
+                    pick(s, {
+                      telemetry: "traces",
+                      preset: { name: `${s} error rate`, service: s, label: s },
+                    })
+                  }
+                  onDoubleClick={() =>
+                    go(s, {
                       telemetry: "traces",
                       preset: { name: `${s} error rate`, service: s, label: s },
                     })
@@ -614,7 +702,9 @@ function TargetPicker({
               icon={Layers}
               title="Combine existing rules"
               subtitle="Fire when all — or any — of the rules you pick are firing"
-              onClick={() => onPick({ composite: true })}
+              active={isActive("Combine existing rules")}
+              onClick={() => pick("Combine existing rules", { composite: true })}
+              onDoubleClick={() => go("Combine existing rules", { composite: true })}
             />
           )}
 
@@ -623,7 +713,9 @@ function TargetPicker({
               icon={Gauge}
               title="Watch performance test runs"
               subtitle="A run failed, or the latest run was too slow or slower than its baseline"
-              onClick={() => onPick({ loadTest: true })}
+              active={isActive("Watch performance test runs")}
+              onClick={() => pick("Watch performance test runs", { loadTest: true })}
+              onDoubleClick={() => go("Watch performance test runs", { loadTest: true })}
             />
           )}
 
@@ -632,7 +724,9 @@ function TargetPicker({
               icon={Archive}
               title="Watch host backups"
               subtitle="The last good backup got too old, or runs keep failing"
-              onClick={() => onPick({ backup: true })}
+              active={isActive("Watch host backups")}
+              onClick={() => pick("Watch host backups", { backup: true })}
+              onDoubleClick={() => go("Watch host backups", { backup: true })}
             />
           )}
 
@@ -641,7 +735,9 @@ function TargetPicker({
               icon={Rocket}
               title="Watch application deployments"
               subtitle="A deployment failed or went unhealthy, was rolled back, or is stuck"
-              onClick={() => onPick({ deploy: true })}
+              active={isActive("Watch application deployments")}
+              onClick={() => pick("Watch application deployments", { deploy: true })}
+              onDoubleClick={() => go("Watch application deployments", { deploy: true })}
             />
           )}
 
@@ -650,7 +746,9 @@ function TargetPicker({
               icon={MonitorSmartphone}
               title="Watch an application's real users"
               subtitle="Share of sessions hitting an error, a Web Vital's p75, traffic dropping against the window before"
-              onClick={() => onPick({ rum: true })}
+              active={isActive("Watch an application's real users")}
+              onClick={() => pick("Watch an application's real users", { rum: true })}
+              onDoubleClick={() => go("Watch an application's real users", { rum: true })}
             />
           )}
 
@@ -659,7 +757,9 @@ function TargetPicker({
               icon={Container}
               title="Watch Kubernetes"
               subtitle="Crashlooping or failing pods, unavailable replicas, nodes not ready, cluster unreachable"
-              onClick={() => onPick({ k8s: true })}
+              active={isActive("Watch Kubernetes")}
+              onClick={() => pick("Watch Kubernetes", { k8s: true })}
+              onDoubleClick={() => go("Watch Kubernetes", { k8s: true })}
             />
           )}
 
@@ -668,7 +768,9 @@ function TargetPicker({
               icon={Workflow}
               title="Watch CI health"
               subtitle="Success rate, failed builds, broken or flaky jobs, queue time or slower jobs"
-              onClick={() => onPick({ ci: true })}
+              active={isActive("Watch CI health")}
+              onClick={() => pick("Watch CI health", { ci: true })}
+              onDoubleClick={() => go("Watch CI health", { ci: true })}
             />
           )}
 
@@ -680,7 +782,9 @@ function TargetPicker({
                   icon={BarChart3}
                   title={d.label}
                   subtitle="Threshold or change on one of this dataset's metrics"
-                  onClick={() => onPick({ analytics: true, preset: { datasetId: d.id } })}
+                  active={isActive(d.label)}
+                  onClick={() => pick(d.label, { analytics: true, preset: { datasetId: d.id } })}
+                  onDoubleClick={() => go(d.label, { analytics: true, preset: { datasetId: d.id } })}
                 />
               ))}
               {datasets.length === 0 && (
@@ -691,8 +795,121 @@ function TargetPicker({
             </>
           )}
         </div>
-      </DialogContent>
-    </Dialog>
+    </div>
+  );
+}
+
+/** Two dots — where the reader is in the two steps. */
+function StepMarker({ step }: { step: 1 | 2 }) {
+  return (
+    <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      <span className="tabular-nums">Step {step} of 2</span>
+      <span className="flex gap-1" aria-hidden>
+        {[1, 2].map((n) => (
+          <span key={n} className={cn("h-1 w-5 rounded-full", n <= step ? "bg-foreground" : "bg-border")} />
+        ))}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * New alert rule as ONE drawer: step 1 picks what the rule watches, step 2 is
+ * that kind's editor rendered inside the same drawer (`EmbeddedRuleSheetProvider`
+ * makes the editor skip opening a sheet of its own). Back keeps the choice.
+ */
+export function NewAlertRuleDrawer({
+  open,
+  onOpenChange,
+  onSaved,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSaved?: (rule: AlertRule) => void;
+}) {
+  const [step, setStep] = useState<1 | 2>(1);
+  const [selected, setSelected] = useState<PickedTarget | null>(null);
+
+  const close = () => {
+    onOpenChange(false);
+    // reset once the drawer has slid away, so it does not flash back to step 1
+    setTimeout(() => {
+      setStep(1);
+      setSelected(null);
+    }, 250);
+  };
+
+  return (
+    <Sheet open={open} onOpenChange={(o) => (o ? onOpenChange(true) : close())}>
+      <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-2xl data-[side=right]:sm:max-w-2xl">
+        {step === 1 || !selected ? (
+          <>
+            <SheetHeader className="gap-1.5 border-b border-border py-4 pl-4 pr-12 sm:pl-6">
+              <StepMarker step={1} />
+              <SheetTitle>What should this alert watch?</SheetTitle>
+              <SheetDescription>
+                Pick a source and a starting point. Next sets the condition, who to notify and the
+                severity.
+              </SheetDescription>
+            </SheetHeader>
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+              <TargetPickerBody
+                selected={selected}
+                onSelect={setSelected}
+                onConfirm={(p) => {
+                  setSelected(p);
+                  setStep(2);
+                }}
+              />
+            </div>
+            <SheetFooter className="flex-row items-center justify-between gap-2 border-t border-border px-4 py-4 sm:px-6">
+              <span className="min-w-0 truncate text-xs text-muted-foreground">
+                {selected ? (
+                  <>
+                    Watching <span className="text-foreground">{selected.label}</span>
+                  </>
+                ) : (
+                  "Nothing chosen yet"
+                )}
+              </span>
+              <div className="flex shrink-0 gap-2">
+                <Button variant="outline" onClick={close}>
+                  Cancel
+                </Button>
+                <Button disabled={!selected} onClick={() => setStep(2)}>
+                  Next
+                </Button>
+              </div>
+            </SheetFooter>
+          </>
+        ) : (
+          <>
+            {/* where step 2 came from, and the way back */}
+            <div className="flex items-center gap-3 border-b border-border py-2.5 pl-2 pr-12 sm:pl-4">
+              <Button variant="ghost" size="sm" onClick={() => setStep(1)}>
+                <ArrowLeft className="size-3.5" /> Back
+              </Button>
+              <StepMarker step={2} />
+              <span className="min-w-0 truncate text-xs text-muted-foreground">
+                · Watching <span className="text-foreground">{selected.label}</span>
+              </span>
+            </div>
+            <EmbeddedRuleSheetProvider>
+              <AlertRuleSheetHost
+                key={selected.key}
+                target={selected.target}
+                rule={null}
+                open
+                onOpenChange={(o) => {
+                  if (!o) close();
+                }}
+                onSaved={onSaved}
+              />
+            </EmbeddedRuleSheetProvider>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -752,14 +969,7 @@ export function NewAlertRuleButton({
         {label}
       </Button>
 
-      <TargetPicker
-        open={pickerOpen}
-        onOpenChange={setPickerOpen}
-        onPick={(t) => {
-          setPickerOpen(false);
-          setTarget(t);
-        }}
-      />
+      <NewAlertRuleDrawer open={pickerOpen} onOpenChange={setPickerOpen} onSaved={onSaved} />
 
       <AlertRuleSheetHost
         target={target}

@@ -15,14 +15,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { RuleSheet, RuleSheetContent } from "@/components/alerts/rule-sheet-frame";
 import {
   Select,
   SelectContent,
@@ -348,8 +342,8 @@ export function TelemetryAlertRuleSheet({
     set({ filters: draft.filters.map((f, j) => (j === i ? { ...f, ...patch } : f)) });
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
+    <RuleSheet open={open} onOpenChange={onOpenChange}>
+      <RuleSheetContent
         side="right"
         className="w-full gap-0 p-0 sm:max-w-2xl data-[side=right]:sm:max-w-2xl"
       >
@@ -699,7 +693,7 @@ export function TelemetryAlertRuleSheet({
             {busy ? "Saving…" : rule ? "Save rule" : "Create rule"}
           </Button>
         </SheetFooter>
-      </SheetContent>
-    </Sheet>
+      </RuleSheetContent>
+    </RuleSheet>
   );
 }

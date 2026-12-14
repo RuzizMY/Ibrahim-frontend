@@ -13,14 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { CopyRuleDialog } from "@/components/alerts/CopyRuleDialog";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { RuleSheet, RuleSheetContent } from "@/components/alerts/rule-sheet-frame";
 import {
   Select,
   SelectContent,
@@ -509,8 +503,8 @@ export function AlertRuleSheet({
   );
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
+    <RuleSheet open={open} onOpenChange={onOpenChange}>
+      <RuleSheetContent
         side="right"
         className="w-full gap-0 p-0 sm:max-w-2xl data-[side=right]:sm:max-w-2xl"
       >
@@ -880,8 +874,8 @@ export function AlertRuleSheet({
             {busy ? "Saving…" : rule ? "Save rule" : "Create rule"}
           </Button>
         </SheetFooter>
-      </SheetContent>
+      </RuleSheetContent>
       {rule && copyOpen && <CopyRuleDialog rule={rule} open={copyOpen} onOpenChange={setCopyOpen} />}
-    </Sheet>
+    </RuleSheet>
   );
 }

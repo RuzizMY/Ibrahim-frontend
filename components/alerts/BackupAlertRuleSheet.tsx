@@ -11,7 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { RuleSheet, RuleSheetContent } from "@/components/alerts/rule-sheet-frame";
 import { Pill, StatusPill } from "@/components/ops";
 import { apiErrorText } from "@/lib/api";
 import { toast } from "@/components/api/toast";
@@ -188,8 +189,8 @@ export function BackupAlertRuleSheet({
     (draft.check === "failed-runs" ? `, last ${WINDOW_LABEL[draft.window] ?? draft.window}` : "");
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-2xl data-[side=right]:sm:max-w-2xl">
+    <RuleSheet open={open} onOpenChange={onOpenChange}>
+      <RuleSheetContent side="right" className="w-full gap-0 p-0 sm:max-w-2xl data-[side=right]:sm:max-w-2xl">
         <SheetHeader className="border-b border-border py-4 pl-4 pr-12 sm:pl-6">
           <SheetTitle>{rule ? "Edit backup rule" : "New backup rule"}</SheetTitle>
           <SheetDescription>Fires when a host’s backups go stale or keep failing.</SheetDescription>
@@ -352,7 +353,7 @@ export function BackupAlertRuleSheet({
             {create.isPending || update.isPending ? "Saving…" : rule ? "Save rule" : "Create rule"}
           </Button>
         </SheetFooter>
-      </SheetContent>
-    </Sheet>
+      </RuleSheetContent>
+    </RuleSheet>
   );
 }

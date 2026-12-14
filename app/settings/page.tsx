@@ -2055,6 +2055,7 @@ function IntegrationsPanel({ initialGroup }: { initialGroup?: IntegrationGroup }
           name={<RailName id={acc.provider} label={acc.provider} name={acc.name} />}
           secondary={CLOUD_PROVIDERS.find((p) => p.key === acc.provider)?.label ?? acc.provider}
           active={effectiveMode.kind === "cloud" && effectiveMode.id === acc.id}
+          className={(effectiveMode.kind === "cloud" && effectiveMode.id === acc.id) ? "rail-item-active" : undefined}
           onSelect={() => setMode({ kind: "cloud", id: acc.id })}
         />
       ));
@@ -2067,6 +2068,7 @@ function IntegrationsPanel({ initialGroup }: { initialGroup?: IntegrationGroup }
           name={<RailName id={c.provider} label={c.provider} name={c.accountLogin} />}
           secondary={GIT_PROVIDERS.find((p) => p.id === c.provider)?.label ?? c.provider}
           active={effectiveMode.kind === "git" && effectiveMode.id === c.id}
+          className={(effectiveMode.kind === "git" && effectiveMode.id === c.id) ? "rail-item-active" : undefined}
           onSelect={() => setMode({ kind: "git", id: c.id })}
         />
       ));
@@ -2080,6 +2082,7 @@ function IntegrationsPanel({ initialGroup }: { initialGroup?: IntegrationGroup }
           name={<RailName id={ds.type} label={META[ds.type as ConnectorType].name} name={ds.name} />}
           secondary={META[ds.type as ConnectorType].name}
           active={effectiveMode.kind === "edit" && effectiveMode.id === ds.id}
+          className={(effectiveMode.kind === "edit" && effectiveMode.id === ds.id) ? "rail-item-active" : undefined}
           onSelect={() => setMode({ kind: "edit", id: ds.id })}
         />
       ));
@@ -2098,7 +2101,7 @@ function IntegrationsPanel({ initialGroup }: { initialGroup?: IntegrationGroup }
         {/* ── Connection list, grouped by category ── */}
         <aside className="max-h-64 w-full shrink-0 overflow-y-auto border-b border-border px-3 py-4 md:max-h-none md:w-72 md:border-b-0 md:border-r">
           <div className="mb-2 flex items-center justify-between px-2">
-            <p className="text-xs font-medium text-fg-subtle">
+            <p className="text-xs font-semibold text-foreground">
               Connections
               {total > 0 && <span className="ml-1.5 tabular-nums">{total}</span>}
             </p>
@@ -2122,9 +2125,9 @@ function IntegrationsPanel({ initialGroup }: { initialGroup?: IntegrationGroup }
             if (list.length === 0) return null;
             return (
               <div key={g.id} className="mt-3 space-y-1">
-                <p className="flex items-center justify-between px-2 text-[11px] text-fg-subtle">
+                <p className="flex items-center justify-between px-2 text-[11px] font-semibold text-foreground">
                   <span>{g.label}</span>
-                  <span className="tabular-nums">{list.length}</span>
+                  <span className="font-normal tabular-nums text-muted-foreground">{list.length}</span>
                 </p>
                 {list}
               </div>
@@ -2352,7 +2355,7 @@ export default function SettingsPage() {
       >
         {groups.map((g) => (
           <div key={g.label} className="mb-4 last:mb-0">
-            <p className="mb-1 px-2.5 text-xs font-medium text-fg-subtle">{g.label}</p>
+            <p className="mb-1 px-2.5 text-[11px] font-semibold text-foreground">{g.label}</p>
             <ul className="space-y-px">
               {g.sections.map((s) => (
                 <li key={s.id}>
@@ -2363,7 +2366,7 @@ export default function SettingsPage() {
                     className={cn(
                       "w-full rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors duration-200",
                       s.id === active.id
-                        ? "bg-elev-3 font-medium text-foreground"
+                        ? "rail-item-active"
                         : "text-muted-foreground hover:bg-muted/40 hover:text-foreground",
                     )}
                   >

@@ -14,6 +14,8 @@ export function KpiTile({
   status,
   hint,
   className,
+  onClick,
+  pressed,
 }: {
   label: ReactNode;
   value: ReactNode;
@@ -21,12 +23,21 @@ export function KpiTile({
   status?: Status;
   hint?: ReactNode;
   className?: string;
+  /** makes the tile a toggle (e.g. "filter the list below to this") */
+  onClick?: () => void;
+  /** with `onClick`: the toggle is on */
+  pressed?: boolean;
 }) {
+  const Tag = onClick ? "button" : "div";
   return (
-    <div
+    <Tag
+      {...(onClick ? { type: "button" as const, onClick, "aria-pressed": !!pressed } : {})}
       className={cn(
         "surface-highlight flex min-w-0 flex-col gap-1.5 rounded-xl border border-border bg-card p-4",
         statusWashClass(status),
+        onClick &&
+          "cursor-pointer text-left outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        pressed && "ring-2 ring-inset ring-foreground/40",
         className,
       )}
     >
@@ -39,7 +50,7 @@ export function KpiTile({
         {unit != null && <span className="ml-1 text-xs font-normal text-muted-foreground">{unit}</span>}
       </p>
       {hint != null && <p className="truncate tabular-nums text-xs text-muted-foreground">{hint}</p>}
-    </div>
+    </Tag>
   );
 }
 
