@@ -875,7 +875,7 @@ export function WorkspaceOverview() {
         held in view while the left scrolls. Narrow: "Needs you" comes first.
       */}
       <div className="grid items-start gap-3 @6xl:grid-cols-[minmax(0,2fr)_minmax(22rem,1fr)]">
-        <div className="@6xl:sticky @6xl:top-0 @6xl:order-2 @6xl:max-h-[calc(100vh-7rem)] @6xl:overflow-y-auto">
+        <div className="min-w-0 @6xl:sticky @6xl:top-0 @6xl:order-2 @6xl:max-h-[calc(100vh-7rem)] @6xl:overflow-y-auto">
           <NeedsYou
             items={shownAttention}
             loading={attentionLoading}
@@ -889,7 +889,7 @@ export function WorkspaceOverview() {
         </div>
 
         <div className="@container min-w-0 space-y-3 @6xl:order-1">
-          <div className="grid gap-3 @3xl:grid-cols-[1.4fr_1fr]">
+          <div className="grid gap-3 @4xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
             {applicationsFrame}
             {servicesFrame}
           </div>
