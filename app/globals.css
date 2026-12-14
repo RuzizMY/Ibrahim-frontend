@@ -468,6 +468,23 @@
 [data-slot="tabs-trigger"][data-active]:hover { color: var(--brand-foreground); }
 [data-slot="tabs-trigger"][data-active]::after { opacity: 0; }
 
+/* Scrollbars: hidden on every scroll container inside the app — drawers,
+   rails, panels, tables, popovers — so a component's edge stays a hairline,
+   not a grey track. Scrolling itself is untouched (wheel, trackpad, touch,
+   keyboard). Opt a container back in with `show-scrollbar`; the app's main
+   page scroller does, so a long page still says how long it is. Monaco draws
+   its own scrollbars and is unaffected. */
+*:not(.show-scrollbar) {
+  scrollbar-width: none;
+}
+*:not(.show-scrollbar)::-webkit-scrollbar {
+  display: none;
+}
+.show-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+
 /* Phones: a row of tabs wider than the screen scrolls sideways instead of
    pushing the page wider (start-aligned, or the first tabs would be cut off). */
 @media (max-width: 767px) {

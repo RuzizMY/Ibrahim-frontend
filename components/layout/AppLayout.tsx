@@ -134,7 +134,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           top-left corner where the two bars meet (STYLING.md §3.3). */}
       <div className="flex flex-1 min-w-0 flex-col overflow-hidden">
         <Topbar />
-        <main className="flex flex-1 min-h-0 flex-col overflow-y-auto border-t border-border bg-background md:rounded-tl-xl md:border-l">
+        <main className="show-scrollbar flex flex-1 min-h-0 flex-col overflow-y-auto border-t border-border bg-background md:rounded-tl-xl md:border-l">
           {/* docs/TEAMS.md §6.5 — a page whose module this member may not use says so, once */}
           {restrictedModule ? <ModuleRestricted module={restrictedModule} className="m-4" /> : children}
         </main>

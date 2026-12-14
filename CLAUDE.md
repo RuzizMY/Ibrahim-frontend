@@ -348,6 +348,12 @@ onValueChange?: (value: string | null, event: Event) => void
 
 `app/layout.tsx` sets `className="dark"` on `<html>`. Design all new UI for dark mode first. Light mode is available via CSS variables but is not the primary target.
 
+### Scrollbars are hidden
+
+`app/globals.css` hides the native scrollbar on every element (scrolling still works). Only the app's
+main page scroller (`<main>` in `AppLayout`) shows one, via `show-scrollbar` — add that class to any
+other container that genuinely needs a visible bar. Do not add per-component `scrollbar-*` hacks.
+
 ### No `src/` directory
 
 All app code lives directly under `app/`, `components/`, `lib/`, `hooks/`. Do not create a `src/` folder.
