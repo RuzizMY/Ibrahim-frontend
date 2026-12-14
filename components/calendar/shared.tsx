@@ -175,18 +175,17 @@ export const formatTime = (iso: string) => format(new Date(iso), "h:mm a");
 /**
  * An entry card is a SOLID block of its state colour with white text (the
  * calendar exception in CLAUDE.md): the colour still means state and nothing else.
- * The dark theme's state tokens are pale (tuned for text on charcoal), so a card
- * mixes its token toward black there; white text on the raw token would not read.
- * Neutral (no build yet, a silenced alert, a skipped run) is a grey block.
+ * The fills are their own `--cal-*` tokens in globals.css, not the status inks,
+ * which are tuned for text and are too pale (dark) or too deep (light) as a block.
  */
 // Written out in full, never built from a template: Tailwind only generates classes it finds as literals.
 export const ENTRY_FILL: Record<Status, string> = {
-  ok: "bg-ok text-white dark:bg-[color-mix(in_oklch,var(--ok)_62%,black)]",
-  info: "bg-info text-white dark:bg-[color-mix(in_oklch,var(--info)_62%,black)]",
-  warn: "bg-warn text-white dark:bg-[color-mix(in_oklch,var(--warn)_62%,black)]",
-  error: "bg-error text-white dark:bg-[color-mix(in_oklch,var(--error)_62%,black)]",
-  deploy: "bg-deploy text-white dark:bg-[color-mix(in_oklch,var(--deploy)_62%,black)]",
-  neutral: "bg-elev-3 text-foreground",
+  ok: "bg-[var(--cal-ok)] text-white",
+  info: "bg-[var(--cal-info)] text-white",
+  warn: "bg-[var(--cal-warn)] text-white",
+  error: "bg-[var(--cal-error)] text-white",
+  deploy: "bg-[var(--cal-deploy)] text-white",
+  neutral: "bg-[var(--cal-neutral)] text-white",
 };
 
 /** The icon on a card: the card's own text colour, a touch quieter. */
@@ -196,7 +195,7 @@ export const ENTRY_ICON: Record<Status, string> = {
   warn: "opacity-90",
   error: "opacity-90",
   deploy: "opacity-90",
-  neutral: "text-muted-foreground",
+  neutral: "opacity-70",
 };
 
 /** Base classes every card shares; add `ENTRY_FILL[tone]`. Secondary text on a card is `opacity-80`, never a grey token. */

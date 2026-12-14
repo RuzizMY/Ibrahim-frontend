@@ -118,6 +118,16 @@
     --warn: oklch(0.555 0.163 48.998);
     --error: oklch(0.505 0.213 27.518);
     --deploy: oklch(0.491 0.27 292.581);
+    /* Calendar entry blocks (/activity, the one place a card is filled with its state).
+       Solid fills under white text, one set for both themes, picked to match the
+       reference. Green and amber sit below 3:1 against white on purpose: the owner
+       chose the reference look over the deeper variant. */
+    --cal-ok: #34B26B;
+    --cal-info: #3B82DB;
+    --cal-warn: #D9881A;
+    --cal-error: #D4483E;
+    --cal-deploy: #5848D8;
+    --cal-neutral: #3A3A37;
     /* HTTP verbs — one hue each so a list scans by verb. 700-weight on white
        keeps every one above 4.5:1. */
     --method-get: #15803D;

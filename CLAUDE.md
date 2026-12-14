@@ -257,8 +257,8 @@ Standard layout unit for all content blocks.
 Colour means state and nothing else. Five tones: `ok` · `info` · `warn` · `error` · `deploy`, as a
 dot, a 10%-tint chip with a 15% hairline (6px corner, not a pill), or a bar — never a coloured card or heading.
 **One exception: calendar entries.** In `/activity` (Board · Week · Month) an entry card is a SOLID block of
-its state colour with white text (`ENTRY_FILL` in `components/calendar/shared.tsx`; dark mode mixes the token
-62% toward black, since the dark tokens are pale) instead of a side bar — the colour still means state, never kind.
+its state colour with white text (`ENTRY_FILL` in `components/calendar/shared.tsx`, fills from the `--cal-*`
+tokens in `globals.css`, same in both themes) instead of a side bar — the colour still means state, never kind.
 Do not copy it to other cards.
 ```tsx
 import { StatusPill, StatusDot, statusTone } from "@/components/ops";
