@@ -89,7 +89,7 @@ export function MonthView({
                       onClick={(ev) => onSelect(e, ev.currentTarget)}
                       title={`${KIND_META[e.kind].noun}: ${e.title}`}
                       className={cn(
-                        "flex h-6 min-w-0 items-center gap-1.5 rounded-md px-1.5 text-left text-xs",
+                        "flex h-6 min-w-0 items-center gap-1.5 rounded-md px-1.5 text-left text-xs font-medium",
                         ENTRY_CARD,
                         ENTRY_FILL[tone],
                         selectedId === e.id && ENTRY_CARD_SELECTED,

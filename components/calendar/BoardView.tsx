@@ -12,6 +12,7 @@ import { StatusPill } from "@/components/ops";
 import { cn } from "@/lib/utils";
 import {
   ENTRY_CARD,
+  ENTRY_CHIP,
   ENTRY_CARD_SELECTED,
   ENTRY_FILL,
   ENTRY_ICON,
@@ -110,20 +111,18 @@ function BoardCard({
     <button
       type="button"
       onClick={(ev) => onSelect(entry, ev.currentTarget)}
-      className={cn("flex w-full flex-col gap-2 rounded-lg p-3 text-left", ENTRY_CARD, ENTRY_FILL[tone], selected && ENTRY_CARD_SELECTED)}
+      className={cn("flex w-full flex-col gap-2 rounded-xl p-3 text-left", ENTRY_CARD, ENTRY_FILL[tone], selected && ENTRY_CARD_SELECTED)}
     >
-      <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+      <span className="flex min-w-0 items-center gap-1.5 text-xs">
         <Icon className={cn("size-3.5 shrink-0", ENTRY_ICON[tone])} />
-        <span className="shrink-0 text-foreground">{meta.noun}</span>
-        {sub && <span className="truncate">{sub}</span>}
+        <span className="shrink-0 font-medium">{meta.noun}</span>
+        {sub && <span className="truncate opacity-80">{sub}</span>}
       </span>
-      <span className="line-clamp-2 text-sm font-medium text-foreground">{entry.title}</span>
-      <span className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-        <Clock className="size-3.5 shrink-0" />
-        <span className="truncate">{[when, duration].filter(Boolean).join(" · ")}</span>
-        <StatusPill status={tone} className="ml-auto shrink-0">
-          {entryStateWord(entry, now)}
-        </StatusPill>
+      <span className="line-clamp-2 text-sm font-semibold">{entry.title}</span>
+      <span className="flex items-center gap-1.5 text-xs tabular-nums">
+        <Clock className="size-3.5 shrink-0 opacity-80" />
+        <span className="truncate opacity-90">{[when, duration].filter(Boolean).join(" · ")}</span>
+        <span className={cn("ml-auto shrink-0", ENTRY_CHIP)}>{entryStateWord(entry, now)}</span>
       </span>
     </button>
   );

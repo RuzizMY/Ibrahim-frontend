@@ -304,8 +304,8 @@ export function EntryChip({
       onClick={(ev) => onSelect(entry, ev.currentTarget)}
       title={`${KIND_META[entry.kind].noun}: ${entry.title}`}
       className={cn(
-        "flex min-w-0 gap-1.5 overflow-hidden rounded-md px-1.5 text-left text-xs",
-        stacked ? "py-1" : "items-center",
+        "flex min-w-0 gap-1.5 overflow-hidden rounded-lg px-2 text-left text-xs",
+        stacked ? "py-1.5" : "items-center",
         ENTRY_CARD,
         ENTRY_FILL[tone],
         selected && ENTRY_CARD_SELECTED,
@@ -316,9 +316,9 @@ export function EntryChip({
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex min-w-0 items-center gap-1.5">
           <Icon className={cn("size-3 shrink-0", ENTRY_ICON[tone])} />
-          <span className="truncate font-medium">{entry.title}</span>
+          <span className="truncate font-semibold">{entry.title}</span>
         </span>
-        {stacked && meta && <span className="truncate text-muted-foreground tabular-nums">{meta}</span>}
+        {stacked && meta && <span className="truncate tabular-nums opacity-85">{meta}</span>}
       </span>
     </button>
   );

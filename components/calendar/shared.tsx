@@ -173,34 +173,41 @@ export function formatDuration(e: CalendarEntry, now = Date.now()): string | nul
 export const formatTime = (iso: string) => format(new Date(iso), "h:mm a");
 
 /**
- * An entry card is FILLED with a light wash of its state (10% tint, 20% hairline):
- * the colour still means state and nothing else, it just covers the card instead
- * of a thin bar on its edge. Neutral (no build yet, a silenced alert) stays grey.
+ * An entry card is a SOLID block of its state colour with white text (the
+ * calendar exception in CLAUDE.md): the colour still means state and nothing else.
+ * The dark theme's state tokens are pale (tuned for text on charcoal), so a card
+ * mixes its token toward black there; white text on the raw token would not read.
+ * Neutral (no build yet, a silenced alert, a skipped run) is a grey block.
  */
+// Written out in full, never built from a template: Tailwind only generates classes it finds as literals.
 export const ENTRY_FILL: Record<Status, string> = {
-  ok: "bg-ok/10 ring-ok/20 hover:bg-ok/15",
-  info: "bg-info/10 ring-info/20 hover:bg-info/15",
-  warn: "bg-warn/10 ring-warn/25 hover:bg-warn/15",
-  error: "bg-error/10 ring-error/25 hover:bg-error/15",
-  deploy: "bg-deploy/10 ring-deploy/20 hover:bg-deploy/15",
-  neutral: "bg-muted/60 ring-border hover:bg-muted",
+  ok: "bg-ok text-white dark:bg-[color-mix(in_oklch,var(--ok)_62%,black)]",
+  info: "bg-info text-white dark:bg-[color-mix(in_oklch,var(--info)_62%,black)]",
+  warn: "bg-warn text-white dark:bg-[color-mix(in_oklch,var(--warn)_62%,black)]",
+  error: "bg-error text-white dark:bg-[color-mix(in_oklch,var(--error)_62%,black)]",
+  deploy: "bg-deploy text-white dark:bg-[color-mix(in_oklch,var(--deploy)_62%,black)]",
+  neutral: "bg-elev-3 text-foreground",
 };
 
-/** The icon inside a card takes the state colour, so the kind still reads at a glance. */
+/** The icon on a card: the card's own text colour, a touch quieter. */
 export const ENTRY_ICON: Record<Status, string> = {
-  ok: "text-ok",
-  info: "text-info",
-  warn: "text-warn",
-  error: "text-error",
-  deploy: "text-deploy",
+  ok: "opacity-90",
+  info: "opacity-90",
+  warn: "opacity-90",
+  error: "opacity-90",
+  deploy: "opacity-90",
   neutral: "text-muted-foreground",
 };
 
-/** Base classes every filled card shares; add `ENTRY_FILL[tone]`. */
-export const ENTRY_CARD = "text-foreground ring-1 ring-inset transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring";
+/** Base classes every card shares; add `ENTRY_FILL[tone]`. Secondary text on a card is `opacity-80`, never a grey token. */
+export const ENTRY_CARD =
+  "transition-[filter,box-shadow] hover:brightness-110 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
-/** Selected card: a firm foreground ring over the wash. */
-export const ENTRY_CARD_SELECTED = "ring-2 ring-foreground/70 hover:ring-foreground/70";
+/** Selected card: a foreground ring set off from the block. */
+export const ENTRY_CARD_SELECTED = "ring-2 ring-foreground ring-offset-2 ring-offset-background";
+
+/** The state word on a card: a darker chip in the card's own colour. */
+export const ENTRY_CHIP = "rounded-md bg-black/20 px-1.5 py-px text-[11px] font-medium";
 
 /**
  * A click on an entry hands over the element it came from, so the detail can open as a
