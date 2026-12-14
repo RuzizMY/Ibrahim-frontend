@@ -1,4 +1,5 @@
 import type {Metadata, Viewport} from 'next';
+import { iconUrl } from '@/lib/brand-icons';
 import './globals.css';
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { cn } from "@/lib/utils";
@@ -25,18 +26,18 @@ export const metadata: Metadata = {
     },
     description: 'Deep data exploration and dashboard visualization',
     applicationName: 'Ibrahim',
-    manifest: '/site.webmanifest',
+    manifest: iconUrl('/site.webmanifest'),
     icons: {
       icon: [
-        { url: '/favicon.ico?v=4', sizes: 'any' },
-        { url: '/icon.svg?v=4', type: 'image/svg+xml' },
-        { url: '/favicon-16x16.png?v=4', type: 'image/png', sizes: '16x16' },
-        { url: '/favicon-32x32.png?v=4', type: 'image/png', sizes: '32x32' },
-        { url: '/android-chrome-192x192.png?v=4', type: 'image/png', sizes: '192x192' },
-        { url: '/android-chrome-512x512.png?v=4', type: 'image/png', sizes: '512x512' },
+        { url: iconUrl('/favicon.ico'), sizes: 'any' },
+        { url: iconUrl('/icon.svg'), type: 'image/svg+xml' },
+        { url: iconUrl('/favicon-16x16.png'), type: 'image/png', sizes: '16x16' },
+        { url: iconUrl('/favicon-32x32.png'), type: 'image/png', sizes: '32x32' },
+        { url: iconUrl('/android-chrome-192x192.png'), type: 'image/png', sizes: '192x192' },
+        { url: iconUrl('/android-chrome-512x512.png'), type: 'image/png', sizes: '512x512' },
       ],
-      shortcut: '/favicon.ico?v=4',
-      apple: [{ url: '/apple-touch-icon.png?v=4', sizes: '180x180', type: 'image/png' }],
+      shortcut: iconUrl('/favicon.ico'),
+      apple: [{ url: iconUrl('/apple-touch-icon.png'), sizes: '180x180', type: 'image/png' }],
     },
     appleWebApp: {
       capable: true,

@@ -37,10 +37,12 @@ import {
   useAppTimeline,
   useAppTimelineStream,
   useApplication,
+  useAppChanges,
   useApplicationDeployments,
+  useLiveDeployment,
   useDeployApplication,
 } from "@/hooks/api/useApplications";
-import { liveByEnvironment } from "@/lib/app-live";
+import { ServingNow } from "@/components/apps/ServingNow";
 import { useAppContextStore, useAppScope } from "@/lib/app-context";
 
 export default function ApplicationOverviewPage({ params }: { params: Promise<{ id: string }> }) {
@@ -68,9 +70,6 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
 
   const app = appQuery.data;
   const deployments = deploymentsQuery.data?.items ?? [];
-  // what each environment is serving right now — not the newest attempt, which
-  // may have failed and left the previous version running
-  const live = liveByEnvironment(deployments);
   const timeline = timelineQuery.data;
   const phase = timeline?.phase ?? "pending";
   // until the timeline lands, `phase` is a placeholder — show a spinner rather
@@ -118,6 +117,12 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
       ? deployEnvironment.branchPattern
       : null;
   const deployBranch = envBranch ?? app?.repo?.defaultBranch ?? null;
+  // what the topbar's environment serves, and how far its branch has moved past
+  // it — the same query Latest changes makes, so the two share one cache entry
+  // (read at any age: the list above is only the newest 25)
+  const serving = useLiveDeployment(id, deployEnvironment, deployments);
+  const servingLive = serving.live;
+  const changesQuery = useAppChanges(app?.repo ? id : null, { environmentId: deployEnvironment?.id, limit: 8 });
   const needsTarget = !!app && !app.serviceId && !!deployEnvironment && !deployEnvironment.targetId;
 
   const deploy = async (envId?: string) => {
@@ -188,11 +193,28 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                 {/* the one brand CTA on this screen */}
                 <Button size="sm" className="cta" disabled={busy || needsTarget} onClick={() => void deploy(deployEnvironment?.id)}>
                   {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Rocket className="size-3.5" />}
-                  {live.has(deployEnvironment?.slot ?? "") ? "Redeploy" : "Deploy"}
+                  {servingLive ? "Redeploy" : "Deploy"}
                   {environments.length > 1 && deployEnvironment ? ` to ${deployEnvironment.name}` : ""}
                 </Button>
               </div>
             </div>
+
+            {/* 0b — which commit users are getting right now (topbar environment) */}
+            {!deploymentsQuery.isLoading && !serving.isLoading && (
+              <ServingNow
+                appId={app.id}
+                environment={deployEnvironment}
+                live={servingLive}
+                changes={changesQuery.data ? { items: changesQuery.data.items, branch: changesQuery.data.branch ?? null } : undefined}
+                action={
+                  app.repo ? (
+                    <Button variant="ghost" size="xs" render={<Link href={`/apps/${app.id}/deployments`} />}>
+                      Latest changes
+                    </Button>
+                  ) : undefined
+                }
+              />
+            )}
 
             {/* 1 — anything standing between this app and a release */}
             {needsTarget && deployEnvironment && (

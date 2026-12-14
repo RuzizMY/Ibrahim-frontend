@@ -27,6 +27,7 @@ import type { FilterCond } from "@/lib/query-filter";
 
 export function LogsExplorer({
   scope,
+  scopeAnyOf,
   scopeLabel,
   visible = true,
   initialFilters,
@@ -34,6 +35,8 @@ export function LogsExplorer({
 }: {
   /** pinned filters — e.g. the node drawer's `nodeId`, an app's `appId` */
   scope?: TelemetryFilter[];
+  /** a pinned OR, ANDed with `scope` — an app's id OR the services linked to it */
+  scopeAnyOf?: TelemetryFilter[][];
   scopeLabel?: string;
   visible?: boolean;
   /** removable filters to open with — `/logs?service=` */
@@ -50,6 +53,7 @@ export function LogsExplorer({
     () =>
       telemetryDiscoverDriver({
         scope,
+        scopeAnyOf,
         scopeLabel,
         liveDocs: tail.docs,
         // the Node facet buckets are ids; the filter keeps the id, the panel shows the name
@@ -68,7 +72,14 @@ export function LogsExplorer({
               variant="outline"
               size="sm"
               className="h-7 text-xs"
-              title="Create an alert rule that counts what this search matches"
+              // an alert condition is a flat filter list: carrying an OR scope into
+              // it would drop the scope and count the whole workspace instead
+              disabled={!!scopeAnyOf?.length}
+              title={
+                scopeAnyOf?.length
+                  ? "Alert rules cannot follow linked services yet — alert from /logs with the service filter"
+                  : "Create an alert rule that counts what this search matches"
+              }
               onClick={() =>
                 setAlertTarget({
                   telemetry: "logs",
@@ -112,7 +123,7 @@ export function LogsExplorer({
     // the driver id is derived from `scope`, so rebuilding it on tail changes keeps
     // the same query keys — only `liveDocs` and the toolbar closure move
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [JSON.stringify(scope), scopeLabel, tailing, tail.connected, tail.docs, nodeName],
+    [JSON.stringify(scope), JSON.stringify(scopeAnyOf), scopeLabel, tailing, tail.connected, tail.docs, nodeName],
   );
 
   return (

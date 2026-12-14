@@ -40,6 +40,8 @@ import type {
   UpdateApplicationInput,
   UpdateEnvironmentInput,
 } from "@/lib/api/endpoints/applications";
+import type { Deployment } from "@/lib/api/endpoints/deployments";
+import { liveByEnvironment, liveFor } from "@/lib/app-live";
 import { queryKeys } from "./queryKeys";
 
 /** Every mutation touches the same tree; one root key keeps invalidation honest. */
@@ -86,6 +88,37 @@ export function useAppAttempt(id: string | null | undefined, ref: string | null 
       return q.state.data ? 15000 : false;
     },
   });
+}
+
+/**
+ * What ONE environment is serving — its newest healthy deployment, at any age.
+ *
+ * The id comes from the application's own `liveEnvironments` (a DISTINCT ON over
+ * every healthy deployment, server-side), so a live deploy older than the page's
+ * list is still found. Its row is taken from that list when it is there and
+ * fetched by id (`/attempts/:ref`) when it is not. Before the app lands, or
+ * against a server without `liveEnvironments`, it falls back to the list.
+ */
+export function useLiveDeployment(
+  appId: string | null | undefined,
+  env: { slot: string; name: string } | null | undefined,
+  listed: Deployment[],
+): { live: Deployment | null; isLoading: boolean } {
+  const app = useApplication(appId).data;
+  const known = app?.liveEnvironments;
+  const entry = env && known ? known.find((e) => e.environment === env.slot || e.environment === env.name) : undefined;
+  const fromList = entry ? listed.find((d) => d.id === entry.deploymentId) : undefined;
+  const attempt = useAppAttempt(appId, entry && !fromList ? entry.deploymentId : null);
+
+  if (!env) return { live: null, isLoading: false };
+  // no server answer to read: the list's own derivation, as before
+  if (!known) return { live: liveFor(liveByEnvironment(listed), env), isLoading: !app };
+  if (!entry) return { live: null, isLoading: false };
+  if (fromList) return { live: fromList, isLoading: false };
+  if (attempt.data?.deployment) return { live: attempt.data.deployment, isLoading: false };
+  if (attempt.isLoading) return { live: null, isLoading: true };
+  // the fetch failed: the list is the best remaining answer
+  return { live: liveFor(liveByEnvironment(listed), env), isLoading: false };
 }
 
 export function useApplicationDeployments(id: string | null | undefined, limit?: number) {

@@ -1404,7 +1404,10 @@ export interface AppChange {
   /** the provider's page for the commit, "" when it did not say */
   url: string;
   run: { id: string; number: number; status: string; stages: { name: string; status: string }[] } | null;
+  /** the commit's newest build finished — NOT that it deployed anywhere */
   deployed: boolean;
+  /** this environment has run the commit healthy, at any age; absent on older servers */
+  servedHere?: boolean;
 }
 
 export interface CommitDiffFile {

@@ -149,6 +149,8 @@ export interface TelemetrySort {
 export interface LogSearchInput {
   q?: string;
   filters?: TelemetryFilter[];
+  /** at least one group matches (each group ANDed), ANDed with `filters` — logs only */
+  anyOf?: TelemetryFilter[][];
   sorts?: TelemetrySort[];
   /** `now-1h` style anchor or an ISO instant */
   from?: string;

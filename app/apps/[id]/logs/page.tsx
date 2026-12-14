@@ -29,6 +29,7 @@ import {
   type BuildLogMode,
   type LogMode,
 } from "@/components/apps/LogView";
+import { AppLogSources, appLogScope, useLinkedLogServices } from "@/components/apps/AppLogSources";
 import { LogsExplorer } from "@/components/telemetry/LogsExplorer";
 import { InstanceLogs } from "@/components/apps/InstanceLogs";
 import {
@@ -154,6 +155,9 @@ function RuntimeLogs({ appId, environments }: { appId: string; environments: App
   const scoped = useAppScope(appId).environmentId;
   const env = environments.find((e) => e.id === scoped) ?? environments.find((e) => e.slot === "production");
   const envValue = env ? (env.slot === "dev" ? "development" : env.slot) : null;
+  // this app's id, OR a service linked to it (AppLogSources) — one pinned scope
+  const { links } = useLinkedLogServices(appId, env?.id);
+  const pinned = appLogScope(appId, envValue, links);
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -188,19 +192,18 @@ function RuntimeLogs({ appId, environments }: { appId: string; environments: App
         <InstanceLogs appId={appId} environments={environments} />
       ) : (
         <div className="space-y-2">
+          <AppLogSources appId={appId} environment={env ?? null} links={links} />
           <div className="h-[calc(100vh-14rem)] min-h-[560px] overflow-hidden rounded-xl border border-border">
             <LogsExplorer
               key={envValue ?? "all"}
-              scope={[
-                { field: "appId", op: "eq", value: appId },
-                ...(envValue ? [{ field: "environment", op: "eq" as const, value: envValue }] : []),
-              ]}
+              scope={pinned.scope}
+              scopeAnyOf={pinned.anyOf}
               scopeLabel={env ? `this application · ${env.name}` : "this application"}
             />
           </div>
           <p className="text-[11px] text-fg-subtle">
-            Empty here means no collector is shipping this application&apos;s output — not that it printed
-            nothing. Install the agent on the cluster or host it runs on from{" "}
+            Still empty after linking? Then no collector is shipping this application&apos;s output — not that
+            it printed nothing. Install the agent on the cluster or host it runs on from{" "}
             <Link href="/infrastructure" className="text-primary hover:underline">
               Fleet Agents → Add data
             </Link>

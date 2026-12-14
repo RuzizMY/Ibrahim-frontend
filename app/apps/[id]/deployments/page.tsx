@@ -36,6 +36,7 @@ import {
   useAppTimelineStream,
   useApplication,
   useApplicationDeployments,
+  useLiveDeployment,
   useDeployApplication,
 } from "@/hooks/api/useApplications";
 import { useCancelDeployment, useRollbackDeployment } from "@/hooks/api/useDeployments";
@@ -43,7 +44,7 @@ import { useProjectRuns } from "@/hooks/api/usePipelines";
 import type { PipelineRun } from "@/lib/api/endpoints/pipelines";
 import type { Deployment } from "@/lib/api/endpoints/deployments";
 import type { AppEventPhase } from "@/lib/api/endpoints/applications";
-import { liveByEnvironment } from "@/lib/app-live";
+import { liveByEnvironment, servedShas } from "@/lib/app-live";
 import { useAppScope } from "@/lib/app-context";
 import { LatestChanges } from "@/components/apps/LatestChanges";
 import { usePromotion } from "@/components/apps/Promotion";
@@ -76,7 +77,9 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
   const envs = app?.environments ?? [];
   const scopeEnv =
     envs.find((e) => e.id === scope.environmentId) ?? envs.find((e) => e.slot === "production") ?? envs[0] ?? null;
-  const scopeLive = scopeEnv ? (live.get(scopeEnv.slot) ?? live.get(scopeEnv.name) ?? null) : null;
+  // at any age — the list is only the newest 50, and a quiet environment's live
+  // deploy can be older than all of them
+  const scopeLive = useLiveDeployment(id, scopeEnv, deployments).live;
   const current = live.get("production") ?? [...live.values()][0] ?? deployments[0];
 
   // A3 §14 — one classified explanation per failed attempt, so a version row can
@@ -287,7 +290,8 @@ export default function ApplicationDeploymentsPage({ params }: { params: Promise
           appId={id}
           environmentId={scopeEnv?.id}
           environments={app.environments}
-          liveSha={scopeEnv ? (live.get(scopeEnv.slot)?.commitSha ?? null) : null}
+          live={scopeLive}
+          served={servedShas(deployments, scopeEnv)}
           onDeploy={(sha, shaBranch) => void deploy({ sha, branch: shaBranch })}
           deploying={deployM.isPending || isInFlight(phase)}
         />

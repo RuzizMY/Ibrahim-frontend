@@ -320,6 +320,8 @@ const toTelemetryInput = (query: DiscoverQuery): LogSearchInput => ({
 export interface TelemetryDriverOptions {
   /** extra filters the page pins — e.g. a node drawer's Logs tab pinned to its host */
   scope?: TelemetryFilter[];
+  /** a pinned OR — at least one group matches (e.g. this app's id, OR a service linked to it) */
+  scopeAnyOf?: TelemetryFilter[][];
   scopeLabel?: string;
   renderDoc?: DiscoverDriver["renderDoc"];
   renderToolbar?: DiscoverDriver["renderToolbar"];
@@ -345,13 +347,15 @@ export const LOG_FACET_TITLES: Record<string, string> = {
 /** Platform telemetry — `ibrahim-logs`, ours, never the query proxy. */
 export function telemetryDiscoverDriver(opts: TelemetryDriverOptions = {}): DiscoverDriver {
   const scope = opts.scope ?? [];
+  const anyOf = opts.scopeAnyOf?.length ? opts.scopeAnyOf : undefined;
   const withScope = (input: LogSearchInput): LogSearchInput => ({
     ...input,
     filters: [...scope, ...(input.filters ?? [])],
+    ...(anyOf ? { anyOf } : {}),
   });
 
   return {
-    id: `telemetry:logs:${JSON.stringify(scope)}`,
+    id: `telemetry:logs:${JSON.stringify(scope)}${anyOf ? `:any:${JSON.stringify(anyOf)}` : ""}`,
     sourceLabel: "Platform telemetry",
     indexLabel: opts.scopeLabel ?? "logs",
     searchPlaceholder: 'Search... (e.g. severity:ERROR AND "connection refused")',

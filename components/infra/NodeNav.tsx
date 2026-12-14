@@ -2,7 +2,8 @@
 
 // One Fleet Agent node's navigation, in the sidebar — the nine views that used to
 // be a tab row on /infrastructure/nodes/[id], grouped by what an operator came to
-// do: act on the host, read what it says, or change how it is set up.
+// do: read what it says (first — it is what a visit usually starts with), act on
+// the host, or change how it is set up.
 
 import {
   Activity,
@@ -38,6 +39,15 @@ import {
 const GROUPS: EntityNavGroup[] = [
   { label: "Overview", icon: LayoutDashboard, pages: [{ segment: "", label: "Overview", icon: LayoutDashboard }] },
   {
+    label: "Observe",
+    icon: Telescope,
+    pages: [
+      { segment: "metrics", label: "Metrics", icon: Activity },
+      { segment: "logs", label: "Logs", icon: ScrollText },
+      { segment: "collectors", label: "Collectors", icon: Radio },
+    ],
+  },
+  {
     label: "Operate",
     icon: Wrench,
     pages: [
@@ -54,15 +64,6 @@ const GROUPS: EntityNavGroup[] = [
       { segment: "software", label: "Software", icon: Package },
       { segment: "processes", label: "Processes", icon: Cpu },
       { segment: "backups", label: "Backups", icon: Archive },
-    ],
-  },
-  {
-    label: "Observe",
-    icon: Telescope,
-    pages: [
-      { segment: "metrics", label: "Metrics", icon: Activity },
-      { segment: "logs", label: "Logs", icon: ScrollText },
-      { segment: "collectors", label: "Collectors", icon: Radio },
     ],
   },
   {
