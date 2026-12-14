@@ -1,13 +1,14 @@
 "use client";
 
 import { Suspense } from "react";
-import { Menu, RotateCw } from "lucide-react";
+import { Menu } from "lucide-react";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
 import { KillSwitchIndicator } from "@/components/remediation/KillSwitch";
 import { Button } from "@/components/ui/button";
 import { AppLauncher } from "@/components/layout/AppLauncher";
 import { NetworkStatus } from "@/components/layout/NetworkStatus";
+import { RefreshDataButton } from "@/components/layout/RefreshDataButton";
 import { entityForPath } from "@/components/layout/Sidebar";
 import { ServiceCrumb, serviceIdFromPath } from "@/components/observe/ServiceCrumb";
 import { DataCrumb, dataCrumbKey } from "@/components/query/DataCrumb";
@@ -101,17 +102,8 @@ export function Topbar() {
 
         <NetworkStatus />
 
-        {/* Full page reload — re-runs every query and resets client state. */}
-        <Button
-          variant="ghost"
-          size="icon"
-          title="Refresh page"
-          aria-label="Refresh page"
-          onClick={() => window.location.reload()}
-          className="h-8 w-8 text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          <RotateCw className="size-4" />
-        </Button>
+        {/* Re-fetches the data on screen — not a page reload. */}
+        <RefreshDataButton />
 
         {/* The assistant, docked in the corner. It carries the page it was opened
             from as its scope (see AssistantDock), so it is the same scoped

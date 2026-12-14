@@ -716,22 +716,27 @@ export function SqlDiscoverView({
   };
 
   // ── Load a table: columns (lazy introspection) + rows (live query) ──
-  const loadTable = useCallback(async (t: TableDef, opts?: { limit?: number; offset?: number }) => {
+  // `keep` is the topbar refresh: re-read the same page in place — the rows on
+  // screen, the tab, the text filter and an open drawer all stay.
+  const loadTable = useCallback(async (t: TableDef, opts?: { limit?: number; offset?: number; keep?: boolean }): Promise<boolean> => {
     // Fixed integer inputs (dropdown values / computed offsets) — safe to inline into SQL.
     const limit  = Math.max(1, Math.floor(opts?.limit  ?? pageLimit));
     const offset = Math.max(0, Math.floor(opts?.offset ?? pageOffset));
-    setActiveTable(t);
-    setRows([]);
-    setDirty(new Map());
-    setSelectedRows(new Set());
-    setEditingCell(null);
-    setFilter("");
-    setActiveTab("data");
+    const keep = opts?.keep ?? false;
+    if (!keep) {
+      setActiveTable(t);
+      setRows([]);
+      setDirty(new Map());
+      setSelectedRows(new Set());
+      setEditingCell(null);
+      setFilter("");
+      setActiveTab("data");
+      setTableLoading(true);
+      closeRightPanel();
+    }
     setTableError(null);
-    setTableLoading(true);
     setPageLimit(limit);
     setPageOffset(offset);
-    closeRightPanel();
     try {
       let columns = t.columns;
       if (columns.length === 0) {
@@ -763,14 +768,43 @@ export function SqlDiscoverView({
             : s
         )
       );
+      return true;
     } catch (e) {
       const msg = isApiError(e) ? e.message : "Failed to load table";
       setTableError(msg);
       toast.error(msg);
+      return false;
     } finally {
       setTableLoading(false);
     }
   }, [sourceId, sourceType, closeRightPanel, pageLimit, pageOffset]);
+
+  // ── Topbar refresh ──
+  // The open table joins the query cache as an observer, so the topbar's
+  // "refresh data" re-reads it like any hook-backed view. `initialData` +
+  // `staleTime: Infinity` mean it never fetches on its own — the first load
+  // and paging stay with loadTable; this only answers an invalidation.
+  // Unsaved edits win: refreshing would discard them, so it is skipped and said.
+  const refreshRef = useRef({ activeTable, dirtyCount: dirty.size, loadTable });
+  useEffect(() => {
+    refreshRef.current = { activeTable, dirtyCount: dirty.size, loadTable };
+  }, [activeTable, dirty, loadTable]);
+  useQuery({
+    queryKey: ["sql-discover-view", sourceId, targetSchema, targetName],
+    queryFn: async () => {
+      const { activeTable: t, dirtyCount, loadTable: load } = refreshRef.current;
+      if (!t) return Date.now();
+      if (dirtyCount > 0) {
+        toast.info(`${t.name} not refreshed — it has unsaved changes. Save or discard them first.`);
+        return Date.now();
+      }
+      if (!(await load(t, { keep: true }))) throw new Error("Failed to refresh table");
+      return Date.now();
+    },
+    initialData: 0,
+    staleTime: Infinity,
+    retry: false,
+  });
 
   // ── Shared filter + sort control; every commit re-runs the query at page 0. ──
   const filterFields = useMemo(() => toFieldDefs(activeTable?.columns ?? []), [activeTable]);
