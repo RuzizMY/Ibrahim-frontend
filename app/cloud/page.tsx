@@ -7,7 +7,7 @@
 // Which account is in view is the topbar switcher's job (CloudCrumb).
 
 import { useEffect, useState } from "react";
-import { FileCode2, Info, Plus, Scale, Search, Server } from "lucide-react";
+import { FileCode2, Info, Plus, Scale, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useInfraCloudAccounts } from "@/hooks/api/useCloudAccounts";
@@ -22,7 +22,7 @@ import { CloudOverview, type AreaChip, type CloudTabTarget } from "@/components/
 import { ComparePlan } from "@/components/cloud/ComparePlan";
 import { CostEstimate } from "@/components/cloud/CostEstimate";
 import type { CloudFilter } from "@/lib/api/endpoints/cloud";
-import { ChoiceGrid, ChoiceTile, Frame, Notice, StatusPill, statusTone } from "@/components/ops";
+import { ChoiceGrid, ChoiceTile, Frame, Notice, StatusPill, statusTone, ListSkeleton } from "@/components/ops";
 import { useCloudScope } from "@/lib/cloud-scope";
 
 const TAB_IDS = ["overview", "costs", "resources", "architecture", "plan"] as const;
@@ -234,9 +234,7 @@ function ResourcesTab({
       bodyClassName="p-0 sm:p-0 space-y-0"
     >
       {isLoading ? (
-        <div className="flex h-40 items-center justify-center text-fg-subtle">
-          <Server className="size-5 animate-pulse" />
-        </div>
+        <ListSkeleton rows={4} />
       ) : accounts.length === 0 ? (
         <NoCloudAccounts
           hint="Connect an account to enumerate its live resources."
@@ -247,9 +245,7 @@ function ResourcesTab({
           {searching ? (
             <div className="p-3 sm:p-4">
               {search.isLoading ? (
-                <div className="flex h-24 items-center justify-center text-fg-subtle">
-                  <Server className="size-5 animate-pulse" />
-                </div>
+                <ListSkeleton rows={3} />
               ) : (
                 <div className="space-y-2">
                   <p className="text-xs text-muted-foreground">

@@ -23,6 +23,7 @@ import { pinLevel, usePinnedPanels, type PinLevel, type PinnedPanel, type PinThr
 import { cn } from "@/lib/utils";
 import { toVizDataset } from "@/lib/viz-adapt";
 import { formatValue } from "@/lib/viz-format";
+import { ValueSkeleton } from "@/components/ops";
 
 /** A pin re-asks on its own; a federated join is not something to run every few seconds. */
 const REFRESH_MS = 5 * 60_000;
@@ -226,7 +227,7 @@ function FloatingPanel({ pin, index }: { pin: PinnedPanel; index: number }) {
         />
         <span className="min-w-0 truncate text-muted-foreground">{pin.title}</span>
         <span className={cn("shrink-0 font-medium tabular-nums", level ? LEVEL_TEXT[level] : "text-foreground")}>
-          {dataQuery.isLoading ? "…" : dataQuery.isError ? "unavailable" : headline}
+          {dataQuery.isLoading ? <ValueSkeleton /> : dataQuery.isError ? "unavailable" : headline}
         </span>
       </button>
 

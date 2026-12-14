@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { summarizeAutomation } from "@/lib/page-database/mutations";
 import { useWorkspaceMembers } from "../useWorkspaceMembers";
 import { AutomationForm } from "./AutomationForm";
+import { Skeleton } from "@/components/ops";
 
 /** ⚡ toolbar button + dialog listing this database's automations, with create/edit. Editors only. */
 export function AutomationsButton({ database }: { database: Database }) {
@@ -76,7 +77,7 @@ function AutomationList({ database, onEdit }: { database: Database; onEdit: (a: 
 
   return (
     <div className="flex flex-col gap-2">
-      {isLoading && <div className="h-16 animate-pulse rounded-md bg-elev-2" />}
+      {isLoading && <Skeleton className="h-16" />}
       {error && <p className="text-sm text-error">Could not load automations.</p>}
       {!isLoading && items.length === 0 && (
         <p className="rounded-md border border-dashed border-border p-4 text-center text-sm text-muted-foreground">

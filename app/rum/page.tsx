@@ -10,7 +10,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MonitorSmartphone } from "lucide-react";
-import { EmptyState, FramePanel, KpiRow, KpiTile, PageHeader, StatusPill, type Status } from "@/components/ops";
+import { EmptyState, FramePanel, KpiRow, KpiTile, PageHeader, StatusPill, type Status, ValueSkeleton } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { PartialNotice, RumReadError, fmtCount, fmtPct, fmtVital, rumHref, vitalTone } from "@/components/rum/shared";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -117,20 +117,20 @@ export default function RumWorkspacePage() {
           <KpiRow className="md:grid-cols-4">
             <KpiTile
               label="Applications reporting"
-              value={q.isLoading ? "…" : `${reporting.length} of ${items.length}`}
+              value={q.isLoading ? <ValueSkeleton /> : `${reporting.length} of ${items.length}`}
               hint={notInstalled > 0 ? `${notInstalled} not set up` : undefined}
             />
-            <KpiTile label="Sessions" value={q.isLoading ? "…" : fmtCount(sessions)} hint={`last ${range}`} />
+            <KpiTile label="Sessions" value={q.isLoading ? <ValueSkeleton /> : fmtCount(sessions)} hint={`last ${range}`} />
             <KpiTile
               label="Sessions with an error"
               status={errorTone(errorRate)}
-              value={q.isLoading ? "…" : fmtPct(errorRate)}
+              value={q.isLoading ? <ValueSkeleton /> : fmtPct(errorRate)}
               hint={sessions > 0 ? `${fmtCount(withError)} sessions` : undefined}
             />
             <KpiTile
               label="Slowest LCP (p75)"
               status={worstLcp ? vitalTone("LCP", vital(worstLcp, "LCP")) : undefined}
-              value={q.isLoading ? "…" : worstLcp ? fmtVital("LCP", vital(worstLcp, "LCP")) : "—"}
+              value={q.isLoading ? <ValueSkeleton /> : worstLcp ? fmtVital("LCP", vital(worstLcp, "LCP")) : "—"}
               hint={worstLcp?.name}
             />
           </KpiRow>

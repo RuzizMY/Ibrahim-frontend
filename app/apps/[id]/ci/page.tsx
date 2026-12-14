@@ -4,7 +4,7 @@
 // application's pipeline pinned.
 import { use } from "react";
 import { Activity } from "lucide-react";
-import { EmptyState, Frame } from "@/components/ops";
+import { EmptyState, Frame, Skeleton } from "@/components/ops";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { CiInsights } from "@/components/ci/CiInsights";
 import { useApplication } from "@/hooks/api/useApplications";
@@ -27,7 +27,7 @@ export default function ApplicationCiPage({ params }: { params: Promise<{ id: st
         </p>
       </div>
       {appQuery.isLoading ? (
-        <div className="h-64 animate-pulse rounded-xl bg-muted/50" />
+        <Skeleton className="h-64 rounded-xl" />
       ) : !app?.projectId ? (
         <Frame crumbs={[slug, "apps", app?.name ?? "application", "CI"]}>
           <EmptyState

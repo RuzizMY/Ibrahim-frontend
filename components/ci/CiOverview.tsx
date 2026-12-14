@@ -3,7 +3,7 @@
 // docs/CI.md §2 — the CI health overview: KPIs against the previous period of
 // equal length, then the four trends a reviewer reads first.
 
-import { KpiRow, KpiTile, Notice } from "@/components/ops";
+import { KpiRow, KpiTile, Notice, KpiRowSkeleton, ChartSkeleton } from "@/components/ops";
 import { useCiSummary } from "@/hooks/api/useCi";
 import type { CiWindowQuery } from "@/lib/api/endpoints/ci";
 import { CompareChart } from "./CompareChart";
@@ -12,7 +12,15 @@ import { Delta, fmtCost, fmtMs, fmtPct } from "./shared";
 export function CiOverview({ q }: { q: CiWindowQuery }) {
   const { data, isLoading, error } = useCiSummary(q);
   if (error) return <Notice tone="error">Could not load CI health: {(error as Error).message}</Notice>;
-  if (isLoading || !data) return <div className="h-64 animate-pulse rounded-xl bg-muted/50" />;
+  if (isLoading || !data) return (
+      <div className="space-y-3">
+        <KpiRowSkeleton count={8} className="md:grid-cols-4 xl:grid-cols-8" />
+        <div className="grid gap-3 lg:grid-cols-2">
+          <ChartSkeleton />
+          <ChartSkeleton />
+        </div>
+      </div>
+    );
   const k = data.kpis;
   const p = data.previous;
   const bucketMs = data.window.bucketMs;

@@ -8,7 +8,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { GitBranch, Inbox, LifeBuoy, RotateCcw } from "lucide-react";
 import { toast } from "@/components/api/toast";
-import { EmptyState, LedgerCard, LedgerFilters, LedgerSearch, Notice, SortHead, ledgerRow, useSort } from "@/components/ops";
+import { EmptyState, LedgerCard, LedgerFilters, LedgerSearch, Notice, SortHead, ledgerRow, useSort, TableSkeleton } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { useCiJobs, useSetCiPolicy } from "@/hooks/api/useCi";
 import { isApiError } from "@/lib/api";
@@ -84,7 +84,7 @@ export function JobsTable({
       {error ? (
         <Notice tone="error" className="m-3">Could not load jobs: {(error as Error).message}</Notice>
       ) : isLoading ? (
-        <div className="h-48 animate-pulse bg-muted/40" />
+        <TableSkeleton rows={6} columns={5} />
       ) : sorted.length === 0 ? (
         <EmptyState icon={<Inbox />} title="No job executions" description="Nothing finished in this window. Run a build, or widen the window." />
       ) : (

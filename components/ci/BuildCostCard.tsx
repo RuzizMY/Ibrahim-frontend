@@ -6,7 +6,7 @@
 // priced", and requests never set on the platform are "not set", not zero.
 
 import { Coins } from "lucide-react";
-import { StatusDot } from "@/components/ops";
+import { StatusDot, Skeleton } from "@/components/ops";
 import { useCiRunCost } from "@/hooks/api/useCi";
 
 export function BuildCostCard({ runId }: { runId: string }) {
@@ -18,7 +18,7 @@ export function BuildCostCard({ runId }: { runId: string }) {
         <Coins className="size-3.5" /> Cost
       </div>
       {isLoading || !data ? (
-        <div className="h-10 animate-pulse rounded bg-muted/50" />
+        <Skeleton className="h-10 rounded-sm" />
       ) : (
         <>
           <ul className="space-y-1">

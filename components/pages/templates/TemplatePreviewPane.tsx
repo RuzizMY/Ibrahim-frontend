@@ -15,6 +15,7 @@ import {
 import { TemplateTree } from "./TemplateTree";
 import { TemplateVersionList } from "./TemplateVersionList";
 import { TemplateGlyph, categoryLabel, errorMessage, substitute } from "./shared";
+import { Skeleton } from "@/components/ops";
 
 /**
  * Right-hand pane of the gallery: what the template builds, the variables it
@@ -93,7 +94,7 @@ export function TemplatePreviewPane({
         <section className="space-y-1.5">
           <h4 className="text-xs font-medium text-fg-subtle">Pages created</h4>
           <div className="rounded-lg border border-border p-1">
-            {isLoading && <div className="h-32 animate-pulse rounded-md bg-elev-2" />}
+            {isLoading && <Skeleton className="h-32" />}
             {previewError && (
               <p className="px-2 py-4 text-sm text-error">{errorMessage(previewError, "Could not load the preview.")}</p>
             )}

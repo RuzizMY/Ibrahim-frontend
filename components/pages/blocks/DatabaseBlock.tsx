@@ -4,12 +4,13 @@ import dynamic from "next/dynamic";
 import { createReactBlockSpec } from "@blocknote/react";
 import { Database } from "lucide-react";
 import { usePageBlockContext } from "./context";
+import { Skeleton } from "@/components/ops";
 
 // Loaded on demand: most pages carry no database, and the full database UI
 // (views, property editors, pickers) is heavy.
 const DatabaseView = dynamic(() => import("@/components/pages/database/DatabaseView"), {
   ssr: false,
-  loading: () => <div className="h-40 w-full animate-pulse rounded-lg bg-elev-2" />,
+  loading: () => <Skeleton className="h-40 w-full rounded-lg" />,
 });
 
 /** An inline M3 database — the block only holds the id; everything else is the database's own. */

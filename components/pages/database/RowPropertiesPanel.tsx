@@ -15,6 +15,7 @@ import { PropertyEditor } from "./properties/PropertyEditor";
 import { PROPERTY_TYPE_META } from "./properties/icons";
 import { Popover } from "./ui/Popover";
 import { byPosition } from "./viewDefaults";
+import { Skeleton } from "@/components/ops";
 
 /**
  * Notion-style property list at the top of a row page: one line per
@@ -39,7 +40,7 @@ export default function RowPropertiesPanel({
   const properties = useMemo(() => [...(database?.properties ?? [])].sort(byPosition), [database?.properties]);
 
   if (isLoading || !database) {
-    return <div className="h-20 animate-pulse rounded-md bg-elev-2" aria-busy="true" />;
+    return <Skeleton className="h-20" aria-label="Loading" />;
   }
   if (!row) return null;
 

@@ -6,6 +6,7 @@ import type { BlockRow } from "@/lib/api";
 import { useDatabase, useDatabaseLookup } from "@/hooks/api/usePageDatabases";
 import { usePageBlocks, usePageSearch } from "@/hooks/api/usePages";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ops";
 
 /** `database` blocks among a page's rows — inline databases embedded in it. */
 export function inlineDatabaseIds(rows: Array<Pick<BlockRow, "type" | "props">>): string[] {
@@ -110,7 +111,7 @@ function PageDatabases({
         <ArrowLeft className="h-3 w-3" />
         Back to search
       </button>
-      {loading && <div className="h-8 animate-pulse rounded-md bg-elev-2" />}
+      {loading && <Skeleton className="h-8" />}
       {!loading && ids.length === 0 && (
         <p className="px-1 py-2 text-xs text-muted-foreground">That page is not a database and embeds none.</p>
       )}

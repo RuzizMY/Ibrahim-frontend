@@ -15,6 +15,7 @@ import {
   statusTone,
   type Status,
   confirmAction,
+  ValueSkeleton,
 } from "@/components/ops";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
@@ -164,18 +165,18 @@ export default function ModelsPage() {
       </div>
 
       <KpiRow>
-        <KpiTile label="Models" value={query.isLoading ? "…" : models.length} />
+        <KpiTile label="Models" value={query.isLoading ? <ValueSkeleton /> : models.length} />
         <KpiTile
           label="API live"
           status={apiLive > 0 ? "ok" : "neutral"}
-          value={query.isLoading ? "…" : apiLive}
+          value={query.isLoading ? <ValueSkeleton /> : apiLive}
         />
         <KpiTile
           label="In production"
           status={inProduction > 0 ? "ok" : "neutral"}
-          value={query.isLoading ? "…" : inProduction}
+          value={query.isLoading ? <ValueSkeleton /> : inProduction}
         />
-        <KpiTile label="External providers" value={query.isLoading ? "…" : fromProviders} />
+        <KpiTile label="External providers" value={query.isLoading ? <ValueSkeleton /> : fromProviders} />
       </KpiRow>
 
       <Frame

@@ -9,10 +9,10 @@
 //   </QueryState>
 
 import type { ReactNode } from "react";
-import { AlertCircle, Inbox, Loader2, type LucideIcon } from "lucide-react";
+import { AlertCircle, Inbox, type LucideIcon } from "lucide-react";
 import { isApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { EmptyState } from "@/components/ops";
+import { EmptyState, ListSkeleton } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { ModuleRestricted } from "@/components/teams/ModuleRestricted";
 
@@ -21,7 +21,7 @@ interface QueryStateProps {
   isError?: boolean;
   error?: unknown;
   isEmpty?: boolean;
-  /** Custom skeleton to render while loading (falls back to a spinner). */
+  /** Custom skeleton to render while loading (falls back to `ListSkeleton`). */
   skeleton?: ReactNode;
   emptyIcon?: LucideIcon;
   emptyTitle?: string;
@@ -31,14 +31,6 @@ interface QueryStateProps {
   onRetry?: () => void;
   className?: string;
   children: ReactNode;
-}
-
-function Centered({ className, children }: { className?: string; children: ReactNode }) {
-  return (
-    <div className={cn("flex flex-col items-center justify-center gap-3 py-16 text-center", className)}>
-      {children}
-    </div>
-  );
 }
 
 export function QueryState({
@@ -57,12 +49,7 @@ export function QueryState({
 }: QueryStateProps) {
   if (isLoading) {
     if (skeleton) return <>{skeleton}</>;
-    return (
-      <Centered className={className}>
-        <Loader2 className="size-5 animate-spin text-fg-subtle" />
-        <p className="text-[13px] text-muted-foreground">Loading…</p>
-      </Centered>
-    );
+    return <ListSkeleton className={className} />;
   }
 
   if (isError) {

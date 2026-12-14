@@ -5,7 +5,7 @@
 // and whether it was (or caused) an automatic retry.
 
 import { MessageSquareText } from "lucide-react";
-import { StatusDot } from "@/components/ops";
+import { StatusDot, Skeleton } from "@/components/ops";
 import { useCiRunSummary } from "@/hooks/api/useCi";
 
 export function RunSummaryCard({ runId }: { runId: string }) {
@@ -17,7 +17,7 @@ export function RunSummaryCard({ runId }: { runId: string }) {
         <MessageSquareText className="size-3.5" /> Build summary
       </div>
       {isLoading || !data ? (
-        <div className="h-10 animate-pulse rounded bg-muted/50" />
+        <Skeleton className="h-10 rounded-sm" />
       ) : (
         <ul className="space-y-1">
           {data.lines.map((l, i) => (

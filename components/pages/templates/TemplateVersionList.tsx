@@ -2,6 +2,7 @@
 
 import { usePageTemplateVersions } from "@/hooks/api/usePageTemplates";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ops";
 
 /** A workspace template's captured versions; picking one previews and builds that version. */
 export function TemplateVersionList({
@@ -23,7 +24,7 @@ export function TemplateVersionList({
   return (
     <section className="space-y-1.5">
       <h4 className="text-xs font-medium text-fg-subtle">Versions</h4>
-      {isLoading && <div className="h-10 animate-pulse rounded-md bg-elev-2" />}
+      {isLoading && <Skeleton className="h-10" />}
       {items.length > 0 && (
         <ul className="divide-y divide-border/40 rounded-lg border border-border">
           {items.map((v) => (

@@ -30,6 +30,7 @@ import {
   ProgressBar,
   StatusPill,
   type Status,
+  ValueSkeleton,
 } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { api } from "@/lib/api";
@@ -192,7 +193,7 @@ export default function ModelDetailPage() {
               <KpiTile label="API" value={model.apiEnabled ? "Live" : "Off"} status={model.apiEnabled ? "ok" : "neutral"} />
               <KpiTile
                 label="Versions"
-                value={versionsQuery.isLoading ? "…" : versionsQuery.data?.items.length ?? 0}
+                value={versionsQuery.isLoading ? <ValueSkeleton /> : versionsQuery.data?.items.length ?? 0}
               />
             </KpiRow>
 

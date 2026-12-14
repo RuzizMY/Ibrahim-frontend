@@ -25,7 +25,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { EmptyState, Frame, KpiRow, KpiTile, Meta, Panel, StatusPill, type Status } from "@/components/ops";
+import { EmptyState, Frame, KpiRow, KpiTile, Meta, Panel, StatusPill, type Status, ValueSkeleton } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import {
   PartialNotice,
@@ -99,17 +99,17 @@ export default function RumOverviewPage({ params }: { params: Promise<{ id: stri
         <>
           <PartialNotice data={data} />
           <KpiRow className="md:grid-cols-4">
-            <KpiTile label="Sessions" value={q.isLoading ? "…" : fmtCount(data?.totals.sessions)} hint={`last ${scope.rangeLabel}`} />
-            <KpiTile label="Page views" value={q.isLoading ? "…" : fmtCount(data?.totals.pageViews)} />
+            <KpiTile label="Sessions" value={q.isLoading ? <ValueSkeleton /> : fmtCount(data?.totals.sessions)} hint={`last ${scope.rangeLabel}`} />
+            <KpiTile label="Page views" value={q.isLoading ? <ValueSkeleton /> : fmtCount(data?.totals.pageViews)} />
             <KpiTile
               label="Sessions with an error"
               status={errorRateTone(data?.errorRate ?? null)}
-              value={q.isLoading ? "…" : fmtPct(data?.errorRate)}
+              value={q.isLoading ? <ValueSkeleton /> : fmtPct(data?.errorRate)}
               hint={data ? `${fmtCount(data.totals.sessionsWithError)} sessions · ${fmtCount(data.totals.errors)} errors` : undefined}
             />
             <KpiTile
               label="Identified users"
-              value={q.isLoading ? "…" : fmtCount(data?.totals.users)}
+              value={q.isLoading ? <ValueSkeleton /> : fmtCount(data?.totals.users)}
               hint="sessions where the app called identify()"
             />
           </KpiRow>

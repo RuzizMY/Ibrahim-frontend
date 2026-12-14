@@ -14,6 +14,7 @@ import { PropertyEditor } from "../properties/PropertyEditor";
 import { PROPERTY_TYPE_META } from "../properties/icons";
 import { Popover } from "../ui/Popover";
 import { EmptyRows, LoadMore, SelectCheckbox, TitleCell } from "./shared";
+import { Skeleton } from "@/components/ops";
 
 const DEFAULT_WIDTH = 180;
 const TITLE_WIDTH = 280;
@@ -209,7 +210,7 @@ export function TableView() {
           </tbody>
         </table>
         {!rows.isLoading && rows.items.length === 0 && <EmptyRows filtered={filtered} />}
-        {rows.isLoading && <div className="m-2 h-24 animate-pulse rounded bg-elev-2" />}
+        {rows.isLoading && <Skeleton className="m-2 h-24 rounded-sm" />}
         <LoadMore hasMore={rows.hasMore} loading={rows.isLoadingMore} onLoad={() => void rows.loadMore()} />
       </div>
       <div className="flex items-center justify-between px-1 py-1.5 text-xs text-fg-subtle">

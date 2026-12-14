@@ -3,7 +3,7 @@
 import { use } from "react";
 import dynamic from "next/dynamic";
 import { FileQuestion } from "lucide-react";
-import { EmptyState } from "@/components/ops";
+import { EmptyState, Skeleton } from "@/components/ops";
 import { PageCover } from "@/components/pages/PageCover";
 import { PageHeader } from "@/components/pages/PageHeader";
 import DatabaseView from "@/components/pages/database/DatabaseView";
@@ -16,7 +16,7 @@ import { useDatabase, useDatabaseLookup, usePage, usePageBlocks, useUpdatePage }
 // React-19/Next-15 hydration issues with third-party editors.
 const PageEditor = dynamic(() => import("@/components/pages/PageEditor"), {
   ssr: false,
-  loading: () => <div className="h-64 animate-pulse rounded-lg bg-elev-2" />,
+  loading: () => <Skeleton className="h-64 rounded-lg" />,
 });
 
 export default function PageDetailRoute({ params }: { params: Promise<{ pageId: string }> }) {
@@ -36,8 +36,8 @@ export default function PageDetailRoute({ params }: { params: Promise<{ pageId: 
   if (isLoading || blocksLoading) {
     return (
       <div className="w-full space-y-4 px-4 py-10 sm:px-8 lg:px-12">
-        <div className="h-10 w-2/3 animate-pulse rounded bg-elev-2" />
-        <div className="h-64 animate-pulse rounded-lg bg-elev-2" />
+        <Skeleton className="h-10 w-2/3 rounded-sm" />
+        <Skeleton className="h-64 rounded-lg" />
       </div>
     );
   }

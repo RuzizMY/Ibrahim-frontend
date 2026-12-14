@@ -19,7 +19,7 @@ import {
   RotateCcw,
   XCircle,
 } from "lucide-react";
-import { EmptyState, LedgerCard, LedgerFilters, Notice, Pill, StatusDot, StatusPill, ledgerRow } from "@/components/ops";
+import { EmptyState, LedgerCard, LedgerFilters, Notice, Pill, StatusDot, StatusPill, ledgerRow, TableSkeleton, Skeleton } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { useCiExecutions, useCiRun } from "@/hooks/api/useCi";
 import type { CiExecution, CiExecutionsQuery, CiWindowQuery } from "@/lib/api/endpoints/ci";
@@ -121,7 +121,7 @@ export function ExecutionsTable({
       {error ? (
         <Notice tone="error" className="m-3">Could not load executions: {(error as Error).message}</Notice>
       ) : isLoading ? (
-        <div className="h-48 animate-pulse bg-muted/40" />
+        <TableSkeleton rows={6} columns={5} />
       ) : (data?.items.length ?? 0) === 0 ? (
         <EmptyState icon={<Inbox />} title="No executions" description="Nothing matches in this window." />
       ) : (
@@ -246,7 +246,7 @@ export function ExecutionDetail({ e }: { e: CiExecution }) {
       </div>
 
       <div className="space-y-1.5">
-        {runQ.isLoading && <div className="h-32 animate-pulse rounded-lg bg-muted/40" />}
+        {runQ.isLoading && <Skeleton className="h-32 rounded-lg" />}
         {steps.map((s, i) => {
           const d = stepMs(s);
           return (

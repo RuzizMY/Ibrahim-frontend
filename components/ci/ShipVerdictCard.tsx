@@ -7,7 +7,7 @@
 
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
-import { StatusDot, StatusPill, type Status } from "@/components/ops";
+import { StatusDot, StatusPill, type Status, Skeleton } from "@/components/ops";
 import { useCiRunVerdict } from "@/hooks/api/useCi";
 import type { CiShipCheckState, CiShipLink, CiShipVerdictWord } from "@/lib/api/endpoints/ci";
 
@@ -57,7 +57,7 @@ export function ShipVerdictCard({ runId }: { runId: string }) {
         )}
       </div>
       {isLoading || !data ? (
-        <div className="h-16 animate-pulse rounded bg-muted/50" />
+        <Skeleton className="h-16 rounded-sm" />
       ) : (
         <>
           <p className="mb-2 text-xs text-foreground">{data.headline}</p>

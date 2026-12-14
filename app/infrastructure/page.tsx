@@ -28,6 +28,7 @@ import {
   StatusPill,
   type Status,
   type StatusCell,
+  ValueSkeleton,
 } from "@/components/ops";
 import { AgentUpdates } from "@/components/infra/AgentUpdates";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -129,14 +130,14 @@ function NodesTab() {
         <KpiTile
           label="Online"
           status={all.length === 0 ? "neutral" : stats.online === all.length ? "ok" : "warn"}
-          value={nodesQuery.isLoading ? "…" : stats.online}
+          value={nodesQuery.isLoading ? <ValueSkeleton /> : stats.online}
           unit={`/ ${all.length}`}
           hint={`${stats.degraded} degraded · ${stats.upgrading} upgrading`}
         />
         <KpiTile
           label="Offline"
           status={stats.offline > 0 ? "error" : "ok"}
-          value={nodesQuery.isLoading ? "…" : stats.offline}
+          value={nodesQuery.isLoading ? <ValueSkeleton /> : stats.offline}
           hint={stats.offline > 0 ? "not heartbeating" : "every node reporting"}
         />
         <KpiTile

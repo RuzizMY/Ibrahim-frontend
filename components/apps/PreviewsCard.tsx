@@ -9,7 +9,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ExternalLink, Eye, Loader2, Trash2 } from "lucide-react";
-import { EmptyState, Frame, Notice, StatusPill, type Status } from "@/components/ops";
+import { EmptyState, Frame, Notice, StatusPill, type Status, Skeleton } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -69,7 +69,7 @@ export function PreviewsCard({ appId, appName, projectId }: { appId: string; app
       </div>
 
       {q.isLoading || !draft || !state ? (
-        <div className="h-24 animate-pulse rounded bg-muted/50" />
+        <Skeleton className="h-24 rounded-sm" />
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-2">

@@ -38,6 +38,7 @@ import {
   ProgressBar,
   StatusPill,
   type Status,
+  ValueSkeleton,
 } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
@@ -124,20 +125,20 @@ export function AgentUpdates() {
         <KpiTile
           label="Latest release"
           status={latest ? "ok" : "neutral"}
-          value={releasesQuery.isLoading ? "…" : (latest?.version ?? "—")}
+          value={releasesQuery.isLoading ? <ValueSkeleton /> : (latest?.version ?? "—")}
           hint={latest ? `published ${relativeTime(latest.createdAt)}` : "nothing verified yet"}
         />
         <KpiTile
           label="On latest"
           status={!latest || fleet.length === 0 ? "neutral" : onLatest === fleet.length ? "ok" : "warn"}
-          value={releasesQuery.isLoading ? "…" : onLatest}
+          value={releasesQuery.isLoading ? <ValueSkeleton /> : onLatest}
           unit={`/ ${fleet.length}`}
           hint={fleet.length === 0 ? "no hosts enrolled" : `${fleet.length - onLatest} behind`}
         />
         <KpiTile
           label="Versions in fleet"
           status={versionCount > 1 ? "warn" : fleet.length === 0 ? "neutral" : "ok"}
-          value={releasesQuery.isLoading ? "…" : versionCount}
+          value={releasesQuery.isLoading ? <ValueSkeleton /> : versionCount}
           hint={versionCount > 1 ? "fleet is split" : "one version everywhere"}
         />
         <KpiTile

@@ -24,6 +24,7 @@ import { ListView } from "./views/ListView";
 import { TableView } from "./views/TableView";
 import { TimelineView } from "./views/TimelineView";
 import { resolveDateProperties } from "./views/useDateProperty";
+import { Skeleton } from "@/components/ops";
 
 /** Unsaved filter/sorts for one view. Both are copied from the view when a draft starts. */
 interface Draft {
@@ -87,7 +88,7 @@ export default function DatabaseView({
   const queryFilter = debouncedView === (view?.id ?? null) ? debouncedFilter : effectiveFilter;
 
   if (isLoading) {
-    return <div className="h-40 animate-pulse rounded-lg bg-elev-2" aria-busy="true" aria-label="Loading database" />;
+    return <Skeleton className="h-40 rounded-lg" aria-label="Loading database" />;
   }
   if (error || !database || !view) {
     return (

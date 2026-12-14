@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, Database, FileSearch, FlaskConical, Table2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Frame, GlowCard, KpiRow, KpiTile, Meta, Pill } from "@/components/ops";
+import { Frame, GlowCard, KpiRow, KpiTile, Meta, Pill, ValueSkeleton } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { NewDatasetButton } from "@/components/datasets/DatasetEditorDialog";
 import { useDatasets } from "@/hooks/api/useDatasets";
@@ -119,7 +119,7 @@ export default function DatasetsPage() {
       </div>
 
       <KpiRow>
-        <KpiTile label="Data assets" value={datasetsQuery.isLoading ? "…" : datasets.length} />
+        <KpiTile label="Data assets" value={datasetsQuery.isLoading ? <ValueSkeleton /> : datasets.length} />
         <KpiTile label="Seed versions" value={datasets.length} />
         <KpiTile label="Quality reports" status="neutral" value={0} />
         <KpiTile label="Source lineage links" value={datasets.length} />

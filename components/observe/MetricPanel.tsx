@@ -20,7 +20,7 @@ import {
 } from "recharts";
 import { ChevronDown, ChevronUp, GripVertical, Pencil, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CHART_CARD_MARGIN, ChartCard } from "@/components/ops";
+import { CHART_CARD_MARGIN, ChartCard, Skeleton } from "@/components/ops";
 import { chartAxis, chartBar, chartGrid, chartLine, chartSeam, chartTooltip } from "@/lib/chart-theme";
 import { SegmentedDial } from "@/components/viz/SegmentedDial";
 import type {
@@ -241,7 +241,7 @@ export function MetricPanel({
   const body = () => {
     if (isLoading) {
       return (
-        <div className="h-full w-full animate-pulse rounded-md bg-elev-2" aria-label="loading" />
+        <Skeleton className="size-full" aria-label="Loading" />
       );
     }
     if (!hasData && panel.type !== "table") {

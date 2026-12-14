@@ -14,7 +14,7 @@ import type { ViewBodyProps } from "./shared";
 import { TableView } from "./TableView";
 import { TimelineView } from "./TimelineView";
 import { useViewRows } from "./useViewRows";
-import { confirmAction } from "@/components/ops";
+import { confirmAction, Skeleton } from "@/components/ops";
 
 /**
  * The four M1 view blocks share one prop schema (see the contract's "M1 view
@@ -157,7 +157,7 @@ function ViewFrame({
         {error ? (
           <p className="px-3 py-6 text-center text-xs text-error">Could not load the pages for this view.</p>
         ) : isLoading ? (
-          <div className="h-24 animate-pulse rounded-md bg-elev-2" />
+          <Skeleton className="h-24" />
         ) : (
           <Body
             config={config}

@@ -6,7 +6,7 @@
 
 import { Fragment, useState } from "react";
 import { ChevronDown, ChevronRight, Server } from "lucide-react";
-import { EmptyState, LedgerCard, Notice, Pill, StatusPill, ledgerRow } from "@/components/ops";
+import { EmptyState, LedgerCard, Notice, Pill, StatusPill, ledgerRow, KpiRowSkeleton, TableSkeleton } from "@/components/ops";
 import { useCiRunners } from "@/hooks/api/useCi";
 import type { CiRunnerRow, CiWindowQuery } from "@/lib/api/endpoints/ci";
 import { cn } from "@/lib/utils";
@@ -62,7 +62,12 @@ export function RunnersTable({ q, onOpenRunner }: { q: CiWindowQuery; onOpenRunn
   const { data, isLoading, error } = useCiRunners(q);
   const [open, setOpen] = useState<string | null>(null);
   if (error) return <Notice tone="error">Could not load runners: {(error as Error).message}</Notice>;
-  if (isLoading || !data) return <div className="h-64 animate-pulse rounded-xl bg-muted/50" />;
+  if (isLoading || !data) return (
+      <div className="space-y-3">
+        <KpiRowSkeleton />
+        <TableSkeleton rows={4} columns={5} className="rounded-xl border border-border bg-card" />
+      </div>
+    );
   const { fleet, previousFleet } = data;
   const bucketMs = data.window.bucketMs;
 

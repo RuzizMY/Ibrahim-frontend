@@ -10,7 +10,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Panel, StatusDot, StatusPill } from "@/components/ops";
+import { Panel, StatusDot, StatusPill, ValueSkeleton } from "@/components/ops";
 import {
   Select,
   SelectContent,
@@ -771,7 +771,7 @@ export function SqlRouteEditor({ route, patch }: SqlRouteEditorProps) {
                   ].map((s) => (
                     <div key={s.label} className="rounded-md border border-border bg-card px-2.5 py-2">
                       <p className="text-[11px] text-fg-subtle">{s.label}</p>
-                      <p className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">{statsQ.isLoading ? "…" : s.value ?? 0}</p>
+                      <p className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">{statsQ.isLoading ? <ValueSkeleton /> : s.value ?? 0}</p>
                     </div>
                   ))}
                 </div>

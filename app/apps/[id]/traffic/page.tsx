@@ -19,7 +19,7 @@
 import { use, useState } from "react";
 import { BarChart2 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { EmptyState, FilterChips, Frame, KpiRow, KpiTile, Meta, Panel } from "@/components/ops";
+import { EmptyState, FilterChips, Frame, KpiRow, KpiTile, Meta, Panel, ValueSkeleton } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { AnalyticsCharts } from "@/components/cloudflare/AnalyticsCharts";
@@ -135,7 +135,7 @@ export default function ApplicationTrafficPage({ params }: { params: Promise<{ i
                   key={stat.label}
                   status="neutral"
                   label={stat.label}
-                  value={trafficQ.isLoading ? "…" : stat.value != null ? stat.value.toLocaleString() : "—"}
+                  value={trafficQ.isLoading ? <ValueSkeleton /> : stat.value != null ? stat.value.toLocaleString() : "—"}
                   unit={!trafficQ.isLoading && stat.value != null ? stat.unit : undefined}
                 />
               ))}

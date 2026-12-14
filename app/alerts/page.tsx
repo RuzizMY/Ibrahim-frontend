@@ -14,6 +14,7 @@ import {
   StatusPill,
   confirmAction,
   type Status,
+  ValueSkeleton,
 } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
@@ -472,26 +473,26 @@ export default function AlertsPage() {
         <KpiTile
           label="Firing now"
           status={counts.active > 0 ? "error" : "ok"}
-          value={alertsQuery.isLoading ? "…" : counts.active}
+          value={alertsQuery.isLoading ? <ValueSkeleton /> : counts.active}
           hint={criticalActive > 0 ? `${criticalActive} critical` : "no critical alerts"}
         />
         <KpiTile
           label="Acknowledged"
           status={counts.acknowledged > 0 ? "warn" : "neutral"}
-          value={alertsQuery.isLoading ? "…" : counts.acknowledged}
+          value={alertsQuery.isLoading ? <ValueSkeleton /> : counts.acknowledged}
           hint="someone is on it"
         />
         <KpiTile
           label="Rules firing"
           status={rulesFiring > 0 ? "error" : rules.length > 0 ? "ok" : "neutral"}
-          value={rulesQuery.isLoading ? "…" : rulesFiring}
+          value={rulesQuery.isLoading ? <ValueSkeleton /> : rulesFiring}
           unit={`/ ${rules.length}`}
           hint={`${rules.length - rulesPaused} evaluating`}
         />
         <KpiTile
           label="Paused rules"
           status={rulesPaused > 0 ? "warn" : "neutral"}
-          value={rulesQuery.isLoading ? "…" : rulesPaused}
+          value={rulesQuery.isLoading ? <ValueSkeleton /> : rulesPaused}
           hint={rulesPaused > 0 ? "not evaluating" : "every rule is live"}
         />
       </KpiRow>

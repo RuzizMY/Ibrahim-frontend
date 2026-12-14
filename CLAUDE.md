@@ -131,6 +131,9 @@ components/
                               FocusRow (36px selectable list row) · Notice (10% tinted strip) · PageHeader · Kbd ·
                               CatalogCard + CatalogGrid + CatalogLink (the ONE card for pick-one-of-many grids) ·
                               ChoiceTile + ChoiceGrid (a radio option with a line of explanation),
+                              Skeleton + ValueSkeleton · TextSkeleton · KpiRowSkeleton · ListSkeleton · TableSkeleton ·
+                              ChartSkeleton · CardSkeleton · PageSkeleton (loading placeholders shaped like the content;
+                              `QueryState` defaults to ListSkeleton, `loading.tsx` → PageSkeleton, a KPI value → ValueSkeleton),
                               plus `statusTone()` (API status string → tone). Frame crumbs: `useWorkspaceSlug()`
                               from `lib/auth-store.ts` — never re-select the slug inline.
                               Reference pages: `/` (app/page.tsx + FleetAgentMonitor) and `/infrastructure`

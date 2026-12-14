@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, FlaskConical, GitBranch, Workflow } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Frame, KpiRow, KpiTile, Meta, StatusPill, statusTone } from "@/components/ops";
+import { Frame, KpiRow, KpiTile, Meta, StatusPill, statusTone, ValueSkeleton } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { useModels } from "@/hooks/api/useModels";
 import { useAllWorkflowRuns, useWorkflows } from "@/hooks/api/useWorkflows";
@@ -39,9 +39,9 @@ export default function ExperimentsPage() {
       </div>
 
       <KpiRow>
-        <KpiTile label="Experiment workflows" value={workflowsQuery.isLoading ? "…" : workflows.length} />
-        <KpiTile label="Linked models" value={modelsQuery.isLoading ? "…" : linkedRuns} />
-        <KpiTile label="Recent runs" value={runsQuery.isLoading ? "…" : runs.length} />
+        <KpiTile label="Experiment workflows" value={workflowsQuery.isLoading ? <ValueSkeleton /> : workflows.length} />
+        <KpiTile label="Linked models" value={modelsQuery.isLoading ? <ValueSkeleton /> : linkedRuns} />
+        <KpiTile label="Recent runs" value={runsQuery.isLoading ? <ValueSkeleton /> : runs.length} />
         <KpiTile label="Comparison" status="neutral" value="API" hint="pending" />
       </KpiRow>
 

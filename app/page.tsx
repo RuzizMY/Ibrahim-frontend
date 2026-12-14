@@ -60,6 +60,7 @@ import {
   StatusPill,
   Widget,
   type Status,
+  ValueSkeleton,
 } from "@/components/ops";
 import {
   barFill,
@@ -300,7 +301,7 @@ function Kpi({
 }: {
   label: string;
   icon: LucideIcon;
-  value: string;
+  value: React.ReactNode;
   hint: string;
   tone?: Tone;
   spark?: Row[];
@@ -661,7 +662,7 @@ function DefaultOverview() {
         <Kpi
           label="Active alerts"
           icon={ShieldAlert}
-          value={activeAlerts.isLoading ? "…" : activeAlerts.isError ? "—" : String(alerts.length)}
+          value={activeAlerts.isLoading ? <ValueSkeleton /> : activeAlerts.isError ? "—" : String(alerts.length)}
           hint={criticalCount > 0 ? `${criticalCount} critical` : "no critical alerts"}
           tone={criticalCount > 0 ? "bad" : alerts.length > 0 ? "warn" : "good"}
           spark={alertSpark}
@@ -676,7 +677,7 @@ function DefaultOverview() {
         <Kpi
           label="Deploys / 7d"
           icon={Rocket}
-          value={deployments.isLoading ? "…" : String(deploys7d)}
+          value={deployments.isLoading ? <ValueSkeleton /> : String(deploys7d)}
           hint={lastDeploy ? `last ${lastDeploy.status} · ${relTime(lastDeploy.createdAt)}` : "no deployments yet"}
           tone="default"
           spark={deploySpark}

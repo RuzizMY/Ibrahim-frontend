@@ -29,6 +29,7 @@ import {
   Panel,
   StatusPill,
   confirmAction,
+  ValueSkeleton,
 } from "@/components/ops";
 import { ExecutionDetail } from "@/components/remediation/ExecutionDetail";
 import { confirmRunPolicy } from "@/components/remediation/confirm-run";
@@ -205,26 +206,26 @@ export default function RemediationPage() {
         <KpiTile
           label="Policies"
           status={policyItems.length > 0 ? "ok" : "neutral"}
-          value={policies.isLoading ? "…" : policyItems.length}
+          value={policies.isLoading ? <ValueSkeleton /> : policyItems.length}
           hint={`${shadowPolicies} in shadow mode`}
         />
         <KpiTile
           label="Live policies"
           status={livePolicies > 0 ? "warn" : "neutral"}
-          value={policies.isLoading ? "…" : livePolicies}
+          value={policies.isLoading ? <ValueSkeleton /> : livePolicies}
           hint="issue real commands"
         />
         <KpiTile
           label="Failed runs"
           status={failedRuns > 0 ? "error" : "ok"}
-          value={executions.isLoading ? "…" : failedRuns}
+          value={executions.isLoading ? <ValueSkeleton /> : failedRuns}
           unit={`/ ${executionItems.length}`}
           hint={`${skippedRuns} skipped by a guard · last ${executionItems.length}`}
         />
         <KpiTile
           label="Maintenance open"
           status={openWindows > 0 ? "warn" : "neutral"}
-          value={windows.isLoading ? "…" : openWindows}
+          value={windows.isLoading ? <ValueSkeleton /> : openWindows}
           hint={openWindows > 0 ? "automated runs paused" : "no window open"}
         />
       </KpiRow>

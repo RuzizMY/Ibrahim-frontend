@@ -6,7 +6,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Frame, GlowCard, KpiRow, KpiTile, Meta, Pill, StatusDot, StatusPill, confirmAction } from "@/components/ops";
+import { Frame, GlowCard, KpiRow, KpiTile, Meta, Pill, StatusDot, StatusPill, confirmAction, ValueSkeleton } from "@/components/ops";
 import { useAuthStore } from "@/lib/auth-store";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
@@ -71,7 +71,7 @@ export default function ApiCatalogPage() {
       </div>
 
       <KpiRow>
-        <KpiTile label="APIs" value={query.isLoading ? "…" : apis.length} />
+        <KpiTile label="APIs" value={query.isLoading ? <ValueSkeleton /> : apis.length} />
         <KpiTile label="Metrics linked" status={linked > 0 ? "ok" : "neutral"} value={linked} unit={`/ ${apis.length}`} />
         <KpiTile label="Awaiting a specification" status={withoutSpec > 0 ? "warn" : "neutral"} value={withoutSpec} />
         <KpiTile label="Tags" value={new Set(apis.flatMap((a) => a.tags)).size} />

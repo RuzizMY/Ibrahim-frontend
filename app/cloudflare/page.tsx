@@ -32,6 +32,7 @@ import {
   KpiTile,
   Meta,
   StatusPill,
+  ValueSkeleton,
 } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import {
@@ -176,26 +177,26 @@ export default function CloudflarePage() {
         <KpiTile
           label="Zones"
           status={zones.data && zones.data.total > 0 ? "ok" : "neutral"}
-          value={zones.isLoading ? "…" : (zones.data?.total ?? 0)}
+          value={zones.isLoading ? <ValueSkeleton /> : (zones.data?.total ?? 0)}
           hint={status === "all" ? "on this account" : `filtered to ${status}`}
         />
         <KpiTile
           label="Active"
           status={activeZones > 0 ? "ok" : "neutral"}
-          value={zones.isLoading ? "…" : activeZones}
+          value={zones.isLoading ? <ValueSkeleton /> : activeZones}
           hint={attentionZones > 0 ? `${attentionZones} pending, paused or off` : "all serving"}
         />
         <KpiTile
           label="Token permissions"
           status={denied > 0 ? "error" : allowed > 0 ? "ok" : "neutral"}
-          value={caps.isLoading ? "…" : allowed}
+          value={caps.isLoading ? <ValueSkeleton /> : allowed}
           unit={`/ ${probes.length}`}
           hint={denied > 0 ? `${denied} not permitted` : "allowed"}
         />
         <KpiTile
           label="Worker requests"
           status={workerItems.length > 0 ? "info" : "neutral"}
-          value={workers.isLoading ? "…" : formatCount(workerRequests)}
+          value={workers.isLoading ? <ValueSkeleton /> : formatCount(workerRequests)}
           hint={`${workerItems.length} script${workerItems.length === 1 ? "" : "s"} · 24h`}
         />
       </KpiRow>

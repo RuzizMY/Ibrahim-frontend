@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { TemplateCard } from "./TemplateCard";
 import { TemplatePreviewPane } from "./TemplatePreviewPane";
 import { categoryLabel } from "./shared";
+import { Skeleton } from "@/components/ops";
 
 /**
  * The template gallery: filter + grid on the left, preview + create on the
@@ -99,7 +100,7 @@ export function TemplateGalleryDialog({
               {isLoading && (
                 <div className="grid gap-2 sm:grid-cols-2">
                   {Array.from({ length: 6 }, (_, i) => (
-                    <div key={i} className="h-24 animate-pulse rounded-lg bg-elev-2" />
+                    <Skeleton key={i} className="h-24 rounded-lg" />
                   ))}
                 </div>
               )}

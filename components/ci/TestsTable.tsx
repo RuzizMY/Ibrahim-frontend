@@ -6,7 +6,7 @@
 
 import { Fragment, useState } from "react";
 import { FlaskConical } from "lucide-react";
-import { EmptyState, KpiRow, KpiTile, LedgerCard, LedgerFilters, LedgerSearch, Notice, StatusPill, ledgerRow } from "@/components/ops";
+import { EmptyState, KpiRow, KpiTile, LedgerCard, LedgerFilters, LedgerSearch, Notice, StatusPill, ledgerRow, TableSkeleton } from "@/components/ops";
 import { useCiTests } from "@/hooks/api/useCi";
 import type { CiWindowQuery } from "@/lib/api/endpoints/ci";
 import { timeAgo } from "./shared";
@@ -55,7 +55,7 @@ export function TestsTable({ q }: { q: CiWindowQuery }) {
         {error ? (
           <Notice tone="error" className="m-3">Could not load tests: {(error as Error).message}</Notice>
         ) : isLoading ? (
-          <div className="h-48 animate-pulse bg-muted/40" />
+          <TableSkeleton rows={6} columns={4} />
         ) : rows.length === 0 ? (
           <EmptyState
             icon={<FlaskConical />}

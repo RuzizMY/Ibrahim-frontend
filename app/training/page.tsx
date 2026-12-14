@@ -13,6 +13,7 @@ import {
   ProgressBar,
   StatusPill,
   statusTone,
+  ValueSkeleton,
 } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { useModels } from "@/hooks/api/useModels";
@@ -52,10 +53,10 @@ export default function TrainingJobsPage() {
       </div>
 
       <KpiRow>
-        <KpiTile label="Training workflows" value={workflowsQuery.isLoading ? "…" : workflows.length} />
-        <KpiTile label="Recent runs" value={runsQuery.isLoading ? "…" : runs.length} />
-        <KpiTile label="Dataset refs" value={workflowDatasetsQuery.isLoading ? "…" : workflowDatasets.length} />
-        <KpiTile label="Models with training lineage" value={modelsQuery.isLoading ? "…" : modelsWithTraining} />
+        <KpiTile label="Training workflows" value={workflowsQuery.isLoading ? <ValueSkeleton /> : workflows.length} />
+        <KpiTile label="Recent runs" value={runsQuery.isLoading ? <ValueSkeleton /> : runs.length} />
+        <KpiTile label="Dataset refs" value={workflowDatasetsQuery.isLoading ? <ValueSkeleton /> : workflowDatasets.length} />
+        <KpiTile label="Models with training lineage" value={modelsQuery.isLoading ? <ValueSkeleton /> : modelsWithTraining} />
       </KpiRow>
 
       <Frame

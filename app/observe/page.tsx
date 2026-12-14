@@ -23,7 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import { useServiceSummaries, useServices } from "@/hooks/api/useObserve";
 import { QueryState } from "@/components/api/QueryState";
-import { EmptyState, FramePanel, SortHead, StatusPill, useSort, type Status } from "@/components/ops";
+import { EmptyState, FramePanel, SortHead, StatusPill, useSort, type Status, ValueSkeleton } from "@/components/ops";
 import { ServiceFormSheet } from "@/components/observe/ServiceFormSheet";
 import { readUptimeBuckets, type UptimeBucket } from "@/components/observe/AvailabilityStrip";
 import { UptimeSpark } from "@/components/observe/UptimeSpark";
@@ -253,7 +253,7 @@ export default function ObservePage() {
             <span className="font-semibold text-foreground">Service reliability</span>
             <span className="inline-flex flex-wrap items-center gap-1.5 tabular-nums text-muted-foreground">
               <span>
-                {q.isLoading ? "…" : services.length} {services.length === 1 ? "service" : "services"}
+                {q.isLoading ? <ValueSkeleton /> : services.length} {services.length === 1 ? "service" : "services"}
               </span>
               <Dot />
               <span>{totals.critical} critical</span>

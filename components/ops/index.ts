@@ -12,3 +12,4 @@ export * from "./health-strip";
 export * from "./chart-card";
 export * from "./catalog-card";
 export * from "./confirm";
+export * from "./skeleton";

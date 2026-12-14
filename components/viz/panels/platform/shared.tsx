@@ -8,7 +8,7 @@
 // reading of the same numbers, and two implementations would be two answers.
 
 import type { LucideIcon } from "lucide-react";
-import { StatusDot, type Status } from "@/components/ops";
+import { StatusDot, type Status, Skeleton } from "@/components/ops";
 import { chartTooltip } from "@/lib/chart-theme";
 import type { PlatformRange, PlatformScope } from "@/lib/viz-types";
 
@@ -212,7 +212,7 @@ export function PanelUnavailable({ height, label }: { height: number; label: str
 }
 
 export function PanelLoading({ height }: { height: number }) {
-  return <div className="animate-pulse rounded-md bg-elev-2" style={{ height }} />;
+  return <Skeleton style={{ height }} />;
 }
 
 /** The shape every platform rollup is rendered through. */

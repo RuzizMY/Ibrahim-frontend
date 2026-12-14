@@ -20,7 +20,7 @@ import Link from "next/link";
 import { ArrowLeft, CircleStop, FileDiff, Loader2, RefreshCw, Rocket, ScrollText, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { EmptyState, FilterChips, Frame, Meta, StatusDot, StatusPill, statusTone, confirmEnvironmentAction, confirmAction } from "@/components/ops";
+import { EmptyState, FilterChips, Frame, Meta, StatusDot, StatusPill, statusTone, confirmEnvironmentAction, confirmAction, Skeleton } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { AppTabs } from "@/components/apps/AppTabs";
@@ -246,7 +246,7 @@ export default function DeploymentDetailPage({ params }: { params: Promise<{ id:
         </div>
       </div>
 
-      {loading && <div className="h-64 animate-pulse rounded-xl bg-muted/50" />}
+      {loading && <Skeleton className="h-64 rounded-xl" />}
 
       {notFound && (
         <Frame crumbs={["Deployment"]}>
