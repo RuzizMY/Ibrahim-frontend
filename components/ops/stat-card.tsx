@@ -260,39 +260,70 @@ export function TrendLine({
   className?: string;
 }) {
   const data = thin(values, points);
-  const nums = data.filter((v): v is number => v != null);
+  const defined = data.flatMap((v, i) => (v == null ? [] : [{ i, v }]));
   const tone = status === "neutral" ? "text-muted-foreground" : statusTextClass(status);
-  if (nums.length < 2) {
+  if (defined.length === 0) {
     return <div aria-hidden className={cn("flex h-10 items-end", className)}><span className="h-px w-full bg-border" /></div>;
   }
+  const nums = defined.map((d) => d.v);
   const min = Math.min(...nums);
   const max = Math.max(...nums);
-  const span = max - min || 1;
+  // a flat series sits in the middle, not on the floor
+  const span = max - min;
   const W = 100;
   const H = 40;
-  const x = (i: number) => (data.length === 1 ? 0 : (i / (data.length - 1)) * W);
-  const y = (v: number) => H - 2 - ((v - min) / span) * (H - 4);
-  // one path segment per unbroken run
-  const runs: string[] = [];
-  let run: string[] = [];
-  data.forEach((v, i) => {
-    if (v == null) {
-      if (run.length) runs.push(run.join(" "));
-      run = [];
-    } else run.push(`${run.length ? "L" : "M"}${x(i).toFixed(2)},${y(v).toFixed(2)}`);
+  const x = (i: number) => (data.length === 1 ? W / 2 : (i / (data.length - 1)) * W);
+  const y = (v: number) => (span === 0 ? H / 2 : H - 2 - ((v - min) / span) * (H - 4));
+  const pt = (d: { i: number; v: number }) => `${x(d.i).toFixed(2)},${y(d.v).toFixed(2)}`;
+
+  // Solid where neighbouring buckets both reported; a FAINT DASHED bridge across a
+  // gap (an empty bucket is "no data", not zero — but the shape should still read as
+  // one line); a lone point is a short tick, since a path of one point draws nothing.
+  const solid: string[] = [];
+  const bridges: string[] = [];
+  let run: { i: number; v: number }[] = [];
+  const flush = () => {
+    if (run.length > 1) solid.push(run.map((d, k) => `${k ? "L" : "M"}${pt(d)}`).join(" "));
+    run = [];
+  };
+  const tick = 1.6; // half-width of a lone point, in viewBox units
+  defined.forEach((d, k) => {
+    const prev = defined[k - 1];
+    if (prev && d.i !== prev.i + 1) {
+      flush();
+      bridges.push(`M${pt(prev)} L${pt(d)}`);
+    }
+    run.push(d);
   });
-  if (run.length) runs.push(run.join(" "));
-  const firstIdx = data.findIndex((v) => v != null);
-  const lastIdx = data.length - 1 - [...data].reverse().findIndex((v) => v != null);
+  flush();
+  const lone = defined.filter((d, k) => {
+    const prev = defined[k - 1];
+    const next = defined[k + 1];
+    return (!prev || prev.i !== d.i - 1) && (!next || next.i !== d.i + 1);
+  });
+  const first = defined[0]!;
+  const lastPt = defined[defined.length - 1]!;
   const area =
-    firstIdx === lastIdx || runs.length !== 1
-      ? null
-      : `${runs[0]} L${x(lastIdx).toFixed(2)},${H} L${x(firstIdx).toFixed(2)},${H} Z`;
+    defined.length > 1
+      ? `M${pt(first)} ${defined.slice(1).map((d) => `L${pt(d)}`).join(" ")} L${x(lastPt.i).toFixed(2)},${H} L${x(first.i).toFixed(2)},${H} Z`
+      : null;
+  const stroke = { fill: "none", stroke: "currentColor", vectorEffect: "non-scaling-stroke" as const, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
   return (
     <svg aria-hidden viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className={cn("h-10 w-full", tone, className)}>
       {area && <path d={area} fill="currentColor" fillOpacity={0.08} />}
-      {runs.map((d, i) => (
-        <path key={i} d={d} fill="none" stroke="currentColor" strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+      {bridges.map((d, k) => (
+        <path key={`b${k}`} d={d} {...stroke} strokeWidth={1} strokeOpacity={0.45} strokeDasharray="2 3" />
+      ))}
+      {solid.map((d, k) => (
+        <path key={`s${k}`} d={d} {...stroke} strokeWidth={1.5} />
+      ))}
+      {lone.map((d) => (
+        <path
+          key={`p${d.i}`}
+          d={`M${Math.max(0, x(d.i) - tick).toFixed(2)},${y(d.v).toFixed(2)} L${Math.min(W, x(d.i) + tick).toFixed(2)},${y(d.v).toFixed(2)}`}
+          {...stroke}
+          strokeWidth={2}
+        />
       ))}
     </svg>
   );

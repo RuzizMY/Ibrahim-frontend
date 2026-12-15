@@ -15,25 +15,23 @@ import {
   Database,
   RadioTower,
   BrainCircuit,
-  Search,
   Clock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { useServiceSummaries, useServices } from "@/hooks/api/useObserve";
 import { QueryState } from "@/components/api/QueryState";
-import { EmptyState, FramePanel, SortHead, StatusPill, useSort, type Status, ValueSkeleton } from "@/components/ops";
+import { EmptyState, LedgerCard, ListSearch, ListSelect, ListToolbar, SortHead, StatusPill, useSort, type Status, ValueSkeleton } from "@/components/ops";
 import { ServiceFormSheet } from "@/components/observe/ServiceFormSheet";
 import { readUptimeBuckets, type UptimeBucket } from "@/components/observe/AvailabilityStrip";
 import { UptimeSpark } from "@/components/observe/UptimeSpark";
 import { DetectedServices } from "@/components/telemetry/DetectedServices";
+import { useTimeRange } from "@/lib/dashboard-range";
 import {
   isUrlScrape,
   OBSERVE_ENVIRONMENTS,
   type MonitoredService,
   type ObserveEnvironment,
-  type ObserveRange,
   type ScrapeDriver,
 } from "@/lib/api/endpoints/observe";
 
@@ -147,7 +145,6 @@ const SORT: Record<SortKey, (s: ServiceDef) => string | number | null> = {
   status: (s) => STATUS_RANK[s.status] * 1e6 + (s.budgetLeft ?? 1e5),
 };
 
-const WINDOWS: ObserveRange[] = ["1h", "24h", "7d"];
 const ALL_TEAMS = "__all";
 
 const signedPct = (n: number) => `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(1)}%`;
@@ -172,7 +169,8 @@ export default function ObservePage() {
   const [envFilter, setEnvFilter] = useState<"all" | ObserveEnvironment>("all");
   const [teamFilter, setTeamFilter] = useState<string>(ALL_TEAMS);
   const [statusFilter, setStatusFilter] = useState<"all" | ServiceStatus>("all");
-  const [range, setRange] = useState<ObserveRange>("24h");
+  // the window is the topbar's (DashboardRangePicker) — one choice for /, /observe and a service page
+  const range = useTimeRange();
   const [addOpen, setAddOpen] = useState(false);
 
   // docs/TEAMS.md §8 — with real teams the filter is by OWNER, server-side; the free-text
@@ -246,126 +244,100 @@ export default function ObservePage() {
           is what you most likely wanted to add. Renders nothing when empty. ── */}
       <DetectedServices />
 
-      <div data-slot="frame" className="flex flex-col rounded-xl border border-border bg-muted/50 bg-clip-padding">
-        {/* ── Tray header ── */}
-        <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-2">
-          <div className="flex min-w-0 flex-col gap-px text-sm">
-            <span className="font-semibold text-foreground">Service reliability</span>
-            <span className="inline-flex flex-wrap items-center gap-1.5 tabular-nums text-muted-foreground">
-              <span>
-                {q.isLoading ? <ValueSkeleton /> : services.length} {services.length === 1 ? "service" : "services"}
-              </span>
-              <Dot />
-              <span>{totals.critical} critical</span>
-              <Dot />
-              <span>{totals.failing} failing scrape{totals.failing === 1 ? "" : "s"}</span>
-            </span>
-          </div>
-          {/* The one brand CTA on this screen. */}
+      <LedgerCard
+        title="Service reliability"
+        description={
+          <>
+            {q.isLoading ? <ValueSkeleton /> : services.length} {services.length === 1 ? "service" : "services"} ·{" "}
+            {totals.critical} critical · {totals.failing} failing scrape{totals.failing === 1 ? "" : "s"}
+          </>
+        }
+        action={
+          // The one brand CTA on this screen.
           <Button size="sm" className="cta" onClick={() => setAddOpen(true)}>
             <Plus className="size-3.5" />
             Add service
           </Button>
-        </header>
-
-        <FramePanel className="shadow-xs">
-          {/* ── Status tabs ── */}
-          <div className="px-4 pt-2">
-            <div role="tablist" className="flex max-w-full items-center gap-5 overflow-x-auto [scrollbar-width:none]">
-              {(
-                [
-                  ["all", "All"],
-                  ["critical", "Critical"],
-                  ["degraded", "Degraded"],
-                  ["healthy", "Healthy"],
-                ] as const
-              ).map(([value, label]) => {
-                const active = statusFilter === value;
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setStatusFilter(value)}
-                    className={cn(
-                      "relative inline-flex h-8 shrink-0 items-center gap-2 pb-2 text-sm font-medium transition-colors",
-                      "after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full after:bg-foreground after:opacity-0 after:transition-opacity",
-                      active ? "text-foreground after:opacity-100" : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {label}
-                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-border px-1.5 text-xs tabular-nums dark:bg-input/30">
-                      {counts[value]}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* ── Toolbar ── */}
-          <div className="flex flex-col gap-2 border-y border-border px-4 py-2.5 lg:flex-row lg:items-center lg:justify-between">
-            <label className="flex h-8 min-w-0 items-center gap-2 rounded-lg border border-input px-2.5 text-sm text-muted-foreground lg:w-72 dark:bg-input/30">
-              <Search className="size-4 shrink-0" />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search services…"
-                aria-label="Search services"
-                className="h-full w-full min-w-0 bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
+        }
+        toolbar={
+          <ListToolbar<"all" | ServiceStatus>
+            status={{
+              options: [
+                { value: "all", label: "All", count: counts.all },
+                { value: "critical", label: "Critical", count: counts.critical },
+                { value: "degraded", label: "Degraded", count: counts.degraded },
+                { value: "healthy", label: "Healthy", count: counts.healthy },
+              ],
+              value: statusFilter,
+              onChange: setStatusFilter,
+            }}
+            narrowed={!!search || statusFilter !== "all" || envFilter !== "all" || teamFilter !== ALL_TEAMS || !!ownerTeam}
+            onClear={() => {
+              setSearch("");
+              setStatusFilter("all");
+              setEnvFilter("all");
+              setTeamFilter(ALL_TEAMS);
+              setOwnerTeam(undefined);
+            }}
+          >
+            <ListSearch value={search} onChange={setSearch} placeholder="Search services…" />
+            <ListSelect<ObserveEnvironment>
+              value={envFilter}
+              onChange={setEnvFilter}
+              options={OBSERVE_ENVIRONMENTS.map((e) => ({ value: e, label: e[0].toUpperCase() + e.slice(1) }))}
+              allLabel="All environments"
+              label="Environment"
+            />
+            {hasTeams ? (
+              <TeamFilter value={ownerTeam} onChange={setOwnerTeam} />
+            ) : teams.length > 0 ? (
+              <ListSelect
+                value={teamFilter === ALL_TEAMS ? "all" : teamFilter}
+                onChange={(v: string) => setTeamFilter(v === "all" ? ALL_TEAMS : v)}
+                options={teams.map((t) => ({ value: t, label: t }))}
+                allLabel="All teams"
+                label="Team"
               />
-            </label>
-            <div className="flex flex-wrap items-center gap-2">
-              <Select value={envFilter} onValueChange={(v) => setEnvFilter((v ?? "all") as typeof envFilter)}>
-                <SelectTrigger className="h-8 w-40 text-sm" aria-label="Environment">
-                  <SelectValue>{(v: string) => (v === "all" ? "All environments" : v[0].toUpperCase() + v.slice(1))}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All environments</SelectItem>
-                  {OBSERVE_ENVIRONMENTS.map((e) => (
-                    <SelectItem key={e} value={e} className="capitalize">
-                      {e}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <div role="group" aria-label="Window" className="flex items-center gap-1">
-                {WINDOWS.map((w) => (
-                  <button
-                    key={w}
-                    type="button"
-                    aria-pressed={range === w}
-                    onClick={() => setRange(w)}
-                    className={cn(
-                      "inline-flex h-8 min-w-10 items-center justify-center rounded-lg border border-input px-2.5 text-sm font-medium uppercase tabular-nums transition-colors",
-                      range === w ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                    )}
-                  >
-                    {w}
-                  </button>
-                ))}
-              </div>
-              {hasTeams ? (
-                <TeamFilter value={ownerTeam} onChange={setOwnerTeam} className="h-8 w-40 text-sm" />
-              ) : (
-              <Select value={teamFilter} onValueChange={(v) => setTeamFilter(v ?? ALL_TEAMS)}>
-                <SelectTrigger className="h-8 w-36 text-sm" aria-label="Team">
-                  <SelectValue>{(v: string) => (v === ALL_TEAMS ? "All teams" : v)}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL_TEAMS}>All teams</SelectItem>
-                  {teams.map((t) => (
-                    <SelectItem key={t} value={t}>
-                      {t}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              )}
-            </div>
-          </div>
-
+            ) : null}
+          </ListToolbar>
+        }
+        footer={
+          <>
+      <div className="flex items-center gap-1.5">
+        <span>
+          Showing <span className="font-medium text-foreground">{sorted.length}</span> of {services.length}{" "}
+          {services.length === 1 ? "service" : "services"}
+        </span>
+        {totals.failing > 0 && (
+          <>
+            <Dot />
+            <span className="text-error">{totals.failing} failing</span>
+          </>
+        )}
+      </div>
+      <div className="flex items-center gap-1.5">
+        <span className="flex items-center gap-1.5 max-sm:hidden">
+          <Clock className="size-3.5" />
+          Measured over <span className="text-foreground">{range}</span>
+        </span>
+        {evaluatedAt > 0 && (
+          <>
+            <Dot className="max-sm:hidden" />
+            <span>
+              Evaluated{" "}
+              {new Date(evaluatedAt).toLocaleString(undefined, {
+                month: "short",
+                day: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </span>
+          </>
+        )}
+      </div>
+          </>
+        }
+      >
           {/* ── Body ── */}
           <QueryState
             isLoading={q.isLoading}
@@ -416,44 +388,7 @@ export default function ObservePage() {
               </div>
             )}
           </QueryState>
-        </FramePanel>
-
-        {/* ── Tray footer ── */}
-        <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 whitespace-nowrap px-4 py-2 text-xs tabular-nums text-muted-foreground">
-          <div className="flex items-center gap-1.5">
-            <span>
-              Showing <span className="font-medium text-foreground">{sorted.length}</span> of {services.length}{" "}
-              {services.length === 1 ? "service" : "services"}
-            </span>
-            {totals.failing > 0 && (
-              <>
-                <Dot />
-                <span className="text-error">{totals.failing} failing</span>
-              </>
-            )}
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="flex items-center gap-1.5 max-sm:hidden">
-              <Clock className="size-3.5" />
-              Measured over <span className="text-foreground">{range}</span>
-            </span>
-            {evaluatedAt > 0 && (
-              <>
-                <Dot className="max-sm:hidden" />
-                <span>
-                  Evaluated{" "}
-                  {new Date(evaluatedAt).toLocaleString(undefined, {
-                    month: "short",
-                    day: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </span>
-              </>
-            )}
-          </div>
-        </footer>
-      </div>
+      </LedgerCard>
     </div>
   );
 }

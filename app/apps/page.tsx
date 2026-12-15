@@ -22,9 +22,8 @@ import { QueryState } from "@/components/api/QueryState";
 import {
   confirmAction,
   LedgerCard,
-  LedgerClear,
-  LedgerFilters,
-  LedgerSearch,
+  ListSearch,
+  ListToolbar,
   StatusDot,
 } from "@/components/ops";
 import { toast } from "@/components/api/toast";
@@ -185,27 +184,23 @@ export default function ApplicationsPage() {
             }
             toolbar={
               <>
-                <LedgerFilters
-                  facets={[
-                    {
-                      label: "Status",
-                      value: statusFilter,
-                      onChange: (v) => setStatusFilter(v as AppStatus | "all"),
-                      options: STATUS_FILTERS.map((f) => ({ value: f.value, label: f.label, count: counts[f.value] ?? 0 })),
-                    },
-                  ]}
-                />
-                <LedgerSearch field="Application" value={search} onChange={setSearch} />
-                {/* docs/TEAMS.md §8 — by owning team, filtered server-side */}
-                <TeamFilter value={ownerTeam} onChange={setOwnerTeam} />
-                <LedgerClear
-                  disabled={!search && statusFilter === "all" && !ownerTeam}
-                  onClick={() => {
+                <ListToolbar<AppStatus | "all">
+                  status={{
+                    options: STATUS_FILTERS.map((f) => ({ value: f.value, label: f.label, count: counts[f.value] ?? 0 })),
+                    value: statusFilter,
+                    onChange: setStatusFilter,
+                  }}
+                  narrowed={!!search || statusFilter !== "all" || !!ownerTeam}
+                  onClear={() => {
                     setSearch("");
                     setStatusFilter("all");
                     setOwnerTeam(undefined);
                   }}
-                />
+                >
+                  <ListSearch value={search} onChange={setSearch} placeholder="Search applications…" />
+                  {/* docs/TEAMS.md §8 — by owning team, filtered server-side */}
+                  <TeamFilter value={ownerTeam} onChange={setOwnerTeam} />
+                </ListToolbar>
               </>
             }
           >

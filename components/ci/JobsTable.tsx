@@ -8,7 +8,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { GitBranch, Inbox, LifeBuoy, RotateCcw } from "lucide-react";
 import { toast } from "@/components/api/toast";
-import { EmptyState, LedgerCard, LedgerFilters, LedgerSearch, Notice, SortHead, ledgerRow, useSort, TableSkeleton } from "@/components/ops";
+import { EmptyState, LedgerCard, ListSearch, ListToolbar, Notice, SortHead, ledgerRow, useSort, TableSkeleton } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { useCiJobs, useSetCiPolicy } from "@/hooks/api/useCi";
 import { isApiError } from "@/lib/api";
@@ -60,24 +60,27 @@ export function JobsTable({
       description="Health is decided from evidence: a flake is a job that passed and failed on the same commit, never a guess."
       toolbar={
         <>
-          <LedgerSearch field="Job" value={search} onChange={setSearch} />
-          <LedgerFilters
-            facets={[
-              {
-                label: "Health",
-                value: health,
-                onChange: setHealth,
-                options: [
-                  { value: "all", label: "Any", count: data?.items.length },
-                  ...(Object.keys(HEALTH_META) as (keyof typeof HEALTH_META)[]).map((h) => ({
-                    value: h,
-                    label: HEALTH_META[h].label,
-                    count: counts[h] ?? 0,
-                  })),
-                ],
-              },
-            ]}
-          />
+          <ListToolbar
+            status={{
+              options: [
+                { value: "all", label: "All", count: data?.items.length },
+                ...(Object.keys(HEALTH_META) as (keyof typeof HEALTH_META)[]).map((h) => ({
+                  value: h as string,
+                  label: HEALTH_META[h].label,
+                  count: counts[h] ?? 0,
+                })),
+              ],
+              value: health,
+              onChange: setHealth,
+            }}
+            narrowed={!!search || health !== "all"}
+            onClear={() => {
+              setSearch("");
+              setHealth("all");
+            }}
+          >
+            <ListSearch value={search} onChange={setSearch} placeholder="Search jobs…" />
+          </ListToolbar>
         </>
       }
     >

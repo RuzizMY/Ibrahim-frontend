@@ -312,7 +312,7 @@ function ReleaseRow({
               {release.branch && <span>on {release.branch}</span>}
             </span>
           )}
-          <Link href={`/apps/${appId}/pipeline?run=${release.runId}`} className="hover:text-foreground hover:underline">
+          <Link href={`/apps/${appId}/deployments/${release.runId}`} className="hover:text-foreground hover:underline">
             from its build
           </Link>
           <span className="tabular-nums">{new Date(release.createdAt).toLocaleString()}</span>

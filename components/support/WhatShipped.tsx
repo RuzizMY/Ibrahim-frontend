@@ -19,7 +19,7 @@ import { Notice } from "./shared";
 const FILE_STATUS: Record<string, string> = { added: "added", removed: "deleted", modified: "changed", renamed: "renamed" };
 
 function Release({ r }: { r: ShippedRelease }) {
-  const buildHref = r.build?.applicationId ? `/apps/${r.build.applicationId}/pipeline?run=${r.build.runId}` : null;
+  const buildHref = r.build?.applicationId ? `/apps/${r.build.applicationId}/deployments/${r.build.runId}` : null;
   return (
     <div className="space-y-3 rounded-lg border border-border bg-elev-2 p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">

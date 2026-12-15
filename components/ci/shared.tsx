@@ -11,6 +11,9 @@ import { cn } from "@/lib/utils";
 
 export function fmtMs(ms: number | null | undefined): string {
   if (ms == null) return "—";
+  if (ms === 0) return "0s";
+  // under a second reads in ms: "0s" beside "+11%" says the number moved while showing it did not
+  if (ms < 1000) return `${Math.round(ms)}ms`;
   const s = Math.round(ms / 1000);
   if (s < 60) return `${s}s`;
   const m = Math.floor(s / 60);

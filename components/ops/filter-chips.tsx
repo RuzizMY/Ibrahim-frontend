@@ -14,12 +14,15 @@ export function FilterChips<T extends string>({
   onChange,
   right,
   className,
+  size = "sm",
 }: {
   options: { value: T; label: ReactNode; count?: number }[];
   value: T;
   onChange: (v: T) => void;
   right?: ReactNode;
   className?: string;
+  /** `md` = 32px chips, the height of the search and selects in a `ListToolbar` */
+  size?: "sm" | "md";
 }) {
   return (
     <div className={cn("flex flex-wrap items-center gap-1.5 border-b border-border px-3 py-2 sm:px-4", className)}>
@@ -35,7 +38,8 @@ export function FilterChips<T extends string>({
               aria-pressed={active}
               onClick={() => onChange(o.value)}
               className={cn(
-                "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2 text-sm transition-colors duration-150",
+                "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2 text-sm transition-colors duration-150",
+                size === "md" ? "h-8 px-2.5" : "h-7",
                 active
                   ? "border-border bg-background font-medium text-foreground shadow-xs dark:bg-input/30"
                   : "border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground",

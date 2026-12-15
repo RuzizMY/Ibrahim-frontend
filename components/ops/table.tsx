@@ -1,23 +1,13 @@
 "use client";
 
 // The ledger table: a list page's records as rows in a tray — title + action in
-// the tray, a filter toolbar and a sortable table on the card inside it. Used by
-// /observe and /apps; the columns are the page's, the chrome is this file's.
+// the tray, a filter toolbar (`ListToolbar`, list-toolbar.tsx) and a sortable table
+// on the card inside it. The columns are the page's, the chrome is this file's.
 
 import { useMemo, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ChevronsUpDown, Filter, Hash, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { StatusPill, type Status } from "./status";
 
 // ─── Sorting ─────────────────────────────────────────────────────────────────
@@ -109,6 +99,7 @@ export function LedgerCard({
   description,
   action,
   toolbar,
+  footer,
   children,
   className,
 }: {
@@ -116,6 +107,8 @@ export function LedgerCard({
   description?: ReactNode;
   action?: ReactNode;
   toolbar?: ReactNode;
+  /** a muted line under the panel, on the tray — counts, "measured over", freshness */
+  footer?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
@@ -132,97 +125,12 @@ export function LedgerCard({
         {toolbar && <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">{toolbar}</div>}
         {children}
       </div>
-    </div>
-  );
-}
-
-/** `Filters ▾` — one radio group per facet; the trigger counts the facets narrowed. */
-export function LedgerFilters({
-  facets,
-}: {
-  facets: Array<{
-    label: string;
-    value: string;
-    onChange: (v: string) => void;
-    options: Array<{ value: string; label: string; count?: number }>;
-  }>;
-}) {
-  const active = facets.filter((f) => f.value !== "all").length;
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="h-8 gap-1.5" />}>
-        <Filter className="size-3.5" />
-        Filters
-        {active > 0 && (
-          <span className="ml-0.5 rounded-sm bg-elev-3 px-1 text-[11px] tabular-nums text-foreground">{active}</span>
-        )}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-52">
-        {facets.map((f, i) => (
-          <div key={f.label}>
-            {i > 0 && <DropdownMenuSeparator />}
-            <DropdownMenuLabel className="text-xs">{f.label}</DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={f.value} onValueChange={(v) => f.onChange(String(v ?? "all"))}>
-              {f.options.map((o) => (
-                <DropdownMenuRadioItem key={o.value} value={o.value} className="text-xs">
-                  <span className="flex-1">{o.label}</span>
-                  {o.count != null && <span className="tabular-nums text-muted-foreground">{o.count}</span>}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </div>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-/** `# Name | contains | Search… ×` — the segmented search field. */
-export function LedgerSearch({
-  field,
-  value,
-  onChange,
-  placeholder = "Search…",
-}: {
-  field: string;
-  value: string;
-  onChange: (v: string) => void;
-  placeholder?: string;
-}) {
-  return (
-    <div className="flex h-8 min-w-0 items-stretch overflow-hidden rounded-md border border-border bg-background text-[13px] dark:bg-input/30">
-      <span className="flex items-center gap-1.5 border-r border-border px-2.5 text-foreground">
-        <Hash className="size-3.5 text-muted-foreground" />
-        {field}
-      </span>
-      <span className="hidden items-center border-r border-border px-2.5 text-muted-foreground sm:flex">contains</span>
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        aria-label={`${field} contains`}
-        className="w-36 min-w-0 bg-transparent px-2.5 text-foreground outline-none placeholder:text-muted-foreground sm:w-56"
-      />
-      {value && (
-        <button
-          type="button"
-          aria-label="Clear search"
-          onClick={() => onChange("")}
-          className="flex items-center border-l border-border px-2 text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <X className="size-3.5" />
-        </button>
+      {footer && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3.5 pb-1.5 pt-2 text-xs tabular-nums text-muted-foreground">
+          {footer}
+        </div>
       )}
     </div>
-  );
-}
-
-export function LedgerClear({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
-  return (
-    <Button variant="outline" size="sm" className="ml-auto h-8" onClick={onClick} disabled={disabled}>
-      <X className="size-3.5" />
-      Clear
-    </Button>
   );
 }
 

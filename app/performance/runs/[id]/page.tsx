@@ -13,7 +13,7 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Frame, KpiRow, KpiTile, LiveIndicator, Notice, PageHeader, Panel, StatusPill, confirmAction } from "@/components/ops";
+import { Frame, LiveIndicator, Notice, PageHeader, Panel, StatusPill, confirmAction } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api/errors";
 import { loadTestRunStream } from "@/lib/api/realtime";
@@ -22,7 +22,7 @@ import { chartAxis, chartGrid, chartLegend, chartLine, chartTooltip } from "@/li
 import { queryKeys } from "@/hooks/api/queryKeys";
 import { isActiveRunStatus, useCancelLoadTestRun, useLoadTestRun, useSetLoadTestBaseline } from "@/hooks/api/useLoadTests";
 import type { LoadTestGeneratorRecord, LoadTestLogLine, LoadTestRunStatus, LoadTestSeriesPoint } from "@/lib/api/endpoints/loadtests";
-import { RunCards } from "@/components/performance/RunCards";
+import { BrowserVitalCards, RunCards } from "@/components/performance/RunCards";
 import { RunCorrelation } from "@/components/performance/RunCorrelation";
 import { RunRegression } from "@/components/performance/RunRegression";
 import { RunStatusPill, fmtCount, fmtDuration, fmtMs, fmtRate } from "@/components/performance/shared";
@@ -44,14 +44,6 @@ const STATUS_LINE: Partial<Record<LoadTestRunStatus, string>> = {
 };
 
 /** L5 — a web vital in the reader's words, with the bounds its 75th percentile is judged against. */
-const VITALS: Array<{ key: "lcp" | "inp" | "cls" | "fcp" | "ttfb"; label: string; hint: string; good: number; poor: number; score?: boolean }> = [
-  { key: "lcp", label: "LCP", hint: "largest thing on the page shown", good: 2500, poor: 4000 },
-  { key: "inp", label: "INP", hint: "page answers a click or a key", good: 200, poor: 500 },
-  { key: "cls", label: "CLS", hint: "how much the layout moved", good: 0.1, poor: 0.25, score: true },
-  { key: "fcp", label: "FCP", hint: "first thing shown", good: 1800, poor: 3000 },
-  { key: "ttfb", label: "TTFB", hint: "first byte of the page", good: 800, poor: 1800 },
-];
-
 const GENERATOR_TONE: Record<LoadTestGeneratorRecord["status"], "ok" | "info" | "warn" | "error" | "deploy" | "neutral"> = {
   pending: "neutral",
   running: "deploy",
@@ -407,21 +399,7 @@ export default function PerformanceRunPage() {
             title="In the browser"
             meta={`75th percentile · ${fmtCount(browser.requests)} requests made by the pages${browser.failedRate ? ` · ${fmtRate(browser.failedRate)} failed` : ""}`}
           >
-            <KpiRow className="md:grid-cols-5">
-              {VITALS.map((v) => {
-                const stats = browser.vitals[v.key];
-                const value = stats?.p75 ?? null;
-                return (
-                  <KpiTile
-                    key={v.key}
-                    label={v.label}
-                    value={value === null ? "—" : v.score ? value.toFixed(3) : fmtMs(value)}
-                    hint={value === null ? "not reported" : v.hint}
-                    status={value === null ? undefined : value <= v.good ? "ok" : value <= v.poor ? "warn" : "error"}
-                  />
-                );
-              })}
-            </KpiRow>
+            <BrowserVitalCards vitals={browser.vitals} />
             {browser.steps.length > 0 && (
               <Table className="mt-3">
                 <TableHeader>

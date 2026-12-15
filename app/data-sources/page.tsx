@@ -38,9 +38,9 @@ import {
   HealthStrip,
   IconTile,
   LedgerCard,
-  LedgerClear,
-  LedgerFilters,
-  LedgerSearch,
+  ListSearch,
+  ListSelect,
+  ListToolbar,
   Panel,
   SortHead,
   StatusDot,
@@ -715,36 +715,29 @@ export default function DataSourcesPage() {
         }
         toolbar={
           <>
-            <LedgerFilters
-              facets={[
-                {
-                  label: "Status",
-                  value: statusFilter,
-                  onChange: (v) => setStatusFilter(v as StatusFilter),
-                  options: [
-                    { value: "all", label: "All", count: counts.total },
-                    { value: "connected", label: "Healthy", count: counts.connected },
-                    { value: "error", label: "Failing", count: counts.error },
-                    { value: "unknown", label: "Untested", count: counts.unknown },
-                  ],
-                },
-                {
-                  label: "Category",
-                  value: categoryFilter,
-                  onChange: setCategoryFilter,
-                  options: [
-                    { value: "all", label: "All", count: counts.total },
-                    ...categories.map(([cat, list]) => ({
-                      value: cat,
-                      label: categoryOf(cat).label,
-                      count: list.length,
-                    })),
-                  ],
-                },
-              ]}
-            />
-            <LedgerSearch field="Source" value={search} onChange={setSearch} />
-            <LedgerClear onClick={clear} disabled={!narrowed} />
+            <ListToolbar<StatusFilter>
+              status={{
+                options: [
+                  { value: "all", label: "All", count: counts.total },
+                  { value: "connected", label: "Healthy", count: counts.connected },
+                  { value: "error", label: "Failing", count: counts.error },
+                  { value: "unknown", label: "Untested", count: counts.unknown },
+                ],
+                value: statusFilter,
+                onChange: setStatusFilter,
+              }}
+              narrowed={narrowed}
+              onClear={clear}
+            >
+              <ListSearch value={search} onChange={setSearch} placeholder="Search sources…" />
+              <ListSelect
+                value={categoryFilter}
+                onChange={setCategoryFilter}
+                options={categories.map(([cat, list]) => ({ value: cat, label: categoryOf(cat).label, count: list.length }))}
+                allLabel="All categories"
+                label="Category"
+              />
+            </ListToolbar>
           </>
         }
       >

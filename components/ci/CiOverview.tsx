@@ -163,10 +163,12 @@ export function CiOverview({ q }: { q: CiWindowQuery }) {
           value={fmtMs(k.medianQueueMs)}
           context={k.medianQueueMs == null ? "not reported" : <Delta current={k.medianQueueMs} previous={p.medianQueueMs} higherIsBetter={false} />}
           detail={
-            longestQueue && longestQueue.medianQueueMs != null ? (
+            longestQueue && (longestQueue.medianQueueMs ?? 0) > 0 ? (
               <StatDetail label="Longest wait" aside={fmtMs(longestQueue.medianQueueMs)}>
                 {bucketLabel(longestQueue.t)}
               </StatDetail>
+            ) : k.medianQueueMs != null ? (
+              <StatDetail label="No wait">jobs started as soon as they were queued</StatDetail>
             ) : undefined
           }
           chart={<TrendLine values={data.series.map((s) => s.medianQueueMs)} />}

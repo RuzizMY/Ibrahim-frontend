@@ -19,7 +19,7 @@ import {
   RotateCcw,
   XCircle,
 } from "lucide-react";
-import { EmptyState, LedgerCard, LedgerFilters, Notice, Pill, StatusDot, StatusPill, ledgerRow, TableSkeleton, Skeleton } from "@/components/ops";
+import { EmptyState, LedgerCard, ListSelect, ListToolbar, Notice, Pill, StatusDot, StatusPill, ledgerRow, TableSkeleton, Skeleton } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { useCiExecutions, useCiRun } from "@/hooks/api/useCi";
 import type { CiExecution, CiExecutionsQuery, CiWindowQuery } from "@/lib/api/endpoints/ci";
@@ -75,46 +75,50 @@ export function ExecutionsTable({
       description={jobId ? `Job ${jobId}` : runner ? `On ${runner}` : "Every job that ran to an end"}
       toolbar={
         <>
-          <LedgerFilters
-            facets={[
-              {
-                label: "Status",
-                value: status,
-                onChange: (v) => {
-                  setStatus(v);
-                  setOffset(0);
-                },
-                options: [
-                  { value: "all", label: "Any" },
-                  { value: "success", label: "Passed" },
-                  { value: "error", label: "Failed" },
-                  { value: "canceled", label: "Canceled" },
-                ],
+          <ListToolbar
+            status={{
+              options: [
+                { value: "all", label: "All" },
+                { value: "success", label: "Passed" },
+                { value: "error", label: "Failed" },
+                { value: "canceled", label: "Canceled" },
+              ],
+              value: status,
+              onChange: (v) => {
+                setStatus(v);
+                setOffset(0);
               },
-              {
-                label: "Flaky",
-                value: flaky,
-                onChange: (v) => {
-                  setFlaky(v);
-                  setOffset(0);
-                },
-                options: [
-                  { value: "all", label: "Any" },
-                  { value: "true", label: "Flaky evidence" },
-                  { value: "false", label: "No flaky evidence" },
-                ],
-              },
-            ]}
-          />
-          <div className="ml-auto flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
-            {total > 0 && `${offset + 1}–${Math.min(offset + PAGE, total)} of ${total}`}
-            <Button variant="ghost" size="icon-sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))} aria-label="Previous page">
-              <ChevronLeft />
-            </Button>
-            <Button variant="ghost" size="icon-sm" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)} aria-label="Next page">
-              <ChevronRight />
-            </Button>
-          </div>
+            }}
+            narrowed={status !== "all" || flaky !== "all"}
+            onClear={() => {
+              setStatus("all");
+              setFlaky("all");
+              setOffset(0);
+            }}
+          >
+            <ListSelect
+              value={flaky}
+              onChange={(v) => {
+                setFlaky(v);
+                setOffset(0);
+              }}
+              options={[
+                { value: "true", label: "Flaky evidence" },
+                { value: "false", label: "No flaky evidence" },
+              ]}
+              allLabel="Any flakiness"
+              label="Flaky"
+            />
+            <div className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+              {total > 0 && `${offset + 1}–${Math.min(offset + PAGE, total)} of ${total}`}
+              <Button variant="ghost" size="icon-sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))} aria-label="Previous page">
+                <ChevronLeft />
+              </Button>
+              <Button variant="ghost" size="icon-sm" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)} aria-label="Next page">
+                <ChevronRight />
+              </Button>
+            </div>
+          </ListToolbar>
         </>
       }
     >

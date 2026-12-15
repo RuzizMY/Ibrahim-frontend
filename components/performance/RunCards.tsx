@@ -11,7 +11,7 @@
 // recomputed here that the summary already states. `onOpen` switches the page's
 // section tab, so a card leads to the evidence behind it.
 
-import { Activity, AlertTriangle, ListChecks, Target, Timer, Users } from "lucide-react";
+import { Activity, AlertTriangle, Gauge, ListChecks, Target, Timer, Users } from "lucide-react";
 import {
   Legend,
   SegmentBar,
@@ -20,8 +20,10 @@ import {
   TickStrip,
   TrendLine,
   ValueBars,
+  statusBgClass,
   type Status,
 } from "@/components/ops";
+import { cn } from "@/lib/utils";
 import type { LoadTestRun, LoadTestSeriesPoint, LoadTestSummary } from "@/lib/api/endpoints/loadtests";
 import type { GoalResult } from "@/components/performance/verdict";
 import { fmtBytes, fmtCount, fmtDuration, fmtMs, fmtRate } from "@/components/performance/shared";
@@ -310,6 +312,92 @@ export function RunCards({
               }
               onClick={goals.length ? open("tests") : undefined}
             />
+      </div>
+    </div>
+  );
+}
+
+// ── In the browser: Core Web Vitals ─────────────────────────────────────────
+
+type VitalKey = "lcp" | "inp" | "cls" | "fcp" | "ttfb";
+
+/** Google's good / poor lines (web.dev) — the same ones the RUM pages rate by. */
+const VITAL_DEFS: Array<{ key: VitalKey; title: string; subtitle: string; good: number; poor: number; score?: boolean }> = [
+  { key: "lcp", title: "Largest paint", subtitle: "LCP — the main content shown", good: 2500, poor: 4000 },
+  { key: "inp", title: "Response to input", subtitle: "INP — page answers a click or key", good: 200, poor: 500 },
+  { key: "cls", title: "Layout shift", subtitle: "CLS — how much the page moved", good: 0.1, poor: 0.25, score: true },
+  { key: "fcp", title: "First paint", subtitle: "FCP — first thing shown", good: 1800, poor: 3000 },
+  { key: "ttfb", title: "First byte", subtitle: "TTFB — server starts answering", good: 800, poor: 1800 },
+];
+
+const rate = (v: number, d: { good: number; poor: number }): Status => (v <= d.good ? "ok" : v <= d.poor ? "warn" : "error");
+const RATE_WORD: Record<string, string> = { ok: "good", warn: "needs work", error: "poor" };
+
+/**
+ * Where a figure lands against its good/poor lines: three faint zones, a solid
+ * marker for p75 (what the rating is) and a thin one for p95 (the tail). The scale
+ * runs to 1.5× the poor line, so a value past it pins to the end rather than
+ * squeezing the zones flat.
+ */
+function ThresholdBar({ p75, p95, good, poor }: { p75: number | null; p95: number | null; good: number; poor: number }) {
+  const end = Math.max(poor * 1.5, (p75 ?? 0) * 1.05);
+  const at = (v: number) => `${Math.min(100, (v / end) * 100)}%`;
+  return (
+    <div aria-hidden className="relative h-5">
+      <div className="absolute inset-x-0 top-1/2 flex h-1.5 -translate-y-1/2 overflow-hidden rounded-full">
+        <span className="bg-ok/25" style={{ width: at(good) }} />
+        <span className="bg-warn/25" style={{ width: `calc(${at(poor)} - ${at(good)})` }} />
+        <span className="flex-1 bg-error/25" />
+      </div>
+      {p95 != null && (
+        <span className={cn("absolute top-1/2 h-3 w-px -translate-y-1/2 opacity-60", statusBgClass(rate(p95, { good, poor })))} style={{ left: at(p95) }} />
+      )}
+      {p75 != null && (
+        <span
+          className={cn("absolute top-1/2 h-4 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card", statusBgClass(rate(p75, { good, poor })))}
+          style={{ left: at(p75) }}
+        />
+      )}
+    </div>
+  );
+}
+
+export function BrowserVitalCards({ vitals }: { vitals: Record<VitalKey, { p75: number | null; avg: number | null; med: number | null; p95: number | null; max: number | null } | null> }) {
+  return (
+    <div className="@container">
+      <div className={grid}>
+        {VITAL_DEFS.map((d) => {
+          const s = vitals[d.key];
+          const fmt = (v: number | null | undefined) => (v == null ? "—" : d.score ? v.toFixed(3) : fmtMs(v));
+          const p75 = s?.p75 ?? null;
+          const st = p75 == null ? null : rate(p75, d);
+          return (
+            <StatCard
+              key={d.key}
+              icon={<Gauge />}
+              title={d.title}
+              subtitle={d.subtitle}
+              value={fmt(p75)}
+              context={p75 == null ? "not reported" : "p75"}
+              badge={st ? { status: st, label: RATE_WORD[st]! } : null}
+              detail={
+                s?.p95 != null ? (
+                  <StatDetail label="Slowest 5%" aside={s.max != null ? `max ${fmt(s.max)}` : undefined}>
+                    {`${fmt(s.p95)} or more`}
+                  </StatDetail>
+                ) : undefined
+              }
+              chart={p75 != null ? <ThresholdBar p75={p75} p95={s?.p95 ?? null} good={d.good} poor={d.poor} /> : undefined}
+              footer={
+                <>
+                  <span className="tabular-nums">good ≤ {fmt(d.good)}</span>
+                  <span className="tabular-nums">poor &gt; {fmt(d.poor)}</span>
+                  {s?.med != null && <span className="tabular-nums">median {fmt(s.med)}</span>}
+                </>
+              }
+            />
+          );
+        })}
       </div>
     </div>
   );

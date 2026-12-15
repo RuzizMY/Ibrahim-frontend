@@ -29,7 +29,7 @@ export function TeamFilter({
   ];
   return (
     <Select value={value ?? ALL} items={items} onValueChange={(v) => onChange(!v || v === ALL ? undefined : v)}>
-      <SelectTrigger className={cn("h-8 w-40 text-xs", className)}>
+      <SelectTrigger className={cn("h-8 w-40 text-sm", className)} aria-label="Team">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

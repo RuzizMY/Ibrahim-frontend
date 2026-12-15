@@ -35,7 +35,9 @@ import { useApplications } from "@/hooks/api/useApplications";
 import { useCalendar } from "@/hooks/api/useCalendar";
 import { useDeployments } from "@/hooks/api/useDeployments";
 import { useInfraNodes } from "@/hooks/api/useInfra";
-import { useServices } from "@/hooks/api/useObserve";
+import { useServiceSummaries, useServices } from "@/hooks/api/useObserve";
+import { TIME_RANGE_LABEL, useTimeRange } from "@/lib/dashboard-range";
+import type { ObserveRange } from "@/lib/api/endpoints/observe";
 import { useSupportCases, useSupportOverview, useUpdateSupportCase } from "@/hooks/api/useSupport";
 import { useAlertActions } from "@/components/alerts/useAlertActions";
 import { Button } from "@/components/ui/button";
@@ -52,6 +54,13 @@ import { cn } from "@/lib/utils";
 /** List routes are cursor-paginated: one page is a floor, and a full page says so ("100+"). */
 const PAGE = 100;
 const DAY_MS = 86_400_000;
+const RANGE_MS: Record<ObserveRange, number> = {
+  "15m": 15 * 60_000,
+  "1h": 3_600_000,
+  "6h": 6 * 3_600_000,
+  "24h": DAY_MS,
+  "7d": 7 * DAY_MS,
+};
 const NEW_SHOWN = 5;
 const ACTIVITY_SHOWN = 10;
 
@@ -411,14 +420,17 @@ export function WorkspaceOverview() {
   const workspaceId = useAuthStore((st) => st.activeWorkspaceId);
   const { hidden, hide, unhide } = useHiddenItems(workspaceId, now);
 
+  // the topbar's window (DashboardRangePicker): services and the activity feed follow it
+  const range = useTimeRange();
+  const rangeLabel = TIME_RANGE_LABEL[range];
   // the activity window moves with the minute tick, so the feed keeps up without a reload
-  const window24h = useMemo(() => {
+  const activityWindow = useMemo(() => {
     const to = new Date(Math.ceil(now / 60_000) * 60_000);
-    return { from: new Date(to.getTime() - DAY_MS).toISOString(), to: to.toISOString() };
-  }, [now]);
+    return { from: new Date(to.getTime() - RANGE_MS[range]).toISOString(), to: to.toISOString() };
+  }, [now, range]);
   // every kind, not a named list: a server older than `workflow_run` would 400 a list naming
   // it. SLA deadlines are dropped below — they are moments ahead, not things that happened.
-  const activity = useCalendar(window24h);
+  const activity = useCalendar(activityWindow);
 
   const ruleName = useMemo(() => {
     const m = new Map<string, string>();
@@ -435,7 +447,24 @@ export function WorkspaceOverview() {
     [activeAlerts.data, now],
   );
   const acked = useMemo(() => ackedAlerts.data?.items ?? [], [ackedAlerts.data]);
-  const serviceItems = useMemo(() => services.data?.items ?? [], [services.data]);
+  // A service's state over the CHOSEN window, not the stored one (always the scheduler's
+  // own window): the same summary /observe reads, keyed alike, so both pages count the
+  // same services as critical. The stored status stands in until a summary answers.
+  const serviceRows = useMemo(() => services.data?.items ?? [], [services.data]);
+  const summaries = useServiceSummaries(
+    serviceRows.map((s) => s.id),
+    { range },
+  );
+  const summaryStamp = summaries.map((q) => q.dataUpdatedAt).join(",");
+  const serviceItems = useMemo(
+    () =>
+      serviceRows.map((s, i) => {
+        const st = (summaries[i]?.data as { status?: unknown } | undefined)?.status;
+        return typeof st === "string" && st ? { ...s, status: st } : s;
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- useQueries hands back a fresh array every render
+    [serviceRows, summaryStamp],
+  );
   const appItems = useMemo(() => (apps.data?.items ?? []).filter((a) => !a.archivedAt), [apps.data]);
   const nodeItems = useMemo(() => nodes.data?.items ?? [], [nodes.data]);
   const caseItems = useMemo(() => openCases.data?.items ?? [], [openCases.data]);
@@ -695,14 +724,14 @@ export function WorkspaceOverview() {
             }
             onRetry={() => apps.refetch()}
           >
-            <AppChartRows apps={rankedApps} deployments={deployments.data?.items ?? []} capped={deployCapped} now={now} />
+            <AppChartRows apps={rankedApps} deployments={deployments.data?.items ?? []} capped={deployCapped} now={now} range={range} />
           </QueryState>
         </Frame>
   );
   const servicesFrame = (
         <Frame
           crumbs={["Services"]}
-          description="Monitored services, worst first, with their uptime over the last 24 hours."
+          description={`Monitored services, worst first, with their uptime over the ${rangeLabel}.`}
           right={<ViewAll href="/observe" total={rankedServices.length} shown={CHART_ROWS} />}
         >
           <QueryState
@@ -714,14 +743,14 @@ export function WorkspaceOverview() {
             emptyText="Promote a detected service on Observe to track it."
             onRetry={() => services.refetch()}
           >
-            <ServiceChartRows services={rankedServices} />
+            <ServiceChartRows services={rankedServices} range={range} />
           </QueryState>
         </Frame>
   );
   const activityFrame = (
         <Frame
           crumbs={["Recent activity"]}
-          description="Deploys, workflow runs, alerts and support cases from the last 24 hours, newest first."
+          description={`Deploys, workflow runs, alerts and support cases from the ${rangeLabel}, newest first.`}
           right={
             <Link href="/activity" className="text-xs text-muted-foreground hover:text-foreground">
               Open activity
@@ -734,7 +763,7 @@ export function WorkspaceOverview() {
             error={activity.error}
             isEmpty={activityEntries.length === 0}
             emptyTitle="A quiet day"
-            emptyText="Nothing was deployed, run, raised or reported in the last 24 hours."
+            emptyText={`Nothing was deployed, run, raised or reported in the ${rangeLabel}.`}
             onRetry={() => activity.refetch()}
           >
             <ul className="-mx-1">

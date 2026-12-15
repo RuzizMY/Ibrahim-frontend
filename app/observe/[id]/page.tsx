@@ -86,6 +86,7 @@ import {
 import { useServiceAlertRules } from "@/hooks/api/useAlerts";
 import { hostFromUrl, useCloudflareZoneForHost } from "@/hooks/api/useCloudflare";
 import { HostEdgePanel } from "@/components/cloudflare/HostEdgePanel";
+import { useTimeRange } from "@/lib/dashboard-range";
 import { MetricPanel } from "@/components/observe/MetricPanel";
 import { ServiceAlerts } from "@/components/observe/ServiceAlerts";
 import { PanelEditorSheet } from "@/components/observe/PanelEditorSheet";
@@ -111,13 +112,11 @@ import {
 import type {
   DashboardConfig,
   MonitoredService,
-  ObserveRange,
   PanelConfig,
   ScrapeConfigInput,
 } from "@/lib/api/endpoints/observe";
 import {
   EMPTY_DASHBOARD,
-  OBSERVE_RANGES,
   isUrlScrape,
   withTelemetrySources,
 } from "@/lib/api/endpoints/observe";
@@ -557,7 +556,6 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
   const { id } = use(params);
   const router = useRouter();
 
-  const [range, setRange] = useState<ObserveRange | null>(null);
   const [refreshSeconds, setRefreshSeconds] = useState<number | null>(null);
   const [mounted, setMounted] = useState(false);
   const [tabState, setTab] = useState<ServiceTab>("dashboard");
@@ -615,8 +613,10 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
     return autoDashboard(mapping);
   }, [draft, saved, mapping]);
 
-  // range/refresh follow the dashboard's defaults until the user overrides them
-  const activeRange = range ?? saved.defaultRange ?? "1h";
+  // the window is the topbar's (DashboardRangePicker) and wins over the dashboard's saved
+  // default, so this page measures over the same window as / and /observe
+  const activeRange = useTimeRange();
+  // refresh follows the dashboard's default until the user overrides it
   const activeRefresh = refreshSeconds ?? saved.refreshSeconds;
 
   const keys = useMemo(() => dashboardMetricKeys(effective), [effective]);
@@ -788,29 +788,6 @@ export default function ServiceDashboardPage({ params }: { params: Promise<{ id:
                         </>
                       ) : (
                         <>
-                          <div
-                            className={cn(
-                              "flex items-center gap-0.5 rounded-md border border-border bg-elev-2 p-0.5",
-                              tab !== "dashboard" && "hidden",
-                            )}
-                          >
-                            {OBSERVE_RANGES.map((r) => (
-                              <button
-                                key={r}
-                                type="button"
-                                aria-pressed={activeRange === r}
-                                onClick={() => setRange(r)}
-                                className={cn(
-                                  "rounded-[5px] px-2 py-1 text-xs tabular-nums transition-colors duration-200",
-                                  activeRange === r
-                                    ? "bg-elev-3 text-foreground"
-                                    : "text-fg-subtle hover:text-foreground",
-                                )}
-                              >
-                                {r}
-                              </button>
-                            ))}
-                          </div>
                           {tab === "dashboard" && (
                             <Select
                               value={activeRefresh ? String(activeRefresh) : "off"}

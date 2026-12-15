@@ -316,6 +316,15 @@ Prefer tiles over a `Select` when there are ≤ 6 options and each needs a line 
 `<Table className="table-roomy">` (~50px rows, muted head) with the name cell `text-sm font-medium`.
 Give each `Frame` a one-sentence `description` saying what the section lists.
 
+### List toolbars
+A list page filters through ONE toolbar — `ListToolbar` + `ListSearch` + `ListSelect` from `@/components/ops`
+(`components/ops/list-toolbar.tsx`), in `LedgerCard`'s `toolbar` slot:
+status as **chips with counts** on the left (`status={{ options, value, onChange }}`), then the search box
+("Search {things}…"), then other facets as `ListSelect` / `TeamFilter`, and Clear — shown only while
+`narrowed`. Every control is 32px. Never hand-roll a search input or a status `Select`/dropdown beside a
+list, and never a second status row under the toolbar. Counts, "measured over" and freshness go in
+`LedgerCard`'s `footer`. Reference: `/apps`, `/infrastructure`, `/observe`, `/data-sources`.
+
 ### Say where you are once
 The sidebar marks the page and its `h1` names it. Nothing else repeats that: no topbar breadcrumb, no
 eyebrow label above an `h1` (the only
@@ -475,7 +484,7 @@ The `Select` component in settings uses `@base-ui/react` — see the null-guard 
 | Module | Route | Status |
 |---|---|---|
 | Auth (login/register/session) | `/login`, `/register` | Live |
-| Overview | `/` | Live — Applications and Services are charts, not lists (`components/overview/OverviewCharts.tsx`, 6 rows each): an app row is deploys per day for 14 days (shipped / failed, from the page's deploy feed — says so when the feed stops short of the window) + p95 response time over 24h (`useAppMetricsList`, keyed like `useAppMetrics`); a service row is uptime per interval over 24h in time order (`useServiceSummaries`, keyed like the detail page; a folded slot is down if ANY interval in it was down) + uptime % |
+| Overview | `/` | Live — **one time window for `/`, `/observe` and `/observe/[id]`**, picked in the topbar (`DashboardRangePicker` → `lib/dashboard-range.ts`, default 1h, persisted + `?range=`); no page keeps its own picker, a service's dashboard `defaultRange` is overridden, and the overview's service status/counts/ranking/attention read the windowed summary (same query key as `/observe`) so both pages count the same services critical. Fixed windows stay fixed: deploys 7d/14d, firing alerts, open cases. Applications and Services are charts, not lists (`components/overview/OverviewCharts.tsx`, 6 rows each): an app row is deploys per day for 14 days (shipped / failed, from the page's deploy feed — says so when the feed stops short of the window) + p95 response time over the topbar window (`useAppMetricsList`, keyed like `useAppMetrics`); a service row is uptime per interval over the topbar window in time order (`useServiceSummaries`, keyed like the detail page; a folded slot is down if ANY interval in it was down) + uptime % |
 | ES Discover / Indices / Health / Dashboard / Console | `/elasticsearch/*` | Live |
 | ES index settings editor (replicas, refresh, ILM, blocks, slowlog) + index actions (refresh · flush · forcemerge · open/close · rollover · split/shrink) | `/elasticsearch/dashboard` → Edit settings | Live |
 | SQL Discover / Console | `/sql/*` | Live |

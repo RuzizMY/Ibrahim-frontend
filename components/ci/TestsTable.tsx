@@ -6,7 +6,7 @@
 
 import { Fragment, useState } from "react";
 import { FlaskConical } from "lucide-react";
-import { EmptyState, KpiRow, KpiTile, LedgerCard, LedgerFilters, LedgerSearch, Notice, StatusPill, ledgerRow, TableSkeleton } from "@/components/ops";
+import { EmptyState, KpiRow, KpiTile, LedgerCard, ListSearch, ListToolbar, Notice, StatusPill, ledgerRow, TableSkeleton } from "@/components/ops";
 import { useCiTests } from "@/hooks/api/useCi";
 import type { CiWindowQuery } from "@/lib/api/endpoints/ci";
 import { timeAgo } from "./shared";
@@ -34,21 +34,24 @@ export function TestsTable({ q }: { q: CiWindowQuery }) {
         description="From the JUnit reports your pipeline's test-report steps parse. Passing tests are never stored."
         toolbar={
           <>
-            <LedgerSearch field="Test" value={search} onChange={setSearch} />
-            <LedgerFilters
-              facets={[
-                {
-                  label: "Kind",
-                  value: kind,
-                  onChange: setKind,
-                  options: [
-                    { value: "all", label: "Any" },
-                    { value: "flaky", label: "Flaky" },
-                    { value: "consistent", label: "Consistently failing" },
-                  ],
-                },
-              ]}
-            />
+            <ListToolbar
+              status={{
+                options: [
+                  { value: "all", label: "All" },
+                  { value: "flaky", label: "Flaky" },
+                  { value: "consistent", label: "Consistently failing" },
+                ],
+                value: kind,
+                onChange: setKind,
+              }}
+              narrowed={!!search || kind !== "all"}
+              onClear={() => {
+                setSearch("");
+                setKind("all");
+              }}
+            >
+              <ListSearch value={search} onChange={setSearch} placeholder="Search tests…" />
+            </ListToolbar>
           </>
         }
       >

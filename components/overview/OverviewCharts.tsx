@@ -4,7 +4,7 @@
 // its name, link and state chip on the first line; the second line is the evidence:
 //
 //   Applications   deploys per day for 14 days (shipped / failed)  ·  p95 response time
-//   Services       uptime per interval for 24 hours, in time order  ·  uptime %
+//   Services       uptime per interval over the topbar window, in time order  ·  uptime %
 //
 // Reads only what each module already serves — the deploy feed the page has loaded,
 // `useAppMetrics` and `useServiceSummary` per row, keyed like the detail pages so a
@@ -17,7 +17,7 @@ import { useAppMetricsList } from "@/hooks/api/useApplications";
 import { useServiceSummaries } from "@/hooks/api/useObserve";
 import type { Application, MetricPoint } from "@/lib/api/endpoints/applications";
 import type { Deployment } from "@/lib/api/endpoints/deployments";
-import type { MonitoredService } from "@/lib/api/endpoints/observe";
+import type { MonitoredService, ObserveRange } from "@/lib/api/endpoints/observe";
 import { cn } from "@/lib/utils";
 
 export const CHART_ROWS = 6;
@@ -107,6 +107,7 @@ export function AppChartRows({
   deployments,
   capped,
   now,
+  range,
 }: {
   /** already ranked worst-first; only the first CHART_ROWS are drawn */
   apps: Application[];
@@ -114,11 +115,13 @@ export function AppChartRows({
   /** the deploy feed stops short of the 14-day window — say so rather than draw quiet days */
   capped: boolean;
   now: number;
+  /** the topbar window the p95 is measured over */
+  range: ObserveRange;
 }) {
   const shown = apps.slice(0, CHART_ROWS);
   const metrics = useAppMetricsList(
     shown.map((a) => a.id),
-    { range: "24h" },
+    { range },
   );
   const startOfToday = new Date(now).setHours(0, 0, 0, 0);
   const windowStart = startOfToday - (DAYS - 1) * DAY_MS;
@@ -192,7 +195,7 @@ export function AppChartRows({
           <span aria-hidden className={cn("h-2.5 w-[3px] rounded-full", statusBgClass("error"))} />
           failed or rolled back
         </span>
-        <span>deploys per day, last {DAYS} days · p95 response time, last 24h</span>
+        <span>deploys per day, last {DAYS} days · p95 response time, last {range}</span>
         {capped && <span>only the newest deploys are loaded, so early days may read short</span>}
       </p>
     </div>
@@ -229,11 +232,11 @@ function UptimeRibbon({ buckets }: { buckets: UptimeBucket[] | undefined }) {
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-export function ServiceChartRows({ services }: { services: MonitoredService[] }) {
+export function ServiceChartRows({ services, range }: { services: MonitoredService[]; range: ObserveRange }) {
   const shown = services.slice(0, CHART_ROWS);
   const summaries = useServiceSummaries(
     shown.map((s) => s.id),
-    { range: "24h" },
+    { range },
   );
   return (
     <div className="@container space-y-2">
@@ -276,7 +279,7 @@ export function ServiceChartRows({ services }: { services: MonitoredService[] })
           <span aria-hidden className={cn("h-2.5 w-[3px] rounded-full", statusBgClass("error"))} />
           down
         </span>
-        <span>uptime per interval, last 24h</span>
+        <span>uptime per interval, last {range}</span>
       </p>
     </div>
   );

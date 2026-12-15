@@ -28,11 +28,10 @@ import {
   Workflow,
 } from "lucide-react";
 import {
-  FilterChips,
   LedgerCard,
-  LedgerClear,
-  LedgerFilters,
-  LedgerSearch,
+  ListSearch,
+  ListSelect,
+  ListToolbar,
   Pill,
   SortHead,
   StatusDot,
@@ -442,41 +441,36 @@ export function DeployActivity() {
           }
           toolbar={
             <>
-              <LedgerFilters
-                facets={[
-                  {
-                    label: "Environment",
-                    value: envFilter,
-                    onChange: (v) => setEnvFilter(v as Environment | "all"),
-                    options: [
-                      { value: "all", label: "All environments", count: envCounts.all ?? 0 },
-                      ...ENVIRONMENTS.map((e) => ({ value: e, label: ENV_LABEL[e], count: envCounts[e] ?? 0 })),
-                    ],
-                  },
-                ]}
-              />
-              <LedgerSearch field="Deploy" value={search} onChange={setSearch} placeholder="App, version, commit, author…" />
-              <LedgerClear
-                disabled={!search && envFilter === "all" && outcome === "all"}
-                onClick={() => {
+              <ListToolbar<Outcome>
+                status={{
+                  options: [
+                    { value: "all", label: "All", count: outcomeCounts.all },
+                    { value: "live", label: "Live", count: outcomeCounts.live },
+                    { value: "failed", label: "Failed", count: outcomeCounts.failed },
+                    { value: "rolled_back", label: "Rolled back", count: outcomeCounts.rolled_back },
+                  ],
+                  value: outcome,
+                  onChange: setOutcome,
+                }}
+                narrowed={!!search || envFilter !== "all" || outcome !== "all"}
+                onClear={() => {
                   setSearch("");
                   setEnvFilter("all");
                   setOutcome("all");
                 }}
-              />
+              >
+                <ListSearch value={search} onChange={setSearch} placeholder="Search app, version, commit, author…" />
+                <ListSelect<Environment>
+                  value={envFilter}
+                  onChange={setEnvFilter}
+                  options={ENVIRONMENTS.map((e) => ({ value: e, label: ENV_LABEL[e], count: envCounts[e] ?? 0 }))}
+                  allLabel="All environments"
+                  label="Environment"
+                />
+              </ListToolbar>
             </>
           }
         >
-          <FilterChips<Outcome>
-            value={outcome}
-            onChange={setOutcome}
-            options={[
-              { value: "all", label: "All", count: outcomeCounts.all },
-              { value: "live", label: "Live", count: outcomeCounts.live },
-              { value: "failed", label: "Failed", count: outcomeCounts.failed },
-              { value: "rolled_back", label: "Rolled back", count: outcomeCounts.rolled_back },
-            ]}
-          />
 
           {pageRows.length === 0 ? (
             <p className="px-4 py-10 text-center text-[13px] text-muted-foreground">No deploys match these filters.</p>

@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { AppLauncher } from "@/components/layout/AppLauncher";
 import { NetworkStatus } from "@/components/layout/NetworkStatus";
 import { RefreshDataButton } from "@/components/layout/RefreshDataButton";
+import { DashboardRangePicker } from "@/components/layout/DashboardRangePicker";
+import { pathUsesDashboardRange } from "@/lib/dashboard-range";
 import { entityForPath } from "@/components/layout/Sidebar";
 import { ServiceCrumb, serviceIdFromPath } from "@/components/observe/ServiceCrumb";
 import { DataCrumb, dataCrumbKey } from "@/components/query/DataCrumb";
@@ -101,6 +103,14 @@ export function Topbar() {
         <KillSwitchIndicator />
 
         <NetworkStatus />
+
+        {/* The window `/`, `/observe` and a service page measure over — picked here,
+            once, so their numbers agree (lib/dashboard-range.ts). */}
+        {pathUsesDashboardRange(pathname) && (
+          <Suspense>
+            <DashboardRangePicker />
+          </Suspense>
+        )}
 
         {/* Re-fetches the data on screen — not a page reload. */}
         <RefreshDataButton />

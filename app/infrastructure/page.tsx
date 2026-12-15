@@ -8,20 +8,20 @@ import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { TeamFilter } from "@/components/teams/TeamFilter";
 import Link from "next/link";
-import { Box, Cpu, Gauge, HardDrive, LayoutGrid, List, MemoryStick, Plus, RefreshCw, Search, Server, Unplug } from "lucide-react";
+import { Box, Cpu, Gauge, HardDrive, LayoutGrid, List, MemoryStick, Plus, RefreshCw, Server, Unplug } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 import { QueryState } from "@/components/api/QueryState";
 import {
   DayBars,
-  FilterChips,
   GlowCard,
+  LedgerCard,
+  ListSearch,
+  ListSelect,
+  ListToolbar,
   Legend,
-  Meta,
   Pill,
   SegmentBar,
   StatCard,
@@ -122,19 +122,10 @@ function NodesTab() {
         onToggleOffline={() => setStatusFilter(statusFilter === "offline" ? "all" : "offline")}
       />
 
-      <div className="surface-highlight overflow-hidden rounded-lg border border-border bg-card">
-        {/* toolbar — title + count left, actions right */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-3 pt-3 sm:px-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex items-center gap-2 text-[13px] font-medium text-foreground">
-              <Server className="size-4 text-fg-subtle" /> Servers
-            </span>
-            <Meta
-              parts={[
-                items.length === all.length ? `${all.length} enrolled` : `${items.length} of ${all.length} shown`,
-              ]}
-            />
-          </div>
+      <LedgerCard
+        title="Servers"
+        description={items.length === all.length ? `${all.length} enrolled` : `${items.length} of ${all.length} shown`}
+        action={
           <div className="flex items-center gap-2">
             <LayoutToggle value={layout} onChange={setLayout} />
             <Button
@@ -157,48 +148,42 @@ function NodesTab() {
               Connect
             </Button>
           </div>
-        </div>
-
-        <FilterChips
-          className="mt-3 flex-wrap"
-          value={statusFilter}
-          onChange={setStatusFilter}
-          options={[
-            { value: "all", label: "All", count: all.length },
-            { value: "online", label: "Online", count: stats.online },
-            { value: "degraded", label: "Degraded", count: stats.degraded },
-            { value: "upgrading", label: "Upgrading", count: stats.upgrading },
-            { value: "offline", label: "Offline", count: stats.offline },
-          ]}
-          right={
-            <>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
-                <Input
-                  placeholder="Filter by name…"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="h-7 w-40 pl-7 text-xs sm:w-48"
-                />
-              </div>
-              <TeamFilter value={ownerTeam} onChange={setOwnerTeam} className="h-7 w-32 sm:w-36" />
-              <Select value={roleFilter} onValueChange={(v) => setRoleFilter(v ?? "all")}>
-                <SelectTrigger size="sm" className="h-7 w-32 text-xs sm:w-36">
-                  <SelectValue placeholder="Role tag" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All roles</SelectItem>
-                  {roleOptions.map((tag) => (
-                    <SelectItem key={tag} value={tag}>
-                      {tag}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </>
-          }
-        />
-
+        }
+        toolbar={
+          <ListToolbar
+            status={{
+              options: [
+                { value: "all", label: "All", count: all.length },
+                { value: "online", label: "Online", count: stats.online },
+                { value: "degraded", label: "Degraded", count: stats.degraded },
+                { value: "upgrading", label: "Upgrading", count: stats.upgrading },
+                { value: "offline", label: "Offline", count: stats.offline },
+              ],
+              value: statusFilter,
+              onChange: setStatusFilter,
+            }}
+            narrowed={!!search || statusFilter !== "all" || roleFilter !== "all" || !!ownerTeam}
+            onClear={() => {
+              setSearch("");
+              setStatusFilter("all");
+              setRoleFilter("all");
+              setOwnerTeam(undefined);
+            }}
+          >
+            <ListSearch value={search} onChange={setSearch} placeholder="Search servers…" />
+            <TeamFilter value={ownerTeam} onChange={setOwnerTeam} />
+            {roleOptions.length > 0 && (
+              <ListSelect
+                value={roleFilter}
+                onChange={setRoleFilter}
+                options={roleOptions.map((tag) => ({ value: tag, label: tag }))}
+                allLabel="All roles"
+                label="Role tag"
+              />
+            )}
+          </ListToolbar>
+        }
+      >
         <div className="p-3 sm:p-4">
           <QueryState
             isLoading={nodesQuery.isLoading}
@@ -225,7 +210,7 @@ function NodesTab() {
             )}
           </QueryState>
         </div>
-      </div>
+      </LedgerCard>
 
       {/* Renders nothing until this workspace has minted one. A token baked into an
           image outlives whoever baked it, so revoking has to be reachable from the

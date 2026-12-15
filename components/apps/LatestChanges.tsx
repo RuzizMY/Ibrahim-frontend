@@ -11,7 +11,7 @@
 // above it, "Older" below. Green means LIVE and nothing else here: a passed build
 // is a neutral chip, because a build that passed may never have deployed.
 
-import { Check, FileDiff, GitBranch, GitCommit, Rocket, ScrollText } from "lucide-react";
+import { Check, FileDiff, GitBranch, GitCommit, Rocket, ScrollText, SquareArrowOutUpRight } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -274,6 +274,18 @@ export function LatestChanges({
                       <FileDiff className="size-3.5" />
                       {relation === "newer" ? "Compare with live" : "Changes"}
                     </Button>
+                    {change.run && (
+                      // the attempt page: build, deploy log and timeline for this commit's run
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        render={<Link href={`/apps/${appId}/deployments/${change.run.id}`} />}
+                        title="Open this build and its deployment"
+                      >
+                        <SquareArrowOutUpRight className="size-3.5" />
+                        Details
+                      </Button>
+                    )}
                     {change.run && (
                       <Button variant="ghost" size="xs" render={<Link href={`/apps/${appId}/logs?runId=${change.run.id}`} />}>
                         <ScrollText className="size-3.5" />
