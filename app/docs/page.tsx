@@ -27,6 +27,7 @@ import {
   Steps,
   type CodeTab,
 } from "@/components/docs/DocPrimitives";
+import { IBRAHIMCTL_INSTALL_SH, ZERO_TO_RUNNING_TOC, ZeroToRunning } from "@/components/docs/ZeroToRunning";
 
 type TocItem = { id: string; title: string };
 type TocGroup = { group: string; items: TocItem[] };
@@ -42,6 +43,10 @@ const TOC: TocGroup[] = [
       { id: "core-concepts", title: "Core concepts" },
       { id: "navigating", title: "Finding your way around" },
     ],
+  },
+  {
+    group: "Zero to running",
+    items: ZERO_TO_RUNNING_TOC,
   },
   {
     group: "Set up",
@@ -154,9 +159,8 @@ const TOC: TocGroup[] = [
   },
 ];
 
-// Where the ibrahimctl release lives. `latest/download` always serves the newest
-// release's install.sh, which fetches that same release's binary.
-const INSTALL_SH = "https://github.com/nurhaqimkamaruddin/Ibrahim-backend/releases/latest/download/install.sh";
+// Where the ibrahimctl release lives (defined beside the tutorial that also uses it).
+const INSTALL_SH = IBRAHIMCTL_INSTALL_SH;
 
 const ALL_IDS = TOC.flatMap((g) => g.items.map((i) => i.id));
 
@@ -807,6 +811,7 @@ export default function DocsPage() {
               />
               <p>Not sure where to begin? Pick what you want to do first:</p>
               <div className="grid gap-3 sm:grid-cols-2">
+                <JumpCard id="zero-overview" title="Zero to running" body="Servers → Kubernetes → Ibrahim → agents → your first deployed app." />
                 <JumpCard id="getting-started" title="Run Ibrahim" body="Start the backend and this web app on your machine." />
                 <JumpCard id="deploy-app" title="Deploy an app" body="Go from a git repository to a running URL." />
                 <JumpCard id="install-agent" title="Monitor a server" body="Install the agent and get metrics, logs and traces." />
@@ -882,7 +887,11 @@ ALLOW_REGISTRATION=1                   # 0 = invite-only`}
               <p>
                 One command installs the whole platform — API, workers, web app and, if you want them, the data stores —
                 onto a Kubernetes cluster you already have. It asks eight questions, shows what it is about to do, and
-                waits for your go-ahead.
+                waits for your go-ahead. Starting from empty servers, with no cluster yet? Follow{" "}
+                <a href="#zero-overview" onClick={(e) => { e.preventDefault(); scrollToSection("zero-overview"); }} className="text-primary hover:underline">
+                  Zero to running
+                </a>{" "}
+                instead — it builds the cluster first and ends with a deployed app.
               </p>
 
               <DocSubheading>What you need</DocSubheading>
@@ -1046,6 +1055,9 @@ objectStorage:
               <DocImage alt="Annotated app layout: sidebar, top bar, detail drawer" file="layout-annotated.webp" />
               <Callout kind="tip">Look for <strong>Explain this</strong> buttons on apps, alerts, traces and clusters — they open the AI assistant already focused on what you are looking at.</Callout>
             </DocSection>
+
+            {/* ─── Zero to running ────────────────────────────────────── */}
+            <ZeroToRunning />
 
             {/* ─── Set up ─────────────────────────────────────────────── */}
             <DocSection id="workspace" eyebrow="Set up" title="Workspace, members & roles">
