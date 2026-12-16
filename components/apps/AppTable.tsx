@@ -137,10 +137,16 @@ function AppRow({ app, onDelete }: { app: Application; onDelete?: (app: Applicat
     >
       <td>
         <div className="flex min-w-0 items-center gap-3">
-          <IconTile status={app.status === "failed" ? "error" : undefined}>
-            {/* the framework's own logo when we know it; the kind's icon otherwise */}
-            {framework?.mark ? <FrameworkMark app={app} /> : app.config?.image ? <Box /> : (KIND_ICON[app.kind] ?? <Box />)}
-          </IconTile>
+          {/* the framework's own logo, bare and large, when we know it; the kind's icon in a tile otherwise */}
+          {framework?.mark ? (
+            <span className="flex size-9 shrink-0 items-center justify-center">
+              <FrameworkMark app={app} className="size-7" />
+            </span>
+          ) : (
+            <IconTile status={app.status === "failed" ? "error" : undefined}>
+              {app.config?.image ? <Box /> : (KIND_ICON[app.kind] ?? <Box />)}
+            </IconTile>
+          )}
           <TwoLine
             className="max-w-[300px]"
             primary={app.name}
