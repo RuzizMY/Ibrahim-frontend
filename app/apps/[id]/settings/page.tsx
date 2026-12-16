@@ -437,15 +437,11 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
               {app && (
                 <Frame crumbs={[app.name, "settings", "Run"]} bodyClassName="space-y-4">
                   <SectionTitle title="Run">
-                    What starts the application inside its image, and the port it listens on.
+                    How the application is built, what starts it inside its image, and the port it listens on.
                   </SectionTitle>
                   <RunCommandSettings app={app} />
-                  {/* shown read-only: the build command is edited on the Pipeline page */}
+                  {/* read-only: moving the root folder moves every step, which is a regeneration */}
                   <dl className="grid gap-x-6 gap-y-2 border-t border-border pt-3 text-xs sm:grid-cols-2">
-                    <div className="flex min-w-0 items-baseline justify-between gap-3">
-                      <dt className="text-muted-foreground">Build command</dt>
-                      <dd className="truncate font-mono text-foreground">{app.config.buildCommand || "—"}</dd>
-                    </div>
                     <div className="flex min-w-0 items-baseline justify-between gap-3">
                       <dt className="text-muted-foreground">Root folder</dt>
                       <dd className="truncate font-mono text-foreground">{app.config.rootDir || "/"}</dd>

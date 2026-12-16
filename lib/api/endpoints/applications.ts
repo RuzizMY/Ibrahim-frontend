@@ -366,6 +366,21 @@ export type ImageStepSync =
   | { status: "deferred" }
   | { status: "skipped"; reason: "no_repository" | "no_image_step" | "hand_edited" };
 
+/**
+ * What a saved build command did to the stored "Build" step — the same rule as
+ * the image step: only a step the generator wrote is rewritten.
+ */
+export type BuildStepSync =
+  | { status: "updated" }
+  | { status: "unchanged" }
+  /** no pipeline stored yet — the first deploy generates one from these settings */
+  | { status: "deferred" }
+  | {
+      status: "skipped";
+      /** shape_change = to or from no build command, which adds or removes steps */
+      reason: "no_repository" | "no_build_step" | "hand_edited" | "shape_change";
+    };
+
 export type UpdateApplicationInput = Partial<
   Pick<CreateApplicationInput, "name" | "description" | "kind" | "projectId" | "serviceId" | "detected" | "config" | "labels">
 > & { archived?: boolean };
@@ -1732,7 +1747,7 @@ export const applications = {
   get: (id: string) => get<Application>(`/applications/${id}`),
   create: (body: CreateApplicationInput) => post<Application>("/applications", { body }),
   update: (id: string, body: UpdateApplicationInput) =>
-    patch<Application & { imageStep?: ImageStepSync }>(`/applications/${id}`, { body }),
+    patch<Application & { imageStep?: ImageStepSync; buildStep?: BuildStepSync }>(`/applications/${id}`, { body }),
   /** Removes the Application only — the CI project and deploy service survive. */
   remove: (id: string) => del<void>(`/applications/${id}`),
   adopt: (body: AdoptApplicationInput) => post<Application>("/applications/adopt", { body }),

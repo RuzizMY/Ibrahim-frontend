@@ -1,9 +1,10 @@
 "use client";
 
-// The start command and port, editable after the first deploy. Both are baked
-// into the stored "Prepare container image" step, so saving one also rewrites
-// that step server-side (`imageStep` on the PATCH answer) — this file is the one
-// place that turns that answer into words, for the overview row and the
+// The build command, start command and port, editable after the first deploy.
+// The start command and port are baked into the stored "Prepare container image"
+// step and the build command into the "Build" step, so saving rewrites those steps
+// server-side (`imageStep` / `buildStep` on the PATCH answer) — this file is the
+// one place that turns those answers into words, for the overview row and the
 // Settings section alike.
 
 import { useState } from "react";
@@ -16,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "@/components/api/toast";
 import { useUpdateApplication } from "@/hooks/api/useApplications";
 import { isApiError } from "@/lib/api";
-import type { Application, AppConfig, ImageStepSync } from "@/lib/api/endpoints/applications";
+import type { Application, AppConfig, BuildStepSync, ImageStepSync } from "@/lib/api/endpoints/applications";
 
 /** What a save did to the image the next build makes, in one sentence. */
 export function imageStepMessage(sync: ImageStepSync | undefined): { ok: boolean; text: string } {
@@ -44,6 +45,38 @@ export function imageStepMessage(sync: ImageStepSync | undefined): { ok: boolean
   }
 }
 
+/** What a save did to the pipeline's "Build" step, or null when there is nothing to say. */
+export function buildStepMessage(sync: BuildStepSync | undefined): { ok: boolean; text: string } | null {
+  switch (sync?.status) {
+    case "updated":
+      return { ok: true, text: "Pipeline updated — the next build runs the new build command." };
+    case "deferred":
+      return { ok: true, text: "The first deploy builds the pipeline with it." };
+    case "skipped":
+      if (sync.reason === "hand_edited") {
+        return {
+          ok: false,
+          text: "Saved, but the pipeline's Build step was edited by hand, so it was left alone — change it on the Pipeline tab.",
+        };
+      }
+      if (sync.reason === "no_build_step") {
+        return {
+          ok: false,
+          text: "Saved. The pipeline has no Build step (the app's own Dockerfile builds it, or the step was removed), so it is unchanged.",
+        };
+      }
+      if (sync.reason === "shape_change") {
+        return {
+          ok: false,
+          text: "Saved. Adding or removing the build command adds or removes a pipeline step — do that on the Pipeline tab.",
+        };
+      }
+      return null;
+    default:
+      return null;
+  }
+}
+
 /**
  * `vite preview` listens on 4173 and on localhost only, so the server adds
  * `--host 0.0.0.0 --port <port> --strictPort` when it writes the image
@@ -54,16 +87,24 @@ export function viteHostHint(framework: string | null | undefined, start: string
   return framework === "vite" && /\b(vite\s+preview|run\s+preview|pnpm\s+preview|yarn\s+preview|bun\s+preview)\b/.test(start) && !/--host\b/.test(start);
 }
 
+interface SaveResult {
+  imageStep: ImageStepSync | undefined;
+  buildStep: BuildStepSync | undefined;
+}
+
 function useSaveConfig(appId: string, config: AppConfig) {
   const update = useUpdateApplication();
-  const save = async (patch: Partial<AppConfig>): Promise<ImageStepSync | undefined | null> => {
+  const save = async (patch: Partial<AppConfig>): Promise<SaveResult | null> => {
     try {
       // config is replaced whole by the PATCH, so the rest rides along
       const res = await update.mutateAsync({ id: appId, body: { config: { ...config, ...patch } } });
-      const msg = imageStepMessage(res.imageStep);
-      if (msg.ok) toast.success(msg.text);
-      else toast.error(msg.text);
-      return res.imageStep;
+      const image = imageStepMessage(res.imageStep);
+      const build = buildStepMessage(res.buildStep);
+      // a step left alone is the one thing worth reading; otherwise the most specific success
+      const problem = [build, image].find((m) => m && !m.ok);
+      if (problem) toast.error(problem.text);
+      else toast.success((build ?? image).text);
+      return { imageStep: res.imageStep, buildStep: res.buildStep };
     } catch (err) {
       toast.error(isApiError(err) ? err.message : "Could not save");
       return null;
@@ -142,15 +183,16 @@ function ViteHint() {
 const lbl = "text-[11px] font-normal text-fg-subtle";
 
 /**
- * Settings → Run: the start command and the port, saved together. Keyed on the
- * stored values, so a save (or an edit from the overview) resets the draft.
+ * Settings → Run: the build command, start command and port, saved together.
+ * Keyed on the stored values, so a save (or an edit from the overview) resets
+ * the draft.
  */
 export function RunCommandSettings({ app }: { app: Application }) {
   // outlives the remount, so "left alone" is still on screen after the save
-  const [last, setLast] = useState<ImageStepSync | undefined>();
+  const [last, setLast] = useState<SaveResult | undefined>();
   return (
     <RunCommandForm
-      key={`${app.config.startCommand ?? ""}|${app.config.port ?? ""}`}
+      key={`${app.config.buildCommand ?? ""}|${app.config.startCommand ?? ""}|${app.config.port ?? ""}`}
       app={app}
       last={last}
       onSaved={setLast}
@@ -164,25 +206,52 @@ function RunCommandForm({
   onSaved,
 }: {
   app: Application;
-  last: ImageStepSync | undefined;
-  onSaved: (sync: ImageStepSync | undefined) => void;
+  last: SaveResult | undefined;
+  onSaved: (sync: SaveResult) => void;
 }) {
   const { save, pending } = useSaveConfig(app.id, app.config);
+  const [build, setBuild] = useState(app.config.buildCommand ?? "");
   const [start, setStart] = useState(app.config.startCommand ?? "");
   const [port, setPort] = useState(app.config.port ? String(app.config.port) : "");
 
   const portNum = port ? Number(port) : null;
   const portValid = portNum === null || (Number.isInteger(portNum) && portNum >= 1 && portNum <= 65535);
-  const dirty = start.trim() !== (app.config.startCommand ?? "") || portNum !== (app.config.port ?? null);
+  const storedBuild = app.config.buildCommand ?? "";
+  const dirty =
+    build.trim() !== storedBuild ||
+    start.trim() !== (app.config.startCommand ?? "") ||
+    portNum !== (app.config.port ?? null);
+  // to or from no build command adds or removes pipeline steps — the server will not
+  // do that as an edit, so say it before the save rather than after
+  const shapeChange = !!app.projectId && Boolean(build.trim()) !== Boolean(storedBuild.trim());
   const framework = app.detected.framework ?? app.repo?.framework;
 
   const submit = async () => {
-    const res = await save({ startCommand: start.trim() || null, port: portNum });
+    const res = await save({ buildCommand: build.trim() || null, startCommand: start.trim() || null, port: portNum });
     if (res !== null) onSaved(res);
   };
 
   return (
     <div className="space-y-3">
+      <div className="space-y-1.5">
+        <Label className={lbl}>Build command</Label>
+        <Input
+          value={build}
+          placeholder="npm run build"
+          className="font-mono text-xs"
+          onChange={(e) => setBuild(e.target.value)}
+        />
+      </div>
+      {shapeChange && (
+        <Notice tone="info" icon={<Info />}>
+          {build.trim() ? "Adding a build command" : "Removing the build command"} changes which steps the pipeline runs,
+          so the pipeline is not rewritten for it —{" "}
+          <Link href={`/apps/${app.id}/pipeline`} className="underline underline-offset-2">
+            {build.trim() ? "add a Build step" : "remove the Build step"} on the Pipeline tab
+          </Link>
+          .
+        </Notice>
+      )}
       <div className="grid gap-3 sm:grid-cols-[1fr_120px]">
         <div className="space-y-1.5">
           <Label className={lbl}>Start command</Label>
@@ -204,7 +273,16 @@ function RunCommandForm({
         </div>
       </div>
       {viteHostHint(framework, start) && <ViteHint />}
-      {last?.status === "skipped" && last.reason === "hand_edited" && (
+      {last?.buildStep?.status === "skipped" && last.buildStep.reason === "hand_edited" && (
+        <Notice tone="warn" icon={<TriangleAlert />}>
+          The pipeline&apos;s Build step was edited by hand, so it still runs the old command.{" "}
+          <Link href={`/apps/${app.id}/pipeline`} className="underline underline-offset-2">
+            Edit the “Build” step
+          </Link>{" "}
+          to match.
+        </Notice>
+      )}
+      {last?.imageStep?.status === "skipped" && last.imageStep.reason === "hand_edited" && (
         <Notice tone="warn" icon={<TriangleAlert />}>
           The pipeline&apos;s Dockerfile was edited by hand, so it still runs the old command.{" "}
           <Link href={`/apps/${app.id}/pipeline`} className="underline underline-offset-2">
@@ -215,7 +293,7 @@ function RunCommandForm({
       )}
       <div className="flex items-center justify-between gap-3">
         <p className="text-[11px] text-fg-subtle">
-          Saving rewrites the generated Dockerfile in the pipeline. The running version keeps its command until the next
+          Saving rewrites the pipeline steps we generated. The running version keeps its commands until the next
           build.
         </p>
         <Button size="sm" disabled={!dirty || !portValid || pending} onClick={() => void submit()}>
