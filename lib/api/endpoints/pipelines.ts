@@ -195,14 +195,36 @@ export interface GitConnection {
   id: string;
   workspaceId: string;
   provider: "github" | "gitlab" | "bitbucket";
-  authType: "oauth" | "pat";
+  /** `app` = a GitHub App installation (docs/CONNECT_APPS.md §3); no token is stored */
+  authType: "oauth" | "pat" | "app";
   accountLogin: string;
   scopes: string[];
   baseUrl: string | null;
-  token: { set: true };
+  /** GitHub App connections only */
+  installationId: number | null;
+  token: { set: boolean };
+  /** where the installation's repositories and permissions are changed (GitHub App only) */
+  manageUrl: string | null;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+}
+
+/** The GitHub App this deployment uses, if any (docs/CONNECT_APPS.md §3). */
+export interface GithubAppStatus {
+  configured: boolean;
+  /** env = the server's configuration; vault = registered from Settings */
+  source: "env" | "vault" | null;
+  slug: string | null;
+  name: string | null;
+  htmlUrl: string | null;
+  owner: string | null;
+  /** whether an owner may register one from here */
+  selfSetup: boolean;
+  /** without the App's OAuth client the installer cannot be verified, so Connect is refused */
+  canVerifyInstaller: boolean;
+  webhookUrl: string;
+  publicUrl: { ok: boolean; origin: string; reason: string | null };
 }
 
 /**
@@ -560,6 +582,15 @@ export const pipelines = {
     artifacts: (id: string) => get<{ items: ArtifactEntry[] }>(`/releases/${id}/artifacts`),
     revoke: (id: string, body?: { notes?: string }) =>
       post<Release>(`/releases/${id}/revoke`, { body: body ?? {} }),
+  },
+  githubApp: {
+    status: () => get<GithubAppStatus>("/git/github-app"),
+    /** owner: the form GitHub's "register an App from a manifest" page expects */
+    manifest: (body: { org?: string; public?: boolean }) =>
+      post<{ action: string; manifest: string; publicUrl: GithubAppStatus["publicUrl"] }>("/git/github-app/manifest", { body }),
+    remove: () => del<void>("/git/github-app"),
+    /** editor: where to send the browser to install the App on an account */
+    install: (body: { returnTo?: string }) => post<{ url: string }>("/git/github-app/install", { body }),
   },
   gitConnections: {
     list: (query?: ListQuery) => get<Page<GitConnection>>("/git-connections", { query }),

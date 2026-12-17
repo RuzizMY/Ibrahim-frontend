@@ -48,6 +48,7 @@ import {
 } from "@/components/ui/select";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
+import { GithubAppConnect, githubAppErrorText } from "@/components/settings/GithubAppConnect";
 import { RunPlacement } from "@/components/apps/RunPlacement";
 import { RepoFolderBrowser } from "@/components/apps/RepoFolderBrowser";
 import {
@@ -232,6 +233,27 @@ export default function NewApplicationPage() {
     if (targetTouched || targetId || !defaultTargetId) return;
     setTargetId(defaultTargetId);
   }, [targetTouched, targetId, defaultTargetId]);
+  // Back from "Connect with GitHub": pick the connection it just made, so the
+  // repository list is the next thing on screen. Params dropped so a reload is quiet.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const outcome = url.searchParams.get("github_app");
+    const error = url.searchParams.get("github_app_error");
+    if (!outcome && !error) return;
+    const connection = url.searchParams.get("connection");
+    if (error) toast.error(githubAppErrorText(error));
+    else if (outcome === "connected" && connection) {
+      toast.success("GitHub connected — pick a repository");
+      // one-shot read of the redirect GitHub sent us back on, after mount (SSR has no URL)
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setConnectionId(connection);
+    } else if (outcome === "requested") {
+      toast.success("Install requested — an owner of that GitHub organization has to approve it");
+    }
+    for (const k of ["github_app", "github_app_error", "connection"]) url.searchParams.delete(k);
+    window.history.replaceState(null, "", url);
+  }, []);
+
   const runtimeCatalog = useRuntimeCatalog();
   const detectM = useDetectRepo();
   const createM = useCreateApplication();
@@ -654,6 +676,10 @@ export default function NewApplicationPage() {
               </p>
             </div>
           ) : (
+            <div className="space-y-4">
+            {!connectionsQuery.isLoading && !connections.some((c) => c.authType === "app") && (
+              <GithubAppConnect compact returnTo="/apps/new" />
+            )}
             <QueryState
               isLoading={connectionsQuery.isLoading}
               isError={connectionsQuery.isError}
@@ -661,7 +687,7 @@ export default function NewApplicationPage() {
               isEmpty={connections.length === 0}
               emptyIcon={GitBranch}
               emptyTitle="No git connection yet"
-              emptyText="Add a GitHub, GitLab or Bitbucket connection in Settings, then come back."
+              emptyText="Connect GitHub above, or add a GitHub, GitLab or Bitbucket token in Settings, then come back."
               className="py-8"
             >
               <div className="space-y-4">
@@ -756,6 +782,7 @@ export default function NewApplicationPage() {
                 )}
               </div>
             </QueryState>
+            </div>
           )}
 
             {/* Named last, and prefilled from the repository: asking for a name

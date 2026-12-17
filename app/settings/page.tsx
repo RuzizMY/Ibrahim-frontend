@@ -63,6 +63,7 @@ import { useGitConnections } from "@/hooks/api/usePipelines";
 import type { CloudAccountProvider } from "@/lib/api/endpoints/cloud-accounts";
 import type { GitConnection } from "@/lib/api/endpoints/pipelines";
 import { GitConnectionDetail, GitConnectPane } from "@/components/settings/GitConnectionsPanel";
+import { githubAppErrorText } from "@/components/settings/GithubAppConnect";
 import { FirewallPanel } from "@/components/settings/FirewallPanel";
 import { SigningKeyPanel } from "@/components/settings/SigningKeyPanel";
 import { RegistryPanel } from "@/components/settings/RegistryPanel";
@@ -1834,7 +1835,7 @@ const GROUPS: { id: IntegrationGroup; label: string; blurb: string }[] = [
 ];
 
 const GIT_PROVIDERS: { id: GitConnection["provider"]; label: string; tagline: string; icon: React.ReactNode }[] = [
-  { id: "github", label: "GitHub", tagline: "Personal access token — import repositories", icon: <IntegrationMark id="github" label="GitHub" /> },
+  { id: "github", label: "GitHub", tagline: "Connect with GitHub, or a personal access token", icon: <IntegrationMark id="github" label="GitHub" /> },
   { id: "gitlab", label: "GitLab", tagline: "gitlab.com or self-hosted", icon: <IntegrationMark id="gitlab" label="GitLab" /> },
   { id: "bitbucket", label: "Bitbucket", tagline: "Atlassian API token", icon: <IntegrationMark id="bitbucket" label="Bitbucket" /> },
 ];
@@ -1983,6 +1984,33 @@ function IntegrationsPanel({ initialGroup }: { initialGroup?: IntegrationGroup }
     setMode((m) => (m.kind === "git-add" && gitConnections[0] ? { kind: "git", id: gitConnections[0].id } : m));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gitQ.isSuccess]);
+
+  // Back from GitHub (docs/CONNECT_APPS.md §3): the API's callbacks redirect here
+  // with `github_app=` or `github_app_error=`. Say what happened once, open the
+  // connection it made, and drop the params so a reload does not repeat it.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const outcome = url.searchParams.get("github_app");
+    const error = url.searchParams.get("github_app_error");
+    const connection = url.searchParams.get("connection");
+    if (!outcome && !error) return;
+    if (error) {
+      toast.error(githubAppErrorText(error));
+      setMode({ kind: "git-add", provider: "github" });
+    } else if (outcome === "connected" && connection) {
+      toast.success("GitHub connected");
+      setMode({ kind: "git", id: connection });
+    } else if (outcome === "created") {
+      toast.success("GitHub App created — now connect an account");
+      setMode({ kind: "git-add", provider: "github" });
+    } else if (outcome === "requested") {
+      toast.success("Install requested — an owner of that GitHub organization has to approve it");
+      setMode({ kind: "git-add", provider: "github" });
+    }
+    setInitialized(true);
+    for (const k of ["github_app", "github_app_error", "connection"]) url.searchParams.delete(k);
+    window.history.replaceState(null, "", url);
+  }, []);
 
   const activeSource = mode.kind === "edit" ? dataSources.find((ds) => ds.id === mode.id) ?? null : null;
   const activeCloud = mode.kind === "cloud" ? cloudAccounts.find((a) => a.id === mode.id) ?? null : null;

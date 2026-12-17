@@ -310,6 +310,35 @@ export function useDeleteGitConnection() {
   });
 }
 
+/** Is a GitHub App registered on this deployment (docs/CONNECT_APPS.md §3)? */
+export function useGithubApp() {
+  return useQuery({
+    queryKey: queryKeys.githubApp(),
+    queryFn: () => api.pipelines.githubApp.status(),
+    staleTime: 60_000,
+  });
+}
+
+export function useGithubAppManifest() {
+  return useMutation({
+    mutationFn: (body: { org?: string; public?: boolean }) => api.pipelines.githubApp.manifest(body),
+  });
+}
+
+export function useRemoveGithubApp() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.pipelines.githubApp.remove(),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.githubApp() }),
+  });
+}
+
+export function useGithubAppInstall() {
+  return useMutation({
+    mutationFn: (body: { returnTo?: string }) => api.pipelines.githubApp.install(body),
+  });
+}
+
 /** One provider call per project on the connection, so it runs only when asked for. */
 export function useGitConnectionWebhooks(connectionId: string, enabled: boolean) {
   return useQuery({

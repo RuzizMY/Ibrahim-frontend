@@ -41,12 +41,17 @@ import type {
   TrafficRouterConfig,
   UpdateEnvironmentInput,
 } from "@/lib/api/endpoints/applications";
+import { useAppContextStore, useAppScope } from "@/lib/app-context";
 import { cn } from "@/lib/utils";
 
 export default function ApplicationEnvironmentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const appQuery = useApplication(id);
-  const [envId, setEnvId] = useState<string | null>(null);
+  // the topbar's environment IS this page's tab: one choice, read and written in
+  // the shared app scope, so switching either moves the other
+  const scope = useAppScope(id);
+  const setScopeEnvironment = useAppContextStore((s) => s.setEnvironment);
+  const setEnvId = (envId: string | undefined) => setScopeEnvironment(id, envId);
   const [promoting, setPromoting] = useState(false);
   const [adding, setAdding] = useState(false);
   const deployM = useDeployApplication();
@@ -58,8 +63,18 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
   // this page behind a Suspense boundary
   const [linkedSlot, setLinkedSlot] = useState<string | null>(null);
   useEffect(() => setLinkedSlot(new URLSearchParams(window.location.search).get("env")), []);
+  // a `?env=<slot>` link names the environment once: write it into the shared
+  // scope so the topbar shows the same one, then let either control move it
+  const linkedEnvId = environments.find((e) => e.slot === linkedSlot)?.id;
+  useEffect(() => {
+    if (linkedEnvId) {
+      setScopeEnvironment(id, linkedEnvId);
+      setLinkedSlot(null);
+    }
+  }, [id, linkedEnvId, setScopeEnvironment]);
+  const scoped = environments.find((e) => e.id === scope.environmentId);
   const selectedEnvId =
-    envId ??
+    scoped?.id ??
     (environments.find((e) => e.slot === linkedSlot) ??
       environments.find((e) => e.slot === "production") ??
       environments[0])?.id ??
@@ -182,7 +197,7 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
               environment={environment}
               environments={environments}
               provisioned={!!appQuery.data?.serviceId}
-              onDeleted={() => setEnvId(null)}
+              onDeleted={() => setEnvId(undefined)}
             />
 
             <ScriptApproval serviceId={appQuery.data?.serviceId ?? null} />

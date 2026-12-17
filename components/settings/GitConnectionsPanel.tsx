@@ -8,7 +8,7 @@
 // the granted scopes rather than a repo name.
 
 import { useState } from "react";
-import { Link2, Loader2, Plus, RefreshCw, Trash2, TriangleAlert, Webhook } from "lucide-react";
+import { ChevronDown, ExternalLink, Link2, Loader2, Plus, RefreshCw, Trash2, TriangleAlert, Webhook } from "lucide-react";
 import { IntegrationMark } from "@/components/settings/IntegrationMark";
 import { Frame, Meta, Notice, Pill, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,8 @@ import {
 import type { GitConnection } from "@/lib/api/endpoints/pipelines";
 import { InstallWebhookButton, WebhookReason, WebhookStatusPill } from "@/components/apps/WebhookSetup";
 import { isApiError } from "@/lib/api";
+import { GithubAppConnect } from "@/components/settings/GithubAppConnect";
+import { cn } from "@/lib/utils";
 
 type Provider = GitConnection["provider"];
 
@@ -152,6 +154,7 @@ export function GitConnectionDetail({
   const [confirming, setConfirming] = useState(false);
   const [showWebhooks, setShowWebhooks] = useState(false);
   const meta = PROVIDER_META[c.provider] ?? PROVIDER_META.github;
+  const isApp = c.authType === "app";
 
   const remove = () => {
     setConfirming(false);
@@ -176,7 +179,7 @@ export function GitConnectionDetail({
               {c.accountLogin}
             </p>
             <Meta
-              parts={[meta.label, c.authType, `added ${new Date(c.createdAt).toLocaleDateString()}`]}
+              parts={[meta.label, isApp ? "GitHub App" : c.authType, `added ${new Date(c.createdAt).toLocaleDateString()}`]}
               className="block truncate"
             />
           </div>
@@ -185,8 +188,9 @@ export function GitConnectionDetail({
           </StatusPill>
         </div>
         <p className="text-[13px] text-muted-foreground">
-          Every repository this account can see is importable as an application — a connection is the account, not
-          one repo.
+          {isApp
+            ? "Every repository the App is installed on is importable as an application. Pick which ones on GitHub; pushes arrive through the App's own webhook."
+            : "Every repository this account can see is importable as an application — a connection is the account, not one repo."}
         </p>
 
         {(c.baseUrl || c.scopes.length > 0) && (
@@ -208,6 +212,12 @@ export function GitConnectionDetail({
         )}
 
         <div className="flex flex-wrap justify-end gap-2">
+          {c.manageUrl && (
+            <Button variant="outline" size="sm" render={<a href={c.manageUrl} target="_blank" rel="noreferrer" />}>
+              <ExternalLink className="h-3.5 w-3.5" />
+              Manage on GitHub
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -234,7 +244,9 @@ export function GitConnectionDetail({
         {confirming && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-error/12 px-2.5 py-2 pl-3">
             <span className="text-xs text-error">
-              Remove this account? Applications already using it block the delete.
+              {isApp
+                ? "Remove this connection? Applications already using it block the delete. The App stays installed on GitHub until you uninstall it there."
+                : "Remove this account? Applications already using it block the delete."}
             </span>
             <div className="flex gap-2">
               <Button variant="ghost" size="sm" onClick={() => setConfirming(false)}>
@@ -271,6 +283,9 @@ export function GitConnectPane({
   const [token, setToken] = useState("");
   const [username, setUsername] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
+  // GitHub: the App is the way in; a token is the fallback, one click away
+  const [showToken, setShowToken] = useState(initialProvider !== "github");
+  const tokenOpen = provider !== "github" || showToken;
 
   const connect = () => {
     if (!token.trim()) return;
@@ -298,8 +313,22 @@ export function GitConnectPane({
   return (
     <div className="@container w-full space-y-3 p-3 sm:p-4">
       <Frame crumbs={["workspace", "settings", "git", "New connection"]}>
+        {provider === "github" && <GithubAppConnect />}
+        {provider === "github" && (
+          <button
+            type="button"
+            className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+            aria-expanded={showToken}
+            onClick={() => setShowToken((v) => !v)}
+          >
+            <ChevronDown className={cn("size-3.5 transition-transform", !showToken && "-rotate-90")} />
+            Use a personal access token instead
+          </button>
+        )}
+        {tokenOpen && (
+        <>
         <div>
-          <p className="text-xs font-medium text-foreground">Add a connection</p>
+          <p className="text-xs font-medium text-foreground">Add a connection with a token</p>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
             The token is stored in the backend vault — it never reaches the browser again.
           </p>
@@ -361,6 +390,8 @@ export function GitConnectPane({
             Connect
           </Button>
         </div>
+        </>
+        )}
       </Frame>
     </div>
   );

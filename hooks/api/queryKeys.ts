@@ -179,6 +179,7 @@ export const queryKeys = {
   projectWebhook: (id: string) => wsKey("projects", id, "webhook"),
   gitConnections: (args?: object) => wsKey("git-connections", args),
   gitConnectionWebhooks: (id: string) => wsKey("git-connections", id, "webhooks"),
+  githubApp: () => wsKey("github-app"),
   firewallRules: (args?: object) => wsKey("firewall-rules", args),
 
   deployTargets: (args?: object) => wsKey("deploy-targets", args),
